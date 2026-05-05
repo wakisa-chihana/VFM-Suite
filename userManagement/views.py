@@ -1,5 +1,5 @@
 from django.contrib import messages
-from django.contrib.auth import authenticate, login
+from django.contrib.auth import authenticate, login, logout
 from django.shortcuts import redirect, render
 from django.urls import reverse
 
@@ -27,3 +27,9 @@ def signin(request):
         messages.error(request, error_message)
 
     return render(request, "auth/signin.html", {"error_message": error_message})
+
+
+def signout(request):
+    if request.method == "POST":
+        logout(request)
+    return redirect("signin")
