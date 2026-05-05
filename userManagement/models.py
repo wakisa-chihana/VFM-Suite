@@ -1,0 +1,158 @@
+import uuid
+
+from django.contrib.auth.models import AbstractBaseUser, PermissionsMixin, BaseUserManager
+from django.core.validators import RegexValidator
+from django.db import models
+from django.utils import timezone
+from django.utils.functional import cached_property
+from userManagement.modelsComponents.permission import Permission
+from userManagement.modelsComponents.roles import Role, RolePermission
+from userManagement.modelsComponents.userRole import UserRole
+
+
+# =========================================================
+# USER MANAGER
+# =========================================================
+
+class UserManager(BaseUserManager):
+    def create_user(
+        self,
+        username: str,
+        email: str,
+        first_name: str,
+        last_name: str,
+        password: str,           
+        **extra_fields,
+    ) -> "User":
+        if not username:
+            raise ValueError("Username is required")
+        if not email:
+            raise ValueError("Email is required")
+        if not first_name:
+            raise ValueError("First name is required")
+        if not last_name:
+            raise ValueError("Last name is required")
+
+        user = self.model(
+            username=username.strip(),
+            email=self.normalize_email(email),
+            first_name=first_name.strip(),
+            last_name=last_name.strip(),
+            **extra_fields,
+        )
+        user.set_password(password)
+        user.full_clean()
+        user.save(using=self._db)
+        return user
+
+    def create_superuser(
+        self,
+        username: str,
+        email: str,
+        first_name: str,
+        last_name: str,
+        password: str,
+        **extra_fields,
+    ) -> "User":
+        extra_fields.setdefault("is_staff", True)
+        extra_fields.setdefault("is_superuser", True)
+        extra_fields.setdefault("is_active", True)
+
+        if extra_fields.get("is_staff") is not True:
+            raise ValueError("Superuser must have is_staff=True")
+        if extra_fields.get("is_superuser") is not True:
+            raise ValueError("Superuser must have is_superuser=True")
+        return self.create_user(username, email, first_name, last_name, password, **extra_fields)
+
+
+# =========================================================
+# VALIDATORS
+# =========================================================
+
+phone_validator = RegexValidator(
+    regex=r"^\+?1?\d{9,15}$",
+    message="Enter a valid phone number (e.g. +265999123456).",
+)
+
+
+# =========================================================
+# USER
+# =========================================================
+
+class User(AbstractBaseUser, PermissionsMixin):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    username = models.CharField(max_length=100, unique=True, db_index=True)
+    email = models.EmailField(unique=True, db_index=True)
+    first_name = models.CharField(max_length=100)
+    last_name = models.CharField(max_length=100)
+    phone = models.CharField(
+        max_length=20,
+        blank=True,
+        validators=[phone_validator],  
+    )
+    is_active = models.BooleanField(default=True)
+    is_staff = models.BooleanField(default=False)
+    date_joined = models.DateTimeField(default=timezone.now)
+    last_login = models.DateTimeField(blank=True, null=True)
+
+    # Override PermissionsMixin's M2M fields with custom related_name to avoid clashes with auth.User
+    groups = models.ManyToManyField(
+        'auth.Group',
+        related_name='userManagement_user_groups',
+        blank=True,
+        help_text='The groups this user belongs to. A user will get all permissions granted to each of their groups.',
+        verbose_name='groups',
+    )
+    user_permissions = models.ManyToManyField(
+        'auth.Permission',
+        related_name='userManagement_user_permissions',
+        blank=True,
+        help_text='Specific permissions for this user.',
+        verbose_name='user permissions',
+    )
+
+    roles = models.ManyToManyField(Role, through=UserRole, through_fields=('user', 'role'), related_name='users')
+
+    objects = UserManager()
+
+    USERNAME_FIELD = "username"
+    REQUIRED_FIELDS = ["email", "first_name", "last_name"]
+
+    class Meta:
+        app_label = "userManagement"
+        verbose_name = "User"
+        verbose_name_plural = "Users"
+        ordering = ["last_name", "first_name"]
+
+    def __str__(self) -> str:
+        return self.get_full_name() or self.username
+
+    def get_full_name(self) -> str:
+        return f"{self.first_name} {self.last_name}".strip()
+
+    def get_short_name(self) -> str:
+        return self.first_name
+
+    # ----------------------------------------------------------
+    # Permissions — cached to avoid repeated DB hits per request
+    # ----------------------------------------------------------
+
+    @cached_property
+    def _permission_codes(self) -> set[str]:
+        """
+        Loads all permission codes for this user in a single query and
+        caches the result for the lifetime of the instance (one request cycle).
+        Invalidate by deleting the cached_property: del user._permission_codes
+        """
+        return set(
+            Permission.objects.filter(
+                rolepermission__role__userrole__user=self
+            ).values_list("code", flat=True).distinct()
+        )
+
+    def get_permissions(self) -> set[str]:
+        return self._permission_codes
+
+    def has_permission(self, code: str) -> bool:
+        return code in self._permission_codes
+
