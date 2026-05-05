@@ -146,7 +146,7 @@ class User(AbstractBaseUser, PermissionsMixin):
         """
         return set(
             Permission.objects.filter(
-                rolepermission__role__userrole__user=self
+                role_permissions__role__user_roles__user=self
             ).values_list("code", flat=True).distinct()
         )
 
