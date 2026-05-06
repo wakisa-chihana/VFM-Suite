@@ -72,14 +72,12 @@
         </div>
 
         {% if error_message %}
-        <div class="alert alert-danger py-2" role="alert">{{ error_message }}</div>
+        <div id="errorAlert" class="alert alert-danger py-2" role="alert">
+          {{ error_message }}
+        </div>
         {% endif %}
 
-        {% if messages %}
-        {% for message in messages %}
-        <div class="alert alert-{{ message.tags }} py-2" role="alert">{{ message }}</div>
-        {% endfor %}
-        {% endif %}
+
 
         <form id="signinForm" class="needs-validation mt-3" method="post" action="{% url 'signin' %}" novalidate>
           {% csrf_token %}
@@ -145,6 +143,25 @@
           '</span>';
       });
     })();
+
+
+
+    document.addEventListener("DOMContentLoaded", function () {
+      const alertBox = document.getElementById("errorAlert");
+
+      if (alertBox) {
+        setTimeout(() => {
+          // Smooth fade-out
+          alertBox.style.transition = "opacity 0.5s ease";
+          alertBox.style.opacity = "0";
+
+          // Remove from DOM after fade
+          setTimeout(() => {
+            alertBox.remove();
+          }, 500);
+        }, 4000); // 8 seconds
+      }
+    });
   </script>
 
 
