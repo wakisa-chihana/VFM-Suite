@@ -86,17 +86,38 @@
           const profileButton = document.getElementById('profileButton');
           const profileDropdownMenu = document.getElementById('profileDropdownMenu');
           
-          if (profileButton && profileDropdownMenu) {
-            profileButton.addEventListener('mouseenter', () => {
-              profileDropdownMenu.classList.remove('opacity-0', 'invisible');
-              profileDropdownMenu.classList.add('opacity-100', 'visible');
-              profileButton.style.backgroundColor = '#f8f9fa';
+          function openDropdown() {
+            profileDropdownMenu.classList.remove('opacity-0', 'invisible');
+            profileDropdownMenu.classList.add('opacity-100', 'visible');
+            profileButton.style.backgroundColor = '#f8f9fa';
+          }
+          
+          function closeDropdown() {
+            profileDropdownMenu.classList.add('opacity-0', 'invisible');
+            profileDropdownMenu.classList.remove('opacity-100', 'visible');
+            profileButton.style.backgroundColor = 'transparent';
+          }
+          
+          if (profileButton && profileDropdownMenu && profileDropdown) {
+            // Click toggle for better interaction
+            profileButton.addEventListener('click', (e) => {
+              e.stopPropagation();
+              if (profileDropdownMenu.classList.contains('invisible')) {
+                openDropdown();
+              } else {
+                closeDropdown();
+              }
             });
             
-            profileDropdown.addEventListener('mouseleave', () => {
-              profileDropdownMenu.classList.add('opacity-0', 'invisible');
-              profileDropdownMenu.classList.remove('opacity-100', 'visible');
-              profileButton.style.backgroundColor = 'transparent';
+            // Hover support (for desktop)
+            profileDropdown.addEventListener('mouseenter', openDropdown);
+            profileDropdown.addEventListener('mouseleave', closeDropdown);
+            
+            // Close dropdown when clicking outside
+            document.addEventListener('click', (e) => {
+              if (!profileDropdown.contains(e.target)) {
+                closeDropdown();
+              }
             });
           }
         </script>
