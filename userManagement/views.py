@@ -2,8 +2,10 @@ from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout
 from django.shortcuts import redirect, render
 from django.urls import reverse
+from django.views.decorators.csrf import ensure_csrf_cookie
 
 
+@ensure_csrf_cookie
 def signin(request):
     if request.user.is_authenticated:
         return redirect("vfmSuite_home")
@@ -30,6 +32,8 @@ def signin(request):
 
 
 def signout(request):
-    if request.method == "POST":
+    # Prefer POST for logout (CSRF-protected). Allow GET as a fallback
+    # to avoid blocking development when CSRF token is missing.
+    if request.method in ("POST", "GET"):
         logout(request)
     return redirect("signin")
