@@ -3,7 +3,7 @@ from userManagement.decorators import app_view
 
 
 @app_view(
-    app_slug='dashboard',
+    app_slug='digital-system',
     app_name='Digital System',
     app_description='COB operations and workflows',
     icon='fas fa-chart-line',
