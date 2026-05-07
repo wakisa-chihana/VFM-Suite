@@ -8,3 +8,6 @@ from userManagement.decorators import require_permission
 def dashboard(request):
     return render(request, 'vfmDigitalSystem/dashboard.html')
 
+@login_required
+def schedules(request):
+    return render(request, 'vfmDigitalSystem/schedules.html')
