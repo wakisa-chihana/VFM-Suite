@@ -7,6 +7,7 @@ from django.urls import reverse
 from django.utils.safestring import mark_safe
 
 from .models import User
+from .modelsComponents.app import App
 from .modelsComponents.permission import Permission
 from .modelsComponents.roles import Role, RolePermission
 from .modelsComponents.userRole import UserRole
@@ -58,6 +59,37 @@ class ExpiringRoleFilter(admin.SimpleListFilter):
 # =========================================================
 # PERMISSION ADMIN - Professional Configuration
 # =========================================================
+
+
+@admin.register(App)
+class AppAdmin(admin.ModelAdmin):
+    list_display = ('id', 'name', 'slug', 'url_name', 'is_active', 'order', 'role_count', 'created_at')
+    list_filter = ('is_active', 'created_at')
+    search_fields = ('name', 'slug', 'description', 'url_name')
+    prepopulated_fields = {'slug': ('name',)}
+    readonly_fields = ('id', 'created_at', 'updated_at')
+    ordering = ('order', 'name')
+    list_per_page = 50
+
+    fieldsets = (
+        ('Basic Information', {
+            'fields': ('id', 'name', 'slug', 'description')
+        }),
+        ('Presentation', {
+            'fields': ('icon', 'url_name', 'color_from', 'color_to')
+        }),
+        ('Display', {
+            'fields': ('is_active', 'order')
+        }),
+        ('Timestamps', {
+            'fields': ('created_at', 'updated_at'),
+            'classes': ('collapse',)
+        }),
+    )
+
+    def role_count(self, obj):
+        return obj.roles.count()
+    role_count.short_description = 'Roles'
 
 @admin.register(Permission)
 class PermissionAdmin(admin.ModelAdmin):
@@ -179,6 +211,7 @@ class RoleAdmin(admin.ModelAdmin):
     date_hierarchy = 'created_at'
     inlines = [RolePermissionInline]
     actions = ['activate_roles', 'deactivate_roles']
+    filter_horizontal = ('apps',)
 
     fieldsets = (
         ('Basic Information', {
@@ -186,7 +219,7 @@ class RoleAdmin(admin.ModelAdmin):
             'description': 'Core role information and unique identifier'
         }),
         ('Details', {
-            'fields': ('description', 'is_active'),
+            'fields': ('description', 'is_active', 'apps'),
         }),
         ('Statistics', {
             'fields': ('role_statistics',),
@@ -548,6 +581,7 @@ class UserAdmin(admin.ModelAdmin):
     list_display = ('id', 'username_display', 'full_name_display', 'email_display', 'phone', 'staff_badge', 'status_badge', 'role_count_display', 'date_joined_formatted', 'last_login_display')
     list_filter = ('is_active', 'is_staff', 'is_superuser', 'date_joined', 'last_login')
     search_fields = ('username', 'email', 'first_name', 'last_name', 'phone')
+    filter_horizontal = ('apps',)
     raw_id_fields = ('groups', 'user_permissions')
     readonly_fields = ('id', 'date_joined', 'last_login', 'user_statistics', 'roles_display')
     list_per_page = 50
@@ -565,7 +599,7 @@ class UserAdmin(admin.ModelAdmin):
             'fields': ('first_name', 'last_name', 'phone'),
         }),
         ('Permissions & Status', {
-            'fields': ('is_active', 'is_staff', 'is_superuser', 'groups', 'user_permissions'),
+            'fields': ('is_active', 'is_staff', 'is_superuser', 'groups', 'user_permissions', 'apps'),
         }),
         ('Roles & Statistics', {
             'fields': ('roles_display', 'user_statistics'),

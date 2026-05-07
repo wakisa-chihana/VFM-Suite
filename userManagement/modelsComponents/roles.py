@@ -2,6 +2,7 @@ import uuid
 from django.conf import settings
 from django.db import models
 from django.utils.text import slugify
+from .app import App
 from .permission import Permission
 
 
@@ -32,6 +33,12 @@ class Role(models.Model):
         Permission,
         through="RolePermission",
         related_name="roles",
+    )
+    apps = models.ManyToManyField(
+        App,
+        blank=True,
+        related_name="roles",
+        help_text="Apps available to this role",
     )
     created_at  = models.DateTimeField(auto_now_add=True)
     updated_at  = models.DateTimeField(auto_now=True)

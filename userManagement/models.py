@@ -3,8 +3,10 @@ import uuid
 from django.contrib.auth.models import AbstractBaseUser, PermissionsMixin, BaseUserManager
 from django.core.validators import RegexValidator
 from django.db import models
+from django.db.models import Q
 from django.utils import timezone
 from django.utils.functional import cached_property
+from userManagement.modelsComponents.app import App
 from userManagement.modelsComponents.permission import Permission
 from userManagement.modelsComponents.roles import Role, RolePermission
 from userManagement.modelsComponents.userRole import UserRole
@@ -112,6 +114,12 @@ class User(AbstractBaseUser, PermissionsMixin):
     )
 
     roles = models.ManyToManyField(Role, through=UserRole, through_fields=('user', 'role'), related_name='users')
+    apps = models.ManyToManyField(
+        App,
+        blank=True,
+        related_name='users',
+        help_text='Apps assigned directly to this user.',
+    )
 
     objects = UserManager()
 
@@ -155,4 +163,15 @@ class User(AbstractBaseUser, PermissionsMixin):
 
     def has_permission(self, code: str) -> bool:
         return code in self._permission_codes
+
+    @cached_property
+    def _app_slugs(self) -> set[str]:
+        return set(
+            App.objects.filter(
+                Q(users=self) | Q(roles__users=self)
+            ).values_list("slug", flat=True).distinct()
+        )
+
+    def has_app_access(self, app_slug: str) -> bool:
+        return app_slug in self._app_slugs
 
