@@ -1,234 +1,1097 @@
-
-  {% extends "vfmDigitalSystem/includes/base.html" %}
+{% extends "vfmDigitalSystem/includes/base.html" %}
 {% load static %}
 
-{% block title %}vfmDigitalSystem - Dashboard{% endblock %}
+{% block title %}vfmDigitalSystem - COB Schedule Management{% endblock %}
+
+{% block extra_css %}
+<link href='https://cdn.jsdelivr.net/npm/fullcalendar@6.1.14/index.global.min.css' rel='stylesheet' />
+{% endblock %}
 
 {% block content %}
-  <!-- MAIN CONTENT -->
+<!-- MAIN CONTENT -->
+<div class="container-fluid ">
   
-    <div class="container-fluid">
-      <div class="row">
-        <div class="col-12">
-          <div class="d-flex justify-content-between align-items-center mb-4">
-            <div class="">
-              <h1 class="fs-3 mb-1">Inventory</h1>
-              <p class="mb-0">Manage your product inventory</p>
-            </div>
+  <!-- Top Bar -->
+  <div class="row mb-2">
+    <div class="col-12">
+      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <nav aria-label="breadcrumb">
+          <ol class="breadcrumb small mb-0">
+            <li class="breadcrumb-item"><a href="#" class="text-decoration-none text-secondary">Operations</a></li>
+            <li class="breadcrumb-item active fw-medium">COB Schedules</li>
+          </ol>
+        </nav>
+        <div class="d-flex gap-1">
+          <div class="dropdown">
+            <button class="btn btn-outline-secondary btn-sm dropdown-toggle small" data-bs-toggle="dropdown">
+              <i class="ti ti-download me-1"></i>Export
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end shadow-sm small">
+              <li><a class="dropdown-item" href="#"><i class="ti ti-file-excel me-2"></i>Excel</a></li>
+              <li><a class="dropdown-item" href="#"><i class="ti ti-file-pdf me-2"></i>PDF</a></li>
+              <li><a class="dropdown-item" href="#"><i class="ti ti-calendar me-2"></i>iCal</a></li>
+            </ul>
+          </div>
+          <button class="btn btn-primary btn-sm small" data-bs-toggle="modal" data-bs-target="#createScheduleModal">
+            <i class="ti ti-plus me-1"></i>New Schedule
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Compact Stats Row -->
+  <div class="row g-2 mb-3">
+    <div class="col-xl-3 col-md-6">
+      <div class="card border-0 shadow-sm stat-card">
+        <div class="card-body p-3">
+          <div class="d-flex justify-content-between align-items-start">
             <div>
-              <a href="create-product.html" class="btn btn-primary">Add Product</a>
+              <p class="text-secondary mb-0" style="font-size: 0.7rem; letter-spacing: 0.5px;">ACTIVE NOW</p>
+              <h6 class="fw-bold mb-0 small">Michael Chen</h6>
+              <div class="d-flex align-items-center gap-1 mt-1">
+                <span class="live-dot"></span>
+                <small style="font-size: 0.65rem;" class="text-success">On duty · 3h 42m</small>
+              </div>
+            </div>
+            <div class="bg-primary bg-opacity-10 rounded-2 d-flex align-items-center justify-content-center" style="width: 36px; height: 36px;">
+              <span class="text-primary fw-bold" style="font-size: 0.8rem;">MC</span>
+            </div>
+          </div>
+          <div class="mt-2 pt-2 border-top">
+            <div class="d-flex justify-content-between" style="font-size: 0.65rem;">
+              <span class="text-secondary">Handover in</span>
+              <span class="fw-medium">4 days · May 12</span>
             </div>
           </div>
         </div>
       </div>
-      <div class="row">
-        <div class="col-12">
-          <div>
-            <div class="d-flex gap-2 mb-3 flex-wrap justify-content-between">
-              <input type="text" class="form-control" placeholder="Search products..." style="max-width: 250px;">
-              <div class="d-flex gap-2">
-
-                <button class="btn btn-outline-secondary">
-                  <i class="ti ti-filter"></i> Filter
-                </button>
-                <button class="btn btn-outline-secondary">
-                  <i class="ti ti-file-excel"></i> Excel
-                </button>
-                <button class="btn btn-outline-secondary">
-                  <i class="ti ti-file-pdf"></i> PDF
-                </button>
+    </div>
+    
+    <div class="col-xl-3 col-md-6">
+      <div class="card border-0 shadow-sm stat-card">
+        <div class="card-body p-3">
+          <div class="d-flex justify-content-between align-items-start">
+            <div>
+              <p class="text-secondary mb-0" style="font-size: 0.7rem; letter-spacing: 0.5px;">NEXT OPERATOR</p>
+              <h6 class="fw-bold mb-0 small">Sarah Johnson</h6>
+              <small style="font-size: 0.65rem;" class="text-secondary">Starts May 12 · 7d</small>
+            </div>
+            <div class="bg-success bg-opacity-10 rounded-2 d-flex align-items-center justify-content-center" style="width: 36px; height: 36px;">
+              <span class="text-success fw-bold" style="font-size: 0.8rem;">SJ</span>
+            </div>
+          </div>
+          <div class="mt-2 pt-2 border-top">
+            <div class="d-flex justify-content-between" style="font-size: 0.65rem;">
+              <span class="text-secondary">Backup</span>
+              <span class="fw-medium text-success">Robert Davis</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+    <div class="col-xl-3 col-md-6">
+      <div class="card border-0 shadow-sm stat-card">
+        <div class="card-body p-3">
+          <p class="text-secondary mb-0" style="font-size: 0.7rem; letter-spacing: 0.5px;">CYCLE PROGRESS</p>
+          <div class="d-flex align-items-end gap-2 mb-1">
+            <h5 class="fw-bold mb-0">57%</h5>
+            <small style="font-size: 0.65rem;" class="text-secondary">4/7 days</small>
+          </div>
+          <div class="progress" style="height: 5px; border-radius: 3px;">
+            <div class="progress-bar bg-primary" style="width: 57%"></div>
+          </div>
+          <div class="mt-1 d-flex justify-content-between" style="font-size: 0.6rem;">
+            <span class="text-secondary">May 7</span>
+            <span class="text-secondary">May 13</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+    <div class="col-xl-3 col-md-6">
+      <div class="card border-0 shadow-sm stat-card">
+        <div class="card-body p-3">
+          <p class="text-secondary mb-0" style="font-size: 0.7rem; letter-spacing: 0.5px;">SYSTEM STATUS</p>
+          <div class="row g-1 mt-1">
+            <div class="col-6">
+              <div class="bg-light rounded-2 p-1 text-center">
+                <h6 class="fw-bold mb-0 text-success" style="font-size: 0.75rem;">3</h6>
+                <small style="font-size: 0.55rem;" class="text-secondary">Active</small>
+              </div>
+            </div>
+            <div class="col-6">
+              <div class="bg-light rounded-2 p-1 text-center">
+                <h6 class="fw-bold mb-0 text-warning" style="font-size: 0.75rem;">1</h6>
+                <small style="font-size: 0.55rem;" class="text-secondary">Override</small>
+              </div>
+            </div>
+            <div class="col-6">
+              <div class="bg-light rounded-2 p-1 text-center">
+                <h6 class="fw-bold mb-0 text-secondary" style="font-size: 0.75rem;">1</h6>
+                <small style="font-size: 0.55rem;" class="text-secondary">Paused</small>
+              </div>
+            </div>
+            <div class="col-6">
+              <div class="bg-light rounded-2 p-1 text-center">
+                <h6 class="fw-bold mb-0 text-info" style="font-size: 0.75rem;">4</h6>
+                <small style="font-size: 0.55rem;" class="text-secondary">Backups</small>
               </div>
             </div>
           </div>
-          <div class="card table-responsive ">
-            <table class="table mb-0 text-nowrap table-hover">
-              <thead class="table-light border-light">
-                <tr>
-                  <th>Image</th>
+        </div>
+      </div>
+    </div>
+  </div>
 
-                  <th>Code</th>
-                  <th>Category</th>
-                  <th>Brand</th>
-                  <th>Price</th>
-                  <th>Unit</th>
-                  <th>Quantity</th>
-                  <th>Action</th>
+  <!-- Compact Alert Banner -->
+  <div class="row mb-3">
+    <div class="col-12">
+      <div class="alert alert-warning border-0 shadow-sm d-flex align-items-center justify-content-between py-2 px-3 mb-0" role="alert">
+        <div class="d-flex align-items-center gap-2">
+          <i class="ti ti-alert-triangle-filled text-warning" style="font-size: 1rem;"></i>
+          <div>
+            <span class="fw-medium small">Emergency Override: Robert Davis covering Michael Chen</span>
+            <span class="text-secondary" style="font-size: 0.7rem;"> · May 7-9, 2026</span>
+          </div>
+        </div>
+        <div class="d-flex gap-1">
+          <button class="btn btn-sm btn-outline-warning small py-0 px-2" data-bs-toggle="modal" data-bs-target="#overrideModal">Edit</button>
+          <button class="btn btn-sm btn-warning small py-0 px-2">End Now</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Grid: Calendar + Sidebar -->
+  <div class="row g-2 mb-3">
+    
+    <!-- Calendar Column -->
+    <div class="col-xl-8">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-header bg-white border-bottom py-3 px-3">
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+            <h5 class="mb-0 fw-bold" id="monthYearTitle">May 2026</h5>
+            <div class="d-flex gap-1">
+              <button class="btn btn-sm btn-outline-secondary py-1 px-2" id="calendarPrev"><i class="ti ti-chevron-left" style="font-size: 0.8rem;"></i></button>
+              <button class="btn btn-sm btn-outline-primary py-1 px-3" id="calendarToday">Today</button>
+              <button class="btn btn-sm btn-outline-secondary py-1 px-2" id="calendarNext"><i class="ti ti-chevron-right" style="font-size: 0.8rem;"></i></button>
+            </div>
+          </div>
+        </div>
+        <div class="card-body p-3">
+          <div id="calendar"></div>
+        </div>
+      </div>
+    </div>
+    
+    <!-- Sidebar -->
+    <div class="col-xl-4">
+      <div class="d-flex flex-column gap-2 h-100">
+        
+        <!-- Rotation Sequence -->
+        <div class="card border-0 shadow-sm flex-grow-1">
+          <div class="card-header bg-white border-bottom py-2 px-3">
+            <h6 class="mb-0 small fw-semibold"><i class="ti ti-git-branch me-1 text-primary"></i>Rotation Sequence</h6>
+          </div>
+          <div class="card-body p-0">
+            <div class="list-group list-group-flush">
+              <div class="list-group-item border-0 px-3 py-2">
+                <div class="d-flex gap-2">
+                  <div class="timeline-marker bg-primary rounded-circle mt-1" style="min-width: 8px; height: 8px;"></div>
+                  <div class="flex-grow-1">
+                    <div class="d-flex justify-content-between align-items-start">
+                      <div>
+                        <strong style="font-size: 0.75rem;">Michael Chen</strong>
+                        <small class="text-secondary d-block" style="font-size: 0.6rem;">Senior Ops Analyst</small>
+                      </div>
+                      <span class="badge bg-primary rounded-pill" style="font-size: 0.55rem;">Current</span>
+                    </div>
+                    <div class="d-flex justify-content-between text-secondary mt-1" style="font-size: 0.6rem;">
+                      <span>May 7-11</span><span>5 days · Weekly</span>
+                    </div>
+                    <div class="progress mt-1" style="height: 3px;"><div class="progress-bar bg-primary" style="width: 60%"></div></div>
+                  </div>
+                </div>
+              </div>
+              <div class="list-group-item border-0 px-3 py-2 bg-warning bg-opacity-10">
+                <div class="d-flex gap-2">
+                  <div class="timeline-marker bg-warning rounded-circle mt-1" style="min-width: 8px; height: 8px;"></div>
+                  <div class="flex-grow-1">
+                    <div class="d-flex justify-content-between align-items-start">
+                      <div>
+                        <strong style="font-size: 0.75rem;">Robert Davis</strong>
+                        <small class="text-secondary d-block" style="font-size: 0.6rem;">Override Replacement</small>
+                      </div>
+                      <span class="badge bg-warning rounded-pill" style="font-size: 0.55rem;">Override</span>
+                    </div>
+                    <div class="d-flex justify-content-between text-secondary mt-1" style="font-size: 0.6rem;">
+                      <span>May 7-9</span><span>3 days · Temp</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="list-group-item border-0 px-3 py-2">
+                <div class="d-flex gap-2">
+                  <div class="timeline-marker bg-success rounded-circle mt-1" style="min-width: 8px; height: 8px;"></div>
+                  <div class="flex-grow-1">
+                    <div class="d-flex justify-content-between align-items-start">
+                      <div>
+                        <strong style="font-size: 0.75rem;">Sarah Johnson</strong>
+                        <small class="text-secondary d-block" style="font-size: 0.6rem;">Ops Specialist</small>
+                      </div>
+                      <span class="badge bg-success rounded-pill" style="font-size: 0.55rem;">Next</span>
+                    </div>
+                    <div class="d-flex justify-content-between text-secondary mt-1" style="font-size: 0.6rem;">
+                      <span>May 12-18</span><span>7 days · Weekly</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="list-group-item border-0 px-3 py-2">
+                <div class="d-flex gap-2">
+                  <div class="timeline-marker bg-info rounded-circle mt-1" style="min-width: 8px; height: 8px;"></div>
+                  <div class="flex-grow-1">
+                    <div class="d-flex justify-content-between align-items-start">
+                      <div>
+                        <strong style="font-size: 0.75rem;">David Lee</strong>
+                        <small class="text-secondary d-block" style="font-size: 0.6rem;">Jr Ops Analyst</small>
+                      </div>
+                      <span class="badge bg-info rounded-pill" style="font-size: 0.55rem;">Upcoming</span>
+                    </div>
+                    <div class="d-flex justify-content-between text-secondary mt-1" style="font-size: 0.6rem;">
+                      <span>May 19-Jun 1</span><span>14 days · Bi-weekly</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        
+        <!-- Quick Actions -->
+        <div class="card border-0 shadow-sm">
+          <div class="card-header bg-white border-bottom py-2 px-3">
+            <h6 class="mb-0 small fw-semibold"><i class="ti ti-bolt me-1 text-warning"></i>Quick Actions</h6>
+          </div>
+          <div class="card-body p-2">
+            <div class="d-grid gap-1">
+              <button class="btn btn-outline-primary btn-sm small text-start py-1" data-bs-toggle="modal" data-bs-target="#overrideModal">
+                <i class="ti ti-user-edit me-1"></i>Create Override
+              </button>
+              <button class="btn btn-outline-info btn-sm small text-start py-1" data-bs-toggle="modal" data-bs-target="#swapModal">
+                <i class="ti ti-arrows-exchange me-1"></i>Swap Shifts
+              </button>
+              <button class="btn btn-outline-success btn-sm small text-start py-1">
+                <i class="ti ti-player-play me-1"></i>Force Rotation
+              </button>
+              <button class="btn btn-outline-secondary btn-sm small text-start py-1">
+                <i class="ti ti-player-pause me-1"></i>Pause Schedule
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Active Schedules Table -->
+  <div class="row mb-3">
+    <div class="col-12">
+      <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white border-bottom py-2 px-3">
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <h6 class="mb-0 small fw-semibold"><i class="ti ti-list-check me-1 text-primary"></i>Active Schedules</h6>
+            <div class="d-flex gap-1">
+              <div class="input-group input-group-sm" style="width: 180px;">
+                <span class="input-group-text bg-white border-end-0 py-0"><i class="ti ti-search text-secondary" style="font-size: 0.7rem;"></i></span>
+                <input type="text" class="form-control form-control-sm border-start-0 ps-0 small py-0" placeholder="Search...">
+              </div>
+              <button class="btn btn-sm btn-outline-secondary py-0"><i class="ti ti-filter" style="font-size: 0.7rem;"></i></button>
+            </div>
+          </div>
+        </div>
+        <div class="card-body p-0">
+          <div class="table-responsive">
+            <table class="table mb-0 table-hover align-middle small">
+              <thead class="table-light">
+                <tr>
+                  <th class="ps-3" style="font-size: 0.7rem;">Schedule</th>
+                  <th style="font-size: 0.7rem;">Current</th>
+                  <th style="font-size: 0.7rem;">Next</th>
+                  <th style="font-size: 0.7rem;">Rotation</th>
+                  <th style="font-size: 0.7rem;">Duration</th>
+                  <th style="font-size: 0.7rem;">Status</th>
+                  <th class="text-end pe-3" style="font-size: 0.7rem;">Actions</th>
                 </tr>
               </thead>
               <tbody>
-                <tr class="align-middle ">
-                  <td><a href=""><img src="./assets/images/product-1.png" alt="" class="avatar avatar-md rounded" /><span class="ms-3">Gaming Joy Stick</span></a>
+                <tr>
+                  <td class="ps-3">
+                    <span class="fw-medium" style="font-size: 0.75rem;">Evening COB</span>
+                    <small class="text-secondary d-block" style="font-size: 0.6rem;">Daily close of business</small>
                   </td>
-
-                  <td>PRD001</td>
-                  <td>Electronics</td>
-                  <td>Brand Name</td>
-                  <td>$99.99</td>
-                  <td>pcs</td>
-                  <td>150</td>
-                  <td class="">
-                    <a href="#" class=""><i class="ti ti-edit "></i></a>
-                    <a href="#" class="link-danger"><i class="ti ti-trash ms-2"></i></a>
+                  <td>
+                    <div class="d-flex align-items-center gap-1">
+                      <div class="user-avatar-sm bg-primary rounded-circle text-white" style="width: 24px; height: 24px; font-size: 0.6rem;">MC</div>
+                      <div>
+                        <span class="fw-medium" style="font-size: 0.7rem;">Michael Chen</span>
+                        <small class="text-secondary d-block" style="font-size: 0.55rem;">Since May 7</small>
+                      </div>
+                    </div>
                   </td>
-                </tr>
-                <tr class="align-middle">
-                  <td><a href=""><img src="./assets/images/product-2.png" alt="" class="avatar avatar-md rounded" /><span class="ms-3">Wireless Earphones</span></a>
-                  </td>
-                  <td>PRD002</td>
-                  <td>Electronics</td>
-                  <td>Tech Pro</td>
-                  <td>$89.99</td>
-                  <td>pcs</td>
-                  <td>320</td>
-                  <td class="">
-                    <a href="#" class=""><i class="ti ti-edit "></i></a>
-                    <a href="#" class="link-danger"><i class="ti ti-trash ms-2"></i></a>
+                  <td style="font-size: 0.7rem;">Sarah Johnson</td>
+                  <td><span class="badge bg-primary bg-opacity-10 text-primary" style="font-size: 0.6rem;">Weekly</span></td>
+                  <td style="font-size: 0.7rem;">7 days</td>
+                  <td><span class="d-flex align-items-center gap-1" style="font-size: 0.65rem;"><span class="live-dot-sm bg-success rounded-circle"></span>Active</span></td>
+                  <td class="text-end pe-3">
+                    <div class="btn-group btn-group-sm">
+                      <button class="btn btn-outline-secondary btn-sm py-0 px-1" title="Edit"><i class="ti ti-edit" style="font-size: 0.7rem;"></i></button>
+                      <button class="btn btn-outline-secondary btn-sm py-0 px-1" title="Pause"><i class="ti ti-player-pause" style="font-size: 0.7rem;"></i></button>
+                      <button class="btn btn-outline-secondary btn-sm py-0 px-1" title="History"><i class="ti ti-history" style="font-size: 0.7rem;"></i></button>
+                    </div>
                   </td>
                 </tr>
-                <tr class="align-middle">
-                 <td><a href=""><img src="./assets/images/product-3.png" alt="" class="avatar avatar-md rounded" /><span class="ms-3">Smart Watch Pro</span></a>
+                <tr>
+                  <td class="ps-3">
+                    <span class="fw-medium" style="font-size: 0.75rem;">Weekend Duty</span>
+                    <small class="text-secondary d-block" style="font-size: 0.6rem;">Sat-Sun coverage</small>
                   </td>
-                  <td>PRD003</td>
-                  <td>Electronics</td>
-                  <td>Tech Pro</td>
-                  <td>$98.00</td>
-                  <td>pcs</td>
-                  <td>200</td>
-                  <td class="">
-                    <a href="#" class=""><i class="ti ti-edit "></i></a>
-                    <a href="#" class="link-danger"><i class="ti ti-trash ms-2"></i></a>
+                  <td>
+                    <div class="d-flex align-items-center gap-1">
+                      <div class="user-avatar-sm bg-success rounded-circle text-white" style="width: 24px; height: 24px; font-size: 0.6rem;">DL</div>
+                      <div>
+                        <span class="fw-medium" style="font-size: 0.7rem;">David Lee</span>
+                        <small class="text-secondary d-block" style="font-size: 0.55rem;">Since May 3</small>
+                      </div>
+                    </div>
                   </td>
-                </tr>
-                <tr class="align-middle">
-                  <td><a href=""><img src="./assets/images/product-4.png" alt="" class="avatar avatar-md rounded" /><span class="ms-3">USB-C Fast Charger</span></a>
-                  </td>
-                  <td>PRD004</td>
-                  <td>Electronics</td>
-                  <td>Tech Pro</td>
-                  <td>$86.00</td>
-                  <td>pcs</td>
-                  <td>80</td>
-                  <td class="">
-                    <a href="#" class=""><i class="ti ti-edit "></i></a>
-                    <a href="#" class="link-danger"><i class="ti ti-trash ms-2"></i></a>
+                  <td style="font-size: 0.7rem;">Lisa Moore</td>
+                  <td><span class="badge bg-info bg-opacity-10 text-info" style="font-size: 0.6rem;">Bi-weekly</span></td>
+                  <td style="font-size: 0.7rem;">14 days</td>
+                  <td><span class="d-flex align-items-center gap-1" style="font-size: 0.65rem;"><span class="live-dot-sm bg-success rounded-circle"></span>Active</span></td>
+                  <td class="text-end pe-3">
+                    <div class="btn-group btn-group-sm">
+                      <button class="btn btn-outline-secondary btn-sm py-0 px-1" title="Edit"><i class="ti ti-edit" style="font-size: 0.7rem;"></i></button>
+                      <button class="btn btn-outline-secondary btn-sm py-0 px-1" title="Pause"><i class="ti ti-player-pause" style="font-size: 0.7rem;"></i></button>
+                      <button class="btn btn-outline-secondary btn-sm py-0 px-1" title="History"><i class="ti ti-history" style="font-size: 0.7rem;"></i></button>
+                    </div>
                   </td>
                 </tr>
-                <tr class="align-middle">
-                  <td><a href=""><img src="./assets/images/product-5.png" alt="" class="avatar avatar-md rounded" /><span class="ms-3">Portable Bluetooth Speaker</span></a>
+                <tr>
+                  <td class="ps-3">
+                    <span class="fw-medium" style="font-size: 0.75rem;">Daily Rotation</span>
+                    <small class="text-secondary d-block" style="font-size: 0.6rem;">Quick handover cycle</small>
                   </td>
-                  <td>PRD005</td>
-                  <td>Electronics</td>
-                  <td>Tech Pro</td>
-                  <td>$32.00</td>
-                  <td>pcs</td>
-                  <td>110</td>
-                  <td class="">
-                    <a href="#" class=""><i class="ti ti-edit "></i></a>
-                    <a href="#" class="link-danger"><i class="ti ti-trash ms-2"></i></a>
+                  <td>
+                    <div class="d-flex align-items-center gap-1">
+                      <div class="user-avatar-sm bg-secondary rounded-circle text-white" style="width: 24px; height: 24px; font-size: 0.6rem;">LM</div>
+                      <div>
+                        <span class="fw-medium" style="font-size: 0.7rem;">Lisa Moore</span>
+                        <small class="text-secondary d-block" style="font-size: 0.55rem;">Since Apr 30</small>
+                      </div>
+                    </div>
                   </td>
-                </tr>
-                <tr class="align-middle">
-                  <td><a href=""><img src="./assets/images/product-6.png" alt="" class="avatar avatar-md rounded" /><span class="ms-3">Magic Keyboard</span></a>
-                  </td>
-                  <td>PRD006</td>
-                  <td>Electronics</td>
-                  <td>Tech Pro</td>
-                  <td>$49.00</td>
-                  <td>pcs</td>
-                  <td>10</td>
-                  <td class="">
-                    <a href="#" class=""><i class="ti ti-edit "></i></a>
-                    <a href="#" class="link-danger"><i class="ti ti-trash ms-2"></i></a>
-                  </td>
-                </tr>
-                <tr class="align-middle">
-                  <td><a href=""><img src="./assets/images/product-7.png" alt="" class="avatar avatar-md rounded" /><span class="ms-3">MacBook Pro 16"</span></a>
-                  </td>
-                  <td>PRD007</td>
-                  <td>Electronics</td>
-                  <td>Tech Pro</td>
-                  <td>$99.00</td>
-                  <td>pcs</td>
-                  <td>10</td>
-                  <td class="">
-                    <a href="#" class=""><i class="ti ti-edit "></i></a>
-                    <a href="#" class="link-danger"><i class="ti ti-trash ms-2"></i></a>
-                  </td>
-                </tr>
-                <tr class="align-middle">
-                  <td><a href=""><img src="./assets/images/product-8.png" alt="" class="avatar avatar-md rounded" /><span class="ms-3">Wireless Earphones</span></a>
-                  </td>
-                  <td>PRD008</td>
-                  <td>Electronics</td>
-                  <td>Tech Pro</td>
-                  <td>$109.00</td>
-                  <td>pcs</td>
-                  <td>200</td>
-                  <td class="">
-                    <a href="#" class=""><i class="ti ti-edit "></i></a>
-                    <a href="#" class="link-danger"><i class="ti ti-trash ms-2"></i></a>
+                  <td style="font-size: 0.7rem;">Michael Chen</td>
+                  <td><span class="badge bg-secondary bg-opacity-10 text-secondary" style="font-size: 0.6rem;">Daily</span></td>
+                  <td style="font-size: 0.7rem;">1 day</td>
+                  <td><span class="d-flex align-items-center gap-1" style="font-size: 0.65rem;"><span class="live-dot-sm bg-secondary rounded-circle"></span>Paused</span></td>
+                  <td class="text-end pe-3">
+                    <div class="btn-group btn-group-sm">
+                      <button class="btn btn-outline-secondary btn-sm py-0 px-1" title="Edit"><i class="ti ti-edit" style="font-size: 0.7rem;"></i></button>
+                      <button class="btn btn-outline-success btn-sm py-0 px-1" title="Resume"><i class="ti ti-player-play" style="font-size: 0.7rem;"></i></button>
+                      <button class="btn btn-outline-secondary btn-sm py-0 px-1" title="History"><i class="ti ti-history" style="font-size: 0.7rem;"></i></button>
+                    </div>
                   </td>
                 </tr>
               </tbody>
-              <tfoot class="">
-
-                <tr>
-                  <td class="border-bottom-0">Showing product per page</td>
-                  <td colspan="9" class="border-bottom-0">
-                    <nav aria-label="Page navigation" class="d-flex justify-content-end">
-                      <ul class="pagination mb-0">
-                        <li class="page-item disabled">
-                          <a class="page-link" href="#" tabindex="-1">Previous</a>
-                        </li>
-                        <li class="page-item active"><a class="page-link" href="#">1</a></li>
-                        <li class="page-item"><a class="page-link" href="#">2</a></li>
-                        <li class="page-item"><a class="page-link" href="#">3</a></li>
-                        <li class="page-item">
-                          <a class="page-link" href="#">Next</a>
-                        </li>
-                      </ul>
-                    </nav>
-                  </td>
-                </tr>
-
-              </tfoot>
             </table>
           </div>
-
-
         </div>
-
-      </div>
-    <div class="row">
-        <div class="col-12">
-<footer class="text-center py-2 mt-6 text-secondary ">
-        <p class="mb-0">Copyright © 2026 InApp Inventory Dashboard. Developed by <a href="https://codescandy.com/" target="_blank" class="text-primary">CodesCandy</a> • Distributed by <a href="https://themewagon.com/" target="_blank" class="text-primary">ThemeWagon</a> </p>
-      </footer>
+        <div class="card-footer bg-white border-top py-1 px-3">
+          <div class="d-flex justify-content-between align-items-center">
+            <small class="text-secondary" style="font-size: 0.6rem;">3 of 5 schedules</small>
+            <nav>
+              <ul class="pagination pagination-sm mb-0" style="font-size: 0.6rem;">
+                <li class="page-item disabled"><a class="page-link py-0 px-1" href="#"><i class="ti ti-chevron-left"></i></a></li>
+                <li class="page-item active"><a class="page-link py-0 px-2" href="#">1</a></li>
+                <li class="page-item"><a class="page-link py-0 px-2" href="#">2</a></li>
+                <li class="page-item"><a class="page-link py-0 px-1" href="#"><i class="ti ti-chevron-right"></i></a></li>
+              </ul>
+            </nav>
+          </div>
         </div>
-
       </div>
-
-
-
-
     </div>
+  </div>
+
+  <!-- Recent Activity -->
+  <div class="row">
+    <div class="col-12">
+      <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white border-bottom py-2 px-3 d-flex justify-content-between align-items-center">
+          <h6 class="mb-0 small fw-semibold"><i class="ti ti-activity me-1 text-secondary"></i>Recent Activity</h6>
+          <a href="#" class="btn btn-sm btn-link text-primary text-decoration-none small py-0" style="font-size: 0.7rem;">Full Log <i class="ti ti-arrow-right ms-1"></i></a>
+        </div>
+        <div class="card-body p-0">
+          <div class="list-group list-group-flush">
+            <div class="list-group-item border-0 px-3 py-2">
+              <div class="d-flex gap-2">
+                <div class="bg-success bg-opacity-10 rounded-circle d-flex align-items-center justify-content-center" style="width: 28px; height: 28px;">
+                  <i class="ti ti-user-check text-success" style="font-size: 0.7rem;"></i>
+                </div>
+                <div class="flex-grow-1">
+                  <div class="d-flex justify-content-between">
+                    <strong style="font-size: 0.7rem;">Override Created</strong>
+                    <small class="text-secondary" style="font-size: 0.6rem;">10:23 AM</small>
+                  </div>
+                  <small class="text-secondary" style="font-size: 0.6rem;">Robert Davis replaces Michael Chen · May 7-9</small>
+                </div>
+              </div>
+            </div>
+            <div class="list-group-item border-0 px-3 py-2">
+              <div class="d-flex gap-2">
+                <div class="bg-primary bg-opacity-10 rounded-circle d-flex align-items-center justify-content-center" style="width: 28px; height: 28px;">
+                  <i class="ti ti-rotate text-primary" style="font-size: 0.7rem;"></i>
+                </div>
+                <div class="flex-grow-1">
+                  <div class="d-flex justify-content-between">
+                    <strong style="font-size: 0.7rem;">Schedule Rotated</strong>
+                    <small class="text-secondary" style="font-size: 0.6rem;">Yesterday</small>
+                  </div>
+                  <small class="text-secondary" style="font-size: 0.6rem;">"Evening COB" rotated to Michael Chen · Weekly</small>
+                </div>
+              </div>
+            </div>
+            <div class="list-group-item border-0 px-3 py-2">
+              <div class="d-flex gap-2">
+                <div class="bg-info bg-opacity-10 rounded-circle d-flex align-items-center justify-content-center" style="width: 28px; height: 28px;">
+                  <i class="ti ti-arrows-exchange text-info" style="font-size: 0.7rem;"></i>
+                </div>
+                <div class="flex-grow-1">
+                  <div class="d-flex justify-content-between">
+                    <strong style="font-size: 0.7rem;">Shift Swap Approved</strong>
+                    <small class="text-secondary" style="font-size: 0.6rem;">May 5</small>
+                  </div>
+                  <small class="text-secondary" style="font-size: 0.6rem;">Lisa Moore ↔ David Lee swap approved</small>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- CREATE SCHEDULE MODAL -->
+<div class="modal fade" id="createScheduleModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content border-0 shadow">
+      <div class="modal-header bg-light border-bottom py-2 px-3">
+        <div>
+          <h6 class="modal-title fw-bold small">Create New Schedule</h6>
+          <small style="font-size: 0.65rem;" class="text-secondary">Configure rotation pattern and assign team members</small>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" style="font-size: 0.7rem;"></button>
+      </div>
+      <div class="modal-body p-3">
+        <form>
+          <div class="row g-2">
+            <div class="col-md-6">
+              <label class="form-label fw-medium" style="font-size: 0.7rem;">Schedule Name *</label>
+              <input type="text" class="form-control form-control-sm small" placeholder="e.g., Evening COB Duty">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-medium" style="font-size: 0.7rem;">Start Date *</label>
+              <div class="input-group input-group-sm">
+                <span class="input-group-text bg-white"><i class="ti ti-calendar" style="font-size: 0.7rem;"></i></span>
+                <input type="date" class="form-control form-control-sm small" value="2026-05-07">
+              </div>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-medium" style="font-size: 0.7rem;">Rotation Type *</label>
+              <select class="form-select form-select-sm small" id="modalRotationType">
+                <option value="daily">Daily</option>
+                <option value="weekly" selected>Weekly</option>
+                <option value="biweekly">Bi-weekly</option>
+                <option value="monthly">Monthly</option>
+                <option value="custom">Custom Interval</option>
+              </select>
+            </div>
+            <div class="col-md-6" id="modalCustomDays" style="display: none;">
+              <label class="form-label fw-medium" style="font-size: 0.7rem;">Custom Days</label>
+              <input type="number" class="form-control form-control-sm small" value="2" min="1">
+            </div>
+            
+            <!-- Preview Table -->
+            <div class="col-12">
+              <label class="form-label fw-medium" style="font-size: 0.7rem;">Rotation Preview</label>
+              <div class="card bg-light border">
+                <div class="card-body p-2">
+                  <div class="table-responsive">
+                    <table class="table table-sm bg-white mb-0 small">
+                      <thead class="table-light">
+                        <tr><th style="font-size: 0.6rem;">Order</th><th style="font-size: 0.6rem;">User</th><th style="font-size: 0.6rem;">Start</th><th style="font-size: 0.6rem;">End</th><th style="font-size: 0.6rem;">Days</th></tr>
+                      </thead>
+                      <tbody>
+                        <tr><td style="font-size: 0.65rem;">1</td><td style="font-size: 0.65rem;">Michael Chen</td><td style="font-size: 0.65rem;">May 7</td><td style="font-size: 0.65rem;">May 13</td><td style="font-size: 0.65rem;">7</td></tr>
+                        <tr><td style="font-size: 0.65rem;">2</td><td style="font-size: 0.65rem;">Sarah Johnson</td><td style="font-size: 0.65rem;">May 14</td><td style="font-size: 0.65rem;">May 20</td><td style="font-size: 0.65rem;">7</td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            </div>
+            
+            <!-- Members -->
+            <div class="col-12">
+              <label class="form-label fw-medium" style="font-size: 0.7rem;">Team Members Sequence</label>
+              <div id="memberSequence">
+                <div class="d-flex align-items-center gap-1 mb-1 member-row">
+                  <span class="badge bg-secondary rounded-pill" style="font-size: 0.55rem;">1</span>
+                  <select class="form-select form-select-sm small flex-grow-1">
+                    <option>Michael Chen</option><option>Sarah Johnson</option><option>David Lee</option>
+                  </select>
+                  <input type="number" class="form-control form-control-sm small" value="7" style="width: 55px;">
+                  <span class="text-secondary" style="font-size: 0.6rem;">d</span>
+                  <button class="btn btn-sm btn-outline-danger py-0 px-1 remove-member" style="font-size: 0.6rem;">×</button>
+                </div>
+                <div class="d-flex align-items-center gap-1 mb-1 member-row">
+                  <span class="badge bg-secondary rounded-pill" style="font-size: 0.55rem;">2</span>
+                  <select class="form-select form-select-sm small flex-grow-1">
+                    <option>Sarah Johnson</option><option>Michael Chen</option><option>David Lee</option>
+                  </select>
+                  <input type="number" class="form-control form-control-sm small" value="7" style="width: 55px;">
+                  <span class="text-secondary" style="font-size: 0.6rem;">d</span>
+                  <button class="btn btn-sm btn-outline-danger py-0 px-1 remove-member" style="font-size: 0.6rem;">×</button>
+                </div>
+              </div>
+              <button class="btn btn-sm btn-outline-primary small mt-1 py-0" id="addMember">
+                <i class="ti ti-plus me-1" style="font-size: 0.6rem;"></i>Add Member
+              </button>
+            </div>
+            
+            <div class="col-12">
+              <div class="row g-2">
+                <div class="col-md-4"><div class="form-check form-switch small"><input class="form-check-input" type="checkbox" checked><label class="form-check-label" style="font-size: 0.65rem;">Auto-Rotation</label></div></div>
+                <div class="col-md-4"><div class="form-check form-switch small"><input class="form-check-input" type="checkbox"><label class="form-check-label" style="font-size: 0.65rem;">Skip Weekends</label></div></div>
+                <div class="col-md-4"><div class="form-check form-switch small"><input class="form-check-input" type="checkbox"><label class="form-check-label" style="font-size: 0.65rem;">Skip Holidays</label></div></div>
+              </div>
+            </div>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer bg-light border-top py-2 px-3">
+        <button type="button" class="btn btn-outline-secondary btn-sm small" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-primary btn-sm small px-3">Create Schedule</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- OVERRIDE MODAL -->
+<div class="modal fade" id="overrideModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow">
+      <div class="modal-header bg-warning bg-opacity-10 border-bottom py-2 px-3">
+        <div>
+          <h6 class="modal-title fw-bold small">Temporary Override</h6>
+          <small style="font-size: 0.65rem;" class="text-secondary">Replace current assignee for specified dates</small>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" style="font-size: 0.7rem;"></button>
+      </div>
+      <div class="modal-body p-3">
+        <div class="mb-2">
+          <label class="form-label fw-medium small">Schedule</label>
+          <select class="form-select form-select-sm small"><option>Evening COB (Michael Chen)</option></select>
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-6">
+            <label class="form-label fw-medium small">From Date</label>
+            <div class="input-group input-group-sm"><span class="input-group-text"><i class="ti ti-calendar" style="font-size: 0.7rem;"></i></span><input type="date" class="form-control form-control-sm small" value="2026-05-07"></div>
+          </div>
+          <div class="col-6">
+            <label class="form-label fw-medium small">To Date</label>
+            <div class="input-group input-group-sm"><span class="input-group-text"><i class="ti ti-calendar" style="font-size: 0.7rem;"></i></span><input type="date" class="form-control form-control-sm small" value="2026-05-09"></div>
+          </div>
+        </div>
+        <div class="mb-2">
+          <label class="form-label fw-medium small">Replacement</label>
+          <select class="form-select form-select-sm small"><option>Robert Davis</option></select>
+        </div>
+        <div class="mb-2">
+          <label class="form-label fw-medium small">Reason</label>
+          <select class="form-select form-select-sm small mb-1"><option>Sick Leave</option><option>Emergency</option></select>
+          <textarea class="form-control form-control-sm small" rows="1" placeholder="Notes..."></textarea>
+        </div>
+        <div class="bg-light rounded-2 p-2 small" style="font-size: 0.6rem;">
+          <i class="ti ti-info-circle me-1 text-primary"></i> Auto-reverts on <strong>May 10, 2026</strong>
+        </div>
+      </div>
+      <div class="modal-footer bg-light border-top py-2 px-3">
+        <button type="button" class="btn btn-outline-secondary btn-sm small" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-warning btn-sm small px-3">Apply Override</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- SWAP MODAL -->
+<div class="modal fade" id="swapModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow">
+      <div class="modal-header bg-info bg-opacity-10 border-bottom py-2 px-3">
+        <div>
+          <h6 class="modal-title fw-bold small">Shift Swap</h6>
+          <small style="font-size: 0.65rem;" class="text-secondary">Swap COB duties between team members</small>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" style="font-size: 0.7rem;"></button>
+      </div>
+      <div class="modal-body p-3">
+        <div class="row g-2 mb-2">
+          <div class="col-6">
+            <label class="form-label fw-medium small">User A</label>
+            <select class="form-select form-select-sm small"><option>Michael Chen (May 7-11)</option></select>
+          </div>
+          <div class="col-6">
+            <label class="form-label fw-medium small">User B</label>
+            <select class="form-select form-select-sm small"><option>David Lee (May 19-1)</option></select>
+          </div>
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-6"><label class="form-label fw-medium small">Swap Date</label><input type="date" class="form-control form-control-sm small" value="2026-05-12"></div>
+          <div class="col-6"><label class="form-label fw-medium small">Duration</label><input type="number" class="form-control form-control-sm small" value="7"><small class="text-secondary" style="font-size: 0.55rem;">days</small></div>
+        </div>
+        <div class="form-check small"><input class="form-check-input" type="checkbox" checked><label class="form-check-label" style="font-size: 0.65rem;">Requires approval</label></div>
+      </div>
+      <div class="modal-footer bg-light border-top py-2 px-3">
+        <button type="button" class="btn btn-outline-secondary btn-sm small" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-info btn-sm small text-white px-3">Request Swap</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+  :root {
+    --primary: #E66239;
+    --success: #198754;
+    --warning: #ffc107;
+    --info: #0dcaf0;
+  }
   
+  body {
+    background: #f5f7fa;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    font-size: 0.8rem;
+  }
+  
+  .stat-card {
+    transition: all 0.2s ease;
+    border-radius: 8px;
+    min-height: 140px;
+  }
+  
+  .stat-card:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 16px rgba(0,0,0,0.06) !important;
+  }
+  
+  .live-dot {
+    width: 7px;
+    height: 7px;
+    background: #198754;
+    border-radius: 50%;
+    display: inline-block;
+    animation: livePulse 2s infinite;
+  }
+  
+  .live-dot-sm {
+    width: 5px;
+    height: 5px;
+    display: inline-block;
+  }
+  
+  @keyframes livePulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.5; transform: scale(1.3); }
+  }
+  
+  .calendar-grid {
+    border-collapse: separate;
+    border-spacing: 1px;
+  }
+  
+  .calendar-grid th {
+    font-weight: 600;
+    font-size: 0.6rem;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+    border: none;
+    padding: 6px 4px;
+  }
+  
+  .calendar-day {
+    height: 65px;
+    vertical-align: top;
+    padding: 5px;
+    border: 1px solid #e9ecef;
+    border-radius: 4px;
+    transition: all 0.15s ease;
+    cursor: pointer;
+    position: relative;
+  }
+  
+  .calendar-day:hover {
+    background-color: #f8f9ff;
+    border-color: #E66239 !important;
+  }
+  
+  .calendar-day.today {
+    border-color: #E66239 !important;
+    box-shadow: 0 0 0 1px rgba(230,98,57,0.2) !important;
+  }
+  
+  /* FullCalendar customizations */
+  #calendar {
+    font-size: 0.85rem;
+  }
+  
+  #calendar .fc-button-primary {
+    background-color: #E66239 !important;
+    border-color: #E66239 !important;
+  }
+  
+  #calendar .fc-button-primary:hover {
+    background-color: #d4501f !important;
+  }
+  
+  #calendar .fc-button-primary.fc-button-active {
+    background-color: #E66239 !important;
+  }
+  
+  #calendar .fc-col-header-cell {
+    padding: 8px 0 !important;
+    font-weight: 600;
+    font-size: 0.75rem !important;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  
+  #calendar .fc-daygrid-day {
+    border-radius: 4px;
+    min-height: 85px !important;
+    padding: 0 !important;
+  }
+  
+  #calendar .fc-daygrid-day-frame {
+    min-height: 85px !important;
+  }
+  
+  #calendar .fc-daygrid-day-number {
+    font-size: 1rem;
+    font-weight: 700;
+    padding: 6px 8px !important;
+    color: #212529;
+  }
+  
+  #calendar .fc-daygrid-day.fc-day-other .fc-daygrid-day-number {
+    color: #adb5bd;
+  }
+  
+  #calendar .fc-daygrid-day.fc-day-today {
+    background-color: rgba(230, 98, 57, 0.08) !important;
+  }
+  
+  #calendar .fc-daygrid-day.fc-day-today .fc-daygrid-day-number {
+    background-color: #E66239;
+    color: white;
+    border-radius: 4px;
+    width: fit-content;
+  }
+  
+  #calendar .fc-event {
+    border-radius: 3px;
+    padding: 2px 4px !important;
+    font-size: 0.7rem !important;
+    margin-top: 2px;
+  }
+  
+  #calendar .fc-event-title {
+    font-weight: 600;
+    white-space: normal;
+  }
+  
+  #calendar .fc-daygrid-day-custom {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
+  
+  #calendar .fc-day-number-custom {
+    font-size: 1rem;
+    font-weight: 700;
+    padding: 6px 8px;
+    color: #212529;
+  }
+  
+  #calendar .fc-daygrid-day-other .fc-day-number-custom {
+    color: #adb5bd;
+  }
+  
+  #calendar .fc-daygrid-day-events-custom {
+    flex-grow: 1;
+    overflow: hidden;
+  }
+  
+  .day-num {
+    font-weight: 600;
+    font-size: 0.7rem;
+    display: block;
+    margin-bottom: 3px;
+  }
+  
+  .calendar-events {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  
+  .event-chip {
+    padding: 1px 5px;
+    border-radius: 3px;
+    font-size: 0.55rem;
+    font-weight: 600;
+    color: white;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    cursor: pointer;
+  }
+  
+  .user-avatar-sm {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+  }
+  
+  .timeline-block {
+    transition: all 0.2s;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  
+  .timeline-block:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 3px 8px rgba(0,0,0,0.08);
+  }
+  
+  .member-row {
+    transition: all 0.15s;
+  }
+  
+  .member-row:hover {
+    background: #f8f9ff;
+    border-radius: 4px;
+  }
+  
+  .bg-opacity-10 {
+    --bs-bg-opacity: 0.08;
+  }
+  
+  .future-start {
+    border: 1px dashed #198754 !important;
+  }
+  
+  .small {
+    font-size: 0.75rem !important;
+  }
+  
+  .btn-primary {
+    background-color: var(--primary) !important;
+    border-color: var(--primary) !important;
+  }
+  
+  .btn-primary:hover {
+    background-color: #d4501f !important;
+    border-color: #d4501f !important;
+  }
+  
+  .btn-outline-primary {
+    color: var(--primary) !important;
+    border-color: var(--primary) !important;
+  }
+  
+  .btn-outline-primary:hover {
+    background-color: var(--primary) !important;
+    border-color: var(--primary) !important;
+    color: white !important;
+  }
+  
+  @media (max-width: 768px) {
+    .calendar-day {
+      height: 45px;
+      padding: 3px;
+    }
+    .event-chip {
+      font-size: 0.45rem;
+      padding: 1px 3px;
+    }
+    .day-num {
+      font-size: 0.6rem;
+    }
+  }
+</style>
+
+<script src='https://cdn.jsdelivr.net/npm/fullcalendar@6.1.14/index.global.min.js'></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  // Initialize FullCalendar
+  const calendarEl = document.getElementById('calendar');
+  const calendar = new FullCalendar.Calendar(calendarEl, {
+    initialView: 'dayGridMonth',
+    initialDate: '2026-05-07',
+    headerToolbar: false,
+    height: 'auto',
+    contentHeight: 'auto',
+    dayCellClassNames: 'fc-day-custom',
+    dayCellContent: function(arg) {
+      let html = '<div class="fc-daygrid-day-custom">';
+      html += '<div class="fc-day-number-custom">' + arg.date.getDate() + '</div>';
+      html += '<div class="fc-day-events-custom"></div>';
+      html += '</div>';
+      return { html: html };
+    },
+    events: [
+      {
+        title: 'Michael Chen',
+        start: '2026-05-07',
+        end: '2026-05-12',
+        backgroundColor: '#E66239',
+        borderColor: '#E66239',
+        extendedProps: {
+          operator: 'Michael Chen',
+          type: 'COB'
+        }
+      },
+      {
+        title: 'Robert Davis',
+        start: '2026-05-07',
+        end: '2026-05-10',
+        backgroundColor: '#ffc107',
+        borderColor: '#ffc107',
+        extendedProps: {
+          operator: 'Robert Davis',
+          type: 'Override'
+        }
+      },
+      {
+        title: 'Sarah Johnson',
+        start: '2026-05-12',
+        end: '2026-05-19',
+        backgroundColor: '#198754',
+        borderColor: '#198754',
+        extendedProps: {
+          operator: 'Sarah Johnson',
+          type: 'COB'
+        }
+      },
+      {
+        title: 'David Lee',
+        start: '2026-05-19',
+        end: '2026-06-02',
+        backgroundColor: '#0dcaf0',
+        borderColor: '#0dcaf0',
+        extendedProps: {
+          operator: 'David Lee',
+          type: 'COB'
+        }
+      }
+    ],
+    eventClick: function(info) {
+      const event = info.event;
+      console.log('Event clicked:', event.title);
+    },
+    eventDrop: function(info) {
+      console.log('Event dropped:', info.event.title, info.event.start);
+    },
+    datesSet: function(info) {
+      const monthYear = info.view.title;
+      document.getElementById('monthYearTitle').textContent = monthYear;
+    }
+  });
+
+  calendar.render();
+
+  // Navigation buttons
+  document.getElementById('calendarPrev').addEventListener('click', function() {
+    calendar.prev();
+  });
+
+  document.getElementById('calendarNext').addEventListener('click', function() {
+    calendar.next();
+  });
+
+  document.getElementById('calendarToday').addEventListener('click', function() {
+    calendar.today();
+  });
+
+  // Modal rotation type toggle
+  const modalRotationType = document.getElementById('modalRotationType');
+  const modalCustomDays = document.getElementById('modalCustomDays');
+  
+  if (modalRotationType && modalCustomDays) {
+    modalRotationType.addEventListener('change', function() {
+      modalCustomDays.style.display = this.value === 'custom' ? 'block' : 'none';
+    });
+  }
+  
+  // Add member
+  const addMemberBtn = document.getElementById('addMember');
+  const memberSequence = document.getElementById('memberSequence');
+  
+  if (addMemberBtn && memberSequence) {
+    addMemberBtn.addEventListener('click', function() {
+      const rows = memberSequence.querySelectorAll('.member-row');
+      const newRow = document.createElement('div');
+      newRow.className = 'd-flex align-items-center gap-1 mb-1 member-row';
+      newRow.innerHTML = `
+        <span class="badge bg-secondary rounded-pill" style="font-size: 0.55rem;">${rows.length + 1}</span>
+        <select class="form-select form-select-sm small flex-grow-1">
+          <option>Select user...</option>
+          <option>Michael Chen</option><option>Sarah Johnson</option><option>David Lee</option>
+        </select>
+        <input type="number" class="form-control form-control-sm small" value="7" style="width: 55px;">
+        <span class="text-secondary" style="font-size: 0.6rem;">d</span>
+        <button class="btn btn-sm btn-outline-danger py-0 px-1 remove-member" style="font-size: 0.6rem;">×</button>
+      `;
+      memberSequence.appendChild(newRow);
+      
+      newRow.querySelector('.remove-member').addEventListener('click', function() {
+        newRow.remove();
+        updateNumbers();
+      });
+    });
+    
+    document.querySelectorAll('.remove-member').forEach(btn => {
+      btn.addEventListener('click', function() {
+        this.closest('.member-row').remove();
+        updateNumbers();
+      });
+    });
+  }
+  
+  function updateNumbers() {
+    const rows = document.querySelectorAll('.member-row');
+    rows.forEach((row, index) => {
+      row.querySelector('.badge').textContent = index + 1;
+    });
+  }
+});
+</script>
 
 {% endblock %}
-
-
-
-
-
-
-
-
-
-  <!-- Bootstrap JS -->
-  <script src="./assets/js/main.js" type="module"></script>
-
-
-
-</body>
-
-</html>
