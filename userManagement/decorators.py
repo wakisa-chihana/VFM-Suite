@@ -1,5 +1,5 @@
 from functools import wraps
-from django.http import HttpResponseForbidden
+from django.shortcuts import render
 from userManagement.models import Permission
 from userManagement.modelsComponents.app import App
 
@@ -35,13 +35,15 @@ def require_permission(permission_code, permission_name=None):
             
             # Check if user is authenticated
             if not request.user.is_authenticated:
-                return HttpResponseForbidden("Login required to access this page")
+                return render(request, 'errors/403-error.html', {
+                    'error_detail': 'Login required to access this page'
+                }, status=403)
             
             # Check if user has the required permission
             if not request.user.has_permission(permission_code):
-                return HttpResponseForbidden(
-                    f"You don't have permission: '{permission_name or permission_code}'"
-                )
+                return render(request, 'errors/403-error.html', {
+                    'error_detail': f"You don't have permission: '{permission_name or permission_code}'"
+                }, status=403)
             
             # User has permission, call the view function
             return view_func(request, *args, **kwargs)
@@ -63,22 +65,12 @@ def app_view(
     """
     Decorator that:
     1. Auto-creates an app record in the database on first request (lazy)
-    2. Auto-creates the matching {app_slug}.view permission
-    3. Checks user has access to the app before calling the view
+    2. Checks user has access to the app before calling the view
     """
     def decorator(view_func):
         @wraps(view_func)
         def wrapper(request, *args, **kwargs):
-            permission_code = f"{app_slug}.view"
-            Permission.objects.get_or_create(
-                code=permission_code,
-                defaults={
-                    "name": app_name or app_slug.replace("_", " ").title(),
-                    "category": app_slug,
-                    "description": f"Permission to view {app_name or app_slug}",
-                },
-            )
-
+            # Auto-create app on first request (lazy initialization)
             App.objects.get_or_create(
                 slug=app_slug,
                 defaults={
@@ -92,17 +84,20 @@ def app_view(
                     "is_active": True,
                 },
             )
-
+            
             if not request.user.is_authenticated:
-                return HttpResponseForbidden("Login required to access this app")
+                return render(request, 'errors/403-error.html', {
+                    'error_detail': 'Login required to access this app'
+                }, status=403)
 
             if not request.user.has_app_access(app_slug):
-                return HttpResponseForbidden(
-                    f"You don't have access to '{app_name or app_slug}'"
-                )
+                return render(request, 'errors/403-error.html', {
+                    'error_detail': f"You don't have access to '{app_name or app_slug}'"
+                }, status=403)
 
             return view_func(request, *args, **kwargs)
 
         return wrapper
 
     return decorator
+
