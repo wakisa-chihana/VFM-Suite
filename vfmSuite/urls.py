@@ -19,6 +19,8 @@ from django.contrib import admin
 from django.urls import path, include
 from vfmSuite.views import home
 
+handler404 = 'vfmSuite.views.custom_404'
+
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("", include("userManagement.urls")),

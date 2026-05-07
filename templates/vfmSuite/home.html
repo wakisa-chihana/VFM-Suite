@@ -4,6 +4,20 @@
 
 {% block content %}
 
+  <style>
+    @keyframes skeleton-pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+    .skeleton {
+      background-color: #e5e7eb;
+      animation: skeleton-pulse 2s infinite;
+    }
+    .skeleton-card {
+      height: 120px;
+    }
+  </style>
+
   <!-- Main Content Area -->
   <div class="max-w-7xl mx-auto px-4 py-8 sm:px-6 lg:px-8">
     
@@ -18,17 +32,19 @@
       </a>
     </div>
     
-    <!-- Apps Grid - reduced max-width and added auto margins -->
-    <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 mt-8 max-w-4xl mx-auto">
+    <!-- Apps Grid - container with border and scrolling when many apps -->
+    <div class="w-full mx-auto mt-8 px-4">
+      <div class="bg-gradient-to-b from-gray-50 to-white border border-gray-200 rounded-xl p-4 min-h-[400px] max-h-screen md:max-h-[80vh] overflow-y-auto">
+        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8 gap-3">
       
       <!-- Loop through accessible apps -->
       {% for app in apps %}
-      <a href="{% url app.url_name %}" target="_blank" rel="noopener noreferrer" class="group bg-white rounded-xl p-3 border border-gray-100 hover:border-gray-200 hover:shadow-md transition-all duration-200 flex flex-col items-center text-center">
-        <div class="w-8 h-8 rounded-lg bg-gradient-to-br {{ app.color_from }} {{ app.color_to }} text-white flex items-center justify-center mb-2 group-hover:scale-105 transition-transform duration-200">
-          <i class="{{ app.icon }} text-sm"></i>
+      <a href="{% url app.url_name %}" target="_blank" rel="noopener noreferrer" class="group bg-gradient-to-br from-gray-50 to-white rounded-lg p-3 border border-gray-200 hover:border-orange-300 hover:from-orange-50 shadow transition-all duration-200 flex flex-col items-center text-center text-[11px]">
+        <div class="w-6 h-6 rounded-lg bg-gradient-to-br from-orange-500 to-orange-600 text-white flex items-center justify-center mb-2 group-hover:scale-110 transition-all duration-200">
+          <i class="{{ app.icon }} text-[15px]"></i>
         </div>
-        <h3 class="font-semibold text-gray-900 text-sm">{{ app.name }}</h3>
-        <p class="text-xs text-gray-500 mt-1 leading-relaxed">{{ app.description }}</p>
+        <h3 class="font-semibold text-gray-900 text-[12px] truncate group-hover:text-orange-600">{{ app.name }}</h3>
+        <p class="text-[8px] text-gray-500 mt-1 leading-tight truncate group-hover:text-gray-600">{{ app.description }}</p>
       </a>
       {% empty %}
       <div class="col-span-full flex min-h-[40vh] flex-col items-center justify-center text-center py-8">
@@ -38,7 +54,8 @@
         <p class="text-gray-500">No available apps.</p>
       </div>
       {% endfor %}
-      
+        </div>
+      </div>
     </div>
     
   </div>

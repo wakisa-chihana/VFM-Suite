@@ -22,3 +22,7 @@ def home(request):
         'apps': accessible_apps,
     }
     return render(request, 'vfmSuite/home.html', context)
+
+
+def custom_404(request, exception):
+    return render(request, 'errors/404-error.html', status=404)
