@@ -1,10 +1,17 @@
-from django.contrib.auth.decorators import login_required
 from django.shortcuts import render
-from django.http import HttpResponseForbidden
-from userManagement.decorators import require_permission
+from userManagement.decorators import app_view
 
 
-@login_required
+@app_view(
+    app_slug='dashboard',
+    app_name='Digital System',
+    app_description='COB operations and workflows',
+    icon='fas fa-chart-line',
+    url_name='dashboard',
+    color_from='from-blue-500',
+    color_to='to-blue-600',
+    order=0,
+)
 def dashboard(request):
     return render(request, 'vfmDigitalSystem/dashboard.html')
 

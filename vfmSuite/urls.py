@@ -17,14 +17,14 @@ Including another URLconf
 
 from django.contrib import admin
 from django.urls import path, include
-from django.views.generic import TemplateView
+from vfmSuite.views import home
 
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("", include("userManagement.urls")),
     path(
         "vfmSuite/",
-        TemplateView.as_view(template_name="vfmSuite/home.html"),
+        home,
         name="vfmSuite_home",
     ),
     path("vfmDigitalSystem/", include("vfmDigitalSystem.urls")),

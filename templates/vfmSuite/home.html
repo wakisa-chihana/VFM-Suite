@@ -21,14 +21,23 @@
     <!-- Apps Grid - reduced max-width and added auto margins -->
     <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 mt-8 max-w-4xl mx-auto">
       
-      <!-- Digital System - reduced padding and width -->
-      <a href="{% url 'dashboard' %}" target="_blank" rel="noopener noreferrer" class="group bg-white rounded-xl p-3 border border-gray-100 hover:border-gray-200 hover:shadow-md transition-all duration-200 flex flex-col items-center text-center">
-        <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-500 to-blue-600 text-white flex items-center justify-center mb-2 group-hover:scale-105 transition-transform duration-200">
-          <i class="fas fa-chart-line text-sm"></i>
+      <!-- Loop through accessible apps -->
+      {% for app in apps %}
+      <a href="{% url app.url_name %}" target="_blank" rel="noopener noreferrer" class="group bg-white rounded-xl p-3 border border-gray-100 hover:border-gray-200 hover:shadow-md transition-all duration-200 flex flex-col items-center text-center">
+        <div class="w-8 h-8 rounded-lg bg-gradient-to-br {{ app.color_from }} {{ app.color_to }} text-white flex items-center justify-center mb-2 group-hover:scale-105 transition-transform duration-200">
+          <i class="{{ app.icon }} text-sm"></i>
         </div>
-        <h3 class="font-semibold text-gray-900 text-sm">Digital System</h3>
-        <p class="text-xs text-gray-500 mt-1 leading-relaxed">COB operations and workflows</p>
+        <h3 class="font-semibold text-gray-900 text-sm">{{ app.name }}</h3>
+        <p class="text-xs text-gray-500 mt-1 leading-relaxed">{{ app.description }}</p>
       </a>
+      {% empty %}
+      <div class="col-span-full flex min-h-[40vh] flex-col items-center justify-center text-center py-8">
+        <div class="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-gray-100 text-gray-400">
+          <i class="fas fa-box-open text-lg"></i>
+        </div>
+        <p class="text-gray-500">No available apps.</p>
+      </div>
+      {% endfor %}
       
     </div>
     
