@@ -139,6 +139,8 @@ class ScheduleManager {
                 this.populateScheduleSelects();
                 this.loadRotationSequence();
                 this.updateStats();
+                // Notify other UI components (e.g. FullCalendar) to refresh their data.
+                document.dispatchEvent(new CustomEvent('schedule-data-changed'));
                 console.log('[ScheduleManager] Schedules loaded:', this.schedules.length);
             } else {
                 console.warn('[ScheduleManager] Failed to load schedules:', data.error);
@@ -465,8 +467,13 @@ class ScheduleManager {
 
         console.log('[ScheduleManager] Schedule data to submit:', scheduleData);
 
-        if (!scheduleData.name || !scheduleData.start_date) {
-            this.showError('Schedule name and start date are required');
+        if (!scheduleData.name || !scheduleData.start_date || !scheduleData.end_date) {
+            this.showError('Schedule name, start date, and end date are required');
+            return;
+        }
+
+        if (new Date(scheduleData.end_date) < new Date(scheduleData.start_date)) {
+            this.showError('End date must be on or after start date');
             return;
         }
 
@@ -592,6 +599,7 @@ class ScheduleManager {
         form.querySelector('input[name="name"]').value = schedule.name;
         form.querySelector('textarea[name="description"]').value = schedule.description;
         form.querySelector('input[name="start_date"]').value = schedule.start_date;
+        form.querySelector('input[name="end_date"]').value = schedule.end_date || '';
         form.querySelector('select[name="rotation_type"]').value = schedule.rotation_type;
 
         // Populate members

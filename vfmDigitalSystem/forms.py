@@ -35,7 +35,7 @@ class ScheduleForm(forms.ModelForm):
             'end_date': forms.DateInput(attrs={
                 'class': 'form-control form-control-sm small',
                 'type': 'date',
-                'required': False,
+                'required': True,
             }),
             'rotation_type': forms.Select(attrs={
                 'class': 'form-select form-select-sm small',
@@ -84,10 +84,12 @@ class ScheduleForm(forms.ModelForm):
         if rotation_type == 'custom' and not rotation_interval:
             raise ValidationError("Rotation interval is required for custom rotation type")
         
-        # If end_date provided, ensure it's not before start_date
-        if start_date and end_date:
-            if end_date < start_date:
-                raise ValidationError("End date must be on or after start date")
+        if not end_date:
+            raise ValidationError("End date is required")
+
+        # Ensure end_date is not before start_date
+        if start_date and end_date and end_date < start_date:
+            raise ValidationError("End date must be on or after start date")
 
         return cleaned_data
     
