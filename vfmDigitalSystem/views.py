@@ -57,23 +57,11 @@ def get_holidays(request):
                 'backgroundColor': '#6c757d',
                 'borderColor': '#6c757d',
                 'textColor': '#fff',
-<<<<<<< HEAD
-                    # Determine schedule-specific date range (respect end_date if set)
-                    schedule_start =schedule.start_date or start_date
-                    schedule_end = getattr(schedule, 'end_date', None) or end_date
-
-                    # Generate events for this schedule
-                    current_date = max(schedule_start, start_date)
-                    member_index = 0
-
-                    while current_date <= min(end_date, schedule_end):
-=======
                 'display': 'background',
                 'extendedProps': {
                     'type': 'Holiday',
                     'description': holiday_name,
                     'country': country,
->>>>>>> 1be1c25e184552b398e77675cfd957fc1eb579cc
                     'year': year,
                 }
             })
