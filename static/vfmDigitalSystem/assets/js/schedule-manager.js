@@ -926,8 +926,6 @@ class ScheduleManager {
             document.getElementById('cycleEnd').textContent = '—';
             document.getElementById('activeCount').textContent = '0';
             document.getElementById('overrideCount').textContent = '0';
-            document.getElementById('pausedCount').textContent = '0';
-            document.getElementById('backupCount').textContent = '0';
             return;
         }
 
@@ -969,9 +967,7 @@ class ScheduleManager {
 
         // System status
         document.getElementById('activeCount').textContent = activeSchedules.length;
-        document.getElementById('pausedCount').textContent = pausedSchedules.length;
         document.getElementById('overrideCount').textContent = '0'; // Would need override count from API
-        document.getElementById('backupCount').textContent = '0'; // Would need backup count from API
     }
 
     /**
