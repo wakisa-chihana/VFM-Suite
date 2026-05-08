@@ -143,6 +143,16 @@ class ScheduleManager {
                 e.preventDefault();
                 this.submitCreateOverride();
             });
+
+            const overrideScheduleSelect = overrideForm.querySelector('select[name="schedule"]');
+            const overrideStartDate = overrideForm.querySelector('input[name="start_date"]');
+            const overrideEndDate = overrideForm.querySelector('input[name="end_date"]');
+
+            [overrideScheduleSelect, overrideStartDate, overrideEndDate].forEach((element) => {
+                if (!element) return;
+                element.addEventListener('change', () => this.refreshOverrideCoverage());
+                element.addEventListener('input', () => this.refreshOverrideCoverage());
+            });
         }
 
         // Swap form submission
@@ -383,6 +393,7 @@ class ScheduleManager {
 
         const visibleCount = Math.min(filteredCount, this.scheduleDisplayLimit);
         summary.textContent = `${visibleCount} of ${filteredCount} schedules`;
+        this.updateLoadMoreButton(filteredCount);
     }
 
     /**
@@ -394,6 +405,19 @@ class ScheduleManager {
         if (this.scheduleDisplayLimit !== currentLimit) {
             this.renderSchedulesTable();
         }
+    }
+
+    /**
+     * Toggle the compact load-more icon in the schedules footer.
+     */
+    updateLoadMoreButton(filteredCount) {
+        const button = document.getElementById('loadMoreSchedulesBtn');
+        if (!button) return;
+
+        const shouldShow = filteredCount > this.scheduleDisplayLimit;
+        button.classList.toggle('d-none', !shouldShow);
+
+        button.onclick = shouldShow ? () => this.loadMoreSchedules() : null;
     }
 
     /**
@@ -971,6 +995,62 @@ class ScheduleManager {
         } catch (error) {
             console.error('Error creating override:', error);
             this.showError('Failed to create override');
+        }
+    }
+
+    /**
+     * Resolve and display which scheduled user(s) are covered by the selected override date range.
+     */
+    async refreshOverrideCoverage() {
+        const form = document.getElementById('overrideForm');
+        if (!form) return;
+
+        const scheduleId = form.querySelector('select[name="schedule"]')?.value;
+        const startDate = form.querySelector('input[name="start_date"]')?.value;
+        const endDate = form.querySelector('input[name="end_date"]')?.value;
+        const originalUserSelect = form.querySelector('select[name="original_user"]');
+        const hint = document.getElementById('overrideCoverageHint');
+
+        if (!scheduleId || !startDate || !endDate) {
+            if (hint) hint.textContent = 'Choose a schedule and dates to resolve the covered user(s).';
+            if (originalUserSelect) originalUserSelect.value = '';
+            return;
+        }
+
+        try {
+            const response = await fetch(`${this.baseUrl}/schedules/${scheduleId}/overrides/preview/?start_date=${startDate}&end_date=${endDate}`, {
+                headers: {
+                    'Accept': 'application/json',
+                    'X-CSRFToken': this.getCookie('csrftoken'),
+                },
+                credentials: 'same-origin',
+            });
+
+            const data = await response.json();
+            if (!data.success) {
+                if (hint) hint.textContent = data.error || 'Unable to resolve covered user(s).';
+                return;
+            }
+
+            const userNames = (data.users || []).map((user) => user.user_name);
+            if (userNames.length === 0) {
+                if (hint) hint.textContent = 'No scheduled user found for the selected dates.';
+                if (originalUserSelect) originalUserSelect.value = '';
+                return;
+            }
+
+            if (hint) {
+                hint.textContent = data.multiple_users
+                    ? `Dates cover multiple users: ${userNames.join(', ')}.`
+                    : `Dates cover: ${userNames[0]}.`;
+            }
+
+            if (originalUserSelect) {
+                originalUserSelect.value = data.multiple_users ? '' : (data.users[0]?.user_id || '');
+            }
+        } catch (error) {
+            console.error('[ScheduleManager] Error resolving override coverage:', error);
+            if (hint) hint.textContent = 'Unable to resolve covered user(s).';
         }
     }
 

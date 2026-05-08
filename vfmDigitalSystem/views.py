@@ -32,6 +32,50 @@ def dashboard(request):
 def schedules(request):
     return render(request, 'vfmDigitalSystem/schedules.html')
 
+
+def _resolve_schedule_coverage(schedule, start_date, end_date):
+    """Resolve which scheduled member covers each day in the requested range."""
+    members = list(schedule.schedule_members.select_related('user').order_by('order'))
+    if not members:
+        return []
+
+    coverage = []
+    current_date = schedule.start_date
+    member_index = 0
+
+    # Advance rotation to the first date in the requested range.
+    while current_date < start_date:
+        current_member = members[member_index % len(members)]
+        duration = current_member.duration_days or schedule._get_rotation_duration()
+        next_date = current_date + timedelta(days=duration)
+        if next_date <= start_date:
+            current_date = next_date
+            member_index += 1
+            continue
+        break
+
+    while current_date <= end_date:
+        current_member = members[member_index % len(members)]
+        duration = current_member.duration_days or schedule._get_rotation_duration()
+        event_end = current_date + timedelta(days=duration)
+        range_start = max(current_date, start_date)
+        range_end = min(event_end - timedelta(days=1), end_date)
+
+        if range_start <= range_end:
+            coverage.append({
+                'member_id': str(current_member.id),
+                'user_id': str(current_member.user.id),
+                'user_name': current_member.user.get_full_name(),
+                'start_date': range_start.isoformat(),
+                'end_date': range_end.isoformat(),
+                'duration_days': (range_end - range_start).days + 1,
+            })
+
+        current_date = event_end
+        member_index += 1
+
+    return coverage
+
 @login_required
 def get_holidays(request):
     """
@@ -520,6 +564,18 @@ def api_schedule_override_create(request, schedule_id):
         data = json.loads(request.body)
         data['schedule'] = schedule.id
 
+        # If original user is not explicitly provided, derive it from the selected date range.
+        if not data.get('original_user') and data.get('start_date') and data.get('end_date'):
+            try:
+                start_date = datetime.fromisoformat(data['start_date']).date()
+                end_date = datetime.fromisoformat(data['end_date']).date()
+                coverage = _resolve_schedule_coverage(schedule, start_date, end_date)
+                if coverage:
+                    data['original_user'] = coverage[0]['user_id']
+                    data['original_member'] = coverage[0]['member_id']
+            except ValueError:
+                pass
+
         form = ScheduleOverrideForm(data, schedule=schedule)
         if form.is_valid():
             override = form.save(commit=False)
@@ -551,6 +607,50 @@ def api_schedule_override_create(request, schedule_id):
                 'success': False,
                 'errors': form.errors
             }, status=400)
+
+    except Exception as e:
+        return JsonResponse({'success': False, 'error': str(e)}, status=500)
+
+
+@login_required
+@require_http_methods(["GET"])
+def api_schedule_override_preview(request, schedule_id):
+    """Preview which scheduled users are covered by an override date range."""
+    try:
+        schedule = get_object_or_404(Schedule, id=schedule_id)
+        start_date_raw = request.GET.get('start_date')
+        end_date_raw = request.GET.get('end_date')
+
+        if not start_date_raw or not end_date_raw:
+            return JsonResponse({'success': False, 'error': 'Start and end dates are required.'}, status=400)
+
+        try:
+            start_date = datetime.fromisoformat(start_date_raw).date()
+            end_date = datetime.fromisoformat(end_date_raw).date()
+        except ValueError:
+            return JsonResponse({'success': False, 'error': 'Invalid date format.'}, status=400)
+
+        if end_date < start_date:
+            return JsonResponse({'success': False, 'error': 'End date must be on or after start date.'}, status=400)
+
+        coverage = _resolve_schedule_coverage(schedule, start_date, end_date)
+        unique_users = []
+        seen_user_ids = set()
+        for item in coverage:
+            if item['user_id'] in seen_user_ids:
+                continue
+            seen_user_ids.add(item['user_id'])
+            unique_users.append({
+                'user_id': item['user_id'],
+                'user_name': item['user_name'],
+            })
+
+        return JsonResponse({
+            'success': True,
+            'coverage': coverage,
+            'users': unique_users,
+            'multiple_users': len(unique_users) > 1,
+        })
 
     except Exception as e:
         return JsonResponse({'success': False, 'error': str(e)}, status=500)
