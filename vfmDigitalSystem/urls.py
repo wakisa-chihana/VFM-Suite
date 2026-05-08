@@ -24,6 +24,9 @@ urlpatterns = [
     path('api/schedules/<uuid:schedule_id>/', views.api_schedule_detail, name='api_schedule_detail'),
     path('api/schedules/<uuid:schedule_id>/rotation-preview/', views.api_schedule_rotation_preview, name='api_schedule_rotation_preview'),
     path('api/schedules/<uuid:schedule_id>/rotate-now/', views.api_schedule_rotate_now, name='api_schedule_rotate_now'),
+    path('api/schedules/<uuid:schedule_id>/pause/', views.api_schedule_pause, name='api_schedule_pause'),
+    path('api/schedules/<uuid:schedule_id>/resume/', views.api_schedule_resume, name='api_schedule_resume'),
+    path('api/schedules/<uuid:schedule_id>/delete/', views.api_schedule_delete, name='api_schedule_delete'),
     
     # Schedule member management
     path('api/schedules/<uuid:schedule_id>/members/add/', views.api_schedule_member_add, name='api_schedule_member_add'),
@@ -32,6 +35,7 @@ urlpatterns = [
     # Schedule override management
     path('api/schedules/<uuid:schedule_id>/overrides/create/', views.api_schedule_override_create, name='api_schedule_override_create'),
     path('api/schedules/<uuid:schedule_id>/overrides/<uuid:override_id>/delete/', views.api_schedule_override_delete, name='api_schedule_override_delete'),
+    path('api/schedule-overrides/active/', views.api_active_overrides_count, name='api_active_overrides_count'),
 
     # Shift swap
     path('api/swaps/request/', views.api_swap_request, name='api_swap_request'),

@@ -78,8 +78,8 @@
               <h6 class="fw-bold mb-0" id="currentMemberName" style="font-size: 0.85rem; line-height: 1.05;">—</h6>
               <small style="font-size: 0.58rem; line-height: 1;" class="text-secondary" id="currentMemberStatus">Loading...</small>
             </div>
-            <div class="bg-primary bg-opacity-10 rounded-2 d-flex align-items-center justify-content-center" style="width: 30px; height: 30px;">
-              <span class="text-primary fw-bold" id="currentMemberCount" style="font-size: 0.72rem; line-height: 1;">—</span>
+            <div class="schedule-stat-accent schedule-stat-accent-current rounded-2 d-flex align-items-center justify-content-center" style="width: 30px; height: 30px;">
+              <span class="schedule-stat-text schedule-stat-text-current fw-bold" id="currentMemberCount" style="font-size: 0.72rem; line-height: 1;">—</span>
             </div>
           </div>
         </div>
@@ -95,8 +95,8 @@
               <h6 class="fw-bold mb-0" id="nextMemberName" style="font-size: 0.85rem; line-height: 1.05;">—</h6>
               <small style="font-size: 0.58rem; line-height: 1;" class="text-secondary" id="nextMemberStatus">Coming up next</small>
             </div>
-            <div class="bg-success bg-opacity-10 rounded-2 d-flex align-items-center justify-content-center" style="width: 30px; height: 30px;">
-              <span class="text-success fw-bold" id="nextMemberCount" style="font-size: 0.72rem; line-height: 1;">—</span>
+            <div class="schedule-stat-accent schedule-stat-accent-next rounded-2 d-flex align-items-center justify-content-center" style="width: 30px; height: 30px;">
+              <span class="schedule-stat-text schedule-stat-text-next fw-bold" id="nextMemberCount" style="font-size: 0.72rem; line-height: 1;">—</span>
             </div>
           </div>
         </div>
@@ -111,8 +111,8 @@
             <h5 class="fw-bold mb-0" id="cycleProgressPercent" style="font-size: 1rem; line-height: 1;">—</h5>
             <small style="font-size: 0.58rem; line-height: 1;" class="text-secondary" id="cycleProgressLabel">Loading...</small>
           </div>
-          <div class="progress" style="height: 4px; border-radius: 2px;">
-            <div class="progress-bar bg-primary" id="cycleProgressBar" style="width: 0%"></div>
+          <div class="progress schedule-progress" style="height: 4px; border-radius: 2px;">
+            <div class="progress-bar schedule-progress-bar" id="cycleProgressBar" style="width: 0%"></div>
           </div>
           <div class="mt-1 d-flex justify-content-between" style="font-size: 0.55rem; line-height: 1;">
             <span class="text-secondary" id="cycleStart">—</span>
@@ -164,11 +164,11 @@
     </div>
   </div>
 
-  <!-- Main Grid: Calendar + Sidebar -->
+  <!-- Main Grid: Calendar -->
   <div class="row g-2 mb-3">
     
     <!-- Calendar Column -->
-    <div class="col-xl-8">
+    <div class="col-12">
       <div class="card border-0 shadow-sm h-100">
         <div class="card-header bg-white border-bottom py-3 px-3">
           <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
@@ -186,25 +186,40 @@
       </div>
     </div>
     
-    <!-- Sidebar -->
-    <div class="col-xl-4">
-      <div class="d-flex flex-column gap-2 h-100">
-        
-  <!-- Rotation Sequence -->
-        <div class="card border-0 shadow-sm flex-grow-1">
-          <div class="card-header bg-white border-bottom py-2 px-3">
-            <h6 class="mb-0 small fw-semibold"><i class="ti ti-git-branch me-1 text-primary"></i>Rotation Sequence</h6>
-          </div>
-          <div class="card-body p-0">
-            <div class="list-group list-group-flush" id="rotationSequenceList">
-              <!-- Dynamic content will be loaded here -->
-              <div class="list-group-item border-0 px-3 py-2 text-center text-secondary">
-                <small style="font-size: 0.65rem;">Loading rotation sequence...</small>
-              </div>
+  </div>
+
+  <!-- Rotation Sequence + Recent Activity -->
+  <div class="row g-2 mb-3">
+    <div class="col-xl-6">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-header bg-white border-bottom py-2 px-3">
+          <h6 class="mb-0 small fw-semibold"><i class="ti ti-git-branch me-1 text-primary"></i>Rotation Sequence</h6>
+        </div>
+        <div class="card-body p-0">
+          <div class="list-group list-group-flush" id="rotationSequenceList" style="max-height: 320px; overflow-y: auto;">
+            <!-- Dynamic content will be loaded here -->
+            <div class="list-group-item border-0 px-3 py-2 text-center text-secondary">
+              <small style="font-size: 0.65rem;">Loading rotation sequence...</small>
             </div>
           </div>
         </div>
-        
+      </div>
+    </div>
+
+    <div class="col-xl-6">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-header bg-white border-bottom py-2 px-3 d-flex justify-content-between align-items-center">
+          <h6 class="mb-0 small fw-semibold"><i class="ti ti-activity me-1 text-secondary"></i>Recent Activity</h6>
+          <a href="#" class="btn btn-sm btn-link text-primary text-decoration-none small py-0" style="font-size: 0.7rem;">Full Log <i class="ti ti-arrow-right ms-1"></i></a>
+        </div>
+        <div class="card-body p-0">
+          <div class="list-group list-group-flush" id="recentActivityList" style="max-height: 320px; overflow-y: auto;">
+            <!-- Dynamic content will be loaded here -->
+            <div class="list-group-item border-0 px-3 py-2 text-center text-secondary">
+              <small style="font-size: 0.65rem;">Loading activity...</small>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -215,7 +230,14 @@
       <div class="card border-0 shadow-sm">
         <div class="card-header bg-white border-bottom py-2 px-3">
           <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
-            <h6 class="mb-0 small fw-semibold"><i class="ti ti-list-check me-1 text-primary"></i>Active Schedules</h6>
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+              <h6 class="mb-0 small fw-semibold"><i class="ti ti-list-check me-1 text-primary"></i>Schedules</h6>
+              <select class="form-select form-select-sm small" style="width: 140px;" data-schedule-filter>
+                <option value="active" selected>Active</option>
+                <option value="paused">Paused</option>
+                <option value="all">All</option>
+              </select>
+            </div>
             <div class="d-flex gap-1">
               <div class="input-group input-group-sm" style="width: 180px;">
                 <span class="input-group-text bg-white border-end-0 py-0"><i class="ti ti-search text-secondary" style="font-size: 0.7rem;"></i></span>
@@ -252,7 +274,7 @@
         </div>
         <div class="card-footer bg-white border-top py-1 px-3">
           <div class="d-flex justify-content-between align-items-center">
-            <small class="text-secondary" style="font-size: 0.6rem;">3 of 5 schedules</small>
+            <small class="text-secondary" id="scheduleSummaryText" style="font-size: 0.6rem;">0 of 0 schedules</small>
             <nav>
               <ul class="pagination pagination-sm mb-0" style="font-size: 0.6rem;">
                 <li class="page-item disabled"><a class="page-link py-0 px-1" href="#"><i class="ti ti-chevron-left"></i></a></li>
@@ -261,26 +283,6 @@
                 <li class="page-item"><a class="page-link py-0 px-1" href="#"><i class="ti ti-chevron-right"></i></a></li>
               </ul>
             </nav>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Recent Activity -->
-  <div class="row">
-    <div class="col-12">
-      <div class="card border-0 shadow-sm">
-        <div class="card-header bg-white border-bottom py-2 px-3 d-flex justify-content-between align-items-center">
-          <h6 class="mb-0 small fw-semibold"><i class="ti ti-activity me-1 text-secondary"></i>Recent Activity</h6>
-          <a href="#" class="btn btn-sm btn-link text-primary text-decoration-none small py-0" style="font-size: 0.7rem;">Full Log <i class="ti ti-arrow-right ms-1"></i></a>
-        </div>
-        <div class="card-body p-0">
-          <div class="list-group list-group-flush" id="recentActivityList">
-            <!-- Dynamic content will be loaded here -->
-            <div class="list-group-item border-0 px-3 py-2 text-center text-secondary">
-              <small style="font-size: 0.65rem;">Loading activity...</small>
-            </div>
           </div>
         </div>
       </div>
@@ -401,6 +403,28 @@
   </div>
 </div>
 
+<!-- ACTION CONFIRMATION MODAL -->
+<div class="modal fade" id="scheduleActionConfirmModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-sm">
+    <div class="modal-content border-0 shadow">
+      <div class="modal-header bg-light border-bottom py-2 px-3">
+        <div>
+          <h6 class="modal-title fw-bold small" id="scheduleActionConfirmTitle">Confirm Action</h6>
+          <small style="font-size: 0.65rem;" class="text-secondary">Please confirm this schedule action</small>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" style="font-size: 0.7rem;"></button>
+      </div>
+      <div class="modal-body p-3">
+        <p class="mb-0 small" id="scheduleActionConfirmBody">Are you sure?</p>
+      </div>
+      <div class="modal-footer bg-light border-top py-2 px-3">
+        <button type="button" class="btn btn-outline-secondary btn-sm small" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-sm px-3" id="scheduleActionConfirmBtn">Confirm</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- EVENT DETAILS MODAL -->
 <div class="modal fade" id="eventDetailsModal" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered">
@@ -440,10 +464,50 @@
 
 <style>
   :root {
-    --primary: #E66239;
-    --success: #198754;
-    --warning: #ffc107;
-    --info: #0dcaf0;
+    --white: #FFFFFF;
+    --midnight: #0F172A;
+
+    --field-50: #F8FAFC;
+    --field-100: #F1F5F9;
+    --field-200: #E2E8F0;
+    --field-300: #CBD5E1;
+    --field-400: #94A3B8;
+
+    --blue-100: #DBEAFE;
+    --blue-200: #BFDBFE;
+    --blue-800: #1D4ED8;
+    --blue-900: #1E3A8A;
+
+    --grey-500: #64748B;
+    --grey-600: #475569;
+    --grey-700: #334155;
+    --grey-800: #1E293B;
+    --grey-900: #0F172A;
+
+    --green-100: #DCFCE7;
+    --green-200: #BBF7D0;
+    --green-800: #166534;
+    --green-900: #14532D;
+
+    --red-100: #FEE2E2;
+    --red-200: #FECACA;
+    --red-800: #991B1B;
+    --red-900: #7F1D1D;
+
+    --orange-100: #FFEDD5;
+    --orange-200: #FED7AA;
+    --orange-300: #FDBA74;
+    --orange-400: #FB923C;
+    --orange-500: #F97316;
+    --orange-600: #EA580C;
+    --orange-700: #C2410C;
+    --orange-800: #9A3412;
+    --orange-900: #7C2D12;
+
+    --primary: var(--orange-600);
+    --success: var(--green-800);
+    --warning: var(--orange-400);
+    --info: var(--blue-800);
   }
   
   body {
@@ -525,6 +589,83 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  
+  /* Improve spacing for Active Now / Next Operator stat cards */
+  #statsRow .stat-card .card-body {
+    padding-top: 0.9rem !important;
+    padding-bottom: 0.9rem !important;
+  }
+
+  #statsRow [data-current-member] strong,
+  #statsRow [data-next-member] strong,
+  #statsRow #currentMemberName,
+  #statsRow #nextMemberName {
+    margin-bottom: 6px !important;
+    display: block;
+    line-height: 1.15 !important;
+    font-size: 0.95rem !important;
+  }
+
+  #statsRow #currentMemberStatus,
+  #statsRow #nextMemberStatus {
+    margin-top: 3px !important;
+    font-size: 0.65rem !important;
+    color: #6c757d !important;
+  }
+
+  /* Palette-aware graph accents on the schedule page */
+  .schedule-stat-accent-current {
+    background: linear-gradient(135deg, var(--orange-100), var(--orange-200)) !important;
+    border: 1px solid rgba(202, 95, 18, 0.16);
+  }
+
+  .schedule-stat-accent-next {
+    background: linear-gradient(135deg, var(--blue-100), #E0F2FE) !important;
+    border: 1px solid rgba(37, 99, 235, 0.14);
+  }
+
+  .schedule-stat-text-current {
+    color: var(--orange-800) !important;
+  }
+
+  .schedule-stat-text-next {
+    color: var(--blue-900) !important;
+  }
+
+  .schedule-progress {
+    background-color: var(--field-200) !important;
+  }
+
+  .schedule-progress-bar {
+    background: linear-gradient(90deg, var(--orange-600), var(--orange-400)) !important;
+  }
+
+  .rotation-badge-current {
+    background: var(--orange-100) !important;
+    color: var(--orange-800) !important;
+  }
+
+  .rotation-badge-next {
+    background: var(--blue-100) !important;
+    color: var(--blue-900) !important;
+  }
+
+  .rotation-badge-upcoming {
+    background: var(--field-100) !important;
+    color: var(--grey-700) !important;
+  }
+
+  .rotation-marker-current {
+    background: var(--orange-600) !important;
+  }
+
+  .rotation-marker-next {
+    background: var(--blue-800) !important;
+  }
+
+  .rotation-marker-upcoming {
+    background: var(--grey-500) !important;
   }
   
   .stat-card:hover {
@@ -618,7 +759,7 @@
   
   #calendar .fc-daygrid-day {
     border-radius: 4px;
-    min-height: 95px !important;
+    min-height: 72px !important;
     padding: 0 !important;
     border: 1px solid #e9ecef !important;
     transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
@@ -632,15 +773,48 @@
   }
   
   #calendar .fc-daygrid-day-frame {
-    min-height: 95px !important;
+    min-height: 72px !important;
   }
   
   #calendar .fc-daygrid-day-number {
-    font-size: 0.95rem;
+    font-size: 0.8rem;
     font-weight: 700;
-    padding: 7px 8px !important;
+    padding: 4px 6px !important;
     color: #212529;
     transition: all 0.25s ease;
+  }
+
+  /* Tighter header and overall calendar compactness */
+  /* Reduce the external card header padding for the calendar card */
+  .card-header.bg-white.border-bottom.py-3.px-3 {
+    padding-top: 0.4rem !important;
+    padding-bottom: 0.4rem !important;
+  }
+
+  /* Reduce FullCalendar column header height and spacing */
+  #calendar .fc-col-header-cell {
+    padding: 4px 0 !important;
+    font-size: 0.68rem !important;
+    line-height: 1 !important;
+  }
+
+  /* Slightly smaller day numbers and less top padding */
+  #calendar .fc-daygrid-day-number {
+    font-size: 0.72rem !important;
+    padding: 3px 5px !important;
+  }
+
+  /* Tighter event box and reduced spacing to fit more events */
+  #calendar .fc-event {
+    padding: 0 4px !important;
+    font-size: 0.62rem !important;
+    margin-top: 1px !important;
+  }
+
+  /* Reduce vertical gap inside day cells */
+  #calendar .fc-daygrid-day-frame {
+    padding-top: 4px !important;
+    padding-bottom: 4px !important;
   }
   
   #calendar .fc-daygrid-day.fc-day-other {
@@ -673,9 +847,9 @@
   
   #calendar .fc-event {
     border-radius: 3px;
-    padding: 3px 4px !important;
-    font-size: 0.72rem !important;
-    margin-top: 2px;
+    padding: 1px 3px !important;
+    font-size: 0.62rem !important;
+    margin-top: 1px;
     border: 1px solid rgba(0,0,0,0.1) !important;
     box-shadow: 0 1px 2px rgba(0,0,0,0.08);
     transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
@@ -688,18 +862,26 @@
   
   #calendar .fc-event-title {
     font-weight: 600;
-    white-space: normal;
-    line-height: 1.3;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    line-height: 1.1;
   }
   
   #calendar .fc-event-main {
-    padding: 2px 3px !important;
+    padding: 1px 2px !important;
   }
   
   /* Holiday styling */
-  #calendar .fc-event[data-eventid*="holiday"] {
-    opacity: 0.6;
+  #calendar .fc-event-holiday {
+    background-color: #6c757d !important;
+    border-color: #5a6268 !important;
+    opacity: 0.75;
     border-style: dashed !important;
+  }
+  
+  #calendar .fc-event-holiday .fc-event-title {
+    color: #fff !important;
   }
   
   #calendar .fc-daygrid-day.fc-day-has-holiday {
@@ -835,6 +1017,17 @@
     transform: translateY(-1px);
   }
   
+  @media (max-width: 1024px) {
+    /* Accommodate sidebar collapse on medium screens */
+    #calendar .fc-daygrid-day {
+      min-height: 60px !important;
+    }
+    #calendar .fc-event {
+      font-size: 0.55rem !important;
+      padding: 1px 2px !important;
+    }
+  }
+  
   @media (max-width: 768px) {
     .calendar-day {
       height: 45px;
@@ -846,6 +1039,27 @@
     }
     .day-num {
       font-size: 0.6rem;
+    }
+    /* Stack rotation sequence and activity vertically on mobile */
+    .col-xl-6 {
+      padding: 0.5rem !important;
+    }
+    #rotationSequenceList,
+    #recentActivityList {
+      max-height: 250px !important;
+    }
+    #calendar .fc-daygrid-day {
+      min-height: 50px !important;
+      padding: 0 !important;
+    }
+    #calendar .fc-daygrid-day-number {
+      font-size: 0.7rem;
+      padding: 2px 3px !important;
+    }
+    #calendar .fc-event {
+      font-size: 0.5rem !important;
+      padding: 0 2px !important;
+      margin-top: 0 !important;
     }
   }
   
@@ -954,7 +1168,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const end = info.endStr.split('T')[0];
     
     // Fetch schedule events from backend
-    fetch(`/vfmDigitalSystem/api/calendar-events/?start=${start}&end=${end}&include_holidays=true`, {
+    fetch(`/vfmDigitalSystem/api/calendar-events/?start=${start}&end=${end}&include_holidays=true&holiday_country=MW`, {
       headers: {
         'X-CSRFToken': getCookie('csrftoken'),
         'Accept': 'application/json',
@@ -964,7 +1178,24 @@ document.addEventListener('DOMContentLoaded', function() {
       .then(response => response.json())
       .then(data => {
         if (data.success) {
-          successCallback(data.events);
+          console.log('[Calendar] Fetched events:', (data.events || []).length, 'events');
+          // Normalize holiday events so they render visibly and carry a class name
+          const events = (data.events || []).map(ev => {
+            try {
+              if (ev.extendedProps && ev.extendedProps.type === 'Holiday') {
+                ev.classNames = ev.classNames || [];
+                if (ev.classNames.indexOf('fc-event-holiday') === -1) ev.classNames.push('fc-event-holiday');
+                // Ensure it's not a background-only event
+                if (ev.display === 'background') delete ev.display;
+              }
+            } catch (e) {
+              // ignore
+            }
+            return ev;
+          });
+          const holidays = events.filter(e => e.extendedProps?.type === 'Holiday');
+          console.log('[Calendar] Holidays in response:', holidays.length);
+          successCallback(events);
         } else {
           console.error('Failed to load calendar events:', data.error);
           successCallback([]);
@@ -981,7 +1212,19 @@ document.addEventListener('DOMContentLoaded', function() {
     headerToolbar: false,
     height: 'auto',
     contentHeight: 'auto',
-    events: fetchCalendarEvents,
+    events: function(info, successCallback, failureCallback) {
+      // Wrap fetchCalendarEvents to add classNames for holidays
+      fetchCalendarEvents(info, function(events) {
+        const processedEvents = events.map(event => {
+          if (event.extendedProps && event.extendedProps.type === 'Holiday') {
+            event.classNames = event.classNames || [];
+            event.classNames.push('fc-event-holiday');
+          }
+          return event;
+        });
+        successCallback(processedEvents);
+      }, failureCallback);
+    },
     eventContent: function(arg) {
       const event = arg.event;
       const props = event.extendedProps;
@@ -999,6 +1242,24 @@ document.addEventListener('DOMContentLoaded', function() {
                  ${event.title}
                </div>`
       };
+    },
+    eventDidMount: function(info) {
+      // For holiday events, add a visible marker class and highlight the day cell
+      try {
+        const props = info.event.extendedProps || {};
+        if (props.type === 'Holiday') {
+          // Add class to event element
+          info.el.classList.add('fc-event-holiday');
+          // Mark the day cell that corresponds to this event's start date
+          const dateStr = info.event.startStr ? info.event.startStr.split('T')[0] : null;
+          if (dateStr) {
+            const dayCell = calendarEl.querySelector(`[data-date="${dateStr}"]`);
+            if (dayCell) dayCell.classList.add('fc-day-has-holiday');
+          }
+        }
+      } catch (e) {
+        // ignore
+      }
     },
     eventClick: function(info) {
       const event = info.event;

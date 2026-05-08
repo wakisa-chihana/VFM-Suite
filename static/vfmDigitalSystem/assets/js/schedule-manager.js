@@ -9,6 +9,8 @@ class ScheduleManager {
         this.currentSchedule = null;
         this.schedules = [];
         this.users = [];
+        this.scheduleFilter = 'active';
+        this.pendingAction = null;
         this.init();
     }
 
@@ -17,6 +19,7 @@ class ScheduleManager {
         this.setupEventListeners();
         this.loadSchedules();
         this.loadUsers();
+        this.loadActivities();
         // Ensure modal event listener is set up after a short delay for DOM readiness
         setTimeout(() => this.setupModalListener(), 100);
     }
@@ -35,6 +38,10 @@ class ScheduleManager {
             if (window.scheduleManager) {
                 window.scheduleManager.populateMemberSelects();
             }
+        });
+
+        createModal.addEventListener('hidden.bs.modal', () => {
+            this.resetScheduleFormToCreate();
         });
 
         const swapModal = document.getElementById('swapModal');
@@ -117,6 +124,14 @@ class ScheduleManager {
             });
         }
 
+        // Ensure explicit "New Schedule" actions always open in create mode.
+        document.addEventListener('click', (e) => {
+            const openCreateModalButton = e.target.closest('[data-bs-target="#createScheduleModal"]');
+            if (openCreateModalButton && !e.target.closest('[data-action="edit-schedule"]')) {
+                this.resetScheduleFormToCreate();
+            }
+        });
+
         // Override form submission
         const overrideForm = document.getElementById('overrideForm');
         if (overrideForm) {
@@ -135,12 +150,71 @@ class ScheduleManager {
             });
         }
 
-        // Edit schedule buttons
+        // Row action buttons
         document.addEventListener('click', (e) => {
-            if (e.target.closest('[data-action="edit-schedule"]')) {
-                const scheduleId = e.target.closest('[data-schedule-id]')?.dataset.scheduleId;
-                if (scheduleId) this.loadScheduleForEdit(scheduleId);
+            const actionButton = e.target.closest('[data-action]');
+            if (!actionButton) return;
+
+            const row = actionButton.closest('[data-schedule-id]');
+            const scheduleId = row?.dataset.scheduleId;
+            if (!scheduleId) return;
+
+            const action = actionButton.dataset.action;
+            if (action === 'edit-schedule') {
+                this.loadScheduleForEdit(scheduleId);
+                return;
             }
+
+            if (action === 'pause-schedule') {
+                this.pauseSchedule(scheduleId);
+                return;
+            }
+
+            if (action === 'resume-schedule') {
+                this.resumeSchedule(scheduleId);
+                return;
+            }
+
+            if (action === 'delete-schedule') {
+                this.deleteSchedule(scheduleId);
+            }
+        });
+
+        const confirmActionButton = document.getElementById('scheduleActionConfirmBtn');
+        if (confirmActionButton) {
+            confirmActionButton.addEventListener('click', () => {
+                if (!this.pendingAction) return;
+
+                const action = this.pendingAction;
+                this.pendingAction = null;
+                const modal = bootstrap.Modal.getInstance(document.getElementById('scheduleActionConfirmModal'));
+                if (modal) modal.hide();
+                action();
+            });
+        }
+
+        const confirmModal = document.getElementById('scheduleActionConfirmModal');
+        if (confirmModal) {
+            confirmModal.addEventListener('hidden.bs.modal', () => {
+                this.pendingAction = null;
+            });
+        }
+
+        // Active/Paused/All table filter dropdown
+        document.addEventListener('click', (e) => {
+            const filterButton = e.target.closest('[data-schedule-filter]');
+            if (!filterButton || filterButton.tagName !== 'SELECT') return;
+        });
+
+        document.addEventListener('change', (e) => {
+            const filterSelect = e.target.closest('select[data-schedule-filter]');
+            if (!filterSelect) return;
+
+            const filter = filterSelect.value;
+            if (!filter || this.scheduleFilter === filter) return;
+
+            this.scheduleFilter = filter;
+            this.renderSchedulesTable();
         });
     }
 
@@ -150,7 +224,7 @@ class ScheduleManager {
     async loadSchedules() {
         try {
             console.log('[ScheduleManager] Loading schedules...');
-            const response = await fetch(`${this.baseUrl}/schedules/`);
+            const response = await fetch(`${this.baseUrl}/schedules/?status=all`);
             const data = await response.json();
 
             if (data.success) {
@@ -214,18 +288,26 @@ class ScheduleManager {
         const tbody = document.getElementById('schedulesTableBody');
         if (!tbody) return;
 
-        if (this.schedules.length === 0) {
+        const filteredSchedules = this.schedules.filter((schedule) => {
+            if (this.scheduleFilter === 'active') return !!schedule.is_active;
+            if (this.scheduleFilter === 'paused') return !schedule.is_active;
+            return true;
+        });
+
+        if (filteredSchedules.length === 0) {
+            const emptyLabel = this.scheduleFilter === 'paused' ? 'paused schedules' : 'active schedules';
             tbody.innerHTML = `
                 <tr>
                     <td colspan="7" class="text-center py-3 text-secondary">
-                        <i class="ti ti-inbox"></i> No active schedules yet
+                        <i class="ti ti-inbox"></i> No ${emptyLabel} yet
                     </td>
                 </tr>
             `;
+            this.updateScheduleSummary(filteredSchedules.length);
             return;
         }
 
-        tbody.innerHTML = this.schedules.map(schedule => `
+        tbody.innerHTML = filteredSchedules.map(schedule => `
             <tr data-schedule-id="${schedule.id}">
                 <td class="ps-3">
                     <span class="fw-medium" style="font-size: 0.75rem;">${schedule.name}</span>
@@ -261,8 +343,8 @@ class ScheduleManager {
                 <td style="font-size: 0.7rem;">${schedule.current_member?.duration_days || '-'} days</td>
                 <td>
                     <span class="d-flex align-items-center gap-1" style="font-size: 0.65rem;">
-                        <span class="live-dot-sm bg-success rounded-circle"></span>
-                        ${schedule.is_active ? 'Active' : 'Inactive'}
+                        <span class="live-dot-sm ${schedule.is_active ? 'bg-success' : 'bg-warning'} rounded-circle"></span>
+                        ${schedule.is_active ? 'Active' : 'Paused'}
                     </span>
                 </td>
                 <td class="text-end pe-3">
@@ -270,16 +352,28 @@ class ScheduleManager {
                         <button class="btn btn-outline-secondary btn-sm py-0 px-1" title="Edit" data-action="edit-schedule">
                             <i class="ti ti-edit" style="font-size: 0.7rem;"></i>
                         </button>
-                        <button class="btn btn-outline-secondary btn-sm py-0 px-1" title="Pause" data-action="pause-schedule">
-                            <i class="ti ti-player-pause" style="font-size: 0.7rem;"></i>
+                        <button class="btn ${schedule.is_active ? 'btn-outline-secondary' : 'btn-outline-success'} btn-sm py-0 px-1" title="${schedule.is_active ? 'Pause' : 'Resume'}" data-action="${schedule.is_active ? 'pause-schedule' : 'resume-schedule'}">
+                            <i class="ti ${schedule.is_active ? 'ti-player-pause' : 'ti-player-play'}" style="font-size: 0.7rem;"></i>
                         </button>
-                        <button class="btn btn-outline-secondary btn-sm py-0 px-1" title="History" data-action="history-schedule">
-                            <i class="ti ti-history" style="font-size: 0.7rem;"></i>
+                        <button class="btn btn-outline-danger btn-sm py-0 px-1" title="Delete" data-action="delete-schedule">
+                            <i class="ti ti-trash" style="font-size: 0.7rem;"></i>
                         </button>
                     </div>
                 </td>
             </tr>
         `).join('');
+
+        this.updateScheduleSummary(filteredSchedules.length);
+    }
+
+    /**
+     * Update the schedules footer count to match the current filter.
+     */
+    updateScheduleSummary(filteredCount) {
+        const summary = document.getElementById('scheduleSummaryText');
+        if (!summary) return;
+
+        summary.textContent = `${filteredCount} of ${this.schedules.length} schedules`;
     }
 
     /**
@@ -392,6 +486,7 @@ class ScheduleManager {
         const memberSelects = document.querySelectorAll('select[name="user[]"]');
         memberSelects.forEach(select => {
             const currentValue = select.value;
+            const currentLabel = select.dataset.currentLabel || select.options[select.selectedIndex]?.textContent || '';
             select.innerHTML = '<option value="">Select team member...</option>';
             
             if (users.length === 0) {
@@ -410,6 +505,14 @@ class ScheduleManager {
                     }
                     select.appendChild(option);
                 });
+            }
+
+            if (currentValue && !users.some(u => u.id === currentValue)) {
+                const option = document.createElement('option');
+                option.value = currentValue;
+                option.textContent = currentLabel || 'Current member';
+                option.selected = true;
+                select.appendChild(option);
             }
             
             // Restore value if still valid
@@ -596,7 +699,12 @@ class ScheduleManager {
         }
 
         try {
-            const response = await fetch(`${this.baseUrl}/schedules/create/`, {
+            const isEditMode = !!(this.currentSchedule && this.currentSchedule.id);
+            const endpoint = isEditMode
+                ? `${this.baseUrl}/schedules/${this.currentSchedule.id}/`
+                : `${this.baseUrl}/schedules/create/`;
+
+            const response = await fetch(endpoint, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -609,22 +717,161 @@ class ScheduleManager {
             console.log('[ScheduleManager] Create response:', data);
 
             if (data.success) {
-                this.showSuccess(data.message);
+                this.showSuccess(data.message || (isEditMode ? 'Schedule updated successfully' : 'Schedule created successfully'));
                 // Close modal
                 const modal = bootstrap.Modal.getInstance(document.getElementById('createScheduleModal'));
                 if (modal) modal.hide();
                 // Reload schedules
                 this.loadSchedules();
-                // Reset form
-                form.reset();
+                this.loadActivities();
+                this.resetScheduleFormToCreate();
             } else {
-                console.error('[ScheduleManager] Schedule creation failed:', data.error);
-                this.showError(data.error || 'Failed to create schedule');
+                const firstFieldErrors = data.errors ? Object.values(data.errors)[0] : null;
+                const memberError = data.member_errors ? JSON.stringify(data.member_errors) : null;
+                const message = data.error || (Array.isArray(firstFieldErrors) ? firstFieldErrors[0] : null) || memberError;
+                console.error('[ScheduleManager] Schedule save failed:', data.error || data.errors);
+                this.showError(message || (isEditMode ? 'Failed to update schedule' : 'Failed to create schedule'));
             }
         } catch (error) {
-            console.error('Error creating schedule:', error);
-            this.showError('Failed to create schedule');
+            console.error('Error saving schedule:', error);
+            this.showError('Failed to save schedule');
         }
+    }
+
+    /**
+     * Pause an active schedule.
+     */
+    async pauseSchedule(scheduleId) {
+        const schedule = this.schedules.find((item) => item.id === scheduleId);
+        const name = schedule?.name || 'this schedule';
+
+        this.showActionConfirmation({
+            title: 'Pause Schedule',
+            body: `Pause <strong>${name}</strong>? This will move it to the Paused list.`,
+            confirmText: 'Pause',
+            confirmClass: 'btn-warning',
+            onConfirm: async () => {
+                try {
+                    const response = await fetch(`${this.baseUrl}/schedules/${scheduleId}/pause/`, {
+                        method: 'POST',
+                        headers: {
+                            'X-CSRFToken': this.getCookie('csrftoken'),
+                        },
+                    });
+
+                    const data = await response.json();
+                    if (data.success) {
+                        this.showSuccess(data.message || 'Schedule paused successfully');
+                        this.loadSchedules();
+                        this.loadActivities();
+                    } else {
+                        this.showError(data.error || 'Failed to pause schedule');
+                    }
+                } catch (error) {
+                    console.error('[ScheduleManager] Error pausing schedule:', error);
+                    this.showError('Failed to pause schedule');
+                }
+            },
+        });
+    }
+
+    /**
+     * Resume a paused schedule.
+     */
+    async resumeSchedule(scheduleId) {
+        const schedule = this.schedules.find((item) => item.id === scheduleId);
+        const name = schedule?.name || 'this schedule';
+
+        this.showActionConfirmation({
+            title: 'Resume Schedule',
+            body: `Resume <strong>${name}</strong>? This will return it to the Active list.`,
+            confirmText: 'Resume',
+            confirmClass: 'btn-success',
+            onConfirm: async () => {
+                try {
+                    const response = await fetch(`${this.baseUrl}/schedules/${scheduleId}/resume/`, {
+                        method: 'POST',
+                        headers: {
+                            'X-CSRFToken': this.getCookie('csrftoken'),
+                        },
+                    });
+
+                    const data = await response.json();
+                    if (data.success) {
+                        this.showSuccess(data.message || 'Schedule resumed successfully');
+                        this.loadSchedules();
+                        this.loadActivities();
+                    } else {
+                        this.showError(data.error || 'Failed to resume schedule');
+                    }
+                } catch (error) {
+                    console.error('[ScheduleManager] Error resuming schedule:', error);
+                    this.showError('Failed to resume schedule');
+                }
+            },
+        });
+    }
+
+    /**
+     * Delete a schedule.
+     */
+    async deleteSchedule(scheduleId) {
+        const schedule = this.schedules.find((item) => item.id === scheduleId);
+        const name = schedule?.name || 'this schedule';
+
+        this.showActionConfirmation({
+            title: 'Delete Schedule',
+            body: `Delete <strong>${name}</strong>? This action cannot be undone.`,
+            confirmText: 'Delete',
+            confirmClass: 'btn-danger',
+            onConfirm: async () => {
+                try {
+                    const response = await fetch(`${this.baseUrl}/schedules/${scheduleId}/delete/`, {
+                        method: 'POST',
+                        headers: {
+                            'X-CSRFToken': this.getCookie('csrftoken'),
+                        },
+                    });
+
+                    const data = await response.json();
+                    if (data.success) {
+                        this.showSuccess(data.message || 'Schedule deleted successfully');
+                        this.loadSchedules();
+                        this.loadActivities();
+                    } else {
+                        this.showError(data.error || 'Failed to delete schedule');
+                    }
+                } catch (error) {
+                    console.error('[ScheduleManager] Error deleting schedule:', error);
+                    this.showError('Failed to delete schedule');
+                }
+            },
+        });
+    }
+
+    /**
+     * Show a reusable confirmation modal for schedule actions.
+     */
+    showActionConfirmation({ title, body, confirmText, confirmClass, onConfirm }) {
+        const modalEl = document.getElementById('scheduleActionConfirmModal');
+        if (!modalEl) {
+            return;
+        }
+
+        const modalTitle = document.getElementById('scheduleActionConfirmTitle');
+        const modalBody = document.getElementById('scheduleActionConfirmBody');
+        const modalButton = document.getElementById('scheduleActionConfirmBtn');
+
+        if (modalTitle) modalTitle.textContent = title;
+        if (modalBody) modalBody.innerHTML = body;
+        if (modalButton) {
+            modalButton.textContent = confirmText;
+            modalButton.className = `btn btn-sm px-3 ${confirmClass}`;
+        }
+
+        this.pendingAction = onConfirm;
+        const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+        modal.show();
     }
 
     /**
@@ -777,6 +1024,15 @@ class ScheduleManager {
         form.querySelector('input[name="start_date"]').value = schedule.start_date;
         form.querySelector('input[name="end_date"]').value = schedule.end_date || '';
         form.querySelector('select[name="rotation_type"]').value = schedule.rotation_type;
+        form.querySelector('input[name="rotation_interval"]').value = schedule.rotation_interval || 1;
+        form.querySelector('input[name="auto_rotate"]').checked = !!schedule.auto_rotate;
+        form.querySelector('input[name="skip_weekends"]').checked = !!schedule.skip_weekends;
+        form.querySelector('input[name="skip_holidays"]').checked = !!schedule.skip_holidays;
+
+        const customDaysDiv = document.getElementById('modalCustomDays');
+        if (customDaysDiv) {
+            customDaysDiv.style.display = schedule.rotation_type === 'custom' ? 'block' : 'none';
+        }
 
         // Populate members
         const memberSequence = document.getElementById('memberSequence');
@@ -786,8 +1042,8 @@ class ScheduleManager {
             row.className = 'd-flex align-items-center gap-1 mb-1 member-row';
             row.innerHTML = `
                 <span class="badge bg-secondary rounded-pill" style="font-size: 0.55rem;">${idx + 1}</span>
-                <select class="form-select form-select-sm small flex-grow-1" name="user[]">
-                    <option value="${member.user.id}">${member.user.full_name}</option>
+                <select class="form-select form-select-sm small flex-grow-1" name="user[]" data-current-label="${member.user.full_name}">
+                    <option value="${member.user.id}" selected>${member.user.full_name}</option>
                 </select>
                 <input type="number" class="form-control form-control-sm small" name="duration_days[]" value="${member.duration_days}" style="width: 55px;" min="1">
                 <span class="text-secondary" style="font-size: 0.6rem;">d</span>
@@ -795,10 +1051,69 @@ class ScheduleManager {
             `;
             memberSequence.appendChild(row);
         });
+
+        this.setScheduleFormMode(true);
+        this.populateMemberSelects();
         
         // Open modal
         const modal = new bootstrap.Modal(document.getElementById('createScheduleModal'));
         modal.show();
+    }
+
+    /**
+     * Toggle create schedule modal labels and action text by mode.
+     */
+    setScheduleFormMode(isEditMode) {
+        const modal = document.getElementById('createScheduleModal');
+        if (!modal) return;
+
+        const title = modal.querySelector('.modal-title');
+        const subtitle = modal.querySelector('.modal-header small');
+        const submitButton = modal.querySelector('button[type="submit"][form="createScheduleForm"]');
+
+        if (title) {
+            title.textContent = isEditMode ? 'Edit Schedule' : 'Create New Schedule';
+        }
+
+        if (subtitle) {
+            subtitle.textContent = isEditMode
+                ? 'Update rotation settings and team members'
+                : 'Configure rotation pattern and assign team members';
+        }
+
+        if (submitButton) {
+            submitButton.textContent = isEditMode ? 'Done' : 'Create Schedule';
+        }
+    }
+
+    /**
+     * Reset the schedule modal back to create mode.
+     */
+    resetScheduleFormToCreate() {
+        const form = document.getElementById('createScheduleForm');
+        if (!form) return;
+
+        this.currentSchedule = null;
+        form.reset();
+
+        const rotationTypeInput = form.querySelector('select[name="rotation_type"]');
+        if (rotationTypeInput) {
+            rotationTypeInput.value = 'weekly';
+        }
+
+        const customDaysDiv = document.getElementById('modalCustomDays');
+        if (customDaysDiv) {
+            customDaysDiv.style.display = 'none';
+        }
+
+        const memberSequence = document.getElementById('memberSequence');
+        if (memberSequence) {
+            memberSequence.innerHTML = '';
+            this.addMemberRow();
+        }
+
+        this.setScheduleFormMode(false);
+        this.populateMemberSelects();
     }
 
     /**
@@ -881,7 +1196,7 @@ class ScheduleManager {
         }
         
         // Use the first schedule for rotation sequence display
-        const schedule = this.schedules[0];
+        const schedule = this.schedules.find((item) => item.is_active) || this.schedules[0];
         try {
             const response = await fetch(`${this.baseUrl}/schedules/${schedule.id}/`);
             const data = await response.json();
@@ -902,6 +1217,52 @@ class ScheduleManager {
     }
     
     /**
+     * Calculate remaining days for current member in rotation
+     */
+    calculateRemainingDays(schedule) {
+        if (!schedule.start_date || !schedule.members || schedule.members.length === 0) {
+            return { remaining: 0, total: 0, percentage: 0 };
+        }
+        
+        const startDate = new Date(schedule.start_date);
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        startDate.setHours(0, 0, 0, 0);
+        
+        // Calculate days elapsed since schedule start
+        const daysElapsed = Math.floor((today - startDate) / (1000 * 60 * 60 * 24));
+        
+        let dayCounter = 0;
+        let currentMemberIndex = -1;
+        
+        // Find which member should be current based on elapsed days
+        for (let i = 0; i < schedule.members.length; i++) {
+            const memberDays = schedule.members[i].duration_days || 7;
+            if (daysElapsed < dayCounter + memberDays) {
+                currentMemberIndex = i;
+                break;
+            }
+            dayCounter += memberDays;
+        }
+        
+        // If no member found, we're past all members, cycle back to start
+        if (currentMemberIndex === -1) {
+            currentMemberIndex = daysElapsed % schedule.members.reduce((sum, m) => sum + (m.duration_days || 7), 0);
+            const cycleTotalDays = schedule.members.reduce((sum, m) => sum + (m.duration_days || 7), 0);
+            dayCounter = (Math.floor(daysElapsed / cycleTotalDays)) * cycleTotalDays;
+        }
+        
+        const currentMember = schedule.members[currentMemberIndex];
+        const totalDays = currentMember.duration_days || 7;
+        const daysIntoRotation = daysElapsed - dayCounter;
+        const remaining = Math.max(0, totalDays - daysIntoRotation);
+        // Progress percentage: show remaining days (inverse of elapsed)
+        const progressPercentage = totalDays > 0 ? Math.round((remaining / totalDays) * 100) : 0;
+        
+        return { remaining, total: totalDays, percentage: progressPercentage, daysIntoRotation };
+    }
+
+    /**
      * Render rotation sequence in the sidebar
      */
     renderRotationSequence(schedule) {
@@ -919,16 +1280,33 @@ class ScheduleManager {
         
         let html = '';
         
+        const currentMemberId = schedule.current_member?.id;
+        const nextMemberId = schedule.next_member?.id;
+        const rotationData = this.calculateRemainingDays(schedule);
+
         // Show all members in sequence
-        schedule.members.forEach((member, idx) => {
-            const isCurrent = member.order === 1;
-            const isNext = member.order === 2;
-            const badgeClass = isCurrent ? 'bg-primary' : (isNext ? 'bg-success' : 'bg-info');
+        schedule.members.forEach((member) => {
+            const isCurrent = currentMemberId && member.id === currentMemberId;
+            const isNext = nextMemberId && member.id === nextMemberId;
+            const badgeClass = isCurrent ? 'rotation-badge-current' : (isNext ? 'rotation-badge-next' : 'rotation-badge-upcoming');
             const badgeText = isCurrent ? 'Current' : (isNext ? 'Next' : 'Upcoming');
-            const markerClass = isCurrent ? 'bg-primary' : (isNext ? 'bg-success' : 'bg-info');
+            const markerClass = isCurrent ? 'rotation-marker-current' : (isNext ? 'rotation-marker-next' : 'rotation-marker-upcoming');
+            
+            // Show remaining days for current member
+            const progressBar = isCurrent ? `
+                <div class="mt-2">
+                    <div class="d-flex justify-content-between align-items-center mb-1" style="font-size: 0.55rem;">
+                        <span class="text-secondary">${rotationData.remaining} of ${rotationData.total} days remaining</span>
+                        <span class="fw-bold" style="color: var(--orange-700);">${rotationData.percentage}%</span>
+                    </div>
+                    <div class="progress" style="height: 4px; border-radius: 2px;">
+                        <div class="progress-bar schedule-progress-bar" style="width: ${rotationData.percentage}%"></div>
+                    </div>
+                </div>
+            ` : '';
             
             html += `
-                <div class="list-group-item border-0 px-3 py-2 ${isNext ? 'bg-success bg-opacity-10' : ''}">
+                <div class="list-group-item border-0 px-3 py-2 ${isNext ? 'bg-light' : ''}">
                     <div class="d-flex gap-2">
                         <div class="timeline-marker ${markerClass} rounded-circle mt-1" style="min-width: 8px; height: 8px;"></div>
                         <div class="flex-grow-1">
@@ -942,7 +1320,7 @@ class ScheduleManager {
                             <div class="d-flex justify-content-between text-secondary mt-1" style="font-size: 0.6rem;">
                                 <span>${member.duration_days || 7} days</span><span>${schedule.rotation_type}</span>
                             </div>
-                            ${isCurrent ? '<div class="progress mt-1" style="height: 3px;"><div class="progress-bar bg-primary" style="width: 60%"></div></div>' : ''}
+                            ${progressBar}
                         </div>
                     </div>
                 </div>
@@ -990,7 +1368,7 @@ class ScheduleManager {
         if (!container) return;
         
         try {
-            const response = await fetch(`${this.baseUrl}/activity/?limit=10`);
+            const response = await fetch(`${this.baseUrl}/activity/?hours=24`);
             const data = await response.json();
             
             if (data.success && data.activities.length > 0) {
@@ -1051,6 +1429,11 @@ class ScheduleManager {
                                 <small class="text-secondary" style="font-size: 0.6rem;">${activity.created_at_relative}</small>
                             </div>
                             <small class="text-secondary" style="font-size: 0.6rem;">${activity.description}</small>
+                            <div class="mt-1">
+                                <small class="text-secondary" style="font-size: 0.58rem;">
+                                    By ${activity.user?.full_name || 'System'}
+                                </small>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -1109,6 +1492,9 @@ class ScheduleManager {
         const activeSchedules = this.schedules.filter(s => s.is_active);
         const pausedSchedules = this.schedules.filter(s => !s.is_active);
         
+        // Load override count from API
+        this.loadOverrideCount();
+        
         // Get first active schedule's current member
         const firstActive = activeSchedules.find(s => s.current_member);
         if (firstActive && firstActive.current_member) {
@@ -1132,18 +1518,48 @@ class ScheduleManager {
             document.getElementById('nextMemberCount').textContent = activeSchedules.length;
         }
 
-        // Cycle progress (simplified - show 50% if active)
+        // Cycle progress based on the overall schedule window (start_date to end_date).
         if (firstActive) {
-            document.getElementById('cycleProgressPercent').textContent = '50%';
-            document.getElementById('cycleProgressLabel').textContent = firstActive.rotation_type;
-            document.getElementById('cycleProgressBar').style.width = '50%';
-            document.getElementById('cycleStart').textContent = `Started ${new Date(firstActive.start_date || Date.now()).toLocaleDateString()}`;
-            document.getElementById('cycleEnd').textContent = firstActive.next_rotation_date ? `Ends ${new Date(firstActive.next_rotation_date).toLocaleDateString()}` : '—';
+            const startDate = new Date(`${firstActive.start_date}T00:00:00`);
+            // Use end_date for overall schedule progress, not next_rotation_date
+            const endDate = firstActive.end_date 
+                ? new Date(`${firstActive.end_date}T00:00:00`)
+                : null;
+            const now = new Date();
+
+            let progressPercent = 0;
+            if (startDate && endDate && endDate > startDate) {
+                const totalMs = endDate.getTime() - startDate.getTime();
+                const elapsedMs = Math.min(Math.max(now.getTime() - startDate.getTime(), 0), totalMs);
+                progressPercent = Math.round((elapsedMs / totalMs) * 100);
+            }
+
+            document.getElementById('cycleProgressPercent').textContent = `${progressPercent}%`;
+            document.getElementById('cycleProgressLabel').textContent = 'Overall Schedule';
+            document.getElementById('cycleProgressBar').style.width = `${progressPercent}%`;
+            document.getElementById('cycleStart').textContent = `Started ${startDate.toLocaleDateString('en-GB')}`;
+            document.getElementById('cycleEnd').textContent = endDate ? `Ends ${endDate.toLocaleDateString('en-GB')}` : '—';
         }
 
         // System status
         document.getElementById('activeCount').textContent = activeSchedules.length;
-        document.getElementById('overrideCount').textContent = '0'; // Would need override count from API
+    }
+    
+    /**
+     * Load active override count from API
+     */
+    async loadOverrideCount() {
+        try {
+            const response = await fetch(`${this.baseUrl}/schedule-overrides/active/`);
+            const data = await response.json();
+            
+            if (data.success) {
+                document.getElementById('overrideCount').textContent = data.count || '0';
+            }
+        } catch (error) {
+            console.error('[ScheduleManager] Error loading override count:', error);
+            document.getElementById('overrideCount').textContent = '0';
+        }
     }
 
     /**

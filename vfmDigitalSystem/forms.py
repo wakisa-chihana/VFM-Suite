@@ -143,10 +143,19 @@ class ScheduleMemberForm(forms.ModelForm):
         # Filter users to only show those with Digital System app access or staff
         # Must match the api_users endpoint filter for consistency
         if digital_system_app:
-            self.fields['user'].queryset = User.objects.filter(
+            user_queryset = User.objects.filter(
                 Q(apps=digital_system_app) | Q(roles__apps=digital_system_app) | Q(is_staff=True),
                 is_active=True
-            ).distinct()
+            )
+
+            # Preserve editability for members that already belong to this schedule,
+            # even if their current app access was later removed.
+            if self.schedule:
+                user_queryset = user_queryset | User.objects.filter(
+                    schedule_memberships__schedule=self.schedule,
+                )
+
+            self.fields['user'].queryset = user_queryset.distinct()
         else:
             # Fallback: show all active users if app doesn't exist
             self.fields['user'].queryset = User.objects.filter(is_active=True).distinct()
@@ -257,13 +266,16 @@ class ScheduleOverrideForm(forms.ModelForm):
 
         # Check for overlapping active overrides
         if is_active and self.schedule and original_user:
+            instance_pk = getattr(self.instance, 'pk', None)
             overlapping = ScheduleOverride.objects.filter(
                 schedule=self.schedule,
                 original_user=original_user,
                 is_active=True,
                 start_date__lte=end_date,
                 end_date__gte=start_date,
-            ).exclude(pk=self.pk)
+            )
+            if instance_pk:
+                overlapping = overlapping.exclude(pk=instance_pk)
 
             if overlapping.exists():
                 raise ValidationError(

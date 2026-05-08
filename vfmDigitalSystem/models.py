@@ -420,7 +420,7 @@ class ActivityLog(models.Model):
     description = models.TextField(blank=True)
     schedule = models.ForeignKey(
         Schedule,
-        on_delete=models.CASCADE,
+        on_delete=models.SET_NULL,
         null=True,
         blank=True,
         related_name='activities'

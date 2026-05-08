@@ -4,6 +4,7 @@ from userManagement.decorators import app_view
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
 from django.db.models import Q, Prefetch
+from django.db import transaction
 from datetime import datetime, timedelta, date
 from .models import Schedule, ScheduleMember, ScheduleOverride
 from .forms import ScheduleForm, ScheduleMemberForm, ScheduleOverrideForm
@@ -79,20 +80,47 @@ def get_holidays(request):
 @login_required
 @require_http_methods(["GET"])
 def api_schedules_list(request):
-    """Fetch all active schedules with their current member."""
+    """Fetch schedules with optional status filter and current member details."""
     try:
-        schedules = Schedule.objects.filter(
-            is_active=True
-        ).prefetch_related(
+        status = (request.GET.get('status') or 'active').lower()
+
+        def get_display_current_member(schedule, as_of_date):
+            members = list(schedule.members())
+            if not members:
+                return None
+
+            if as_of_date < schedule.start_date:
+                return members[0]
+
+            if hasattr(schedule, 'end_date') and schedule.end_date and as_of_date > schedule.end_date:
+                return None
+
+            override = schedule._get_active_override(as_of_date)
+            if override:
+                return members[0]
+
+            days_elapsed = (as_of_date - schedule.start_date).days
+            days_per_rotation = schedule._get_rotation_duration()
+            current_index = (days_elapsed // days_per_rotation) % len(members)
+            return members[current_index]
+
+        schedules = Schedule.objects.all().prefetch_related(
             'schedule_members__user',
             'overrides'
-        ).order_by('name')
+        )
+
+        if status == 'active':
+            schedules = schedules.filter(is_active=True)
+        elif status in ('inactive', 'paused'):
+            schedules = schedules.filter(is_active=False)
+
+        schedules = schedules.order_by('name')
 
         data = []
         today = date.today()
 
         for schedule in schedules:
-            current_member = schedule.get_current_member(today)
+            current_member = schedule.get_current_member(today) if schedule.is_active else get_display_current_member(schedule, today)
             next_member = schedule.get_next_member(current_member) if current_member else None
             next_rotation = schedule.get_next_rotation_date(today)
 
@@ -149,6 +177,9 @@ def api_schedule_create(request):
 
         schedule = form.save()
 
+        from .models import ActivityLog
+        ActivityLog.log_schedule_created(schedule, user=request.user)
+
         # Add members if provided
         members_data = data.get('members', [])
         saved_members = 0
@@ -201,6 +232,8 @@ def api_schedule_detail(request, schedule_id):
 
         if request.method == 'GET':
             members = schedule.schedule_members.all().select_related('user')
+            current_member = schedule.get_current_member(date.today())
+            next_member = schedule.get_next_member(current_member) if current_member else None
             members_data = [{
                 'id': str(m.id),
                 'user': {
@@ -228,24 +261,192 @@ def api_schedule_detail(request, schedule_id):
                     'skip_holidays': schedule.skip_holidays,
                     'holiday_country': schedule.holiday_country,
                     'is_active': schedule.is_active,
+                    'current_member': {
+                        'id': str(current_member.id),
+                        'user': {
+                            'id': str(current_member.user.id),
+                            'username': current_member.user.username,
+                            'full_name': current_member.user.get_full_name(),
+                        },
+                        'order': current_member.order,
+                        'duration_days': current_member.duration_days,
+                    } if current_member else None,
+                    'next_member': {
+                        'id': str(next_member.id),
+                        'user': {
+                            'id': str(next_member.user.id),
+                            'username': next_member.user.username,
+                            'full_name': next_member.user.get_full_name(),
+                        },
+                        'order': next_member.order,
+                        'duration_days': next_member.duration_days,
+                    } if next_member else None,
                     'members': members_data,
                 }
             })
 
         elif request.method == 'POST':
             data = json.loads(request.body)
+
             form = ScheduleForm(data, instance=schedule)
-            if form.is_valid():
-                schedule = form.save()
-                return JsonResponse({
-                    'success': True,
-                    'message': 'Schedule updated successfully'
-                })
-            else:
+            if not form.is_valid():
                 return JsonResponse({
                     'success': False,
                     'errors': form.errors
                 }, status=400)
+
+            members_data = data.get('members', None)
+            validated_member_forms = []
+
+            if members_data is not None:
+                if not isinstance(members_data, list) or len(members_data) == 0:
+                    return JsonResponse({
+                        'success': False,
+                        'error': 'At least one team member is required'
+                    }, status=400)
+
+                for idx, member_data in enumerate(members_data, start=1):
+                    payload = {
+                        'user': member_data.get('user'),
+                        'order': member_data.get('order') or idx,
+                        'duration_days': member_data.get('duration_days') or 7,
+                        'is_backup': bool(member_data.get('is_backup', False)),
+                    }
+                    member_form = ScheduleMemberForm(payload, schedule=schedule)
+                    if not member_form.is_valid():
+                        return JsonResponse({
+                            'success': False,
+                            'error': f'Invalid member at position {idx}',
+                            'member_errors': member_form.errors,
+                        }, status=400)
+                    validated_member_forms.append(member_form)
+
+            with transaction.atomic():
+                schedule = form.save()
+
+                if members_data is not None:
+                    schedule.schedule_members.all().delete()
+                    for member_form in validated_member_forms:
+                        member = member_form.save(commit=False)
+                        member.schedule = schedule
+                        member.save()
+
+                from .models import ActivityLog
+                ActivityLog.objects.create(
+                    activity_type='schedule_updated',
+                    title='Schedule Updated',
+                    description=f'"{schedule.name}" schedule updated',
+                    schedule=schedule,
+                    user=request.user,
+                    metadata={
+                        'schedule_name': schedule.name,
+                        'member_count': schedule.get_member_count(),
+                    }
+                )
+
+            return JsonResponse({
+                'success': True,
+                'message': 'Schedule updated successfully'
+            })
+
+    except Exception as e:
+        return JsonResponse({'success': False, 'error': str(e)}, status=500)
+
+
+@login_required
+@require_http_methods(["POST"])
+def api_schedule_pause(request, schedule_id):
+    """Pause (deactivate) a schedule."""
+    try:
+        schedule = get_object_or_404(Schedule, id=schedule_id)
+
+        if not schedule.is_active:
+            return JsonResponse({
+                'success': True,
+                'message': f'Schedule "{schedule.name}" is already paused',
+            })
+
+        schedule.is_active = False
+        schedule.save(update_fields=['is_active', 'updated_at'])
+
+        from .models import ActivityLog
+        ActivityLog.objects.create(
+            activity_type='schedule_paused',
+            title='Schedule Paused',
+            description=f'"{schedule.name}" has been paused',
+            schedule=schedule,
+            user=request.user,
+            metadata={'schedule_name': schedule.name}
+        )
+
+        return JsonResponse({
+            'success': True,
+            'message': f'Schedule "{schedule.name}" paused successfully',
+        })
+
+    except Exception as e:
+        return JsonResponse({'success': False, 'error': str(e)}, status=500)
+
+
+@login_required
+@require_http_methods(["POST"])
+def api_schedule_resume(request, schedule_id):
+    """Resume a paused schedule."""
+    try:
+        schedule = get_object_or_404(Schedule, id=schedule_id)
+
+        if schedule.is_active:
+            return JsonResponse({
+                'success': True,
+                'message': f'Schedule "{schedule.name}" is already active',
+            })
+
+        schedule.is_active = True
+        schedule.save(update_fields=['is_active', 'updated_at'])
+
+        from .models import ActivityLog
+        ActivityLog.objects.create(
+            activity_type='schedule_resumed',
+            title='Schedule Resumed',
+            description=f'"{schedule.name}" has been resumed',
+            schedule=schedule,
+            user=request.user,
+            metadata={'schedule_name': schedule.name}
+        )
+
+        return JsonResponse({
+            'success': True,
+            'message': f'Schedule "{schedule.name}" resumed successfully',
+        })
+
+    except Exception as e:
+        return JsonResponse({'success': False, 'error': str(e)}, status=500)
+
+
+@login_required
+@require_http_methods(["POST", "DELETE"])
+def api_schedule_delete(request, schedule_id):
+    """Delete a schedule."""
+    try:
+        schedule = get_object_or_404(Schedule, id=schedule_id)
+        schedule_name = schedule.name
+
+        from .models import ActivityLog
+        ActivityLog.objects.create(
+            activity_type='schedule_deleted',
+            title='Schedule Deleted',
+            description=f'"{schedule_name}" schedule deleted',
+            schedule=None,
+            user=request.user,
+            metadata={'schedule_name': schedule_name}
+        )
+
+        schedule.delete()
+
+        return JsonResponse({
+            'success': True,
+            'message': f'Schedule "{schedule_name}" deleted successfully',
+        })
 
     except Exception as e:
         return JsonResponse({'success': False, 'error': str(e)}, status=500)
@@ -379,6 +580,32 @@ def api_schedule_override_delete(request, schedule_id, override_id):
             'message': message
         })
 
+    except Exception as e:
+        return JsonResponse({'success': False, 'error': str(e)}, status=500)
+
+
+@login_required
+@require_http_methods(["GET"])
+def api_active_overrides_count(request):
+    """Get count of currently active schedule overrides."""
+    try:
+        from django.utils import timezone
+        from datetime import timedelta
+        
+        today = timezone.now().date()
+        
+        # Count overrides that are active today
+        active_overrides = ScheduleOverride.objects.filter(
+            start_date__lte=today,
+            end_date__gte=today,
+            is_active=True
+        ).count()
+        
+        return JsonResponse({
+            'success': True,
+            'count': active_overrides
+        })
+    
     except Exception as e:
         return JsonResponse({'success': False, 'error': str(e)}, status=500)
 
@@ -627,15 +854,18 @@ def api_activity_log(request):
     """Fetch recent activity logs for the activity feed."""
     try:
         from .models import ActivityLog
+        from django.utils import timezone
+        from datetime import timedelta
         
-        # Get the number of activities to return (default 10)
-        limit = int(request.GET.get('limit', 10))
-        limit = min(limit, 50)  # Cap at 50
+        # Restrict to the last 24 hours by default.
+        hours = int(request.GET.get('hours', 24))
+        hours = max(1, min(hours, 72))
+        cutoff = timezone.now() - timedelta(hours=hours)
         
         # Fetch recent activities
         activities = ActivityLog.objects.select_related(
             'schedule', 'user'
-        ).order_by('-created_at')[:limit]
+        ).filter(created_at__gte=cutoff).order_by('-created_at')
         
         data = [activity.to_dict() for activity in activities]
         
@@ -701,11 +931,26 @@ def api_calendar_events(request):
             schedule_start = schedule.start_date
             schedule_end = getattr(schedule, 'end_date', None) or end_date
 
-            # Generate events for this schedule
-            current_date = max(schedule_start, start_date)
-            member_index = 0
+            # Anchor rotation from actual schedule start so month boundaries
+            # do not reset assignment to member #1.
+            range_start = max(schedule_start, start_date)
+            range_end = min(end_date, schedule_end)
 
-            while current_date <= min(end_date, schedule_end):
+            member_index = 0
+            current_date = schedule_start
+
+            # Advance to the rotation block that contains range_start.
+            while current_date < range_start:
+                probe_member = members[member_index % len(members)]
+                probe_duration = probe_member.duration_days or schedule._get_rotation_duration()
+                next_date = current_date + timedelta(days=probe_duration)
+                if next_date <= range_start:
+                    current_date = next_date
+                    member_index += 1
+                    continue
+                break
+
+            while current_date <= range_end:
                 member = members[member_index % len(members)]
                 
                 # Check for override on this date
@@ -735,9 +980,11 @@ def api_calendar_events(request):
                 # Regular schedule event
                 duration = member.duration_days or schedule._get_rotation_duration()
                 event_end = current_date + timedelta(days=duration)
+                event_start = max(current_date, range_start)
+                clipped_end = min(event_end, schedule_end + timedelta(days=1), end_date + timedelta(days=1))
                 
                 # Only add if the event overlaps with our date range
-                if event_end > start_date:
+                if clipped_end > event_start:
                     # Normalize rotation_type to a key we expect in color_map.
                     # Some DB values or legacy records may contain display labels
                     # (e.g. 'Weekly', 'Bi-weekly') so try several fallbacks.
@@ -794,8 +1041,8 @@ def api_calendar_events(request):
                     events.append({
                         'id': f'schedule_{schedule.id}_{member.id}_{current_date}',
                         'title': member.user.get_full_name(),
-                        'start': current_date.isoformat(),
-                        'end': min(event_end, schedule_end + timedelta(days=1), end_date + timedelta(days=1)).isoformat(),
+                        'start': event_start.isoformat(),
+                        'end': clipped_end.isoformat(),
                         'backgroundColor': color,
                         'borderColor': color,
                         'textColor': '#fff',
@@ -819,8 +1066,10 @@ def api_calendar_events(request):
                 import holidays as holidays_lib
                 if holidays_lib:
                     country = request.GET.get('holiday_country', 'MW').upper()
-                    year = start_date.year
-                    holiday_calendar = holidays_lib.country_holidays(country, years=[year])
+                    # Get all years covered in the date range
+                    years_to_check = set(range(start_date.year, end_date.year + 1))
+                    
+                    holiday_calendar = holidays_lib.country_holidays(country, years=list(years_to_check))
                     
                     for holiday_date, holiday_name in holiday_calendar.items():
                         if start_date <= holiday_date <= end_date:
@@ -830,16 +1079,16 @@ def api_calendar_events(request):
                                 'start': holiday_date.isoformat(),
                                 'end': (holiday_date + timedelta(days=1)).isoformat(),
                                 'backgroundColor': '#6c757d',
-                                'borderColor': '#6c757d',
+                                'borderColor': '#5a6268',
                                 'textColor': '#fff',
-                                'display': 'background',
                                 'extendedProps': {
                                     'type': 'Holiday',
                                     'description': holiday_name,
                                     'country': country,
                                 }
                             })
-            except:
+            except Exception as e:
+                print(f'Error loading holidays: {e}')
                 pass
         
         return JsonResponse({
