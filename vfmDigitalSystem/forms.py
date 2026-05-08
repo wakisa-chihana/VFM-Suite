@@ -1,0 +1,279 @@
+from django import forms
+from django.core.exceptions import ValidationError
+from django.db.models import Q
+from userManagement.models import User
+from .models import Schedule, ScheduleMember, ScheduleOverride
+
+
+class ScheduleForm(forms.ModelForm):
+    """Form for creating and editing schedules."""
+    
+    class Meta:
+        model = Schedule
+        fields = [
+            'name', 'description', 'start_date', 'rotation_type',
+            'rotation_interval', 'auto_rotate', 'skip_weekends',
+            'skip_holidays', 'holiday_country', 'is_active'
+        ]
+        widgets = {
+            'name': forms.TextInput(attrs={
+                'class': 'form-control form-control-sm small',
+                'placeholder': 'e.g., Evening COB Duty',
+                'required': True,
+            }),
+            'description': forms.Textarea(attrs={
+                'class': 'form-control form-control-sm small',
+                'rows': 2,
+                'placeholder': 'Optional description of the schedule',
+            }),
+            'start_date': forms.DateInput(attrs={
+                'class': 'form-control form-control-sm small',
+                'type': 'date',
+                'required': True,
+            }),
+            'rotation_type': forms.Select(attrs={
+                'class': 'form-select form-select-sm small',
+                'id': 'modalRotationType',
+                'required': True,
+            }),
+            'rotation_interval': forms.NumberInput(attrs={
+                'class': 'form-control form-control-sm small',
+                'min': 1,
+                'value': 1,
+                'id': 'customDaysInput',
+            }),
+            'auto_rotate': forms.CheckboxInput(attrs={
+                'class': 'form-check-input',
+            }),
+            'skip_weekends': forms.CheckboxInput(attrs={
+                'class': 'form-check-input',
+            }),
+            'skip_holidays': forms.CheckboxInput(attrs={
+                'class': 'form-check-input',
+            }),
+            'holiday_country': forms.TextInput(attrs={
+                'class': 'form-control form-control-sm small',
+                'placeholder': 'e.g., US, GB, ZA',
+                'maxlength': 10,
+            }),
+            'is_active': forms.CheckboxInput(attrs={
+                'class': 'form-check-input',
+            }),
+        }
+
+    def clean_name(self):
+        name = self.cleaned_data.get('name')
+        if not name or not name.strip():
+            raise ValidationError("Schedule name is required")
+        return name.strip()
+
+    def clean(self):
+        cleaned_data = super().clean()
+        rotation_type = cleaned_data.get('rotation_type')
+        rotation_interval = cleaned_data.get('rotation_interval')
+        
+        # For custom rotation type, rotation_interval is required
+        if rotation_type == 'custom' and not rotation_interval:
+            raise ValidationError("Rotation interval is required for custom rotation type")
+        
+        return cleaned_data
+    
+    def clean_rotation_interval(self):
+        interval = self.cleaned_data.get('rotation_interval')
+        if interval and interval < 1:
+            raise ValidationError("Rotation interval must be at least 1")
+        return interval or 1  # Default to 1 if not specified
+
+
+class ScheduleMemberForm(forms.ModelForm):
+    """Form for adding members to a schedule."""
+    
+    user = forms.ModelChoiceField(
+        queryset=User.objects.filter(is_active=True),
+        widget=forms.Select(attrs={
+            'class': 'form-select form-select-sm small',
+            'required': True,
+        }),
+        help_text="Only active users with system access are available"
+    )
+
+    class Meta:
+        model = ScheduleMember
+        fields = ['user', 'order', 'duration_days', 'is_backup']
+        widgets = {
+            'order': forms.NumberInput(attrs={
+                'class': 'form-control form-control-sm small',
+                'min': 1,
+                'required': True,
+            }),
+            'duration_days': forms.NumberInput(attrs={
+                'class': 'form-control form-control-sm small',
+                'min': 1,
+                'value': 7,
+                'required': True,
+            }),
+            'is_backup': forms.CheckboxInput(attrs={
+                'class': 'form-check-input',
+            }),
+        }
+
+    def __init__(self, *args, schedule=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.schedule = schedule
+        
+        # Get the Digital System app for filtering
+        from userManagement.modelsComponents.app import App
+        digital_system_app = App.objects.filter(slug='digital-system').first()
+        
+        # Filter users to only show those with Digital System app access or staff
+        # Must match the api_users endpoint filter for consistency
+        if digital_system_app:
+            self.fields['user'].queryset = User.objects.filter(
+                Q(apps=digital_system_app) | Q(roles__apps=digital_system_app) | Q(is_staff=True),
+                is_active=True
+            ).distinct()
+        else:
+            # Fallback: show all active users if app doesn't exist
+            self.fields['user'].queryset = User.objects.filter(is_active=True).distinct()
+
+    def clean(self):
+        cleaned_data = super().clean()
+        user = cleaned_data.get('user')
+        order = cleaned_data.get('order')
+
+        if order and order < 1:
+            raise ValidationError("Member order must be at least 1")
+
+        # Check for duplicate user in same schedule
+        if self.schedule and user:
+            # Get the instance pk safely (None if creating new instance)
+            instance_pk = getattr(self.instance, 'pk', None)
+            queryset = ScheduleMember.objects.filter(
+                schedule=self.schedule,
+                user=user
+            )
+            if instance_pk:
+                queryset = queryset.exclude(pk=instance_pk)
+            if queryset.exists():
+                raise ValidationError(
+                    f"{user} is already a member of this schedule"
+                )
+
+        return cleaned_data
+
+
+class ScheduleOverrideForm(forms.ModelForm):
+    """Form for creating temporary schedule overrides."""
+    
+    original_member = forms.ModelChoiceField(
+        queryset=ScheduleMember.objects.all(),
+        required=False,
+        widget=forms.Select(attrs={
+            'class': 'form-select form-select-sm small',
+        }),
+        help_text="Leave blank for proactive overrides"
+    )
+    
+    replacement_user = forms.ModelChoiceField(
+        queryset=User.objects.filter(is_active=True),
+        widget=forms.Select(attrs={
+            'class': 'form-select form-select-sm small',
+            'required': True,
+        }),
+        help_text="User taking over the duty"
+    )
+
+    class Meta:
+        model = ScheduleOverride
+        fields = [
+            'original_member', 'original_user', 'replacement_user',
+            'start_date', 'end_date', 'reason', 'is_active'
+        ]
+        widgets = {
+            'original_user': forms.Select(attrs={
+                'class': 'form-select form-select-sm small',
+            }),
+            'start_date': forms.DateInput(attrs={
+                'class': 'form-control form-control-sm small',
+                'type': 'date',
+                'required': True,
+            }),
+            'end_date': forms.DateInput(attrs={
+                'class': 'form-control form-control-sm small',
+                'type': 'date',
+                'required': True,
+            }),
+            'reason': forms.Select(attrs={
+                'class': 'form-select form-select-sm small',
+            }),
+            'is_active': forms.CheckboxInput(attrs={
+                'class': 'form-check-input',
+            }),
+        }
+
+    def __init__(self, *args, schedule=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.schedule = schedule
+        
+        if schedule:
+            # Filter members to only those in this schedule
+            self.fields['original_member'].queryset = ScheduleMember.objects.filter(
+                schedule=schedule
+            ).select_related('user')
+            
+            # Filter users to only those with system access
+            self.fields['replacement_user'].queryset = User.objects.filter(
+                Q(is_active=True) & (Q(user_roles__isnull=False) | Q(apps__isnull=False))
+            ).distinct()
+
+    def clean(self):
+        cleaned_data = super().clean()
+        start_date = cleaned_data.get('start_date')
+        end_date = cleaned_data.get('end_date')
+        is_active = cleaned_data.get('is_active', True)
+        original_user = cleaned_data.get('original_user')
+
+        # Validate date range
+        if start_date and end_date:
+            if end_date < start_date:
+                raise ValidationError(
+                    "End date must be after or equal to start date"
+                )
+
+        # Check for overlapping active overrides
+        if is_active and self.schedule and original_user:
+            overlapping = ScheduleOverride.objects.filter(
+                schedule=self.schedule,
+                original_user=original_user,
+                is_active=True,
+                start_date__lte=end_date,
+                end_date__gte=start_date,
+            ).exclude(pk=self.pk)
+
+            if overlapping.exists():
+                raise ValidationError(
+                    f"An active override already exists for {original_user} "
+                    f"during this period"
+                )
+
+        return cleaned_data
+
+
+class BulkScheduleMemberForm(forms.Form):
+    """Form for bulk adding multiple members to a schedule."""
+    
+    members = forms.CharField(
+        widget=forms.Textarea(attrs={
+            'class': 'form-control form-control-sm small',
+            'rows': 8,
+            'placeholder': 'username,order,duration_days,is_backup\nmichael_chen,1,7,false\nsarah_johnson,2,7,false',
+            'required': True,
+        }),
+        help_text="CSV format: username, order, duration_days (optional), is_backup (optional)"
+    )
+
+    def clean_members(self):
+        members_text = self.cleaned_data.get('members', '').strip()
+        if not members_text:
+            raise ValidationError("Members list cannot be empty")
+        return members_text

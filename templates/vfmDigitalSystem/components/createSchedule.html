@@ -1,0 +1,96 @@
+<!-- CREATE SCHEDULE MODAL -->
+<div class="modal fade" id="createScheduleModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content border-0 shadow">
+      <div class="modal-header bg-light border-bottom py-2 px-3">
+        <div>
+          <h6 class="modal-title fw-bold small">Create New Schedule</h6>
+          <small style="font-size: 0.65rem;" class="text-secondary">Configure rotation pattern and assign team members</small>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" style="font-size: 0.7rem;"></button>
+      </div>
+      <div class="modal-body p-3">
+        <form id="createScheduleForm">
+          {% csrf_token %}
+          <div class="row g-2">
+            <div class="col-md-6">
+              <label class="form-label fw-medium" style="font-size: 0.7rem;">Schedule Name *</label>
+              <input type="text" name="name" class="form-control form-control-sm small" placeholder="e.g., Evening COB Duty" required>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-medium" style="font-size: 0.7rem;">Start Date *</label>
+              <div class="input-group input-group-sm">
+                <span class="input-group-text bg-white"><i class="ti ti-calendar" style="font-size: 0.7rem;"></i></span>
+                <input type="date" name="start_date" class="form-control form-control-sm small" required>
+              </div>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-medium" style="font-size: 0.7rem;">Rotation Type *</label>
+              <select class="form-select form-select-sm small" name="rotation_type" id="modalRotationType" required>
+                <option value="daily">Daily</option>
+                <option value="weekly" selected>Weekly</option>
+                <option value="biweekly">Bi-weekly</option>
+                <option value="monthly">Monthly</option>
+                <option value="custom">Custom Interval</option>
+              </select>
+            </div>
+            <div class="col-md-6" id="modalCustomDays" style="display: none;">
+              <label class="form-label fw-medium" style="font-size: 0.7rem;">Custom Days</label>
+              <input type="number" name="rotation_interval" class="form-control form-control-sm small" value="2" min="1" id="customDaysInput">
+            </div>
+            
+            <div class="col-12">
+              <label class="form-label fw-medium" style="font-size: 0.7rem;">Description</label>
+              <textarea name="description" class="form-control form-control-sm small" rows="2" placeholder="Optional description..."></textarea>
+            </div>
+            
+            <!-- Members -->
+            <div class="col-12">
+              <label class="form-label fw-medium" style="font-size: 0.7rem;">Team Members Sequence</label>
+              <div id="memberSequence">
+                <div class="d-flex align-items-center gap-1 mb-1 member-row">
+                  <span class="badge bg-secondary rounded-pill" style="font-size: 0.55rem;">1</span>
+                  <select class="form-select form-select-sm small flex-grow-1" name="user[]">
+                    <option>Select team member...</option>
+                  </select>
+                  <input type="number" name="duration_days[]" class="form-control form-control-sm small" value="7" style="width: 55px;" min="1">
+                  <span class="text-secondary" style="font-size: 0.6rem;">d</span>
+                  <button class="btn btn-sm btn-outline-danger py-0 px-1 remove-member" style="font-size: 0.6rem;">×</button>
+                </div>
+
+              </div>
+              <button class="btn btn-sm btn-outline-primary small mt-1 py-0" id="addMember" type="button">
+                <i class="ti ti-plus me-1" style="font-size: 0.6rem;"></i>Add Member
+              </button>
+            </div>
+            
+            <div class="col-12">
+              <div class="row g-2">
+                <div class="col-md-4"><div class="form-check form-switch small"><input class="form-check-input" type="checkbox" name="auto_rotate" checked><label class="form-check-label" style="font-size: 0.65rem;">Auto-Rotation</label></div></div>
+                <div class="col-md-4"><div class="form-check form-switch small"><input class="form-check-input" type="checkbox" name="skip_weekends"><label class="form-check-label" style="font-size: 0.65rem;">Skip Weekends</label></div></div>
+                <div class="col-md-4"><div class="form-check form-switch small"><input class="form-check-input" type="checkbox" name="skip_holidays"><label class="form-check-label" style="font-size: 0.65rem;">Skip Holidays</label></div></div>
+              </div>
+            </div>
+          </div>
+
+            <script>
+            // Ensure member selects are populated when modal opens
+            document.addEventListener('DOMContentLoaded', function() {
+              var createModal = document.getElementById('createScheduleModal');
+              if (!createModal) return;
+              createModal.addEventListener('show.bs.modal', function () {
+                if (window.scheduleManager && typeof window.scheduleManager.populateMemberSelects === 'function') {
+                  window.scheduleManager.populateMemberSelects();
+                }
+              });
+            });
+            </script>
+        </form>
+      </div>
+      <div class="modal-footer bg-light border-top py-2 px-3">
+        <button type="button" class="btn btn-outline-secondary btn-sm small" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" form="createScheduleForm" class="btn btn-primary btn-sm small px-3">Create Schedule</button>
+      </div>
+    </div>
+  </div>
+</div>

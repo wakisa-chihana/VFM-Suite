@@ -1,17 +1,190 @@
 from django.contrib import admin
+from django.utils.html import format_html
+from . import models
 
-# =========================================================
-# vfmDigitalSystem App Admin
-# =========================================================
-# NOTE: No models defined yet in vfmDigitalSystem/models.py
-#
-# When models are created (e.g., Product, Inventory, Reports),
-# register them here with appropriate admin classes.
-#
-# Example pattern to follow:
-# @admin.register(Product)
-# class ProductAdmin(admin.ModelAdmin):
-#     list_display = ('name', 'sku', 'created_at')
-#     list_filter = ('created_at',)
-#     search_fields = ('name', 'sku')
-# =========================================================
+
+class ScheduleMemberInline(admin.TabularInline):
+	model = models.ScheduleMember
+	extra = 1
+	fields = ('order', 'user', 'duration_days', 'is_backup')
+	ordering = ('order',)
+
+
+class ScheduleOverrideInline(admin.TabularInline):
+	model = models.ScheduleOverride
+	extra = 1
+	fields = ('original_user', 'replacement_user', 'start_date', 'end_date', 'reason', 'is_active', 'created_by')
+	readonly_fields = ('created_by', 'created_at', 'updated_at')
+
+
+@admin.register(models.Schedule)
+class ScheduleAdmin(admin.ModelAdmin):
+	list_display = ('name', 'rotation_type_badge', 'start_date', 'member_count', 'is_active_badge', 'auto_rotate', 'created_at')
+	list_filter = ('rotation_type', 'is_active', 'auto_rotate', 'skip_weekends', 'skip_holidays', 'created_at')
+	search_fields = ('name', 'description')
+	date_hierarchy = 'start_date'
+	ordering = ('-created_at',)
+	inlines = [ScheduleMemberInline, ScheduleOverrideInline]
+	readonly_fields = ('created_at', 'updated_at', 'id')
+	
+	fieldsets = (
+		('Schedule Information', {
+			'fields': ('id', 'name', 'description', 'start_date')
+		}),
+		('Rotation Settings', {
+			'fields': ('rotation_type', 'rotation_interval', 'auto_rotate'),
+			'classes': ('collapse',)
+		}),
+		('Skip Options', {
+			'fields': ('skip_weekends', 'skip_holidays', 'holiday_country'),
+			'classes': ('collapse',)
+		}),
+		('Status', {
+			'fields': ('is_active',)
+		}),
+		('Timestamps', {
+			'fields': ('created_at', 'updated_at'),
+			'classes': ('collapse',)
+		}),
+	)
+	
+	def rotation_type_badge(self, obj):
+		colors = {
+			'daily': '#0dcaf0',
+			'weekly': '#0d6efd',
+			'biweekly': '#6610f2',
+			'monthly': '#fd7e14',
+			'custom': '#6c757d',
+		}
+		color = colors.get(obj.rotation_type, '#6c757d')
+		return format_html(
+			'<span style="background-color: {}; color: white; padding: 3px 10px; border-radius: 12px; font-weight: bold;">{}</span>',
+			color,
+			obj.get_rotation_type_display()
+		)
+	rotation_type_badge.short_description = 'Rotation Type'
+	
+	def member_count(self, obj):
+		count = obj.get_member_count()
+		return format_html(
+			'<span style="background-color: #198754; color: white; padding: 3px 8px; border-radius: 4px;">{} members</span>',
+			count
+		)
+	member_count.short_description = 'Members'
+	
+	def is_active_badge(self, obj):
+		color = '#198754' if obj.is_active else '#dc3545'
+		label = 'Active' if obj.is_active else 'Inactive'
+		return format_html(
+			'<span style="background-color: {}; color: white; padding: 3px 8px; border-radius: 4px;">{}</span>',
+			color,
+			label
+		)
+	is_active_badge.short_description = 'Status'
+
+
+@admin.register(models.ScheduleMember)
+class ScheduleMemberAdmin(admin.ModelAdmin):
+	list_display = ('schedule', 'order', 'user_display', 'duration_days', 'is_backup_badge', 'created_at')
+	list_filter = ('is_backup', 'schedule__rotation_type', 'created_at')
+	search_fields = ('schedule__name', 'user__username', 'user__first_name', 'user__last_name')
+	date_hierarchy = 'created_at'
+	ordering = ('schedule', 'order')
+	readonly_fields = ('created_at', 'id')
+	
+	fieldsets = (
+		('Member Information', {
+			'fields': ('id', 'schedule', 'user', 'order')
+		}),
+		('Duration & Status', {
+			'fields': ('duration_days', 'is_backup')
+		}),
+		('Timestamps', {
+			'fields': ('created_at',),
+			'classes': ('collapse',)
+		}),
+	)
+	
+	def user_display(self, obj):
+		return format_html(
+			'<strong>{}</strong><br/><small style="color: #6c757d;">{}</small>',
+			obj.user.get_full_name(),
+			obj.user.username
+		)
+	user_display.short_description = 'User'
+	
+	def is_backup_badge(self, obj):
+		if obj.is_backup:
+			return format_html(
+				'<span style="background-color: {}; color: {}; padding: 3px 8px; border-radius: 4px;">{}</span>',
+				'#ffc107',
+				'black',
+				'Backup'
+			)
+		return format_html(
+			'<span style="background-color: {}; color: {}; padding: 3px 8px; border-radius: 4px;">{}</span>',
+			'#198754',
+			'white',
+			'Primary'
+		)
+	is_backup_badge.short_description = 'Role'
+
+
+@admin.register(models.ScheduleOverride)
+class ScheduleOverrideAdmin(admin.ModelAdmin):
+	list_display = ('schedule', 'replacement_user_display', 'date_range', 'is_active_badge', 'reason', 'created_by', 'created_at')
+	list_filter = ('is_active', 'start_date', 'end_date', 'reason', 'created_at')
+	search_fields = ('schedule__name', 'replacement_user__username', 'original_user__username', 'reason')
+	date_hierarchy = 'start_date'
+	ordering = ('-start_date',)
+	readonly_fields = ('created_at', 'updated_at', 'id', 'duration_days_display')
+	
+	fieldsets = (
+		('Override Information', {
+			'fields': ('id', 'schedule', 'original_user', 'replacement_user')
+		}),
+		('Duration', {
+			'fields': ('start_date', 'end_date', 'duration_days_display')
+		}),
+		('Reason & Status', {
+			'fields': ('reason', 'is_active')
+		}),
+		('Audit Trail', {
+			'fields': ('created_by', 'created_at', 'updated_at'),
+			'classes': ('collapse',)
+		}),
+	)
+	
+	def replacement_user_display(self, obj):
+		return format_html(
+			'<strong>{}</strong><br/><small style="color: #6c757d;">{}</small>',
+			obj.replacement_user.get_full_name(),
+			obj.replacement_user.username
+		)
+	replacement_user_display.short_description = 'Replacement User'
+	
+	def date_range(self, obj):
+		return format_html(
+			'{} → {}',
+			obj.start_date.strftime('%b %d'),
+			obj.end_date.strftime('%b %d')
+		)
+	date_range.short_description = 'Date Range'
+	
+	def is_active_badge(self, obj):
+		color = '#198754' if obj.is_active else '#dc3545'
+		label = 'Active' if obj.is_active else 'Inactive'
+		return format_html(
+			'<span style="background-color: {}; color: white; padding: 3px 8px; border-radius: 4px;">{}</span>',
+			color,
+			label
+		)
+	is_active_badge.short_description = 'Status'
+	
+	def duration_days_display(self, obj):
+		return format_html(
+			'<strong>{}</strong> days',
+			obj.duration_days
+		)
+	duration_days_display.short_description = 'Duration'
+

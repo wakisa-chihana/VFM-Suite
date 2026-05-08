@@ -2,8 +2,34 @@ from django.urls import path
 from . import views
 
 urlpatterns = [
-        path('', views.dashboard, name='dashboard'),
-        path('schedules/', views.schedules, name='schedules'),
-        path('api/holidays/', views.get_holidays, name='get_holidays'),
+    # Pages
+    path('', views.dashboard, name='dashboard'),
+    path('schedules/', views.schedules, name='schedules'),
     
+    # Holidays API
+    path('api/holidays/', views.get_holidays, name='get_holidays'),
+    
+    # Users API
+    path('api/users/', views.api_users, name='api_users'),
+    
+    # Activity Log API
+    path('api/activity/', views.api_activity_log, name='api_activity_log'),
+    
+    # Calendar Events API
+    path('api/calendar-events/', views.api_calendar_events, name='api_calendar_events'),
+    
+    # Schedule API endpoints
+    path('api/schedules/', views.api_schedules_list, name='api_schedules_list'),
+    path('api/schedules/create/', views.api_schedule_create, name='api_schedule_create'),
+    path('api/schedules/<uuid:schedule_id>/', views.api_schedule_detail, name='api_schedule_detail'),
+    path('api/schedules/<uuid:schedule_id>/rotation-preview/', views.api_schedule_rotation_preview, name='api_schedule_rotation_preview'),
+    path('api/schedules/<uuid:schedule_id>/rotate-now/', views.api_schedule_rotate_now, name='api_schedule_rotate_now'),
+    
+    # Schedule member management
+    path('api/schedules/<uuid:schedule_id>/members/add/', views.api_schedule_member_add, name='api_schedule_member_add'),
+    path('api/schedules/<uuid:schedule_id>/members/<uuid:member_id>/remove/', views.api_schedule_member_remove, name='api_schedule_member_remove'),
+    
+    # Schedule override management
+    path('api/schedules/<uuid:schedule_id>/overrides/create/', views.api_schedule_override_create, name='api_schedule_override_create'),
+    path('api/schedules/<uuid:schedule_id>/overrides/<uuid:override_id>/delete/', views.api_schedule_override_delete, name='api_schedule_override_delete'),
 ]
