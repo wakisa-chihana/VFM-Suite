@@ -36,6 +36,17 @@ class ScheduleManager {
                 window.scheduleManager.populateMemberSelects();
             }
         });
+
+        const swapModal = document.getElementById('swapModal');
+        if (swapModal) {
+            swapModal.addEventListener('show.bs.modal', () => {
+                const swapDateInput = swapModal.querySelector('input[name="swap_date"]');
+                if (swapDateInput && !swapDateInput.value) {
+                    swapDateInput.value = new Date().toISOString().split('T')[0];
+                }
+                this.populateSwapOptions();
+            });
+        }
         console.log('[ScheduleManager] Modal listener set up');
     }
 
@@ -112,6 +123,15 @@ class ScheduleManager {
             overrideForm.addEventListener('submit', (e) => {
                 e.preventDefault();
                 this.submitCreateOverride();
+            });
+        }
+
+        // Swap form submission
+        const swapForm = document.getElementById('swapForm');
+        if (swapForm) {
+            swapForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                this.submitSwapRequest();
             });
         }
 
@@ -422,6 +442,99 @@ class ScheduleManager {
     }
 
     /**
+     * Populate swap modal member dropdowns from upcoming schedule events.
+     */
+    async populateSwapOptions() {
+        const modal = document.getElementById('swapModal');
+        if (!modal) return;
+
+        const selectA = modal.querySelector('select[name="member_a"]');
+        const selectB = modal.querySelector('select[name="member_b"]');
+        if (!selectA || !selectB) return;
+
+        const prevA = selectA.value;
+        const prevB = selectB.value;
+
+        selectA.innerHTML = '<option value="">Select user...</option>';
+        selectB.innerHTML = '<option value="">Select user...</option>';
+
+        const start = new Date();
+        const end = new Date();
+        end.setDate(end.getDate() + 60);
+        const startStr = start.toISOString().split('T')[0];
+        const endStr = end.toISOString().split('T')[0];
+
+        const candidates = new Map();
+
+        try {
+            const response = await fetch(`${this.baseUrl}/calendar-events/?start=${startStr}&end=${endStr}&include_holidays=false`, {
+                headers: {
+                    'Accept': 'application/json',
+                    'X-CSRFToken': this.getCookie('csrftoken'),
+                },
+                credentials: 'same-origin',
+            });
+
+            const data = await response.json();
+            if (data.success) {
+                const formatRange = (startDate, endDate) => {
+                    const startObj = new Date(`${startDate}T00:00:00`);
+                    const endObj = new Date(`${endDate}T00:00:00`);
+                    endObj.setDate(endObj.getDate() - 1); // FullCalendar end is exclusive
+                    const opts = { month: 'short', day: 'numeric' };
+                    return `${startObj.toLocaleDateString(undefined, opts)}-${endObj.toLocaleDateString(undefined, opts)}`;
+                };
+
+                (data.events || []).forEach(event => {
+                    if (!event || !event.id || !String(event.id).startsWith('schedule_')) return;
+                    const parts = String(event.id).split('_');
+                    if (parts.length < 4) return;
+                    const memberId = parts[2];
+                    if (candidates.has(memberId)) return;
+
+                    const label = `${event.title} (${formatRange(event.start, event.end)})`;
+                    candidates.set(memberId, { id: memberId, label });
+                });
+            }
+        } catch (error) {
+            console.error('[ScheduleManager] Error loading swap options from events:', error);
+        }
+
+        // Fallback to current/next members from loaded schedules if event fetch yielded no candidates
+        if (candidates.size === 0) {
+            this.schedules.forEach(schedule => {
+                if (schedule.current_member?.id && !candidates.has(schedule.current_member.id)) {
+                    candidates.set(schedule.current_member.id, {
+                        id: schedule.current_member.id,
+                        label: `${schedule.current_member.user.full_name} (${schedule.name})`
+                    });
+                }
+                if (schedule.next_member?.id && !candidates.has(schedule.next_member.id)) {
+                    candidates.set(schedule.next_member.id, {
+                        id: schedule.next_member.id,
+                        label: `${schedule.next_member.user.full_name} (${schedule.name})`
+                    });
+                }
+            });
+        }
+
+        candidates.forEach(candidate => {
+            const optA = document.createElement('option');
+            optA.value = candidate.id;
+            optA.textContent = candidate.label;
+            selectA.appendChild(optA);
+
+            const optB = document.createElement('option');
+            optB.value = candidate.id;
+            optB.textContent = candidate.label;
+            selectB.appendChild(optB);
+        });
+
+        if (prevA && candidates.has(prevA)) selectA.value = prevA;
+        if (prevB && candidates.has(prevB)) selectB.value = prevB;
+    }
+
+    /**
      * Submit create schedule form
      */
     async submitCreateSchedule() {
@@ -566,6 +679,69 @@ class ScheduleManager {
         } catch (error) {
             console.error('Error creating override:', error);
             this.showError('Failed to create override');
+        }
+    }
+
+    /**
+     * Submit swap request form.
+     */
+    async submitSwapRequest() {
+        const form = document.getElementById('swapForm');
+        if (!form) return;
+
+        const formData = new FormData(form);
+        const payload = {
+            member_a: formData.get('member_a'),
+            member_b: formData.get('member_b'),
+            swap_date: formData.get('swap_date'),
+            duration_days: parseInt(formData.get('duration_days') || 0),
+            requires_approval: formData.has('requires_approval'),
+        };
+
+        if (!payload.member_a || !payload.member_b) {
+            this.showError('Please select both User A and User B.');
+            return;
+        }
+
+        if (payload.member_a === payload.member_b) {
+            this.showError('User A and User B must be different.');
+            return;
+        }
+
+        if (!payload.swap_date) {
+            this.showError('Swap date is required.');
+            return;
+        }
+
+        if (!payload.duration_days || payload.duration_days < 1) {
+            this.showError('Duration must be at least 1 day.');
+            return;
+        }
+
+        try {
+            const response = await fetch(`${this.baseUrl}/swaps/request/`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': this.getCookie('csrftoken'),
+                },
+                body: JSON.stringify(payload),
+            });
+
+            const data = await response.json();
+            if (data.success) {
+                this.showSuccess(data.message || 'Swap request submitted successfully.');
+                const modal = bootstrap.Modal.getInstance(document.getElementById('swapModal'));
+                if (modal) modal.hide();
+                form.reset();
+                this.loadSchedules();
+                this.loadActivities();
+            } else {
+                this.showError(data.error || 'Failed to submit swap request.');
+            }
+        } catch (error) {
+            console.error('[ScheduleManager] Error submitting swap request:', error);
+            this.showError('Failed to submit swap request.');
         }
     }
 

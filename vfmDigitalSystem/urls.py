@@ -32,4 +32,7 @@ urlpatterns = [
     # Schedule override management
     path('api/schedules/<uuid:schedule_id>/overrides/create/', views.api_schedule_override_create, name='api_schedule_override_create'),
     path('api/schedules/<uuid:schedule_id>/overrides/<uuid:override_id>/delete/', views.api_schedule_override_delete, name='api_schedule_override_delete'),
+
+    # Shift swap
+    path('api/swaps/request/', views.api_swap_request, name='api_swap_request'),
 ]

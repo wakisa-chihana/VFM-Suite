@@ -384,6 +384,119 @@ def api_schedule_override_delete(request, schedule_id, override_id):
 
 
 @login_required
+@require_http_methods(["POST"])
+def api_swap_request(request):
+    """Request or apply a temporary COB swap between two schedule members."""
+    try:
+        from .models import ActivityLog
+
+        data = json.loads(request.body)
+        member_a_id = data.get('member_a')
+        member_b_id = data.get('member_b')
+        swap_date_raw = data.get('swap_date')
+        duration_days = int(data.get('duration_days') or 0)
+        requires_approval = bool(data.get('requires_approval', True))
+
+        if not member_a_id or not member_b_id:
+            return JsonResponse({'success': False, 'error': 'Both User A and User B are required.'}, status=400)
+
+        if member_a_id == member_b_id:
+            return JsonResponse({'success': False, 'error': 'User A and User B must be different.'}, status=400)
+
+        if not swap_date_raw:
+            return JsonResponse({'success': False, 'error': 'Swap date is required.'}, status=400)
+
+        try:
+            swap_date = datetime.fromisoformat(swap_date_raw).date()
+        except ValueError:
+            return JsonResponse({'success': False, 'error': 'Invalid swap date format.'}, status=400)
+
+        if duration_days < 1:
+            return JsonResponse({'success': False, 'error': 'Duration must be at least 1 day.'}, status=400)
+
+        if duration_days > 31:
+            return JsonResponse({'success': False, 'error': 'Duration cannot exceed 31 days.'}, status=400)
+
+        member_a = get_object_or_404(ScheduleMember.objects.select_related('user', 'schedule'), id=member_a_id)
+        member_b = get_object_or_404(ScheduleMember.objects.select_related('user', 'schedule'), id=member_b_id)
+
+        end_date = swap_date + timedelta(days=duration_days - 1)
+
+        if requires_approval:
+            ActivityLog.objects.create(
+                activity_type='swap_requested',
+                title='Shift Swap Requested',
+                description=(
+                    f'{member_a.user.get_full_name()} ↔ {member_b.user.get_full_name()} '
+                    f'requested ({swap_date.isoformat()} to {end_date.isoformat()})'
+                ),
+                schedule=member_a.schedule,
+                user=request.user,
+                metadata={
+                    'member_a_id': str(member_a.id),
+                    'member_b_id': str(member_b.id),
+                    'member_a_name': member_a.user.get_full_name(),
+                    'member_b_name': member_b.user.get_full_name(),
+                    'swap_date': swap_date.isoformat(),
+                    'end_date': end_date.isoformat(),
+                    'duration_days': duration_days,
+                    'requires_approval': True,
+                }
+            )
+
+            return JsonResponse({
+                'success': True,
+                'message': 'Swap request submitted and pending approval.',
+            })
+
+        # Auto-apply swap by creating reciprocal temporary overrides.
+        override_a = ScheduleOverride.objects.create(
+            schedule=member_a.schedule,
+            original_member=member_a,
+            original_user=member_a.user,
+            replacement_user=member_b.user,
+            start_date=swap_date,
+            end_date=end_date,
+            reason='Shift Swap',
+            is_active=True,
+            created_by=request.user,
+        )
+
+        override_b = ScheduleOverride.objects.create(
+            schedule=member_b.schedule,
+            original_member=member_b,
+            original_user=member_b.user,
+            replacement_user=member_a.user,
+            start_date=swap_date,
+            end_date=end_date,
+            reason='Shift Swap',
+            is_active=True,
+            created_by=request.user,
+        )
+
+        ActivityLog.log_swap_approved(member_a, member_b, swap_date, user=request.user)
+
+        return JsonResponse({
+            'success': True,
+            'message': 'Shift swap applied successfully.',
+            'swap': {
+                'member_a': member_a.user.get_full_name(),
+                'member_b': member_b.user.get_full_name(),
+                'swap_date': swap_date.isoformat(),
+                'end_date': end_date.isoformat(),
+                'duration_days': duration_days,
+                'requires_approval': False,
+                'overrides': [str(override_a.id), str(override_b.id)],
+            }
+        })
+
+    except json.JSONDecodeError:
+        return JsonResponse({'success': False, 'error': 'Invalid JSON format'}, status=400)
+    except Exception as e:
+        return JsonResponse({'success': False, 'error': str(e)}, status=500)
+
+
+@login_required
 @require_http_methods(["GET"])
 def api_schedule_rotation_preview(request, schedule_id):
     """Get upcoming rotation schedule for the next 90 days."""
