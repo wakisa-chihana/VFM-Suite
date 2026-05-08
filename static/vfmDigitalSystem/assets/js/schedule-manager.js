@@ -11,12 +11,16 @@ class ScheduleManager {
         this.users = [];
         this.scheduleFilter = 'active';
         this.pendingAction = null;
+        this.scheduleDisplayLimit = 15;
+        this.scheduleDisplayStep = 10;
+        this.scheduleTableScrollBound = false;
         this.init();
     }
 
     init() {
         console.log('[ScheduleManager] Initializing...');
         this.setupEventListeners();
+        this.setupScheduleLazyLoading();
         this.loadSchedules();
         this.loadUsers();
         this.loadActivities();
@@ -229,6 +233,7 @@ class ScheduleManager {
 
             if (data.success) {
                 this.schedules = data.schedules;
+                this.scheduleDisplayLimit = 15;
                 this.renderSchedulesTable();
                 this.populateScheduleSelects();
                 this.loadRotationSequence();
@@ -294,6 +299,8 @@ class ScheduleManager {
             return true;
         });
 
+        const visibleSchedules = filteredSchedules.slice(0, this.scheduleDisplayLimit);
+
         if (filteredSchedules.length === 0) {
             const emptyLabel = this.scheduleFilter === 'paused' ? 'paused schedules' : 'active schedules';
             tbody.innerHTML = `
@@ -307,7 +314,7 @@ class ScheduleManager {
             return;
         }
 
-        tbody.innerHTML = filteredSchedules.map(schedule => `
+        tbody.innerHTML = visibleSchedules.map(schedule => `
             <tr data-schedule-id="${schedule.id}">
                 <td class="ps-3">
                     <span class="fw-medium" style="font-size: 0.75rem;">${schedule.name}</span>
@@ -364,6 +371,7 @@ class ScheduleManager {
         `).join('');
 
         this.updateScheduleSummary(filteredSchedules.length);
+        this.setupScheduleLazyLoading();
     }
 
     /**
@@ -373,7 +381,44 @@ class ScheduleManager {
         const summary = document.getElementById('scheduleSummaryText');
         if (!summary) return;
 
-        summary.textContent = `${filteredCount} of ${this.schedules.length} schedules`;
+        const visibleCount = Math.min(filteredCount, this.scheduleDisplayLimit);
+        summary.textContent = `${visibleCount} of ${filteredCount} schedules`;
+    }
+
+    /**
+     * Lazy-load the next batch of schedules into the table.
+     */
+    loadMoreSchedules() {
+        const currentLimit = this.scheduleDisplayLimit;
+        this.scheduleDisplayLimit += this.scheduleDisplayStep;
+        if (this.scheduleDisplayLimit !== currentLimit) {
+            this.renderSchedulesTable();
+        }
+    }
+
+    /**
+     * Enable scroll-based lazy loading for the schedules table.
+     */
+    setupScheduleLazyLoading() {
+        const scrollContainer = document.querySelector('.schedule-table-scroll');
+        if (!scrollContainer || this.scheduleTableScrollBound) return;
+
+        scrollContainer.addEventListener('scroll', () => {
+            const nearBottom = scrollContainer.scrollTop + scrollContainer.clientHeight >= scrollContainer.scrollHeight - 80;
+            if (!nearBottom) return;
+
+            const totalSchedules = this.schedules.filter((schedule) => {
+                if (this.scheduleFilter === 'active') return !!schedule.is_active;
+                if (this.scheduleFilter === 'paused') return !schedule.is_active;
+                return true;
+            }).length;
+
+            if (this.scheduleDisplayLimit < totalSchedules) {
+                this.loadMoreSchedules();
+            }
+        }, { passive: true });
+
+        this.scheduleTableScrollBound = true;
     }
 
     /**

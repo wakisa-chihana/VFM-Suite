@@ -613,7 +613,7 @@ def api_active_overrides_count(request):
 @login_required
 @require_http_methods(["POST"])
 def api_swap_request(request):
-    """Request or apply a temporary COB swap between two schedule members."""
+    """Request or apply a schedule-period swap between two members in the same schedule."""
     try:
         from .models import ActivityLog
 
@@ -647,6 +647,12 @@ def api_swap_request(request):
         member_a = get_object_or_404(ScheduleMember.objects.select_related('user', 'schedule'), id=member_a_id)
         member_b = get_object_or_404(ScheduleMember.objects.select_related('user', 'schedule'), id=member_b_id)
 
+        if member_a.schedule_id != member_b.schedule_id:
+            return JsonResponse({
+                'success': False,
+                'error': 'Swap must be between members in the same schedule.'
+            }, status=400)
+
         end_date = swap_date + timedelta(days=duration_days - 1)
 
         if requires_approval:
@@ -676,7 +682,7 @@ def api_swap_request(request):
                 'message': 'Swap request submitted and pending approval.',
             })
 
-        # Auto-apply swap by creating reciprocal temporary overrides.
+        # Auto-apply the schedule-period swap by creating reciprocal overrides for the same window.
         override_a = ScheduleOverride.objects.create(
             schedule=member_a.schedule,
             original_member=member_a,
@@ -705,7 +711,7 @@ def api_swap_request(request):
 
         return JsonResponse({
             'success': True,
-            'message': 'Shift swap applied successfully.',
+            'message': 'Shift period swap applied successfully.',
             'swap': {
                 'member_a': member_a.user.get_full_name(),
                 'member_b': member_b.user.get_full_name(),
