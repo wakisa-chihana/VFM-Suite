@@ -57,15 +57,11 @@ def get_holidays(request):
                 'backgroundColor': '#6c757d',
                 'borderColor': '#6c757d',
                 'textColor': '#fff',
-                    # Determine schedule-specific date range (respect end_date if set)
-                    schedule_start = schedule.start_date or start_date
-                    schedule_end = getattr(schedule, 'end_date', None) or end_date
-
-                    # Generate events for this schedule
-                    current_date = max(schedule_start, start_date)
-                    member_index = 0
-
-                    while current_date <= min(end_date, schedule_end):
+                'display': 'background',
+                'extendedProps': {
+                    'type': 'Holiday',
+                    'description': holiday_name,
+                    'country': country,
                     'year': year,
                 }
             })
@@ -587,12 +583,16 @@ def api_calendar_events(request):
             members = list(schedule.schedule_members.select_related('user').order_by('order'))
             if not members:
                 continue
-            
+
+            # Respect schedule bounds.
+            schedule_start = schedule.start_date
+            schedule_end = getattr(schedule, 'end_date', None) or end_date
+
             # Generate events for this schedule
-            current_date = max(schedule.start_date, start_date)
+            current_date = max(schedule_start, start_date)
             member_index = 0
-            
-            while current_date <= end_date:
+
+            while current_date <= min(end_date, schedule_end):
                 member = members[member_index % len(members)]
                 
                 # Check for override on this date
@@ -682,7 +682,7 @@ def api_calendar_events(request):
                         'id': f'schedule_{schedule.id}_{member.id}_{current_date}',
                         'title': member.user.get_full_name(),
                         'start': current_date.isoformat(),
-                        'end': min(event_end, end_date + timedelta(days=1)).isoformat(),
+                        'end': min(event_end, schedule_end + timedelta(days=1), end_date + timedelta(days=1)).isoformat(),
                         'backgroundColor': color,
                         'borderColor': color,
                         'textColor': '#fff',

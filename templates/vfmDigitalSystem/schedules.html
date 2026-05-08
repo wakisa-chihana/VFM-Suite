@@ -964,6 +964,14 @@ document.addEventListener('DOMContentLoaded', function() {
   });
 
   calendar.render();
+  window.vfmCalendar = calendar;
+
+  // Keep calendar in sync after schedule create/update/override actions.
+  document.addEventListener('schedule-data-changed', function() {
+    if (window.vfmCalendar) {
+      window.vfmCalendar.refetchEvents();
+    }
+  });
 
   // Navigation buttons
   document.getElementById('calendarPrev').addEventListener('click', function() {
