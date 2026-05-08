@@ -688,11 +688,11 @@
       </div>
       <div class="modal-body p-3">
         <div class="mb-2">
-          <small class="text-secondary d-block" style="font-size: 0.6rem;">Operator</small>
-          <strong id="eventDetailsOperator" style="font-size: 0.75rem;"></strong>
+          <small class="text-secondary d-block" style="font-size: 0.6rem;" id="eventDetailsNameLabel">Operator</small>
+          <strong id="eventDetailsNameValue" style="font-size: 0.75rem;"></strong>
         </div>
         <div class="mb-2">
-          <small class="text-secondary d-block" style="font-size: 0.6rem;">Role</small>
+          <small class="text-secondary d-block" style="font-size: 0.6rem;" id="eventDetailsRoleLabel">Role</small>
           <strong id="eventDetailsRole" style="font-size: 0.75rem;"></strong>
         </div>
         <div class="mb-2">
@@ -1251,17 +1251,19 @@ document.addEventListener('DOMContentLoaded', function() {
       const props = event.extendedProps;
       const eventType = props.type || 'Schedule';
       const isHoliday = eventType === 'Holiday';
-      const operator = props.operator || event.title;
+      const displayName = isHoliday ? (props.description || event.title) : (props.operator || event.title);
       const role = props.role || (isHoliday ? 'Public holiday' : 'N/A');
       const periodEnd = event.end ? new Date(event.end.getTime() - 24 * 60 * 60 * 1000) : event.start;
 
       document.getElementById('eventDetailsTitle').textContent = isHoliday ? 'Holiday Details' : 'Event Details';
-      document.getElementById('eventDetailsSubtitle').textContent = props.description || 'Schedule information';
-      document.getElementById('eventDetailsOperator').textContent = operator;
+      document.getElementById('eventDetailsSubtitle').textContent = isHoliday ? 'Public holiday information' : 'Schedule information';
+      document.getElementById('eventDetailsNameLabel').textContent = isHoliday ? 'Holiday' : 'Operator';
+      document.getElementById('eventDetailsRoleLabel').textContent = isHoliday ? 'Category' : 'Role';
+      document.getElementById('eventDetailsNameValue').textContent = displayName;
       document.getElementById('eventDetailsRole').textContent = role;
       document.getElementById('eventDetailsType').textContent = eventType;
       document.getElementById('eventDetailsPeriod').textContent = `${event.start.toDateString()} - ${periodEnd.toDateString()}`;
-      document.getElementById('eventDetailsNote').textContent = props.description || `Status: ${props.status || 'Scheduled'}`;
+      document.getElementById('eventDetailsNote').textContent = isHoliday ? (props.description || 'Public holiday') : (props.description || `Status: ${props.status || 'Scheduled'}`);
 
       const detailsModal = new bootstrap.Modal(document.getElementById('eventDetailsModal'));
       detailsModal.show();
