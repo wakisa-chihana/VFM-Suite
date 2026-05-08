@@ -57,11 +57,15 @@ def get_holidays(request):
                 'backgroundColor': '#6c757d',
                 'borderColor': '#6c757d',
                 'textColor': '#fff',
-                'display': 'background',
-                'extendedProps': {
-                    'type': 'Holiday',
-                    'description': holiday_name,
-                    'country': country,
+                    # Determine schedule-specific date range (respect end_date if set)
+                    schedule_start = schedule.start_date or start_date
+                    schedule_end = getattr(schedule, 'end_date', None) or end_date
+
+                    # Generate events for this schedule
+                    current_date = max(schedule_start, start_date)
+                    member_index = 0
+
+                    while current_date <= min(end_date, schedule_end):
                     'year': year,
                 }
             })
@@ -100,7 +104,9 @@ def api_schedules_list(request):
                 'id': str(schedule.id),
                 'name': schedule.name,
                 'description': schedule.description,
-                'rotation_type': schedule.get_rotation_type_display(),
+                    'start_date': schedule.start_date.isoformat(),
+                    'end_date': schedule.end_date.isoformat() if getattr(schedule, 'end_date', None) else None,
+                    'rotation_type': schedule.get_rotation_type_display(),
                 'is_active': schedule.is_active,
                 'current_member': {
                     'id': str(current_member.id) if current_member else None,
@@ -218,6 +224,7 @@ def api_schedule_detail(request, schedule_id):
                     'name': schedule.name,
                     'description': schedule.description,
                     'start_date': schedule.start_date.isoformat(),
+                    'end_date': schedule.end_date.isoformat() if getattr(schedule, 'end_date', None) else None,
                     'rotation_type': schedule.rotation_type,
                     'rotation_interval': schedule.rotation_interval,
                     'auto_rotate': schedule.auto_rotate,

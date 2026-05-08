@@ -452,6 +452,7 @@ class ScheduleManager {
             name: formData.get('name'),
             description: formData.get('description') || '',
             start_date: formData.get('start_date'),
+            end_date: formData.get('end_date') || null,
             rotation_type: formData.get('rotation_type'),
             rotation_interval: parseInt(formData.get('rotation_interval') || 1),
             auto_rotate: formData.has('auto_rotate'),

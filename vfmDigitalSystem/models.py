@@ -45,6 +45,11 @@ class Schedule(models.Model):
     name = models.CharField(max_length=200)
     description = models.TextField(blank=True)
     start_date = models.DateField(help_text='Schedule start date')
+    end_date = models.DateField(
+        null=True,
+        blank=True,
+        help_text='Optional schedule end date (inclusive). Leave blank for indefinite rotations.'
+    )
     rotation_type = models.CharField(
         max_length=20,
         choices=ROTATION_CHOICES,
@@ -119,6 +124,11 @@ class Schedule(models.Model):
         if as_of_date < self.start_date:
             return self.members().first()
 
+        # If the schedule has an end date and the query date is after it,
+        # there is no active current member.
+        if hasattr(self, 'end_date') and self.end_date and as_of_date > self.end_date:
+            return None
+
         members = list(self.members())
         if not members:
             return None
@@ -191,7 +201,12 @@ class Schedule(models.Model):
             country_holidays = holidays.country_holidays(self.holiday_country)
             while next_date in country_holidays:
                 next_date += timedelta(days=1)
-        
+
+        # If schedule has an end_date, ensure next rotation doesn't exceed it
+        if hasattr(self, 'end_date') and self.end_date:
+            if next_date > self.end_date:
+                return self.end_date
+
         return next_date
 
     def is_holiday(self, check_date: date) -> bool:

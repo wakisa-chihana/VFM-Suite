@@ -12,6 +12,7 @@ class ScheduleForm(forms.ModelForm):
         model = Schedule
         fields = [
             'name', 'description', 'start_date', 'rotation_type',
+            'end_date',
             'rotation_interval', 'auto_rotate', 'skip_weekends',
             'skip_holidays', 'holiday_country', 'is_active'
         ]
@@ -30,6 +31,11 @@ class ScheduleForm(forms.ModelForm):
                 'class': 'form-control form-control-sm small',
                 'type': 'date',
                 'required': True,
+            }),
+            'end_date': forms.DateInput(attrs={
+                'class': 'form-control form-control-sm small',
+                'type': 'date',
+                'required': False,
             }),
             'rotation_type': forms.Select(attrs={
                 'class': 'form-select form-select-sm small',
@@ -71,11 +77,18 @@ class ScheduleForm(forms.ModelForm):
         cleaned_data = super().clean()
         rotation_type = cleaned_data.get('rotation_type')
         rotation_interval = cleaned_data.get('rotation_interval')
+        start_date = cleaned_data.get('start_date')
+        end_date = cleaned_data.get('end_date')
         
         # For custom rotation type, rotation_interval is required
         if rotation_type == 'custom' and not rotation_interval:
             raise ValidationError("Rotation interval is required for custom rotation type")
         
+        # If end_date provided, ensure it's not before start_date
+        if start_date and end_date:
+            if end_date < start_date:
+                raise ValidationError("End date must be on or after start date")
+
         return cleaned_data
     
     def clean_rotation_interval(self):
