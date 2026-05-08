@@ -675,6 +675,43 @@
   </div>
 </div>
 
+<!-- EVENT DETAILS MODAL -->
+<div class="modal fade" id="eventDetailsModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow">
+      <div class="modal-header bg-primary bg-opacity-10 border-bottom py-2 px-3">
+        <div>
+          <h6 class="modal-title fw-bold small" id="eventDetailsTitle">Event Details</h6>
+          <small style="font-size: 0.65rem;" class="text-secondary" id="eventDetailsSubtitle">Schedule information</small>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" style="font-size: 0.7rem;"></button>
+      </div>
+      <div class="modal-body p-3">
+        <div class="mb-2">
+          <small class="text-secondary d-block" style="font-size: 0.6rem;">Operator</small>
+          <strong id="eventDetailsOperator" style="font-size: 0.75rem;"></strong>
+        </div>
+        <div class="mb-2">
+          <small class="text-secondary d-block" style="font-size: 0.6rem;">Role</small>
+          <strong id="eventDetailsRole" style="font-size: 0.75rem;"></strong>
+        </div>
+        <div class="mb-2">
+          <small class="text-secondary d-block" style="font-size: 0.6rem;">Type</small>
+          <span class="badge bg-secondary" id="eventDetailsType" style="font-size: 0.6rem;"></span>
+        </div>
+        <div class="mb-2">
+          <small class="text-secondary d-block" style="font-size: 0.6rem;">Period</small>
+          <strong id="eventDetailsPeriod" style="font-size: 0.75rem;"></strong>
+        </div>
+        <div class="alert alert-light border mb-0 small" id="eventDetailsNote" style="font-size: 0.65rem;"></div>
+      </div>
+      <div class="modal-footer bg-light border-top py-2 px-3">
+        <button type="button" class="btn btn-outline-secondary btn-sm small" data-bs-dismiss="modal">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <style>
   :root {
     --primary: #E66239;
@@ -870,6 +907,17 @@
   
   #calendar .fc-event-main {
     padding: 2px 3px !important;
+  }
+  
+  /* Holiday styling */
+  #calendar .fc-event[data-eventid*="holiday"] {
+    opacity: 0.6;
+    border-style: dashed !important;
+  }
+  
+  #calendar .fc-daygrid-day.fc-day-has-holiday {
+    background-color: #f0f0f0 !important;
+    border: 1px dashed #999 !important;
   }
   
   #calendar .fc-daygrid-day-custom {
@@ -1096,13 +1144,9 @@
 document.addEventListener('DOMContentLoaded', function() {
   // Initialize FullCalendar with enhanced realism
   const calendarEl = document.getElementById('calendar');
-  const calendar = new FullCalendar.Calendar(calendarEl, {
-    initialView: 'dayGridMonth',
-    initialDate: '2026-05-07',
-    headerToolbar: false,
-    height: 'auto',
-    contentHeight: 'auto',
-    events: [
+  
+  // Base events (operator schedules)
+  const baseEvents = [
       {
         title: 'Michael Chen',
         start: '2026-05-07T00:00:00',
@@ -1159,20 +1203,68 @@ document.addEventListener('DOMContentLoaded', function() {
           status: 'Upcoming'
         }
       }
-    ],
-    eventContent: function(arg) {
-      const event = arg.event;
-      const props = event.extendedProps;
-      return {
-        html: `<div style="padding: 2px 4px; font-size: 0.7rem; font-weight: 600;">
-                 ${event.title}
-               </div>`
-      };
-    },
+    ];
+    
+    // Fetch Malawi holidays from API
+    let allEvents = baseEvents;
+    
+    fetch("{% url 'get_holidays' %}?year=2026")
+      .then(response => response.json())
+      .then(data => {
+        if (data.success && data.holidays) {
+          allEvents = baseEvents.concat(data.holidays);
+          // Update calendar events after fetching
+          calendar.refetchEvents();
+        }
+      })
+      .catch(error => console.log('Could not load holidays:', error));
+    
+    const calendar = new FullCalendar.Calendar(calendarEl, {
+      initialView: 'dayGridMonth',
+      initialDate: '2026-05-07',
+      headerToolbar: false,
+      height: 'auto',
+      contentHeight: 'auto',
+      events: function(info, successCallback, failureCallback) {
+        successCallback(allEvents);
+      },
+      eventContent: function(arg) {
+        const event = arg.event;
+        const props = event.extendedProps;
+        
+        if (props.type === 'Holiday') {
+          return {
+            html: `<div style="padding: 1px 3px; font-size: 0.65rem; font-weight: 600; opacity: 0.8;">
+                     ${event.title}
+                   </div>`
+          };
+        }
+        
+        return {
+          html: `<div style="padding: 2px 4px; font-size: 0.7rem; font-weight: 600;">
+                   ${event.title}
+                 </div>`
+        };
+      },
     eventClick: function(info) {
       const event = info.event;
       const props = event.extendedProps;
-      alert(`Operator: ${props.operator}\nRole: ${props.role}\nType: ${props.type}\nPeriod: ${event.start.toDateString()} - ${event.end.toDateString()}`);
+      const eventType = props.type || 'Schedule';
+      const isHoliday = eventType === 'Holiday';
+      const operator = props.operator || event.title;
+      const role = props.role || (isHoliday ? 'Public holiday' : 'N/A');
+      const periodEnd = event.end ? new Date(event.end.getTime() - 24 * 60 * 60 * 1000) : event.start;
+
+      document.getElementById('eventDetailsTitle').textContent = isHoliday ? 'Holiday Details' : 'Event Details';
+      document.getElementById('eventDetailsSubtitle').textContent = props.description || 'Schedule information';
+      document.getElementById('eventDetailsOperator').textContent = operator;
+      document.getElementById('eventDetailsRole').textContent = role;
+      document.getElementById('eventDetailsType').textContent = eventType;
+      document.getElementById('eventDetailsPeriod').textContent = `${event.start.toDateString()} - ${periodEnd.toDateString()}`;
+      document.getElementById('eventDetailsNote').textContent = props.description || `Status: ${props.status || 'Scheduled'}`;
+
+      const detailsModal = new bootstrap.Modal(document.getElementById('eventDetailsModal'));
+      detailsModal.show();
     },
     datesSet: function(info) {
       document.getElementById('monthYearTitle').textContent = info.view.title;
