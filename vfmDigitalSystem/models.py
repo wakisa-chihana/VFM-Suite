@@ -95,11 +95,22 @@ class Schedule(models.Model):
 
     def clean(self):
         """Validate schedule configuration."""
+        errors = {}
+        
+        # Validate date order
+        if self.start_date and self.end_date:
+            if self.end_date < self.start_date:
+                errors['end_date'] = "End date must be on or after start date."
+        
+        # Validate holidays package requirement
         if self.skip_holidays and holidays is None:
-            raise ValidationError(
+            errors['skip_holidays'] = (
                 "skip_holidays requires the 'holidays' package. "
                 "Install it with: pip install holidays"
             )
+        
+        if errors:
+            raise ValidationError(errors)
 
     @property
     def is_completed(self):

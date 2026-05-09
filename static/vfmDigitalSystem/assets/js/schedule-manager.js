@@ -58,7 +58,55 @@ class ScheduleManager {
                 this.populateSwapOptions();
             });
         }
+
+        // Setup date input validation
+        this.setupDateInputValidation();
+
         console.log('[ScheduleManager] Modal listener set up');
+    }
+
+    /**
+     * Setup real-time validation for date inputs
+     */
+    setupDateInputValidation() {
+        const startDateInput = document.getElementById('scheduleStartDate');
+        const endDateInput = document.getElementById('scheduleEndDate');
+        
+        if (!startDateInput || !endDateInput) return;
+
+        const validateDates = () => {
+            const startDateError = document.getElementById('startDateError');
+            const endDateError = document.getElementById('endDateError');
+            
+            if (!startDateError || !endDateError) return;
+
+            const startDate = startDateInput.value;
+            const endDate = endDateInput.value;
+
+            // Clear previous errors
+            startDateError.textContent = '';
+            endDateError.textContent = '';
+            startDateError.classList.add('d-none');
+            endDateError.classList.add('d-none');
+            startDateInput.classList.remove('is-invalid');
+            endDateInput.classList.remove('is-invalid');
+
+            // Validate date order
+            if (startDate && endDate && endDate < startDate) {
+                endDateError.textContent = 'End date must be on or after the start date.';
+                endDateError.classList.remove('d-none');
+                endDateInput.classList.add('is-invalid');
+                return false;
+            }
+
+            return true;
+        };
+
+        // Add listeners to both date inputs
+        startDateInput.addEventListener('change', validateDates);
+        startDateInput.addEventListener('blur', validateDates);
+        endDateInput.addEventListener('change', validateDates);
+        endDateInput.addEventListener('blur', validateDates);
     }
 
     setupEventListeners() {

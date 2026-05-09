@@ -80,16 +80,24 @@ class ScheduleForm(forms.ModelForm):
         start_date = cleaned_data.get('start_date')
         end_date = cleaned_data.get('end_date')
         
+        errors = {}
+        
         # For custom rotation type, rotation_interval is required
         if rotation_type == 'custom' and not rotation_interval:
-            raise ValidationError("Rotation interval is required for custom rotation type")
+            errors['rotation_interval'] = "Rotation interval is required for custom rotation type."
         
         if not end_date:
-            raise ValidationError("End date is required")
+            errors['end_date'] = "End date is required."
 
-        # Ensure end_date is not before start_date
-        if start_date and end_date and end_date < start_date:
-            raise ValidationError("End date must be on or after start date")
+        # Validate date order: start_date must not be after end_date
+        if start_date and end_date:
+            if end_date < start_date:
+                errors['end_date'] = "End date must be on or after the start date."
+                if 'start_date' not in errors:
+                    errors['start_date'] = "Start date must be on or before the end date."
+        
+        if errors:
+            raise ValidationError(errors)
 
         return cleaned_data
     
