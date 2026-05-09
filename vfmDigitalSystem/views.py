@@ -6,7 +6,7 @@ from django.http import JsonResponse
 from django.db.models import Q, Prefetch
 from django.db import transaction
 from datetime import datetime, timedelta, date
-from .models import Schedule, ScheduleMember, ScheduleOverride
+from .models import Schedule, ScheduleMember, ScheduleOverride, ScheduleInstance, OverriddenInstance
 from .forms import ScheduleForm, ScheduleMemberForm, ScheduleOverrideForm
 import json
 
@@ -34,46 +34,189 @@ def schedules(request):
 
 
 def _resolve_schedule_coverage(schedule, start_date, end_date):
-    """Resolve which scheduled member covers each day in the requested range."""
+    """Resolve which scheduled member covers each day in the requested range.
+    
+    Properly handles variable duration_days per member by simulating the rotation
+    sequence from schedule.start_date forward.
+    """
+    # Prefer persisted ScheduleInstance rows if they exist for this schedule
+    instances = ScheduleInstance.objects.filter(
+        schedule=schedule,
+        start_date__lte=end_date,
+        end_date__gte=start_date
+    ).select_related('member', 'user').order_by('start_date')
+
+    if instances.exists():
+        # Include any explicit overridden segments, but never mutate the base
+        # ScheduleInstance rows. OverriddenInstance rows will represent
+        # replacements for specific sub-ranges and are displayed alongside
+        # the original scheduled instance for auditing and clarity.
+        overridden_qs = OverriddenInstance.objects.filter(
+            schedule_instance__in=instances,
+            start_date__lte=end_date,
+            end_date__gte=start_date
+        ).select_related('replacement_user', 'schedule_instance', 'override').order_by('start_date')
+
+        overrides_by_instance = {}
+        for o in overridden_qs:
+            overrides_by_instance.setdefault(str(o.schedule_instance_id), []).append(o)
+
+        coverage = []
+        for inst in instances:
+            inst_start = max(inst.start_date, start_date)
+            inst_end = min(inst.end_date, end_date)
+            if inst_start > inst_end:
+                continue
+
+            inst_overrides = overrides_by_instance.get(str(inst.id), [])
+            if not inst_overrides:
+                coverage.append({
+                    'member_id': str(inst.member.id),
+                    'user_id': str(inst.user.id),
+                    'user_name': inst.user.get_full_name(),
+                    'start_date': inst_start.isoformat(),
+                    'end_date': inst_end.isoformat(),
+                    'duration_days': (inst_end - inst_start).days + 1,
+                    'instance_id': str(inst.id),
+                    'is_override_segment': False,
+                })
+                continue
+
+            # There are one or more override segments for this instance.
+            cursor = inst_start
+            for seg in inst_overrides:
+                seg_start = max(seg.start_date, inst_start)
+                seg_end = min(seg.end_date, inst_end)
+                if cursor < seg_start:
+                    coverage.append({
+                        'member_id': str(inst.member.id),
+                        'user_id': str(inst.user.id),
+                        'user_name': inst.user.get_full_name(),
+                        'start_date': cursor.isoformat(),
+                        'end_date': (seg_start - timedelta(days=1)).isoformat(),
+                        'duration_days': ((seg_start - timedelta(days=1)) - cursor).days + 1,
+                        'instance_id': str(inst.id),
+                        'is_override_segment': False,
+                    })
+
+                # For the overridden range, include both the original and the replacement
+                coverage.append({
+                    'member_id': str(inst.member.id),
+                    'user_id': str(inst.user.id),
+                    'user_name': inst.user.get_full_name(),
+                    'start_date': seg_start.isoformat(),
+                    'end_date': seg_end.isoformat(),
+                    'duration_days': (seg_end - seg_start).days + 1,
+                    'instance_id': str(inst.id),
+                    'is_override_segment': True,
+                    'override_id': str(seg.override.id) if seg.override else None,
+                })
+
+                coverage.append({
+                    'member_id': str(inst.member.id),
+                    'user_id': str(seg.replacement_user.id),
+                    'user_name': seg.replacement_user.get_full_name(),
+                    'start_date': seg_start.isoformat(),
+                    'end_date': seg_end.isoformat(),
+                    'duration_days': (seg_end - seg_start).days + 1,
+                    'instance_id': str(inst.id),
+                    'is_override_segment': True,
+                    'override_id': str(seg.override.id) if seg.override else None,
+                })
+
+                cursor = seg_end + timedelta(days=1)
+
+            if cursor <= inst_end:
+                coverage.append({
+                    'member_id': str(inst.member.id),
+                    'user_id': str(inst.user.id),
+                    'user_name': inst.user.get_full_name(),
+                    'start_date': cursor.isoformat(),
+                    'end_date': inst_end.isoformat(),
+                    'duration_days': (inst_end - cursor).days + 1,
+                    'instance_id': str(inst.id),
+                    'is_override_segment': False,
+                })
+
+        return coverage
+
     members = list(schedule.schedule_members.select_related('user').order_by('order'))
     if not members:
         return []
-
-    coverage = []
+    
+    # Build a map of each date to the member covering it
+    date_to_member = {}
     current_date = schedule.start_date
     member_index = 0
-
-    # Advance rotation to the first date in the requested range.
-    while current_date < start_date:
-        current_member = members[member_index % len(members)]
-        duration = current_member.duration_days or schedule._get_rotation_duration()
-        next_date = current_date + timedelta(days=duration)
-        if next_date <= start_date:
-            current_date = next_date
-            member_index += 1
-            continue
-        break
-
+    
+    # Simulate rotation until we reach end_date
     while current_date <= end_date:
-        current_member = members[member_index % len(members)]
-        duration = current_member.duration_days or schedule._get_rotation_duration()
-        event_end = current_date + timedelta(days=duration)
-        range_start = max(current_date, start_date)
-        range_end = min(event_end - timedelta(days=1), end_date)
-
-        if range_start <= range_end:
+        member = members[member_index % len(members)]
+        duration = member.duration_days or schedule._get_rotation_duration()
+        
+        # This member covers current_date through current_date + duration - 1
+        for day_offset in range(duration):
+            day = current_date + timedelta(days=day_offset)
+            if day <= end_date:
+                date_to_member[day] = member
+        
+        # Advance to next member's start date
+        current_date += timedelta(days=duration)
+        member_index += 1
+    
+    # Now compress contiguous date ranges within the query window
+    coverage = []
+    current_member = None
+    range_start = None
+    
+    for check_date in (start_date + timedelta(days=n) for n in range((end_date - start_date).days + 1)):
+        member = date_to_member.get(check_date)
+        
+        # If no member for this date (before schedule start), skip
+        if member is None:
+            if current_member is not None:
+                # Flush previous range
+                coverage.append({
+                    'member_id': str(current_member.id),
+                    'user_id': str(current_member.user.id),
+                    'user_name': current_member.user.get_full_name(),
+                    'start_date': range_start.isoformat(),
+                    'end_date': (check_date - timedelta(days=1)).isoformat(),
+                    'duration_days': ((check_date - timedelta(days=1)) - range_start).days + 1,
+                })
+            current_member = None
+            range_start = None
+            continue
+        
+        # If member changed, flush previous range and start new one
+        if current_member and member.id != current_member.id:
             coverage.append({
                 'member_id': str(current_member.id),
                 'user_id': str(current_member.user.id),
                 'user_name': current_member.user.get_full_name(),
                 'start_date': range_start.isoformat(),
-                'end_date': range_end.isoformat(),
-                'duration_days': (range_end - range_start).days + 1,
+                'end_date': (check_date - timedelta(days=1)).isoformat(),
+                'duration_days': ((check_date - timedelta(days=1)) - range_start).days + 1,
             })
-
-        current_date = event_end
-        member_index += 1
-
+            current_member = None
+            range_start = None
+        
+        # Start new range if needed
+        if current_member is None:
+            current_member = member
+            range_start = check_date
+    
+    # Flush final range
+    if current_member is not None and range_start is not None:
+        coverage.append({
+            'member_id': str(current_member.id),
+            'user_id': str(current_member.user.id),
+            'user_name': current_member.user.get_full_name(),
+            'start_date': range_start.isoformat(),
+            'end_date': end_date.isoformat(),
+            'duration_days': (end_date - range_start).days + 1,
+        })
+    
     return coverage
 
 @login_required
@@ -167,6 +310,7 @@ def api_schedules_list(request):
             current_member = schedule.get_current_member(today) if schedule.is_active else get_display_current_member(schedule, today)
             next_member = schedule.get_next_member(current_member) if current_member else None
             next_rotation = schedule.get_next_rotation_date(today)
+            is_completed = schedule.is_completed
 
             data.append({
                 'id': str(schedule.id),
@@ -176,6 +320,8 @@ def api_schedules_list(request):
                     'end_date': schedule.end_date.isoformat() if getattr(schedule, 'end_date', None) else None,
                     'rotation_type': schedule.get_rotation_type_display(),
                 'is_active': schedule.is_active,
+                'is_completed': is_completed,
+                'is_edit_locked': schedule.is_edit_locked(),
                 'current_member': {
                     'id': str(current_member.id) if current_member else None,
                     'user': {
@@ -305,6 +451,8 @@ def api_schedule_detail(request, schedule_id):
                     'skip_holidays': schedule.skip_holidays,
                     'holiday_country': schedule.holiday_country,
                     'is_active': schedule.is_active,
+                    'is_completed': schedule.is_completed,
+                    'is_edit_locked': schedule.is_edit_locked(),
                     'current_member': {
                         'id': str(current_member.id),
                         'user': {
@@ -331,6 +479,12 @@ def api_schedule_detail(request, schedule_id):
 
         elif request.method == 'POST':
             data = json.loads(request.body)
+
+            if schedule.is_edit_locked():
+                return JsonResponse({
+                    'success': False,
+                    'error': 'This schedule has ended and can no longer be edited.'
+                }, status=400)
 
             form = ScheduleForm(data, instance=schedule)
             if not form.is_valid():
@@ -404,6 +558,12 @@ def api_schedule_pause(request, schedule_id):
     try:
         schedule = get_object_or_404(Schedule, id=schedule_id)
 
+        if schedule.is_edit_locked():
+            return JsonResponse({
+                'success': False,
+                'error': 'This schedule has ended and can no longer be modified.'
+            }, status=400)
+
         if not schedule.is_active:
             return JsonResponse({
                 'success': True,
@@ -439,6 +599,12 @@ def api_schedule_resume(request, schedule_id):
     try:
         schedule = get_object_or_404(Schedule, id=schedule_id)
 
+        if schedule.is_edit_locked():
+            return JsonResponse({
+                'success': False,
+                'error': 'This schedule has ended and can no longer be modified.'
+            }, status=400)
+
         if schedule.is_active:
             return JsonResponse({
                 'success': True,
@@ -473,6 +639,11 @@ def api_schedule_delete(request, schedule_id):
     """Delete a schedule."""
     try:
         schedule = get_object_or_404(Schedule, id=schedule_id)
+        if schedule.is_edit_locked():
+            return JsonResponse({
+                'success': False,
+                'error': 'This schedule has ended and can no longer be deleted.'
+            }, status=400)
         schedule_name = schedule.name
 
         from .models import ActivityLog
@@ -502,6 +673,11 @@ def api_schedule_member_add(request, schedule_id):
     """Add a member to a schedule."""
     try:
         schedule = get_object_or_404(Schedule, id=schedule_id)
+        if schedule.is_edit_locked():
+            return JsonResponse({
+                'success': False,
+                'error': 'This schedule has ended and can no longer be edited.'
+            }, status=400)
         data = json.loads(request.body)
 
         form = ScheduleMemberForm(data, schedule=schedule)
@@ -541,6 +717,11 @@ def api_schedule_member_remove(request, schedule_id, member_id):
     """Remove a member from a schedule."""
     try:
         schedule = get_object_or_404(Schedule, id=schedule_id)
+        if schedule.is_edit_locked():
+            return JsonResponse({
+                'success': False,
+                'error': 'This schedule has ended and can no longer be edited.'
+            }, status=400)
         member = get_object_or_404(ScheduleMember, id=member_id, schedule=schedule)
 
         user_name = member.user.get_full_name()
@@ -561,6 +742,11 @@ def api_schedule_override_create(request, schedule_id):
     """Create a temporary override for a schedule."""
     try:
         schedule = get_object_or_404(Schedule, id=schedule_id)
+        if schedule.is_edit_locked():
+            return JsonResponse({
+                'success': False,
+                'error': 'This schedule has ended and can no longer be edited.'
+            }, status=400)
         data = json.loads(request.body)
         data['schedule'] = schedule.id
 
@@ -576,12 +762,44 @@ def api_schedule_override_create(request, schedule_id):
             except ValueError:
                 pass
 
-        form = ScheduleOverrideForm(data, schedule=schedule)
+        # Ensure the model instance has `schedule` set before validation so
+        # model.clean() and overlap checks can reference it safely.
+        form = ScheduleOverrideForm(data, instance=ScheduleOverride(schedule=schedule), schedule=schedule)
         if form.is_valid():
             override = form.save(commit=False)
             override.schedule = schedule
             override.created_by = request.user
             override.save()
+
+            # Link to any persisted ScheduleInstance rows that overlap
+            try:
+                overlapping_instances = ScheduleInstance.objects.filter(
+                    schedule=schedule,
+                    start_date__lte=override.end_date,
+                    end_date__gte=override.start_date,
+                )
+                if overlapping_instances.exists():
+                    override.affected_instances.set(overlapping_instances)
+
+                    # Create OverriddenInstance rows for the exact overlapping ranges
+                    for inst in overlapping_instances:
+                        seg_start = max(inst.start_date, override.start_date)
+                        seg_end = min(inst.end_date, override.end_date)
+                        if seg_start <= seg_end:
+                            try:
+                                OverriddenInstance.objects.create(
+                                    schedule_instance=inst,
+                                    override=override,
+                                    replacement_user=override.replacement_user,
+                                    start_date=seg_start,
+                                    end_date=seg_end,
+                                )
+                            except Exception:
+                                # Non-fatal: continue
+                                pass
+            except Exception:
+                # Non-fatal: continue even if instance linkage fails
+                pass
 
             duration = override.duration_days
 
@@ -645,11 +863,27 @@ def api_schedule_override_preview(request, schedule_id):
                 'user_name': item['user_name'],
             })
 
+        # Compute days covered per user and choose a primary user (most days)
+        days_by_user = {}
+        for item in coverage:
+            uid = item['user_id']
+            days_by_user[uid] = days_by_user.get(uid, 0) + item.get('duration_days', 0)
+
+        primary_user = None
+        if days_by_user:
+            primary_user = max(days_by_user.items(), key=lambda x: x[1])[0]
+
+        # Attach counts to unique_users for client convenience
+        for u in unique_users:
+            u['covered_days'] = days_by_user.get(u['user_id'], 0)
+
         return JsonResponse({
             'success': True,
             'coverage': coverage,
             'users': unique_users,
             'multiple_users': len(unique_users) > 1,
+            'primary_user': primary_user,
+            'days_by_user': days_by_user,
         })
 
     except Exception as e:
@@ -662,6 +896,11 @@ def api_schedule_override_delete(request, schedule_id, override_id):
     """Delete or deactivate an override."""
     try:
         schedule = get_object_or_404(Schedule, id=schedule_id)
+        if schedule.is_edit_locked():
+            return JsonResponse({
+                'success': False,
+                'error': 'This schedule has ended and can no longer be edited.'
+            }, status=400)
         override = get_object_or_404(ScheduleOverride, id=override_id, schedule=schedule)
 
         # Delete or just mark as inactive
@@ -885,6 +1124,12 @@ def api_schedule_rotate_now(request, schedule_id):
     """Manually trigger rotation to the next member."""
     try:
         schedule = get_object_or_404(Schedule, id=schedule_id)
+
+        if schedule.is_edit_locked():
+            return JsonResponse({
+                'success': False,
+                'error': 'This schedule has ended and can no longer be modified.'
+            }, status=400)
         
         current = schedule.get_current_member()
         next_member = schedule.get_next_member(current)
@@ -1020,151 +1265,187 @@ def api_calendar_events(request):
             'custom': '#fd7e14',
         }
 
-        # Palette used to assign a stable, per-user color so each person
-        # is visually distinct across schedules. Deterministic selection
-        # uses md5(user_id) to index into the palette.
-        user_color_palette = [
-            '#E66239', '#198754', '#0dcaf0', '#6f42c1', '#fd7e14',
-            '#20c997', '#0d6efd', '#6610f2', '#6c757d'
-        ]
-        
         for schedule in schedules:
-            members = list(schedule.schedule_members.select_related('user').order_by('order'))
-            if not members:
+            instances = list(
+                ScheduleInstance.objects.filter(
+                    schedule=schedule,
+                    start_date__lte=end_date,
+                    end_date__gte=start_date,
+                ).select_related('member', 'user').order_by('start_date', 'period_index')
+            )
+            if not instances:
                 continue
 
-            # Respect schedule bounds.
-            schedule_start = schedule.start_date
-            schedule_end = getattr(schedule, 'end_date', None) or end_date
+            overridden_segments = list(
+                OverriddenInstance.objects.filter(
+                    schedule_instance__schedule=schedule,
+                    start_date__lte=end_date,
+                    end_date__gte=start_date,
+                ).select_related('schedule_instance', 'replacement_user', 'override').order_by('start_date', 'created_at')
+            )
 
-            # Anchor rotation from actual schedule start so month boundaries
-            # do not reset assignment to member #1.
-            range_start = max(schedule_start, start_date)
-            range_end = min(end_date, schedule_end)
+            overrides_by_instance = {}
+            for segment in overridden_segments:
+                overrides_by_instance.setdefault(str(segment.schedule_instance_id), []).append(segment)
 
-            member_index = 0
-            current_date = schedule_start
-
-            # Advance to the rotation block that contains range_start.
-            while current_date < range_start:
-                probe_member = members[member_index % len(members)]
-                probe_duration = probe_member.duration_days or schedule._get_rotation_duration()
-                next_date = current_date + timedelta(days=probe_duration)
-                if next_date <= range_start:
-                    current_date = next_date
-                    member_index += 1
+            for instance in instances:
+                instance_start = max(instance.start_date, start_date)
+                instance_end = min(instance.end_date, end_date)
+                if instance_start > instance_end:
                     continue
-                break
 
-            while current_date <= range_end:
-                member = members[member_index % len(members)]
-                
-                # Check for override on this date
-                override = schedule._get_active_override(current_date)
-                
-                if override:
-                    # Override event
+                rotation_key = (instance.rotation_type or schedule.rotation_type or '').lower()
+                if rotation_key not in color_map:
+                    display_key = schedule.get_rotation_type_display().lower() if hasattr(schedule, 'get_rotation_type_display') else ''
+                    display_key = ''.join(c for c in display_key if c.isalnum())
+                    if display_key in color_map:
+                        rotation_key = display_key
+                    else:
+                        rotation_key = ''.join(c for c in rotation_key if c.isalnum())
+
+                try:
+                    import hashlib
+
+                    def hsl_to_hex(h, s, l):
+                        s /= 100.0
+                        l /= 100.0
+                        c = (1 - abs(2 * l - 1)) * s
+                        x = c * (1 - abs((h / 60.0) % 2 - 1))
+                        m = l - c / 2.0
+                        if h < 60:
+                            r1, g1, b1 = c, x, 0
+                        elif h < 120:
+                            r1, g1, b1 = x, c, 0
+                        elif h < 180:
+                            r1, g1, b1 = 0, c, x
+                        elif h < 240:
+                            r1, g1, b1 = 0, x, c
+                        elif h < 300:
+                            r1, g1, b1 = x, 0, c
+                        else:
+                            r1, g1, b1 = c, 0, x
+                        r = int((r1 + m) * 255)
+                        g = int((g1 + m) * 255)
+                        b = int((b1 + m) * 255)
+                        return '#{:02x}{:02x}{:02x}'.format(r, g, b)
+
+                    digest = hashlib.md5(str(instance.user_id).encode('utf-8')).hexdigest()
+                    hue = int(digest[:8], 16) % 360
+                    base_color = hsl_to_hex(hue, 65, 48)
+                except Exception:
+                    base_color = color_map.get(rotation_key, '#E66239')
+
+                instance_segments = overrides_by_instance.get(str(instance.id), [])
+                if not instance_segments:
                     events.append({
-                        'id': f'override_{override.id}_{current_date}',
-                        'title': f'{override.replacement_user.get_full_name()} (Override)',
-                        'start': current_date.isoformat(),
-                        'end': (current_date + timedelta(days=1)).isoformat(),
+                        'id': f'schedule_instance_{instance.id}',
+                        'title': instance.user.get_full_name(),
+                        'start': instance_start.isoformat(),
+                        'end': (instance_end + timedelta(days=1)).isoformat(),
+                        'backgroundColor': base_color,
+                        'borderColor': base_color,
+                        'textColor': '#fff',
+                        'extendedProps': {
+                            'operator': instance.user.get_full_name(),
+                            'role': f'#{instance.member.order} in rotation',
+                            'type': 'COB',
+                            'status': 'Scheduled',
+                            'schedule': schedule.name,
+                            'duration': instance.member.duration_days,
+                            'instance_id': str(instance.id),
+                        }
+                    })
+                    continue
+
+                cursor = instance_start
+                for segment in instance_segments:
+                    seg_start = max(segment.start_date, instance_start)
+                    seg_end = min(segment.end_date, instance_end)
+                    if seg_start > seg_end:
+                        continue
+
+                    if cursor < seg_start:
+                        events.append({
+                            'id': f'schedule_instance_{instance.id}_{cursor.isoformat()}',
+                            'title': instance.user.get_full_name(),
+                            'start': cursor.isoformat(),
+                            'end': seg_start.isoformat(),
+                            'backgroundColor': base_color,
+                            'borderColor': base_color,
+                            'textColor': '#fff',
+                            'extendedProps': {
+                                'operator': instance.user.get_full_name(),
+                                'role': f'#{instance.member.order} in rotation',
+                                'type': 'COB',
+                                'status': 'Scheduled',
+                                'schedule': schedule.name,
+                                'duration': instance.member.duration_days,
+                                'instance_id': str(instance.id),
+                            }
+                        })
+
+                    original_user = instance.user
+                    events.append({
+                        'id': f'override_covered_{segment.id}',
+                        'title': f'{original_user.get_full_name()} (Covered)',
+                        'start': seg_start.isoformat(),
+                        'end': (seg_end + timedelta(days=1)).isoformat(),
+                        'backgroundColor': '#e9ecef',
+                        'borderColor': '#adb5bd',
+                        'textColor': '#6c757d',
+                        'extendedProps': {
+                            'operator': original_user.get_full_name(),
+                            'role': 'Originally Scheduled',
+                            'type': 'Covered by Override',
+                            'status': 'Covered',
+                            'schedule': schedule.name,
+                            'covered_by': segment.replacement_user.get_full_name(),
+                            'instance_id': str(instance.id),
+                            'override_id': str(segment.override.id) if segment.override else None,
+                        }
+                    })
+
+                    events.append({
+                        'id': f'override_{segment.id}',
+                        'title': f'{segment.replacement_user.get_full_name()} (Override)',
+                        'start': seg_start.isoformat(),
+                        'end': (seg_end + timedelta(days=1)).isoformat(),
                         'backgroundColor': '#ffc107',
                         'borderColor': '#d4a500',
                         'textColor': '#212529',
                         'extendedProps': {
-                            'operator': override.replacement_user.get_full_name(),
+                            'operator': segment.replacement_user.get_full_name(),
                             'role': 'Override Replacement',
                             'type': 'Temporary Override',
                             'status': 'Active',
                             'schedule': schedule.name,
+                            'covering_for': original_user.get_full_name(),
+                            'instance_id': str(instance.id),
+                            'override_id': str(segment.override.id) if segment.override else None,
                         }
                     })
-                    current_date += timedelta(days=1)
-                    continue
-                
-                # Regular schedule event
-                duration = member.duration_days or schedule._get_rotation_duration()
-                event_end = current_date + timedelta(days=duration)
-                event_start = max(current_date, range_start)
-                clipped_end = min(event_end, schedule_end + timedelta(days=1), end_date + timedelta(days=1))
-                
-                # Only add if the event overlaps with our date range
-                if clipped_end > event_start:
-                    # Normalize rotation_type to a key we expect in color_map.
-                    # Some DB values or legacy records may contain display labels
-                    # (e.g. 'Weekly', 'Bi-weekly') so try several fallbacks.
-                    rotation_key = (schedule.rotation_type or '').lower()
-                    if rotation_key not in color_map:
-                        # Try normalized display label (remove non-alphanumeric)
-                        display_key = schedule.get_rotation_type_display().lower() if hasattr(schedule, 'get_rotation_type_display') else ''
-                        display_key = ''.join(c for c in display_key if c.isalnum())
-                        if display_key in color_map:
-                            rotation_key = display_key
-                        else:
-                            # Try removing hyphens/underscores from stored value
-                            alt_key = ''.join(c for c in rotation_key if c.isalnum())
-                            if alt_key in color_map:
-                                rotation_key = alt_key
 
-                    # Choose a stable color per user (distinct per person).
-                    try:
-                        # Deterministically generate a visually distinct color per user
-                        # by hashing the user id to a hue value and converting HSL->hex.
-                        import hashlib
-                        def hsl_to_hex(h, s, l):
-                            s /= 100.0
-                            l /= 100.0
-                            c = (1 - abs(2 * l - 1)) * s
-                            x = c * (1 - abs((h / 60.0) % 2 - 1))
-                            m = l - c / 2.0
-                            if h < 60:
-                                r1, g1, b1 = c, x, 0
-                            elif h < 120:
-                                r1, g1, b1 = x, c, 0
-                            elif h < 180:
-                                r1, g1, b1 = 0, c, x
-                            elif h < 240:
-                                r1, g1, b1 = 0, x, c
-                            elif h < 300:
-                                r1, g1, b1 = x, 0, c
-                            else:
-                                r1, g1, b1 = c, 0, x
-                            r = int((r1 + m) * 255)
-                            g = int((g1 + m) * 255)
-                            b = int((b1 + m) * 255)
-                            return '#{:02x}{:02x}{:02x}'.format(r, g, b)
+                    cursor = seg_end + timedelta(days=1)
 
-                        uid = str(member.user.id)
-                        digest = hashlib.md5(uid.encode('utf-8')).hexdigest()
-                        # Use part of the digest to get a stable integer, map to hue 0-359
-                        hue = int(digest[:8], 16) % 360
-                        # Use moderate saturation/lightness for good contrast
-                        color = hsl_to_hex(hue, 65, 48)
-                    except Exception:
-                        # Fallback to schedule-based color if anything fails
-                        color = color_map.get(rotation_key, '#E66239')
+                if cursor <= instance_end:
                     events.append({
-                        'id': f'schedule_{schedule.id}_{member.id}_{current_date}',
-                        'title': member.user.get_full_name(),
-                        'start': event_start.isoformat(),
-                        'end': clipped_end.isoformat(),
-                        'backgroundColor': color,
-                        'borderColor': color,
+                        'id': f'schedule_instance_{instance.id}_{cursor.isoformat()}',
+                        'title': instance.user.get_full_name(),
+                        'start': cursor.isoformat(),
+                        'end': (instance_end + timedelta(days=1)).isoformat(),
+                        'backgroundColor': base_color,
+                        'borderColor': base_color,
                         'textColor': '#fff',
                         'extendedProps': {
-                            'operator': member.user.get_full_name(),
-                            'role': f'#{member.order} in rotation',
+                            'operator': instance.user.get_full_name(),
+                            'role': f'#{instance.member.order} in rotation',
                             'type': 'COB',
                             'status': 'Scheduled',
                             'schedule': schedule.name,
-                            'duration': duration,
+                            'duration': instance.member.duration_days,
+                            'instance_id': str(instance.id),
                         }
                     })
-                
-                # Move to next rotation
-                current_date += timedelta(days=duration)
-                member_index += 1
         
         # Also add holidays if requested
         if request.GET.get('include_holidays', 'false').lower() == 'true':

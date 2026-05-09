@@ -359,23 +359,31 @@ class ScheduleManager {
                 <td><span class="badge bg-primary bg-opacity-10 text-primary" style="font-size: 0.6rem;">${schedule.rotation_type}</span></td>
                 <td style="font-size: 0.7rem;">${schedule.current_member?.duration_days || '-'} days</td>
                 <td>
-                    <span class="d-flex align-items-center gap-1" style="font-size: 0.65rem;">
-                        <span class="live-dot-sm ${schedule.is_active ? 'bg-success' : 'bg-warning'} rounded-circle"></span>
-                        ${schedule.is_active ? 'Active' : 'Paused'}
-                    </span>
+                    ${schedule.is_completed ? `
+                        <span class="badge bg-success-subtle text-success" style="font-size: 0.6rem;">Completed</span>
+                    ` : `
+                        <span class="d-flex align-items-center gap-1" style="font-size: 0.65rem;">
+                            <span class="live-dot-sm ${schedule.is_active ? 'bg-success' : 'bg-warning'} rounded-circle"></span>
+                            ${schedule.is_active ? 'Active' : 'Paused'}
+                        </span>
+                    `}
                 </td>
                 <td class="text-end pe-3">
-                    <div class="btn-group btn-group-sm">
-                        <button class="btn btn-outline-secondary btn-sm py-0 px-1" title="Edit" data-action="edit-schedule">
-                            <i class="ti ti-edit" style="font-size: 0.7rem;"></i>
-                        </button>
-                        <button class="btn ${schedule.is_active ? 'btn-outline-secondary' : 'btn-outline-success'} btn-sm py-0 px-1" title="${schedule.is_active ? 'Pause' : 'Resume'}" data-action="${schedule.is_active ? 'pause-schedule' : 'resume-schedule'}">
-                            <i class="ti ${schedule.is_active ? 'ti-player-pause' : 'ti-player-play'}" style="font-size: 0.7rem;"></i>
-                        </button>
-                        <button class="btn btn-outline-danger btn-sm py-0 px-1" title="Delete" data-action="delete-schedule">
-                            <i class="ti ti-trash" style="font-size: 0.7rem;"></i>
-                        </button>
-                    </div>
+                    ${schedule.is_completed ? `
+                        <span class="text-secondary small">Locked</span>
+                    ` : `
+                        <div class="btn-group btn-group-sm">
+                            <button class="btn btn-outline-secondary btn-sm py-0 px-1" title="Edit" data-action="edit-schedule">
+                                <i class="ti ti-edit" style="font-size: 0.7rem;"></i>
+                            </button>
+                            <button class="btn ${schedule.is_active ? 'btn-outline-secondary' : 'btn-outline-success'} btn-sm py-0 px-1" title="${schedule.is_active ? 'Pause' : 'Resume'}" data-action="${schedule.is_active ? 'pause-schedule' : 'resume-schedule'}">
+                                <i class="ti ${schedule.is_active ? 'ti-player-pause' : 'ti-player-play'}" style="font-size: 0.7rem;"></i>
+                            </button>
+                            <button class="btn btn-outline-danger btn-sm py-0 px-1" title="Delete" data-action="delete-schedule">
+                                <i class="ti ti-trash" style="font-size: 0.7rem;"></i>
+                            </button>
+                        </div>
+                    `}
                 </td>
             </tr>
         `).join('');
@@ -452,9 +460,12 @@ class ScheduleManager {
         const selects = document.querySelectorAll('select[name="schedule"], select.schedule-select');
         selects.forEach(select => {
             const currentValue = select.value;
-            select.innerHTML = this.schedules.map(s => `
-                <option value="${s.id}">${s.name} (${s.current_member?.user?.full_name || 'Unassigned'})</option>
-            `).join('');
+            select.innerHTML = this.schedules
+                .filter((schedule) => !schedule.is_completed)
+                .map(s => `
+                    <option value="${s.id}">${s.name} (${s.current_member?.user?.full_name || 'Unassigned'})</option>
+                `)
+                .join('');
             if (currentValue) select.value = currentValue;
         });
     }
@@ -675,6 +686,7 @@ class ScheduleManager {
         // Fallback to current/next members from loaded schedules if event fetch yielded no candidates
         if (candidates.size === 0) {
             this.schedules.forEach(schedule => {
+                    if (schedule.is_completed) return;
                 if (schedule.current_member?.id && !candidates.has(schedule.current_member.id)) {
                     candidates.set(schedule.current_member.id, {
                         id: schedule.current_member.id,
@@ -712,6 +724,11 @@ class ScheduleManager {
     async submitCreateSchedule() {
         const form = document.getElementById('createScheduleForm');
         if (!form) return;
+
+        if (this.currentSchedule && this.currentSchedule.is_edit_locked) {
+            this.showError('This schedule has ended and can no longer be edited.');
+            return;
+        }
 
         const formData = new FormData(form);
         
@@ -1012,7 +1029,7 @@ class ScheduleManager {
         const hint = document.getElementById('overrideCoverageHint');
 
         if (!scheduleId || !startDate || !endDate) {
-            if (hint) hint.textContent = 'Choose a schedule and dates to resolve the covered user(s).';
+            if (hint) hint.textContent = 'Select a schedule and date range to identify covered user(s).';
             if (originalUserSelect) originalUserSelect.value = '';
             return;
         }
@@ -1040,13 +1057,39 @@ class ScheduleManager {
             }
 
             if (hint) {
-                hint.textContent = data.multiple_users
-                    ? `Dates cover multiple users: ${userNames.join(', ')}.`
-                    : `Dates cover: ${userNames[0]}.`;
+                if (data.multiple_users) {
+                    const parts = (data.users || []).map(u => `${u.user_name} (${u.covered_days}d)`);
+                    hint.textContent = `Dates cover multiple users: ${parts.join(', ')}.`;
+                } else {
+                    hint.textContent = `Dates cover: ${userNames[0]}.`;
+                }
             }
 
+            // Populate the Original User select with the resolved covered users
             if (originalUserSelect) {
-                originalUserSelect.value = data.multiple_users ? '' : (data.users[0]?.user_id || '');
+                originalUserSelect.innerHTML = (data.users || []).map(user => {
+                    const uid = user.user_id || user.userId || user.id;
+                    const label = user.user_name || user.user_name_display || user.name || uid;
+                    const days = user.covered_days ? ` (${user.covered_days}d)` : '';
+                    return `<option value="${uid}">${label}${days}</option>`;
+                }).join('');
+
+                // If a single user was covered, pre-select them.
+                if (!data.multiple_users && data.users[0]) {
+                    originalUserSelect.value = data.users[0].user_id || data.users[0].userId || data.users[0].id;
+                } else if (data.primary_user) {
+                    // Preselect the primary user (covers most days) to reduce confusion
+                    originalUserSelect.value = data.primary_user;
+                    // If primary_user is not in the list for some reason, leave blank
+                    if (!originalUserSelect.value) originalUserSelect.value = '';
+                } else {
+                    // Insert a placeholder option when multiple users are present
+                    const placeholder = document.createElement('option');
+                    placeholder.value = '';
+                    placeholder.textContent = 'Select user...';
+                    placeholder.selected = true;
+                    originalUserSelect.insertBefore(placeholder, originalUserSelect.firstChild);
+                }
             }
         } catch (error) {
             console.error('[ScheduleManager] Error resolving override coverage:', error);
@@ -1126,6 +1169,10 @@ class ScheduleManager {
             const data = await response.json();
 
             if (data.success) {
+                if (data.schedule?.is_edit_locked) {
+                    this.showError('This schedule has ended and can no longer be edited.');
+                    return;
+                }
                 this.currentSchedule = data.schedule;
                 this.populateEditForm(data.schedule);
             } else {

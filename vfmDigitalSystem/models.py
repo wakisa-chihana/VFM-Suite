@@ -4,6 +4,8 @@ from django.conf import settings
 from django.db import models
 from django.utils import timezone
 from django.core.exceptions import ValidationError
+from django.db.models.signals import post_save
+from django.dispatch import receiver
 
 try:
     import holidays
@@ -98,6 +100,20 @@ class Schedule(models.Model):
                 "skip_holidays requires the 'holidays' package. "
                 "Install it with: pip install holidays"
             )
+
+    @property
+    def is_completed(self):
+        """Return True when the schedule end date has already passed."""
+        return self.is_completed_on()
+
+    def is_completed_on(self, as_of_date=None):
+        """Check whether the schedule has passed its end date."""
+        as_of_date = as_of_date or timezone.localdate()
+        return bool(self.end_date and as_of_date > self.end_date)
+
+    def is_edit_locked(self, as_of_date=None):
+        """Return True when the schedule should not accept edits."""
+        return self.is_completed_on(as_of_date)
 
     def members(self):
         """Get all members ordered by position in rotation."""
@@ -293,6 +309,160 @@ class ScheduleMember(models.Model):
         """Get the next member in this schedule's rotation."""
         return self.schedule.get_next_member(self)
 
+    def delete(self, *args, **kwargs):
+        """When a member is removed, regenerate instances for the schedule."""
+        schedule = self.schedule
+        super().delete(*args, **kwargs)
+        # Regenerate instances after member is deleted
+        try:
+            if schedule.auto_rotate and schedule.schedule_members.exists():
+                ScheduleInstance.objects.filter(schedule=schedule).delete()
+                generate_schedule_instances(schedule)
+        except Exception:
+            pass
+
+
+class ScheduleInstance(models.Model):
+    """A persisted occurrence of a schedule period for audit and reference.
+
+    Each instance represents one contiguous period in the rotation assigned
+    to a specific ScheduleMember (and thus a user). Storing these makes it
+    easy to audit who was scheduled on which exact dates and to link
+    overrides to concrete instances without mutating the rotation.
+    """
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    schedule = models.ForeignKey(
+        Schedule,
+        on_delete=models.CASCADE,
+        related_name='instances'
+    )
+    member = models.ForeignKey(
+        ScheduleMember,
+        on_delete=models.CASCADE,
+        related_name='instances'
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name='schedule_instances'
+    )
+    start_date = models.DateField()
+    end_date = models.DateField()
+    period_index = models.PositiveIntegerField(default=0, help_text='Index of this period in the rotation sequence')
+    rotation_type = models.CharField(max_length=20, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        app_label = 'vfmDigitalSystem'
+        ordering = ['schedule', 'start_date']
+
+    def __str__(self):
+        return f"{self.schedule.name} · {self.user.get_full_name()} ({self.start_date} → {self.end_date})"
+
+
+def generate_schedule_instances(schedule, horizon_days: int = 84):
+    """Generate and persist ScheduleInstance rows for the given schedule.
+
+    Args:
+        schedule: Schedule instance to expand.
+        horizon_days: How many days forward from schedule.start_date to generate.
+
+    This will not duplicate existing exact-period instances and will stop at
+    `schedule.end_date` if set, or after `horizon_days` from `schedule.start_date`.
+    """
+    members = list(schedule.schedule_members.select_related('user').order_by('order'))
+    if not members:
+        return 0
+
+    limit_date = None
+    if schedule.end_date:
+        limit_date = schedule.end_date
+    else:
+        limit_date = schedule.start_date + timedelta(days=horizon_days - 1)
+
+    created_count = 0
+    current_date = schedule.start_date
+    period_index = 0
+    member_idx = 0
+
+    while current_date <= limit_date:
+        member = members[member_idx % len(members)]
+        duration = max(1, member.duration_days)
+        period_end = current_date + timedelta(days=duration - 1)
+        if period_end > limit_date:
+            period_end = limit_date
+
+        # Avoid exact-duplicate instance creation
+        exists = ScheduleInstance.objects.filter(
+            schedule=schedule,
+            member=member,
+            start_date=current_date,
+            end_date=period_end
+        ).exists()
+
+        if not exists:
+            ScheduleInstance.objects.create(
+                schedule=schedule,
+                member=member,
+                user=member.user,
+                start_date=current_date,
+                end_date=period_end,
+                period_index=period_index,
+                rotation_type=schedule.rotation_type,
+            )
+            created_count += 1
+
+        # advance
+        period_index += 1
+        current_date = period_end + timedelta(days=1)
+        member_idx += 1
+
+    return created_count
+
+
+class OverriddenInstance(models.Model):
+    """Represents a replacement for part or all of a persisted ScheduleInstance.
+
+    OverriddenInstance links a `ScheduleInstance` to a `ScheduleOverride` and
+    records the replacement user and the exact date-range affected. Keeping
+    these separate allows us to never mutate the original persisted schedule
+    instances while representing overrides for display and auditing.
+    """
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    schedule_instance = models.ForeignKey(
+        ScheduleInstance,
+        on_delete=models.CASCADE,
+        related_name='overrides_segments'
+    )
+    override = models.ForeignKey(
+        'ScheduleOverride',
+        on_delete=models.CASCADE,
+        related_name='overridden_segments',
+        null=True,
+        blank=True
+    )
+    replacement_user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name='+',
+        help_text='User taking over for this instance segment'
+    )
+    start_date = models.DateField()
+    end_date = models.DateField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        app_label = 'vfmDigitalSystem'
+        ordering = ['schedule_instance', 'start_date']
+
+    def __str__(self):
+        return (
+            f"Overridden: {self.schedule_instance.schedule.name} · {self.replacement_user.get_full_name()} "
+            f"({self.start_date} → {self.end_date})"
+        )
+
 
 class ScheduleOverride(models.Model):
     """
@@ -349,6 +519,12 @@ class ScheduleOverride(models.Model):
     )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+    affected_instances = models.ManyToManyField(
+        'ScheduleInstance',
+        blank=True,
+        related_name='overrides',
+        help_text='Optional links to the persisted schedule instances that this override affects'
+    )
 
     class Meta:
         app_label = 'vfmDigitalSystem'
@@ -555,6 +731,48 @@ class ActivityLog(models.Model):
             return f'{days} day{"s" if days != 1 else ""} ago'
         else:
             return self.created_at.strftime('%b %d')
+
+
+# Automatically generate schedule instances when a Schedule is first created.
+@receiver(post_save, sender=Schedule)
+def create_instances_on_schedule_save(sender, instance, created, **kwargs):
+    if not created:
+        return
+
+    # Only auto-generate when auto_rotate is enabled and has members
+    try:
+        if getattr(instance, 'auto_rotate', True):
+            # Ensure schedule has members before generating instances
+            if instance.schedule_members.exists():
+                try:
+                    generate_schedule_instances(instance)
+                except Exception:
+                    # Non-fatal: do not block schedule creation if generation fails
+                    pass
+    except Exception:
+        pass
+
+
+# Regenerate schedule instances when a member is added or removed.
+@receiver(post_save, sender=ScheduleMember)
+def regenerate_instances_on_member_change(sender, instance, created, **kwargs):
+    """
+    When a ScheduleMember is added or modified, regenerate all instances for the schedule
+    to ensure they include all members and reflect the current rotation.
+    """
+    try:
+        schedule = instance.schedule
+        if getattr(schedule, 'auto_rotate', True):
+            # Delete existing instances and regenerate to include the new/modified member
+            try:
+                # Clear out old instances for this schedule and regenerate cleanly
+                ScheduleInstance.objects.filter(schedule=schedule).delete()
+                generate_schedule_instances(schedule)
+            except Exception:
+                # Non-fatal: do not block member creation
+                pass
+    except Exception:
+        pass
 
 
 

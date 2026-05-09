@@ -19,7 +19,7 @@ class ScheduleOverrideInline(admin.TabularInline):
 
 @admin.register(models.Schedule)
 class ScheduleAdmin(admin.ModelAdmin):
-	list_display = ('name', 'rotation_type_badge', 'start_date', 'member_count', 'is_active_badge', 'auto_rotate', 'created_at')
+	list_display = ('name', 'rotation_type_badge', 'start_date', 'member_count', 'status_badge', 'auto_rotate', 'created_at')
 	list_filter = ('rotation_type', 'is_active', 'auto_rotate', 'skip_weekends', 'skip_holidays', 'created_at')
 	search_fields = ('name', 'description')
 	date_hierarchy = 'start_date'
@@ -81,6 +81,35 @@ class ScheduleAdmin(admin.ModelAdmin):
 			label
 		)
 	is_active_badge.short_description = 'Status'
+
+	def status_badge(self, obj):
+		if obj.is_completed:
+			return format_html(
+				'<span style="background-color: #198754; color: white; padding: 3px 8px; border-radius: 4px;">Completed</span>'
+			)
+		return self.is_active_badge(obj)
+	status_badge.short_description = 'Status'
+
+	def get_readonly_fields(self, request, obj=None):
+		fields = list(super().get_readonly_fields(request, obj))
+		if obj and obj.is_edit_locked():
+			fields.extend(['name', 'description', 'start_date', 'end_date', 'rotation_type', 'rotation_interval', 'is_active', 'auto_rotate', 'skip_weekends', 'skip_holidays', 'holiday_country'])
+		return tuple(dict.fromkeys(fields))
+
+	def has_change_permission(self, request, obj=None):
+		if obj and obj.is_edit_locked():
+			return False
+		return super().has_change_permission(request, obj)
+
+	def has_delete_permission(self, request, obj=None):
+		if obj and obj.is_edit_locked():
+			return False
+		return super().has_delete_permission(request, obj)
+
+	def get_inline_instances(self, request, obj=None):
+		if obj and obj.is_edit_locked():
+			return []
+		return super().get_inline_instances(request, obj)
 
 
 @admin.register(models.ScheduleMember)
@@ -187,4 +216,75 @@ class ScheduleOverrideAdmin(admin.ModelAdmin):
 			obj.duration_days
 		)
 	duration_days_display.short_description = 'Duration'
+
+
+@admin.register(models.ScheduleInstance)
+class ScheduleInstanceAdmin(admin.ModelAdmin):
+	list_display = ('schedule', 'member', 'user', 'start_date', 'end_date', 'period_index', 'rotation_type', 'created_at')
+	list_filter = ('rotation_type', 'schedule', 'start_date', 'end_date', 'created_at')
+	search_fields = ('schedule__name', 'member__user__first_name', 'member__user__last_name', 'user__username')
+	date_hierarchy = 'start_date'
+	ordering = ('schedule', 'start_date', 'period_index')
+	readonly_fields = ('id', 'created_at')
+	raw_id_fields = ('schedule', 'member', 'user')
+
+	fieldsets = (
+		('Instance', {
+			'fields': ('id', 'schedule', 'member', 'user')
+		}),
+		('Period', {
+			'fields': ('start_date', 'end_date', 'period_index', 'rotation_type')
+		}),
+		('Audit', {
+			'fields': ('created_at',),
+			'classes': ('collapse',)
+		}),
+	)
+
+
+@admin.register(models.OverriddenInstance)
+class OverriddenInstanceAdmin(admin.ModelAdmin):
+	list_display = ('schedule_instance', 'replacement_user', 'start_date', 'end_date', 'created_at')
+	list_filter = ('start_date', 'end_date', 'created_at')
+	search_fields = ('schedule_instance__schedule__name', 'replacement_user__username', 'replacement_user__first_name', 'replacement_user__last_name')
+	date_hierarchy = 'start_date'
+	ordering = ('-start_date',)
+	readonly_fields = ('id', 'created_at')
+	raw_id_fields = ('schedule_instance', 'override', 'replacement_user')
+
+	fieldsets = (
+		('Override Segment', {
+			'fields': ('id', 'schedule_instance', 'override', 'replacement_user')
+		}),
+		('Period', {
+			'fields': ('start_date', 'end_date')
+		}),
+		('Audit', {
+			'fields': ('created_at',),
+			'classes': ('collapse',)
+		}),
+	)
+
+
+@admin.register(models.ActivityLog)
+class ActivityLogAdmin(admin.ModelAdmin):
+	list_display = ('activity_type', 'title', 'schedule', 'user', 'created_at')
+	list_filter = ('activity_type', 'created_at')
+	search_fields = ('title', 'description', 'schedule__name', 'user__username')
+	date_hierarchy = 'created_at'
+	ordering = ('-created_at',)
+	readonly_fields = ('id', 'created_at', 'metadata')
+
+	fieldsets = (
+		('Activity', {
+			'fields': ('id', 'activity_type', 'title', 'description')
+		}),
+		('Context', {
+			'fields': ('schedule', 'user', 'metadata')
+		}),
+		('Audit', {
+			'fields': ('created_at',),
+			'classes': ('collapse',)
+		}),
+	)
 
