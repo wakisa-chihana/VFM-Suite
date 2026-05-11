@@ -376,9 +376,6 @@
 
               <input type="radio" class="btn-check" name="swap_mode" id="swapModeSingle" value="single">
               <label class="btn btn-outline-secondary small flex-grow-1" for="swapModeSingle" style="font-size: 0.7rem;">Single shift</label>
-
-              <input type="radio" class="btn-check" name="swap_mode" id="swapModeRange" value="range">
-              <label class="btn btn-outline-secondary small flex-grow-1" for="swapModeRange" style="font-size: 0.7rem;">Date range</label>
             </div>
           </div>
 
@@ -423,20 +420,6 @@
             <small class="text-secondary d-block mt-1" style="font-size: 0.6rem;">Pick one rotation instance from each user to swap, such as a specific week or shift.</small>
           </div>
 
-          <div id="swapModeRangeSection" class="mb-2" style="display: none;">
-            <div class="row g-2">
-              <div class="col-6">
-                <label class="form-label fw-medium small">Start Date</label>
-                <input type="date" name="start_date" class="form-control form-control-sm small">
-              </div>
-              <div class="col-6">
-                <label class="form-label fw-medium small">End Date</label>
-                <input type="date" name="end_date" class="form-control form-control-sm small">
-              </div>
-            </div>
-            <small class="text-secondary d-block mt-1" style="font-size: 0.6rem;">Only the instances that fall inside this window will be swapped.</small>
-          </div>
-
           <div class="mb-2">
             <label class="form-label fw-medium small">Reason (Optional)</label>
             <textarea name="reason" class="form-control form-control-sm small" rows="2" placeholder="e.g., Trade, Coverage, Emergency..."></textarea>
@@ -479,7 +462,6 @@ document.addEventListener('DOMContentLoaded', function() {
   const swapModeRadios = document.querySelectorAll('input[name="swap_mode"]');
   const swapModeFullSection = document.getElementById('swapModeFullSection');
   const swapModeSingleSection = document.getElementById('swapModeSingleSection');
-  const swapModeRangeSection = document.getElementById('swapModeRangeSection');
   const swapInstanceA = document.getElementById('swapInstanceA');
   const swapInstanceB = document.getElementById('swapInstanceB');
   const schedulesApiUrl = "{% url 'api_schedules_list' %}".replace(/\/$/, '');
@@ -507,9 +489,6 @@ document.addEventListener('DOMContentLoaded', function() {
     if (mode === 'single') {
       sig.instance_a_id = formData.get('instance_a_id');
       sig.instance_b_id = formData.get('instance_b_id');
-    } else if (mode === 'range') {
-      sig.start_date = formData.get('start_date');
-      sig.end_date = formData.get('end_date');
     }
     
     return JSON.stringify(sig);
@@ -526,7 +505,6 @@ document.addEventListener('DOMContentLoaded', function() {
   function updateModeSections() {
     const mode = getSelectedMode();
     swapModeFullSection.style.display = mode === 'full' ? 'block' : 'none';
-    swapModeRangeSection.style.display = mode === 'range' ? 'block' : 'none';
     
     if (mode === 'single') {
       swapModeSingleSection.style.display = 'block';
@@ -733,9 +711,6 @@ document.addEventListener('DOMContentLoaded', function() {
     if (payload.swap_mode === 'single') {
       payload.instance_a_id = formData.get('instance_a_id');
       payload.instance_b_id = formData.get('instance_b_id');
-    } else if (payload.swap_mode === 'range') {
-      payload.start_date = formData.get('start_date');
-      payload.end_date = formData.get('end_date');
     }
 
     return payload;
@@ -940,6 +915,13 @@ document.addEventListener('DOMContentLoaded', function() {
     }
   });
 
+  swapForm.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter' && e.target.tagName !== 'TEXTAREA') {
+      e.preventDefault();
+      swapPreviewBtn.click();
+    }
+  });
+
   const swapModal = document.getElementById('swapModal');
   if (swapModal) {
     swapModal.addEventListener('show.bs.modal', function() {
@@ -956,6 +938,42 @@ document.addEventListener('DOMContentLoaded', function() {
   }
 
   clearPreview('Select options and click Preview Swap.');
+
+  // Handle Enter key for override form
+  const overrideForm = document.getElementById('overrideForm');
+  if (overrideForm) {
+    overrideForm.addEventListener('keydown', function(e) {
+      if (e.key === 'Enter' && e.target.tagName !== 'TEXTAREA') {
+        e.preventDefault();
+        overrideForm.dispatchEvent(new Event('submit'));
+      }
+    });
+  }
+
+  // Handle Enter key for scheduleActionConfirmModal
+  const scheduleActionConfirmBtn = document.getElementById('scheduleActionConfirmBtn');
+  if (scheduleActionConfirmBtn) {
+    const confirmModal = document.getElementById('scheduleActionConfirmModal');
+    if (confirmModal) {
+      confirmModal.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          scheduleActionConfirmBtn.click();
+        }
+      });
+    }
+  }
+
+  // Handle Enter key for create schedule form
+  const createScheduleForm = document.getElementById('createScheduleForm');
+  if (createScheduleForm) {
+    createScheduleForm.addEventListener('keydown', function(e) {
+      if (e.key === 'Enter' && e.target.tagName !== 'TEXTAREA') {
+        e.preventDefault();
+        createScheduleForm.dispatchEvent(new Event('submit'));
+      }
+    });
+  }
 });
 </script>
 
