@@ -211,7 +211,13 @@ class ScheduleManager {
         if (overrideForm) {
             overrideForm.addEventListener('submit', (e) => {
                 e.preventDefault();
-                this.submitCreateOverride();
+                this.showActionConfirmation({
+                    title: 'Apply Override',
+                    body: 'Apply this override and replace the assignee for the selected dates?',
+                    confirmText: 'Apply Override',
+                    confirmClass: 'btn-warning',
+                    onConfirm: () => this.submitCreateOverride(),
+                });
             });
 
             const overrideScheduleSelect = overrideForm.querySelector('select[name="schedule"]');
@@ -1045,6 +1051,7 @@ class ScheduleManager {
     async submitCreateOverride() {
         const form = document.getElementById('overrideForm');
         const scheduleId = form.querySelector('select[name="schedule"]')?.value;
+        const overrideId = form.querySelector('input[name="override_id"]')?.value;
 
         if (!scheduleId) {
             this.showError('Please select a schedule');
@@ -1068,7 +1075,11 @@ class ScheduleManager {
         }
 
         try {
-            const response = await fetch(`${this.baseUrl}/schedules/${scheduleId}/overrides/create/`, {
+            const endpoint = overrideId
+                ? `${this.baseUrl}/schedules/${scheduleId}/overrides/${overrideId}/update/`
+                : `${this.baseUrl}/schedules/${scheduleId}/overrides/create/`;
+
+            const response = await fetch(endpoint, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -1085,12 +1096,14 @@ class ScheduleManager {
                 if (modal) modal.hide();
                 this.loadSchedules();
                 form.reset();
+                const overrideIdField = form.querySelector('input[name="override_id"]');
+                if (overrideIdField) overrideIdField.value = '';
             } else {
-                this.showError(data.error || 'Failed to create override');
+                this.showError(data.error || (overrideId ? 'Failed to update override' : 'Failed to create override'));
             }
         } catch (error) {
             console.error('Error creating override:', error);
-            this.showError('Failed to create override');
+            this.showError(overrideId ? 'Failed to update override' : 'Failed to create override');
         }
     }
 

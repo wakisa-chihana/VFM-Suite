@@ -836,6 +836,92 @@ def api_schedule_override_create(request, schedule_id):
 
 
 @login_required
+@require_http_methods(["POST"])
+def api_schedule_override_update(request, schedule_id, override_id):
+    """Update an existing temporary override for a schedule."""
+    try:
+        schedule = get_object_or_404(Schedule, id=schedule_id)
+        if schedule.is_edit_locked():
+            return JsonResponse({
+                'success': False,
+                'error': 'This schedule has ended and can no longer be edited.'
+            }, status=400)
+
+        override = get_object_or_404(ScheduleOverride, id=override_id, schedule=schedule)
+        data = json.loads(request.body)
+        data['schedule'] = schedule.id
+
+        if not data.get('original_user') and data.get('start_date') and data.get('end_date'):
+            try:
+                start_date = datetime.fromisoformat(data['start_date']).date()
+                end_date = datetime.fromisoformat(data['end_date']).date()
+                coverage = _resolve_schedule_coverage(schedule, start_date, end_date)
+                if coverage:
+                    data['original_user'] = coverage[0]['user_id']
+                    data['original_member'] = coverage[0]['member_id']
+            except ValueError:
+                pass
+
+        form = ScheduleOverrideForm(data, instance=override, schedule=schedule)
+        if form.is_valid():
+            override = form.save(commit=False)
+            override.schedule = schedule
+            override.created_by = request.user
+            override.save()
+
+            override.affected_instances.clear()
+            OverriddenInstance.objects.filter(override=override).delete()
+
+            try:
+                overlapping_instances = ScheduleInstance.objects.filter(
+                    schedule=schedule,
+                    start_date__lte=override.end_date,
+                    end_date__gte=override.start_date,
+                )
+                if overlapping_instances.exists():
+                    override.affected_instances.set(overlapping_instances)
+
+                    for inst in overlapping_instances:
+                        seg_start = max(inst.start_date, override.start_date)
+                        seg_end = min(inst.end_date, override.end_date)
+                        if seg_start <= seg_end:
+                            try:
+                                OverriddenInstance.objects.create(
+                                    schedule_instance=inst,
+                                    override=override,
+                                    replacement_user=override.replacement_user,
+                                    start_date=seg_start,
+                                    end_date=seg_end,
+                                )
+                            except Exception:
+                                pass
+            except Exception:
+                pass
+
+            duration = override.duration_days
+            return JsonResponse({
+                'success': True,
+                'message': f'Override updated: {override.replacement_user.get_full_name()} ({duration} days)',
+                'override': {
+                    'id': str(override.id),
+                    'replacement_user': {
+                        'id': str(override.replacement_user.id),
+                        'full_name': override.replacement_user.get_full_name(),
+                    },
+                    'start_date': override.start_date.isoformat(),
+                    'end_date': override.end_date.isoformat(),
+                    'reason': override.reason,
+                    'original_user': override.original_user.get_full_name() if override.original_user else None,
+                }
+            })
+
+        return JsonResponse({'success': False, 'error': form.errors}, status=400)
+
+    except Exception as e:
+        return JsonResponse({'success': False, 'error': str(e)}, status=500)
+
+
+@login_required
 @require_http_methods(["GET"])
 def api_schedule_override_preview(request, schedule_id):
     """Preview which scheduled users are covered by an override date range."""
@@ -1271,6 +1357,7 @@ def api_calendar_events(request):
         }
 
         for schedule in schedules:
+            schedule_id = str(schedule.id)
             instances = list(
                 ScheduleInstance.objects.filter(
                     schedule=schedule,
@@ -1356,6 +1443,7 @@ def api_calendar_events(request):
                             'type': 'COB',
                             'status': 'Scheduled',
                             'schedule': schedule.name,
+                            'schedule_id': schedule_id,
                             'duration': instance.member.duration_days,
                             'instance_id': str(instance.id),
                         }
@@ -1384,6 +1472,7 @@ def api_calendar_events(request):
                                 'type': 'COB',
                                 'status': 'Scheduled',
                                 'schedule': schedule.name,
+                                'schedule_id': schedule_id,
                                 'duration': instance.member.duration_days,
                                 'instance_id': str(instance.id),
                             }
@@ -1404,6 +1493,7 @@ def api_calendar_events(request):
                             'type': 'Covered by Override',
                             'status': 'Covered',
                             'schedule': schedule.name,
+                            'schedule_id': schedule_id,
                             'covered_by': segment.replacement_user.get_full_name(),
                             'instance_id': str(instance.id),
                             'override_id': str(segment.override.id) if segment.override else None,
@@ -1424,6 +1514,7 @@ def api_calendar_events(request):
                             'type': 'Temporary Override',
                             'status': 'Active',
                             'schedule': schedule.name,
+                            'schedule_id': schedule_id,
                             'covering_for': original_user.get_full_name(),
                             'instance_id': str(instance.id),
                             'override_id': str(segment.override.id) if segment.override else None,
@@ -1447,6 +1538,7 @@ def api_calendar_events(request):
                             'type': 'COB',
                             'status': 'Scheduled',
                             'schedule': schedule.name,
+                            'schedule_id': schedule_id,
                             'duration': instance.member.duration_days,
                             'instance_id': str(instance.id),
                         }

@@ -297,6 +297,7 @@
       </div>
       <div class="modal-body p-3">
         <form id="overrideForm">
+          <input type="hidden" name="override_id" id="overrideIdField" value="">
           <div class="mb-2">
             <label class="form-label fw-medium small">Schedule</label>
             <select class="form-select form-select-sm small" name="schedule"><option>Select schedule...</option></select>
@@ -1012,17 +1013,6 @@ document.addEventListener('DOMContentLoaded', function() {
       }
     });
 
-    overrideForm.addEventListener('submit', async function handler(e) {
-      if (this.dataset._confirmed === 'true') {
-        delete this.dataset._confirmed;
-        return; // allow native submission
-      }
-      e.preventDefault();
-      const confirmed = await confirmAction('Apply Override', 'Apply this override and replace the assignee for the selected dates?');
-      if (!confirmed) return;
-      this.dataset._confirmed = 'true';
-      this.requestSubmit();
-    });
   }
 
   // Handle Enter key for scheduleActionConfirmModal
@@ -1116,10 +1106,24 @@ document.addEventListener('DOMContentLoaded', function() {
         </div>
         <div class="alert alert-light border mb-0 small" id="eventDetailsNote" style="font-size: 0.65rem;"></div>
       </div>
-      <div class="modal-footer bg-light border-top py-2 px-3">
-        <button type="button" class="btn btn-outline-secondary btn-sm small" data-bs-dismiss="modal">Close</button>
+      <div class="modal-footer bg-light border-top py-2 px-3 d-flex flex-column flex-sm-row gap-2 align-items-stretch align-items-sm-center">
+        <button type="button" class="btn btn-outline-warning btn-sm small d-none" id="eventDetailsModifyBtn">Modify Override</button>
+        <button type="button" class="btn btn-outline-danger btn-sm small d-none" id="eventDetailsDeleteBtn">Delete Override</button>
+        <button type="button" class="btn btn-outline-secondary btn-sm small ms-sm-auto" data-bs-dismiss="modal">Close</button>
       </div>
     </div>
+  </div>
+</div>
+
+<!-- Override action menu -->
+<div id="overrideActionMenu" class="card shadow-sm border-0 position-fixed d-none" style="z-index: 2000; min-width: 180px;">
+  <div class="card-body p-1">
+    <button type="button" class="btn btn-light btn-sm w-100 text-start mb-1" id="overrideMenuModifyBtn">
+      <i class="ti ti-edit me-2"></i>Modify Override
+    </button>
+    <button type="button" class="btn btn-light btn-sm w-100 text-start text-danger" id="overrideMenuDeleteBtn">
+      <i class="ti ti-trash me-2"></i>Delete Override
+    </button>
   </div>
 </div>
 
@@ -1944,6 +1948,17 @@ document.addEventListener('DOMContentLoaded', function() {
             if (dayCell) dayCell.classList.add('fc-day-has-holiday');
           }
         }
+
+        if (props.override_id) {
+          info.el.classList.add('fc-event-override');
+          info.el.style.cursor = 'context-menu';
+          info.el.title = 'Right-click for override actions';
+          info.el.addEventListener('contextmenu', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            showOverrideActionMenu(e, info.event);
+          });
+        }
       } catch (e) {
         // ignore
       }
@@ -1953,6 +1968,7 @@ document.addEventListener('DOMContentLoaded', function() {
       const props = event.extendedProps;
       const eventType = props.type || 'Schedule';
       const isHoliday = eventType === 'Holiday';
+      const isOverride = !!props.override_id;
       const displayName = isHoliday ? (props.description || event.title) : (props.operator || event.title);
       const role = props.role || (isHoliday ? 'Public holiday' : 'N/A');
       const periodEnd = event.end ? new Date(event.end.getTime() - 24 * 60 * 60 * 1000) : event.start;
@@ -1966,6 +1982,17 @@ document.addEventListener('DOMContentLoaded', function() {
       document.getElementById('eventDetailsType').textContent = eventType;
       document.getElementById('eventDetailsPeriod').textContent = `${event.start.toDateString()} - ${periodEnd.toDateString()}`;
       document.getElementById('eventDetailsNote').textContent = isHoliday ? (props.description || 'Public holiday') : (props.description || `Status: ${props.status || 'Scheduled'}`);
+
+      const modifyBtn = document.getElementById('eventDetailsModifyBtn');
+      const deleteBtn = document.getElementById('eventDetailsDeleteBtn');
+      if (modifyBtn) {
+        modifyBtn.classList.toggle('d-none', !isOverride);
+        modifyBtn.onclick = isOverride ? () => openOverrideForEdit(event) : null;
+      }
+      if (deleteBtn) {
+        deleteBtn.classList.toggle('d-none', !isOverride);
+        deleteBtn.onclick = isOverride ? () => deleteOverrideEvent(event) : null;
+      }
 
       const detailsModal = new bootstrap.Modal(document.getElementById('eventDetailsModal'));
       detailsModal.show();
@@ -1983,6 +2010,138 @@ document.addEventListener('DOMContentLoaded', function() {
 
   calendar.render();
   window.vfmCalendar = calendar;
+
+  const overrideActionMenu = document.getElementById('overrideActionMenu');
+  const overrideMenuModifyBtn = document.getElementById('overrideMenuModifyBtn');
+  const overrideMenuDeleteBtn = document.getElementById('overrideMenuDeleteBtn');
+  let overrideMenuTarget = null;
+
+  function hideOverrideActionMenu() {
+    if (!overrideActionMenu) return;
+    overrideActionMenu.classList.add('d-none');
+    overrideMenuTarget = null;
+  }
+
+  function showOverrideActionMenu(event, calendarEvent) {
+    if (!overrideActionMenu || !calendarEvent) return;
+
+    const menuWidth = 200;
+    const menuHeight = 96;
+    const viewportWidth = window.innerWidth;
+    const viewportHeight = window.innerHeight;
+    const left = Math.min(event.clientX, viewportWidth - menuWidth - 8);
+    const top = Math.min(event.clientY, viewportHeight - menuHeight - 8);
+
+    overrideActionMenu.style.left = `${Math.max(8, left)}px`;
+    overrideActionMenu.style.top = `${Math.max(8, top)}px`;
+    overrideActionMenu.classList.remove('d-none');
+    overrideMenuTarget = calendarEvent;
+  }
+
+  function openOverrideForEdit(calendarEvent) {
+    const props = calendarEvent?.extendedProps || {};
+    const form = document.getElementById('overrideForm');
+    const modalEl = document.getElementById('overrideModal');
+    if (!form || !modalEl) return;
+
+    const scheduleSelect = form.querySelector('select[name="schedule"]');
+    const originalSelect = form.querySelector('select[name="original_user"]');
+    const replacementSelect = form.querySelector('select[name="replacement_user"]');
+    const startInput = form.querySelector('input[name="start_date"]');
+    const endInput = form.querySelector('input[name="end_date"]');
+    const reasonSelect = form.querySelector('select[name="reason"]');
+    const overrideIdField = form.querySelector('input[name="override_id"]');
+
+    if (scheduleSelect) scheduleSelect.value = props.schedule_id || '';
+    if (originalSelect) originalSelect.value = props.original_user_id || props.user_id || '';
+    if (replacementSelect) replacementSelect.value = props.replacement_user_id || props.covered_by_user_id || '';
+    if (startInput) startInput.value = calendarEvent.startStr ? calendarEvent.startStr.split('T')[0] : '';
+    if (endInput) endInput.value = calendarEvent.endStr ? calendarEvent.endStr.split('T')[0] : (calendarEvent.startStr ? calendarEvent.startStr.split('T')[0] : '');
+    if (reasonSelect && props.reason) reasonSelect.value = props.reason;
+    if (overrideIdField) overrideIdField.value = props.override_id || '';
+
+    const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+    modal.show();
+  }
+
+  if (overrideMenuModifyBtn) {
+    overrideMenuModifyBtn.addEventListener('click', function() {
+      if (!overrideMenuTarget) return;
+      hideOverrideActionMenu();
+      openOverrideForEdit(overrideMenuTarget);
+    });
+  }
+
+  if (overrideMenuDeleteBtn) {
+    overrideMenuDeleteBtn.addEventListener('click', function() {
+      if (!overrideMenuTarget) return;
+      hideOverrideActionMenu();
+      deleteOverrideEvent(overrideMenuTarget);
+    });
+  }
+
+  document.addEventListener('click', function() {
+    hideOverrideActionMenu();
+  });
+
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') {
+      hideOverrideActionMenu();
+    }
+  });
+
+  function getApiBasePath() {
+    const appPath = window.location.pathname.replace(/\/schedules\/?$/, '/');
+    return `${window.location.origin}${appPath}api/`;
+  }
+
+  async function deleteOverrideEvent(event) {
+    const props = event?.extendedProps || {};
+    const scheduleId = props.schedule_id;
+    const overrideId = props.override_id;
+
+    if (!scheduleId || !overrideId) {
+      showToast('No override was found for this event.', true);
+      return;
+    }
+
+    const label = props.covering_for
+      ? `${event.title} covering ${props.covering_for}`
+      : (event.title || 'this override');
+
+    const confirmed = await confirmAction(
+      'Delete Override',
+      `Delete the override for ${label}?`
+    );
+
+    if (!confirmed) return;
+
+    try {
+      const response = await fetch(`${getApiBasePath()}schedules/${scheduleId}/overrides/${overrideId}/delete/?action=delete`, {
+        method: 'DELETE',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': getCookie('csrftoken'),
+          'Accept': 'application/json',
+        },
+      });
+
+      const data = await response.json();
+      if (data.success) {
+        showToast(data.message || 'Override deleted');
+        const detailsModalEl = document.getElementById('eventDetailsModal');
+        const detailsModal = detailsModalEl ? bootstrap.Modal.getInstance(detailsModalEl) : null;
+        if (detailsModal) detailsModal.hide();
+        if (window.vfmCalendar) window.vfmCalendar.refetchEvents();
+        document.dispatchEvent(new CustomEvent('schedule-data-changed'));
+      } else {
+        showToast(data.error || 'Failed to delete override', true);
+      }
+    } catch (error) {
+      console.error('[Calendar] Error deleting override:', error);
+      showToast('Failed to delete override', true);
+    }
+  }
 
   // Keep calendar in sync after schedule create/update/override actions.
   document.addEventListener('schedule-data-changed', function() {
