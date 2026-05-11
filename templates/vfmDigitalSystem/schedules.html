@@ -286,7 +286,7 @@
 
 <!-- OVERRIDE MODAL -->
 <div class="modal fade" id="overrideModal" tabindex="-1" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered">
+  <div class="modal-dialog modal-dialog-centered" style="max-width: 560px; width: 96vw;">
     <div class="modal-content border-0 shadow">
       <div class="modal-header bg-warning bg-opacity-10 border-bottom py-2 px-3">
         <div>
@@ -557,6 +557,10 @@ document.addEventListener('DOMContentLoaded', function() {
       }, timeout);
     }
     return el;
+  }
+
+  function showToast(message, isError = false) {
+    return showNotification(message, isError ? 'danger' : 'success', document.body, 5000);
   }
 
   function updateModeSections() {
@@ -1056,7 +1060,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
 <!-- ACTION CONFIRMATION MODAL -->
 <div class="modal fade" id="scheduleActionConfirmModal" tabindex="-1" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered modal-sm">
+  <div class="modal-dialog modal-dialog-centered" style="max-width: 300px; width: 90vw;">
     <div class="modal-content border-0 shadow">
       <div class="modal-header bg-light border-bottom py-2 px-3">
         <div>
@@ -1116,12 +1120,12 @@ document.addEventListener('DOMContentLoaded', function() {
 </div>
 
 <!-- Override action menu -->
-<div id="overrideActionMenu" class="card shadow-sm border-0 position-fixed d-none" style="z-index: 2000; min-width: 180px;">
-  <div class="card-body p-1">
-    <button type="button" class="btn btn-light btn-sm w-100 text-start mb-1" id="overrideMenuModifyBtn">
+<div id="overrideActionMenu" class="card shadow-sm border-0 position-fixed d-none" style="z-index: 2000; width: fit-content; min-width: 0;">
+  <div class="card-body p-1 d-flex flex-column">
+    <button type="button" class="btn btn-light btn-sm text-start mb-1 px-2 d-block" id="overrideMenuModifyBtn" style="white-space: nowrap;">
       <i class="ti ti-edit me-2"></i>Modify Override
     </button>
-    <button type="button" class="btn btn-light btn-sm w-100 text-start text-danger" id="overrideMenuDeleteBtn">
+    <button type="button" class="btn btn-light btn-sm text-start text-danger px-2 d-block" id="overrideMenuDeleteBtn" style="white-space: nowrap;">
       <i class="ti ti-trash me-2"></i>Delete Override
     </button>
   </div>
@@ -1836,6 +1840,59 @@ document.addEventListener('DOMContentLoaded', function() {
 document.addEventListener('DOMContentLoaded', function() {
   // Initialize FullCalendar with dynamic data from backend
   const calendarEl = document.getElementById('calendar');
+
+  function showToast(message, isError = false) {
+    const alertDiv = document.createElement('div');
+    alertDiv.className = `alert ${isError ? 'alert-danger' : 'alert-success'} alert-dismissible fade show position-fixed top-0 end-0 m-3`;
+    alertDiv.style.zIndex = '9999';
+    alertDiv.innerHTML = `
+      ${message}
+      <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    `;
+    document.body.appendChild(alertDiv);
+    setTimeout(() => {
+      try {
+        bootstrap.Alert.getOrCreateInstance(alertDiv).close();
+      } catch (e) {
+        if (alertDiv && alertDiv.remove) alertDiv.remove();
+      }
+    }, 5000);
+  }
+
+  function confirmAction(title, body) {
+    return new Promise((resolve) => {
+      const modalEl = document.getElementById('scheduleActionConfirmModal');
+      const titleEl = document.getElementById('scheduleActionConfirmTitle');
+      const bodyEl = document.getElementById('scheduleActionConfirmBody');
+      const confirmBtn = document.getElementById('scheduleActionConfirmBtn');
+      if (!modalEl || !confirmBtn || !titleEl || !bodyEl) return resolve(window.confirm(body || 'Are you sure?'));
+
+      titleEl.textContent = title || 'Confirm Action';
+      bodyEl.textContent = body || 'Are you sure?';
+
+      const bsModal = new bootstrap.Modal(modalEl, { backdrop: 'static' });
+
+      const onConfirm = () => {
+        cleanup();
+        resolve(true);
+      };
+
+      const onCancel = () => {
+        cleanup();
+        resolve(false);
+      };
+
+      function cleanup() {
+        confirmBtn.removeEventListener('click', onConfirm);
+        modalEl.removeEventListener('hidden.bs.modal', onCancel);
+        try { bsModal.hide(); } catch (e) {}
+      }
+
+      confirmBtn.addEventListener('click', onConfirm);
+      modalEl.addEventListener('hidden.bs.modal', onCancel);
+      bsModal.show();
+    });
+  }
   
   // Get CSRF token helper
   function getCookie(name) {
@@ -2025,7 +2082,7 @@ document.addEventListener('DOMContentLoaded', function() {
   function showOverrideActionMenu(event, calendarEvent) {
     if (!overrideActionMenu || !calendarEvent) return;
 
-    const menuWidth = 200;
+    const menuWidth = 170;
     const menuHeight = 96;
     const viewportWidth = window.innerWidth;
     const viewportHeight = window.innerHeight;
@@ -2047,6 +2104,11 @@ document.addEventListener('DOMContentLoaded', function() {
   }
 
   function openOverrideForEdit(calendarEvent) {
+    if (!calendarEvent) {
+      showToast('No override was found for this event.', true);
+      return;
+    }
+
     const props = calendarEvent?.extendedProps || {};
     const form = document.getElementById('overrideForm');
     const modalEl = document.getElementById('overrideModal');
@@ -2078,16 +2140,18 @@ document.addEventListener('DOMContentLoaded', function() {
   if (overrideMenuModifyBtn) {
     overrideMenuModifyBtn.addEventListener('click', function() {
       if (!overrideMenuTarget) return;
+      const targetEvent = overrideMenuTarget;
       hideOverrideActionMenu();
-      openOverrideForEdit(overrideMenuTarget);
+      openOverrideForEdit(targetEvent);
     });
   }
 
   if (overrideMenuDeleteBtn) {
     overrideMenuDeleteBtn.addEventListener('click', function() {
       if (!overrideMenuTarget) return;
+      const targetEvent = overrideMenuTarget;
       hideOverrideActionMenu();
-      deleteOverrideEvent(overrideMenuTarget);
+      deleteOverrideEvent(targetEvent);
     });
   }
 

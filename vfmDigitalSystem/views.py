@@ -1437,17 +1437,17 @@ def api_calendar_events(request):
                         green = int(base_color[3:5], 16)
                         blue = int(base_color[5:7], 16)
                         softened = (
-                            min(255, int(red + (255 - red) * 0.6)),
-                            min(255, int(green + (255 - green) * 0.6)),
-                            min(255, int(blue + (255 - blue) * 0.6)),
+                            min(255, int(red + (255 - red) * 0.28)),
+                            min(255, int(green + (255 - green) * 0.28)),
+                            min(255, int(blue + (255 - blue) * 0.28)),
                         )
-                        schedule_bg_color = 'rgba({}, {}, {}, 0.42)'.format(*softened)
-                        schedule_border_color = 'rgba({}, {}, {}, 0.72)'.format(
-                            max(0, int(red * 0.72)),
-                            max(0, int(green * 0.72)),
-                            max(0, int(blue * 0.72)),
+                        schedule_bg_color = '#{:02x}{:02x}{:02x}'.format(*softened)
+                        schedule_border_color = '#{:02x}{:02x}{:02x}'.format(
+                            max(0, int(red * 0.82)),
+                            max(0, int(green * 0.82)),
+                            max(0, int(blue * 0.82)),
                         )
-                        schedule_text_color = '#243447'
+                        schedule_text_color = '#1f2937'
                 except Exception:
                     pass
 
@@ -1508,9 +1508,9 @@ def api_calendar_events(request):
                         'title': f'{original_user.get_full_name()} (Covered)',
                         'start': seg_start.isoformat(),
                         'end': (seg_end + timedelta(days=1)).isoformat(),
-                        'backgroundColor': '#e9ecef',
-                        'borderColor': '#adb5bd',
-                        'textColor': '#6c757d',
+                        'backgroundColor': '#f6f7f9',
+                        'borderColor': '#cfd6de',
+                        'textColor': '#596575',
                         'extendedProps': {
                             'operator': original_user.get_full_name(),
                             'role': 'Originally Scheduled',
@@ -1519,6 +1519,11 @@ def api_calendar_events(request):
                             'schedule': schedule.name,
                             'schedule_id': schedule_id,
                             'covered_by': segment.replacement_user.get_full_name(),
+                            'covered_by_user_id': str(segment.replacement_user.id),
+                            'user_id': str(original_user.id),
+                            'original_user_id': str(segment.override.original_user_id) if segment.override and segment.override.original_user_id else str(original_user.id),
+                            'replacement_user_id': str(segment.override.replacement_user_id) if segment.override and segment.override.replacement_user_id else str(segment.replacement_user.id),
+                            'reason': segment.override.reason if segment.override else '',
                             'instance_id': str(instance.id),
                             'override_id': str(segment.override.id) if segment.override else None,
                         }
@@ -1529,9 +1534,9 @@ def api_calendar_events(request):
                         'title': f'{segment.replacement_user.get_full_name()} (Override)',
                         'start': seg_start.isoformat(),
                         'end': (seg_end + timedelta(days=1)).isoformat(),
-                        'backgroundColor': '#ffc107',
-                        'borderColor': '#d4a500',
-                        'textColor': '#212529',
+                        'backgroundColor': '#ffe8a3',
+                        'borderColor': '#d5be7a',
+                        'textColor': '#5a4b26',
                         'extendedProps': {
                             'operator': segment.replacement_user.get_full_name(),
                             'role': 'Override Replacement',
@@ -1540,6 +1545,10 @@ def api_calendar_events(request):
                             'schedule': schedule.name,
                             'schedule_id': schedule_id,
                             'covering_for': original_user.get_full_name(),
+                            'user_id': str(original_user.id),
+                            'original_user_id': str(segment.override.original_user_id) if segment.override and segment.override.original_user_id else str(original_user.id),
+                            'replacement_user_id': str(segment.override.replacement_user_id) if segment.override and segment.override.replacement_user_id else str(segment.replacement_user.id),
+                            'reason': segment.override.reason if segment.override else '',
                             'instance_id': str(instance.id),
                             'override_id': str(segment.override.id) if segment.override else None,
                         }

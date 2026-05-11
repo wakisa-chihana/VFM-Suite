@@ -138,7 +138,7 @@ class UserAdmin(DjangoUserAdmin):
         }),
     )
 
-    # no bulk email password-reset action; admins should set passwords manually
+    
 
     def get_urls(self):
         urls = super().get_urls()
@@ -190,7 +190,7 @@ class UserAdmin(DjangoUserAdmin):
 
         return render(request, 'admin/user_set_password.html', context)
 
-    # Removed bulk password-reset-by-email action to enforce manual in-admin password setting
+    
 
     def full_name_display(self, obj):
         return obj.get_full_name() or obj.username

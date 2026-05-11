@@ -32,8 +32,7 @@ def signin(request):
 
 
 def signout(request):
-    # Prefer POST for logout (CSRF-protected). Allow GET as a fallback
-    # to avoid blocking development when CSRF token is missing.
+    
     if request.method in ("POST", "GET"):
         logout(request)
     return redirect("signin")
