@@ -2038,6 +2038,14 @@ document.addEventListener('DOMContentLoaded', function() {
     overrideMenuTarget = calendarEvent;
   }
 
+  function formatDateInputValue(date) {
+    if (!date) return '';
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+
   function openOverrideForEdit(calendarEvent) {
     const props = calendarEvent?.extendedProps || {};
     const form = document.getElementById('overrideForm');
@@ -2051,12 +2059,15 @@ document.addEventListener('DOMContentLoaded', function() {
     const endInput = form.querySelector('input[name="end_date"]');
     const reasonSelect = form.querySelector('select[name="reason"]');
     const overrideIdField = form.querySelector('input[name="override_id"]');
+    const inclusiveEndDate = calendarEvent.end
+      ? new Date(calendarEvent.end.getTime() - 24 * 60 * 60 * 1000)
+      : calendarEvent.start;
 
     if (scheduleSelect) scheduleSelect.value = props.schedule_id || '';
     if (originalSelect) originalSelect.value = props.original_user_id || props.user_id || '';
     if (replacementSelect) replacementSelect.value = props.replacement_user_id || props.covered_by_user_id || '';
-    if (startInput) startInput.value = calendarEvent.startStr ? calendarEvent.startStr.split('T')[0] : '';
-    if (endInput) endInput.value = calendarEvent.endStr ? calendarEvent.endStr.split('T')[0] : (calendarEvent.startStr ? calendarEvent.startStr.split('T')[0] : '');
+    if (startInput) startInput.value = formatDateInputValue(calendarEvent.start);
+    if (endInput) endInput.value = formatDateInputValue(inclusiveEndDate);
     if (reasonSelect && props.reason) reasonSelect.value = props.reason;
     if (overrideIdField) overrideIdField.value = props.override_id || '';
 

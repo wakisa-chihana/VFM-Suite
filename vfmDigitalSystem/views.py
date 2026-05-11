@@ -1427,6 +1427,30 @@ def api_calendar_events(request):
                 except Exception:
                     base_color = color_map.get(rotation_key, '#E66239')
 
+                # Use a softer tint for regular schedule events so the calendar reads as less saturated.
+                schedule_bg_color = base_color
+                schedule_border_color = base_color
+                schedule_text_color = '#fff'
+                try:
+                    if base_color.startswith('#') and len(base_color) == 7:
+                        red = int(base_color[1:3], 16)
+                        green = int(base_color[3:5], 16)
+                        blue = int(base_color[5:7], 16)
+                        softened = (
+                            min(255, int(red + (255 - red) * 0.6)),
+                            min(255, int(green + (255 - green) * 0.6)),
+                            min(255, int(blue + (255 - blue) * 0.6)),
+                        )
+                        schedule_bg_color = 'rgba({}, {}, {}, 0.42)'.format(*softened)
+                        schedule_border_color = 'rgba({}, {}, {}, 0.72)'.format(
+                            max(0, int(red * 0.72)),
+                            max(0, int(green * 0.72)),
+                            max(0, int(blue * 0.72)),
+                        )
+                        schedule_text_color = '#243447'
+                except Exception:
+                    pass
+
                 instance_segments = overrides_by_instance.get(str(instance.id), [])
                 if not instance_segments:
                     events.append({
@@ -1434,9 +1458,9 @@ def api_calendar_events(request):
                         'title': instance.user.get_full_name(),
                         'start': instance_start.isoformat(),
                         'end': (instance_end + timedelta(days=1)).isoformat(),
-                        'backgroundColor': base_color,
-                        'borderColor': base_color,
-                        'textColor': '#fff',
+                        'backgroundColor': schedule_bg_color,
+                        'borderColor': schedule_border_color,
+                        'textColor': schedule_text_color,
                         'extendedProps': {
                             'operator': instance.user.get_full_name(),
                             'role': f'#{instance.member.order} in rotation',
@@ -1463,9 +1487,9 @@ def api_calendar_events(request):
                             'title': instance.user.get_full_name(),
                             'start': cursor.isoformat(),
                             'end': seg_start.isoformat(),
-                            'backgroundColor': base_color,
-                            'borderColor': base_color,
-                            'textColor': '#fff',
+                            'backgroundColor': schedule_bg_color,
+                            'borderColor': schedule_border_color,
+                            'textColor': schedule_text_color,
                             'extendedProps': {
                                 'operator': instance.user.get_full_name(),
                                 'role': f'#{instance.member.order} in rotation',
@@ -1529,9 +1553,9 @@ def api_calendar_events(request):
                         'title': instance.user.get_full_name(),
                         'start': cursor.isoformat(),
                         'end': (instance_end + timedelta(days=1)).isoformat(),
-                        'backgroundColor': base_color,
-                        'borderColor': base_color,
-                        'textColor': '#fff',
+                        'backgroundColor': schedule_bg_color,
+                        'borderColor': schedule_border_color,
+                        'textColor': schedule_text_color,
                         'extendedProps': {
                             'operator': instance.user.get_full_name(),
                             'role': f'#{instance.member.order} in rotation',

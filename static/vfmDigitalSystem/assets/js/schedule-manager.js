@@ -220,6 +220,15 @@ class ScheduleManager {
                 });
             });
 
+            const overrideModal = document.getElementById('overrideModal');
+            if (overrideModal) {
+                overrideModal.addEventListener('hidden.bs.modal', () => {
+                    overrideForm.reset();
+                    const overrideIdField = overrideForm.querySelector('input[name="override_id"]');
+                    if (overrideIdField) overrideIdField.value = '';
+                });
+            }
+
             const overrideScheduleSelect = overrideForm.querySelector('select[name="schedule"]');
             const overrideStartDate = overrideForm.querySelector('input[name="start_date"]');
             const overrideEndDate = overrideForm.querySelector('input[name="end_date"]');
