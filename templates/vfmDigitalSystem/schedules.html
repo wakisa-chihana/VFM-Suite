@@ -502,6 +502,67 @@ document.addEventListener('DOMContentLoaded', function() {
     swapPreviewBody.innerHTML = `<span class="text-secondary">${message}</span>`;
   }
 
+  // Generic confirmation helper that shows the existing confirmation modal
+  function confirmAction(title, body) {
+    return new Promise((resolve) => {
+      const modalEl = document.getElementById('scheduleActionConfirmModal');
+      const titleEl = document.getElementById('scheduleActionConfirmTitle');
+      const bodyEl = document.getElementById('scheduleActionConfirmBody');
+      const confirmBtn = document.getElementById('scheduleActionConfirmBtn');
+      if (!modalEl || !confirmBtn || !titleEl || !bodyEl) return resolve(false);
+
+      titleEl.textContent = title || 'Confirm Action';
+      bodyEl.textContent = body || 'Are you sure?';
+
+      const bsModal = new bootstrap.Modal(modalEl, { backdrop: 'static' });
+
+      const onConfirm = () => {
+        cleanup();
+        resolve(true);
+      };
+
+      const onCancel = () => {
+        cleanup();
+        resolve(false);
+      };
+
+      function cleanup() {
+        confirmBtn.removeEventListener('click', onConfirm);
+        modalEl.removeEventListener('hidden.bs.modal', onCancel);
+        try { bsModal.hide(); } catch (e) {}
+      }
+
+      confirmBtn.addEventListener('click', onConfirm);
+      modalEl.addEventListener('hidden.bs.modal', onCancel);
+      bsModal.show();
+    });
+  }
+
+  // Notification helper: inject a dismissible Bootstrap alert into a target container
+  function showNotification(message, type = 'success', container = document.body, timeout = 6000) {
+    const wrapper = document.createElement('div');
+    wrapper.innerHTML = `
+      <div class="alert alert-${type} alert-dismissible fade show" role="alert" style="position:relative; z-index:1060;">
+        ${message}
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+      </div>
+    `;
+    const el = wrapper.firstElementChild;
+    // Insert at top of container so it's visible
+    if (container && container.firstChild) {
+      container.insertBefore(el, container.firstChild);
+    } else {
+      container.appendChild(el);
+    }
+
+    if (timeout > 0) {
+      setTimeout(() => {
+        try { bootstrap.Alert.getOrCreateInstance(el).close(); } catch (e) { if (el && el.remove) el.remove(); }
+      }, timeout);
+    }
+    return el;
+  }
+
   function updateModeSections() {
     const mode = getSelectedMode();
     swapModeFullSection.style.display = mode === 'full' ? 'block' : 'none';
@@ -889,6 +950,9 @@ document.addEventListener('DOMContentLoaded', function() {
       return;
     }
 
+    const confirmed = await confirmAction('Confirm Swap', 'Execute this swap now? This will modify generated schedule instances.');
+    if (!confirmed) return;
+
     try {
       const response = await fetch(swapExecuteUrl, {
         method: 'POST',
@@ -902,16 +966,20 @@ document.addEventListener('DOMContentLoaded', function() {
 
       const result = await response.json();
       if (response.ok && result.success) {
-        alert(result.message || 'Swap executed successfully!');
-        const modal = bootstrap.Modal.getInstance(document.getElementById('swapModal'));
+        // show inline notification instead of browser alert
+        const modalEl = document.getElementById('swapModal');
+        showNotification(result.message || 'Swap executed successfully!', 'success', modalEl || document.body, 5000);
+        const modal = bootstrap.Modal.getInstance(modalEl);
         modal?.hide();
-        location.reload();
+        // refresh after short delay to let user see notification
+        setTimeout(() => location.reload(), 700);
       } else {
-        alert('Error: ' + (result.error || result.message || 'Swap failed'));
+        const err = result.error || result.message || 'Swap failed';
+        showNotification('Error: ' + err, 'danger', document.getElementById('swapModal') || document.body, 8000);
       }
     } catch (error) {
       console.error('Swap error:', error);
-      alert('Failed to execute swap');
+      showNotification('Failed to execute swap', 'danger', document.getElementById('swapModal') || document.body, 8000);
     }
   });
 
@@ -948,6 +1016,18 @@ document.addEventListener('DOMContentLoaded', function() {
         overrideForm.dispatchEvent(new Event('submit'));
       }
     });
+
+    overrideForm.addEventListener('submit', async function handler(e) {
+      if (this.dataset._confirmed === 'true') {
+        delete this.dataset._confirmed;
+        return; // allow native submission
+      }
+      e.preventDefault();
+      const confirmed = await confirmAction('Apply Override', 'Apply this override and replace the assignee for the selected dates?');
+      if (!confirmed) return;
+      this.dataset._confirmed = 'true';
+      this.requestSubmit();
+    });
   }
 
   // Handle Enter key for scheduleActionConfirmModal
@@ -972,6 +1052,18 @@ document.addEventListener('DOMContentLoaded', function() {
         e.preventDefault();
         createScheduleForm.dispatchEvent(new Event('submit'));
       }
+    });
+
+    createScheduleForm.addEventListener('submit', async function handler(e) {
+      if (this.dataset._confirmed === 'true') {
+        delete this.dataset._confirmed;
+        return; // allow native submission
+      }
+      e.preventDefault();
+      const confirmed = await confirmAction('Create Schedule', 'Create this schedule now?');
+      if (!confirmed) return;
+      this.dataset._confirmed = 'true';
+      this.requestSubmit();
     });
   }
 });

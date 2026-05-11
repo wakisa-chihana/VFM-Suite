@@ -228,10 +228,19 @@ class ScheduleManager {
         // Swap form submission
         const swapForm = document.getElementById('swapForm');
         if (swapForm) {
-            swapForm.addEventListener('submit', (e) => {
-                e.preventDefault();
-                this.submitSwapRequest();
-            });
+            const hasNewSwapFlow = Boolean(
+                swapForm.querySelector('select[name="user_a_id"]') ||
+                swapForm.querySelector('select[name="user_b_id"]') ||
+                document.getElementById('swapPreviewBtn')
+            );
+
+            // Skip legacy submit binding when the newer swap flow is active.
+            if (!hasNewSwapFlow) {
+                swapForm.addEventListener('submit', (e) => {
+                    e.preventDefault();
+                    this.submitSwapRequest();
+                });
+            }
         }
 
         // Row action buttons
