@@ -196,7 +196,7 @@
           <h6 class="mb-0 small fw-semibold"><i class="ti ti-git-branch me-1 text-primary"></i>Rotation Sequence</h6>
         </div>
         <div class="card-body p-0">
-          <div class="list-group list-group-flush" id="rotationSequenceList" style="max-height: 400px;">
+          <div class="list-group list-group-flush" id="rotationSequenceList" style="max-height: 320px; overflow-y: auto;">
             <!-- Dynamic content will be loaded here -->
             <div class="list-group-item border-0 px-3 py-2 text-center text-secondary">
               <small style="font-size: 0.65rem;">Loading rotation sequence...</small>
@@ -213,7 +213,7 @@
           <a href="#" class="btn btn-sm btn-link text-primary text-decoration-none small py-0" style="font-size: 0.7rem;">Full Log <i class="ti ti-arrow-right ms-1"></i></a>
         </div>
         <div class="card-body p-0">
-          <div class="list-group list-group-flush" id="recentActivityList" style="max-height: 400px;">
+          <div class="list-group list-group-flush" id="recentActivityList" style="max-height: 320px; overflow-y: auto;">
             <!-- Dynamic content will be loaded here -->
             <div class="list-group-item border-0 px-3 py-2 text-center text-secondary">
               <small style="font-size: 0.65rem;">Loading activity...</small>
@@ -406,9 +406,21 @@
           </div>
 
           <div id="swapModeSingleSection" class="mb-2" style="display: none;">
-            <label class="form-label fw-medium small">Swap Date</label>
-            <input type="date" name="swap_date" class="form-control form-control-sm small">
-            <small class="text-secondary d-block mt-1" style="font-size: 0.6rem;">Pick the date or shift to swap for the two users.</small>
+            <div class="row g-2">
+              <div class="col-6">
+                <label class="form-label fw-medium small">First User Rotation</label>
+                <select class="form-select form-select-sm small" name="instance_a_id" id="swapInstanceA">
+                  <option value="">Select schedule and user first</option>
+                </select>
+              </div>
+              <div class="col-6">
+                <label class="form-label fw-medium small">Second User Rotation</label>
+                <select class="form-select form-select-sm small" name="instance_b_id" id="swapInstanceB">
+                  <option value="">Select schedule and user first</option>
+                </select>
+              </div>
+            </div>
+            <small class="text-secondary d-block mt-1" style="font-size: 0.6rem;">Pick one rotation instance from each user to swap, such as a specific week or shift.</small>
           </div>
 
           <div id="swapModeRangeSection" class="mb-2" style="display: none;">
@@ -436,7 +448,7 @@
               <small class="text-secondary" id="swapPreviewStatus" style="font-size: 0.6rem;">Configure the swap and preview it.</small>
             </div>
             <div id="swapPreviewBody" class="small text-secondary" style="font-size: 0.65rem;">
-              No preview yet.
+              Select options above and click Preview Swap to see the impact.
             </div>
           </div>
         </form>
@@ -468,6 +480,8 @@ document.addEventListener('DOMContentLoaded', function() {
   const swapModeFullSection = document.getElementById('swapModeFullSection');
   const swapModeSingleSection = document.getElementById('swapModeSingleSection');
   const swapModeRangeSection = document.getElementById('swapModeRangeSection');
+  const swapInstanceA = document.getElementById('swapInstanceA');
+  const swapInstanceB = document.getElementById('swapInstanceB');
   const schedulesApiUrl = "{% url 'api_schedules_list' %}".replace(/\/$/, '');
   const scheduleDetailUrl = (scheduleId) => `${schedulesApiUrl}/${scheduleId}/`;
   const swapPreviewUrl = "{% url 'api_schedules_swap_preview' %}";
@@ -482,30 +496,51 @@ document.addEventListener('DOMContentLoaded', function() {
 
   function getCurrentSignature() {
     const formData = new FormData(swapForm);
-    return JSON.stringify({
+    const mode = getSelectedMode();
+    const sig = {
       schedule_id: formData.get('schedule'),
-      swap_mode: getSelectedMode(),
+      swap_mode: mode,
       user_a_id: formData.get('user_a_id'),
       user_b_id: formData.get('user_b_id'),
-      swap_date: formData.get('swap_date'),
-      start_date: formData.get('start_date'),
-      end_date: formData.get('end_date'),
-    });
+    };
+    
+    if (mode === 'single') {
+      sig.instance_a_id = formData.get('instance_a_id');
+      sig.instance_b_id = formData.get('instance_b_id');
+    } else if (mode === 'range') {
+      sig.start_date = formData.get('start_date');
+      sig.end_date = formData.get('end_date');
+    }
+    
+    return JSON.stringify(sig);
   }
 
-  function clearPreview(message = 'No preview yet.') {
+  function clearPreview(message = 'Select options and click Preview Swap.') {
     previewSignature = null;
     previewPayload = null;
     swapExecuteBtn.disabled = true;
-    swapPreviewStatus.textContent = 'Preview not generated';
+    swapPreviewStatus.textContent = 'Awaiting preview';
     swapPreviewBody.innerHTML = `<span class="text-secondary">${message}</span>`;
   }
 
   function updateModeSections() {
     const mode = getSelectedMode();
     swapModeFullSection.style.display = mode === 'full' ? 'block' : 'none';
-    swapModeSingleSection.style.display = mode === 'single' ? 'block' : 'none';
     swapModeRangeSection.style.display = mode === 'range' ? 'block' : 'none';
+    
+    if (mode === 'single') {
+      swapModeSingleSection.style.display = 'block';
+      const scheduleId = swapScheduleSelect.value;
+      if (scheduleId && swapUserA.value && swapUserB.value) {
+        loadInstancesForUsers(scheduleId);
+      }
+    } else {
+      swapModeSingleSection.style.display = 'none';
+      swapInstanceA.innerHTML = '<option value="">Select schedule & user first</option>';
+      swapInstanceB.innerHTML = '<option value="">Select schedule & user first</option>';
+      swapInstanceA.disabled = true;
+      swapInstanceB.disabled = true;
+    }
     clearPreview('Change the options and preview the swap again.');
   }
 
@@ -547,10 +582,8 @@ document.addEventListener('DOMContentLoaded', function() {
         usersById.set(userId, {
           id: userId,
           name: userName,
-          count: 0,
         });
       }
-      usersById.get(userId).count += 1;
     });
 
     const users = Array.from(usersById.values());
@@ -560,16 +593,104 @@ document.addEventListener('DOMContentLoaded', function() {
       return;
     }
 
-    const optionsHtml = ['<option value="">Select user...</option>']
-      .concat(users.map((user) => `<option value="${user.id}">${user.name} (${user.count} member${user.count === 1 ? '' : 's'})</option>`))
-      .join('');
+    const renderUserOptions = (excludeUserId = '', selectedUserId = '') => {
+      const options = ['<option value="">Select user...</option>'];
+      users
+        .filter((user) => String(user.id) !== String(excludeUserId))
+        .forEach((user) => {
+          const selected = String(user.id) === String(selectedUserId) ? ' selected' : '';
+          options.push(`<option value="${user.id}"${selected}>${user.name}</option>`);
+        });
+      return options.join('');
+    };
 
-    swapUserA.innerHTML = optionsHtml;
-    swapUserB.innerHTML = optionsHtml;
+    const syncUserSelects = () => {
+      const userAValue = swapUserA.value;
+      const userBValue = swapUserB.value;
+
+      swapUserA.innerHTML = renderUserOptions(userBValue, userAValue);
+      swapUserB.innerHTML = renderUserOptions(userAValue, userBValue);
+
+      swapUserA.disabled = false;
+      swapUserB.disabled = false;
+    };
+
+    swapUserA.innerHTML = renderUserOptions();
+    swapUserB.innerHTML = renderUserOptions();
     swapUserA.disabled = false;
     swapUserB.disabled = false;
+    swapUserA.dataset.syncPairs = 'true';
+    swapUserB.dataset.syncPairs = 'true';
+    swapUserA._syncUserSelects = syncUserSelects;
+    swapUserB._syncUserSelects = syncUserSelects;
     swapScheduleHint.textContent = 'Select the two users to swap.';
     clearPreview('Preview the swap to see how many instances will change.');
+  }
+
+  async function loadInstancesForUsers(scheduleId) {
+    const userAId = swapUserA.value;
+    const userBId = swapUserB.value;
+    const todayIso = new Date().toISOString().slice(0, 10);
+
+    if (!userAId || !userBId) {
+      swapInstanceA.innerHTML = '<option value="">Select both users first</option>';
+      swapInstanceB.innerHTML = '<option value="">Select both users first</option>';
+      swapInstanceA.disabled = true;
+      swapInstanceB.disabled = true;
+      return;
+    }
+
+    try {
+      const instancesUrl = `${schedulesApiUrl}/${scheduleId}/instances/`;
+      const response = await fetch(instancesUrl, {
+        headers: { 'Accept': 'application/json' },
+        credentials: 'same-origin',
+      });
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        throw new Error('Unable to load instances');
+      }
+
+      const instances = data.instances || [];
+      const upcomingInstances = instances.filter((inst) => String(inst.start_date) > todayIso);
+
+      // Filter upcoming instances for each user
+      const instancesA = upcomingInstances.filter((inst) => String(inst.user_id) === String(userAId));
+      const instancesB = upcomingInstances.filter((inst) => String(inst.user_id) === String(userBId));
+
+      // Populate selects
+      const optionsA = instancesA.map((inst) => {
+        const startDate = inst.start_date ? new Date(inst.start_date).toLocaleDateString() : 'N/A';
+        const endDate = inst.end_date ? new Date(inst.end_date).toLocaleDateString() : 'N/A';
+        return `<option value="${inst.id}">${startDate} to ${endDate}</option>`;
+      });
+
+      const optionsB = instancesB.map((inst) => {
+        const startDate = inst.start_date ? new Date(inst.start_date).toLocaleDateString() : 'N/A';
+        const endDate = inst.end_date ? new Date(inst.end_date).toLocaleDateString() : 'N/A';
+        return `<option value="${inst.id}">${startDate} to ${endDate}</option>`;
+      });
+
+      swapInstanceA.innerHTML = instancesA.length
+        ? `<option value="">Select instance...</option>` + optionsA.join('')
+        : `<option value="">No upcoming rotations for this user</option>`;
+
+      swapInstanceB.innerHTML = instancesB.length
+        ? `<option value="">Select instance...</option>` + optionsB.join('')
+        : `<option value="">No upcoming rotations for this user</option>`;
+
+      swapInstanceA.disabled = !instancesA.length;
+      swapInstanceB.disabled = !instancesB.length;
+
+      clearPreview('Select upcoming rotations to preview the swap.');
+    } catch (error) {
+      console.error('Failed to load instances:', error);
+      swapInstanceA.innerHTML = '<option value="">Failed to load</option>';
+      swapInstanceB.innerHTML = '<option value="">Failed to load</option>';
+      swapInstanceA.disabled = true;
+      swapInstanceB.disabled = true;
+    }
   }
 
   async function loadSchedules() {
@@ -610,7 +731,8 @@ document.addEventListener('DOMContentLoaded', function() {
     };
 
     if (payload.swap_mode === 'single') {
-      payload.swap_date = formData.get('swap_date');
+      payload.instance_a_id = formData.get('instance_a_id');
+      payload.instance_b_id = formData.get('instance_b_id');
     } else if (payload.swap_mode === 'range') {
       payload.start_date = formData.get('start_date');
       payload.end_date = formData.get('end_date');
@@ -624,31 +746,40 @@ document.addEventListener('DOMContentLoaded', function() {
     const userB = data.user_b;
     const windowStart = data.window_start || '—';
     const windowEnd = data.window_end || '—';
+    const formatDate = (value) => {
+      if (!value || value === '—') return '—';
+      const parsed = new Date(value);
+      return Number.isNaN(parsed.getTime())
+        ? value
+        : parsed.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+    };
+    const pluralize = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
 
     swapPreviewStatus.textContent = data.mode_label || 'Preview ready';
     swapPreviewBody.innerHTML = `
+      <div class="mb-2 text-dark" style="font-size: 0.72rem; line-height: 1.35;">
+        <strong>${userA.name}</strong> will swap with <strong>${userB.name}</strong>.
+      </div>
       <div class="row g-2">
         <div class="col-md-6">
           <div class="border rounded-2 bg-white p-2 h-100">
             <div class="fw-medium text-dark" style="font-size: 0.72rem;">${userA.name}</div>
-            <div class="text-secondary" style="font-size: 0.62rem;">Gives up ${userA.give_up_count} instance${userA.give_up_count === 1 ? '' : 's'}</div>
-            <div class="text-secondary" style="font-size: 0.62rem;">Receives ${userA.receive_count} instance${userA.receive_count === 1 ? '' : 's'}</div>
-            <div class="mt-1" style="font-size: 0.62rem;">First affected: ${userA.first_affected_date || '—'}</div>
-            <div style="font-size: 0.62rem;">Last affected: ${userA.last_affected_date || '—'}</div>
+            <div class="text-secondary" style="font-size: 0.62rem;">Gives up ${pluralize(userA.give_up_count, 'rotation')}</div>
+            <div class="text-secondary" style="font-size: 0.62rem;">Receives ${pluralize(userA.receive_count, 'rotation')}</div>
+            <div class="mt-1" style="font-size: 0.62rem;">Rotation period: ${formatDate(userA.first_affected_date)} to ${formatDate(userA.last_affected_date)}</div>
           </div>
         </div>
         <div class="col-md-6">
           <div class="border rounded-2 bg-white p-2 h-100">
             <div class="fw-medium text-dark" style="font-size: 0.72rem;">${userB.name}</div>
-            <div class="text-secondary" style="font-size: 0.62rem;">Gives up ${userB.give_up_count} instance${userB.give_up_count === 1 ? '' : 's'}</div>
-            <div class="text-secondary" style="font-size: 0.62rem;">Receives ${userB.receive_count} instance${userB.receive_count === 1 ? '' : 's'}</div>
-            <div class="mt-1" style="font-size: 0.62rem;">First affected: ${userB.first_affected_date || '—'}</div>
-            <div style="font-size: 0.62rem;">Last affected: ${userB.last_affected_date || '—'}</div>
+            <div class="text-secondary" style="font-size: 0.62rem;">Gives up ${pluralize(userB.give_up_count, 'rotation')}</div>
+            <div class="text-secondary" style="font-size: 0.62rem;">Receives ${pluralize(userB.receive_count, 'rotation')}</div>
+            <div class="mt-1" style="font-size: 0.62rem;">Rotation period: ${formatDate(userB.first_affected_date)} to ${formatDate(userB.last_affected_date)}</div>
           </div>
         </div>
       </div>
       <div class="mt-2 text-secondary" style="font-size: 0.62rem;">
-        Affected window: ${windowStart} to ${windowEnd}
+        Swap window: ${formatDate(windowStart)} to ${formatDate(windowEnd)}
       </div>
     `;
   }
@@ -688,13 +819,35 @@ document.addEventListener('DOMContentLoaded', function() {
   swapUserA.addEventListener('change', function() {
     const selectedOption = this.selectedOptions[0];
     swapUserAInfo.textContent = selectedOption && this.value ? selectedOption.textContent : '—';
+    if (swapUserB._syncUserSelects) {
+      swapUserB._syncUserSelects();
+    }
+    const scheduleId = swapScheduleSelect.value;
+    if (scheduleId && getSelectedMode() === 'single') {
+      loadInstancesForUsers(scheduleId);
+    }
     clearPreview('Preview the swap to see how many instances will change.');
   });
 
   swapUserB.addEventListener('change', function() {
     const selectedOption = this.selectedOptions[0];
     swapUserBInfo.textContent = selectedOption && this.value ? selectedOption.textContent : '—';
+    if (swapUserA._syncUserSelects) {
+      swapUserA._syncUserSelects();
+    }
+    const scheduleId = swapScheduleSelect.value;
+    if (scheduleId && getSelectedMode() === 'single') {
+      loadInstancesForUsers(scheduleId);
+    }
     clearPreview('Preview the swap to see how many instances will change.');
+  });
+
+  swapInstanceA.addEventListener('change', function() {
+    clearPreview('Select one rotation instance from each user.');
+  });
+
+  swapInstanceB.addEventListener('change', function() {
+    clearPreview('Select one rotation instance from each user.');
   });
 
   swapPreviewBtn.addEventListener('click', async function() {
@@ -708,6 +861,11 @@ document.addEventListener('DOMContentLoaded', function() {
 
     if (payload.user_a_id === payload.user_b_id) {
       clearPreview('Choose two different users.');
+      return;
+    }
+
+    if (payload.swap_mode === 'single' && (!payload.instance_a_id || !payload.instance_b_id)) {
+      clearPreview('Select one instance from each user.');
       return;
     }
 
@@ -793,11 +951,11 @@ document.addEventListener('DOMContentLoaded', function() {
       updateModeSections();
       swapScheduleHint.textContent = 'Select a schedule to load the available users.';
       resetUserSelects('Select schedule first');
-      clearPreview('No preview yet.');
+      clearPreview('Select options and click Preview Swap.');
     });
   }
 
-  clearPreview('Select a schedule and preview the swap.');
+  clearPreview('Select options and click Preview Swap.');
 });
 </script>
 

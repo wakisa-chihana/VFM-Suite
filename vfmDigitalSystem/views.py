@@ -1535,6 +1535,7 @@ def _resolve_swap_context(schedule, data):
     mode = _normalize_swap_mode(data)
     user_a_id = data.get('user_a_id')
     user_b_id = data.get('user_b_id')
+    today = date.today()
 
     if not user_a_id or not user_b_id:
         return {'success': False, 'error': 'Both users are required.'}
@@ -1569,45 +1570,73 @@ def _resolve_swap_context(schedule, data):
 
     try:
         if mode == 'full':
-            instances_a = list(base_qs.filter(user=user_a).order_by('start_date', 'period_index'))
-            instances_b = list(base_qs.filter(user=user_b).order_by('start_date', 'period_index'))
+            instances_a = list(base_qs.filter(user=user_a, start_date__gt=today).order_by('start_date', 'period_index'))
+            instances_b = list(base_qs.filter(user=user_b, start_date__gt=today).order_by('start_date', 'period_index'))
 
             if not instances_a or not instances_b:
                 return {
                     'success': False,
-                    'error': 'Both users must already have generated instances in this schedule.'
+                    'error': 'Both users must have upcoming rotations that have not started yet.'
                 }
 
             window_start = min(inst.start_date for inst in instances_a + instances_b)
             window_end = max(inst.end_date for inst in instances_a + instances_b)
 
         elif mode == 'single':
-            swap_date_raw = data.get('swap_date')
-            if not swap_date_raw:
-                return {'success': False, 'error': 'Swap date is required for single shift swaps.'}
+            # Check if specific instance IDs are provided (new UI flow)
+            instance_a_id = data.get('instance_a_id')
+            instance_b_id = data.get('instance_b_id')
+            
+            if instance_a_id and instance_b_id:
+                # Use provided instance IDs directly
+                instance_a = base_qs.filter(id=instance_a_id, user=user_a).first()
+                instance_b = base_qs.filter(id=instance_b_id, user=user_b).first()
+                
+                if not instance_a or not instance_b:
+                    return {
+                        'success': False,
+                        'error': 'One or both instance IDs are invalid or do not belong to the selected users.'
+                    }
 
-            swap_date = datetime.fromisoformat(swap_date_raw).date()
-            if swap_date < schedule.start_date:
-                return {'success': False, 'error': 'Swap date is before the schedule starts.'}
-            if getattr(schedule, 'end_date', None) and swap_date > schedule.end_date:
-                return {'success': False, 'error': 'Swap date is after the schedule ends.'}
+                if instance_a.start_date <= today or instance_b.start_date <= today:
+                    return {
+                        'success': False,
+                        'error': 'You can only swap rotations that have not started yet.'
+                    }
+            else:
+                # Fall back to date-based lookup (legacy behavior)
+                swap_date_raw = data.get('swap_date')
+                if not swap_date_raw:
+                    return {'success': False, 'error': 'Swap date or instance IDs are required for single shift swaps.'}
 
-            instance_a = base_qs.filter(
-                user=user_a,
-                start_date__lte=swap_date,
-                end_date__gte=swap_date,
-            ).order_by('start_date', 'period_index').first()
-            instance_b = base_qs.filter(
-                user=user_b,
-                start_date__lte=swap_date,
-                end_date__gte=swap_date,
-            ).order_by('start_date', 'period_index').first()
+                swap_date = datetime.fromisoformat(swap_date_raw).date()
+                if swap_date < schedule.start_date:
+                    return {'success': False, 'error': 'Swap date is before the schedule starts.'}
+                if getattr(schedule, 'end_date', None) and swap_date > schedule.end_date:
+                    return {'success': False, 'error': 'Swap date is after the schedule ends.'}
 
-            if not instance_a or not instance_b:
-                return {
-                    'success': False,
-                    'error': 'One or both users do not have an instance on that date.'
-                }
+                instance_a = base_qs.filter(
+                    user=user_a,
+                    start_date__lte=swap_date,
+                    end_date__gte=swap_date,
+                ).order_by('start_date', 'period_index').first()
+                instance_b = base_qs.filter(
+                    user=user_b,
+                    start_date__lte=swap_date,
+                    end_date__gte=swap_date,
+                ).order_by('start_date', 'period_index').first()
+
+                if not instance_a or not instance_b:
+                    return {
+                        'success': False,
+                        'error': 'One or both users do not have an instance on that date.'
+                    }
+
+                if instance_a.start_date <= today or instance_b.start_date <= today:
+                    return {
+                        'success': False,
+                        'error': 'You can only swap rotations that have not started yet.'
+                    }
 
             instances_a = [instance_a]
             instances_b = [instance_b]
@@ -1646,6 +1675,12 @@ def _resolve_swap_context(schedule, data):
                 return {
                     'success': False,
                     'error': 'One or both users have no generated instances in that date range.'
+                }
+
+            if any(inst.start_date <= today for inst in instances_a + instances_b):
+                return {
+                    'success': False,
+                    'error': 'You can only swap rotations that have not started yet.'
                 }
 
             window_start = start_date
