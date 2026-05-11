@@ -580,6 +580,128 @@ class ScheduleOverride(models.Model):
         return (self.end_date - self.start_date).days + 1
 
 
+class ScheduleSwap(models.Model):
+    """
+    Audit trail for schedule instance swaps.
+    Records when two instances are swapped (users exchange schedules for a period).
+    """
+    
+    STATUS_COMPLETED = 'completed'
+    STATUS_PENDING = 'pending'
+    STATUS_CANCELLED = 'cancelled'
+    
+    STATUS_CHOICES = [
+        (STATUS_COMPLETED, 'Completed'),
+        (STATUS_PENDING, 'Pending'),
+        (STATUS_CANCELLED, 'Cancelled'),
+    ]
+    
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    schedule = models.ForeignKey(
+        Schedule,
+        on_delete=models.CASCADE,
+        related_name='swaps'
+    )
+    instance_a = models.ForeignKey(
+        'ScheduleInstance',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='swaps_as_a',
+        help_text='First schedule instance'
+    )
+    instance_b = models.ForeignKey(
+        'ScheduleInstance',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='swaps_as_b',
+        help_text='Second schedule instance'
+    )
+    user_a = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='swaps_initiated',
+        help_text='User who initiated the swap'
+    )
+    user_b = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='+',
+        help_text='User swapping with'
+    )
+    reason = models.TextField(
+        blank=True,
+        help_text='Reason for the swap'
+    )
+    status = models.CharField(
+        max_length=20,
+        choices=STATUS_CHOICES,
+        default=STATUS_COMPLETED,
+        help_text='Swap status'
+    )
+    initiated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='+',
+        help_text='Admin or user who executed the swap'
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    
+    class Meta:
+        app_label = 'vfmDigitalSystem'
+        ordering = ['-created_at']
+        verbose_name = 'Schedule swap'
+        verbose_name_plural = 'Schedule swaps'
+        indexes = [
+            models.Index(fields=['schedule', 'created_at']),
+            models.Index(fields=['status']),
+        ]
+    
+    def __str__(self):
+        if self.instance_a and self.instance_b:
+            return (
+                f"Swap: {self.instance_a.user.get_full_name()} ↔ "
+                f"{self.instance_b.user.get_full_name()} "
+                f"({self.instance_a.start_date} – {self.instance_a.end_date})"
+            )
+        return f"Swap #{self.id}"
+    
+    def execute_swap(self):
+        """
+        Execute the swap by swapping users and members between the two instances.
+        """
+        if not self.instance_a or not self.instance_b:
+            raise ValidationError("Both instances must be set to execute a swap")
+        
+        if self.status != self.STATUS_PENDING and self.status != self.STATUS_COMPLETED:
+            raise ValidationError(f"Cannot execute swap with status {self.status}")
+        
+        # Swap users and members
+        user_a_temp = self.instance_a.user
+        member_a_temp = self.instance_a.member
+        
+        self.instance_a.user = self.instance_b.user
+        self.instance_a.member = self.instance_b.member
+        self.instance_a.save()
+        
+        self.instance_b.user = user_a_temp
+        self.instance_b.member = member_a_temp
+        self.instance_b.save()
+        
+        self.status = self.STATUS_COMPLETED
+        self.save()
+        
+        return True
+
+
 class ActivityLog(models.Model):
     """
     Tracks activities for the recent activity feed.

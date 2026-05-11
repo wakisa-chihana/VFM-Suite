@@ -74,6 +74,17 @@ class ScheduleManager {
         
         if (!startDateInput || !endDateInput) return;
 
+        const updateEndDateConstraint = () => {
+            const startDate = startDateInput.value;
+            
+            // Set min attribute on end date to prevent selecting before start date
+            if (startDate) {
+                endDateInput.min = startDate;
+            } else {
+                endDateInput.min = '';
+            }
+        };
+
         const validateDates = () => {
             const startDateError = document.getElementById('startDateError');
             const endDateError = document.getElementById('endDateError');
@@ -91,7 +102,7 @@ class ScheduleManager {
             startDateInput.classList.remove('is-invalid');
             endDateInput.classList.remove('is-invalid');
 
-            // Validate date order
+            // Validate date order (should not happen with min constraint, but as safeguard)
             if (startDate && endDate && endDate < startDate) {
                 endDateError.textContent = 'End date must be on or after the start date.';
                 endDateError.classList.remove('d-none');
@@ -102,11 +113,22 @@ class ScheduleManager {
             return true;
         };
 
-        // Add listeners to both date inputs
-        startDateInput.addEventListener('change', validateDates);
-        startDateInput.addEventListener('blur', validateDates);
+        // Update end date constraint when start date changes
+        startDateInput.addEventListener('change', () => {
+            updateEndDateConstraint();
+            validateDates();
+        });
+        startDateInput.addEventListener('blur', () => {
+            updateEndDateConstraint();
+            validateDates();
+        });
+
+        // Validate when end date changes
         endDateInput.addEventListener('change', validateDates);
         endDateInput.addEventListener('blur', validateDates);
+
+        // Initialize constraint on load
+        updateEndDateConstraint();
     }
 
     setupEventListeners() {

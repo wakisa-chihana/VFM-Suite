@@ -40,4 +40,7 @@ urlpatterns = [
 
     # Shift swap
     path('api/swaps/request/', views.api_swap_request, name='api_swap_request'),
+    path('api/schedules/swap/preview/', views.api_schedules_swap_preview, name='api_schedules_swap_preview'),
+    path('api/schedules/<uuid:schedule_id>/instances/', views.api_schedule_instances, name='api_schedule_instances'),
+    path('api/schedules/swap/', views.api_schedules_swap, name='api_schedules_swap'),
 ]

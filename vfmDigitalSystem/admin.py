@@ -266,6 +266,87 @@ class OverriddenInstanceAdmin(admin.ModelAdmin):
 	)
 
 
+@admin.register(models.ScheduleSwap)
+class ScheduleSwapAdmin(admin.ModelAdmin):
+	list_display = ('schedule', 'users_display', 'period_display', 'status_badge', 'initiated_by', 'created_at')
+	list_filter = ('status', 'schedule', 'created_at')
+	search_fields = ('schedule__name', 'instance_a__user__username', 'instance_b__user__username', 'reason')
+	date_hierarchy = 'created_at'
+	ordering = ('-created_at',)
+	readonly_fields = ('id', 'created_at', 'updated_at')
+	raw_id_fields = ('schedule', 'instance_a', 'instance_b', 'user_a', 'user_b', 'initiated_by')
+	actions = ['action_execute_swap']
+	
+	fieldsets = (
+		('Swap Information', {
+			'fields': ('id', 'schedule', 'status')
+		}),
+		('Instances', {
+			'fields': ('instance_a', 'instance_b')
+		}),
+		('Users', {
+			'fields': ('user_a', 'user_b')
+		}),
+		('Details', {
+			'fields': ('reason',)
+		}),
+		('Audit Trail', {
+			'fields': ('initiated_by', 'created_at', 'updated_at'),
+			'classes': ('collapse',)
+		}),
+	)
+	
+	def users_display(self, obj):
+		if obj.user_a and obj.user_b:
+			return format_html(
+				'{} ↔ {}',
+				obj.user_a.get_full_name(),
+				obj.user_b.get_full_name()
+			)
+		return '—'
+	users_display.short_description = 'Users'
+	
+	def period_display(self, obj):
+		if obj.instance_a:
+			return format_html(
+				'{} → {}',
+				obj.instance_a.start_date.strftime('%b %d'),
+				obj.instance_a.end_date.strftime('%b %d')
+			)
+		return '—'
+	period_display.short_description = 'Period'
+	
+	def status_badge(self, obj):
+		colors = {
+			'completed': '#198754',
+			'pending': '#0dcaf0',
+			'cancelled': '#dc3545',
+		}
+		color = colors.get(obj.status, '#6c757d')
+		return format_html(
+			'<span style="background-color: {}; color: white; padding: 3px 8px; border-radius: 4px;">{}</span>',
+			color,
+			obj.get_status_display()
+		)
+	status_badge.short_description = 'Status'
+	
+	def action_execute_swap(self, request, queryset):
+		executed = 0
+		failed = 0
+		for swap in queryset.filter(status=models.ScheduleSwap.STATUS_PENDING):
+			try:
+				swap.execute_swap()
+				executed += 1
+			except Exception as e:
+				failed += 1
+		
+		message = f'Executed: {executed} swap(s).'
+		if failed:
+			message += f' Failed: {failed}.'
+		self.message_user(request, message)
+	action_execute_swap.short_description = 'Execute selected pending swaps'
+
+
 @admin.register(models.ActivityLog)
 class ActivityLogAdmin(admin.ModelAdmin):
 	list_display = ('activity_type', 'title', 'schedule', 'user', 'created_at')

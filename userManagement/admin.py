@@ -1,7 +1,11 @@
 from django.contrib import admin, messages
-from django.urls import reverse
+from django.urls import reverse, path
+from django.http import HttpResponseRedirect
 from django.utils import timezone
 from django.utils.html import format_html
+from django import forms
+from django.contrib.auth.forms import ReadOnlyPasswordHashField, SetPasswordForm
+from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
 
 from .models import User
 from .modelsComponents.app import App
@@ -72,22 +76,121 @@ class RolePermissionInline(admin.TabularInline):
     assigned_by_display.short_description = 'Assigned By'
 
 
+class UserCreationForm(forms.ModelForm):
+    password1 = forms.CharField(label='Password', widget=forms.PasswordInput)
+    password2 = forms.CharField(label='Password confirmation', widget=forms.PasswordInput)
+
+    class Meta:
+        model = User
+        fields = ('username', 'email', 'first_name', 'last_name', 'phone')
+
+    def clean_password2(self):
+        pw1 = self.cleaned_data.get('password1')
+        pw2 = self.cleaned_data.get('password2')
+        if pw1 and pw2 and pw1 != pw2:
+            raise forms.ValidationError("Passwords don't match")
+        return pw2
+
+    def save(self, commit=True):
+        user = super().save(commit=False)
+        user.set_password(self.cleaned_data['password1'])
+        if commit:
+            user.save()
+            self.save_m2m()
+        return user
+
+
+class UserChangeForm(forms.ModelForm):
+    password = ReadOnlyPasswordHashField()
+
+    class Meta:
+        model = User
+        fields = ('username', 'email', 'first_name', 'last_name', 'phone', 'is_active', 'is_staff', 'is_superuser', 'groups', 'user_permissions', 'apps')
+
+    def clean_password(self):
+        return self.initial.get('password')
+
+
 @admin.register(User)
-class UserAdmin(admin.ModelAdmin):
+class UserAdmin(DjangoUserAdmin):
+    form = UserChangeForm
+    add_form = UserCreationForm
     list_display = ('username', 'full_name_display', 'email', 'phone', 'is_active', 'is_staff', 'date_joined')
     list_filter = ('is_active', 'is_staff', 'date_joined')
     search_fields = ('username', 'email', 'first_name', 'last_name', 'phone')
     ordering = ('last_name', 'first_name')
-    readonly_fields = ('id', 'date_joined', 'last_login')
+    readonly_fields = ('id', 'date_joined', 'last_login', 'set_password_button')
     filter_horizontal = ('groups', 'user_permissions', 'apps')
     inlines = [UserRoleInline]
 
     fieldsets = (
-        ('Identity', {'fields': ('id', 'username', 'email', 'first_name', 'last_name', 'phone')}),
+        (None, {'fields': ('username',)}),
+        ('Identity', {'fields': ('id', 'email', 'first_name', 'last_name', 'phone', 'set_password_button')}),
         ('Access', {'fields': ('is_active', 'is_staff', 'is_superuser', 'groups', 'user_permissions', 'apps')}),
         ('Roles', {'fields': (), 'classes': ('collapse',)}),
         ('Timestamps', {'fields': ('date_joined', 'last_login'), 'classes': ('collapse',)}),
     )
+
+    add_fieldsets = (
+        (None, {
+            'classes': ('wide',),
+            'fields': ('username', 'email', 'first_name', 'last_name', 'phone', 'password1', 'password2', 'is_active', 'is_staff', 'is_superuser', 'groups', 'user_permissions', 'apps'),
+        }),
+    )
+
+    # no bulk email password-reset action; admins should set passwords manually
+
+    def get_urls(self):
+        urls = super().get_urls()
+        custom_urls = [
+            path('<path:object_id>/set_password/', self.admin_site.admin_view(self.set_password_view), name='user_set_password'),
+        ]
+        return custom_urls + urls
+
+    def set_password_button(self, obj):
+        if not obj:
+            return ''
+        url = reverse('admin:user_set_password', args=[obj.id])
+        return format_html('<a class="button" href="{}">Set password</a>', url)
+    set_password_button.short_description = 'Set Password'
+
+    def set_password_button(self, obj):
+        if not obj:
+            return ''
+        url = reverse('admin:user_set_password', args=[obj.id])
+        return format_html('<a class="button" href="{}">Set password</a>', url)
+    set_password_button.short_description = 'Set Password'
+
+    def set_password_view(self, request, object_id):
+        user = self.get_object(request, object_id)
+        if not user:
+            self.message_user(request, 'User not found.', level=messages.ERROR)
+            return HttpResponseRedirect(reverse('admin:userManagement_user_changelist'))
+
+        if request.method == 'POST':
+            form = SetPasswordForm(user, request.POST)
+            if form.is_valid():
+                try:
+                    form.save()
+                    self.message_user(request, 'Password set successfully.', level=messages.SUCCESS)
+                    return HttpResponseRedirect(reverse('admin:userManagement_user_change', args=[object_id]))
+                except Exception as e:
+                    self.message_user(request, f'Failed to set password: {e}', level=messages.ERROR)
+        else:
+            form = SetPasswordForm(user)
+
+        context = dict(
+            self.admin_site.each_context(request),
+            title='Set password',
+            form=form,
+            user=user,
+            opts=self.model._meta,
+        )
+        from django.shortcuts import render
+
+        return render(request, 'admin/user_set_password.html', context)
+
+    # Removed bulk password-reset-by-email action to enforce manual in-admin password setting
 
     def full_name_display(self, obj):
         return obj.get_full_name() or obj.username

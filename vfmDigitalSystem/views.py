@@ -1485,3 +1485,530 @@ def api_calendar_events(request):
 
     except Exception as e:
         return JsonResponse({'success': False, 'error': str(e)}, status=500)
+
+
+@login_required
+@require_http_methods(["GET"])
+def api_schedule_instances(request, schedule_id):
+    """Get all schedule instances for a given schedule."""
+    try:
+        schedule = get_object_or_404(Schedule, id=schedule_id)
+        
+        instances = ScheduleInstance.objects.filter(
+            schedule=schedule
+        ).select_related('user', 'member').order_by('start_date')
+        
+        data = [
+            {
+                'id': str(inst.id),
+                'user_id': str(inst.user.id),
+                'user_name': inst.user.get_full_name(),
+                'member_id': str(inst.member.id),
+                'start_date': inst.start_date.isoformat(),
+                'end_date': inst.end_date.isoformat(),
+                'period_index': inst.period_index,
+            }
+            for inst in instances
+        ]
+        
+        return JsonResponse({
+            'success': True,
+            'instances': data,
+        })
+    
+    except Exception as e:
+        return JsonResponse({'success': False, 'error': str(e)}, status=500)
+
+
+def _normalize_swap_mode(data):
+    mode = (data.get('swap_mode') or data.get('swap_type') or 'full').lower()
+    if mode == 'user_pair':
+        return 'full'
+    if mode == 'partial':
+        return 'range'
+    return mode
+
+
+def _resolve_swap_context(schedule, data):
+    from userManagement.models import User
+
+    mode = _normalize_swap_mode(data)
+    user_a_id = data.get('user_a_id')
+    user_b_id = data.get('user_b_id')
+
+    if not user_a_id or not user_b_id:
+        return {'success': False, 'error': 'Both users are required.'}
+
+    if user_a_id == user_b_id:
+        return {'success': False, 'error': 'Choose two different users.'}
+
+    user_a = User.objects.filter(id=user_a_id).first()
+    user_b = User.objects.filter(id=user_b_id).first()
+
+    if not user_a or not user_b:
+        return {'success': False, 'error': 'One or both users are invalid.'}
+
+    member_a = ScheduleMember.objects.filter(schedule=schedule, user=user_a).select_related('user').first()
+    member_b = ScheduleMember.objects.filter(schedule=schedule, user=user_b).select_related('user').first()
+
+    if not member_a or not member_b:
+        return {
+            'success': False,
+            'error': 'One or both users are not assigned to this schedule.'
+        }
+
+    if not ScheduleInstance.objects.filter(schedule=schedule).exists():
+        return {
+            'success': False,
+            'error': 'This schedule has no generated instances yet.'
+        }
+
+    base_qs = ScheduleInstance.objects.filter(schedule=schedule).select_related('member', 'user')
+    window_start = None
+    window_end = None
+
+    try:
+        if mode == 'full':
+            instances_a = list(base_qs.filter(user=user_a).order_by('start_date', 'period_index'))
+            instances_b = list(base_qs.filter(user=user_b).order_by('start_date', 'period_index'))
+
+            if not instances_a or not instances_b:
+                return {
+                    'success': False,
+                    'error': 'Both users must already have generated instances in this schedule.'
+                }
+
+            window_start = min(inst.start_date for inst in instances_a + instances_b)
+            window_end = max(inst.end_date for inst in instances_a + instances_b)
+
+        elif mode == 'single':
+            swap_date_raw = data.get('swap_date')
+            if not swap_date_raw:
+                return {'success': False, 'error': 'Swap date is required for single shift swaps.'}
+
+            swap_date = datetime.fromisoformat(swap_date_raw).date()
+            if swap_date < schedule.start_date:
+                return {'success': False, 'error': 'Swap date is before the schedule starts.'}
+            if getattr(schedule, 'end_date', None) and swap_date > schedule.end_date:
+                return {'success': False, 'error': 'Swap date is after the schedule ends.'}
+
+            instance_a = base_qs.filter(
+                user=user_a,
+                start_date__lte=swap_date,
+                end_date__gte=swap_date,
+            ).order_by('start_date', 'period_index').first()
+            instance_b = base_qs.filter(
+                user=user_b,
+                start_date__lte=swap_date,
+                end_date__gte=swap_date,
+            ).order_by('start_date', 'period_index').first()
+
+            if not instance_a or not instance_b:
+                return {
+                    'success': False,
+                    'error': 'One or both users do not have an instance on that date.'
+                }
+
+            instances_a = [instance_a]
+            instances_b = [instance_b]
+            window_start = min(instance_a.start_date, instance_b.start_date)
+            window_end = max(instance_a.end_date, instance_b.end_date)
+
+        elif mode == 'range':
+            start_date_raw = data.get('start_date')
+            end_date_raw = data.get('end_date')
+
+            if not start_date_raw or not end_date_raw:
+                return {'success': False, 'error': 'Start and end dates are required for range swaps.'}
+
+            start_date = datetime.fromisoformat(start_date_raw).date()
+            end_date = datetime.fromisoformat(end_date_raw).date()
+
+            if end_date < start_date:
+                return {'success': False, 'error': 'End date must be on or after start date.'}
+            if start_date < schedule.start_date:
+                return {'success': False, 'error': 'Start date is before the schedule starts.'}
+            if getattr(schedule, 'end_date', None) and end_date > schedule.end_date:
+                return {'success': False, 'error': 'End date is after the schedule ends.'}
+
+            instances_a = list(base_qs.filter(
+                user=user_a,
+                start_date__lte=end_date,
+                end_date__gte=start_date,
+            ).order_by('start_date', 'period_index'))
+            instances_b = list(base_qs.filter(
+                user=user_b,
+                start_date__lte=end_date,
+                end_date__gte=start_date,
+            ).order_by('start_date', 'period_index'))
+
+            if not instances_a or not instances_b:
+                return {
+                    'success': False,
+                    'error': 'One or both users have no generated instances in that date range.'
+                }
+
+            window_start = start_date
+            window_end = end_date
+
+        else:
+            return {'success': False, 'error': f'Unsupported swap mode: {mode}'}
+    except ValueError:
+        return {'success': False, 'error': 'Invalid date format.'}
+
+    def _instance_dates(instances):
+        if not instances:
+            return (None, None)
+        return (min(inst.start_date for inst in instances), max(inst.end_date for inst in instances))
+
+    user_a_first, user_a_last = _instance_dates(instances_a)
+    user_b_first, user_b_last = _instance_dates(instances_b)
+
+    return {
+        'success': True,
+        'mode': mode,
+        'mode_label': {
+            'full': 'Full swap preview ready',
+            'single': 'Single shift preview ready',
+            'range': 'Date range preview ready',
+        }.get(mode, 'Preview ready'),
+        'schedule': schedule,
+        'user_a': user_a,
+        'user_b': user_b,
+        'member_a': member_a,
+        'member_b': member_b,
+        'instances_a': instances_a,
+        'instances_b': instances_b,
+        'window_start': window_start.isoformat() if window_start else None,
+        'window_end': window_end.isoformat() if window_end else None,
+        'user_a_summary': {
+            'id': str(user_a.id),
+            'name': user_a.get_full_name() or user_a.username,
+            'give_up_count': len(instances_a),
+            'receive_count': len(instances_b),
+            'first_affected_date': user_a_first.isoformat() if user_a_first else None,
+            'last_affected_date': user_a_last.isoformat() if user_a_last else None,
+        },
+        'user_b_summary': {
+            'id': str(user_b.id),
+            'name': user_b.get_full_name() or user_b.username,
+            'give_up_count': len(instances_b),
+            'receive_count': len(instances_a),
+            'first_affected_date': user_b_first.isoformat() if user_b_first else None,
+            'last_affected_date': user_b_last.isoformat() if user_b_last else None,
+        },
+    }
+
+
+@login_required
+@require_http_methods(["POST"])
+def api_schedules_swap_preview(request):
+    try:
+        data = json.loads(request.body)
+        schedule_id = data.get('schedule_id')
+        if not schedule_id:
+            return JsonResponse({'success': False, 'error': 'Schedule is required.'}, status=400)
+
+        schedule = get_object_or_404(Schedule, id=schedule_id)
+
+        if schedule.is_edit_locked():
+            return JsonResponse({
+                'success': False,
+                'error': 'This schedule has ended and cannot be modified.'
+            }, status=400)
+
+        preview = _resolve_swap_context(schedule, data)
+        if not preview['success']:
+            return JsonResponse(preview, status=400)
+
+        return JsonResponse({
+            'success': True,
+            'mode': preview['mode'],
+            'mode_label': preview['mode_label'],
+            'window_start': preview['window_start'],
+            'window_end': preview['window_end'],
+            'user_a': preview['user_a_summary'],
+            'user_b': preview['user_b_summary'],
+            'message': 'Preview generated successfully.',
+        })
+    except json.JSONDecodeError:
+        return JsonResponse({'success': False, 'error': 'Invalid JSON'}, status=400)
+    except Exception as e:
+        return JsonResponse({'success': False, 'error': str(e)}, status=500)
+
+
+@login_required
+@require_http_methods(["POST"])
+def api_schedules_swap(request):
+    """
+    Execute a schedule instance swap.
+    Supports direct user-pair swaps plus the legacy instance-based flows.
+    """
+    try:
+        from .models import ScheduleSwap, ActivityLog
+        from userManagement.models import User
+        
+        data = json.loads(request.body)
+        schedule_id = data.get('schedule_id')
+        swap_mode = _normalize_swap_mode(data)
+        reason = data.get('reason', '')
+        requires_approval = data.get('requires_approval', False)
+        
+        schedule = get_object_or_404(Schedule, id=schedule_id)
+        
+        if schedule.is_edit_locked():
+            return JsonResponse({
+                'success': False,
+                'error': 'This schedule has ended and cannot be modified.'
+            }, status=400)
+        
+        with transaction.atomic():
+            uses_new_flow = bool(data.get('swap_mode')) or any(
+                data.get(key) for key in ('user_a_id', 'user_b_id', 'swap_date', 'start_date', 'end_date')
+            )
+
+            if swap_mode in {'full', 'range'} or (swap_mode == 'single' and uses_new_flow):
+                preview = _resolve_swap_context(schedule, data)
+                if not preview['success']:
+                    return JsonResponse(preview, status=400)
+
+                instances_a = preview['instances_a']
+                instances_b = preview['instances_b']
+                user_a = preview['user_a']
+                user_b = preview['user_b']
+                member_a = preview['member_a']
+                member_b = preview['member_b']
+
+                for instance in instances_a:
+                    instance.user = user_b
+                    instance.member = member_b
+                    instance.save()
+
+                for instance in instances_b:
+                    instance.user = user_a
+                    instance.member = member_a
+                    instance.save()
+
+                swap = ScheduleSwap.objects.create(
+                    schedule=schedule,
+                    instance_a=instances_a[0],
+                    instance_b=instances_b[0],
+                    user_a=user_a,
+                    user_b=user_b,
+                    reason=reason,
+                    status=ScheduleSwap.STATUS_COMPLETED,
+                    initiated_by=request.user,
+                )
+
+                action_title = {
+                    'full': 'Full Swap Executed',
+                    'single': 'Single Shift Swap Executed',
+                    'range': 'Date Range Swap Executed',
+                }.get(swap_mode, 'Schedule Swap Executed')
+
+                ActivityLog.objects.create(
+                    activity_type='swap_approved',
+                    title=action_title,
+                    description=f'{user_a.get_full_name()} ↔ {user_b.get_full_name()} ({schedule.name})',
+                    schedule=schedule,
+                    user=request.user,
+                    metadata={
+                        'user_a_id': str(user_a.id),
+                        'user_b_id': str(user_b.id),
+                        'instance_count_user_a': len(instances_a),
+                        'instance_count_user_b': len(instances_b),
+                        'swap_mode': swap_mode,
+                        'window_start': preview['window_start'],
+                        'window_end': preview['window_end'],
+                    }
+                )
+
+                return JsonResponse({
+                    'success': True,
+                    'message': 'Swap executed successfully.',
+                    'swap_id': str(swap.id),
+                })
+
+            if swap_mode == 'single':
+                # Single instance swap
+                instance_a_id = data.get('instance_a_id')
+                instance_b_id = data.get('instance_b_id')
+                
+                if not instance_a_id or not instance_b_id:
+                    return JsonResponse({'success': False, 'error': 'Both instances required.'}, status=400)
+                
+                instance_a = get_object_or_404(ScheduleInstance, id=instance_a_id, schedule=schedule)
+                instance_b = get_object_or_404(ScheduleInstance, id=instance_b_id, schedule=schedule)
+                
+                # Create swap record
+                swap = ScheduleSwap.objects.create(
+                    schedule=schedule,
+                    instance_a=instance_a,
+                    instance_b=instance_b,
+                    user_a=instance_a.user,
+                    user_b=instance_b.user,
+                    reason=reason,
+                    status=ScheduleSwap.STATUS_PENDING if requires_approval else ScheduleSwap.STATUS_COMPLETED,
+                    initiated_by=request.user,
+                )
+                
+                if not requires_approval:
+                    swap.execute_swap()
+                    ActivityLog.objects.create(
+                        activity_type='swap_approved',
+                        title='Single Instance Swap Executed',
+                        description=f'{instance_a.user.get_full_name()} ↔ {instance_b.user.get_full_name()} ({instance_a.start_date} – {instance_a.end_date})',
+                        schedule=schedule,
+                        user=request.user,
+                        metadata={
+                            'instance_a_id': str(instance_a.id),
+                            'instance_b_id': str(instance_b.id),
+                            'swap_type': 'single',
+                        }
+                    )
+                    message = 'Single instance swap executed successfully.'
+                else:
+                    message = 'Single instance swap pending approval.'
+                
+            elif swap_mode == 'multiple':
+                # Multiple instances swap (rotate through selected instances)
+                instance_ids = data.get('instance_ids', [])
+                
+                if len(instance_ids) < 2:
+                    return JsonResponse({'success': False, 'error': 'At least 2 instances required.'}, status=400)
+                
+                instances = list(ScheduleInstance.objects.filter(
+                    id__in=instance_ids,
+                    schedule=schedule
+                ).order_by('id'))
+                
+                if len(instances) != len(instance_ids):
+                    return JsonResponse({'success': False, 'error': 'One or more instances not found.'}, status=400)
+                
+                # Rotate users: instance[0].user → instance[1], instance[1].user → instance[2], ..., last.user → instance[0]
+                users = [inst.user for inst in instances]
+                members = [inst.member for inst in instances]
+                
+                for i, inst in enumerate(instances):
+                    next_user = users[(i + 1) % len(users)]
+                    next_member = members[(i + 1) % len(members)]
+                    inst.user = next_user
+                    inst.member = next_member
+                    inst.save()
+                
+                # Create swap records for audit
+                swap = ScheduleSwap.objects.create(
+                    schedule=schedule,
+                    reason=reason,
+                    status=ScheduleSwap.STATUS_COMPLETED,
+                    initiated_by=request.user,
+                )
+                
+                ActivityLog.objects.create(
+                    activity_type='swap_approved',
+                    title='Multiple Instance Swap Executed',
+                    description=f'Rotated {len(instances)} instances',
+                    schedule=schedule,
+                    user=request.user,
+                    metadata={
+                        'instance_count': len(instances),
+                        'swap_type': 'multiple',
+                    }
+                )
+                message = f'Multiple instance swap executed for {len(instances)} instances.'
+                
+            elif swap_mode == 'partial':
+                # Partial period swap (swap specific date range)
+                user_a_id = data.get('user_a_id')
+                user_b_id = data.get('user_b_id')
+                start_date_raw = data.get('start_date')
+                end_date_raw = data.get('end_date')
+                
+                if not all([user_a_id, user_b_id, start_date_raw, end_date_raw]):
+                    return JsonResponse({'success': False, 'error': 'All partial swap fields required.'}, status=400)
+                
+                try:
+                    start_date = datetime.fromisoformat(start_date_raw).date()
+                    end_date = datetime.fromisoformat(end_date_raw).date()
+                    
+                    user_a = get_object_or_404(User, id=user_a_id)
+                    user_b = get_object_or_404(User, id=user_b_id)
+                except (ValueError, User.DoesNotExist):
+                    return JsonResponse({'success': False, 'error': 'Invalid users or dates.'}, status=400)
+                
+                if end_date < start_date:
+                    return JsonResponse({'success': False, 'error': 'End date must be after start date.'}, status=400)
+                
+                # Find instances for both users within the date range
+                instances_a = ScheduleInstance.objects.filter(
+                    schedule=schedule,
+                    user=user_a,
+                    start_date__lte=end_date,
+                    end_date__gte=start_date,
+                ).order_by('start_date')
+                
+                instances_b = ScheduleInstance.objects.filter(
+                    schedule=schedule,
+                    user=user_b,
+                    start_date__lte=end_date,
+                    end_date__gte=start_date,
+                ).order_by('start_date')
+                
+                if not instances_a or not instances_b:
+                    return JsonResponse({'success': False, 'error': 'One or both users have no instances in date range.'}, status=400)
+                
+                # Swap the users and members for the date range
+                for inst_a in instances_a:
+                    seg_start = max(inst_a.start_date, start_date)
+                    seg_end = min(inst_a.end_date, end_date)
+                    
+                    # Find corresponding instance_b
+                    inst_b = instances_b.filter(
+                        start_date__lte=seg_end,
+                        end_date__gte=seg_start
+                    ).first()
+                    
+                    if inst_b:
+                        # Swap users and members
+                        inst_a.user, inst_b.user = inst_b.user, inst_a.user
+                        inst_a.member, inst_b.member = inst_b.member, inst_a.member
+                        inst_a.save()
+                        inst_b.save()
+                
+                swap = ScheduleSwap.objects.create(
+                    schedule=schedule,
+                    user_a=user_a,
+                    user_b=user_b,
+                    reason=reason,
+                    status=ScheduleSwap.STATUS_COMPLETED,
+                    initiated_by=request.user,
+                )
+                
+                ActivityLog.objects.create(
+                    activity_type='swap_approved',
+                    title='Partial Period Swap Executed',
+                    description=f'{user_a.get_full_name()} ↔ {user_b.get_full_name()} ({start_date} – {end_date})',
+                    schedule=schedule,
+                    user=request.user,
+                    metadata={
+                        'user_a': str(user_a.id),
+                        'user_b': str(user_b.id),
+                        'start_date': start_date.isoformat(),
+                        'end_date': end_date.isoformat(),
+                        'swap_type': 'partial',
+                    }
+                )
+                message = 'Partial period swap executed successfully.'
+            else:
+                return JsonResponse({'success': False, 'error': f'Unknown swap type: {swap_type}'}, status=400)
+            
+            return JsonResponse({
+                'success': True,
+                'message': message,
+                'swap_id': str(swap.id) if swap else None,
+            })
+    
+    except json.JSONDecodeError:
+        return JsonResponse({'success': False, 'error': 'Invalid JSON'}, status=400)
+    except Exception as e:
+        return JsonResponse({'success': False, 'error': str(e)}, status=500)

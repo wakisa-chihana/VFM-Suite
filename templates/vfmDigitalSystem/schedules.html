@@ -349,55 +349,457 @@
 
 <!-- SWAP MODAL -->
 <div class="modal fade" id="swapModal" tabindex="-1" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered">
+  <div class="modal-dialog modal-dialog-centered modal-lg">
     <div class="modal-content border-0 shadow">
-      <div class="modal-header bg-info bg-opacity-10 border-bottom py-2 px-3">
+      <div class="modal-header bg-light border-bottom py-2 px-3">
         <div>
-          <h6 class="modal-title fw-bold small">Shift Period Swap</h6>
-          <small style="font-size: 0.65rem;" class="text-secondary">Swap whole rotation periods within the same schedule</small>
+          <h6 class="modal-title fw-bold small mb-0">Swap Schedule Coverage</h6>
+          <small style="font-size: 0.65rem;" class="text-secondary">Choose a mode, preview the result, then execute the swap.</small>
         </div>
         <button type="button" class="btn-close" data-bs-dismiss="modal" style="font-size: 0.7rem;"></button>
       </div>
       <div class="modal-body p-3">
         <form id="swapForm">
-          <div class="row g-2 mb-2">
-            <div class="col-6">
-              <label class="form-label fw-medium small">User A</label>
-              <select class="form-select form-select-sm small" name="member_a" required>
-                <option value="">Select user...</option>
-              </select>
-            </div>
-            <div class="col-6">
-              <label class="form-label fw-medium small">User B</label>
-              <select class="form-select form-select-sm small" name="member_b" required>
-                <option value="">Select user...</option>
-              </select>
+          <div class="mb-2">
+            <label class="form-label fw-medium small">Schedule</label>
+            <select class="form-select form-select-sm small" name="schedule" id="swapScheduleSelect" required>
+              <option value="">Loading schedules...</option>
+            </select>
+            <small id="swapScheduleHint" class="text-secondary d-block mt-1" style="font-size: 0.6rem;">Select a schedule to load the available users.</small>
+          </div>
+
+          <div class="mb-2">
+            <label class="form-label fw-medium small">Swap Mode</label>
+            <div class="btn-group btn-group-sm d-flex" role="group" aria-label="Swap mode">
+              <input type="radio" class="btn-check" name="swap_mode" id="swapModeFull" value="full" checked>
+              <label class="btn btn-outline-info small flex-grow-1" for="swapModeFull" style="font-size: 0.7rem;">Full swap</label>
+
+              <input type="radio" class="btn-check" name="swap_mode" id="swapModeSingle" value="single">
+              <label class="btn btn-outline-info small flex-grow-1" for="swapModeSingle" style="font-size: 0.7rem;">Single shift</label>
+
+              <input type="radio" class="btn-check" name="swap_mode" id="swapModeRange" value="range">
+              <label class="btn btn-outline-info small flex-grow-1" for="swapModeRange" style="font-size: 0.7rem;">Date range</label>
             </div>
           </div>
+
           <div class="row g-2 mb-2">
             <div class="col-6">
-              <label class="form-label fw-medium small">Period Start</label>
-              <input type="date" name="swap_date" class="form-control form-control-sm small" required>
+              <label class="form-label fw-medium small">First User</label>
+              <select class="form-select form-select-sm small" name="user_a_id" id="swapUserA" required disabled>
+                <option value="">Select schedule first</option>
+              </select>
+              <small class="text-secondary d-block mt-1" id="swapUserAInfo" style="font-size: 0.6rem;">—</small>
             </div>
             <div class="col-6">
-              <label class="form-label fw-medium small">Period Length</label>
-              <input type="number" name="duration_days" class="form-control form-control-sm small" value="7" min="1" required>
-              <small class="text-secondary" style="font-size: 0.55rem;">days</small>
+              <label class="form-label fw-medium small">Second User</label>
+              <select class="form-select form-select-sm small" name="user_b_id" id="swapUserB" required disabled>
+                <option value="">Select schedule first</option>
+              </select>
+              <small class="text-secondary d-block mt-1" id="swapUserBInfo" style="font-size: 0.6rem;">—</small>
             </div>
           </div>
-          <div class="form-check small">
-            <input class="form-check-input" type="checkbox" name="requires_approval" checked>
-            <label class="form-check-label" style="font-size: 0.65rem;">Requires approval</label>
+
+          <div id="swapModeFullSection" class="mb-2">
+            <div class="alert alert-info py-2 px-2 mb-0 small" style="font-size: 0.65rem;">
+              This will exchange every generated instance assigned to the selected users for the chosen schedule.
+            </div>
+          </div>
+
+          <div id="swapModeSingleSection" class="mb-2" style="display: none;">
+            <label class="form-label fw-medium small">Swap Date</label>
+            <input type="date" name="swap_date" class="form-control form-control-sm small">
+            <small class="text-secondary d-block mt-1" style="font-size: 0.6rem;">Pick the date or shift to swap for the two users.</small>
+          </div>
+
+          <div id="swapModeRangeSection" class="mb-2" style="display: none;">
+            <div class="row g-2">
+              <div class="col-6">
+                <label class="form-label fw-medium small">Start Date</label>
+                <input type="date" name="start_date" class="form-control form-control-sm small">
+              </div>
+              <div class="col-6">
+                <label class="form-label fw-medium small">End Date</label>
+                <input type="date" name="end_date" class="form-control form-control-sm small">
+              </div>
+            </div>
+            <small class="text-secondary d-block mt-1" style="font-size: 0.6rem;">Only the instances that fall inside this window will be swapped.</small>
+          </div>
+
+          <div class="mb-2">
+            <label class="form-label fw-medium small">Reason (Optional)</label>
+            <textarea name="reason" class="form-control form-control-sm small" rows="2" placeholder="e.g., Trade, Coverage, Emergency..."></textarea>
+          </div>
+
+          <div class="border rounded-2 p-2 mb-2 bg-light" id="swapPreviewPanel">
+            <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
+              <strong class="small">Preview</strong>
+              <small class="text-secondary" id="swapPreviewStatus" style="font-size: 0.6rem;">Configure the swap and preview it.</small>
+            </div>
+            <div id="swapPreviewBody" class="small text-secondary" style="font-size: 0.65rem;">
+              No preview yet.
+            </div>
           </div>
         </form>
       </div>
       <div class="modal-footer bg-light border-top py-2 px-3">
         <button type="button" class="btn btn-outline-secondary btn-sm small" data-bs-dismiss="modal">Cancel</button>
-        <button type="submit" form="swapForm" class="btn btn-info btn-sm small text-white px-3">Request Swap</button>
+        <button type="button" class="btn btn-outline-info btn-sm small px-3" id="swapPreviewBtn">Preview Swap</button>
+        <button type="submit" form="swapForm" class="btn btn-info btn-sm small text-white px-3" id="swapExecuteBtn" disabled>Execute Swap</button>
       </div>
     </div>
   </div>
 </div>
+
+<!-- Swap Execution JavaScript -->
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  const swapForm = document.getElementById('swapForm');
+  const swapScheduleSelect = document.getElementById('swapScheduleSelect');
+  const swapUserA = document.getElementById('swapUserA');
+  const swapUserB = document.getElementById('swapUserB');
+  const swapUserAInfo = document.getElementById('swapUserAInfo');
+  const swapUserBInfo = document.getElementById('swapUserBInfo');
+  const swapScheduleHint = document.getElementById('swapScheduleHint');
+  const swapPreviewBtn = document.getElementById('swapPreviewBtn');
+  const swapExecuteBtn = document.getElementById('swapExecuteBtn');
+  const swapPreviewStatus = document.getElementById('swapPreviewStatus');
+  const swapPreviewBody = document.getElementById('swapPreviewBody');
+  const swapModeRadios = document.querySelectorAll('input[name="swap_mode"]');
+  const swapModeFullSection = document.getElementById('swapModeFullSection');
+  const swapModeSingleSection = document.getElementById('swapModeSingleSection');
+  const swapModeRangeSection = document.getElementById('swapModeRangeSection');
+  const schedulesApiUrl = "{% url 'api_schedules_list' %}".replace(/\/$/, '');
+  const scheduleDetailUrl = (scheduleId) => `${schedulesApiUrl}/${scheduleId}/`;
+  const swapPreviewUrl = "{% url 'api_schedules_swap_preview' %}";
+  const swapExecuteUrl = "{% url 'api_schedules_swap' %}";
+
+  let previewSignature = null;
+  let previewPayload = null;
+
+  function getSelectedMode() {
+    return document.querySelector('input[name="swap_mode"]:checked')?.value || 'full';
+  }
+
+  function getCurrentSignature() {
+    const formData = new FormData(swapForm);
+    return JSON.stringify({
+      schedule_id: formData.get('schedule'),
+      swap_mode: getSelectedMode(),
+      user_a_id: formData.get('user_a_id'),
+      user_b_id: formData.get('user_b_id'),
+      swap_date: formData.get('swap_date'),
+      start_date: formData.get('start_date'),
+      end_date: formData.get('end_date'),
+    });
+  }
+
+  function clearPreview(message = 'No preview yet.') {
+    previewSignature = null;
+    previewPayload = null;
+    swapExecuteBtn.disabled = true;
+    swapPreviewStatus.textContent = 'Preview not generated';
+    swapPreviewBody.innerHTML = `<span class="text-secondary">${message}</span>`;
+  }
+
+  function updateModeSections() {
+    const mode = getSelectedMode();
+    swapModeFullSection.style.display = mode === 'full' ? 'block' : 'none';
+    swapModeSingleSection.style.display = mode === 'single' ? 'block' : 'none';
+    swapModeRangeSection.style.display = mode === 'range' ? 'block' : 'none';
+    clearPreview('Change the options and preview the swap again.');
+  }
+
+  function resetUserSelects(message) {
+    swapUserA.innerHTML = `<option value="">${message}</option>`;
+    swapUserB.innerHTML = `<option value="">${message}</option>`;
+    swapUserA.disabled = true;
+    swapUserB.disabled = true;
+    swapUserAInfo.textContent = '—';
+    swapUserBInfo.textContent = '—';
+    clearPreview('Select a schedule to preview the swap.');
+  }
+
+  function getLoadedSchedules() {
+    if (window.scheduleManager && Array.isArray(window.scheduleManager.schedules) && window.scheduleManager.schedules.length) {
+      return window.scheduleManager.schedules;
+    }
+    return [];
+  }
+
+  function populateScheduleSelect(schedules) {
+    const optionsHtml = ['<option value="">Select schedule...</option>']
+      .concat(schedules.map((schedule) => {
+        const memberCount = schedule.member_count || 0;
+        return `<option value="${schedule.id}">${schedule.name} (${memberCount} member${memberCount === 1 ? '' : 's'})</option>`;
+      }))
+      .join('');
+
+    swapScheduleSelect.innerHTML = optionsHtml;
+  }
+
+  function populateUsers(members) {
+    const usersById = new Map();
+    members.forEach((member) => {
+      const userId = member.user?.id;
+      const userName = member.user?.full_name || member.user?.username || 'Unknown user';
+      if (!userId) return;
+      if (!usersById.has(userId)) {
+        usersById.set(userId, {
+          id: userId,
+          name: userName,
+          count: 0,
+        });
+      }
+      usersById.get(userId).count += 1;
+    });
+
+    const users = Array.from(usersById.values());
+    if (users.length < 2) {
+      resetUserSelects('Need at least 2 users');
+      swapScheduleHint.textContent = 'This schedule needs at least two users before a swap can be made.';
+      return;
+    }
+
+    const optionsHtml = ['<option value="">Select user...</option>']
+      .concat(users.map((user) => `<option value="${user.id}">${user.name} (${user.count} member${user.count === 1 ? '' : 's'})</option>`))
+      .join('');
+
+    swapUserA.innerHTML = optionsHtml;
+    swapUserB.innerHTML = optionsHtml;
+    swapUserA.disabled = false;
+    swapUserB.disabled = false;
+    swapScheduleHint.textContent = 'Select the two users to swap.';
+    clearPreview('Preview the swap to see how many instances will change.');
+  }
+
+  async function loadSchedules() {
+    try {
+      const loadedSchedules = getLoadedSchedules();
+      const schedules = loadedSchedules.length
+        ? loadedSchedules.filter((schedule) => !schedule.is_completed)
+        : await (async () => {
+            const response = await fetch(`${schedulesApiUrl}/?status=active`, {
+              headers: { 'Accept': 'application/json' },
+              credentials: 'same-origin',
+            });
+            const data = await response.json();
+            if (!response.ok || !data.success) {
+              throw new Error(data.error || 'Unable to load schedules');
+            }
+            return data.schedules || [];
+          })();
+
+      populateScheduleSelect(schedules);
+      swapScheduleHint.textContent = 'Select a schedule to load the available users.';
+      resetUserSelects('Select schedule first');
+    } catch (error) {
+      console.error('Failed to load schedules for swap:', error);
+      swapScheduleSelect.innerHTML = '<option value="">Failed to load schedules</option>';
+      swapScheduleHint.textContent = 'Could not load schedules. Try reopening the popup.';
+    }
+  }
+
+  function buildPayload() {
+    const formData = new FormData(swapForm);
+    const payload = {
+      schedule_id: formData.get('schedule'),
+      swap_mode: getSelectedMode(),
+      user_a_id: formData.get('user_a_id'),
+      user_b_id: formData.get('user_b_id'),
+      reason: formData.get('reason'),
+    };
+
+    if (payload.swap_mode === 'single') {
+      payload.swap_date = formData.get('swap_date');
+    } else if (payload.swap_mode === 'range') {
+      payload.start_date = formData.get('start_date');
+      payload.end_date = formData.get('end_date');
+    }
+
+    return payload;
+  }
+
+  function renderPreview(data) {
+    const userA = data.user_a;
+    const userB = data.user_b;
+    const windowStart = data.window_start || '—';
+    const windowEnd = data.window_end || '—';
+
+    swapPreviewStatus.textContent = data.mode_label || 'Preview ready';
+    swapPreviewBody.innerHTML = `
+      <div class="row g-2">
+        <div class="col-md-6">
+          <div class="border rounded-2 bg-white p-2 h-100">
+            <div class="fw-medium text-dark" style="font-size: 0.72rem;">${userA.name}</div>
+            <div class="text-secondary" style="font-size: 0.62rem;">Gives up ${userA.give_up_count} instance${userA.give_up_count === 1 ? '' : 's'}</div>
+            <div class="text-secondary" style="font-size: 0.62rem;">Receives ${userA.receive_count} instance${userA.receive_count === 1 ? '' : 's'}</div>
+            <div class="mt-1" style="font-size: 0.62rem;">First affected: ${userA.first_affected_date || '—'}</div>
+            <div style="font-size: 0.62rem;">Last affected: ${userA.last_affected_date || '—'}</div>
+          </div>
+        </div>
+        <div class="col-md-6">
+          <div class="border rounded-2 bg-white p-2 h-100">
+            <div class="fw-medium text-dark" style="font-size: 0.72rem;">${userB.name}</div>
+            <div class="text-secondary" style="font-size: 0.62rem;">Gives up ${userB.give_up_count} instance${userB.give_up_count === 1 ? '' : 's'}</div>
+            <div class="text-secondary" style="font-size: 0.62rem;">Receives ${userB.receive_count} instance${userB.receive_count === 1 ? '' : 's'}</div>
+            <div class="mt-1" style="font-size: 0.62rem;">First affected: ${userB.first_affected_date || '—'}</div>
+            <div style="font-size: 0.62rem;">Last affected: ${userB.last_affected_date || '—'}</div>
+          </div>
+        </div>
+      </div>
+      <div class="mt-2 text-secondary" style="font-size: 0.62rem;">
+        Affected window: ${windowStart} to ${windowEnd}
+      </div>
+    `;
+  }
+
+  swapModeRadios.forEach((radio) => {
+    radio.addEventListener('change', updateModeSections);
+  });
+
+  swapScheduleSelect.addEventListener('change', async function() {
+    const scheduleId = this.value;
+    resetUserSelects(scheduleId ? 'Loading users...' : 'Select schedule first');
+
+    if (!scheduleId) {
+      swapScheduleHint.textContent = 'Select a schedule to load the available users.';
+      return;
+    }
+
+    try {
+      const response = await fetch(scheduleDetailUrl(scheduleId), {
+        headers: { 'Accept': 'application/json' },
+        credentials: 'same-origin',
+      });
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        throw new Error(data.error || 'Unable to load schedule members');
+      }
+
+      populateUsers((data.schedule && data.schedule.members) || []);
+    } catch (error) {
+      console.error('Failed to load schedule members for swap:', error);
+      resetUserSelects('Unable to load users');
+      swapScheduleHint.textContent = 'Could not load users for this schedule.';
+    }
+  });
+
+  swapUserA.addEventListener('change', function() {
+    const selectedOption = this.selectedOptions[0];
+    swapUserAInfo.textContent = selectedOption && this.value ? selectedOption.textContent : '—';
+    clearPreview('Preview the swap to see how many instances will change.');
+  });
+
+  swapUserB.addEventListener('change', function() {
+    const selectedOption = this.selectedOptions[0];
+    swapUserBInfo.textContent = selectedOption && this.value ? selectedOption.textContent : '—';
+    clearPreview('Preview the swap to see how many instances will change.');
+  });
+
+  swapPreviewBtn.addEventListener('click', async function() {
+    const payload = buildPayload();
+    const currentSignature = getCurrentSignature();
+
+    if (!payload.schedule_id || !payload.user_a_id || !payload.user_b_id) {
+      clearPreview('Select a schedule and two different users first.');
+      return;
+    }
+
+    if (payload.user_a_id === payload.user_b_id) {
+      clearPreview('Choose two different users.');
+      return;
+    }
+
+    swapPreviewStatus.textContent = 'Building preview...';
+
+    try {
+      const response = await fetch(swapPreviewUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]')?.value || '',
+        },
+        credentials: 'same-origin',
+        body: JSON.stringify(payload),
+      });
+
+      const result = await response.json();
+      if (!response.ok || !result.success) {
+        previewSignature = null;
+        previewPayload = null;
+        swapExecuteBtn.disabled = true;
+        swapPreviewStatus.textContent = 'Preview failed';
+        swapPreviewBody.innerHTML = `<span class="text-danger">${result.error || result.message || 'Unable to preview this swap.'}</span>`;
+        return;
+      }
+
+      previewSignature = currentSignature;
+      previewPayload = payload;
+      renderPreview(result);
+      swapExecuteBtn.disabled = false;
+    } catch (error) {
+      console.error('Swap preview error:', error);
+      previewSignature = null;
+      previewPayload = null;
+      swapExecuteBtn.disabled = true;
+      swapPreviewStatus.textContent = 'Preview failed';
+      swapPreviewBody.innerHTML = '<span class="text-danger">Failed to generate the preview.</span>';
+    }
+  });
+
+  swapForm.addEventListener('submit', async function(e) {
+    e.preventDefault();
+
+    if (!previewPayload || previewSignature !== getCurrentSignature()) {
+      clearPreview('Preview the current choices before executing the swap.');
+      return;
+    }
+
+    try {
+      const response = await fetch(swapExecuteUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]')?.value || '',
+        },
+        credentials: 'same-origin',
+        body: JSON.stringify(previewPayload),
+      });
+
+      const result = await response.json();
+      if (response.ok && result.success) {
+        alert(result.message || 'Swap executed successfully!');
+        const modal = bootstrap.Modal.getInstance(document.getElementById('swapModal'));
+        modal?.hide();
+        location.reload();
+      } else {
+        alert('Error: ' + (result.error || result.message || 'Swap failed'));
+      }
+    } catch (error) {
+      console.error('Swap error:', error);
+      alert('Failed to execute swap');
+    }
+  });
+
+  const swapModal = document.getElementById('swapModal');
+  if (swapModal) {
+    swapModal.addEventListener('show.bs.modal', function() {
+      loadSchedules();
+      updateModeSections();
+    });
+    swapModal.addEventListener('hidden.bs.modal', function() {
+      swapForm.reset();
+      updateModeSections();
+      swapScheduleHint.textContent = 'Select a schedule to load the available users.';
+      resetUserSelects('Select schedule first');
+      clearPreview('No preview yet.');
+    });
+  }
+
+  clearPreview('Select a schedule and preview the swap.');
+});
+</script>
 
 <!-- ACTION CONFIRMATION MODAL -->
 <div class="modal fade" id="scheduleActionConfirmModal" tabindex="-1" aria-hidden="true">

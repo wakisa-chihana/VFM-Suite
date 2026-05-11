@@ -23,6 +23,8 @@ handler404 = 'vfmSuite.views.custom_404'
 
 urlpatterns = [
     path("admin/", admin.site.urls),
+    # Include Django's auth URL patterns so password reset views are available
+    path('accounts/', include('django.contrib.auth.urls')),
     path("", include("userManagement.urls")),
     path(
         "vfmSuite/",
