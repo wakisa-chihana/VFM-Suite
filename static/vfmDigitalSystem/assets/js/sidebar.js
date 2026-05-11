@@ -30,13 +30,39 @@ const sidebar = document.getElementById('sidebar');
       });
     }
 
-    const currentPage = window.location.pathname.split('/').pop() || 'index.html';
+    const normalizePath = (value) => {
+      if (!value) return '/';
+      let path = value;
+      if (!path.startsWith('/')) path = '/' + path;
+      path = path.replace(/\/+/g, '/');
+      if (path.length > 1 && path.endsWith('/')) {
+        path = path.slice(0, -1);
+      }
+      return path;
+    };
+
+    const currentPath = normalizePath(window.location.pathname);
+    const currentPage = window.location.pathname.split('/').pop() || '';
     const navLinks = document.querySelectorAll('.sidebar .nav-link');
 
     if (navLinks.length > 0) {
       navLinks.forEach(link => {
         link.classList.remove('active');
-        if (link.getAttribute('href') === currentPage) {
+
+        const rawHref = link.getAttribute('href') || '';
+        if (!rawHref || rawHref.startsWith('#')) return;
+
+        let linkPath = '';
+        try {
+          linkPath = normalizePath(new URL(rawHref, window.location.origin).pathname);
+        } catch (e) {
+          linkPath = normalizePath(rawHref);
+        }
+
+        const isPathMatch = linkPath === currentPath;
+        const isLegacyFileMatch = !!currentPage && rawHref.toLowerCase().endsWith(currentPage.toLowerCase());
+
+        if (isPathMatch || isLegacyFileMatch) {
           link.classList.add('active');
         }
       });

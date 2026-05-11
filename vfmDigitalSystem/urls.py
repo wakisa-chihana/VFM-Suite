@@ -5,6 +5,7 @@ urlpatterns = [
     # Pages
     path('', views.dashboard, name='dashboard'),
     path('schedules/', views.schedules, name='schedules'),
+    path('cob/', views.cob, name='cob'),
     
     # Holidays API
     path('api/holidays/', views.get_holidays, name='get_holidays'),
@@ -43,4 +44,6 @@ urlpatterns = [
     path('api/schedules/swap/preview/', views.api_schedules_swap_preview, name='api_schedules_swap_preview'),
     path('api/schedules/<uuid:schedule_id>/instances/', views.api_schedule_instances, name='api_schedule_instances'),
     path('api/schedules/swap/', views.api_schedules_swap, name='api_schedules_swap'),
+
+    # Pre COB submission
 ]

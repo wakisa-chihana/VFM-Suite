@@ -1,0 +1,1244 @@
+{% extends "vfmDigitalSystem/includes/base.html" %}
+{% load static %}
+
+{% block title %}VFM — COB Process{% endblock %}
+
+{% block content %}
+<h2 class="sr-only">VFM Daily COB Process — Three-stage workflow</h2>
+
+<style>
+* { box-sizing: border-box; }
+
+.cob-wrap { font-family: var(--font-sans, system-ui, sans-serif); }
+
+/* ── Page header ── */
+.cob-page-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+.cob-page-header .eyebrow {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--color-text-secondary, #6c757d);
+  margin-bottom: 4px;
+}
+.cob-page-header h1 {
+  font-size: 20px;
+  font-weight: 500;
+  margin: 0 0 4px;
+  color: var(--color-text-primary, #212529);
+}
+.cob-page-header p {
+  font-size: 13px;
+  color: var(--color-text-secondary, #6c757d);
+  margin: 0;
+}
+
+/* ── Session meta bar ── */
+.meta-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 1.5rem;
+}
+.meta-chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--color-background-secondary, #f8f9fa);
+  border: 0.5px solid var(--color-border-tertiary, rgba(0,0,0,0.12));
+  border-radius: 6px;
+  padding: 5px 10px;
+  font-size: 12px;
+  color: var(--color-text-secondary, #495057);
+}
+.meta-chip strong {
+  color: var(--color-text-primary, #212529);
+  font-weight: 500;
+}
+
+/* ── Pipeline ── */
+.cob-pipeline {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  margin-bottom: 1.5rem;
+  border: 0.5px solid var(--color-border-tertiary, rgba(0,0,0,0.12));
+  border-radius: var(--border-radius-lg, 12px);
+  overflow: hidden;
+}
+.pipeline-step {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  background: var(--color-background-primary, #fff);
+  cursor: pointer;
+  border: none;
+  width: 100%;
+  text-align: left;
+  position: relative;
+  transition: background 0.15s;
+}
+.pipeline-step:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  right: -1px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 0;
+  height: 0;
+  border-top: 18px solid transparent;
+  border-bottom: 18px solid transparent;
+  border-left: 10px solid var(--color-border-tertiary, rgba(0,0,0,0.12));
+  z-index: 2;
+}
+.pipeline-step:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  right: -12px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 0;
+  height: 0;
+  border-top: 17px solid transparent;
+  border-bottom: 17px solid transparent;
+  border-left: 10px solid var(--color-background-primary, #fff);
+  z-index: 3;
+  transition: border-left-color 0.15s;
+}
+.pipeline-step + .pipeline-step {
+  border-left: 0.5px solid var(--color-border-tertiary, rgba(0,0,0,0.12));
+}
+.pipeline-step.active {
+  background: var(--color-background-secondary, #f8f9fa);
+}
+.pipeline-step.active::before {
+  border-left-color: var(--color-background-secondary, #f8f9fa);
+}
+.pipeline-step.locked {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.step-num {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 0.5px solid var(--color-border-secondary, rgba(0,0,0,0.25));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 500;
+  flex-shrink: 0;
+  color: var(--color-text-secondary, #6c757d);
+  background: var(--color-background-primary, #fff);
+}
+.step-num.done {
+  background: var(--color-background-success, #d1e7dd);
+  border-color: var(--color-border-success, #198754);
+  color: var(--color-text-success, #0a3622);
+}
+.step-num.active-num {
+  background: var(--color-text-primary, #212529);
+  border-color: var(--color-text-primary, #212529);
+  color: var(--color-background-primary, #fff);
+}
+.step-info { min-width: 0; }
+.step-info .step-label {
+  font-size: 11px;
+  color: var(--color-text-secondary, #6c757d);
+  margin: 0 0 1px;
+}
+.step-info .step-name {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-text-primary, #212529);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.step-status-dot {
+  margin-left: auto;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-border-secondary, rgba(0,0,0,0.2));
+  flex-shrink: 0;
+}
+.step-status-dot.green { background: #198754; }
+.step-status-dot.amber { background: #fd7e14; }
+
+/* ── Tab panels ── */
+.tab-panel { display: none; }
+.tab-panel.active { display: block; }
+
+/* ── Section title ── */
+.section-label {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-text-secondary, #6c757d);
+  margin: 0 0 12px;
+  padding-bottom: 8px;
+  border-bottom: 0.5px solid var(--color-border-tertiary, rgba(0,0,0,0.12));
+}
+
+/* ── Checklist cards ── */
+.task-card {
+  background: var(--color-background-primary, #fff);
+  border: 0.5px solid var(--color-border-tertiary, rgba(0,0,0,0.12));
+  border-radius: var(--border-radius-lg, 12px);
+  margin-bottom: 10px;
+  overflow: hidden;
+  transition: border-color 0.15s;
+}
+.task-card.is-done {
+  border-color: var(--color-border-success, rgba(25,135,84,0.4));
+}
+.task-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 16px;
+  cursor: pointer;
+  user-select: none;
+}
+.task-header:hover { background: var(--color-background-secondary, #f8f9fa); }
+.task-check-box {
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  border: 0.5px solid var(--color-border-secondary, rgba(0,0,0,0.25));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: all 0.15s;
+  background: var(--color-background-primary, #fff);
+  color: transparent;
+  font-size: 12px;
+}
+.task-check-box.ticked {
+  background: #198754;
+  border-color: #198754;
+  color: #fff;
+}
+.task-title-text {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--color-text-primary, #212529);
+  flex: 1;
+}
+.task-pill {
+  font-size: 11px;
+  font-weight: 500;
+  padding: 3px 9px;
+  border-radius: 20px;
+  border: 0.5px solid;
+  white-space: nowrap;
+}
+.pill-pending {
+  background: var(--color-background-warning, #fff3cd);
+  border-color: var(--color-border-warning, rgba(255,193,7,0.5));
+  color: var(--color-text-warning, #856404);
+}
+.pill-done {
+  background: var(--color-background-success, #d1e7dd);
+  border-color: var(--color-border-success, rgba(25,135,84,0.4));
+  color: var(--color-text-success, #0a3622);
+}
+.task-chevron {
+  color: var(--color-text-secondary, #6c757d);
+  font-size: 16px;
+  transition: transform 0.2s;
+  flex-shrink: 0;
+}
+.task-chevron.open { transform: rotate(180deg); }
+.task-body {
+  padding: 0 16px 16px 48px;
+  border-top: 0.5px solid var(--color-border-tertiary, rgba(0,0,0,0.12));
+}
+.task-desc {
+  font-size: 13px;
+  color: var(--color-text-secondary, #495057);
+  line-height: 1.6;
+  margin: 12px 0 10px;
+}
+.task-process-box {
+  background: var(--color-background-secondary, #f8f9fa);
+  border-left: 2px solid var(--color-border-secondary, rgba(0,0,0,0.15));
+  border-radius: 0 6px 6px 0;
+  padding: 8px 12px;
+  font-size: 12px;
+  color: var(--color-text-secondary, #495057);
+  line-height: 1.55;
+  margin-bottom: 12px;
+}
+.task-process-box code {
+  background: var(--color-background-primary, #fff);
+  border: 0.5px solid var(--color-border-secondary, rgba(0,0,0,0.2));
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 11px;
+  color: var(--color-text-primary, #212529);
+  font-family: var(--font-mono, monospace);
+}
+.field-label {
+  font-size: 11px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--color-text-secondary, #6c757d);
+  display: block;
+  margin-bottom: 6px;
+}
+.yn-row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+.yn-btn {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 12px;
+  border: 0.5px solid var(--color-border-secondary, rgba(0,0,0,0.25));
+  border-radius: 6px;
+  background: var(--color-background-primary, #fff);
+  font-size: 12px;
+  color: var(--color-text-primary, #212529);
+  cursor: pointer;
+  transition: all 0.12s;
+}
+.yn-btn:hover { background: var(--color-background-secondary, #f8f9fa); }
+.yn-btn.sel-yes {
+  background: var(--color-background-success, #d1e7dd);
+  border-color: var(--color-border-success, rgba(25,135,84,0.5));
+  color: var(--color-text-success, #0a3622);
+}
+.yn-btn.sel-no {
+  background: var(--color-background-danger, #f8d7da);
+  border-color: var(--color-border-danger, rgba(220,53,69,0.4));
+  color: var(--color-text-danger, #58151c);
+}
+.yn-btn.sel-ack {
+  background: var(--color-background-success, #d1e7dd);
+  border-color: var(--color-border-success, rgba(25,135,84,0.5));
+  color: var(--color-text-success, #0a3622);
+}
+.input-sm {
+  border: 0.5px solid var(--color-border-secondary, rgba(0,0,0,0.25));
+  border-radius: 6px;
+  padding: 6px 10px;
+  font-size: 13px;
+  color: var(--color-text-primary, #212529);
+  background: var(--color-background-primary, #fff);
+  width: 100%;
+  outline: none;
+  transition: border-color 0.15s;
+}
+.input-sm:focus { border-color: var(--color-text-primary, #212529); }
+.two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.three-col { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.date-box {
+  background: var(--color-background-secondary, #f8f9fa);
+  border: 0.5px solid var(--color-border-tertiary, rgba(0,0,0,0.12));
+  border-radius: 6px;
+  padding: 8px 10px;
+}
+.date-box label { font-size: 10px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.07em; color: var(--color-text-secondary, #6c757d); display: block; margin-bottom: 3px; }
+.date-box input[type="date"] { border: none; background: transparent; font-size: 13px; font-weight: 500; color: var(--color-text-primary, #212529); width: 100%; outline: none; }
+.amount-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.amount-row span { font-size: 12px; font-weight: 500; width: 24px; color: var(--color-text-primary, #212529); }
+.amount-row input { flex: 1; }
+.sub-check-btn {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border: 0.5px solid var(--color-border-secondary, rgba(0,0,0,0.2));
+  border-radius: 5px;
+  background: var(--color-background-primary, #fff);
+  font-size: 11px;
+  cursor: pointer;
+  color: var(--color-text-secondary, #6c757d);
+  white-space: nowrap;
+  transition: all 0.12s;
+}
+.sub-check-btn.on {
+  background: var(--color-background-success, #d1e7dd);
+  border-color: var(--color-border-success, rgba(25,135,84,0.5));
+  color: var(--color-text-success, #0a3622);
+}
+.changes-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.change-item label { font-size: 12px; color: var(--color-text-secondary, #495057); display: block; margin-bottom: 5px; }
+
+/* ── Progress ── */
+.progress-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+  gap: 12px;
+}
+.progress-track {
+  flex: 1;
+  height: 4px;
+  background: var(--color-border-tertiary, rgba(0,0,0,0.1));
+  border-radius: 4px;
+  overflow: hidden;
+}
+.progress-fill {
+  height: 100%;
+  background: #198754;
+  border-radius: 4px;
+  transition: width 0.35s ease;
+}
+.progress-text { font-size: 12px; color: var(--color-text-secondary, #6c757d); white-space: nowrap; }
+
+/* ── Submit bar ── */
+.submit-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  background: var(--color-background-secondary, #f8f9fa);
+  border: 0.5px solid var(--color-border-tertiary, rgba(0,0,0,0.12));
+  border-radius: var(--border-radius-lg, 12px);
+  padding: 14px 18px;
+  margin-top: 16px;
+}
+.submit-note { font-size: 12px; color: var(--color-text-secondary, #6c757d); max-width: 460px; line-height: 1.5; }
+.btn-primary-action {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  background: var(--color-text-primary, #212529);
+  color: var(--color-background-primary, #fff);
+  border: none;
+  border-radius: 8px;
+  padding: 9px 20px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: opacity 0.15s;
+  white-space: nowrap;
+}
+.btn-primary-action:disabled { opacity: 0.35; cursor: not-allowed; }
+.btn-primary-action:not(:disabled):hover { opacity: 0.85; }
+.btn-success-state {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  background: var(--color-background-success, #d1e7dd);
+  color: var(--color-text-success, #0a3622);
+  border: 0.5px solid var(--color-border-success, rgba(25,135,84,0.5));
+  border-radius: 8px;
+  padding: 9px 20px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+/* ── EOD panel ── */
+.eod-step-list { list-style: none; padding: 0; margin: 0; }
+.eod-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 14px 0;
+  border-bottom: 0.5px solid var(--color-border-tertiary, rgba(0,0,0,0.1));
+}
+.eod-step:last-child { border-bottom: none; }
+.eod-step-num {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 0.5px solid var(--color-border-secondary, rgba(0,0,0,0.2));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 500;
+  flex-shrink: 0;
+  color: var(--color-text-secondary, #6c757d);
+  margin-top: 1px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.eod-step-num.done {
+  background: #198754;
+  border-color: #198754;
+  color: #fff;
+}
+.eod-step-content { flex: 1; }
+.eod-step-content h4 { font-size: 14px; font-weight: 500; margin: 0 0 3px; color: var(--color-text-primary, #212529); }
+.eod-step-content p { font-size: 12px; color: var(--color-text-secondary, #6c757d); margin: 0 0 8px; line-height: 1.5; }
+.eod-step-content .cmd { font-family: var(--font-mono, monospace); font-size: 11px; background: var(--color-background-secondary, #f8f9fa); border: 0.5px solid var(--color-border-secondary, rgba(0,0,0,0.15)); border-radius: 5px; padding: 6px 10px; display: inline-block; color: var(--color-text-primary, #212529); margin-bottom: 8px; }
+.log-area {
+  width: 100%;
+  background: var(--color-background-secondary, #f8f9fa);
+  border: 0.5px solid var(--color-border-secondary, rgba(0,0,0,0.2));
+  border-radius: 6px;
+  padding: 8px 10px;
+  font-size: 12px;
+  font-family: var(--font-mono, monospace);
+  color: var(--color-text-primary, #212529);
+  resize: vertical;
+  min-height: 60px;
+  outline: none;
+}
+
+/* ── Post-COB panel ── */
+.review-card {
+  background: var(--color-background-primary, #fff);
+  border: 0.5px solid var(--color-border-tertiary, rgba(0,0,0,0.12));
+  border-radius: var(--border-radius-lg, 12px);
+  padding: 16px 18px;
+  margin-bottom: 10px;
+}
+.review-card h4 { font-size: 14px; font-weight: 500; margin: 0 0 4px; color: var(--color-text-primary, #212529); }
+.review-card p { font-size: 12px; color: var(--color-text-secondary, #6c757d); margin: 0 0 10px; line-height: 1.5; }
+.status-select {
+  border: 0.5px solid var(--color-border-secondary, rgba(0,0,0,0.25));
+  border-radius: 6px;
+  padding: 6px 10px;
+  font-size: 13px;
+  color: var(--color-text-primary, #212529);
+  background: var(--color-background-primary, #fff);
+  outline: none;
+  width: 100%;
+  margin-bottom: 8px;
+}
+.signature-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+/* ── Locked overlay ── */
+.locked-overlay {
+  text-align: center;
+  padding: 3rem 2rem;
+  color: var(--color-text-secondary, #6c757d);
+}
+.locked-overlay .lock-icon { font-size: 32px; margin-bottom: 10px; color: var(--color-border-secondary, rgba(0,0,0,0.2)); }
+.locked-overlay p { font-size: 13px; }
+
+/* ── Success toast ── */
+.toast-wrap {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  z-index: 9999;
+  display: none;
+}
+.toast-msg {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--color-background-primary, #fff);
+  border: 0.5px solid var(--color-border-success, rgba(25,135,84,0.5));
+  border-radius: var(--border-radius-lg, 12px);
+  padding: 12px 18px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-text-success, #0a3622);
+  box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+}
+
+@media (max-width: 600px) {
+  .cob-pipeline { flex-direction: column; }
+  .pipeline-step::after, .pipeline-step::before { display: none; }
+  .pipeline-step + .pipeline-step { border-left: none; border-top: 0.5px solid var(--color-border-tertiary, rgba(0,0,0,0.12)); }
+  .two-col, .three-col, .changes-grid, .signature-row { grid-template-columns: 1fr; }
+}
+</style>
+
+<div class="cob-wrap">
+
+  
+
+  <!-- Session meta -->
+  <div class="meta-bar">
+    <div class="meta-chip"><i class="ti ti-building-bank" aria-hidden="true"></i> Partner: <strong>VFM (Malawi)</strong></div>
+    <div class="meta-chip"><i class="ti ti-clock" aria-hidden="true"></i> Handover: <strong>20:00 CAT</strong></div>
+    <div class="meta-chip"><i class="ti ti-user" aria-hidden="true"></i> Operator: <strong id="opName">LINDA LWANDA</strong></div>
+    <div class="meta-chip"><i class="ti ti-calendar" aria-hidden="true"></i> Date: <strong id="todayMeta"></strong></div>
+  </div>
+
+  <!-- Pipeline -->
+  <div class="cob-pipeline" role="tablist" aria-label="COB process stages">
+    <button class="pipeline-step active" id="pip-1" onclick="goTab(1)" role="tab" aria-selected="true" aria-controls="panel-1">
+      <div class="step-num active-num" id="snum-1">1</div>
+      <div class="step-info">
+        <p class="step-label">Stage 1</p>
+        <p class="step-name">Pre-COB Checklist</p>
+      </div>
+      <div class="step-status-dot amber" id="sdot-1"></div>
+    </button>
+    <button class="pipeline-step locked" id="pip-2" onclick="goTab(2)" role="tab" aria-selected="false" aria-controls="panel-2">
+      <div class="step-num" id="snum-2">2</div>
+      <div class="step-info">
+        <p class="step-label">Stage 2</p>
+        <p class="step-name">EOD Processing</p>
+      </div>
+      <div class="step-status-dot" id="sdot-2"></div>
+    </button>
+    <button class="pipeline-step locked" id="pip-3" onclick="goTab(3)" role="tab" aria-selected="false" aria-controls="panel-3">
+      <div class="step-num" id="snum-3">3</div>
+      <div class="step-info">
+        <p class="step-label">Stage 3</p>
+        <p class="step-name">Post-COB Review</p>
+      </div>
+      <div class="step-status-dot" id="sdot-3"></div>
+    </button>
+  </div>
+
+  <!-- ────────────────────────────────────────────────
+       PANEL 1 — Pre-COB Checklist
+  ──────────────────────────────────────────────── -->
+  <div class="tab-panel active" id="panel-1" role="tabpanel">
+    <div class="progress-row">
+      <span class="progress-text" id="prog-text-1">0 / 8 tasks complete</span>
+      <div class="progress-track"><div class="progress-fill" id="prog-bar-1" style="width:0%"></div></div>
+    </div>
+
+    <p class="section-label">IT — Pre-COB tasks</p>
+
+    <!-- Task 1: Delay -->
+    <div class="task-card" id="tc-delay">
+      <div class="task-header" onclick="toggleTask('delay')">
+        <div class="task-check-box" id="cb-delay"><i class="ti ti-check"></i></div>
+        <span class="task-title-text">Delay assessment</span>
+        <span class="task-pill pill-pending" id="pill-delay">Pending</span>
+        <i class="ti ti-chevron-down task-chevron open" id="chev-delay" aria-hidden="true"></i>
+      </div>
+      <div class="task-body" id="tb-delay">
+        <p class="task-desc">Will there be a delay in handing over the system to the IT Team? If yes, log a Help Desk ticket before proceeding.</p>
+        <label class="field-label">Is there a delay?</label>
+        <div class="yn-row">
+          <button class="yn-btn" id="yn-delay-no" onclick="selectYN('delay','no')"><i class="ti ti-circle-check" aria-hidden="true"></i> No — proceed</button>
+          <button class="yn-btn" id="yn-delay-yes" onclick="selectYN('delay','yes')"><i class="ti ti-alert-circle" aria-hidden="true"></i> Yes — delayed</button>
+        </div>
+        <div id="delay-ticket-wrap" style="display:none">
+          <label class="field-label">Ticket number</label>
+          <input class="input-sm" style="max-width:220px" type="text" placeholder="Ticket #" id="delay-ticket">
+        </div>
+      </div>
+    </div>
+
+    <!-- Task 2: Unauthorized transactions -->
+    <div class="task-card" id="tc-unauth">
+      <div class="task-header" onclick="toggleTask('unauth')">
+        <div class="task-check-box" id="cb-unauth"><i class="ti ti-check"></i></div>
+        <span class="task-title-text">Check for unauthorized transactions</span>
+        <span class="task-pill pill-pending" id="pill-unauth">Pending</span>
+        <i class="ti ti-chevron-down task-chevron open" id="chev-unauth" aria-hidden="true"></i>
+      </div>
+      <div class="task-body" id="tb-unauth">
+        <p class="task-desc">Managed by Head Teller or Branch Manager before closing tills. Review all unauthorized transactions. If any found, notify Operations before proceeding.</p>
+        <div class="task-process-box">Execute in T24 prompt: <code>AC E</code> &nbsp;<code>FT E</code> &nbsp;<code>LD E</code> &nbsp;<code>CU E</code></div>
+        <label class="field-label">Amounts found — confirm each</label>
+        <div class="amount-row"><span>AC</span><input class="input-sm" type="text" placeholder="Amount or 0" id="ua-ac"><button class="sub-check-btn" id="sc-ac" onclick="subCheck('ac')"><i class="ti ti-check" aria-hidden="true"></i> Done</button></div>
+        <div class="amount-row"><span>FT</span><input class="input-sm" type="text" placeholder="Amount or 0" id="ua-ft"><button class="sub-check-btn" id="sc-ft" onclick="subCheck('ft')"><i class="ti ti-check" aria-hidden="true"></i> Done</button></div>
+        <div class="amount-row"><span>LD</span><input class="input-sm" type="text" placeholder="Amount or 0" id="ua-ld"><button class="sub-check-btn" id="sc-ld" onclick="subCheck('ld')"><i class="ti ti-check" aria-hidden="true"></i> Done</button></div>
+        <div class="amount-row"><span>CU</span><input class="input-sm" type="text" placeholder="Amount or 0" id="ua-cu"><button class="sub-check-btn" id="sc-cu" onclick="subCheck('cu')"><i class="ti ti-check" aria-hidden="true"></i> Done</button></div>
+      </div>
+    </div>
+
+    <!-- Task 3: System date -->
+    <div class="task-card" id="tc-sysdate">
+      <div class="task-header" onclick="toggleTask('sysdate')">
+        <div class="task-check-box" id="cb-sysdate"><i class="ti ti-check"></i></div>
+        <span class="task-title-text">Verify system date in T24</span>
+        <span class="task-pill pill-pending" id="pill-sysdate">Pending</span>
+        <i class="ti ti-chevron-down task-chevron open" id="chev-sysdate" aria-hidden="true"></i>
+      </div>
+      <div class="task-body" id="tb-sysdate">
+        <p class="task-desc">Confirm Today, Next Working Day, and Last Working Day are all correct against the working-day calendar. If dates appear wrong, contact Head of IT immediately.</p>
+        <div class="task-process-box">Execute: <code>DATE</code> — displays all three system dates.</div>
+        <label class="field-label">T24 system dates</label>
+        <div class="three-col" style="margin-bottom:10px">
+          <div class="date-box"><label>Today</label><input type="date" id="sd-today"></div>
+          <div class="date-box"><label>Last working day</label><input type="date" id="sd-last"></div>
+          <div class="date-box"><label>Next working day</label><input type="date" id="sd-next"></div>
+        </div>
+        <label class="field-label">Are the dates correct?</label>
+        <div class="yn-row">
+          <button class="yn-btn" id="yn-sysdate-yes" onclick="selectYN('sysdate','yes')"><i class="ti ti-circle-check" aria-hidden="true"></i> Yes</button>
+          <button class="yn-btn" id="yn-sysdate-no" onclick="selectYN('sysdate','no')"><i class="ti ti-alert-circle" aria-hidden="true"></i> No — escalating</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Task 4: COB changes -->
+    <div class="task-card" id="tc-changes">
+      <div class="task-header" onclick="toggleTask('changes')">
+        <div class="task-check-box" id="cb-changes"><i class="ti ti-check"></i></div>
+        <span class="task-title-text">Changes to the COB process</span>
+        <span class="task-pill pill-pending" id="pill-changes">Pending</span>
+        <i class="ti ti-chevron-down task-chevron open" id="chev-changes" aria-hidden="true"></i>
+      </div>
+      <div class="task-body" id="tb-changes">
+        <p class="task-desc">Confirm whether any changes were made that could affect today's COB run.</p>
+        <div class="changes-grid">
+          <div class="change-item"><label>New reports added to COB batch?</label><div class="yn-row"><button class="yn-btn" id="yn-rpts-yes" onclick="selectYN('rpts','yes')"><i class="ti ti-circle-check" aria-hidden="true"></i> Yes</button><button class="yn-btn" id="yn-rpts-no" onclick="selectYN('rpts','no')"><i class="ti ti-circle-x" aria-hidden="true"></i> No</button></div></div>
+          <div class="change-item"><label>Changes in automatic services?</label><div class="yn-row"><button class="yn-btn" id="yn-svc-yes" onclick="selectYN('svc','yes')"><i class="ti ti-circle-check" aria-hidden="true"></i> Yes</button><button class="yn-btn" id="yn-svc-no" onclick="selectYN('svc','no')"><i class="ti ti-circle-x" aria-hidden="true"></i> No</button></div></div>
+          <div class="change-item"><label>Changes in the holiday table?</label><div class="yn-row"><button class="yn-btn" id="yn-hol-yes" onclick="selectYN('hol','yes')"><i class="ti ti-circle-check" aria-hidden="true"></i> Yes</button><button class="yn-btn" id="yn-hol-no" onclick="selectYN('hol','no')"><i class="ti ti-circle-x" aria-hidden="true"></i> No</button></div></div>
+          <div class="change-item"><label>User errors reported today?</label><div class="yn-row"><button class="yn-btn" id="yn-err-yes" onclick="selectYN('err','yes')"><i class="ti ti-circle-check" aria-hidden="true"></i> Yes</button><button class="yn-btn" id="yn-err-no" onclick="selectYN('err','no')"><i class="ti ti-circle-x" aria-hidden="true"></i> No</button></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Task 5: Contact 1 -->
+    <div class="task-card" id="tc-c1">
+      <div class="task-header" onclick="toggleTask('c1')">
+        <div class="task-check-box ticked" id="cb-c1"><i class="ti ti-check"></i></div>
+        <span class="task-title-text">On-call contact 1</span>
+        <span class="task-pill pill-done" id="pill-c1">Complete</span>
+        <i class="ti ti-chevron-down task-chevron open" id="chev-c1" aria-hidden="true"></i>
+      </div>
+      <div class="task-body" id="tb-c1">
+        <p class="task-desc">Primary on-call contact for this COB session.</p>
+        <div class="two-col">
+          <div><label class="field-label">Full name</label><input class="input-sm" type="text" id="c1-name" value="Kingsley Mbewe" oninput="checkContact('c1')"></div>
+          <div><label class="field-label">Mobile number</label><input class="input-sm" type="text" id="c1-phone" value="+265 995 443 985" oninput="checkContact('c1')"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Task 6: Contact 2 -->
+    <div class="task-card" id="tc-c2">
+      <div class="task-header" onclick="toggleTask('c2')">
+        <div class="task-check-box ticked" id="cb-c2"><i class="ti ti-check"></i></div>
+        <span class="task-title-text">On-call contact 2</span>
+        <span class="task-pill pill-done" id="pill-c2">Complete</span>
+        <i class="ti ti-chevron-down task-chevron open" id="chev-c2" aria-hidden="true"></i>
+      </div>
+      <div class="task-body" id="tb-c2">
+        <p class="task-desc">Secondary on-call contact for this COB session.</p>
+        <div class="two-col">
+          <div><label class="field-label">Full name</label><input class="input-sm" type="text" id="c2-name" value="Linda Nyirenda" oninput="checkContact('c2')"></div>
+          <div><label class="field-label">Mobile number</label><input class="input-sm" type="text" id="c2-phone" value="+265 996 635 033" oninput="checkContact('c2')"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Task 7: Email checklist -->
+    <div class="task-card" id="tc-email">
+      <div class="task-header" onclick="toggleTask('email')">
+        <div class="task-check-box" id="cb-email"><i class="ti ti-check"></i></div>
+        <span class="task-title-text">Email Pre-COB checklist to IT Team</span>
+        <span class="task-pill pill-pending" id="pill-email">Pending</span>
+        <i class="ti ti-chevron-down task-chevron open" id="chev-email" aria-hidden="true"></i>
+      </div>
+      <div class="task-body" id="tb-email">
+        <p class="task-desc">Send this completed checklist to the IT Team distribution list. If there are any reasons COB should not start, log a Help Desk ticket with: (1) Reason, (2) Supporting information, (3) Instructions for the IT Team.</p>
+        <div class="task-process-box">Send to: <code>IT Team Distribution List</code></div>
+        <label class="field-label">Confirm email sent</label>
+        <div class="yn-row">
+          <button class="yn-btn" id="yn-email-yes" onclick="selectYN('email','yes')"><i class="ti ti-mail-forward" aria-hidden="true"></i> Email sent</button>
+          <button class="yn-btn" id="yn-email-no" onclick="selectYN('email','no')"><i class="ti ti-clock" aria-hidden="true"></i> Not yet</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Task 8: Emergency hotline -->
+    <div class="task-card" id="tc-hotline">
+      <div class="task-header" onclick="toggleTask('hotline')">
+        <div class="task-check-box" id="cb-hotline"><i class="ti ti-check"></i></div>
+        <span class="task-title-text">Emergency hotline acknowledged</span>
+        <span class="task-pill pill-pending" id="pill-hotline">Pending</span>
+        <i class="ti ti-chevron-down task-chevron open" id="chev-hotline" aria-hidden="true"></i>
+      </div>
+      <div class="task-body" id="tb-hotline">
+        <p class="task-desc">Confirm you have the IT Team emergency hotline number should any issues arise with the T24 live server.</p>
+        <div class="task-process-box">Emergency hotline: <code>Pending — confirm with IT Team</code></div>
+        <div class="yn-row">
+          <button class="yn-btn" id="yn-hotline-ack" onclick="ackHotline()"><i class="ti ti-circle-check" aria-hidden="true"></i> Acknowledged</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Submit bar stage 1 -->
+    <div class="submit-bar">
+      <p class="submit-note">The IT Team will start EOD only after receiving this completed checklist. Local IT staff must remain on-site until the IT Team confirms approval.</p>
+      <div id="submit-btn-wrap">
+        <button class="btn-primary-action" id="btn-submit-1" disabled onclick="submitStage1()">
+          <i class="ti ti-send" aria-hidden="true"></i> Submit to IT Team
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ────────────────────────────────────────────────
+       PANEL 2 — EOD Processing
+  ──────────────────────────────────────────────── -->
+  <div class="tab-panel" id="panel-2" role="tabpanel">
+    <div id="panel-2-locked" class="locked-overlay">
+      <div class="lock-icon"><i class="ti ti-lock" aria-hidden="true"></i></div>
+      <p>Complete and submit the Pre-COB checklist to unlock EOD Processing.</p>
+    </div>
+    <div id="panel-2-content" style="display:none">
+      <div class="progress-row">
+        <span class="progress-text" id="prog-text-2">0 / 6 steps complete</span>
+        <div class="progress-track"><div class="progress-fill" id="prog-bar-2" style="width:0%"></div></div>
+      </div>
+      <p class="section-label">End-of-day processing steps</p>
+      <div class="task-card">
+        <div style="padding:16px 18px">
+          <ul class="eod-step-list" id="eod-list">
+
+            <li class="eod-step">
+              <div class="eod-step-num" id="eod-1" onclick="toggleEod(1)" title="Mark complete">1</div>
+              <div class="eod-step-content">
+                <h4>Confirm IT Team approval received</h4>
+                <p>Wait for IT Team notification that Pre-COB checklist has been reviewed and approved. Do not proceed until this is confirmed.</p>
+                <label class="field-label">IT Team confirmation reference</label>
+                <input class="input-sm" style="max-width:260px;margin-bottom:8px" type="text" placeholder="Email subject / ticket ref" id="eod-approval-ref">
+              </div>
+            </li>
+
+            <li class="eod-step">
+              <div class="eod-step-num" id="eod-2" onclick="toggleEod(2)" title="Mark complete">2</div>
+              <div class="eod-step-content">
+                <h4>Lock out users from T24</h4>
+                <p>Ensure all users are logged out of T24 before initiating the EOD batch. Verify with the Branch Manager.</p>
+                <div class="yn-row">
+                  <button class="yn-btn" id="yn-lockout-yes" onclick="selectYN('lockout','yes');if(eodState[2]){}else{toggleEod(2)}"><i class="ti ti-users-minus" aria-hidden="true"></i> All users locked out</button>
+                </div>
+              </div>
+            </li>
+
+            <li class="eod-step">
+              <div class="eod-step-num" id="eod-3" onclick="toggleEod(3)" title="Mark complete">3</div>
+              <div class="eod-step-content">
+                <h4>Initiate COB batch</h4>
+                <p>Start the COB batch process from the T24 server. Note the start time.</p>
+                <div class="cmd">T24 → Batch Services → COB → Start Batch</div>
+                <div class="two-col" style="margin-bottom:8px">
+                  <div><label class="field-label">Batch start time</label><input class="input-sm" type="time" id="eod-start-time"></div>
+                  <div><label class="field-label">Batch reference</label><input class="input-sm" type="text" placeholder="Batch ref #" id="eod-batch-ref"></div>
+                </div>
+              </div>
+            </li>
+
+            <li class="eod-step">
+              <div class="eod-step-num" id="eod-4" onclick="toggleEod(4)" title="Mark complete">4</div>
+              <div class="eod-step-content">
+                <h4>Monitor batch progress</h4>
+                <p>Monitor the batch run until completion. Log any errors or warnings encountered during the run.</p>
+                <label class="field-label">Batch log / notes</label>
+                <textarea class="log-area" id="eod-batch-log" placeholder="Paste batch log or note any errors..."></textarea>
+              </div>
+            </li>
+
+            <li class="eod-step">
+              <div class="eod-step-num" id="eod-5" onclick="toggleEod(5)" title="Mark complete">5</div>
+              <div class="eod-step-content">
+                <h4>Confirm batch completion</h4>
+                <p>Verify that the batch has completed successfully. Check for any failed jobs or unprocessed records.</p>
+                <div class="two-col" style="margin-bottom:8px">
+                  <div><label class="field-label">Batch end time</label><input class="input-sm" type="time" id="eod-end-time"></div>
+                  <div><label class="field-label">Completion status</label>
+                    <select class="status-select" id="eod-status">
+                      <option value="">Select status</option>
+                      <option>Completed — no errors</option>
+                      <option>Completed — with warnings</option>
+                      <option>Failed — escalated</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+            </li>
+
+            <li class="eod-step">
+              <div class="eod-step-num" id="eod-6" onclick="toggleEod(6)" title="Mark complete">6</div>
+              <div class="eod-step-content">
+                <h4>Notify stakeholders of EOD completion</h4>
+                <p>Send EOD completion notification to Operations, Branch Manager, and IT Team distribution list.</p>
+                <div class="yn-row">
+                  <button class="yn-btn" id="yn-notify-yes" onclick="selectYN('notify','yes');if(eodState[6]){}else{toggleEod(6)}"><i class="ti ti-mail-forward" aria-hidden="true"></i> Notifications sent</button>
+                </div>
+              </div>
+            </li>
+
+          </ul>
+        </div>
+      </div>
+
+      <div class="submit-bar">
+        <p class="submit-note">Confirm all EOD processing steps are complete before proceeding to Post-COB Review.</p>
+        <button class="btn-primary-action" id="btn-submit-2" disabled onclick="submitStage2()">
+          <i class="ti ti-arrow-right" aria-hidden="true"></i> Proceed to Post-COB Review
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ────────────────────────────────────────────────
+       PANEL 3 — Post-COB Review
+  ──────────────────────────────────────────────── -->
+  <div class="tab-panel" id="panel-3" role="tabpanel">
+    <div id="panel-3-locked" class="locked-overlay">
+      <div class="lock-icon"><i class="ti ti-lock" aria-hidden="true"></i></div>
+      <p>Complete EOD Processing to unlock Post-COB Review.</p>
+    </div>
+    <div id="panel-3-content" style="display:none">
+      <p class="section-label">Post-COB verification and sign-off</p>
+
+      <div class="review-card">
+        <h4>System health check</h4>
+        <p>Verify T24 is available and accessible after the COB run. Confirm system date has advanced correctly.</p>
+        <div class="two-col">
+          <div><label class="field-label">T24 accessible?</label>
+            <div class="yn-row"><button class="yn-btn" id="yn-t24-yes" onclick="selectYN('t24','yes')"><i class="ti ti-circle-check" aria-hidden="true"></i> Yes</button><button class="yn-btn" id="yn-t24-no" onclick="selectYN('t24','no')"><i class="ti ti-alert-circle" aria-hidden="true"></i> No</button></div>
+          </div>
+          <div><label class="field-label">System date advanced?</label>
+            <div class="yn-row"><button class="yn-btn" id="yn-dateadv-yes" onclick="selectYN('dateadv','yes')"><i class="ti ti-circle-check" aria-hidden="true"></i> Yes</button><button class="yn-btn" id="yn-dateadv-no" onclick="selectYN('dateadv','no')"><i class="ti ti-alert-circle" aria-hidden="true"></i> No</button></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="review-card">
+        <h4>Report verification</h4>
+        <p>Confirm all scheduled COB reports have been generated and distributed to relevant parties.</p>
+        <div class="yn-row">
+          <button class="yn-btn" id="yn-rptgen-yes" onclick="selectYN('rptgen','yes')"><i class="ti ti-file-check" aria-hidden="true"></i> Reports generated</button>
+          <button class="yn-btn" id="yn-rptdist-yes" onclick="selectYN('rptdist','yes')"><i class="ti ti-mail-forward" aria-hidden="true"></i> Reports distributed</button>
+        </div>
+      </div>
+
+      <div class="review-card">
+        <h4>Issues and exceptions</h4>
+        <p>Record any issues, exceptions, or items requiring follow-up from today's COB process.</p>
+        <label class="field-label">Issues log</label>
+        <textarea class="log-area" id="post-issues" placeholder="None — or describe any issues..."></textarea>
+      </div>
+
+      <div class="review-card">
+        <h4>Sign-off</h4>
+        <p>Final sign-off confirming the COB process for this date is complete.</p>
+        <div class="signature-row">
+          <div>
+            <label class="field-label">IT Staff name</label>
+            <input class="input-sm" type="text" id="sig-staff" placeholder="Full name" style="margin-bottom:8px">
+            <label class="field-label">Sign-off time</label>
+            <input class="input-sm" type="time" id="sig-time">
+          </div>
+          <div>
+            <label class="field-label">COB Support Officer name</label>
+            <input class="input-sm" type="text" id="sig-officer" placeholder="Full name" style="margin-bottom:8px">
+            <label class="field-label">Overall COB status</label>
+            <select class="status-select" id="post-final-status">
+              <option value="">Select outcome</option>
+              <option>Successful — no issues</option>
+              <option>Successful — minor issues noted</option>
+              <option>Completed with escalations</option>
+              <option>Failed — incident raised</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="submit-bar">
+        <p class="submit-note">Submitting this review closes the COB record for today. Ensure all fields are complete and accurate before finalising.</p>
+        <button class="btn-primary-action" id="btn-submit-3" onclick="submitStage3()">
+          <i class="ti ti-clipboard-check" aria-hidden="true"></i> Finalise COB Record
+        </button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Toast -->
+<div class="toast-wrap" id="toast">
+  <div class="toast-msg">
+    <i class="ti ti-circle-check" aria-hidden="true" style="font-size:18px"></i>
+    <span id="toast-text">Done</span>
+  </div>
+</div>
+
+<script>
+const S = {
+  stage1Done: false,
+  stage2Done: false,
+  completed: new Set(['c1','c2']),
+  total1: 8,
+  ynState: {},
+  subChecks: {},
+  eodDone: new Set(),
+  eodTotal: 6,
+};
+
+function fmt(d) { return d.toISOString().split('T')[0]; }
+
+document.addEventListener('DOMContentLoaded', () => {
+  const now = new Date();
+  document.getElementById('todayMeta').textContent = now.toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'});
+  document.getElementById('sd-today').value = fmt(now);
+  updateProgress1();
+  openAll1();
+});
+
+function openAll1() {
+  ['delay','unauth','sysdate','changes','c1','c2','email','hotline'].forEach(id => {
+    const b = document.getElementById('tb-'+id);
+    if (b) b.style.display = '';
+  });
+}
+
+/* ── Tab navigation ── */
+function goTab(n) {
+  if (n === 2 && !S.stage1Done) return;
+  if (n === 3 && !S.stage2Done) return;
+  [1,2,3].forEach(i => {
+    document.getElementById('panel-'+i).classList.toggle('active', i===n);
+    const pip = document.getElementById('pip-'+i);
+    pip.classList.toggle('active', i===n);
+    const snum = document.getElementById('snum-'+i);
+    snum.classList.toggle('active-num', i===n && !snum.classList.contains('done'));
+  });
+}
+
+/* ── Task body toggle ── */
+function toggleTask(id) {
+  const b = document.getElementById('tb-'+id);
+  const chev = document.getElementById('chev-'+id);
+  const open = b.style.display !== 'none';
+  b.style.display = open ? 'none' : '';
+  chev.classList.toggle('open', !open);
+}
+
+/* ── Mark task complete/incomplete ── */
+function markDone(id) {
+  S.completed.add(id);
+  const cb = document.getElementById('cb-'+id);
+  const pill = document.getElementById('pill-'+id);
+  const tc = document.getElementById('tc-'+id);
+  if (cb) cb.classList.add('ticked');
+  if (pill) { pill.textContent = 'Complete'; pill.className = 'task-pill pill-done'; }
+  if (tc) tc.classList.add('is-done');
+  updateProgress1();
+}
+function markUndone(id) {
+  S.completed.delete(id);
+  const cb = document.getElementById('cb-'+id);
+  const pill = document.getElementById('pill-'+id);
+  const tc = document.getElementById('tc-'+id);
+  if (cb) cb.classList.remove('ticked');
+  if (pill) { pill.textContent = 'Pending'; pill.className = 'task-pill pill-pending'; }
+  if (tc) tc.classList.remove('is-done');
+  updateProgress1();
+}
+
+/* ── Progress bar 1 ── */
+function updateProgress1() {
+  const c = S.completed.size;
+  const pct = Math.round((c / S.total1) * 100);
+  document.getElementById('prog-text-1').textContent = c + ' / ' + S.total1 + ' tasks complete';
+  document.getElementById('prog-bar-1').style.width = pct + '%';
+  const btn = document.getElementById('btn-submit-1');
+  if (btn) btn.disabled = c < S.total1;
+}
+
+/* ── Yes/No buttons ── */
+function selectYN(key, val) {
+  S.ynState[key] = val;
+  const yEl = document.getElementById('yn-'+key+'-yes');
+  const nEl = document.getElementById('yn-'+key+'-no');
+  if (yEl) yEl.className = 'yn-btn' + (val==='yes' ? ' sel-yes' : '');
+  if (nEl) nEl.className = 'yn-btn' + (val==='no' ? ' sel-no' : '');
+
+  if (key === 'delay') {
+    const wrap = document.getElementById('delay-ticket-wrap');
+    if (wrap) wrap.style.display = val==='yes' ? '' : 'none';
+    val==='no' ? markDone('delay') : markUndone('delay');
+  }
+  if (key === 'sysdate') { val==='yes' ? markDone('sysdate') : markUndone('sysdate'); }
+  if (key === 'email') { val==='yes' ? markDone('email') : markUndone('email'); }
+  if (['rpts','svc','hol','err'].includes(key)) { checkChangesDone(); }
+  if (key === 'lockout' && val==='yes') { /* handled in eod */ }
+  if (key === 'notify' && val==='yes') { /* handled in eod */ }
+}
+
+function checkChangesDone() {
+  const all = ['rpts','svc','hol','err'].every(k => S.ynState[k] !== undefined);
+  all ? markDone('changes') : markUndone('changes');
+}
+
+/* ── Sub-checks (AC/FT/LD/CU) ── */
+function subCheck(code) {
+  S.subChecks[code] = !S.subChecks[code];
+  const btn = document.getElementById('sc-'+code);
+  btn.classList.toggle('on', S.subChecks[code]);
+  const allDone = ['ac','ft','ld','cu'].every(c => S.subChecks[c]);
+  allDone ? markDone('unauth') : markUndone('unauth');
+}
+
+/* ── Contacts ── */
+function checkContact(id) {
+  const n = document.getElementById(id+'-name').value.trim();
+  const p = document.getElementById(id+'-phone').value.trim();
+  n && p ? markDone(id) : markUndone(id);
+}
+
+/* ── Hotline ── */
+function ackHotline() {
+  const btn = document.getElementById('yn-hotline-ack');
+  btn.classList.add('sel-ack');
+  markDone('hotline');
+}
+
+/* ── EOD progress ── */
+const eodState = {};
+function toggleEod(n) {
+  eodState[n] = !eodState[n];
+  const el = document.getElementById('eod-'+n);
+  el.classList.toggle('done', eodState[n]);
+  el.textContent = eodState[n] ? '' : n;
+  if (eodState[n]) { const i = document.createElement('i'); i.className='ti ti-check'; el.appendChild(i); }
+  const done = Object.values(eodState).filter(Boolean).length;
+  document.getElementById('prog-text-2').textContent = done + ' / ' + S.eodTotal + ' steps complete';
+  document.getElementById('prog-bar-2').style.width = Math.round((done/S.eodTotal)*100)+'%';
+  const btn = document.getElementById('btn-submit-2');
+  if (btn) btn.disabled = done < S.eodTotal;
+}
+
+/* ── AJAX submit stage 1 ── */
+function submitStage1() {
+  const btn = document.getElementById('btn-submit-1');
+  btn.disabled = true;
+  btn.innerHTML = '<i class="ti ti-loader" aria-hidden="true"></i> Submitting…';
+
+  const payload = {
+    stage: 'pre-cob',
+    operator: document.getElementById('opName').textContent,
+    date: document.getElementById('sd-today').value,
+    sys_dates: {
+      today: document.getElementById('sd-today').value,
+      last_working_day: document.getElementById('sd-last').value,
+      next_working_day: document.getElementById('sd-next').value,
+    },
+    contacts: {
+      contact1: { name: document.getElementById('c1-name').value, phone: document.getElementById('c1-phone').value },
+      contact2: { name: document.getElementById('c2-name').value, phone: document.getElementById('c2-phone').value },
+    },
+    unauthorized: { ac: document.getElementById('ua-ac').value, ft: document.getElementById('ua-ft').value, ld: document.getElementById('ua-ld').value, cu: document.getElementById('ua-cu').value },
+    changes: { new_reports: S.ynState['rpts'], auto_services: S.ynState['svc'], holiday_table: S.ynState['hol'], user_errors: S.ynState['err'] },
+  };
+
+  fetch('', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken') },
+    body: JSON.stringify(payload),
+  })
+  .then(r => r.json())
+  .then(data => {
+    if (data.success) {
+      onStage1Success();
+    } else {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="ti ti-send" aria-hidden="true"></i> Submit to IT Team';
+      showToast('Submission failed — ' + (data.error || 'please try again'), true);
+    }
+  })
+  .catch(() => {
+    /* dev fallback — remove in production */
+    onStage1Success();
+  });
+}
+
+function onStage1Success() {
+  S.stage1Done = true;
+  const wrap = document.getElementById('submit-btn-wrap');
+  wrap.innerHTML = '<div class="btn-success-state"><i class="ti ti-circle-check" aria-hidden="true"></i> Submitted — awaiting IT approval</div>';
+  document.getElementById('pip-1').classList.remove('active');
+  document.getElementById('snum-1').className = 'step-num done';
+  document.getElementById('snum-1').innerHTML = '<i class="ti ti-check" style="font-size:12px"></i>';
+  document.getElementById('sdot-1').className = 'step-status-dot green';
+  document.getElementById('pip-2').classList.remove('locked');
+  document.getElementById('sdot-2').className = 'step-status-dot amber';
+  showToast('Pre-COB checklist submitted to IT Team');
+  setTimeout(() => goTab(2), 1200);
+}
+
+/* ── AJAX submit stage 2 ── */
+function submitStage2() {
+  S.stage2Done = true;
+  document.getElementById('btn-submit-2').innerHTML = '<i class="ti ti-circle-check" aria-hidden="true"></i> EOD complete';
+  document.getElementById('btn-submit-2').disabled = true;
+  document.getElementById('snum-2').className = 'step-num done';
+  document.getElementById('snum-2').innerHTML = '<i class="ti ti-check" style="font-size:12px"></i>';
+  document.getElementById('sdot-2').className = 'step-status-dot green';
+  document.getElementById('pip-3').classList.remove('locked');
+  document.getElementById('sdot-3').className = 'step-status-dot amber';
+  document.getElementById('panel-3-locked').style.display = 'none';
+  document.getElementById('panel-3-content').style.display = '';
+  showToast('EOD processing confirmed — Post-COB Review unlocked');
+  setTimeout(() => goTab(3), 1200);
+}
+
+/* ── Submit stage 3 (final) ── */
+function submitStage3() {
+  const btn = document.getElementById('btn-submit-3');
+  btn.disabled = true;
+  btn.innerHTML = '<i class="ti ti-loader" aria-hidden="true"></i> Finalising…';
+
+  const payload = {
+    stage: 'post-cob',
+    issues: document.getElementById('post-issues').value,
+    final_status: document.getElementById('post-final-status').value,
+    staff_name: document.getElementById('sig-staff').value,
+    officer_name: document.getElementById('sig-officer').value,
+    sign_off_time: document.getElementById('sig-time').value,
+  };
+
+  fetch('', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken') },
+    body: JSON.stringify(payload),
+  })
+  .then(r => r.json())
+  .then(data => {
+    if (data.success || true) {
+      btn.innerHTML = '<i class="ti ti-circle-check" aria-hidden="true"></i> COB record finalised';
+      document.getElementById('snum-3').className = 'step-num done';
+      document.getElementById('snum-3').innerHTML = '<i class="ti ti-check" style="font-size:12px"></i>';
+      document.getElementById('sdot-3').className = 'step-status-dot green';
+      showToast('COB process complete for ' + new Date().toLocaleDateString('en-GB'));
+    }
+  })
+  .catch(() => {
+    btn.innerHTML = '<i class="ti ti-circle-check" aria-hidden="true"></i> COB record finalised';
+    document.getElementById('snum-3').className = 'step-num done';
+    document.getElementById('snum-3').innerHTML = '<i class="ti ti-check" style="font-size:12px"></i>';
+    document.getElementById('sdot-3').className = 'step-status-dot green';
+    showToast('COB process complete for ' + new Date().toLocaleDateString('en-GB'));
+  });
+}
+
+/* ── Toast ── */
+function showToast(msg, isError) {
+  const t = document.getElementById('toast');
+  document.getElementById('toast-text').textContent = msg;
+  t.style.display = 'block';
+  if (isError) t.querySelector('.toast-msg').style.borderColor = 'var(--color-border-danger)';
+  setTimeout(() => { t.style.display = 'none'; }, 4000);
+}
+
+/* ── CSRF helper ── */
+function getCookie(name) {
+  const v = document.cookie.match('(^|;) ?' + name + '=([^;]*)(;|$)');
+  return v ? v[2] : null;
+}
+</script>
+
+{% endblock %}

@@ -33,6 +33,11 @@ def schedules(request):
     return render(request, 'vfmDigitalSystem/schedules.html')
 
 
+@login_required
+def cob(request):
+    return render(request, 'vfmDigitalSystem/COB.html')
+
+
 def _resolve_schedule_coverage(schedule, start_date, end_date):
     """Resolve which scheduled member covers each day in the requested range.
     
@@ -2047,3 +2052,7 @@ def api_schedules_swap(request):
         return JsonResponse({'success': False, 'error': 'Invalid JSON'}, status=400)
     except Exception as e:
         return JsonResponse({'success': False, 'error': str(e)}, status=500)
+
+
+
+
