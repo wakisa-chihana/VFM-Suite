@@ -19,8 +19,8 @@
             <div id="tb-delay" class="pt-2 border-top">
               <label class="form-label small mb-2">Is there a delay?</label>
               <div class="d-flex gap-2 flex-wrap mb-2">
-                <button class="btn btn-outline-secondary btn-sm" id="yn-delay-no" onclick="selectYN('delay','no')">No proceed</button>
-                <button class="btn btn-primary btn-sm" id="yn-delay-yes" onclick="selectYN('delay','yes')">Yes delayed</button>
+                <button class="btn btn-outline-secondary btn-sm small" id="yn-delay-no" onclick="selectYN('delay','no')">No proceed</button>
+                <button class="btn btn-primary btn-sm small" id="yn-delay-yes" onclick="selectYN('delay','yes')" style="background-color: var(--primary); border-color: var(--primary); color: #fff;">Yes delayed</button>
               </div>
               <div id="delay-ticket-wrap" style="display:none;">
                 <label class="form-label small">Ticket number</label>
@@ -47,14 +47,26 @@
             </div>
             <p class="text-secondary mb-2" style="font-size:0.72rem;">Managed by Head Teller or Branch Manager before closing tills. Add only the transaction types that are actually present and enter the amount found for each one.</p>
             <div id="tb-unauth" class="pt-2 border-top">
-              <div class="bg-light rounded-2 p-2 mb-2 border" style="font-size:0.7rem;"><strong>Execute:</strong> <code>AC E</code> <code>FT E</code> <code>LD E</code> <code>CU E</code></div>
-              <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
-                <label class="form-label small mb-0">Amounts found - add only what exists</label>
-                <button type="button" class="btn btn-outline-secondary btn-sm small" id="add-unauth-row">
-                  <i class="ti ti-plus me-1"></i>Add row
-                </button>
+              <div class="bg-light rounded-2 p-2 mb-2 border" style="font-size:0.7rem;">
+                <strong>From the T24 prompt execute these commands:</strong>
+                <div class="mb-0 mt-1" style="font-size:0.75rem;">
+                  &bull;&nbsp;<code>AC E</code>&nbsp;&nbsp;&nbsp;&bull;&nbsp;<code>FT E</code>&nbsp;&nbsp;&nbsp;&bull;&nbsp;<code>LD E</code>&nbsp;&nbsp;&nbsp;&bull;&nbsp;<code>CU E</code>
+                </div>
               </div>
-              <div id="unauth-rows" class="vstack gap-2"></div>
+              <label class="form-label small mb-1">Have you found unauthorized transactions?</label>
+              <div class="d-flex gap-2 mb-2">
+                <button class="btn btn-outline-secondary btn-sm small" id="yn-unauth-no" onclick="showUnauth('no')">No</button>
+                <button class="btn btn-primary btn-sm small" id="yn-unauth-yes" onclick="showUnauth('yes')" style="background-color: var(--primary); border-color: var(--primary); color: #fff;">Yes</button>
+              </div>
+              <div id="unauth-content" style="display:none;">
+                <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+                  <label class="form-label small mb-0">Amounts found - add only what exists</label>
+                  <button type="button" class="btn btn-outline-primary btn-sm small" id="add-unauth-row" style="border-color: var(--primary); color: var(--primary);">
+                    <i class="ti ti-plus me-1"></i>Add row
+                  </button>
+                </div>
+                <div id="unauth-rows" class="vstack gap-2"></div>
+              </div>
               <template id="unauth-row-template">
                 <div class="row g-2 align-items-end unauth-row">
                   <div class="col-md-4">
@@ -104,8 +116,8 @@
               </div>
               <label class="form-label small mb-2">Are the dates correct?</label>
               <div class="d-flex gap-2 flex-wrap">
-                <button class="btn btn-outline-secondary btn-sm" id="yn-sysdate-yes" onclick="selectYN('sysdate','yes')">Yes</button>
-                <button class="btn btn-primary btn-sm" id="yn-sysdate-no" onclick="selectYN('sysdate','no')">No - escalating</button>
+                <button class="btn btn-outline-secondary btn-sm small" id="yn-sysdate-yes" onclick="selectYN('sysdate','yes')">Yes</button>
+                <button class="btn btn-primary btn-sm small" id="yn-sysdate-no" onclick="selectYN('sysdate','no')" style="background-color: var(--primary); border-color: var(--primary); color: #fff;">No - escalating</button>
               </div>
             </div>
           </div>
@@ -123,73 +135,28 @@
             <p class="text-secondary mb-2" style="font-size:0.72rem;">Confirm whether operational changes may affect today's COB run.</p>
             <div id="tb-changes" class="pt-2 border-top">
               <div class="row g-2">
-                <div class="col-md-6"><label class="form-label small mb-1">New reports added to COB batch?</label><div class="d-flex gap-2"><button class="btn btn-outline-secondary btn-sm" id="yn-rpts-yes" onclick="selectYN('rpts','yes')">Yes</button><button class="btn btn-primary btn-sm" id="yn-rpts-no" onclick="selectYN('rpts','no')">No</button></div></div>
-                <div class="col-md-6"><label class="form-label small mb-1">Changes in automatic services?</label><div class="d-flex gap-2"><button class="btn btn-outline-secondary btn-sm" id="yn-svc-yes" onclick="selectYN('svc','yes')">Yes</button><button class="btn btn-primary btn-sm" id="yn-svc-no" onclick="selectYN('svc','no')">No</button></div></div>
-                <div class="col-md-6"><label class="form-label small mb-1">Changes in the holiday table?</label><div class="d-flex gap-2"><button class="btn btn-outline-secondary btn-sm" id="yn-hol-yes" onclick="selectYN('hol','yes')">Yes</button><button class="btn btn-primary btn-sm" id="yn-hol-no" onclick="selectYN('hol','no')">No</button></div></div>
-                <div class="col-md-6"><label class="form-label small mb-1">User errors reported today?</label><div class="d-flex gap-2"><button class="btn btn-outline-secondary btn-sm" id="yn-err-yes" onclick="selectYN('err','yes')">Yes</button><button class="btn btn-primary btn-sm" id="yn-err-no" onclick="selectYN('err','no')">No</button></div></div>
+                <div class="col-md-6"><label class="form-label small mb-1">New reports added to COB batch?</label><div class="d-flex gap-2"><button class="btn btn-outline-secondary btn-sm small" id="yn-rpts-yes" onclick="selectYN('rpts','yes')">Yes</button><button class="btn btn-primary btn-sm small" id="yn-rpts-no" onclick="selectYN('rpts','no')" style="background-color: var(--primary); border-color: var(--primary); color:#fff;">No</button></div></div>
+                <div class="col-md-6"><label class="form-label small mb-1">Changes in automatic services?</label><div class="d-flex gap-2"><button class="btn btn-outline-secondary btn-sm small" id="yn-svc-yes" onclick="selectYN('svc','yes')">Yes</button><button class="btn btn-primary btn-sm small" id="yn-svc-no" onclick="selectYN('svc','no')" style="background-color: var(--primary); border-color: var(--primary); color:#fff;">No</button></div></div>
+                <div class="col-md-6"><label class="form-label small mb-1">Changes in the holiday table?</label><div class="d-flex gap-2"><button class="btn btn-outline-secondary btn-sm small" id="yn-hol-yes" onclick="selectYN('hol','yes')">Yes</button><button class="btn btn-primary btn-sm small" id="yn-hol-no" onclick="selectYN('hol','no')" style="background-color: var(--primary); border-color: var(--primary); color:#fff;">No</button></div></div>
+                <div class="col-md-6"><label class="form-label small mb-1">User errors reported today?</label><div class="d-flex gap-2"><button class="btn btn-outline-secondary btn-sm small" id="yn-err-yes" onclick="selectYN('err','yes')">Yes</button><button class="btn btn-primary btn-sm small" id="yn-err-no" onclick="selectYN('err','no')" style="background-color: var(--primary); border-color: var(--primary); color:#fff;">No</button></div></div>
               </div>
             </div>
           </div>
         </div>
       </div>
-
-      <div class="list-group-item border-0 px-3 py-3 bg-white rounded-3 mx-3 my-2 shadow-sm">
-        <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap">
-          <div>
-            <div class="fw-semibold small text-dark">Need the on-call contacts?</div>
-            <small class="text-secondary" style="font-size:0.7rem;">Open the standalone Help Contacts page from the sidebar.</small>
-          </div>
-          <a href="{% url 'help_contacts' %}" class="btn btn-outline-secondary btn-sm">
-            <i class="ti ti-address-book me-1"></i>Help Contacts
-          </a>
-        </div>
       </div>
 
-      <div class="list-group-item border-0 px-3 py-3" id="tc-email">
-        <div class="d-flex align-items-start gap-2">
-          
-          <div class="flex-grow-1">
-            <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
-              <button type="button" class="btn btn-link p-0 text-start text-decoration-none fw-semibold small text-dark" onclick="toggleTask('email')">Email Pre-COB checklist to IT Team</button>
-              <span class="badge bg-light text-secondary border" id="pill-email" style="font-size:0.62rem;">Pending</span>
-            </div>
-            <p class="text-secondary mb-2" style="font-size:0.72rem;">Send the completed checklist to the IT Team distribution list.</p>
-            <div id="tb-email" class="pt-2 border-top">
-              <div class="bg-light rounded-2 p-2 mb-2 border" style="font-size:0.7rem;"><strong>Send to:</strong> IT Team Distribution List</div>
-              <label class="form-label small mb-2">Confirm email sent</label>
-              <div class="d-flex gap-2 flex-wrap">
-                <button class="btn btn-outline-secondary btn-sm" id="yn-email-yes" onclick="selectYN('email','yes')">Email sent</button>
-                <button class="btn btn-primary btn-sm" id="yn-email-no" onclick="selectYN('email','no')">Not yet</button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
+      
 
-      <div class="list-group-item border-0 px-3 py-3" id="tc-hotline">
-        <div class="d-flex align-items-start gap-2">
-          
-          <div class="flex-grow-1">
-            <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
-              <button type="button" class="btn btn-link p-0 text-start text-decoration-none fw-semibold small text-dark" onclick="toggleTask('hotline')">Emergency hotline acknowledged</button>
-              <span class="badge bg-light text-secondary border" id="pill-hotline" style="font-size:0.62rem;">Pending</span>
-            </div>
-            <p class="text-secondary mb-2" style="font-size:0.72rem;">Confirm you have the IT Team emergency hotline number in case of server issues.</p>
-            <div id="tb-hotline" class="pt-2 border-top">
-              <div class="bg-light rounded-2 p-2 mb-2 border" style="font-size:0.7rem;"><strong>Emergency hotline:</strong> Confirm with IT Team</div>
-              <button class="btn btn-outline-secondary btn-sm" id="yn-hotline-ack" onclick="ackHotline()">Acknowledged</button>
-            </div>
-          </div>
-        </div>
-      </div>
+      
 
     </div>
   </div>
 
   <div class="card-footer bg-white border-top py-2 px-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
     <p class="text-secondary mb-0" style="font-size:0.68rem;">The IT Team will start EOD only after receiving this checklist. Local IT staff must remain on-site until approval is confirmed.</p>
-    <div id="submit-btn-wrap">
-      <button class="btn btn-primary btn-sm" id="btn-submit-1" disabled onclick="submitStage1()">
+      <div id="submit-btn-wrap">
+      <button class="btn btn-primary btn-sm small px-3" id="btn-submit-1" disabled onclick="submitStage1()" style="background-color: var(--primary); border-color: var(--primary); color: #fff;">
         <i class="ti ti-send me-1"></i>Submit to IT Team
       </button>
     </div>
@@ -262,15 +229,59 @@
         const row = fragment.querySelector('.unauth-row');
         rowsHost.appendChild(fragment);
         wireRow(row);
+        return row;
       }
 
       addBtn.addEventListener('click', function() {
         addRow();
       });
 
-      addRow();
+      // create two starter rows (one prefilled with AC and 0)
+      rowsHost.innerHTML = '';
+      const first = addRow();
+      const second = addRow();
+      try {
+        const firstCode = first.querySelector('.unauth-code');
+        const firstAmt = first.querySelector('.unauth-amount');
+        const secondAmt = second.querySelector('.unauth-amount');
+        if (firstCode) firstCode.value = 'AC';
+        if (firstAmt) firstAmt.value = '0';
+        if (secondAmt) secondAmt.value = '0';
+        toggleOtherField(first);
+        toggleOtherField(second);
+      } catch (e) {
+        // ignore
+      }
     }
 
-    document.addEventListener('DOMContentLoaded', initUnauthRows);
+    function showUnauth(answer) {
+      const host = document.getElementById('unauth-content');
+      const pill = document.getElementById('pill-unauth');
+      const addBtn = document.getElementById('add-unauth-row');
+      if (!host) return;
+      if (answer === 'yes') {
+        host.style.display = '';
+        if (pill) pill.textContent = 'Found';
+        // ensure rows initialised
+        const rowsHost = document.getElementById('unauth-rows');
+        if (rowsHost && rowsHost.children.length === 0) {
+          initUnauthRows();
+        }
+        if (addBtn) addBtn.disabled = false;
+      } else {
+        host.style.display = 'none';
+        if (pill) pill.textContent = 'No issues';
+        if (addBtn) addBtn.disabled = true;
+      }
+    }
+
+    // expose to global scope for inline onclick handlers
+    window.showUnauth = showUnauth;
+
+    document.addEventListener('DOMContentLoaded', function() {
+      initUnauthRows();
+      // default to hidden until user confirms
+      showUnauth('no');
+    });
   })();
 </script>

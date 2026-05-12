@@ -193,8 +193,28 @@ class ScheduleManager {
         const createScheduleForm = document.getElementById('createScheduleForm');
         if (createScheduleForm) {
             createScheduleForm.addEventListener('submit', (e) => {
+                // If another handler has already confirmed the action, allow submission flow
+                if (createScheduleForm.dataset._confirmed === 'true') {
+                    // remove flag and proceed with our submit handler
+                    delete createScheduleForm.dataset._confirmed;
+                    e.preventDefault();
+                    this.submitCreateSchedule();
+                    return;
+                }
+
+                // Show a confirmation modal before creating the schedule to avoid immediate create
                 e.preventDefault();
-                this.submitCreateSchedule();
+                this.showActionConfirmation({
+                    title: 'Create Schedule',
+                    body: 'Create this schedule now?',
+                    confirmText: 'Create Schedule',
+                    confirmClass: 'btn-primary',
+                    onConfirm: () => {
+                        // mark as confirmed and re-submit so any other listeners can observe
+                        createScheduleForm.dataset._confirmed = 'true';
+                        createScheduleForm.requestSubmit();
+                    }
+                });
             });
         }
 
