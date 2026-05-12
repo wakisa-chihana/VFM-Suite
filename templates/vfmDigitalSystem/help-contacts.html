@@ -1,0 +1,129 @@
+{% extends "vfmDigitalSystem/includes/base.html" %}
+{% load static %}
+
+{% block title %}vfmDigitalSystem - Help Contacts{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-3 py-3">
+  <div class="row mb-3">
+    <div class="col-12">
+      <div class="alert alert-primary border-0 shadow-sm d-flex align-items-start gap-3 mb-0 py-2 px-3" role="alert">
+        <div class="bg-primary bg-opacity-10 rounded-3 d-flex align-items-center justify-content-center" style="width: 34px; height: 34px; flex: 0 0 34px;">
+          <i class="ti ti-help-circle text-primary" style="font-size: 1rem;"></i>
+        </div>
+        <div class="flex-grow-1">
+          <div class="fw-semibold small mb-1">Need help closing the business process?</div>
+          <div class="text-secondary" style="font-size: 0.72rem; line-height: 1.4;">
+            If you are having issues with the close of business execution process, contact the support team below for guidance and escalation. They can help you confirm the correct steps and resolve blocking issues quickly.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cards row: two columns on large screens, stacked on mobile -->
+  <div class="row g-3">
+    <div class="col-12 col-lg-6">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-header bg-white border-bottom py-2 px-3">
+          <h6 class="mb-0 small fw-semibold"><i class="ti ti-user-star me-1 text-primary"></i>Primary Contact</h6>
+        </div>
+        <div class="card-body py-3 px-3 small">
+          <div class="d-flex justify-content-between align-items-start mb-2">
+            <div>
+              <div class="fw-bold">Kingsley Mbewe</div>
+              <div class="text-secondary" style="font-size:0.78rem;">Major Incident Manager</div>
+            </div>
+            <span class="badge bg-primary bg-opacity-10 text-primary small fw-medium">24/7</span>
+          </div>
+          <div class="row g-2 align-items-center">
+            <div class="col-7">
+              <div class="text-secondary" style="font-size:0.68rem;">Mobile</div>
+              <div id="primaryPhone" class="fw-semibold">+265 995 443 985</div>
+            </div>
+            <div class="col-5 text-end">
+              <button class="btn btn-sm btn-outline-secondary small copy-phone-btn" data-phone="+265 995 443 985" data-contact="primary"><i class="ti ti-copy me-1"></i>Copy</button>
+            </div>
+          </div>
+          <div class="row g-2 mt-2">
+            <div class="col-12">
+              <div class="text-secondary" style="font-size:0.68rem;">Email</div>
+              <div class="fw-semibold small">kingsley.mbewe@vfmdigitalsystem.com</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12 col-lg-6">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-header bg-white border-bottom py-2 px-3">
+          <h6 class="mb-0 small fw-semibold"><i class="ti ti-user-check me-1 text-secondary"></i>Secondary Contact</h6>
+        </div>
+        <div class="card-body py-3 px-3 small">
+          <div class="d-flex justify-content-between align-items-start mb-2">
+            <div>
+              <div class="fw-bold">Linda Nyirenda</div>
+              <div class="text-secondary" style="font-size:0.78rem;">Deputy Operations Lead</div>
+            </div>
+            <span class="badge bg-secondary bg-opacity-10 text-secondary small fw-medium">Backup</span>
+          </div>
+          <div class="row g-2 align-items-center">
+            <div class="col-7">
+              <div class="text-secondary" style="font-size:0.68rem;">Mobile</div>
+              <div id="secondaryPhone" class="fw-semibold">+265 996 635 033</div>
+            </div>
+            <div class="col-5 text-end">
+              <button class="btn btn-sm btn-outline-secondary small copy-phone-btn" data-phone="+265 996 635 033" data-contact="secondary"><i class="ti ti-copy me-1"></i>Copy</button>
+            </div>
+          </div>
+          <div class="row g-2 mt-2">
+            <div class="col-12">
+              <div class="text-secondary" style="font-size:0.68rem;">Email</div>
+              <div class="fw-semibold small">linda.nyirenda@vfmdigitalsystem.com</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+
+{% block extra_js %}
+<script>
+  (function(){
+    function showTransient(msg){
+      var el = document.createElement('div');
+      el.className = 'toast align-items-center text-white bg-dark border-0';
+      el.style.position = 'fixed';
+      el.style.right = '16px';
+      el.style.bottom = '16px';
+      el.style.zIndex = 1200;
+      el.style.padding = '8px 12px';
+      el.style.borderRadius = '6px';
+      el.innerText = msg;
+      document.body.appendChild(el);
+      setTimeout(function(){ el.remove(); }, 1400);
+    }
+
+    async function copyPhone(phone, name){
+      if(!phone) return showTransient('No number to copy');
+      try{ await navigator.clipboard.writeText(phone); showTransient(name + ' copied: ' + phone); }
+      catch(e){
+        var ta = document.createElement('textarea'); ta.value = phone; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
+        showTransient(name + ' copied: ' + phone);
+      }
+    }
+
+    document.querySelectorAll('.copy-phone-btn').forEach(function(btn){
+      btn.addEventListener('click', function(e){ e.preventDefault(); var phone = btn.getAttribute('data-phone'); var name = btn.getAttribute('data-contact') === 'primary' ? 'Kingsley Mbewe' : 'Linda Nyirenda'; copyPhone(phone, name); });
+    });
+
+    var refreshBtn = document.getElementById('refreshHelpHint');
+    if(refreshBtn) refreshBtn.addEventListener('click', function(e){ e.preventDefault(); showTransient('Help contacts refreshed'); });
+  })();
+</script>
+{% endblock %}
+{% endblock %}

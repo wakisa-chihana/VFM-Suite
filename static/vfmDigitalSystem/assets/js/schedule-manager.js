@@ -26,6 +26,23 @@ class ScheduleManager {
         this.loadActivities();
         // Ensure modal event listener is set up after a short delay for DOM readiness
         setTimeout(() => this.setupModalListener(), 100);
+        // Allow deep-linking directly into the override modal from COB.
+        setTimeout(() => this.openOverrideModalFromQuery(), 200);
+    }
+
+    openOverrideModalFromQuery() {
+        const url = new URL(window.location.href);
+        if (url.searchParams.get('open') !== 'override') return;
+
+        const modalEl = document.getElementById('overrideModal');
+        if (!modalEl) return;
+
+        const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+        modal.show();
+
+        // Remove the query parameter so refreshes don't keep reopening the modal.
+        url.searchParams.delete('open');
+        window.history.replaceState({}, '', url.pathname + url.search + url.hash);
     }
 
     setupModalListener() {
@@ -193,8 +210,28 @@ class ScheduleManager {
         const createScheduleForm = document.getElementById('createScheduleForm');
         if (createScheduleForm) {
             createScheduleForm.addEventListener('submit', (e) => {
+                // If another handler has already confirmed the action, allow submission flow
+                if (createScheduleForm.dataset._confirmed === 'true') {
+                    // remove flag and proceed with our submit handler
+                    delete createScheduleForm.dataset._confirmed;
+                    e.preventDefault();
+                    this.submitCreateSchedule();
+                    return;
+                }
+
+                // Show a confirmation modal before creating the schedule to avoid immediate create
                 e.preventDefault();
-                this.submitCreateSchedule();
+                this.showActionConfirmation({
+                    title: 'Create Schedule',
+                    body: 'Create this schedule now?',
+                    confirmText: 'Create Schedule',
+                    confirmClass: '',
+                    onConfirm: () => {
+                        // mark as confirmed and re-submit so any other listeners can observe
+                        createScheduleForm.dataset._confirmed = 'true';
+                        createScheduleForm.requestSubmit();
+                    }
+                });
             });
         }
 

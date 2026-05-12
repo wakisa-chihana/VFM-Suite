@@ -54,9 +54,9 @@
               </li>
             </ul>
           </div>
-          <button class="btn btn-primary btn-sm small" data-bs-toggle="modal" data-bs-target="#createScheduleModal">
-            <i class="ti ti-plus me-1"></i>New Schedule
-          </button>
+            <button class="btn btn-primary btn-sm small px-3" data-bs-toggle="modal" data-bs-target="#createScheduleModal">
+              <i class="ti ti-plus me-1"></i>New Schedule
+            </button>
         </div>
       </div>
     </div>
@@ -525,11 +525,19 @@ document.addEventListener('DOMContentLoaded', function() {
       function cleanup() {
         confirmBtn.removeEventListener('click', onConfirm);
         modalEl.removeEventListener('hidden.bs.modal', onCancel);
+        modalEl.removeEventListener('shown.bs.modal', onShown);
         try { bsModal.hide(); } catch (e) {}
       }
 
+      // Ensure no element outside the modal keeps focus when modal is shown
+      try { document.activeElement && document.activeElement.blur(); } catch (e) {}
+
+      // After modal is shown, focus the confirm button to keep focus inside the modal
+      function onShown() { try { confirmBtn.focus(); } catch (e) {} }
+
       confirmBtn.addEventListener('click', onConfirm);
       modalEl.addEventListener('hidden.bs.modal', onCancel);
+      modalEl.addEventListener('shown.bs.modal', onShown);
       bsModal.show();
     });
   }
@@ -1041,18 +1049,6 @@ document.addEventListener('DOMContentLoaded', function() {
         e.preventDefault();
         createScheduleForm.dispatchEvent(new Event('submit'));
       }
-    });
-
-    createScheduleForm.addEventListener('submit', async function handler(e) {
-      if (this.dataset._confirmed === 'true') {
-        delete this.dataset._confirmed;
-        return; // allow native submission
-      }
-      e.preventDefault();
-      const confirmed = await confirmAction('Create Schedule', 'Create this schedule now?');
-      if (!confirmed) return;
-      this.dataset._confirmed = 'true';
-      this.requestSubmit();
     });
   }
 });
