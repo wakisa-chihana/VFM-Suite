@@ -5,6 +5,7 @@ urlpatterns = [
     # Pages
     path('', views.dashboard, name='dashboard'),
     path('schedules/', views.schedules, name='schedules'),
+    path('help-contacts/', views.help_contacts, name='help_contacts'),
     path('cob/', views.cob, name='cob'),
     
     # Holidays API

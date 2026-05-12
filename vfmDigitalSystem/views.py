@@ -14,7 +14,7 @@ try:
     import holidays
 except ImportError:  # pragma: no cover - handled at runtime if the package is missing
     holidays = None
-
+@login_required
 @app_view(
     app_slug='digital-system',
     app_name='Digital System',
@@ -34,8 +34,82 @@ def schedules(request):
 
 
 @login_required
+def help_contacts(request):
+    return render(request, 'vfmDigitalSystem/help-contacts.html')
+
+
+@login_required
 def cob(request):
-    return render(request, 'vfmDigitalSystem/COB.html')
+    """
+    COB (Close of Business) view.
+    Accessible if:
+    1. User is scheduled for today's COB, OR
+    2. User is covering via an active override, OR
+    3. User voluntarily performs COB for a colleague (passed as query param)
+    """
+    from django.shortcuts import render
+    from datetime import date
+    
+    today = date.today()
+    scheduled_user = request.user
+    is_override = False
+    override_reason = None
+    
+    # Check if user is performing COB for someone else
+    on_behalf_of = request.GET.get('on_behalf_of')
+    if on_behalf_of:
+        # User is volunteering to do COB for a colleague
+        try:
+            scheduled_user = request.user.__class__.objects.get(id=on_behalf_of)
+        except request.user.__class__.DoesNotExist:
+            context = {'error': 'User not found'}
+            return render(request, 'vfmDigitalSystem/COB.html', context, status=403)
+    
+    # Check if the scheduled user has a COB responsibility today
+    # (Has a schedule instance covering today)
+    has_schedule_today = ScheduleInstance.objects.filter(
+        member__user=scheduled_user,
+        start_date__lte=today,
+        end_date__gte=today
+    ).exists()
+    
+    # Check if user is covering via an active override
+    if not has_schedule_today:
+        has_override_today = ScheduleOverride.objects.filter(
+            replacement_user=scheduled_user,
+            start_date__lte=today,
+            end_date__gte=today,
+            is_active=True
+        ).exists()
+        
+        if has_override_today:
+            has_schedule_today = True
+            is_override = True
+            # Get override reason if available
+            override = ScheduleOverride.objects.filter(
+                replacement_user=scheduled_user,
+                start_date__lte=today,
+                end_date__gte=today,
+                is_active=True
+            ).first()
+            if override:
+                override_reason = override.reason
+    
+    if not has_schedule_today:
+        context = {
+            'error': 'You are not scheduled for COB today. COB can only be performed during your scheduled period.',
+            'current_user': request.user,
+        }
+        return render(request, 'vfmDigitalSystem/COB.html', context, status=403)
+    
+    context = {
+        'scheduled_user': scheduled_user,
+        'is_on_behalf_of': on_behalf_of is not None,
+        'is_override': is_override,
+        'override_reason': override_reason,
+    }
+    
+    return render(request, 'vfmDigitalSystem/COB.html', context)
 
 
 def _resolve_schedule_coverage(schedule, start_date, end_date):
