@@ -125,8 +125,8 @@
           <button class="btn btn-outline-secondary btn-sm flex-grow-1" onclick="window.history.back()">
             <i class="ti ti-arrow-left me-1" style="font-size: 0.75rem;"></i>Go Back
           </button>
-          <button class="btn btn-primary btn-sm flex-grow-1" onclick="doForFriend()">
-            <i class="ti ti-users me-1" style="font-size: 0.75rem;"></i>Do for Friend
+          <button class="btn btn-primary btn-sm flex-grow-1" onclick="createOverride()">
+            <i class="ti ti-user-edit me-1" style="font-size: 0.75rem;"></i>Create Override
           </button>
         </div>
       </div>
@@ -137,90 +137,241 @@
 <style>
 .tab-panel { display: none; }
 .tab-panel.active { display: block; }
+
+/* Match the blurred popup treatment used on the schedules page */
+.modal-content {
+  animation: slideInUp 0.3s ease;
+  backdrop-filter: blur(0px);
+}
+
+.modal-backdrop {
+  backdrop-filter: blur(12px);
+  background-color: rgba(0, 0, 0, 0.4);
+}
+
+.modal-backdrop.show {
+  opacity: 1;
+  backdrop-filter: blur(12px);
+}
+
+.modal.fade.show {
+  animation: fadeIn 0.3s ease;
+}
+
+@keyframes slideInUp {
+  from {
+    transform: translateY(20px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
 </style>
 
 <script>
-// Initialize
-document.addEventListener('DOMContentLoaded', () => {
-  const now = new Date();
-  const cobError = '{{ error|default:""|escapejs }}';
-  document.getElementById('cobDate').textContent = now.toLocaleDateString('en-GB', {day:'2-digit',month:'short',year:'numeric'});
+/*
+  COB Page Model
+  - Centralizes page state and handlers for the COB flow
+  - Manages Actual COB Time (default 20:00 CAT; uses delay time if entered)
+  - Exposes global handlers used by inline attributes: toggleTask, selectYN, ackHotline, submitStage1
+*/
+(function(){
+  class CobModel {
+    constructor() {
+      this.defaultCob = '20:00 CAT';
+      this.handoverEl = document.getElementById('handoverTimeValue');
+      this.actualEl = document.getElementById('actualCobTimeValue');
+      this.dateEl = document.getElementById('cobDate');
 
-  if (cobError) {
-    const modal = new bootstrap.Modal(document.getElementById('errorModal'));
-    document.getElementById('errorModalText').textContent = cobError;
-    modal.show();
-  }
+      // Pre-COB controls
+      this.delayWrap = document.getElementById('delay-actual-wrap');
+      this.delayInput = document.getElementById('delay-actual-time');
+      this.delayNoBtn = document.getElementById('yn-delay-no');
+      this.delayYesBtn = document.getElementById('yn-delay-yes');
 
-  const handoverTimeValue = document.getElementById('handoverTimeValue');
-  const actualCobTimeValue = document.getElementById('actualCobTimeValue');
-  const delayActualWrap = document.getElementById('delay-actual-wrap');
-  const delayActualInput = document.getElementById('delay-actual-time');
-  const delayNoBtn = document.getElementById('yn-delay-no');
-  const delayYesBtn = document.getElementById('yn-delay-yes');
-
-  function formatCobTime(value) {
-    if (!value) {
-      return handoverTimeValue ? handoverTimeValue.textContent.trim() : '20:00 CAT';
-    }
-    return value.includes('CAT') ? value : value + ' CAT';
-  }
-
-  function syncActualCobTime() {
-    if (!actualCobTimeValue) {
-      return;
+      this.init();
     }
 
-    const fallbackTime = handoverTimeValue ? handoverTimeValue.textContent.trim() : '20:00 CAT';
-    const enteredTime = delayActualInput && delayActualInput.value ? delayActualInput.value : '';
-    actualCobTimeValue.textContent = formatCobTime(enteredTime || fallbackTime);
-  }
+    init() {
+      this.setDate();
+      this.handleServerError();
+      this.wireDelayControls();
+      this.syncActualCobTime();
 
-  function setDelayMode(isDelayed) {
-    if (delayActualWrap) {
-      delayActualWrap.style.display = isDelayed ? 'block' : 'none';
-    }
-
-    if (!isDelayed && delayActualInput) {
-      delayActualInput.value = '';
-    }
-
-    syncActualCobTime();
-  }
-
-  if (delayActualInput) {
-    delayActualInput.addEventListener('input', syncActualCobTime);
-    delayActualInput.addEventListener('change', syncActualCobTime);
-  }
-
-  if (delayNoBtn) {
-    delayNoBtn.addEventListener('click', function() {
-      setDelayMode(false);
-    });
-  }
-
-  if (delayYesBtn) {
-    delayYesBtn.addEventListener('click', function() {
-      setDelayMode(true);
-      if (delayActualInput) {
-        delayActualInput.focus();
+      // If Pre-COB component has its own initialiser, call it
+      if (typeof initUnauthRows === 'function') {
+        try { initUnauthRows(); } catch(e){}
       }
-    });
+
+      // expose API
+      window.toggleTask = this.toggleTask.bind(this);
+      window.selectYN = this.selectYN.bind(this);
+      window.ackHotline = this.ackHotline.bind(this);
+      window.submitStage1 = this.submitStage1.bind(this);
+    }
+
+    setDate(){
+      const now = new Date();
+      if (this.dateEl) {
+        this.dateEl.textContent = now.toLocaleDateString('en-GB', {day:'2-digit',month:'short',year:'numeric'});
+      }
+    }
+
+    handleServerError(){
+      const cobError = '{{ error|default:""|escapejs }}';
+      if (cobError) {
+        const modal = new bootstrap.Modal(document.getElementById('errorModal'));
+        const text = document.getElementById('errorModalText');
+        if (text) text.textContent = cobError;
+        if (modal) modal.show();
+      }
+    }
+
+    formatCobTime(value){
+      if (!value) {
+        return this.handoverEl ? this.handoverEl.textContent.trim() : this.defaultCob;
+      }
+      // if input type=time, it's like '20:00' -> append CAT
+      return value.includes('CAT') ? value : value + ' CAT';
+    }
+
+    syncActualCobTime(){
+      if (!this.actualEl) return;
+      const fallback = this.handoverEl ? this.handoverEl.textContent.trim() : this.defaultCob;
+      const entered = this.delayInput && this.delayInput.value ? this.delayInput.value : '';
+      this.actualEl.textContent = this.formatCobTime(entered || fallback);
+    }
+
+    wireDelayControls(){
+      if (this.delayInput) {
+        this.delayInput.addEventListener('input', () => this.syncActualCobTime());
+        this.delayInput.addEventListener('change', () => this.syncActualCobTime());
+      }
+
+      if (this.delayNoBtn) this.delayNoBtn.addEventListener('click', () => this.setDelayMode(false));
+      if (this.delayYesBtn) this.delayYesBtn.addEventListener('click', () => { this.setDelayMode(true); if (this.delayInput) this.delayInput.focus(); });
+    }
+
+    setDelayMode(isDelayed){
+      if (this.delayWrap) this.delayWrap.style.display = isDelayed ? 'block' : 'none';
+      if (!isDelayed && this.delayInput) this.delayInput.value = '';
+      this.syncActualCobTime();
+    }
+
+    // UI helpers used by inline attributes
+    toggleTask(taskId){
+      const tb = document.getElementById('tb-'+taskId);
+      const pill = document.getElementById('pill-'+taskId);
+      if (!tb) return;
+      const isOpen = tb.style.display !== '' && tb.style.display !== 'block';
+      tb.style.display = isOpen ? 'block' : 'none';
+      if (pill) pill.textContent = isOpen ? 'Open' : (pill.textContent === 'Pending' ? 'Pending' : pill.textContent);
+    }
+
+    selectYN(taskId, choice){
+      const pill = document.getElementById('pill-'+taskId);
+      if (!pill) return;
+      if (choice === 'yes') {
+        pill.textContent = 'Done';
+        pill.classList.remove('bg-light');
+      } else if (choice === 'no') {
+        pill.textContent = 'Escalating';
+      }
+      // enable submit button if most critical tasks marked Done (simple heuristic)
+      this.updateSubmitState();
+    }
+
+    ackHotline(){
+      const pill = document.getElementById('pill-hotline');
+      if (pill) pill.textContent = 'Acknowledged';
+      this.updateSubmitState();
+    }
+
+    updateSubmitState(){
+      const submit = document.getElementById('btn-submit-1');
+      if (!submit) return;
+      // Simple rule: if delay check, sysdate and changes have pills not 'Pending', enable submit
+      const keys = ['delay','sysdate','changes'];
+      const allDone = keys.every(k => {
+        const p = document.getElementById('pill-'+k);
+        return p && p.textContent && p.textContent.trim().toLowerCase() !== 'pending';
+      });
+      submit.disabled = !allDone;
+    }
+
+    gatherUnauthRows(){
+      const rows = [];
+      const host = document.getElementById('unauth-rows');
+      if (!host) return rows;
+      host.querySelectorAll('.unauth-row').forEach(r => {
+        const code = (r.querySelector('.unauth-code') || {}).value || '';
+        const other = (r.querySelector('.unauth-other') || {}).value || '';
+        const amount = (r.querySelector('.unauth-amount') || {}).value || '';
+        rows.push({ code: code === 'OTHER' ? other : code, amount });
+      });
+      return rows;
+    }
+
+    async submitStage1(){
+      // collect values
+      const delay = this.delayInput && this.delayInput.value ? this.delayInput.value : null;
+      const actualCob = this.actualEl ? this.actualEl.textContent.trim() : this.defaultCob;
+      const unauth = this.gatherUnauthRows();
+
+      const payload = {
+        actual_cob_time: actualCob,
+        delay_time: delay,
+        unauthorised: unauth,
+      };
+
+      // simple client-side validation
+      if (!payload.actual_cob_time) {
+        alert('Actual COB time is required');
+        return;
+      }
+
+      // TODO: POST to server endpoint if available. For now, log and advance tab.
+      console.log('[COB] Submitting Pre-COB checklist', payload);
+
+      // show success toast (simple alert for now)
+      try {
+        // if an API exists, you can uncomment and adapt the fetch below
+        // const res = await fetch('/vfmDigitalSystem/api/pre_cob/submit/', { method: 'POST', headers: {'Content-Type':'application/json','X-CSRFToken': this.getCookie('csrftoken')}, body: JSON.stringify(payload)});
+        // const data = await res.json();
+        // if (data.success) { ... }
+        alert('Checklist submitted (demo).');
+        // unlock next panel
+        goTab(2);
+      } catch (e) {
+        console.error('submitStage1 error', e);
+        alert('Failed to submit checklist');
+      }
+    }
+
+    // helper to get CSRF (if needed later)
+    getCookie(name) {
+      const v = document.cookie.match('(^|;)\\s*' + name + '\\s*=\\s*([^;]+)');
+      return v ? v.pop() : '';
+    }
   }
 
-  syncActualCobTime();
-});
-
-function goTab(n) {
-  [1,2,3].forEach(i => {
-    const panel = document.getElementById('panel-'+i);
-    if (panel) panel.classList.toggle('active', i===n);
+  // instantiate model on DOM ready
+  document.addEventListener('DOMContentLoaded', function(){
+    window.COB = new CobModel();
   });
-}
 
-function doForFriend() {
-  window.location.href = '/vfmDigitalSystem/schedules/';
-}
+  // expose goTab and createOverride for other scripts
+  window.goTab = function(n){ [1,2,3].forEach(i=>{const panel=document.getElementById('panel-'+i); if(panel) panel.classList.toggle('active', i===n);}); };
+  window.createOverride = function(){ window.location.href = '/vfmDigitalSystem/schedules/?open=override'; };
+
+})();
 </script>
 
 {% endblock %}

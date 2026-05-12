@@ -13,6 +13,140 @@ except ImportError:
     holidays = None
 
 
+class PreCOBSubmission(models.Model):
+    """A record of a Pre-COB checklist submission.
+
+    Stores the submitter and context for the submission. If the COB was
+    allowed via a schedule override, link to that `ScheduleOverride`.
+    The actual COB time is stored as a string to preserve the 'CAT' suffix
+    when present; an optional `delay_time` stores a precise time.
+    optional delay time, and free-text notes.
+    """
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name='precob_submissions',
+        help_text='User who submitted the Pre-COB checklist'
+    )
+    # If this submission was permitted by a schedule override, link it here.
+    override = models.ForeignKey(
+        'ScheduleOverride',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='precob_submissions_by_override',
+        help_text='Optional schedule override that allowed this COB to be performed'
+    )
+    schedule = models.ForeignKey(
+        'Schedule',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='precob_submissions',
+        help_text='Optional schedule context when submission is tied to a rotation'
+    )
+
+    # Store time as text to preserve timezone suffix (e.g., "20:00 CAT").
+    actual_cob_time = models.CharField(max_length=32, blank=True)
+    # Optional precise delay time field (stores HH:MM)
+    delay_time = models.TimeField(null=True, blank=True)
+
+    # Flags and metadata
+    is_override = models.BooleanField(default=False, help_text='Was this COB performed under an override?')
+    override_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='precob_overrides',
+        help_text='User who approved an override (if applicable)'
+    )
+
+    notes = models.TextField(blank=True)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        app_label = 'vfmDigitalSystem'
+        ordering = ['-created_at']
+        verbose_name = 'Pre-COB submission'
+        verbose_name_plural = 'Pre-COB submissions'
+
+    def __str__(self):
+        who = self.user.get_full_name() if self.user else str(self.id)
+        return f"Pre-COB · {who} · {self.created_at.strftime('%Y-%m-%d %H:%M')}"
+
+
+class UnauthorisedAmount(models.Model):
+    """A single unauthorised amount found during the Pre-COB check.
+
+    Linked to a `PreCOBSubmission`.
+    """
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    submission = models.ForeignKey(
+        PreCOBSubmission,
+        on_delete=models.CASCADE,
+        related_name='unauthorised_rows'
+    )
+    code = models.CharField(max_length=50, help_text='Account code or "OTHER"')
+    other = models.CharField(max_length=200, blank=True, help_text='Free-text when code=OTHER')
+    amount = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        app_label = 'vfmDigitalSystem'
+        ordering = ['submission', 'created_at']
+        verbose_name = 'Unauthorised amount'
+        verbose_name_plural = 'Unauthorised amounts'
+
+    def display_code(self):
+        return self.other if self.code == 'OTHER' and self.other else self.code
+
+    def __str__(self):
+        return f"{self.display_code()} · {self.amount}"
+
+
+class COBConfig(models.Model):
+    """Configurable settings for COB behaviour.
+
+    Keeping this lightweight: one or more rows may exist but the application
+    should use the most recently created active row or the first active one.
+    """
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    default_cob_time_label = models.CharField(
+        max_length=32,
+        default='20:00 CAT',
+        help_text='Display label used for the default COB time (e.g., "20:00 CAT")'
+    )
+    default_cob_time = models.TimeField(
+        null=True,
+        blank=True,
+        help_text='Optional precise default time (HH:MM). When present this is used programmatically.'
+    )
+    timezone_label = models.CharField(max_length=16, default='CAT')
+    is_active = models.BooleanField(default=True, help_text='Use this config when active')
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        app_label = 'vfmDigitalSystem'
+        ordering = ['-created_at']
+        verbose_name = 'COB configuration'
+        verbose_name_plural = 'COB configurations'
+
+    def __str__(self):
+        return f"COB config · {self.default_cob_time_label} ({'active' if self.is_active else 'inactive'})"
+
+    @classmethod
+    def get_active_config(cls):
+        return cls.objects.filter(is_active=True).order_by('-created_at').first()
+
 # ---------------------------------------------------------------------------
 # Schedule models
 # - Schedule: defines a rotation (name, start date, rotation type)

@@ -26,6 +26,23 @@ class ScheduleManager {
         this.loadActivities();
         // Ensure modal event listener is set up after a short delay for DOM readiness
         setTimeout(() => this.setupModalListener(), 100);
+        // Allow deep-linking directly into the override modal from COB.
+        setTimeout(() => this.openOverrideModalFromQuery(), 200);
+    }
+
+    openOverrideModalFromQuery() {
+        const url = new URL(window.location.href);
+        if (url.searchParams.get('open') !== 'override') return;
+
+        const modalEl = document.getElementById('overrideModal');
+        if (!modalEl) return;
+
+        const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+        modal.show();
+
+        // Remove the query parameter so refreshes don't keep reopening the modal.
+        url.searchParams.delete('open');
+        window.history.replaceState({}, '', url.pathname + url.search + url.hash);
     }
 
     setupModalListener() {
@@ -208,7 +225,7 @@ class ScheduleManager {
                     title: 'Create Schedule',
                     body: 'Create this schedule now?',
                     confirmText: 'Create Schedule',
-                    confirmClass: 'btn-primary',
+                    confirmClass: '',
                     onConfirm: () => {
                         // mark as confirmed and re-submit so any other listeners can observe
                         createScheduleForm.dataset._confirmed = 'true';

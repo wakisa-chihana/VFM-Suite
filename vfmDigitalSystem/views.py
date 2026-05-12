@@ -58,15 +58,44 @@ def cob(request):
     is_override = False
     override_reason = None
     
-    # Check if user is performing COB for someone else
+    # Check if user is attempting to perform COB on behalf of a colleague
     on_behalf_of = request.GET.get('on_behalf_of')
     if on_behalf_of:
-        # User is volunteering to do COB for a colleague
+        # Only allow when there is an active ScheduleOverride granting the
+        # current user permission to cover the colleague for today.
         try:
-            scheduled_user = request.user.__class__.objects.get(id=on_behalf_of)
+            original_user = request.user.__class__.objects.get(id=on_behalf_of)
         except request.user.__class__.DoesNotExist:
             context = {'error': 'User not found'}
             return render(request, 'vfmDigitalSystem/COB.html', context, status=403)
+
+        # Verify an active override exists where original_user is the one being
+        # replaced and the replacement_user is the current user.
+        has_override_for_colleague = ScheduleOverride.objects.filter(
+            original_user=original_user,
+            replacement_user=request.user,
+            start_date__lte=today,
+            end_date__gte=today,
+            is_active=True
+        ).exists()
+
+        if not has_override_for_colleague:
+            context = {
+                'error': 'Schedule override required to perform COB for a colleague today. Please create an override first.'
+            }
+            return render(request, 'vfmDigitalSystem/COB.html', context, status=403)
+
+        # Allowed: treat the context as doing COB on behalf of the original user
+        scheduled_user = original_user
+        is_override = True
+        override = ScheduleOverride.objects.filter(
+            original_user=original_user,
+            replacement_user=request.user,
+            start_date__lte=today,
+            end_date__gte=today,
+            is_active=True
+        ).first()
+        override_reason = override.reason if override else None
     
     # Check if the scheduled user has a COB responsibility today
     # (Has a schedule instance covering today)
