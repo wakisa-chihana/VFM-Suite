@@ -28,6 +28,9 @@ except ImportError:  # pragma: no cover - handled at runtime if the package is m
 def dashboard(request):
     return render(request, 'vfmDigitalSystem/dashboard.html')
 
+def reports(request):
+    return render(request, 'vfmDigitalSystem/reports.html')
+
 @login_required
 def schedules(request):
     return render(request, 'vfmDigitalSystem/schedules.html')
