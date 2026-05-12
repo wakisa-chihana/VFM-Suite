@@ -7,32 +7,6 @@
 <!-- MAIN CONTENT -->
 <div class="container-fluid">
   
-  <!-- Top Bar -->
-  <div class="row mb-2">
-    <div class="col-12">
-      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
-        <nav aria-label="breadcrumb">
-          <ol class="breadcrumb small mb-0">
-            <li class="breadcrumb-item"><a href="#" class="text-decoration-none text-secondary">Operations</a></li>
-            <li class="breadcrumb-item active fw-medium">Close of Business</li>
-          </ol>
-        </nav>
-        <div class="d-flex gap-1">
-          <div class="dropdown">
-            <button class="btn btn-outline-secondary btn-sm dropdown-toggle small" data-bs-toggle="dropdown">
-              <i class="ti ti-menu-2 me-1"></i>Actions
-            </button>
-            <ul class="dropdown-menu dropdown-menu-end shadow-sm small">
-              <li><a class="dropdown-item" href="#"><i class="ti ti-refresh me-2"></i>Reset Progress</a></li>
-              <li><hr class="dropdown-divider"></li>
-              <li><a class="dropdown-item" href="#"><i class="ti ti-help me-2"></i>Help</a></li>
-            </ul>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
   <!-- Status Stats -->
   <div class="row g-2 mb-3">
     <div class="col-lg-3 col-md-6">
@@ -74,28 +48,18 @@
         <div class="card-body py-2 px-3">
           <div class="d-flex justify-content-between align-items-start">
             <div>
-              <p class="text-secondary mb-0" style="font-size: 0.65rem; letter-spacing: 0.5px;">HANDOVER TIME</p>
-              <h6 class="fw-bold mb-0" style="font-size: 0.85rem;">20:00 CAT</h6>
-              <small style="font-size: 0.58rem;" class="text-secondary">Scheduled</small>
+              <p class="text-secondary mb-0" style="font-size: 0.65rem; letter-spacing: 0.5px;">ACTUAL COB TIME</p>
+              <h6 class="fw-bold mb-0" id="actualCobTimeValue" style="font-size: 0.85rem;">20:00 CAT</h6>
+              <small style="font-size: 0.58rem;" class="text-secondary">Uses delay time if entered</small>
             </div>
-            <div class="bg-warning bg-opacity-10 rounded-2 d-flex align-items-center justify-content-center p-2">
-              <i class="ti ti-clock text-warning" style="font-size: 0.9rem;"></i>
+            <div class="bg-success bg-opacity-10 rounded-2 d-flex align-items-center justify-content-center p-2">
+              <i class="ti ti-alarm text-success" style="font-size: 0.9rem;"></i>
             </div>
           </div>
         </div>
       </div>
     </div>
     
-    <div class="col-lg-3 col-md-6">
-      <div class="card border-0 shadow-sm h-100">
-        <div class="card-body py-2 px-3">
-          <p class="text-secondary mb-1" style="font-size: 0.65rem; letter-spacing: 0.5px;">STATUS</p>
-          <div class="d-flex align-items-center gap-2">
-            <span class="badge bg-warning-subtle text-warning-emphasis" style="font-size: 0.65rem;">In Progress</span>
-          </div>
-        </div>
-      </div>
-    </div>
   </div>
 
   <!-- Stage Content (Tabs) -->
@@ -187,6 +151,64 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('errorModalText').textContent = cobError;
     modal.show();
   }
+
+  const handoverTimeValue = document.getElementById('handoverTimeValue');
+  const actualCobTimeValue = document.getElementById('actualCobTimeValue');
+  const delayActualWrap = document.getElementById('delay-actual-wrap');
+  const delayActualInput = document.getElementById('delay-actual-time');
+  const delayNoBtn = document.getElementById('yn-delay-no');
+  const delayYesBtn = document.getElementById('yn-delay-yes');
+
+  function formatCobTime(value) {
+    if (!value) {
+      return handoverTimeValue ? handoverTimeValue.textContent.trim() : '20:00 CAT';
+    }
+    return value.includes('CAT') ? value : value + ' CAT';
+  }
+
+  function syncActualCobTime() {
+    if (!actualCobTimeValue) {
+      return;
+    }
+
+    const fallbackTime = handoverTimeValue ? handoverTimeValue.textContent.trim() : '20:00 CAT';
+    const enteredTime = delayActualInput && delayActualInput.value ? delayActualInput.value : '';
+    actualCobTimeValue.textContent = formatCobTime(enteredTime || fallbackTime);
+  }
+
+  function setDelayMode(isDelayed) {
+    if (delayActualWrap) {
+      delayActualWrap.style.display = isDelayed ? 'block' : 'none';
+    }
+
+    if (!isDelayed && delayActualInput) {
+      delayActualInput.value = '';
+    }
+
+    syncActualCobTime();
+  }
+
+  if (delayActualInput) {
+    delayActualInput.addEventListener('input', syncActualCobTime);
+    delayActualInput.addEventListener('change', syncActualCobTime);
+  }
+
+  if (delayNoBtn) {
+    delayNoBtn.addEventListener('click', function() {
+      setDelayMode(false);
+    });
+  }
+
+  if (delayYesBtn) {
+    delayYesBtn.addEventListener('click', function() {
+      setDelayMode(true);
+      if (delayActualInput) {
+        delayActualInput.focus();
+      }
+    });
+  }
+
+  syncActualCobTime();
 });
 
 function goTab(n) {
