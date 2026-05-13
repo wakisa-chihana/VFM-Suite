@@ -62,6 +62,76 @@
     
   </div>
 
+  <div class="row g-2 mb-3">
+    <div class="col-lg-8">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body py-2 px-3">
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+            <h6 class="mb-0" style="font-size: 0.82rem;">COB Process Tracker</h6>
+            <a href="{% url 'cob_reports' %}" class="small">View full COB reports</a>
+          </div>
+          <div class="row g-2">
+            <div class="col-md-6">
+              <div class="border rounded-2 p-2 h-100">
+                <p class="mb-1 text-secondary" style="font-size: 0.65rem; letter-spacing: 0.4px;">INCOMPLETE / PENDING</p>
+                <h6 class="mb-1" style="font-size: 0.82rem;">{{ pending_count }}</h6>
+                {% if active_incomplete_draft %}
+                <small class="text-secondary" style="font-size: 0.62rem;">Resuming {{ active_incomplete_draft.for_date|date:"d M Y" }} from step {{ active_incomplete_draft.current_step }}.</small>
+                {% else %}
+                <small class="text-secondary" style="font-size: 0.62rem;">No active unfinished draft.</small>
+                {% endif %}
+              </div>
+            </div>
+            <div class="col-md-6">
+              <div class="border rounded-2 p-2 h-100">
+                <p class="mb-1 text-secondary" style="font-size: 0.65rem; letter-spacing: 0.4px;">COMPLETED</p>
+                <h6 class="mb-1" style="font-size: 0.82rem;">{{ completed_count }}</h6>
+                <small class="text-secondary" style="font-size: 0.62rem;">Marked complete only after final required step is submitted.</small>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-4">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body py-2 px-3">
+          <p class="mb-1 text-secondary" style="font-size: 0.65rem; letter-spacing: 0.4px;">CURRENT WORKFLOW STATUS</p>
+          <p class="mb-1" style="font-size: 0.72rem;">Step {{ cob_draft_step|default:1 }} of 3</p>
+          {% widthratio cob_draft_step|default:1 3 100 as workflow_progress %}
+          <div class="progress" style="height: 5px;">
+            <div class="progress-bar" style="width: {{ workflow_progress }}%;"></div>
+          </div>
+          <small class="text-secondary d-block mt-2" style="font-size: 0.62rem;">Progress autosaves, so you can refresh or return later without losing data.</small>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Step Navigation -->
+  <div class="row mb-2">
+    <div class="col-12">
+      <div class="card border-0 shadow-sm">
+        <div class="card-body py-2 px-2">
+          <div id="cob-steps-nav" class="d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-outline-secondary btn-sm small cob-step-btn" data-step-tab="1" onclick="goTab(1)">
+              <span class="cob-step-num">1</span>
+              <span>Pre-COB</span>
+            </button>
+            <button type="button" class="btn btn-outline-secondary btn-sm small cob-step-btn" data-step-tab="2" onclick="goTab(2)">
+              <span class="cob-step-num">2</span>
+              <span>EOD Processing</span>
+            </button>
+            <button type="button" class="btn btn-outline-secondary btn-sm small cob-step-btn" data-step-tab="3" onclick="goTab(3)">
+              <span class="cob-step-num">3</span>
+              <span>Post-COB Review</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Stage Content (Tabs) -->
   <div class="row mb-3">
     <div class="col-12">
@@ -80,6 +150,10 @@
               <p class="text-secondary small">Complete Pre-COB checklist to unlock EOD Processing</p>
             </div>
             <div id="panel-2-content" style="display:none" class="p-3">
+              <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+                <span class="small text-secondary">Review the next step. You can return to Pre-COB and edit before finishing the workflow.</span>
+                <button type="button" class="btn btn-outline-secondary btn-sm small" onclick="goTab(1)">Back to Pre-COB</button>
+              </div>
               <div class="d-flex justify-content-between align-items-center mb-3">
                 <span class="small" id="prog-text-2">0 / 6 steps</span>
                 <div class="progress flex-grow-1 ms-2" style="height: 4px;">
@@ -101,6 +175,10 @@
               <p class="text-secondary small">Complete EOD Processing to unlock Post-COB Review</p>
             </div>
             <div id="panel-3-content" style="display:none" class="p-3">
+              <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+                <span class="small text-secondary">Final review stage. Go back if you still need to change earlier answers.</span>
+                <button type="button" class="btn btn-outline-secondary btn-sm small" onclick="goTab(1)">Back to Pre-COB</button>
+              </div>
               <!-- Post-COB review content would load here -->
               <div class="text-center py-4"><small class="text-secondary">Post-COB review content would load here</small></div>
             </div>
@@ -111,6 +189,32 @@
     </div>
   </div>
 
+</div>
+
+<!-- Submit Confirmation Modal -->
+<div class="modal fade" id="submitConfirmModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false">
+  <div class="modal-dialog modal-dialog-centered" style="max-width: 460px;">
+    <div class="modal-content border-0 shadow">
+      <div class="modal-body p-4">
+        <div class="d-flex align-items-start gap-3">
+          <div class="bg-warning bg-opacity-10 rounded-circle d-flex align-items-center justify-content-center" style="width: 42px; height: 42px; flex: 0 0 auto;">
+            <i class="ti ti-alert-triangle text-warning"></i>
+          </div>
+          <div class="flex-grow-1">
+            <h5 class="fw-bold mb-2">Confirm Pre-COB submission</h5>
+            <p class="text-secondary small mb-0" style="line-height: 1.6;">This will move you to the next stage. You can still go back and edit the current stage if needed, and your answers will remain saved until all stages are finished.</p>
+          </div>
+        </div>
+
+        <div class="d-flex gap-2 mt-4">
+          <button type="button" class="btn btn-outline-secondary btn-sm flex-grow-1" data-bs-dismiss="modal">Edit more</button>
+          <button type="button" class="btn btn-primary btn-sm flex-grow-1" id="confirmSubmitBtn" style="background-color: var(--primary); border-color: var(--primary); color: #fff;">
+            <span id="confirmSubmitText">Confirm &amp; Continue</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
 </div>
 
 <!-- Error Modal -->
@@ -134,9 +238,44 @@
   </div>
 </div>
 
+<!-- Toast Container -->
+<div id="cobToastContainer" class="position-fixed top-0 end-0 m-3" style="z-index: 9999;"></div>
+
 <style>
 .tab-panel { display: none; }
 .tab-panel.active { display: block; }
+
+.cob-step-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.cob-step-btn.is-active {
+  font-weight: 600;
+  border-width: 2px;
+}
+
+.cob-step-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.cob-step-num {
+  width: 1.1rem;
+  height: 1.1rem;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.62rem;
+  font-weight: 700;
+  background-color: rgba(0, 0, 0, 0.08);
+}
+
+.cob-step-btn.is-active .cob-step-num {
+  border: 1px solid currentColor;
+}
 
 /* Match the blurred popup treatment used on the schedules page */
 .modal-content {
@@ -158,6 +297,23 @@
   animation: fadeIn 0.3s ease;
 }
 
+.submit-loading-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #fff;
+  display: inline-block;
+  animation: submitDotPulse 1s infinite ease-in-out;
+}
+
+.submit-loading-dot:nth-child(2) { animation-delay: 0.15s; }
+.submit-loading-dot:nth-child(3) { animation-delay: 0.3s; }
+
+@keyframes submitDotPulse {
+  0%, 80%, 100% { transform: scale(0.7); opacity: 0.45; }
+  40% { transform: scale(1); opacity: 1; }
+}
+
 @keyframes slideInUp {
   from {
     transform: translateY(20px);
@@ -175,6 +331,8 @@
 }
 </style>
 
+{{ cob_draft|json_script:"cob-draft-data" }}
+
 <script>
 /*
   COB Page Model
@@ -186,15 +344,23 @@
   class CobModel {
     constructor() {
       this.defaultCob = '20:00 CAT';
+      this.submitUrl = "{% url 'api_precob_submit' %}";
+      this.progressLoadUrl = "{% url 'api_cob_progress' %}";
+      this.progressSaveUrl = "{% url 'api_cob_progress_save' %}";
+      this.progressCompleteUrl = "{% url 'api_cob_progress_complete' %}";
       this.handoverEl = document.getElementById('handoverTimeValue');
       this.actualEl = document.getElementById('actualCobTimeValue');
       this.dateEl = document.getElementById('cobDate');
+      this.answers = {};
+      this.currentStep = Number('{{ cob_draft_step|default:1 }}') || 1;
+      this.maxUnlockedStep = this.currentStep;
+      this.isHydrating = false;
+      this.draftSaveTimer = null;
 
       // Pre-COB controls
       this.delayWrap = document.getElementById('delay-actual-wrap');
       this.delayInput = document.getElementById('delay-actual-time');
-      this.delayNoBtn = document.getElementById('yn-delay-no');
-      this.delayYesBtn = document.getElementById('yn-delay-yes');
+      this.delayChoice = document.getElementById('choice-delay');
 
       this.init();
     }
@@ -204,11 +370,16 @@
       this.handleServerError();
       this.wireDelayControls();
       this.syncActualCobTime();
+      this.wireAutosave();
+      this.applySysDateDefaults();
+      this.updateStepTabs(this.currentStep);
 
       // If Pre-COB component has its own initialiser, call it
       if (typeof initUnauthRows === 'function') {
         try { initUnauthRows(); } catch(e){}
       }
+
+      this.hydrateFromServerDraft();
 
       // expose API
       window.toggleTask = this.toggleTask.bind(this);
@@ -254,9 +425,6 @@
         this.delayInput.addEventListener('input', () => this.syncActualCobTime());
         this.delayInput.addEventListener('change', () => this.syncActualCobTime());
       }
-
-      if (this.delayNoBtn) this.delayNoBtn.addEventListener('click', () => this.setDelayMode(false));
-      if (this.delayYesBtn) this.delayYesBtn.addEventListener('click', () => { this.setDelayMode(true); if (this.delayInput) this.delayInput.focus(); });
     }
 
     setDelayMode(isDelayed){
@@ -265,27 +433,323 @@
       this.syncActualCobTime();
     }
 
+    formatDateInputValue(dateObj){
+      const year = dateObj.getFullYear();
+      const month = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const day = String(dateObj.getDate()).padStart(2, '0');
+      return `${year}-${month}-${day}`;
+    }
+
+    getWorkingDayOffsets(baseDate = new Date()){
+      const today = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate());
+
+      const last = new Date(today);
+      last.setDate(last.getDate() - 1);
+      while (last.getDay() === 0 || last.getDay() === 6) {
+        last.setDate(last.getDate() - 1);
+      }
+
+      const next = new Date(today);
+      next.setDate(next.getDate() + 1);
+      while (next.getDay() === 0 || next.getDay() === 6) {
+        next.setDate(next.getDate() + 1);
+      }
+
+      return {
+        today: this.formatDateInputValue(today),
+        last: this.formatDateInputValue(last),
+        next: this.formatDateInputValue(next),
+      };
+    }
+
+    applySysDateDefaults(){
+      const todayInput = document.getElementById('sd-today');
+      const lastInput = document.getElementById('sd-last');
+      const nextInput = document.getElementById('sd-next');
+      if (!todayInput || !lastInput || !nextInput) return;
+
+      const defaults = this.getWorkingDayOffsets();
+      if (!todayInput.value) todayInput.value = defaults.today;
+      if (!lastInput.value) lastInput.value = defaults.last;
+      if (!nextInput.value) nextInput.value = defaults.next;
+    }
+
+    wireAutosave(){
+      const panel = document.getElementById('panel-1');
+      if (!panel) return;
+
+      panel.addEventListener('change', (ev) => {
+        if (this.isHydrating) return;
+        const target = ev.target;
+        if (!target) return;
+        if (target.id === 'choice-unauth') {
+          this.queueDraftSave();
+          return;
+        }
+        if (target.matches('select, input, textarea')) {
+          this.queueDraftSave();
+        }
+      });
+
+      panel.addEventListener('input', (ev) => {
+        if (this.isHydrating) return;
+        const target = ev.target;
+        if (!target) return;
+        if (target.matches('input[type="text"], input[type="time"], .unauth-other, .unauth-amount')) {
+          this.queueDraftSave();
+        }
+      });
+    }
+
+    queueDraftSave(){
+      if (this.isHydrating) return;
+      if (this.draftSaveTimer) {
+        window.clearTimeout(this.draftSaveTimer);
+      }
+      this.draftSaveTimer = window.setTimeout(() => this.saveProgressDraft(), 500);
+    }
+
+    collectDraftState(){
+      return {
+        current_step: this.maxUnlockedStep,
+        active_step: this.currentStep,
+        max_unlocked_step: this.maxUnlockedStep,
+        actual_cob_time: this.actualEl ? this.actualEl.textContent.trim() : this.defaultCob,
+        delay_time: this.delayInput?.value || '',
+        checklist_answers: this.collectChecklistAnswers(),
+        unauthorised: this.gatherUnauthRows(),
+      };
+    }
+
+    async saveProgressDraft(){
+      if (this.isHydrating) return;
+      const payload = {
+        current_step: this.maxUnlockedStep,
+        form_data: this.collectDraftState(),
+      };
+      try {
+        await fetch(this.progressSaveUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': this.getCookie('csrftoken'),
+            'Accept': 'application/json',
+          },
+          credentials: 'same-origin',
+          body: JSON.stringify(payload),
+        });
+      } catch (e) {
+        console.warn('Draft save failed', e);
+      }
+    }
+
+    async hydrateFromServerDraft(){
+      let formData = {};
+      try {
+        const inlineEl = document.getElementById('cob-draft-data');
+        if (inlineEl && inlineEl.textContent) {
+          formData = JSON.parse(inlineEl.textContent || '{}') || {};
+        }
+      } catch (e) {
+        formData = {};
+      }
+
+      try {
+        const res = await fetch(this.progressLoadUrl, {
+          method: 'GET',
+          headers: { 'Accept': 'application/json' },
+          credentials: 'same-origin',
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.success && data.draft) {
+            formData = data.draft.form_data || formData || {};
+            this.maxUnlockedStep = Number(data.draft.current_step || this.maxUnlockedStep || 1);
+          }
+        }
+      } catch (e) {
+        // fallback to inline draft only
+      }
+
+      this.applyDraftState(formData || {});
+      this.updateStepTabs(this.currentStep);
+      goTab(this.currentStep);
+    }
+
+    applyDraftState(formData){
+      if (!formData || typeof formData !== 'object') return;
+      const checklist = formData.checklist_answers || {};
+      const restoredMax = Number(formData.max_unlocked_step || formData.current_step || this.maxUnlockedStep || 1);
+      this.maxUnlockedStep = Math.max(1, restoredMax);
+      this.currentStep = Math.min(
+        this.maxUnlockedStep,
+        Math.max(1, Number(formData.active_step || this.currentStep || 1))
+      );
+      this.isHydrating = true;
+      try {
+        const setVal = (id, value) => {
+          const el = document.getElementById(id);
+          if (el && value !== undefined && value !== null) {
+            el.value = value;
+          }
+          return el;
+        };
+
+        const delayChoice = setVal('choice-delay', checklist.delay?.choice || '');
+        if (delayChoice) this.selectYN('delay', delayChoice.value, delayChoice);
+
+        setVal('delay-ticket', checklist.delay?.ticket || '');
+        setVal('delay-actual-time', checklist.delay?.actual_time || formData.delay_time || '');
+        this.syncActualCobTime();
+
+        const sysChoice = setVal('choice-sysdate', checklist.sysdate?.choice || '');
+        if (sysChoice) this.selectYN('sysdate', sysChoice.value, sysChoice);
+
+        setVal('sd-today', checklist.sysdate?.today || document.getElementById('sd-today')?.value || '');
+        setVal('sd-last', checklist.sysdate?.last_working_day || document.getElementById('sd-last')?.value || '');
+        setVal('sd-next', checklist.sysdate?.next_working_day || document.getElementById('sd-next')?.value || '');
+
+        const changeFieldMap = { rpts: 'reports', svc: 'services', hol: 'holiday_table', err: 'user_errors' };
+        ['rpts', 'svc', 'hol', 'err'].forEach((k) => {
+          const el = document.getElementById('choice-' + k);
+          const val = (checklist.changes && checklist.changes[changeFieldMap[k]]) || '';
+          if (el) {
+            el.value = val;
+            this.selectYN(k, val, el);
+          }
+        });
+
+        const unauthChoice = setVal('choice-unauth', checklist.unauthorised?.choice || '');
+        if (typeof window.showUnauth === 'function') {
+          window.showUnauth(unauthChoice ? unauthChoice.value : '', unauthChoice);
+        }
+        if (window.preCobUnauthRowsApi && Array.isArray(formData.unauthorised)) {
+          window.preCobUnauthRowsApi.setRows(formData.unauthorised);
+        }
+      } finally {
+        this.isHydrating = false;
+        this.updateSubmitState();
+      }
+    }
+
     // UI helpers used by inline attributes
+    getMaxUnlockedStep(){
+      return Math.max(1, Number(this.maxUnlockedStep) || 1);
+    }
+
+    canAccessStep(step){
+      return Number(step) <= this.getMaxUnlockedStep();
+    }
+
+    updateStepTabs(activeStep){
+      const step = Number(activeStep) || 1;
+      const maxUnlocked = this.getMaxUnlockedStep();
+      document.querySelectorAll('[data-step-tab]').forEach((btn) => {
+        const btnStep = Number(btn.getAttribute('data-step-tab'));
+        const isEnabled = btnStep <= maxUnlocked;
+        btn.disabled = !isEnabled;
+        if (btnStep === step) {
+          btn.classList.add('is-active');
+          btn.setAttribute('aria-current', 'step');
+        } else {
+          btn.classList.remove('is-active');
+          btn.removeAttribute('aria-current');
+        }
+      });
+    }
+
     toggleTask(taskId){
       const tb = document.getElementById('tb-'+taskId);
       const pill = document.getElementById('pill-'+taskId);
       if (!tb) return;
-      const isOpen = tb.style.display !== '' && tb.style.display !== 'block';
-      tb.style.display = isOpen ? 'block' : 'none';
-      if (pill) pill.textContent = isOpen ? 'Open' : (pill.textContent === 'Pending' ? 'Pending' : pill.textContent);
+      const isHidden = window.getComputedStyle(tb).display === 'none';
+      tb.style.display = isHidden ? 'block' : 'none';
+      if (pill) pill.textContent = isHidden ? 'Open' : (pill.textContent === 'Pending' ? 'Pending' : pill.textContent);
     }
 
-    selectYN(taskId, choice){
-      const pill = document.getElementById('pill-'+taskId);
-      if (!pill) return;
+    styleChoiceControl(controlEl, choice){
+      if (!controlEl) return;
+      controlEl.style.backgroundColor = '';
+      controlEl.style.borderColor = '';
+      controlEl.style.color = '';
       if (choice === 'yes') {
-        pill.textContent = 'Done';
-        pill.classList.remove('bg-light');
+        controlEl.style.backgroundColor = 'rgba(25, 135, 84, 0.12)';
+        controlEl.style.borderColor = '#198754';
+        controlEl.style.color = '#198754';
       } else if (choice === 'no') {
-        pill.textContent = 'Escalating';
+        controlEl.style.backgroundColor = 'rgba(220, 53, 69, 0.12)';
+        controlEl.style.borderColor = '#dc3545';
+        controlEl.style.color = '#dc3545';
       }
+    }
+
+    selectYN(taskId, choice, controlEl){
+      const pill = document.getElementById('pill-'+taskId);
+      const normalizedChoice = choice === 'yes' || choice === 'no' ? choice : '';
+
+      if (taskId === 'delay') {
+        if (normalizedChoice === 'yes') {
+          this.setDelayMode(true);
+        } else if (normalizedChoice === 'no') {
+          this.setDelayMode(false);
+        } else if (this.delayWrap) {
+          this.delayWrap.style.display = 'none';
+        }
+      }
+
+      if (normalizedChoice) {
+        this.answers[taskId] = normalizedChoice;
+      } else {
+        delete this.answers[taskId];
+      }
+
+      if (pill) {
+        if (normalizedChoice === 'yes') {
+          pill.textContent = 'Done';
+          pill.classList.remove('bg-light');
+        } else if (normalizedChoice === 'no') {
+          pill.textContent = 'Escalating';
+          pill.classList.remove('bg-light');
+        } else {
+          pill.textContent = 'Pending';
+          pill.classList.add('bg-light');
+        }
+      }
+
+      this.styleChoiceControl(controlEl, normalizedChoice);
+
+      // If this is one of the sub-controls for the "Changes" group,
+      // aggregate their answers into `this.answers.changes` and update
+      // the main `pill-changes` so the submit-state logic can see it.
+      const changeKeys = ['rpts','svc','hol','err'];
+      if (changeKeys.includes(taskId)) {
+        const vals = changeKeys.map(k => this.answers[k]).filter(v => v === 'yes' || v === 'no');
+        if (vals.length === changeKeys.length) {
+          const aggregated = vals.every(v => v === 'no') ? 'no' : 'yes';
+          this.answers.changes = aggregated;
+          const changesPill = document.getElementById('pill-changes');
+          if (changesPill) {
+            if (aggregated === 'yes') {
+              changesPill.textContent = 'Done';
+              changesPill.classList.remove('bg-light');
+            } else {
+              changesPill.textContent = 'Escalating';
+              changesPill.classList.remove('bg-light');
+            }
+          }
+        } else {
+          delete this.answers.changes;
+          const changesPill = document.getElementById('pill-changes');
+          if (changesPill) {
+            changesPill.textContent = 'Pending';
+            changesPill.classList.add('bg-light');
+          }
+        }
+      }
+
       // enable submit button if most critical tasks marked Done (simple heuristic)
       this.updateSubmitState();
+      this.queueDraftSave();
     }
 
     ackHotline(){
@@ -294,16 +758,88 @@
       this.updateSubmitState();
     }
 
-    updateSubmitState(){
-      const submit = document.getElementById('btn-submit-1');
-      if (!submit) return;
-      // Simple rule: if delay check, sysdate and changes have pills not 'Pending', enable submit
+    canSubmitStage1(){
       const keys = ['delay','sysdate','changes'];
-      const allDone = keys.every(k => {
+      return keys.every(k => {
         const p = document.getElementById('pill-'+k);
         return p && p.textContent && p.textContent.trim().toLowerCase() !== 'pending';
       });
-      submit.disabled = !allDone;
+    }
+
+    getSubmitButton(){
+      return document.getElementById('btn-submit-1');
+    }
+
+    setSubmitLoading(isLoading){
+      const submit = this.getSubmitButton();
+      const confirmBtn = document.getElementById('confirmSubmitBtn');
+      if (!submit) return;
+
+      if (isLoading) {
+        if (!submit.dataset.originalHtml) {
+          submit.dataset.originalHtml = submit.innerHTML;
+        }
+        submit.disabled = true;
+        submit.innerHTML =
+          '<span class="d-inline-flex align-items-center gap-1" aria-hidden="true">' +
+          '<span class="submit-loading-dot"></span>' +
+          '<span class="submit-loading-dot"></span>' +
+          '<span class="submit-loading-dot"></span>' +
+          '</span>';
+
+        if (confirmBtn) {
+          if (!confirmBtn.dataset.originalHtml) {
+            confirmBtn.dataset.originalHtml = confirmBtn.innerHTML;
+          }
+          confirmBtn.disabled = true;
+          confirmBtn.innerHTML =
+            '<span class="d-inline-flex align-items-center gap-1" aria-hidden="true">' +
+            '<span class="submit-loading-dot"></span>' +
+            '<span class="submit-loading-dot"></span>' +
+            '<span class="submit-loading-dot"></span>' +
+            '</span>';
+        }
+        return;
+      }
+
+      if (submit.dataset.originalHtml) {
+        submit.innerHTML = submit.dataset.originalHtml;
+        delete submit.dataset.originalHtml;
+      }
+      submit.disabled = !this.canSubmitStage1();
+
+      if (confirmBtn && confirmBtn.dataset.originalHtml) {
+        confirmBtn.innerHTML = confirmBtn.dataset.originalHtml;
+        delete confirmBtn.dataset.originalHtml;
+        confirmBtn.disabled = false;
+      }
+    }
+
+    updateSubmitState(){
+      const submit = this.getSubmitButton();
+      if (!submit || submit.dataset.originalHtml) return;
+      submit.disabled = !this.canSubmitStage1();
+    }
+
+    showToast(message, isError = false){
+      const container = document.getElementById('cobToastContainer') || document.body;
+      const wrapper = document.createElement('div');
+      wrapper.innerHTML = `
+        <div class="toast align-items-center text-bg-${isError ? 'danger' : 'success'} border-0" role="alert" aria-live="assertive" aria-atomic="true">
+          <div class="d-flex">
+            <div class="toast-body">${message}</div>
+            <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+          </div>
+        </div>
+      `;
+      const toastEl = wrapper.firstElementChild;
+      container.appendChild(toastEl);
+      const toast = bootstrap.Toast.getOrCreateInstance(toastEl, { delay: 4500 });
+      toastEl.addEventListener('hidden.bs.toast', () => {
+        try { toastEl.remove(); } catch (e) {}
+      });
+      toast.show();
+      return toastEl;
     }
 
     gatherUnauthRows(){
@@ -314,21 +850,71 @@
         const code = (r.querySelector('.unauth-code') || {}).value || '';
         const other = (r.querySelector('.unauth-other') || {}).value || '';
         const amount = (r.querySelector('.unauth-amount') || {}).value || '';
-        rows.push({ code: code === 'OTHER' ? other : code, amount });
+        rows.push({ code, other, amount });
       });
       return rows;
     }
 
+    collectChecklistAnswers(){
+      return {
+        delay: {
+          choice: this.answers.delay || null,
+          ticket: document.getElementById('delay-ticket')?.value || '',
+          actual_time: this.delayInput?.value || '',
+        },
+        unauthorised: {
+          choice: document.getElementById('choice-unauth')?.value || null,
+          rows: this.gatherUnauthRows(),
+        },
+        sysdate: {
+          choice: this.answers.sysdate || null,
+          today: document.getElementById('sd-today')?.value || '',
+          last_working_day: document.getElementById('sd-last')?.value || '',
+          next_working_day: document.getElementById('sd-next')?.value || '',
+        },
+        changes: {
+          choice: this.answers.changes || null,
+          reports: this.answers.rpts || null,
+          services: this.answers.svc || null,
+          holiday_table: this.answers.hol || null,
+          user_errors: this.answers.err || null,
+        },
+      };
+    }
+
     async submitStage1(){
+      if (!this.canSubmitStage1()) {
+        alert('Please complete the Pre-COB checklist first.');
+        return;
+      }
+
+      const modalEl = document.getElementById('submitConfirmModal');
+      if (modalEl && window.bootstrap) {
+        this.submitConfirmModalInstance = bootstrap.Modal.getOrCreateInstance(modalEl);
+        const confirmBtn = document.getElementById('confirmSubmitBtn');
+        if (confirmBtn && !confirmBtn.dataset.wired) {
+          confirmBtn.dataset.wired = '1';
+          confirmBtn.addEventListener('click', () => this.performStage1Submit());
+        }
+        this.submitConfirmModalInstance.show();
+        return;
+      }
+
+      await this.performStage1Submit();
+    }
+
+    async performStage1Submit(){
       // collect values
       const delay = this.delayInput && this.delayInput.value ? this.delayInput.value : null;
       const actualCob = this.actualEl ? this.actualEl.textContent.trim() : this.defaultCob;
       const unauth = this.gatherUnauthRows();
+      const checklistAnswers = this.collectChecklistAnswers();
 
       const payload = {
         actual_cob_time: actualCob,
         delay_time: delay,
         unauthorised: unauth,
+        checklist_answers: checklistAnswers,
       };
 
       // simple client-side validation
@@ -337,21 +923,39 @@
         return;
       }
 
-      // TODO: POST to server endpoint if available. For now, log and advance tab.
       console.log('[COB] Submitting Pre-COB checklist', payload);
+      this.setSubmitLoading(true);
 
-      // show success toast (simple alert for now)
       try {
-        // if an API exists, you can uncomment and adapt the fetch below
-        // const res = await fetch('/vfmDigitalSystem/api/pre_cob/submit/', { method: 'POST', headers: {'Content-Type':'application/json','X-CSRFToken': this.getCookie('csrftoken')}, body: JSON.stringify(payload)});
-        // const data = await res.json();
-        // if (data.success) { ... }
-        alert('Checklist submitted (demo).');
-        // unlock next panel
+        const res = await fetch(this.submitUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': this.getCookie('csrftoken'),
+            'Accept': 'application/json',
+          },
+          credentials: 'same-origin',
+          body: JSON.stringify(payload),
+        });
+
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+          throw new Error(data.error || 'Failed to submit checklist');
+        }
+
+        this.showToast(data.message || 'Pre-COB checklist submitted successfully.');
+        if (this.submitConfirmModalInstance) {
+          this.submitConfirmModalInstance.hide();
+        }
+        this.maxUnlockedStep = Math.max(this.maxUnlockedStep, 2);
+        this.currentStep = 2;
+        this.queueDraftSave();
         goTab(2);
       } catch (e) {
         console.error('submitStage1 error', e);
-        alert('Failed to submit checklist');
+        this.showToast('Failed to submit checklist', true);
+      } finally {
+        this.setSubmitLoading(false);
       }
     }
 
@@ -368,7 +972,20 @@
   });
 
   // expose goTab and createOverride for other scripts
-  window.goTab = function(n){ [1,2,3].forEach(i=>{const panel=document.getElementById('panel-'+i); if(panel) panel.classList.toggle('active', i===n);}); };
+  window.goTab = function(n){
+    const requestedStep = Number(n) || 1;
+    if (window.COB && !window.COB.canAccessStep(requestedStep)) {
+      alert('Complete the previous step first.');
+      return;
+    }
+
+    [1,2,3].forEach(i=>{const panel=document.getElementById('panel-'+i); if(panel) panel.classList.toggle('active', i===n);});
+    if (window.COB) {
+      window.COB.currentStep = requestedStep;
+      window.COB.updateStepTabs(window.COB.currentStep);
+      window.COB.queueDraftSave();
+    }
+  };
   window.createOverride = function(){ window.location.href = '/vfmDigitalSystem/schedules/?open=override'; };
 
 })();

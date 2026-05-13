@@ -5,8 +5,10 @@ from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
 from django.db.models import Q, Prefetch
 from django.db import transaction
+from django.utils import timezone
 from datetime import datetime, timedelta, date
-from .models import Schedule, ScheduleMember, ScheduleOverride, ScheduleInstance, OverriddenInstance
+from decimal import Decimal, InvalidOperation
+from .models import Schedule, ScheduleMember, ScheduleOverride, ScheduleInstance, OverriddenInstance, PreCOBSubmission, UnauthorisedAmount, COBConfig, COBProcessDraft
 from .forms import ScheduleForm, ScheduleMemberForm, ScheduleOverrideForm
 import json
 
@@ -28,8 +30,33 @@ except ImportError:  # pragma: no cover - handled at runtime if the package is m
 def dashboard(request):
     return render(request, 'vfmDigitalSystem/dashboard.html')
 
+@login_required
 def reports(request):
     return render(request, 'vfmDigitalSystem/reports.html')
+
+
+@login_required
+def cob_reports(request):
+    today = date.today()
+    drafts = COBProcessDraft.objects.filter(user=request.user).order_by('-for_date', '-updated_at')
+    incomplete_drafts = drafts.filter(is_completed=False)
+    completed_drafts = drafts.filter(is_completed=True)
+
+    context = {
+        'today': today,
+        'active_incomplete_draft': incomplete_drafts.first(),
+        'incomplete_drafts': incomplete_drafts,
+        'completed_drafts': completed_drafts,
+        'total_processes': drafts.count(),
+        'pending_count': incomplete_drafts.count(),
+        'completed_count': completed_drafts.count(),
+    }
+    return render(request, 'vfmDigitalSystem/reports.html', context)
+
+
+@login_required
+def cob_legacy_redirect(request):
+    return redirect('cob')
 
 @login_required
 def schedules(request):
@@ -134,14 +161,272 @@ def cob(request):
         }
         return render(request, 'vfmDigitalSystem/COB.html', context, status=403)
     
+    draft = COBProcessDraft.objects.filter(
+        user=request.user,
+        for_date=today,
+        is_completed=False,
+    ).first()
+
+    all_drafts = COBProcessDraft.objects.filter(user=request.user).order_by('-for_date', '-updated_at')
+    incomplete_drafts = all_drafts.filter(is_completed=False)
+    completed_drafts = all_drafts.filter(is_completed=True)
+
     context = {
         'scheduled_user': scheduled_user,
         'is_on_behalf_of': on_behalf_of is not None,
         'is_override': is_override,
         'override_reason': override_reason,
+        'cob_draft': draft.form_data if draft else {},
+        'cob_draft_step': draft.current_step if draft else 1,
+        'active_incomplete_draft': draft,
+        'incomplete_drafts': incomplete_drafts,
+        'completed_drafts': completed_drafts,
+        'pending_count': incomplete_drafts.count(),
+        'completed_count': completed_drafts.count(),
     }
     
     return render(request, 'vfmDigitalSystem/COB.html', context)
+
+
+def _get_active_cob_context_for_user(user):
+    today = date.today()
+    active_override = ScheduleOverride.objects.filter(
+        replacement_user=user,
+        start_date__lte=today,
+        end_date__gte=today,
+        is_active=True,
+    ).select_related('schedule').first()
+
+    schedule_instance = ScheduleInstance.objects.filter(
+        member__user=user,
+        start_date__lte=today,
+        end_date__gte=today,
+    ).select_related('schedule').first()
+
+    schedule = active_override.schedule if active_override else (schedule_instance.schedule if schedule_instance else None)
+    return {
+        'today': today,
+        'active_override': active_override,
+        'schedule': schedule,
+    }
+
+
+@login_required
+@require_http_methods(["GET"])
+def api_cob_progress(request):
+    ctx = _get_active_cob_context_for_user(request.user)
+    if ctx['schedule'] is None:
+        return JsonResponse({'success': False, 'error': 'No active COB schedule or override was found for today.'}, status=400)
+
+    draft = COBProcessDraft.objects.filter(
+        user=request.user,
+        for_date=ctx['today'],
+        is_completed=False,
+    ).first()
+
+    return JsonResponse({
+        'success': True,
+        'draft': {
+            'current_step': draft.current_step if draft else 1,
+            'form_data': draft.form_data if draft else {},
+            'updated_at': draft.updated_at.isoformat() if draft else None,
+        }
+    })
+
+
+@login_required
+@require_http_methods(["POST"])
+def api_cob_progress_save(request):
+    try:
+        payload = json.loads(request.body or '{}')
+    except json.JSONDecodeError:
+        return JsonResponse({'success': False, 'error': 'Invalid JSON payload.'}, status=400)
+
+    ctx = _get_active_cob_context_for_user(request.user)
+    if ctx['schedule'] is None:
+        return JsonResponse({'success': False, 'error': 'No active COB schedule or override was found for today.'}, status=400)
+
+    incoming_form_data = payload.get('form_data') or {}
+    if not isinstance(incoming_form_data, dict):
+        return JsonResponse({'success': False, 'error': 'form_data must be a JSON object.'}, status=400)
+
+    current_step = payload.get('current_step') or 1
+    try:
+        current_step = int(current_step)
+    except (ValueError, TypeError):
+        return JsonResponse({'success': False, 'error': 'current_step must be an integer.'}, status=400)
+
+    if current_step < 1:
+        current_step = 1
+
+    draft, _ = COBProcessDraft.objects.get_or_create(
+        user=request.user,
+        for_date=ctx['today'],
+        defaults={
+            'schedule': ctx['schedule'],
+            'override': ctx['active_override'],
+            'is_override': bool(ctx['active_override']),
+            'current_step': current_step,
+            'form_data': incoming_form_data,
+            'is_completed': False,
+        }
+    )
+
+    if draft.is_completed:
+        draft.is_completed = False
+        draft.completed_at = None
+
+    draft.schedule = ctx['schedule']
+    draft.override = ctx['active_override']
+    draft.is_override = bool(ctx['active_override'])
+    draft.current_step = current_step
+    draft.form_data = incoming_form_data
+    draft.save(update_fields=['schedule', 'override', 'is_override', 'current_step', 'form_data', 'is_completed', 'completed_at', 'updated_at'])
+
+    return JsonResponse({
+        'success': True,
+        'message': 'Progress saved.',
+        'updated_at': draft.updated_at.isoformat(),
+    })
+
+
+@login_required
+@require_http_methods(["POST"])
+def api_cob_progress_complete(request):
+    ctx = _get_active_cob_context_for_user(request.user)
+    if ctx['schedule'] is None:
+        return JsonResponse({'success': False, 'error': 'No active COB schedule or override was found for today.'}, status=400)
+
+    draft = COBProcessDraft.objects.filter(
+        user=request.user,
+        for_date=ctx['today'],
+    ).first()
+
+    if not draft:
+        return JsonResponse({'success': True, 'message': 'No draft found to finalize.'})
+
+    draft.is_completed = True
+    draft.completed_at = timezone.now()
+    draft.form_data = {}
+    draft.current_step = 1
+    draft.save(update_fields=['is_completed', 'completed_at', 'form_data', 'current_step', 'updated_at'])
+
+    return JsonResponse({'success': True, 'message': 'COB draft finalized.'})
+
+
+@login_required
+@require_http_methods(["POST"])
+def api_precob_submit(request):
+    try:
+        payload = json.loads(request.body or '{}')
+    except json.JSONDecodeError:
+        return JsonResponse({'success': False, 'error': 'Invalid JSON payload.'}, status=400)
+
+    ctx = _get_active_cob_context_for_user(request.user)
+    today = ctx['today']
+    active_override = ctx['active_override']
+    schedule = ctx['schedule']
+    if schedule is None:
+        return JsonResponse({
+            'success': False,
+            'error': 'No active COB schedule or override was found for today.'
+        }, status=400)
+
+    config = COBConfig.get_active_config()
+    actual_cob_time = str(payload.get('actual_cob_time') or '').strip() or (config.default_cob_time_label if config else '20:00 CAT')
+    delay_time_value = str(payload.get('delay_time') or '').strip()
+    delay_time = None
+    if delay_time_value:
+        try:
+            delay_time = datetime.strptime(delay_time_value, '%H:%M').time()
+        except ValueError:
+            return JsonResponse({'success': False, 'error': 'Invalid delay time format.'}, status=400)
+
+    checklist_data = payload.get('checklist_answers') or {}
+    unauthorised_rows = payload.get('unauthorised') or []
+
+    with transaction.atomic():
+        submission = PreCOBSubmission.objects.create(
+            user=request.user,
+            schedule=schedule,
+            override=active_override,
+            actual_cob_time=actual_cob_time,
+            delay_time=delay_time,
+            is_override=bool(active_override),
+            checklist_data=checklist_data,
+        )
+
+        created_rows = []
+        for row in unauthorised_rows:
+            if not isinstance(row, dict):
+                continue
+            raw_code = str(row.get('code') or '').strip()
+            raw_other = str(row.get('other') or '').strip()
+            raw_amount = str(row.get('amount') or '').strip() or '0'
+
+            if not raw_code and not raw_other:
+                continue
+
+            code = raw_code.upper() if raw_code else 'OTHER'
+            other = raw_other
+            if code not in {'AC', 'FT', 'LD', 'CU', 'OTHER'}:
+                other = raw_code
+                code = 'OTHER'
+
+            try:
+                amount = Decimal(raw_amount)
+            except (InvalidOperation, ValueError):
+                return JsonResponse({'success': False, 'error': f'Invalid amount: {raw_amount}'}, status=400)
+
+            created_rows.append(UnauthorisedAmount.objects.create(
+                submission=submission,
+                code=code,
+                other=other,
+                amount=amount,
+            ))
+
+        # keep in-progress state persisted for later stages; do not clear yet
+        draft, _ = COBProcessDraft.objects.get_or_create(
+            user=request.user,
+            for_date=today,
+            defaults={
+                'schedule': schedule,
+                'override': active_override,
+                'is_override': bool(active_override),
+                'current_step': 2,
+                'form_data': {
+                    'current_step': 2,
+                    'stage1_submitted': True,
+                    'actual_cob_time': actual_cob_time,
+                    'delay_time': delay_time_value,
+                    'checklist_answers': checklist_data,
+                    'unauthorised': unauthorised_rows,
+                },
+            }
+        )
+        if not draft.is_completed:
+            form_data = draft.form_data if isinstance(draft.form_data, dict) else {}
+            form_data.update({
+                'current_step': 2,
+                'stage1_submitted': True,
+                'actual_cob_time': actual_cob_time,
+                'delay_time': delay_time_value,
+                'checklist_answers': checklist_data,
+                'unauthorised': unauthorised_rows,
+            })
+            draft.schedule = schedule
+            draft.override = active_override
+            draft.is_override = bool(active_override)
+            draft.current_step = max(draft.current_step, 2)
+            draft.form_data = form_data
+            draft.save(update_fields=['schedule', 'override', 'is_override', 'current_step', 'form_data', 'updated_at'])
+
+    return JsonResponse({
+        'success': True,
+        'message': 'Pre-COB checklist submitted successfully.',
+        'submission_id': str(submission.id),
+        'created_unauthorised_rows': len(created_rows),
+    })
 
 
 def _resolve_schedule_coverage(schedule, start_date, end_date):

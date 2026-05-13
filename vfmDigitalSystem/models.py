@@ -65,6 +65,7 @@ class PreCOBSubmission(models.Model):
     )
 
     notes = models.TextField(blank=True)
+    checklist_data = models.JSONField(default=dict, blank=True, help_text='Raw checklist answers captured from the Pre-COB form')
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -78,6 +79,59 @@ class PreCOBSubmission(models.Model):
     def __str__(self):
         who = self.user.get_full_name() if self.user else str(self.id)
         return f"Pre-COB · {who} · {self.created_at.strftime('%Y-%m-%d %H:%M')}"
+
+
+class COBProcessDraft(models.Model):
+    """In-progress COB data persisted between page reloads/navigation.
+
+    One draft is maintained per user per day and kept until the process
+    is explicitly completed.
+    """
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='cob_process_drafts',
+    )
+    for_date = models.DateField(help_text='Business date this COB draft belongs to')
+
+    schedule = models.ForeignKey(
+        'Schedule',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='cob_process_drafts',
+    )
+    override = models.ForeignKey(
+        'ScheduleOverride',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='cob_process_drafts',
+    )
+    is_override = models.BooleanField(default=False)
+
+    current_step = models.PositiveSmallIntegerField(default=1)
+    form_data = models.JSONField(default=dict, blank=True)
+
+    is_completed = models.BooleanField(default=False)
+    completed_at = models.DateTimeField(null=True, blank=True)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        app_label = 'vfmDigitalSystem'
+        ordering = ['-updated_at']
+        constraints = [
+            models.UniqueConstraint(fields=['user', 'for_date'], name='uniq_cob_draft_user_date')
+        ]
+        verbose_name = 'COB process draft'
+        verbose_name_plural = 'COB process drafts'
+
+    def __str__(self):
+        return f"COB draft · {self.user_id} · {self.for_date}"
 
 
 class UnauthorisedAmount(models.Model):
