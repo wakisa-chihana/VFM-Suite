@@ -7,15 +7,11 @@ from django.db.models import Q, Prefetch
 from django.db import transaction
 from django.utils import timezone
 from datetime import datetime, timedelta, date
-<<<<<<< HEAD
-from .models import Schedule, ScheduleMember, ScheduleOverride, ScheduleInstance, OverriddenInstance, IncidentReport
-from .forms import ScheduleForm, ScheduleMemberForm, ScheduleOverrideForm, IncidentReportForm
-=======
 from decimal import Decimal, InvalidOperation
-from .models import Schedule, ScheduleMember, ScheduleOverride, ScheduleInstance, OverriddenInstance, PreCOBSubmission, UnauthorisedAmount, COBConfig, COBProcessDraft
-from .forms import ScheduleForm, ScheduleMemberForm, ScheduleOverrideForm
->>>>>>> 6f3088b745014100a2f7569aa3ddee1168bce088
+from .models import (Schedule, ScheduleMember, ScheduleOverride, ScheduleInstance, OverriddenInstance, PreCOBSubmission, UnauthorisedAmount, COBConfig, COBProcessDraft, IncidentReport)
+from .forms import ScheduleForm, ScheduleMemberForm, ScheduleOverrideForm, IncidentReportForm
 import json
+
 
 try:
     import holidays
