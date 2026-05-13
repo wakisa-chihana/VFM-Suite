@@ -3,143 +3,252 @@
 {% block title %}vfmDigitalSystem - COB Reports{% endblock %}
 
 {% block content %}
-<div class="row mb-3">
-  <div class="col-12">
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
-      <div>
-        <h1 class="fs-3 mb-1">COB Reports</h1>
-        <p class="mb-0 text-secondary">Centralized dashboard for completed and in-progress COB processes</p>
+<!-- MAIN CONTENT -->
+<div class="container-fluid">
+  
+  <!-- Top Bar -->
+  <div class="row mb-2">
+    <div class="col-12">
+      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <nav aria-label="breadcrumb">
+          <ol class="breadcrumb small mb-0">
+            <li class="breadcrumb-item"><a href="{% url 'dashboard' %}" class="text-decoration-none text-secondary">Operations</a></li>
+            <li class="breadcrumb-item active fw-medium">COB Reports</li>
+          </ol>
+        </nav>
+        <div class="d-flex gap-1">
+          <div class="dropdown">
+            <button class="btn btn-outline-secondary btn-sm dropdown-toggle small" data-bs-toggle="dropdown">
+              <i class="ti ti-download me-1"></i>Export
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end shadow-sm small">
+              <li><a class="dropdown-item" href="#"><i class="ti ti-file-excel me-2"></i>Excel</a></li>
+              <li><a class="dropdown-item" href="#"><i class="ti ti-file-pdf me-2"></i>PDF</a></li>
+            </ul>
+          </div>
+          <a href="{% url 'cob' %}" class="btn btn-primary btn-sm small px-3">
+            <i class="ti ti-plus me-1"></i>Start COB
+          </a>
+        </div>
       </div>
-      <a href="{% url 'cob' %}" class="btn btn-primary">
-        <i class="ti ti-player-play me-1"></i>Perform New COB
-      </a>
     </div>
   </div>
-</div>
 
-<div class="row g-3 mb-3">
-  <div class="col-12 col-md-4">
-    <div class="card h-100 border-0 shadow-sm">
-      <div class="card-body">
-        <p class="text-secondary mb-1 small">Total COB Processes</p>
-        <h3 class="mb-0">{{ total_processes }}</h3>
+  <!-- Compact Stats Row -->
+  <div class="row g-2 mb-3" id="statsRow">
+    <div class="col-xl-3 col-md-6">
+      <div class="card border-0 shadow-sm stat-card">
+        <div class="card-body py-2 px-3">
+          <div class="d-flex justify-content-between align-items-start">
+            <div>
+              <p class="text-secondary mb-0" style="font-size: 0.65rem; letter-spacing: 0.5px; line-height: 1;">TOTAL PROCESSES</p>
+              <h5 class="fw-bold mb-0" style="font-size: 1rem; line-height: 1.2;">{{ total_processes }}</h5>
+            </div>
+            <div class="rounded-2 d-flex align-items-center justify-content-center" style="width: 32px; height: 32px; background: #e7f1ff;">
+              <i class="ti ti-clipboard-list text-primary" style="font-size: 1rem;"></i>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+    <div class="col-xl-3 col-md-6">
+      <div class="card border-0 shadow-sm stat-card">
+        <div class="card-body py-2 px-3">
+          <div class="d-flex justify-content-between align-items-start">
+            <div>
+              <p class="text-secondary mb-0" style="font-size: 0.65rem; letter-spacing: 0.5px; line-height: 1;">PENDING/INCOMPLETE</p>
+              <h5 class="fw-bold mb-0 text-warning" style="font-size: 1rem; line-height: 1.2;">{{ pending_count }}</h5>
+              <small style="font-size: 0.58rem; line-height: 1;" class="text-secondary">In progress</small>
+            </div>
+            <div class="rounded-2 d-flex align-items-center justify-content-center" style="width: 32px; height: 32px; background: #fff5e6;">
+              <i class="ti ti-alert-circle text-warning" style="font-size: 1rem;"></i>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+    <div class="col-xl-3 col-md-6">
+      <div class="card border-0 shadow-sm stat-card">
+        <div class="card-body py-2 px-3">
+          <div class="d-flex justify-content-between align-items-start">
+            <div>
+              <p class="text-secondary mb-0" style="font-size: 0.65rem; letter-spacing: 0.5px; line-height: 1;">COMPLETED</p>
+              <h5 class="fw-bold mb-0 text-success" style="font-size: 1rem; line-height: 1.2;">{{ completed_count }}</h5>
+              <small style="font-size: 0.58rem; line-height: 1;" class="text-secondary">Today & earlier</small>
+            </div>
+            <div class="rounded-2 d-flex align-items-center justify-content-center" style="width: 32px; height: 32px; background: #e6f9f0;">
+              <i class="ti ti-check text-success" style="font-size: 1rem;"></i>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+    <div class="col-xl-3 col-md-6">
+      <div class="card border-0 shadow-sm stat-card">
+        <div class="card-body py-2 px-3">
+          <p class="text-secondary mb-1" style="font-size: 0.65rem; letter-spacing: 0.5px; line-height: 1;">BUSINESS DATE</p>
+          <h5 class="fw-bold mb-0" style="font-size: 1rem; line-height: 1.2;">{{ today|date:"d M Y" }}</h5>
+          <small style="font-size: 0.58rem; line-height: 1;" class="text-secondary">{{ today|date:"l" }}</small>
+        </div>
       </div>
     </div>
   </div>
-  <div class="col-12 col-md-4">
-    <div class="card h-100 border-0 shadow-sm">
-      <div class="card-body">
-        <p class="text-secondary mb-1 small">Pending / Incomplete</p>
-        <h3 class="mb-0 text-warning">{{ pending_count }}</h3>
-      </div>
-    </div>
-  </div>
-  <div class="col-12 col-md-4">
-    <div class="card h-100 border-0 shadow-sm">
-      <div class="card-body">
-        <p class="text-secondary mb-1 small">Completed</p>
-        <h3 class="mb-0 text-success">{{ completed_count }}</h3>
-      </div>
-    </div>
-  </div>
-</div>
 
-<div class="row g-3 mb-3">
-  <div class="col-12 col-xl-7">
-    <div class="card border-0 shadow-sm h-100">
-      <div class="card-header bg-white border-bottom">
-        <h6 class="mb-0">Incomplete / Pending COB Processes</h6>
-      </div>
-      <div class="card-body p-0">
-        {% if incomplete_drafts %}
-          <div class="table-responsive">
-            <table class="table table-sm align-middle mb-0">
-              <thead class="table-light">
-                <tr>
-                  <th class="ps-3">Business Date</th>
-                  <th>Step</th>
-                  <th>Progress</th>
-                  <th>Last Saved</th>
-                </tr>
-              </thead>
-              <tbody>
-                {% for draft in incomplete_drafts %}
-                <tr>
-                  <td class="ps-3 fw-semibold">{{ draft.for_date|date:"d M Y" }}</td>
-                  <td>{{ draft.current_step }} / 3</td>
-                  <td style="min-width: 180px;">
-                    {% widthratio draft.current_step 3 100 as progress_pct %}
+  <!-- Continue / In-Progress Section -->
+  <div class="row g-2 mb-3">
+    <div class="col-12">
+      <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white border-bottom py-2 px-3 d-flex justify-content-between align-items-center">
+          <h6 class="mb-0 small fw-semibold"><i class="ti ti-player-play me-1 text-primary"></i>In Progress - Continue COB</h6>
+          {% if active_incomplete_draft %}
+            <span class="badge bg-warning text-dark small">Step {{ active_incomplete_draft.current_step }} of 3</span>
+          {% endif %}
+        </div>
+        <div class="card-body p-0">
+          {% if active_incomplete_draft %}
+            <div class="p-3">
+              <div class="row g-3 align-items-center">
+                <div class="col">
+                  <div>
+                    <p class="text-secondary mb-1" style="font-size: 0.7rem;">Latest Unfinished Process</p>
+                    <h6 class="fw-bold mb-1">Business Date: <span class="text-primary">{{ active_incomplete_draft.for_date|date:"d M Y" }}</span></h6>
+                    {% widthratio active_incomplete_draft.current_step 3 100 as progress_pct %}
                     <div class="progress" style="height: 6px;">
                       <div class="progress-bar bg-warning" style="width: {{ progress_pct }}%;"></div>
                     </div>
-                  </td>
-                  <td>{{ draft.updated_at|date:"d M Y H:i" }}</td>
-                </tr>
-                {% endfor %}
-              </tbody>
-            </table>
+                    <small class="text-secondary mt-1 d-block" style="font-size: 0.65rem;">Last saved: {{ active_incomplete_draft.updated_at|date:"d M Y H:i" }}</small>
+                  </div>
+                </div>
+                <div class="col-auto">
+                  <a href="{% url 'cob' %}" class="btn btn-primary btn-sm small">
+                    <i class="ti ti-player-play me-1"></i>Resume
+                  </a>
+                </div>
+              </div>
+            </div>
+          {% else %}
+            <div class="p-4 text-center text-secondary">
+              <i class="ti ti-inbox" style="font-size: 1.2rem; opacity: 0.5;"></i>
+              <p class="mb-0 mt-2" style="font-size: 0.85rem;">No unfinished COB process. <a href="{% url 'cob' %}" class="text-primary fw-medium">Start a new one</a></p>
+            </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Incomplete/Pending COB Processes Table -->
+  <div class="row mb-3">
+    <div class="col-12">
+      <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white border-bottom py-2 px-3">
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <h6 class="mb-0 small fw-semibold"><i class="ti ti-alert-circle me-1 text-warning"></i>Incomplete/Pending COB Processes</h6>
+            <span class="badge bg-warning-subtle text-warning small">{{ pending_count }}</span>
           </div>
-        {% else %}
-          <div class="p-4 text-secondary">No pending COB process found.</div>
+        </div>
+        <div class="card-body p-0">
+          {% if incomplete_drafts %}
+            <div class="table-responsive" style="max-height: 280px; overflow-y: auto; scrollbar-gutter: stable;">
+              <table class="table mb-0 align-middle small">
+                <thead class="table-light">
+                  <tr>
+                    <th class="ps-3" style="font-size: 0.7rem;">Business Date</th>
+                    <th style="font-size: 0.7rem;">Step</th>
+                    <th style="font-size: 0.7rem;">Progress</th>
+                    <th style="font-size: 0.7rem;">Last Saved</th>
+                    <th class="text-end pe-3" style="font-size: 0.7rem;">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for draft in incomplete_drafts %}
+                  <tr>
+                    <td class="ps-3 fw-semibold">{{ draft.for_date|date:"d M Y" }}</td>
+                    <td><span class="badge bg-light text-dark">{{ draft.current_step }}/3</span></td>
+                    <td>
+                      {% widthratio draft.current_step 3 100 as progress_pct %}
+                      <div class="d-flex align-items-center gap-2">
+                        <div class="progress flex-grow-1" style="height: 5px; min-width: 80px;">
+                          <div class="progress-bar bg-warning" style="width: {{ progress_pct }}%;"></div>
+                        </div>
+                        <span class="text-secondary" style="font-size: 0.65rem;">{{ progress_pct }}%</span>
+                      </div>
+                    </td>
+                    <td><small class="text-secondary">{{ draft.updated_at|date:"d M Y H:i" }}</small></td>
+                    <td class="text-end pe-3">
+                      <a href="{% url 'cob' %}" class="btn btn-sm btn-outline-primary py-0 px-2" style="font-size: 0.65rem;">Continue</a>
+                    </td>
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          {% else %}
+            <div class="p-4 text-center text-secondary">
+              <i class="ti ti-inbox" style="font-size: 1.2rem; opacity: 0.5;"></i>
+              <p class="mb-0 mt-2" style="font-size: 0.85rem;">No pending COB processes</p>
+            </div>
+          {% endif %}
+        </div>
+        {% if incomplete_drafts %}
+        <div class="card-footer bg-white border-top py-1 px-3">
+          <small class="text-secondary" style="font-size: 0.6rem;">{{ pending_count }} pending process{{ pending_count|pluralize }}</small>
+        </div>
         {% endif %}
       </div>
     </div>
   </div>
 
-  <div class="col-12 col-xl-5">
-    <div class="card border-0 shadow-sm h-100">
-      <div class="card-header bg-white border-bottom d-flex justify-content-between align-items-center">
-        <h6 class="mb-0">Continue COB</h6>
-      </div>
-      <div class="card-body">
-        {% if active_incomplete_draft %}
-          <p class="mb-2 small text-secondary">Latest draft for {{ active_incomplete_draft.for_date|date:"d M Y" }}</p>
-          <p class="mb-3">Resume from step <strong>{{ active_incomplete_draft.current_step }}</strong>.</p>
-          <a href="{% url 'cob' %}" class="btn btn-primary w-100">
-            <i class="ti ti-player-play me-1"></i>Continue Unfinished COB
-          </a>
-        {% else %}
-          <p class="text-secondary mb-3">No unfinished COB draft exists. Start a new COB flow and progress will autosave after every step.</p>
-          <a href="{% url 'cob' %}" class="btn btn-outline-primary w-100">Start COB</a>
-        {% endif %}
-      </div>
-    </div>
-  </div>
-</div>
-
-<div class="row">
-  <div class="col-12">
-    <div class="card border-0 shadow-sm">
-      <div class="card-header bg-white border-bottom">
-        <h6 class="mb-0">Completed COB Reports</h6>
-      </div>
-      <div class="card-body p-0">
+  <!-- Completed COB Reports Table -->
+  <div class="row">
+    <div class="col-12">
+      <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white border-bottom py-2 px-3">
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <h6 class="mb-0 small fw-semibold"><i class="ti ti-check-circle me-1 text-success"></i>Completed COB Reports</h6>
+            <span class="badge bg-success-subtle text-success small">{{ completed_count }}</span>
+          </div>
+        </div>
+        <div class="card-body p-0">
+          {% if completed_drafts %}
+            <div class="table-responsive" style="max-height: 320px; overflow-y: auto; scrollbar-gutter: stable;">
+              <table class="table mb-0 align-middle small">
+                <thead class="table-light">
+                  <tr>
+                    <th class="ps-3" style="font-size: 0.7rem;">Business Date</th>
+                    <th style="font-size: 0.7rem;">Completed At</th>
+                    <th style="font-size: 0.7rem;">Last Updated</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for draft in completed_drafts %}
+                  <tr>
+                    <td class="ps-3 fw-semibold">{{ draft.for_date|date:"d M Y" }}</td>
+                    <td><small class="text-secondary">{{ draft.completed_at|date:"d M Y H:i" }}</small></td>
+                    <td><small class="text-secondary">{{ draft.updated_at|date:"d M Y H:i" }}</small></td>
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          {% else %}
+            <div class="p-4 text-center text-secondary">
+              <i class="ti ti-inbox" style="font-size: 1.2rem; opacity: 0.5;"></i>
+              <p class="mb-0 mt-2" style="font-size: 0.85rem;">No completed COB reports yet</p>
+            </div>
+          {% endif %}
+        </div>
         {% if completed_drafts %}
-          <div class="table-responsive">
-            <table class="table table-sm align-middle mb-0">
-              <thead class="table-light">
-                <tr>
-                  <th class="ps-3">Business Date</th>
-                  <th>Completed At</th>
-                  <th>Last Updated</th>
-                </tr>
-              </thead>
-              <tbody>
-                {% for draft in completed_drafts %}
-                <tr>
-                  <td class="ps-3 fw-semibold">{{ draft.for_date|date:"d M Y" }}</td>
-                  <td>{{ draft.completed_at|date:"d M Y H:i" }}</td>
-                  <td>{{ draft.updated_at|date:"d M Y H:i" }}</td>
-                </tr>
-                {% endfor %}
-              </tbody>
-            </table>
-          </div>
-        {% else %}
-          <div class="p-4 text-secondary">No completed COB reports yet.</div>
+        <div class="card-footer bg-white border-top py-1 px-3">
+          <small class="text-secondary" style="font-size: 0.6rem;">{{ completed_count }} completed report{{ completed_count|pluralize }}</small>
+        </div>
         {% endif %}
       </div>
     </div>
   </div>
+
 </div>
 {% endblock %}
