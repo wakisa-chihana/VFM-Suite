@@ -54,5 +54,6 @@ urlpatterns = [
     path('api/cob/progress/', views.api_cob_progress, name='api_cob_progress'),
     path('api/cob/progress/save/', views.api_cob_progress_save, name='api_cob_progress_save'),
     path('api/cob/progress/complete/', views.api_cob_progress_complete, name='api_cob_progress_complete'),
+    path('api/cob/progress/delete/', views.api_cob_progress_delete, name='api_cob_progress_delete'),
     path('api/pre-cob/submit/', views.api_precob_submit, name='api_precob_submit'),
 ]

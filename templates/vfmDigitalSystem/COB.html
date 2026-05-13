@@ -303,6 +303,7 @@
       this.progressLoadUrl = "{% url 'api_cob_progress' %}";
       this.progressSaveUrl = "{% url 'api_cob_progress_save' %}";
       this.progressCompleteUrl = "{% url 'api_cob_progress_complete' %}";
+      this.startFresh = {{ cob_start_fresh|default:False|yesno:"true,false" }};
       this.draftId = '';
       this.handoverEl = document.getElementById('handoverTimeValue');
       this.actualEl = document.getElementById('actualCobTimeValue');
@@ -502,6 +503,17 @@
     }
 
     async hydrateFromServerDraft(){
+      if (this.startFresh) {
+        this.draftId = '';
+        this.maxUnlockedStep = 1;
+        this.currentStep = 1;
+        this.answers = {};
+        this.applyDraftState({});
+        this.updateStepTabs(this.currentStep);
+        goTab(1);
+        return;
+      }
+
       let formData = {};
       this.draftId = '';
       try {

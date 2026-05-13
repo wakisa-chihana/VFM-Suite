@@ -120,7 +120,7 @@
               <li><a class="dropdown-item" href="#"><i class="ti ti-file-pdf me-2"></i>PDF</a></li>
             </ul>
           </div>
-          <a href="{% url 'cob' %}" class="btn btn-sm small px-3 cob-action-btn">
+          <a href="{% url 'cob' %}?new=1" class="btn btn-sm small px-3 cob-action-btn">
             <i class="ti ti-plus me-1"></i>Start COB
           </a>
         </div>
@@ -226,7 +226,7 @@
           {% else %}
             <div class="p-4 text-center text-secondary">
               <i class="ti ti-inbox" style="font-size: 1.2rem; opacity: 0.5;"></i>
-              <p class="mb-0 mt-2" style="font-size: 0.85rem;">No unfinished COB process. <a href="{% url 'cob' %}" class="text-primary fw-medium">Start a new one</a></p>
+              <p class="mb-0 mt-2" style="font-size: 0.85rem;">No unfinished COB process. <a href="{% url 'cob' %}?new=1" class="text-primary fw-medium">Start a new one</a></p>
             </div>
           {% endif %}
         </div>
@@ -319,7 +319,14 @@
                       {% if draft.is_completed %}
                         <a href="#" class="btn btn-sm py-0 px-2 cob-action-btn" style="font-size: 0.65rem;">Review</a>
                       {% else %}
-                        <a href="{% url 'cob_draft' draft.id %}" class="btn btn-sm py-0 px-2 cob-action-btn" style="font-size: 0.65rem;">Continue</a>
+                        <div class="d-inline-flex align-items-center gap-1 flex-wrap justify-content-end">
+                          <a href="{% url 'cob_draft' draft.id %}" class="btn btn-sm py-0 px-2 cob-action-btn" style="font-size: 0.65rem;">Continue</a>
+                          <form method="post" action="{% url 'api_cob_progress_delete' %}" class="d-inline" onsubmit="return confirm('Delete this pending COB draft?');">
+                            {% csrf_token %}
+                            <input type="hidden" name="draft_id" value="{{ draft.id }}">
+                            <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-2" style="font-size: 0.65rem;">Delete</button>
+                          </form>
+                        </div>
                       {% endif %}
                     </td>
                   </tr>

@@ -160,7 +160,8 @@ def cob(request, draft_id=None):
         }
         return render(request, 'vfmDigitalSystem/COB.html', context, status=403)
 
-    requested_draft_id = draft_id or request.GET.get('draft_id')
+    start_fresh = request.GET.get('new') == '1'
+    requested_draft_id = None if start_fresh else (draft_id or request.GET.get('draft_id'))
     draft = None
     if requested_draft_id:
         draft = COBProcessDraft.objects.filter(
@@ -168,7 +169,7 @@ def cob(request, draft_id=None):
             user=request.user,
         ).first()
 
-    if draft is None:
+    if draft is None and not start_fresh:
         draft = COBProcessDraft.objects.filter(
             user=request.user,
             for_date=today,
@@ -187,6 +188,7 @@ def cob(request, draft_id=None):
         'cob_draft': draft.form_data if draft else {},
         'cob_draft_step': draft.current_step if draft else 1,
         'cob_draft_id': str(draft.id) if draft else '',
+        'cob_start_fresh': start_fresh,
         'active_incomplete_draft': draft,
         'incomplete_drafts': incomplete_drafts,
         'completed_drafts': completed_drafts,
@@ -355,6 +357,31 @@ def api_cob_progress_complete(request):
     draft.save(update_fields=['is_completed', 'completed_at', 'form_data', 'current_step', 'updated_at'])
 
     return JsonResponse({'success': True, 'message': 'COB draft finalized.'})
+
+
+@login_required
+@require_http_methods(["POST"])
+def api_cob_progress_delete(request):
+    try:
+        payload = json.loads(request.body or '{}')
+    except json.JSONDecodeError:
+        payload = {}
+
+    draft_id = payload.get('draft_id') or request.POST.get('draft_id')
+    if not draft_id:
+        return JsonResponse({'success': False, 'error': 'draft_id is required.'}, status=400)
+
+    draft = COBProcessDraft.objects.filter(
+        id=draft_id,
+        user=request.user,
+        is_completed=False,
+    ).first()
+
+    if not draft:
+        return JsonResponse({'success': False, 'error': 'Pending draft not found.'}, status=404)
+
+    draft.delete()
+    return JsonResponse({'success': True, 'message': 'Pending COB draft deleted.'})
 
 
 @login_required
