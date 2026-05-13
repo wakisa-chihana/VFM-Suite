@@ -51,7 +51,7 @@ def cob_reports(request):
         'pending_count': incomplete_drafts.count(),
         'completed_count': completed_drafts.count(),
     }
-    return render(request, 'vfmDigitalSystem/reports.html', context)
+    return render(request, 'vfmDigitalSystem/cob-reports.html', context)
 
 
 @login_required
