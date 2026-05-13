@@ -7,7 +7,10 @@ urlpatterns = [
     path('schedules/', views.schedules, name='schedules'),
     path('help-contacts/', views.help_contacts, name='help_contacts'),
     path('reports/', views.reports, name='reports'),
-    path('cob/', views.cob, name='cob'),
+    path('cob-reports/', views.cob_reports, name='cob_reports'),
+    path('cob-reports/cob/', views.cob, name='cob'),
+    path('cob-reports/cob/<uuid:draft_id>/', views.cob, name='cob_draft'),
+    path('cob/', views.cob_legacy_redirect, name='cob_legacy'),
     
     # Holidays API
     path('api/holidays/', views.get_holidays, name='get_holidays'),
@@ -48,6 +51,7 @@ urlpatterns = [
     path('api/schedules/<uuid:schedule_id>/instances/', views.api_schedule_instances, name='api_schedule_instances'),
     path('api/schedules/swap/', views.api_schedules_swap, name='api_schedules_swap'),
 
+<<<<<<< HEAD
     # Incident Reports
     path('incident-report/<uuid:report_id>/', views.incident_report_detail, name='incident_report_detail'),
     path('incident-report/<uuid:report_id>/export-pdf/', views.incident_report_export_pdf, name='incident_report_export_pdf'),
@@ -55,4 +59,11 @@ urlpatterns = [
     path('api/incident-reports/<uuid:report_id>/delete/', views.api_incident_report_delete, name='api_incident_report_delete'),
 
     # Pre COB submission
+=======
+    path('api/cob/progress/', views.api_cob_progress, name='api_cob_progress'),
+    path('api/cob/progress/save/', views.api_cob_progress_save, name='api_cob_progress_save'),
+    path('api/cob/progress/complete/', views.api_cob_progress_complete, name='api_cob_progress_complete'),
+    path('api/cob/progress/delete/', views.api_cob_progress_delete, name='api_cob_progress_delete'),
+    path('api/pre-cob/submit/', views.api_precob_submit, name='api_precob_submit'),
+>>>>>>> 6f3088b745014100a2f7569aa3ddee1168bce088
 ]
