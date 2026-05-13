@@ -285,6 +285,7 @@
                 <option value="pending">Pending</option>
                 <option value="completed">Completed</option>
               </select>
+              <input type="text" class="form-control form-control-sm small" style="width: 150px;" data-cob-date-search placeholder="Search date (e.g., 13 May 2026)">
             </div>
             <div class="d-flex align-items-center gap-2">
               <span class="badge rotation-badge-current small">{{ pending_count }} Pending</span>
@@ -360,7 +361,7 @@
                       {% else %}
                         <div class="d-inline-flex align-items-center gap-1 flex-wrap justify-content-end">
                           <a href="{% url 'cob_draft' draft.id %}" class="btn btn-sm py-0 px-2 cob-action-btn">Continue</a>
-                          <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2 js-delete-draft" data-draft-id="{{ draft.id }}" data-draft-label="{{ draft.for_date|date:&quot;d M Y&quot; }}">
+                          <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2 js-delete-draft" data-draft-id="{{ draft.id }}" data-draft-label="{{ draft.for_date|date:'d M Y' }}">
                             Delete
                           </button>
                         </div>
@@ -415,6 +416,7 @@
 <script>
 document.addEventListener('DOMContentLoaded', function () {
   const statusFilter = document.querySelector('[data-cob-status-filter]');
+  const dateSearch = document.querySelector('[data-cob-date-search]');
   const rows = document.querySelectorAll('[data-cob-status]');
   const progressBars = document.querySelectorAll('[data-cob-progress]');
   const deleteButtons = document.querySelectorAll('.js-delete-draft');
@@ -522,14 +524,25 @@ document.addEventListener('DOMContentLoaded', function () {
   }
 
   const applyFilter = () => {
-    const selected = statusFilter.value;
+    const selectedStatus = statusFilter.value;
+    const searchText = dateSearch ? dateSearch.value.toLowerCase() : '';
+    
     rows.forEach((row) => {
       const rowStatus = row.getAttribute('data-cob-status');
-      row.hidden = selected !== 'all' && rowStatus !== selected;
+      const dateCell = row.querySelector('td:first-child');
+      const dateText = dateCell ? dateCell.textContent.toLowerCase() : '';
+      
+      const statusMatch = selectedStatus === 'all' || rowStatus === selectedStatus;
+      const dateMatch = !searchText || dateText.includes(searchText);
+      
+      row.hidden = !statusMatch || !dateMatch;
     });
   };
 
   statusFilter.addEventListener('change', applyFilter);
+  if (dateSearch) {
+    dateSearch.addEventListener('keyup', applyFilter);
+  }
   applyFilter();
 
   progressBars.forEach((bar) => {
