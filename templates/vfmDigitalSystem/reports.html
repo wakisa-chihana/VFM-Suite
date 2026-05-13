@@ -1,7 +1,7 @@
 {% extends "vfmDigitalSystem/includes/base.html" %}
 {% load static %}
 
-{% block title %}vfmDigitalSystem - Incident Report{% endblock %}
+{% block title %}vfmDigitalSystem - Incident Reports{% endblock %}
 
 {% block extra_css %}
 <style>
@@ -27,17 +27,51 @@
   box-shadow: 0 0 0 0.2rem rgba(13, 110, 253, 0.25);
 }
 
-.incident-form .section-header {
-  border-bottom: 1px solid #e9ecef;
-  padding-bottom: 0.35rem;
-  margin-bottom: 0.75rem;
-}
-.incident-form .form-label {
-  margin-bottom: 0.35rem;
-}
-.incident-form .row.g-3 > [class*=col-] {
-  margin-bottom: 0.75rem;
-}
+  .incident-form .section-header {
+    border-bottom: 1px solid #e9ecef;
+    padding-bottom: 0.35rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .incident-form .form-label {
+    margin-bottom: 0.35rem;
+  }
+
+  .incident-form .row.g-3 > [class*=col-] {
+    margin-bottom: 0.75rem;
+  }
+
+  .reports-table-container {
+    max-height: 500px;
+    overflow-y: auto;
+  }
+
+  .status-badge {
+    font-size: 0.75rem;
+    padding: 0.35rem 0.65rem;
+  }
+
+  .nav-tabs .nav-link {
+    border: none;
+    border-bottom: 2px solid transparent;
+    color: #6c757d;
+    font-weight: 500;
+  }
+
+  .nav-tabs .nav-link.active {
+    border-bottom-color: #0d6efd;
+    color: #0d6efd;
+  }
+
+  @media (max-width: 768px) {
+    .incident-form .card-body {
+      padding: 1rem !important;
+    }
+
+    .incident-form .table-responsive {
+      font-size: 0.75rem;
+    }
+  }
 </style>
 {% endblock %}
 
@@ -46,437 +80,378 @@
 <div class="container-fluid">
 
   <!-- Top Bar -->
-  <div class="row mb-2">
+  <div class="row mb-3">
     <div class="col-12">
       <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
         <nav aria-label="breadcrumb">
           <ol class="breadcrumb small mb-0">
-            <li class="breadcrumb-item"><a href="#" class="text-decoration-none text-secondary">Risk Management</a></li>
-            <li class="breadcrumb-item active fw-medium">Incident Report</li>
+            <li class="breadcrumb-item"><a href="{% url 'dashboard' %}" class="text-decoration-none text-secondary">Dashboard</a></li>
+            <li class="breadcrumb-item active fw-medium">Incident Reports</li>
           </ol>
         </nav>
-        <div class="d-flex gap-1">
-          <button class="btn btn-outline-secondary btn-sm small" type="button" id="exportPdfBtn">
-            <i class="ti ti-file-pdf me-1"></i>Export PDF
+        <div class="d-flex gap-2">
+          <button class="btn btn-outline-secondary btn-sm small" type="button" id="refreshBtn" title="Refresh reports list">
+            <i class="ti ti-refresh me-1"></i>Refresh
           </button>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- Incident Report Form -->
+  <!-- Tab Navigation -->
   <div class="row mb-3">
     <div class="col-12">
-      <div class="card border-0 shadow-sm incident-form">
+      <ul class="nav nav-tabs" role="tablist">
+        <li class="nav-item" role="presentation">
+          <button class="nav-link active" id="reports-tab" data-bs-toggle="tab" data-bs-target="#reports-content" type="button" role="tab" aria-controls="reports-content" aria-selected="true">
+            <i class="ti ti-list me-2"></i>Incident Reports
+            {% if incident_reports %}
+              <span class="badge bg-primary ms-2">{{ incident_reports|length }}</span>
+            {% endif %}
+          </button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button class="nav-link" id="create-tab" data-bs-toggle="tab" data-bs-target="#create-content" type="button" role="tab" aria-controls="create-content" aria-selected="false">
+            <i class="ti ti-plus me-2"></i>Create New Report
+          </button>
+        </li>
+      </ul>
+    </div>
+  </div>
 
-        <!-- Form Header -->
-        <div class="card-header bg-white border-bottom py-2 px-3">
-          <div class="d-flex justify-content-between align-items-start">
-            <div>
-              <h5 class="mb-0 fw-bold"><i class="ti ti-alert-circle me-2 text-warning"></i>Incident Report Form</h5>
-              <small class="text-secondary" style="font-size: 0.75rem;">Submit incident details for operational risk assessment</small>
+  <!-- Tab Content -->
+  <div class="tab-content">
+    
+    <!-- Reports List Tab -->
+    <div class="tab-pane fade show active" id="reports-content" role="tabpanel" aria-labelledby="reports-tab">
+      <div class="row">
+        <div class="col-12">
+          {% if incident_reports %}
+            <!-- Reports List -->
+            <div class="card border-0 shadow-sm">
+              <div class="card-header bg-white border-bottom py-3 px-4">
+                <h5 class="mb-0 fw-bold"><i class="ti ti-alert-circle me-2 text-warning"></i>Submitted Incident Reports</h5>
+              </div>
+              <div class="card-body p-0">
+                <div class="table-responsive">
+                  <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                      <tr>
+                        <th class="ps-4 small fw-semibold">Ref No.</th>
+                        <th class="small fw-semibold">Date</th>
+                        <th class="small fw-semibold">Department</th>
+                        <th class="small fw-semibold">Status</th>
+                        <th class="small fw-semibold">Submitted By</th>
+                        <th class="small fw-semibold text-center">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {% for report in incident_reports %}
+                        <tr>
+                          <td class="ps-4 small fw-medium">{{ report.ir_ref_no }}</td>
+                          <td class="small">{{ report.report_date|date:"d M Y" }}</td>
+                          <td class="small">{{ report.branch_department }}</td>
+                          <td>
+                            {% if report.status == 'submitted' %}
+                              <span class="badge bg-success status-badge">Submitted</span>
+                            {% elif report.status == 'under_review' %}
+                              <span class="badge bg-info status-badge">Under Review</span>
+                            {% elif report.status == 'resolved' %}
+                              <span class="badge bg-secondary status-badge">Resolved</span>
+                            {% else %}
+                              <span class="badge bg-warning status-badge">Draft</span>
+                            {% endif %}
+                          </td>
+                          <td class="small">{{ report.submitted_by.get_full_name|default:"N/A" }}</td>
+                          <td class="text-center">
+                            <div class="btn-group" role="group">
+                              <a href="{% url 'incident_report_detail' report.id %}" class="btn btn-sm btn-outline-primary" title="View Details">
+                                <i class="ti ti-eye"></i>
+                              </a>
+                              <a href="{% url 'incident_report_export_pdf' report.id %}" class="btn btn-sm btn-outline-secondary" title="Export as PDF">
+                                <i class="ti ti-file-pdf"></i>
+                              </a>
+                              <button type="button" class="btn btn-sm btn-outline-danger delete-report" data-report-id="{{ report.id }}" data-report-ref="{{ report.ir_ref_no }}" title="Delete">
+                                <i class="ti ti-trash"></i>
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      {% endfor %}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
             </div>
-          </div>
+          {% else %}
+            <!-- Empty State -->
+            <div class="card border-0 shadow-sm">
+              <div class="card-body text-center py-5">
+                <div class="mb-3">
+                  <i class="ti ti-inbox display-1 text-muted"></i>
+                </div>
+                <h5 class="text-muted mb-2">No Incident Reports Yet</h5>
+                <p class="text-secondary small mb-4">Create your first incident report to get started.</p>
+                <button type="button" class="btn btn-primary btn-sm" id="goToCreateBtn">
+                  <i class="ti ti-plus me-1"></i>Create New Report
+                </button>
+              </div>
+            </div>
+          {% endif %}
         </div>
-
-        <!-- Form Body -->
-        <div class="card-body p-3">
-          <form method="POST" id="incidentReportForm">
-
-            {% csrf_token %}
-
-            <!-- Section 1: Report Identification -->
-            <div class="mb-3">
-              <h6 class="small fw-semibold text-secondary text-uppercase mb-2 section-header" style="letter-spacing: 0.45px;">
-                <i class="ti ti-info-circle me-1"></i>Report Identification
-              </h6>
-
-              <div class="row g-2">
-                <div class="col-lg-4 col-md-6">
-                  <label class="form-label small fw-medium mb-2">IR Reference No.</label>
-                  <input type="text" class="form-control form-control-sm" name="ir_ref_no" placeholder="Enter IR reference number" readonly>
-                  <small class="text-secondary d-block mt-1" style="font-size: 0.65rem;">Allocated by Operational Risk</small>
-                </div>
-
-                <div class="col-lg-4 col-md-6">
-                  <label class="form-label small fw-medium mb-2">Report Date</label>
-                  <input type="date" class="form-control form-control-sm" name="report_date" required>
-                </div>
-
-                <div class="col-lg-4 col-md-12">
-                  <label class="form-label small fw-medium mb-2">Branch / Department</label>
-                  <select class="form-select form-select-sm" name="branch_department" required>
-                    <option value="">-- Select Branch / Department --</option>
-                    <option value="ICT">ICT</option>
-                    <option value="Finance">Finance</option>
-                    <option value="Operations">Operations</option>
-                    <option value="Risk Management">Risk Management</option>
-                    <option value="HR">Human Resources</option>
-                    <option value="Legal">Legal</option>
-                    <option value="Compliance">Compliance</option>
-                    <option value="Other">Other</option>
-                  </select>
-                </div>
-              </div>
-            </div>
-
-            <hr class="my-3">
-
-            <!-- Section 2: Incident Details -->
-            <div class="mb-3">
-              <h6 class="small fw-semibold text-secondary text-uppercase mb-2 section-header" style="letter-spacing: 0.45px;">
-                <i class="ti ti-alert-triangle me-1"></i>Incident Details
-              </h6>
-
-              <div class="mb-3">
-                <label class="form-label small fw-medium mb-2">Description of Incident</label>
-                <small class="text-secondary d-block mb-2" style="font-size: 0.65rem;">Include date/time incident occurred or was discovered</small>
-                <textarea class="form-control form-control-sm" name="incident_description" rows="6" placeholder="Example: DFA App malfunction discovered on 3rd December 2024. Application works on lower Android versions but fails on Android 14. Error occurs during loan application at Guarantors, Physical Assets, Reference, and Pictures stages."></textarea>
-              </div>
-
-              <div class="mb-3">
-                <label class="form-label small fw-medium mb-2">Corrective / Preventive Actions Taken to Date</label>
-                <textarea class="form-control form-control-sm" name="corrective_actions" rows="6" placeholder="Example: Troubleshooted and raised a ticket with VFI team. Currently awaiting resolution from development team."></textarea>
-              </div>
-            </div>
-
-            <hr class="my-3">
-
-            <!-- Section 3: Financial & Reputational Impact -->
-            <div class="mb-3">
-              <h6 class="small fw-semibold text-secondary text-uppercase mb-2 section-header" style="letter-spacing: 0.45px;">
-                <i class="ti ti-coin me-1"></i>Financial & Reputational Impact
-              </h6>
-
-              <!-- Financial Impact Table -->
-              <div class="table-responsive mb-3">
-                <table class="table table-sm table-bordered align-middle mb-0">
-                  <thead class="table-light">
-                    <tr>
-                      <th class="small fw-semibold" style="width: 35%; min-width: 120px;">Financial Impact Category</th>
-                      <th class="small fw-semibold text-center" style="width: 32%; min-width: 100px;">Local Currency</th>
-                      <th class="small fw-semibold text-center" style="width: 33%; min-width: 100px;">Foreign Currency</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr>
-                      <td class="small fw-medium">Potential Loss</td>
-                      <td class="text-center">
-                        <input type="text" class="form-control form-control-sm" name="potential_loss_local" placeholder="0.00">
-                      </td>
-                      <td class="text-center">
-                        <input type="text" class="form-control form-control-sm" name="potential_loss_foreign" placeholder="0.00">
-                      </td>
-                    </tr>
-                    <tr>
-                      <td class="small fw-medium">Actual Loss</td>
-                      <td class="text-center">
-                        <input type="text" class="form-control form-control-sm" name="actual_loss_local" placeholder="0.00">
-                      </td>
-                      <td class="text-center">
-                        <input type="text" class="form-control form-control-sm" name="actual_loss_foreign" placeholder="0.00">
-                      </td>
-                    </tr>
-                    <tr>
-                      <td class="small fw-medium">Amount Recovered</td>
-                      <td class="text-center">
-                        <input type="text" class="form-control form-control-sm" name="amount_recovered_local" placeholder="0.00">
-                      </td>
-                      <td class="text-center">
-                        <input type="text" class="form-control form-control-sm" name="amount_recovered_foreign" placeholder="0.00">
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-
-              <!-- Reputational Risk -->
-              <div class="row g-2 mt-3">
-                <div class="col-lg-6 col-md-8">
-                  <label class="form-label small fw-medium mb-2">Reputational Risk</label>
-                  <div class="btn-group w-100" role="group">
-                    <input type="radio" class="btn-check" name="reputational_risk_level" id="riskHigh" value="High">
-                    <label class="btn btn-outline-danger btn-sm small" for="riskHigh">High</label>
-
-                    <input type="radio" class="btn-check" name="reputational_risk_level" id="riskMedium" value="Medium">
-                    <label class="btn btn-outline-warning btn-sm small" for="riskMedium">Medium</label>
-
-                    <input type="radio" class="btn-check" name="reputational_risk_level" id="riskLow" value="Low">
-                    <label class="btn btn-outline-success btn-sm small" for="riskLow">Low</label>
-                  </div>
-                  <small class="text-secondary d-block mt-2" style="font-size: 0.65rem;">Select the reputational risk level associated with this incident</small>
-                </div>
-              </div>
-
-              {% if form.reputational_risk %}
-                <div class="row g-3 mt-2">
-                  <div class="col-md-6">
-                    <label class="form-label small fw-medium mb-2">Additional Reputational Risk Details</label>
-                    {{ form.reputational_risk }}
-                  </div>
-                </div>
-              {% endif %}
-            </div>
-
-            <hr class="my-3">
-
-            <!-- Section 4: Submitter Information -->
-            <div class="mb-3">
-              <h6 class="small fw-semibold text-secondary text-uppercase mb-2 section-header" style="letter-spacing: 0.45px;">
-                <i class="ti ti-user me-1"></i>Submitter Information
-              </h6>
-
-              <div class="row g-2">
-                <div class="col-lg-6 col-md-8">
-                  <label class="form-label small fw-medium mb-2">Submitted By (Full Name)</label>
-                  <input type="text" class="form-control form-control-sm" name="submitted_by" placeholder="Enter your full name" required>
-                </div>
-
-                <div class="col-lg-6 col-md-8">
-                  <label class="form-label small fw-medium mb-2">Signature / Authorization</label>
-                  <input type="text" class="form-control form-control-sm" name="signature" placeholder="Sign here or type name for digital signature">
-                </div>
-              </div>
-            </div>
-
-            <hr class="my-3">
-
-            <!-- Section 5: Important Notes -->
-            <div class="mb-3 p-3 bg-info bg-opacity-10 rounded-2 border border-info border-opacity-25">
-              <h6 class="small fw-semibold text-info mb-2">
-                <i class="ti ti-info-circle me-1"></i>Important Instructions
-              </h6>
-              <ul class="list-unstyled small text-secondary mb-0" style="font-size: 0.8rem;">
-                <li class="mb-2"><strong>1.</strong> Report all incidents to Operational Risk within 24 hours by telephone</li>
-                <li class="mb-2"><strong>2.</strong> Submit signed copy to Operational Risk Manager and electronic copy to Head of Department</li>
-                <li><strong>3.</strong> Report should be factual and brief. Attach supportive documents where applicable</li>
-              </ul>
-            </div>
-
-            <!-- Form Actions -->
-            <div class="d-flex gap-2 justify-content-end pt-2 border-top">
-              <button type="reset" class="btn btn-outline-secondary btn-sm small">
-                <i class="ti ti-refresh me-1"></i>Reset
-              </button>
-              <button type="submit" class="btn btn-primary btn-sm small">
-                <i class="ti ti-check me-1"></i>Submit Report
-              </button>
-            </div>
-
-          </form>
-        </div>
-
       </div>
     </div>
+
+    <!-- Create Report Tab -->
+    <div class="tab-pane fade" id="create-content" role="tabpanel" aria-labelledby="create-tab">
+      <div class="row">
+        <div class="col-12">
+          <div class="card border-0 shadow-sm incident-form">
+
+            <!-- Form Header -->
+            <div class="card-header bg-white border-bottom py-3 px-4">
+              <div class="d-flex justify-content-between align-items-start">
+                <div>
+                  <h5 class="mb-0 fw-bold"><i class="ti ti-alert-circle me-2 text-warning"></i>Create New Incident Report</h5>
+                  <small class="text-secondary" style="font-size: 0.75rem;">Submit incident details for operational risk assessment</small>
+                </div>
+              </div>
+            </div>
+
+            <!-- Form Body -->
+            <div class="card-body p-4">
+              {% if form.non_field_errors %}
+                <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                  <strong>Form Error:</strong>
+                  {% for error in form.non_field_errors %}
+                    <div>{{ error }}</div>
+                  {% endfor %}
+                  <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+              {% endif %}
+
+              <form method="POST" id="incidentReportForm">
+                {% csrf_token %}
+
+                <!-- Section 1: Report Identification -->
+                <div class="mb-4">
+                  <h6 class="small fw-semibold text-secondary text-uppercase mb-3 section-header" style="letter-spacing: 0.45px;">
+                    <i class="ti ti-info-circle me-1"></i>Report Identification
+                  </h6>
+
+                  <div class="row g-3">
+                    <div class="col-lg-6 col-md-12">
+                      <label class="form-label small fw-medium mb-2">Report Date</label>
+                      {% if form.report_date.errors %}
+                        <div class="alert alert-danger small py-1 px-2 mb-2">{{ form.report_date.errors }}</div>
+                      {% endif %}
+                      {{ form.report_date }}
+                    </div>
+
+                    <div class="col-lg-6 col-md-12">
+                      <label class="form-label small fw-medium mb-2">Branch / Department</label>
+                      {% if form.branch_department.errors %}
+                        <div class="alert alert-danger small py-1 px-2 mb-2">{{ form.branch_department.errors }}</div>
+                      {% endif %}
+                      {{ form.branch_department }}
+                    </div>
+                  </div>
+                </div>
+
+                <hr class="my-4">
+
+                <!-- Section 2: Incident Details -->
+                <div class="mb-4">
+                  <h6 class="small fw-semibold text-secondary text-uppercase mb-3 section-header" style="letter-spacing: 0.45px;">
+                    <i class="ti ti-alert-triangle me-1"></i>Incident Details
+                  </h6>
+
+                  <div class="mb-3">
+                    <label class="form-label small fw-medium mb-2">Description of Incident *</label>
+                    <small class="text-secondary d-block mb-2" style="font-size: 0.65rem;">Include date/time incident occurred or was discovered</small>
+                    {% if form.incident_description.errors %}
+                      <div class="alert alert-danger small py-1 px-2 mb-2">{{ form.incident_description.errors }}</div>
+                    {% endif %}
+                    {{ form.incident_description }}
+                  </div>
+
+                  <div class="mb-3">
+                    <label class="form-label small fw-medium mb-2">Corrective / Preventive Actions Taken</label>
+                    <small class="text-secondary d-block mb-2" style="font-size: 0.65rem;">Describe actions already taken to address the incident</small>
+                    {% if form.corrective_actions.errors %}
+                      <div class="alert alert-danger small py-1 px-2 mb-2">{{ form.corrective_actions.errors }}</div>
+                    {% endif %}
+                    {{ form.corrective_actions }}
+                  </div>
+                </div>
+
+                <hr class="my-4">
+
+                <!-- Section 3: Financial & Reputational Impact -->
+                <div class="mb-4">
+                  <h6 class="small fw-semibold text-secondary text-uppercase mb-3 section-header" style="letter-spacing: 0.45px;">
+                    <i class="ti ti-coin me-1"></i>Financial & Reputational Impact
+                  </h6>
+
+                  <!-- Financial Impact Table -->
+                  <div class="table-responsive mb-4">
+                    <table class="table table-sm table-bordered align-middle mb-0">
+                      <thead class="table-light">
+                        <tr>
+                          <th class="small fw-semibold" style="width: 35%; min-width: 120px;">Financial Impact Category</th>
+                          <th class="small fw-semibold text-center" style="width: 32%; min-width: 120px;">Local Currency</th>
+                          <th class="small fw-semibold text-center" style="width: 33%; min-width: 120px;">Foreign Currency</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr>
+                          <td class="small fw-medium">Potential Loss</td>
+                          <td class="text-center">{{ form.potential_loss_local }}</td>
+                          <td class="text-center">{{ form.potential_loss_foreign }}</td>
+                        </tr>
+                        <tr>
+                          <td class="small fw-medium">Actual Loss</td>
+                          <td class="text-center">{{ form.actual_loss_local }}</td>
+                          <td class="text-center">{{ form.actual_loss_foreign }}</td>
+                        </tr>
+                        <tr>
+                          <td class="small fw-medium">Amount Recovered</td>
+                          <td class="text-center">{{ form.amount_recovered_local }}</td>
+                          <td class="text-center">{{ form.amount_recovered_foreign }}</td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+
+                  <!-- Reputational Risk -->
+                  <div class="row g-3 mb-3">
+                    <div class="col-lg-6">
+                      <label class="form-label small fw-medium mb-2">Reputational Risk *</label>
+                      {% if form.reputational_risk_level.errors %}
+                        <div class="alert alert-danger small py-1 px-2 mb-2">{{ form.reputational_risk_level.errors }}</div>
+                      {% endif %}
+                      {{ form.reputational_risk_level }}
+                      <small class="text-secondary d-block mt-2" style="font-size: 0.65rem;">Select the reputational risk level associated with this incident</small>
+                    </div>
+
+                    <div class="col-lg-6">
+                      <label class="form-label small fw-medium mb-2">Reputational Risk Description</label>
+                      {% if form.reputational_risk_description.errors %}
+                        <div class="alert alert-danger small py-1 px-2 mb-2">{{ form.reputational_risk_description.errors }}</div>
+                      {% endif %}
+                      {{ form.reputational_risk_description }}
+                    </div>
+                  </div>
+                </div>
+
+                <hr class="my-4">
+
+                <!-- Section 4: Important Notes -->
+                <div class="mb-4 p-3 bg-info bg-opacity-10 rounded-2 border border-info border-opacity-25">
+                  <h6 class="small fw-semibold text-info mb-2">
+                    <i class="ti ti-info-circle me-1"></i>Important Instructions
+                  </h6>
+                  <ul class="list-unstyled small text-secondary mb-0" style="font-size: 0.8rem;">
+                    <li class="mb-2"><strong>1.</strong> Report all incidents to Operational Risk within 24 hours by telephone</li>
+                    <li class="mb-2"><strong>2.</strong> Submit signed copy to Operational Risk Manager and electronic copy to Head of Department</li>
+                    <li><strong>3.</strong> Report should be factual and brief. Attach supportive documents where applicable</li>
+                  </ul>
+                </div>
+
+                <!-- Form Actions -->
+                <div class="d-flex gap-2 justify-content-end pt-3 border-top">
+                  <button type="reset" class="btn btn-outline-secondary btn-sm small">
+                    <i class="ti ti-refresh me-1"></i>Reset
+                  </button>
+                  <button type="submit" class="btn btn-primary btn-sm small">
+                    <i class="ti ti-check me-1"></i>Submit Report
+                  </button>
+                </div>
+
+              </form>
+            </div>
+
+          </div>
+        </div>
+      </div>
+    </div>
+
   </div>
 
 </div>
 
 {% block extra_js %}
-<!-- PDF and Excel Export Libraries -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.25/jspdf.plugin.autotable.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 {% endblock %}
 
 {% block content_js %}
 <script>
-// Incident Report Export Functionality
 document.addEventListener('DOMContentLoaded', function() {
-    const exportPdfBtn = document.getElementById('exportPdfBtn');
-    if (exportPdfBtn) {
-        exportPdfBtn.addEventListener('click', function(e) {
-            e.preventDefault();
-            exportToPDF();
+  // Refresh button
+  const refreshBtn = document.getElementById('refreshBtn');
+  if (refreshBtn) {
+    refreshBtn.addEventListener('click', function() {
+      location.reload();
+    });
+  }
+
+  // Go to create button in empty state
+  const goToCreateBtn = document.getElementById('goToCreateBtn');
+  if (goToCreateBtn) {
+    goToCreateBtn.addEventListener('click', function() {
+      document.getElementById('create-tab').click();
+    });
+  }
+
+  // Delete report functionality
+  const deleteButtons = document.querySelectorAll('.delete-report');
+  deleteButtons.forEach(btn => {
+    btn.addEventListener('click', function(e) {
+      e.preventDefault();
+      const reportId = this.dataset.reportId;
+      const reportRef = this.dataset.reportRef;
+
+      if (confirm(`Are you sure you want to delete incident report ${reportRef}?`)) {
+        fetch(`/vfmDigitalSystem/api/incident-reports/${reportId}/delete/`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': getCookie('csrftoken')
+          }
+        })
+        .then(response => response.json())
+        .then(data => {
+          if (data.success) {
+            alert('Report deleted successfully');
+            location.reload();
+          } else {
+            alert('Error deleting report: ' + data.error);
+          }
+        })
+        .catch(error => {
+          console.error('Error:', error);
+          alert('Error deleting report');
         });
-    }
+      }
+    });
+  });
 });
 
-// Export to PDF function
-async function exportToPDF() {
-    const { jsPDF } = window.jspdf;
-    const doc = new jsPDF();
-
-    // Set up document properties
-    doc.setProperties({
-        title: 'Incident Report',
-        subject: 'Operational Risk Incident Report',
-        author: 'VFM Digital System',
-        keywords: 'incident, report, risk, operational',
-        creator: 'VFM Digital System'
-    });
-
-    // Add logo if available
-    let logoDataUrl = null;
-    const logoElement = document.querySelector('.sidebar-logo');
-    if (logoElement) {
-        try {
-            const scaleFactor = Math.max(2, window.devicePixelRatio * 2);
-            const logoCanvas = await html2canvas(logoElement, {
-                backgroundColor: null,
-                scale: scaleFactor,
-                useCORS: true
-            });
-            logoDataUrl = logoCanvas.toDataURL('image/png');
-        } catch (error) {
-            console.warn('Unable to capture logo for PDF export:', error);
-        }
+// Get CSRF token from cookie
+function getCookie(name) {
+  let cookieValue = null;
+  if (document.cookie && document.cookie !== '') {
+    const cookies = document.cookie.split(';');
+    for (let i = 0; i < cookies.length; i++) {
+      const cookie = cookies[i].trim();
+      if (cookie.substring(0, name.length + 1) === (name + '=')) {
+        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+        break;
+      }
     }
-
-    // Header
-    if (logoDataUrl) {
-        doc.addImage(logoDataUrl, 'PNG', 20, 12, 25, 25);
-    }
-    doc.setFontSize(20);
-    doc.setFont('helvetica', 'bold');
-    doc.text('INCIDENT REPORT FORM', 105, 25, { align: 'center' });
-
-    // Get form data
-    const formData = getFormData();
-
-    let yPosition = 45;
-
-    // Report Identification Section
-    doc.setFontSize(14);
-    doc.setFont('helvetica', 'bold');
-    doc.text('REPORT IDENTIFICATION', 20, yPosition);
-    yPosition += 10;
-
-    doc.setFontSize(10);
-    doc.setFont('helvetica', 'normal');
-    doc.text(`IR Reference No: ${formData.ir_ref_no || 'Not allocated yet'}`, 20, yPosition);
-    yPosition += 8;
-    doc.text(`Report Date: ${formData.report_date || ''}`, 20, yPosition);
-    yPosition += 8;
-    doc.text(`Branch/Department: ${formData.branch_department || ''}`, 20, yPosition);
-    yPosition += 15;
-
-    // Incident Details Section
-    doc.setFontSize(14);
-    doc.setFont('helvetica', 'bold');
-    doc.text('INCIDENT DETAILS', 20, yPosition);
-    yPosition += 10;
-
-    doc.setFontSize(10);
-    doc.setFont('helvetica', 'normal');
-    const descriptionLines = doc.splitTextToSize(`Description of Incident: ${formData.incident_description || ''}`, 170);
-    doc.text(descriptionLines, 20, yPosition);
-    yPosition += descriptionLines.length * 5 + 5;
-
-    const actionsLines = doc.splitTextToSize(`Corrective/Preventive Actions: ${formData.corrective_actions || ''}`, 170);
-    doc.text(actionsLines, 20, yPosition);
-    yPosition += actionsLines.length * 5 + 10;
-
-    // Financial Impact Section
-    if (yPosition > 250) {
-        doc.addPage();
-        yPosition = 25;
-    }
-
-    doc.setFontSize(14);
-    doc.setFont('helvetica', 'bold');
-    doc.text('FINANCIAL & REPUTATIONAL IMPACT', 20, yPosition);
-    yPosition += 10;
-
-    // Financial Impact Table
-    const tableData = [
-        ['Financial Impact Category', 'Local Currency', 'Foreign Currency'],
-        ['Potential Loss', formData.potential_loss_local || '', formData.potential_loss_foreign || ''],
-        ['Actual Loss', formData.actual_loss_local || '', formData.actual_loss_foreign || ''],
-        ['Amount Recovered', formData.amount_recovered_local || '', formData.amount_recovered_foreign || '']
-    ];
-
-    doc.autoTable({
-        startY: yPosition,
-        head: [tableData[0]],
-        body: tableData.slice(1),
-        theme: 'grid',
-        styles: { fontSize: 8, cellPadding: 3 },
-        headStyles: { fillColor: [240, 240, 240], textColor: [0, 0, 0], fontStyle: 'bold' },
-        margin: { left: 20, right: 20 }
-    });
-
-    yPosition = doc.lastAutoTable.finalY + 15;
-
-    // Reputational Risk
-    doc.setFontSize(10);
-    doc.setFont('helvetica', 'normal');
-    doc.text(`Reputational Risk: ${formData.reputational_risk_level || ''}`, 20, yPosition);
-    yPosition += 15;
-
-    // Submitter Information
-    if (yPosition > 250) {
-        doc.addPage();
-        yPosition = 25;
-    }
-
-    doc.setFontSize(14);
-    doc.setFont('helvetica', 'bold');
-    doc.text('SUBMITTER INFORMATION', 20, yPosition);
-    yPosition += 10;
-
-    doc.setFontSize(10);
-    doc.setFont('helvetica', 'normal');
-    doc.text(`Submitted By: ${formData.submitted_by || ''}`, 20, yPosition);
-    yPosition += 8;
-    doc.text(`Signature: ${formData.signature || ''}`, 20, yPosition);
-    yPosition += 20;
-
-    // Important Instructions
-    doc.setFontSize(12);
-    doc.setFont('helvetica', 'bold');
-    doc.text('IMPORTANT INSTRUCTIONS:', 20, yPosition);
-    yPosition += 8;
-
-    doc.setFontSize(9);
-    doc.setFont('helvetica', 'normal');
-    const instructions = [
-        '1) Report to Operational Risk all incidents that come to your knowledge within 24 hours by telephone',
-        '2) Submit a signed copy report to Operational Risk Manager and electronic copy to Head of Department',
-        '3) The Incident report should be factual and brief. Attach supportive documents where applicable'
-    ];
-
-    instructions.forEach(instruction => {
-        doc.text(instruction, 20, yPosition);
-        yPosition += 6;
-    });
-
-    // Footer
-    const pageCount = doc.internal.getNumberOfPages();
-    for (let i = 1; i <= pageCount; i++) {
-        doc.setPage(i);
-        doc.setFontSize(8);
-        doc.setFont('helvetica', 'normal');
-        doc.text(`Generated by VFM Digital System on ${new Date().toLocaleDateString()}`, 20, 285);
-        doc.text(`Page ${i} of ${pageCount}`, 180, 285);
-    }
-
-    // Save the PDF
-    const fileName = `Incident_Report_${formData.ir_ref_no || 'Draft'}_${new Date().toISOString().split('T')[0]}.pdf`;
-    doc.save(fileName);
-}
-
-// Helper function to get form data
-function getFormData() {
-    const form = document.getElementById('incidentReportForm');
-    const formData = new FormData(form);
-
-    return {
-        ir_ref_no: formData.get('ir_ref_no'),
-        report_date: formData.get('report_date'),
-        branch_department: formData.get('branch_department'),
-        incident_description: formData.get('incident_description'),
-        corrective_actions: formData.get('corrective_actions'),
-        potential_loss_local: formData.get('potential_loss_local'),
-        potential_loss_foreign: formData.get('potential_loss_foreign'),
-        actual_loss_local: formData.get('actual_loss_local'),
-        actual_loss_foreign: formData.get('actual_loss_foreign'),
-        amount_recovered_local: formData.get('amount_recovered_local'),
-        amount_recovered_foreign: formData.get('amount_recovered_foreign'),
-        reputational_risk_level: formData.get('reputational_risk_level'),
-        submitted_by: formData.get('submitted_by'),
-        signature: formData.get('signature')
-    };
+  }
+  return cookieValue;
 }
 </script>
 {% endblock %}

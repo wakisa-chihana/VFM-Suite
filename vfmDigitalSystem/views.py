@@ -2,18 +2,29 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.views.decorators.http import require_http_methods
 from userManagement.decorators import app_view
 from django.contrib.auth.decorators import login_required
-from django.http import JsonResponse
+from django.http import JsonResponse, HttpResponse
 from django.db.models import Q, Prefetch
 from django.db import transaction
+from django.utils import timezone
 from datetime import datetime, timedelta, date
-from .models import Schedule, ScheduleMember, ScheduleOverride, ScheduleInstance, OverriddenInstance
-from .forms import ScheduleForm, ScheduleMemberForm, ScheduleOverrideForm
+from .models import Schedule, ScheduleMember, ScheduleOverride, ScheduleInstance, OverriddenInstance, IncidentReport
+from .forms import ScheduleForm, ScheduleMemberForm, ScheduleOverrideForm, IncidentReportForm
 import json
 
 try:
     import holidays
 except ImportError:  # pragma: no cover - handled at runtime if the package is missing
     holidays = None
+try:
+    from reportlab.lib.pagesizes import letter, A4
+    from reportlab.lib import colors
+    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+    from reportlab.lib.units import inch
+    from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer, PageBreak, Image
+    from reportlab.lib.enums import TA_CENTER, TA_LEFT, TA_RIGHT
+    HAS_REPORTLAB = True
+except ImportError:
+    HAS_REPORTLAB = False
 @login_required
 @app_view(
     app_slug='digital-system',
@@ -29,7 +40,27 @@ def dashboard(request):
     return render(request, 'vfmDigitalSystem/dashboard.html')
 
 def reports(request):
-    return render(request, 'vfmDigitalSystem/reports.html')
+    """Display incident reports and handle form submission."""
+    if request.method == 'POST':
+        form = IncidentReportForm(request.POST)
+        if form.is_valid():
+            report = form.save(commit=False)
+            report.submitted_by = request.user
+            report.submitted_at = timezone.now()
+            report.status = IncidentReport.STATUS_SUBMITTED
+            report.save()
+            return redirect('reports')
+    else:
+        form = IncidentReportForm()
+    
+    # Get all incident reports for display
+    incident_reports = IncidentReport.objects.all().order_by('-created_at')
+    
+    context = {
+        'form': form,
+        'incident_reports': incident_reports,
+    }
+    return render(request, 'vfmDigitalSystem/reports.html', context)
 
 @login_required
 def schedules(request):
@@ -2002,6 +2033,219 @@ def api_schedules_swap_preview(request):
             'user_b': preview['user_b_summary'],
             'message': 'Preview generated successfully.',
         })
+    except (ValueError, KeyError, ObjectDoesNotExist) as e:
+        return JsonResponse({'success': False, 'error': str(e)}, status=400)
+
+@login_required
+def incident_report_detail(request, report_id):
+    """Display details of a specific incident report."""
+    report = get_object_or_404(IncidentReport, id=report_id)
+    context = {'report': report}
+    return render(request, 'vfmDigitalSystem/incident-report-detail.html', context)
+
+
+@login_required
+def incident_report_export_pdf(request, report_id):
+    """Export incident report as PDF."""
+    if not HAS_REPORTLAB:
+        return JsonResponse({'error': 'PDF export requires reportlab package'}, status=400)
+    
+    report = get_object_or_404(IncidentReport, id=report_id)
+    
+    # Create PDF buffer
+    from io import BytesIO
+    pdf_buffer = BytesIO()
+    
+    # Create PDF document
+    doc = SimpleDocTemplate(
+        pdf_buffer,
+        pagesize=letter,
+        rightMargin=0.75*inch,
+        leftMargin=0.75*inch,
+        topMargin=0.75*inch,
+        bottomMargin=0.75*inch
+    )
+    
+    # Build elements for PDF
+    elements = []
+    styles = getSampleStyleSheet()
+    
+    # Custom styles
+    title_style = ParagraphStyle(
+        'CustomTitle',
+        parent=styles['Heading1'],
+        fontSize=16,
+        textColor=colors.HexColor('#333333'),
+        spaceAfter=12,
+        alignment=TA_CENTER,
+        fontName='Helvetica-Bold'
+    )
+    
+    heading_style = ParagraphStyle(
+        'CustomHeading',
+        parent=styles['Heading2'],
+        fontSize=12,
+        textColor=colors.HexColor('#555555'),
+        spaceAfter=8,
+        spaceBefore=8,
+        fontName='Helvetica-Bold'
+    )
+    
+    normal_style = ParagraphStyle(
+        'CustomNormal',
+        parent=styles['Normal'],
+        fontSize=10,
+        spaceAfter=6,
+        alignment=TA_LEFT
+    )
+    
+    # Title
+    elements.append(Paragraph("INCIDENT REPORT", title_style))
+    elements.append(Spacer(1, 0.2*inch))
+    
+    # Report Information Section
+    elements.append(Paragraph("Report Information", heading_style))
+    
+    report_info = [
+        ['Reference Number:', report.ir_ref_no],
+        ['Report Date:', report.report_date.strftime('%Y-%m-%d')],
+        ['Branch / Department:', report.branch_department],
+        ['Status:', report.get_status_display()],
+        ['Submitted By:', report.submitted_by.get_full_name() if report.submitted_by else 'N/A'],
+        ['Submitted At:', report.submitted_at.strftime('%Y-%m-%d %H:%M') if report.submitted_at else 'Not submitted'],
+    ]
+    
+    info_table = Table(report_info, colWidths=[2*inch, 4*inch])
+    info_table.setStyle(TableStyle([
+        ('ALIGN', (0, 0), (0, -1), 'RIGHT'),
+        ('FONTNAME', (0, 0), (0, -1), 'Helvetica-Bold'),
+        ('FONTSIZE', (0, 0), (-1, -1), 10),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 8),
+        ('GRID', (0, 0), (-1, -1), 1, colors.lightgrey),
+        ('BACKGROUND', (0, 0), (0, -1), colors.HexColor('#f0f0f0')),
+    ]))
+    elements.append(info_table)
+    elements.append(Spacer(1, 0.3*inch))
+    
+    # Incident Details Section
+    elements.append(Paragraph("Incident Details", heading_style))
+    elements.append(
+    Paragraph(
+        "<b>Description:</b><br/>" + report.incident_description.replace("\n", "<br/>"),
+        normal_style
+    )
+)
+    elements.append(Spacer(1, 0.1*inch))
+    
+    if report.corrective_actions:
+        elements.append(
+    Paragraph(
+        "<b>Corrective/Preventive Actions:</b><br/>" + report.corrective_actions.replace("\n", "<br/>"),
+        normal_style
+    )
+)
+        elements.append(Spacer(1, 0.2*inch))
+    
+    # Financial Impact Section
+    elements.append(Paragraph("Financial Impact", heading_style))
+    
+    financial_data = [
+        ['Category', 'Local Currency', 'Foreign Currency'],
+        ['Potential Loss', f"{report.potential_loss_local:,.2f}", f"{report.potential_loss_foreign:,.2f}"],
+        ['Actual Loss', f"{report.actual_loss_local:,.2f}", f"{report.actual_loss_foreign:,.2f}"],
+        ['Amount Recovered', f"{report.amount_recovered_local:,.2f}", f"{report.amount_recovered_foreign:,.2f}"],
+    ]
+    
+    financial_table = Table(financial_data, colWidths=[2*inch, 2*inch, 2*inch])
+    financial_table.setStyle(TableStyle([
+        ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
+        ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+        ('FONTSIZE', (0, 0), (-1, -1), 9),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 6),
+        ('GRID', (0, 0), (-1, -1), 1, colors.grey),
+        ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#cccccc')),
+        ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, colors.HexColor('#f9f9f9')]),
+    ]))
+    elements.append(financial_table)
+    elements.append(Spacer(1, 0.2*inch))
+    
+    # Reputational Risk Section
+    elements.append(Paragraph("Reputational Risk", heading_style))
+    risk_info = [
+        ['Risk Level:', report.get_reputational_risk_level_display()],
+        ['Description:', report.reputational_risk_description or 'N/A'],
+    ]
+    
+    risk_table = Table(risk_info, colWidths=[2*inch, 4*inch])
+    risk_table.setStyle(TableStyle([
+        ('ALIGN', (0, 0), (0, -1), 'RIGHT'),
+        ('FONTNAME', (0, 0), (0, -1), 'Helvetica-Bold'),
+        ('FONTSIZE', (0, 0), (-1, -1), 10),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 8),
+        ('GRID', (0, 0), (-1, -1), 1, colors.lightgrey),
+        ('BACKGROUND', (0, 0), (0, -1), colors.HexColor('#f0f0f0')),
+    ]))
+    elements.append(risk_table)
+    
+    # Footer
+    elements.append(Spacer(1, 0.3*inch))
+    footer_text = f"Generated on {timezone.now().strftime('%Y-%m-%d %H:%M:%S')}"
+    elements.append(Paragraph(footer_text, ParagraphStyle(
+        'Footer',
+        parent=styles['Normal'],
+        fontSize=8,
+        textColor=colors.grey,
+        alignment=TA_CENTER
+    )))
+    
+    # Build PDF
+    doc.build(elements)
+    
+    # Get PDF buffer content
+    pdf_buffer.seek(0)
+    
+    # Create HTTP response
+    response = HttpResponse(pdf_buffer.getvalue(), content_type='application/pdf')
+    response['Content-Disposition'] = f'attachment; filename="incident-report-{report.ir_ref_no}.pdf"'
+    
+    return response
+
+
+@login_required
+def api_incident_reports_list(request):
+    """API endpoint to list incident reports."""
+    if request.method != 'GET':
+        return JsonResponse({'error': 'Method not allowed'}, status=405)
+    
+    reports = IncidentReport.objects.all().order_by('-created_at').values(
+        'id', 'ir_ref_no', 'report_date', 'branch_department', 'status', 'created_at'
+    )
+    
+    return JsonResponse({
+        'success': True,
+        'count': len(reports),
+        'reports': list(reports)
+    })
+
+
+@login_required
+def api_incident_report_delete(request, report_id):
+    """API endpoint to delete an incident report."""
+    if request.method != 'POST':
+        return JsonResponse({'error': 'Method not allowed'}, status=405)
+    
+    try:
+        report = IncidentReport.objects.get(id=report_id)
+        ir_ref = report.ir_ref_no
+        report.delete()
+        return JsonResponse({
+            'success': True,
+            'message': f'Incident report {ir_ref} deleted successfully'
+        })
+    except IncidentReport.DoesNotExist:
+        return JsonResponse({'error': 'Report not found'}, status=404)
+    except Exception as e:
+        return JsonResponse({'error': str(e)}, status=400)
     except json.JSONDecodeError:
         return JsonResponse({'success': False, 'error': 'Invalid JSON'}, status=400)
     except Exception as e:

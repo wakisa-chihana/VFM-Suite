@@ -938,6 +938,150 @@ class ActivityLog(models.Model):
                 'rotation_type': schedule.rotation_type,
             }
         )
+
+
+class IncidentReport(models.Model):
+    """
+    Model for storing incident reports with financial and reputational impact tracking.
+    """
+    
+    IMPACT_HIGH = 'High'
+    IMPACT_MEDIUM = 'Medium'
+    IMPACT_LOW = 'Low'
+    
+    IMPACT_CHOICES = [
+        (IMPACT_HIGH, 'High'),
+        (IMPACT_MEDIUM, 'Medium'),
+        (IMPACT_LOW, 'Low'),
+    ]
+    
+    STATUS_DRAFT = 'draft'
+    STATUS_SUBMITTED = 'submitted'
+    STATUS_UNDER_REVIEW = 'under_review'
+    STATUS_RESOLVED = 'resolved'
+    
+    STATUS_CHOICES = [
+        (STATUS_DRAFT, 'Draft'),
+        (STATUS_SUBMITTED, 'Submitted'),
+        (STATUS_UNDER_REVIEW, 'Under Review'),
+        (STATUS_RESOLVED, 'Resolved'),
+    ]
+    
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    ir_ref_no = models.CharField(
+        max_length=50,
+        unique=True,
+        help_text='Incident Report reference number'
+    )
+    report_date = models.DateField()
+    branch_department = models.CharField(
+        max_length=100,
+        help_text='Branch or Department where incident occurred'
+    )
+    incident_description = models.TextField(
+        help_text='Detailed description of the incident'
+    )
+    corrective_actions = models.TextField(
+        blank=True,
+        help_text='Corrective or preventive actions taken'
+    )
+    
+    # Financial Impact Fields
+    potential_loss_local = models.DecimalField(
+        max_digits=14,
+        decimal_places=2,
+        default=0,
+        help_text='Potential loss in local currency'
+    )
+    potential_loss_foreign = models.DecimalField(
+        max_digits=14,
+        decimal_places=2,
+        default=0,
+        help_text='Potential loss in foreign currency'
+    )
+    actual_loss_local = models.DecimalField(
+        max_digits=14,
+        decimal_places=2,
+        default=0,
+        help_text='Actual loss in local currency'
+    )
+    actual_loss_foreign = models.DecimalField(
+        max_digits=14,
+        decimal_places=2,
+        default=0,
+        help_text='Actual loss in foreign currency'
+    )
+    amount_recovered_local = models.DecimalField(
+        max_digits=14,
+        decimal_places=2,
+        default=0,
+        help_text='Amount recovered in local currency'
+    )
+    amount_recovered_foreign = models.DecimalField(
+        max_digits=14,
+        decimal_places=2,
+        default=0,
+        help_text='Amount recovered in foreign currency'
+    )
+    
+    # Reputational Risk
+    reputational_risk_level = models.CharField(
+        max_length=10,
+        choices=IMPACT_CHOICES,
+        default=IMPACT_MEDIUM,
+        help_text='Level of reputational risk'
+    )
+    reputational_risk_description = models.TextField(
+        blank=True,
+        help_text='Description of reputational impact'
+    )
+    
+    # Status and Metadata
+    status = models.CharField(
+        max_length=20,
+        choices=STATUS_CHOICES,
+        default=STATUS_DRAFT,
+        help_text='Current status of the incident report'
+    )
+    submitted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='incident_reports',
+        help_text='User who submitted the report'
+    )
+    
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    submitted_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text='Date/time when report was submitted'
+    )
+    
+    class Meta:
+        app_label = 'vfmDigitalSystem'
+        ordering = ['-created_at']
+        verbose_name = 'Incident Report'
+        verbose_name_plural = 'Incident Reports'
+        indexes = [
+            models.Index(fields=['-created_at']),
+            models.Index(fields=['status', '-created_at']),
+            models.Index(fields=['report_date']),
+        ]
+    
+    def __str__(self):
+        return f"{self.ir_ref_no} - {self.branch_department} ({self.report_date})"
+    
+    def save(self, *args, **kwargs):
+        """Auto-generate IR reference number if not provided."""
+        if not self.ir_ref_no:
+            # Generate reference number based on date and ID
+            import uuid
+            short_id = str(uuid.uuid4())[:8].upper()
+            self.ir_ref_no = f"IR-{self.report_date.strftime('%Y%m%d')}-{short_id}"
+        super().save(*args, **kwargs)
     
     @classmethod
     def log_swap_approved(cls, member_a, member_b, swap_date, user=None):

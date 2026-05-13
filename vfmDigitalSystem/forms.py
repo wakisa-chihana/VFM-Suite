@@ -2,7 +2,7 @@ from django import forms
 from django.core.exceptions import ValidationError
 from django.db.models import Q
 from userManagement.models import User
-from .models import Schedule, ScheduleMember, ScheduleOverride
+from .models import Schedule, ScheduleMember, ScheduleOverride, IncidentReport
 
 
 class ScheduleForm(forms.ModelForm):
@@ -285,11 +285,117 @@ class ScheduleOverrideForm(forms.ModelForm):
             if instance_pk:
                 overlapping = overlapping.exclude(pk=instance_pk)
 
-            if overlapping.exists():
-                raise ValidationError(
-                    f"An active override already exists for {original_user} "
-                    f"during this period"
-                )
+
+class IncidentReportForm(forms.ModelForm):
+    """Form for creating and editing incident reports."""
+    
+    class Meta:
+        model = IncidentReport
+        fields = [
+            'report_date', 'branch_department', 'incident_description',
+            'corrective_actions', 'potential_loss_local', 'potential_loss_foreign',
+            'actual_loss_local', 'actual_loss_foreign', 'amount_recovered_local',
+            'amount_recovered_foreign', 'reputational_risk_level',
+            'reputational_risk_description', 'status'
+        ]
+        widgets = {
+            'report_date': forms.DateInput(attrs={
+                'class': 'form-control form-control-sm',
+                'type': 'date',
+                'required': True,
+            }),
+            'branch_department': forms.Select(attrs={
+                'class': 'form-select form-select-sm',
+                'required': True,
+            }),
+            'incident_description': forms.Textarea(attrs={
+                'class': 'form-control form-control-sm',
+                'rows': 6,
+                'placeholder': 'Include date/time incident occurred or was discovered',
+                'required': True,
+            }),
+            'corrective_actions': forms.Textarea(attrs={
+                'class': 'form-control form-control-sm',
+                'rows': 6,
+                'placeholder': 'Describe corrective or preventive actions taken',
+            }),
+            'potential_loss_local': forms.NumberInput(attrs={
+                'class': 'form-control form-control-sm',
+                'step': '0.01',
+                'placeholder': '0.00',
+            }),
+            'potential_loss_foreign': forms.NumberInput(attrs={
+                'class': 'form-control form-control-sm',
+                'step': '0.01',
+                'placeholder': '0.00',
+            }),
+            'actual_loss_local': forms.NumberInput(attrs={
+                'class': 'form-control form-control-sm',
+                'step': '0.01',
+                'placeholder': '0.00',
+            }),
+            'actual_loss_foreign': forms.NumberInput(attrs={
+                'class': 'form-control form-control-sm',
+                'step': '0.01',
+                'placeholder': '0.00',
+            }),
+            'amount_recovered_local': forms.NumberInput(attrs={
+                'class': 'form-control form-control-sm',
+                'step': '0.01',
+                'placeholder': '0.00',
+            }),
+            'amount_recovered_foreign': forms.NumberInput(attrs={
+                'class': 'form-control form-control-sm',
+                'step': '0.01',
+                'placeholder': '0.00',
+            }),
+            'reputational_risk_level': forms.Select(attrs={
+                'class': 'form-select form-select-sm',
+                'required': True,
+            }),
+            'reputational_risk_description': forms.Textarea(attrs={
+                'class': 'form-control form-control-sm',
+                'rows': 4,
+                'placeholder': 'Describe the reputational impact',
+            }),
+            'status': forms.Select(attrs={
+                'class': 'form-select form-select-sm',
+            }),
+        }
+    
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Customize branch/department field to use a Select widget with predefined choices
+        self.fields['branch_department'] = forms.ChoiceField(
+            choices=[
+                ('', '-- Select Branch / Department --'),
+                ('ICT', 'ICT'),
+                ('Finance', 'Finance'),
+                ('Operations', 'Operations'),
+                ('Risk Management', 'Risk Management'),
+                ('HR', 'Human Resources'),
+                ('Legal', 'Legal'),
+                ('Compliance', 'Compliance'),
+                ('Other', 'Other'),
+            ],
+            widget=forms.Select(attrs={
+                'class': 'form-select form-select-sm',
+                'required': True,
+            })
+        )
+    
+    def clean(self):
+        cleaned_data = super().clean()
+        report_date = cleaned_data.get('report_date')
+        incident_description = cleaned_data.get('incident_description')
+        
+        if not report_date:
+            raise ValidationError("Report date is required")
+        
+        if not incident_description or not incident_description.strip():
+            raise ValidationError("Incident description is required")
+        
+        return cleaned_data
 
         return cleaned_data
 

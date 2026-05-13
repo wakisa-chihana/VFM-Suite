@@ -48,5 +48,11 @@ urlpatterns = [
     path('api/schedules/<uuid:schedule_id>/instances/', views.api_schedule_instances, name='api_schedule_instances'),
     path('api/schedules/swap/', views.api_schedules_swap, name='api_schedules_swap'),
 
+    # Incident Reports
+    path('incident-report/<uuid:report_id>/', views.incident_report_detail, name='incident_report_detail'),
+    path('incident-report/<uuid:report_id>/export-pdf/', views.incident_report_export_pdf, name='incident_report_export_pdf'),
+    path('api/incident-reports/', views.api_incident_reports_list, name='api_incident_reports_list'),
+    path('api/incident-reports/<uuid:report_id>/delete/', views.api_incident_report_delete, name='api_incident_report_delete'),
+
     # Pre COB submission
 ]
