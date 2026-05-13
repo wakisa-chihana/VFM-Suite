@@ -62,76 +62,6 @@
     
   </div>
 
-  <div class="row g-2 mb-3">
-    <div class="col-lg-8">
-      <div class="card border-0 shadow-sm h-100">
-        <div class="card-body py-2 px-3">
-          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
-            <h6 class="mb-0" style="font-size: 0.82rem;">COB Process Tracker</h6>
-            <a href="{% url 'cob_reports' %}" class="small">View full COB reports</a>
-          </div>
-          <div class="row g-2">
-            <div class="col-md-6">
-              <div class="border rounded-2 p-2 h-100">
-                <p class="mb-1 text-secondary" style="font-size: 0.65rem; letter-spacing: 0.4px;">INCOMPLETE / PENDING</p>
-                <h6 class="mb-1" style="font-size: 0.82rem;">{{ pending_count }}</h6>
-                {% if active_incomplete_draft %}
-                <small class="text-secondary" style="font-size: 0.62rem;">Resuming {{ active_incomplete_draft.for_date|date:"d M Y" }} from step {{ active_incomplete_draft.current_step }}.</small>
-                {% else %}
-                <small class="text-secondary" style="font-size: 0.62rem;">No active unfinished draft.</small>
-                {% endif %}
-              </div>
-            </div>
-            <div class="col-md-6">
-              <div class="border rounded-2 p-2 h-100">
-                <p class="mb-1 text-secondary" style="font-size: 0.65rem; letter-spacing: 0.4px;">COMPLETED</p>
-                <h6 class="mb-1" style="font-size: 0.82rem;">{{ completed_count }}</h6>
-                <small class="text-secondary" style="font-size: 0.62rem;">Marked complete only after final required step is submitted.</small>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-    <div class="col-lg-4">
-      <div class="card border-0 shadow-sm h-100">
-        <div class="card-body py-2 px-3">
-          <p class="mb-1 text-secondary" style="font-size: 0.65rem; letter-spacing: 0.4px;">CURRENT WORKFLOW STATUS</p>
-          <p class="mb-1" style="font-size: 0.72rem;">Step {{ cob_draft_step|default:1 }} of 3</p>
-          {% widthratio cob_draft_step|default:1 3 100 as workflow_progress %}
-          <div class="progress" style="height: 5px;">
-            <div class="progress-bar" style="width: {{ workflow_progress }}%;"></div>
-          </div>
-          <small class="text-secondary d-block mt-2" style="font-size: 0.62rem;">Progress autosaves, so you can refresh or return later without losing data.</small>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Step Navigation -->
-  <div class="row mb-2">
-    <div class="col-12">
-      <div class="card border-0 shadow-sm">
-        <div class="card-body py-2 px-2">
-          <div id="cob-steps-nav" class="d-flex flex-wrap gap-2">
-            <button type="button" class="btn btn-outline-secondary btn-sm small cob-step-btn" data-step-tab="1" onclick="goTab(1)">
-              <span class="cob-step-num">1</span>
-              <span>Pre-COB</span>
-            </button>
-            <button type="button" class="btn btn-outline-secondary btn-sm small cob-step-btn" data-step-tab="2" onclick="goTab(2)">
-              <span class="cob-step-num">2</span>
-              <span>EOD Processing</span>
-            </button>
-            <button type="button" class="btn btn-outline-secondary btn-sm small cob-step-btn" data-step-tab="3" onclick="goTab(3)">
-              <span class="cob-step-num">3</span>
-              <span>Post-COB Review</span>
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
   <!-- Stage Content (Tabs) -->
   <div class="row mb-3">
     <div class="col-12">
@@ -332,6 +262,7 @@
 </style>
 
 {{ cob_draft|json_script:"cob-draft-data" }}
+{{ cob_draft_id|json_script:"cob-draft-id" }}
 
 <script>
 /*
@@ -348,6 +279,7 @@
       this.progressLoadUrl = "{% url 'api_cob_progress' %}";
       this.progressSaveUrl = "{% url 'api_cob_progress_save' %}";
       this.progressCompleteUrl = "{% url 'api_cob_progress_complete' %}";
+      this.draftId = '';
       this.handoverEl = document.getElementById('handoverTimeValue');
       this.actualEl = document.getElementById('actualCobTimeValue');
       this.dateEl = document.getElementById('cobDate');
@@ -511,6 +443,7 @@
 
     collectDraftState(){
       return {
+        draft_id: this.draftId || '',
         current_step: this.maxUnlockedStep,
         active_step: this.currentStep,
         max_unlocked_step: this.maxUnlockedStep,
@@ -524,6 +457,7 @@
     async saveProgressDraft(){
       if (this.isHydrating) return;
       const payload = {
+        draft_id: this.draftId || '',
         current_step: this.maxUnlockedStep,
         form_data: this.collectDraftState(),
       };
@@ -545,6 +479,7 @@
 
     async hydrateFromServerDraft(){
       let formData = {};
+      this.draftId = '';
       try {
         const inlineEl = document.getElementById('cob-draft-data');
         if (inlineEl && inlineEl.textContent) {
@@ -555,7 +490,17 @@
       }
 
       try {
-        const res = await fetch(this.progressLoadUrl, {
+        const draftIdEl = document.getElementById('cob-draft-id');
+        if (draftIdEl && draftIdEl.textContent) {
+          this.draftId = JSON.parse(draftIdEl.textContent || '""') || '';
+        }
+      } catch (e) {
+        this.draftId = '';
+      }
+
+      try {
+        const loadUrl = this.draftId ? `${this.progressLoadUrl}?draft_id=${encodeURIComponent(this.draftId)}` : this.progressLoadUrl;
+        const res = await fetch(loadUrl, {
           method: 'GET',
           headers: { 'Accept': 'application/json' },
           credentials: 'same-origin',
@@ -565,6 +510,7 @@
           if (data && data.success && data.draft) {
             formData = data.draft.form_data || formData || {};
             this.maxUnlockedStep = Number(data.draft.current_step || this.maxUnlockedStep || 1);
+            this.draftId = this.draftId || data.draft.id || '';
           }
         }
       } catch (e) {

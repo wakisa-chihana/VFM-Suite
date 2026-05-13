@@ -38,15 +38,14 @@ def reports(request):
 @login_required
 def cob_reports(request):
     today = date.today()
-    drafts = COBProcessDraft.objects.filter(user=request.user).order_by('-for_date', '-updated_at')
+    drafts = COBProcessDraft.objects.filter(user=request.user).order_by('is_completed', '-for_date', '-updated_at')
     incomplete_drafts = drafts.filter(is_completed=False)
     completed_drafts = drafts.filter(is_completed=True)
 
     context = {
         'today': today,
         'active_incomplete_draft': incomplete_drafts.first(),
-        'incomplete_drafts': incomplete_drafts,
-        'completed_drafts': completed_drafts,
+        'drafts': drafts,
         'total_processes': drafts.count(),
         'pending_count': incomplete_drafts.count(),
         'completed_count': completed_drafts.count(),
@@ -69,7 +68,7 @@ def help_contacts(request):
 
 
 @login_required
-def cob(request):
+def cob(request, draft_id=None):
     """
     COB (Close of Business) view.
     Accessible if:
@@ -160,12 +159,21 @@ def cob(request):
             'current_user': request.user,
         }
         return render(request, 'vfmDigitalSystem/COB.html', context, status=403)
-    
-    draft = COBProcessDraft.objects.filter(
-        user=request.user,
-        for_date=today,
-        is_completed=False,
-    ).first()
+
+    requested_draft_id = draft_id or request.GET.get('draft_id')
+    draft = None
+    if requested_draft_id:
+        draft = COBProcessDraft.objects.filter(
+            id=requested_draft_id,
+            user=request.user,
+        ).first()
+
+    if draft is None:
+        draft = COBProcessDraft.objects.filter(
+            user=request.user,
+            for_date=today,
+            is_completed=False,
+        ).first()
 
     all_drafts = COBProcessDraft.objects.filter(user=request.user).order_by('-for_date', '-updated_at')
     incomplete_drafts = all_drafts.filter(is_completed=False)
@@ -178,6 +186,7 @@ def cob(request):
         'override_reason': override_reason,
         'cob_draft': draft.form_data if draft else {},
         'cob_draft_step': draft.current_step if draft else 1,
+        'cob_draft_id': str(draft.id) if draft else '',
         'active_incomplete_draft': draft,
         'incomplete_drafts': incomplete_drafts,
         'completed_drafts': completed_drafts,
@@ -218,15 +227,25 @@ def api_cob_progress(request):
     if ctx['schedule'] is None:
         return JsonResponse({'success': False, 'error': 'No active COB schedule or override was found for today.'}, status=400)
 
-    draft = COBProcessDraft.objects.filter(
-        user=request.user,
-        for_date=ctx['today'],
-        is_completed=False,
-    ).first()
+    requested_draft_id = request.GET.get('draft_id')
+    draft = None
+    if requested_draft_id:
+        draft = COBProcessDraft.objects.filter(
+            id=requested_draft_id,
+            user=request.user,
+        ).first()
+
+    if draft is None:
+        draft = COBProcessDraft.objects.filter(
+            user=request.user,
+            for_date=ctx['today'],
+            is_completed=False,
+        ).first()
 
     return JsonResponse({
         'success': True,
         'draft': {
+            'id': str(draft.id) if draft else None,
             'current_step': draft.current_step if draft else 1,
             'form_data': draft.form_data if draft else {},
             'updated_at': draft.updated_at.isoformat() if draft else None,
@@ -259,18 +278,27 @@ def api_cob_progress_save(request):
     if current_step < 1:
         current_step = 1
 
-    draft, _ = COBProcessDraft.objects.get_or_create(
-        user=request.user,
-        for_date=ctx['today'],
-        defaults={
-            'schedule': ctx['schedule'],
-            'override': ctx['active_override'],
-            'is_override': bool(ctx['active_override']),
-            'current_step': current_step,
-            'form_data': incoming_form_data,
-            'is_completed': False,
-        }
-    )
+    requested_draft_id = payload.get('draft_id')
+    draft = None
+    if requested_draft_id:
+        draft = COBProcessDraft.objects.filter(
+            id=requested_draft_id,
+            user=request.user,
+        ).first()
+
+    if draft is None:
+        draft, _ = COBProcessDraft.objects.get_or_create(
+            user=request.user,
+            for_date=ctx['today'],
+            defaults={
+                'schedule': ctx['schedule'],
+                'override': ctx['active_override'],
+                'is_override': bool(ctx['active_override']),
+                'current_step': current_step,
+                'form_data': incoming_form_data,
+                'is_completed': False,
+            }
+        )
 
     if draft.is_completed:
         draft.is_completed = False
@@ -293,14 +321,29 @@ def api_cob_progress_save(request):
 @login_required
 @require_http_methods(["POST"])
 def api_cob_progress_complete(request):
+    try:
+        payload = json.loads(request.body or '{}')
+    except json.JSONDecodeError:
+        payload = {}
+
     ctx = _get_active_cob_context_for_user(request.user)
     if ctx['schedule'] is None:
         return JsonResponse({'success': False, 'error': 'No active COB schedule or override was found for today.'}, status=400)
 
-    draft = COBProcessDraft.objects.filter(
-        user=request.user,
-        for_date=ctx['today'],
-    ).first()
+    requested_draft_id = payload.get('draft_id')
+
+    draft = None
+    if requested_draft_id:
+        draft = COBProcessDraft.objects.filter(
+            id=requested_draft_id,
+            user=request.user,
+        ).first()
+
+    if draft is None:
+        draft = COBProcessDraft.objects.filter(
+            user=request.user,
+            for_date=ctx['today'],
+        ).first()
 
     if not draft:
         return JsonResponse({'success': True, 'message': 'No draft found to finalize.'})
