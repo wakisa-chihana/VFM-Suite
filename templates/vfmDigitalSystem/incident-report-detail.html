@@ -3,273 +3,160 @@
 
 {% block title %}Incident Report - {{ report.ir_ref_no }}{% endblock %}
 
-{% block extra_css %}
-<style>
-  .detail-section {
-    margin-bottom: 2rem;
-  }
-
-  .detail-section h5 {
-    border-bottom: 2px solid #0d6efd;
-    padding-bottom: 0.75rem;
-    margin-bottom: 1rem;
-  }
-
-  .detail-row {
-    display: grid;
-    grid-template-columns: 200px 1fr;
-    gap: 1rem;
-    margin-bottom: 1rem;
-  }
-
-  .detail-row .label {
-    font-weight: 600;
-    color: #555;
-  }
-
-  .detail-row .value {
-    color: #333;
-    word-wrap: break-word;
-  }
-
-  .financial-table {
-    margin: 1.5rem 0;
-  }
-
-  .status-badge {
-    font-size: 0.875rem;
-    padding: 0.5rem 1rem;
-  }
-
-  .action-buttons {
-    display: flex;
-    gap: 0.5rem;
-    flex-wrap: wrap;
-  }
-
-  .back-link {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    margin-bottom: 1rem;
-    text-decoration: none;
-    color: #0d6efd;
-  }
-
-  .back-link:hover {
-    text-decoration: underline;
-  }
-</style>
-{% endblock %}
-
 {% block content %}
-<div class="container-fluid">
-  
-  <!-- Back Link -->
-  <a href="{% url 'reports' %}" class="back-link">
-    <i class="ti ti-arrow-left"></i>
-    <span>Back to Reports</span>
-  </a>
 
-  <!-- Top Bar -->
-  <div class="row mb-4">
-    <div class="col-12">
-      <div class="d-flex justify-content-between align-items-start flex-wrap gap-3">
+<div class="d-flex align-items-center justify-content-between mb-3">
+  <div>
+    <a href="{% url 'reports' %}" class="text-muted small text-decoration-none">
+      <i class="ti ti-arrow-left me-1"></i>Back to Reports
+    </a>
+    <h4 class="mb-0 mt-1 fw-semibold">{{ report.ir_ref_no }}</h4>
+    <span class="text-muted small">{{ report.branch_department }}</span>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{% url 'incident_report_export_pdf' report.id %}" class="btn btn-sm btn-outline-secondary">
+      <i class="ti ti-file-pdf me-1"></i>Export PDF
+    </a>
+    <a href="{% url 'reports' %}" class="btn btn-sm btn-outline-primary">
+      <i class="ti ti-list me-1"></i>All Reports
+    </a>
+  </div>
+</div>
+
+<div class="card border shadow-sm">
+  <div class="card-body px-4 py-4">
+
+    <!-- Report Identification -->
+    <p class="fw-semibold small text-uppercase text-muted mb-3">Report Identification</p>
+    <div class="row g-3 mb-4">
+      <div class="col-sm-6 col-md-4">
+        <div class="text-muted small mb-1">Reference Number</div>
+        <div class="fw-medium">{{ report.ir_ref_no }}</div>
+      </div>
+      <div class="col-sm-6 col-md-4">
+        <div class="text-muted small mb-1">Report Date</div>
+        <div class="fw-medium">{{ report.report_date|date:"d M Y" }}</div>
+      </div>
+      <div class="col-sm-6 col-md-4">
+        <div class="text-muted small mb-1">Branch / Department</div>
+        <div class="fw-medium">{{ report.branch_department }}</div>
+      </div>
+      <div class="col-sm-6 col-md-4">
+        <div class="text-muted small mb-1">Status</div>
         <div>
-          <h3 class="mb-1 fw-bold">
-            <i class="ti ti-alert-circle me-2 text-warning"></i>
-            {{ report.ir_ref_no }}
-          </h3>
-          <p class="text-secondary small mb-0">{{ report.branch_department }}</p>
-        </div>
-        <div class="action-buttons">
-          <a href="{% url 'incident_report_export_pdf' report.id %}" class="btn btn-outline-secondary btn-sm">
-            <i class="ti ti-file-pdf me-1"></i>Export PDF
-          </a>
-          <a href="{% url 'reports' %}" class="btn btn-outline-primary btn-sm">
-            <i class="ti ti-list me-1"></i>Back to List
-          </a>
+          <span class="badge
+            {% if report.status == 'submitted' %}bg-success
+            {% elif report.status == 'under_review' %}bg-info
+            {% elif report.status == 'resolved' %}bg-secondary
+            {% else %}bg-warning{% endif %}">
+            {{ report.get_status_display }}
+          </span>
         </div>
       </div>
-    </div>
-  </div>
-
-  <!-- Main Card -->
-  <div class="row">
-    <div class="col-12">
-      <div class="card border-0 shadow-sm">
-        
-        <!-- Header -->
-        <div class="card-header bg-light border-bottom py-3 px-4">
-          <div class="d-flex justify-content-between align-items-center">
-            <h5 class="mb-0 fw-bold">Incident Report Details</h5>
-            <span class="badge status-badge 
-              {% if report.status == 'submitted' %}bg-success
-              {% elif report.status == 'under_review' %}bg-info
-              {% elif report.status == 'resolved' %}bg-secondary
-              {% else %}bg-warning{% endif %}">
-              {{ report.get_status_display }}
-            </span>
-          </div>
-        </div>
-
-        <!-- Body -->
-        <div class="card-body p-4">
-
-          <!-- Report Identification Section -->
-          <div class="detail-section">
-            <h5>Report Identification</h5>
-            
-            <div class="detail-row">
-              <div class="label">Reference Number</div>
-              <div class="value">{{ report.ir_ref_no }}</div>
-            </div>
-
-            <div class="detail-row">
-              <div class="label">Report Date</div>
-              <div class="value">{{ report.report_date|date:"d M Y" }}</div>
-            </div>
-
-            <div class="detail-row">
-              <div class="label">Branch / Department</div>
-              <div class="value">{{ report.branch_department }}</div>
-            </div>
-
-            <div class="detail-row">
-              <div class="label">Status</div>
-              <div class="value">{{ report.get_status_display }}</div>
-            </div>
-
-            <div class="detail-row">
-              <div class="label">Submitted By</div>
-              <div class="value">{{ report.submitted_by.get_full_name|default:"N/A" }}</div>
-            </div>
-
-            <div class="detail-row">
-              <div class="label">Submitted At</div>
-              <div class="value">{{ report.submitted_at|date:"d M Y H:i"|default:"Not submitted" }}</div>
-            </div>
-          </div>
-
-          <hr>
-
-          <!-- Incident Details Section -->
-          <div class="detail-section">
-            <h5>Incident Details</h5>
-
-            <div class="detail-row">
-              <div class="label">Description</div>
-              <div class="value" style="white-space: pre-wrap;">{{ report.incident_description }}</div>
-            </div>
-
-            {% if report.corrective_actions %}
-              <div class="detail-row">
-                <div class="label">Corrective Actions</div>
-                <div class="value" style="white-space: pre-wrap;">{{ report.corrective_actions }}</div>
-              </div>
-            {% endif %}
-          </div>
-
-          <hr>
-
-          <!-- Financial Impact Section -->
-          <div class="detail-section">
-            <h5>Financial Impact</h5>
-
-            <table class="table table-sm table-bordered align-middle financial-table">
-              <thead class="table-light">
-                <tr>
-                  <th class="small fw-semibold">Category</th>
-                  <th class="small fw-semibold text-end">Local Currency</th>
-                  <th class="small fw-semibold text-end">Foreign Currency</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td class="small fw-medium">Potential Loss</td>
-                  <td class="text-end">{{ report.potential_loss_local|floatformat:2 }}</td>
-                  <td class="text-end">{{ report.potential_loss_foreign|floatformat:2 }}</td>
-                </tr>
-                <tr>
-                  <td class="small fw-medium">Actual Loss</td>
-                  <td class="text-end">{{ report.actual_loss_local|floatformat:2 }}</td>
-                  <td class="text-end">{{ report.actual_loss_foreign|floatformat:2 }}</td>
-                </tr>
-                <tr>
-                  <td class="small fw-medium">Amount Recovered</td>
-                  <td class="text-end">{{ report.amount_recovered_local|floatformat:2 }}</td>
-                  <td class="text-end">{{ report.amount_recovered_foreign|floatformat:2 }}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-
-          <hr>
-
-          <!-- Reputational Risk Section -->
-          <div class="detail-section">
-            <h5>Reputational Risk</h5>
-
-            <div class="detail-row">
-              <div class="label">Risk Level</div>
-              <div class="value">
-                <span class="badge 
-                  {% if report.reputational_risk_level == 'High' %}bg-danger
-                  {% elif report.reputational_risk_level == 'Medium' %}bg-warning
-                  {% else %}bg-success{% endif %}">
-                  {{ report.get_reputational_risk_level_display }}
-                </span>
-              </div>
-            </div>
-
-            {% if report.reputational_risk_description %}
-              <div class="detail-row">
-                <div class="label">Description</div>
-                <div class="value" style="white-space: pre-wrap;">{{ report.reputational_risk_description }}</div>
-              </div>
-            {% endif %}
-          </div>
-
-          <hr>
-
-          <!-- Metadata Section -->
-          <div class="detail-section">
-            <h5>Metadata</h5>
-
-            <div class="detail-row">
-              <div class="label">Created At</div>
-              <div class="value">{{ report.created_at|date:"d M Y H:i" }}</div>
-            </div>
-
-            <div class="detail-row">
-              <div class="label">Last Updated</div>
-              <div class="value">{{ report.updated_at|date:"d M Y H:i" }}</div>
-            </div>
-          </div>
-
-        </div>
-
-        <!-- Footer -->
-        <div class="card-footer bg-light border-top py-3 px-4">
-          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
-            <small class="text-secondary">
-              Report ID: <code>{{ report.id }}</code>
-            </small>
-            <div class="action-buttons">
-              <a href="{% url 'incident_report_export_pdf' report.id %}" class="btn btn-outline-secondary btn-sm">
-                <i class="ti ti-file-pdf me-1"></i>Export PDF
-              </a>
-              <a href="{% url 'reports' %}" class="btn btn-primary btn-sm">
-                <i class="ti ti-list me-1"></i>Back to Reports
-              </a>
-            </div>
-          </div>
-        </div>
-
+      <div class="col-sm-6 col-md-4">
+        <div class="text-muted small mb-1">Submitted By</div>
+        <div class="fw-medium">{{ report.submitted_by.get_full_name|default:"N/A" }}</div>
+      </div>
+      <div class="col-sm-6 col-md-4">
+        <div class="text-muted small mb-1">Submitted At</div>
+        <div class="fw-medium">{{ report.submitted_at|date:"d M Y H:i"|default:"Not submitted" }}</div>
       </div>
     </div>
+
+    <hr class="my-3">
+
+    <!-- Incident Details -->
+    <p class="fw-semibold small text-uppercase text-muted mb-3">Incident Details</p>
+    <div class="mb-3">
+      <div class="text-muted small mb-1">Description</div>
+      <div style="white-space: pre-wrap; line-height: 1.7;">{{ report.incident_description }}</div>
+    </div>
+    {% if report.corrective_actions %}
+    <div class="mb-4">
+      <div class="text-muted small mb-1">Corrective Actions</div>
+      <div style="white-space: pre-wrap; line-height: 1.7;">{{ report.corrective_actions }}</div>
+    </div>
+    {% endif %}
+
+    <hr class="my-3">
+
+    <!-- Financial Impact -->
+    <p class="fw-semibold small text-uppercase text-muted mb-3">Financial Impact</p>
+    <table class="table table-sm table-bordered mb-4">
+      <thead class="table-light">
+        <tr>
+          <th class="small fw-semibold">Category</th>
+          <th class="small fw-semibold text-end">Local Currency</th>
+          <th class="small fw-semibold text-end">Foreign Currency</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="small">Potential Loss</td>
+          <td class="small text-end">{{ report.potential_loss_local|floatformat:2 }}</td>
+          <td class="small text-end">{{ report.potential_loss_foreign|floatformat:2 }}</td>
+        </tr>
+        <tr>
+          <td class="small">Actual Loss</td>
+          <td class="small text-end">{{ report.actual_loss_local|floatformat:2 }}</td>
+          <td class="small text-end">{{ report.actual_loss_foreign|floatformat:2 }}</td>
+        </tr>
+        <tr>
+          <td class="small">Amount Recovered</td>
+          <td class="small text-end">{{ report.amount_recovered_local|floatformat:2 }}</td>
+          <td class="small text-end">{{ report.amount_recovered_foreign|floatformat:2 }}</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <hr class="my-3">
+
+    <!-- Reputational Risk -->
+    <p class="fw-semibold small text-uppercase text-muted mb-3">Reputational Risk</p>
+    <div class="mb-3">
+      <div class="text-muted small mb-1">Risk Level</div>
+      <span class="badge
+        {% if report.reputational_risk_level == 'High' %}bg-danger
+        {% elif report.reputational_risk_level == 'Medium' %}bg-warning
+        {% else %}bg-success{% endif %}">
+        {{ report.get_reputational_risk_level_display }}
+      </span>
+    </div>
+    {% if report.reputational_risk_description %}
+    <div class="mb-4">
+      <div class="text-muted small mb-1">Description</div>
+      <div style="white-space: pre-wrap; line-height: 1.7;">{{ report.reputational_risk_description }}</div>
+    </div>
+    {% endif %}
+
+    <hr class="my-3">
+
+    <!-- Metadata -->
+    <p class="fw-semibold small text-uppercase text-muted mb-3">Metadata</p>
+    <div class="row g-3">
+      <div class="col-sm-6 col-md-4">
+        <div class="text-muted small mb-1">Created At</div>
+        <div class="fw-medium">{{ report.created_at|date:"d M Y H:i" }}</div>
+      </div>
+      <div class="col-sm-6 col-md-4">
+        <div class="text-muted small mb-1">Last Updated</div>
+        <div class="fw-medium">{{ report.updated_at|date:"d M Y H:i" }}</div>
+      </div>
+    </div>
+
   </div>
 
+  <div class="card-footer bg-light d-flex justify-content-between align-items-center px-4 py-2">
+    <small class="text-muted">Report ID: <code>{{ report.id }}</code></small>
+    <div class="d-flex gap-2">
+      <a href="{% url 'incident_report_export_pdf' report.id %}" class="btn btn-sm btn-outline-secondary">
+        <i class="ti ti-file-pdf me-1"></i>Export PDF
+      </a>
+      <a href="{% url 'reports' %}" class="btn btn-sm btn-primary">
+        <i class="ti ti-list me-1"></i>Back to Reports
+      </a>
+    </div>
+  </div>
 </div>
 
 {% endblock %}

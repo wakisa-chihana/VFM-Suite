@@ -2404,13 +2404,13 @@ def incident_report_export_pdf(request, report_id):
     """Export incident report as PDF."""
     if not HAS_REPORTLAB:
         return JsonResponse({'error': 'PDF export requires reportlab package'}, status=400)
-    
+
     report = get_object_or_404(IncidentReport, id=report_id)
-    
+
     # Create PDF buffer
     from io import BytesIO
     pdf_buffer = BytesIO()
-    
+
     # Create PDF document
     doc = SimpleDocTemplate(
         pdf_buffer,
@@ -2420,11 +2420,11 @@ def incident_report_export_pdf(request, report_id):
         topMargin=0.75*inch,
         bottomMargin=0.75*inch
     )
-    
+
     # Build elements for PDF
     elements = []
     styles = getSampleStyleSheet()
-    
+
     # Custom styles
     title_style = ParagraphStyle(
         'CustomTitle',
@@ -2435,7 +2435,7 @@ def incident_report_export_pdf(request, report_id):
         alignment=TA_CENTER,
         fontName='Helvetica-Bold'
     )
-    
+
     heading_style = ParagraphStyle(
         'CustomHeading',
         parent=styles['Heading2'],
@@ -2445,7 +2445,7 @@ def incident_report_export_pdf(request, report_id):
         spaceBefore=8,
         fontName='Helvetica-Bold'
     )
-    
+
     normal_style = ParagraphStyle(
         'CustomNormal',
         parent=styles['Normal'],
@@ -2453,14 +2453,14 @@ def incident_report_export_pdf(request, report_id):
         spaceAfter=6,
         alignment=TA_LEFT
     )
-    
+
     # Title
     elements.append(Paragraph("INCIDENT REPORT", title_style))
     elements.append(Spacer(1, 0.2*inch))
-    
+
     # Report Information Section
     elements.append(Paragraph("Report Information", heading_style))
-    
+
     report_info = [
         ['Reference Number:', report.ir_ref_no],
         ['Report Date:', report.report_date.strftime('%Y-%m-%d')],
@@ -2469,7 +2469,7 @@ def incident_report_export_pdf(request, report_id):
         ['Submitted By:', report.submitted_by.get_full_name() if report.submitted_by else 'N/A'],
         ['Submitted At:', report.submitted_at.strftime('%Y-%m-%d %H:%M') if report.submitted_at else 'Not submitted'],
     ]
-    
+
     info_table = Table(report_info, colWidths=[2*inch, 4*inch])
     info_table.setStyle(TableStyle([
         ('ALIGN', (0, 0), (0, -1), 'RIGHT'),
@@ -2481,36 +2481,32 @@ def incident_report_export_pdf(request, report_id):
     ]))
     elements.append(info_table)
     elements.append(Spacer(1, 0.3*inch))
-    
+
     # Incident Details Section
     elements.append(Paragraph("Incident Details", heading_style))
-    elements.append(
-    Paragraph(
+    elements.append(Paragraph(
         "<b>Description:</b><br/>" + report.incident_description.replace("\n", "<br/>"),
         normal_style
-    )
-)
+    ))
     elements.append(Spacer(1, 0.1*inch))
-    
+
     if report.corrective_actions:
-        elements.append(
-    Paragraph(
-        "<b>Corrective/Preventive Actions:</b><br/>" + report.corrective_actions.replace("\n", "<br/>"),
-        normal_style
-    )
-)
+        elements.append(Paragraph(
+            "<b>Corrective/Preventive Actions:</b><br/>" + report.corrective_actions.replace("\n", "<br/>"),
+            normal_style
+        ))
         elements.append(Spacer(1, 0.2*inch))
-    
+
     # Financial Impact Section
     elements.append(Paragraph("Financial Impact", heading_style))
-    
+
     financial_data = [
         ['Category', 'Local Currency', 'Foreign Currency'],
         ['Potential Loss', f"{report.potential_loss_local:,.2f}", f"{report.potential_loss_foreign:,.2f}"],
         ['Actual Loss', f"{report.actual_loss_local:,.2f}", f"{report.actual_loss_foreign:,.2f}"],
         ['Amount Recovered', f"{report.amount_recovered_local:,.2f}", f"{report.amount_recovered_foreign:,.2f}"],
     ]
-    
+
     financial_table = Table(financial_data, colWidths=[2*inch, 2*inch, 2*inch])
     financial_table.setStyle(TableStyle([
         ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
@@ -2523,14 +2519,15 @@ def incident_report_export_pdf(request, report_id):
     ]))
     elements.append(financial_table)
     elements.append(Spacer(1, 0.2*inch))
-    
+
     # Reputational Risk Section
     elements.append(Paragraph("Reputational Risk", heading_style))
+
     risk_info = [
         ['Risk Level:', report.get_reputational_risk_level_display()],
         ['Description:', report.reputational_risk_description or 'N/A'],
     ]
-    
+
     risk_table = Table(risk_info, colWidths=[2*inch, 4*inch])
     risk_table.setStyle(TableStyle([
         ('ALIGN', (0, 0), (0, -1), 'RIGHT'),
@@ -2541,28 +2538,30 @@ def incident_report_export_pdf(request, report_id):
         ('BACKGROUND', (0, 0), (0, -1), colors.HexColor('#f0f0f0')),
     ]))
     elements.append(risk_table)
-    
+
     # Footer
     elements.append(Spacer(1, 0.3*inch))
-    footer_text = f"Generated on {timezone.now().strftime('%Y-%m-%d %H:%M:%S')}"
-    elements.append(Paragraph(footer_text, ParagraphStyle(
-        'Footer',
-        parent=styles['Normal'],
-        fontSize=8,
-        textColor=colors.grey,
-        alignment=TA_CENTER
-    )))
-    
+    elements.append(Paragraph(
+        f"Generated on {timezone.now().strftime('%Y-%m-%d %H:%M:%S')}",
+        ParagraphStyle(
+            'Footer',
+            parent=styles['Normal'],
+            fontSize=8,
+            textColor=colors.grey,
+            alignment=TA_CENTER
+        )
+    ))
+
     # Build PDF
     doc.build(elements)
-    
+
     # Get PDF buffer content
     pdf_buffer.seek(0)
-    
+
     # Create HTTP response
     response = HttpResponse(pdf_buffer.getvalue(), content_type='application/pdf')
     response['Content-Disposition'] = f'attachment; filename="incident-report-{report.ir_ref_no}.pdf"'
-    
+
     return response
 
 
