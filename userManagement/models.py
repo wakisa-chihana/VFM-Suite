@@ -36,7 +36,7 @@ class UserManager(BaseUserManager):
             raise ValueError("Last name is required")
 
         user = self.model(
-            username=username.strip(),
+            username=username.strip().lower(),
             email=self.normalize_email(email),
             first_name=first_name.strip(),
             last_name=last_name.strip(),

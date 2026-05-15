@@ -56,4 +56,10 @@ urlpatterns = [
     path('api/cob/progress/complete/', views.api_cob_progress_complete, name='api_cob_progress_complete'),
     path('api/cob/progress/delete/', views.api_cob_progress_delete, name='api_cob_progress_delete'),
     path('api/pre-cob/submit/', views.api_precob_submit, name='api_precob_submit'),
+    
+    # Incident Reports
+    path('incident-reports/<uuid:report_id>/', views.incident_report_detail, name='incident_report_detail'),
+    path('incident-reports/<uuid:report_id>/export-pdf/', views.incident_report_export_pdf, name='incident_report_export_pdf'),
+    path('api/incident-reports/', views.api_incident_reports_list, name='api_incident_reports_list'),
+    path('api/incident-reports/<uuid:report_id>/delete/', views.api_incident_report_delete, name='api_incident_report_delete'),
 ]
