@@ -2567,6 +2567,7 @@ def incident_report_export_pdf(request, report_id):
 
 
 @login_required
+@login_required
 def api_incident_reports_list(request):
     """API endpoint to list incident reports."""
     if request.method != 'GET':
@@ -2599,10 +2600,6 @@ def api_incident_report_delete(request, report_id):
         })
     except IncidentReport.DoesNotExist:
         return JsonResponse({'error': 'Report not found'}, status=404)
-    except Exception as e:
-        return JsonResponse({'error': str(e)}, status=400)
-    except json.JSONDecodeError:
-        return JsonResponse({'success': False, 'error': 'Invalid JSON'}, status=400)
     except Exception as e:
         return JsonResponse({'success': False, 'error': str(e)}, status=500)
 

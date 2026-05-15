@@ -296,7 +296,7 @@ class IncidentReportForm(forms.ModelForm):
             'corrective_actions', 'potential_loss_local', 'potential_loss_foreign',
             'actual_loss_local', 'actual_loss_foreign', 'amount_recovered_local',
             'amount_recovered_foreign', 'reputational_risk_level',
-            'reputational_risk_description', 'status'
+            'reputational_risk_description'
         ]
         widgets = {
             'report_date': forms.DateInput(attrs={
@@ -358,9 +358,6 @@ class IncidentReportForm(forms.ModelForm):
                 'rows': 4,
                 'placeholder': 'Describe the reputational impact',
             }),
-            'status': forms.Select(attrs={
-                'class': 'form-select form-select-sm',
-            }),
         }
     
     def __init__(self, *args, **kwargs):
@@ -395,8 +392,6 @@ class IncidentReportForm(forms.ModelForm):
         if not incident_description or not incident_description.strip():
             raise ValidationError("Incident description is required")
         
-        return cleaned_data
-
         return cleaned_data
 
 

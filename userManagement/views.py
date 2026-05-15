@@ -10,13 +10,13 @@ def signin(request):
     if request.user.is_authenticated:
         return redirect("vfmSuite_home")
 
-    error_message = None
+    next_url = request.POST.get("next") or request.GET.get("next") or reverse("vfmSuite_home")
+    username = ""
 
     if request.method == "POST":
         username = request.POST.get("username", "").strip()
         password = request.POST.get("password", "")
         remember_me = request.POST.get("remember") == "on"
-        next_url = request.POST.get("next") or request.GET.get("next") or reverse("vfmSuite_home")
 
         user = authenticate(request, username=username, password=password)
         if user is not None:
@@ -25,10 +25,16 @@ def signin(request):
                 request.session.set_expiry(0)
             return redirect(next_url)
 
-        error_message = "Invalid username or password."
-        messages.error(request, error_message)
+        messages.error(request, "Invalid username or password.")
 
-    return render(request, "auth/signin.html", {"error_message": error_message})
+    return render(
+        request,
+        "auth/signin.html",
+        {
+            "next_url": next_url,
+            "username": username,
+        },
+    )
 
 
 def signout(request):
