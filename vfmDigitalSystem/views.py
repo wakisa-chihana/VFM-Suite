@@ -8,7 +8,9 @@ from django.db import transaction
 from django.utils import timezone
 from datetime import datetime, timedelta, date
 from decimal import Decimal, InvalidOperation
+from io import BytesIO
 import base64
+import os
 from .models import (Schedule, ScheduleMember, ScheduleOverride, ScheduleInstance, OverriddenInstance, PreCOBSubmission, UnauthorisedAmount, COBConfig, COBProcessDraft, IncidentReport)
 from .forms import ScheduleForm, ScheduleMemberForm, ScheduleOverrideForm, IncidentReportForm
 import json
@@ -2400,188 +2402,409 @@ def incident_report_detail(request, report_id):
     return render(request, 'vfmDigitalSystem/incident-report-detail.html', context)
 
 
+
+
+# ---------------------------------------------------------------------------
+# Colour constants matching the DOCX form
+# ---------------------------------------------------------------------------
+ORANGE_HEADER = colors.HexColor("#FFCC99")   # Title row background (peach/orange)
+GREY_SECTION  = colors.HexColor("#BFBFBF")   # Section heading rows (grey)
+WHITE         = colors.white
+BORDER        = colors.black
+
+# Page content width with 0.75" margins on a Letter page
+CONTENT_WIDTH = letter[0] - 1.5 * inch       # 7.25 inches
+
+
+def _logo_image(logo_rel_path: str, height: float = 0.55 * inch) -> Image | None:
+    """
+    Resolve *logo_rel_path* relative to Django's BASE_DIR (or STATIC_ROOT)
+    and return a ReportLab Image sized to *height* (aspect-ratio preserved).
+    Returns None if the file cannot be found.
+    """
+    from django.conf import settings
+
+    static_root = getattr(settings, "STATIC_ROOT", None)
+
+    candidates = [os.path.join(settings.BASE_DIR, logo_rel_path)]
+    if static_root:
+        candidates.append(os.path.join(static_root, logo_rel_path))
+    candidates.append(
+        os.path.join(
+            settings.BASE_DIR,
+            "static",
+            "vfmDigitalSystem",
+            "assets",
+            "images",
+            "incident-report-logo.png",
+        )
+    )
+    for path in candidates:
+        if os.path.isfile(path):
+            img = Image(path)
+            # Scale keeping aspect ratio
+            aspect = img.imageWidth / img.imageHeight
+            img.drawHeight = height
+            img.drawWidth  = height * aspect
+            img.hAlign     = "RIGHT"
+            return img
+    return None
+
+
 @login_required
 def incident_report_export_pdf(request, report_id):
-    """Export incident report as PDF."""
+    """Export incident report as PDF that matches the DOCX form layout."""
     if not HAS_REPORTLAB:
-        return JsonResponse({'error': 'PDF export requires reportlab package'}, status=400)
+        return JsonResponse({"error": "PDF export requires reportlab package"}, status=400)
 
     report = get_object_or_404(IncidentReport, id=report_id)
 
-    # Create PDF buffer
-    from io import BytesIO
     pdf_buffer = BytesIO()
 
-    # Create PDF document
     doc = SimpleDocTemplate(
         pdf_buffer,
         pagesize=letter,
-        rightMargin=0.75*inch,
-        leftMargin=0.75*inch,
-        topMargin=0.75*inch,
-        bottomMargin=0.75*inch
+        rightMargin=0.75 * inch,
+        leftMargin=0.75 * inch,
+        topMargin=0.60 * inch,
+        bottomMargin=0.75 * inch,
     )
 
-    # Build elements for PDF
-    elements = []
-    styles = getSampleStyleSheet()
+    styles  = getSampleStyleSheet()
+    story   = []
 
-    # Custom styles
-    title_style = ParagraphStyle(
-        'CustomTitle',
-        parent=styles['Heading1'],
-        fontSize=16,
-        textColor=colors.HexColor('#333333'),
-        spaceAfter=12,
-        alignment=TA_CENTER,
-        fontName='Helvetica-Bold'
+    # ------------------------------------------------------------------
+    # Shared paragraph styles
+    # ------------------------------------------------------------------
+    cell_normal = ParagraphStyle(
+        "CellNormal",
+        parent=styles["Normal"],
+        fontName="Helvetica",
+        fontSize=9,
+        leading=12,
+        spaceAfter=0,
+        spaceBefore=0,
+    )
+    cell_bold = ParagraphStyle(
+        "CellBold",
+        parent=cell_normal,
+        fontName="Helvetica-Bold",
+    )
+    cell_italic = ParagraphStyle(
+        "CellItalic",
+        parent=cell_normal,
+        fontName="Helvetica-Oblique",
+        fontSize=8,
+    )
+    section_heading = ParagraphStyle(
+        "SectionHeading",
+        parent=cell_bold,
+        fontSize=9,
+        textColor=colors.black,
     )
 
-    heading_style = ParagraphStyle(
-        'CustomHeading',
-        parent=styles['Heading2'],
-        fontSize=12,
-        textColor=colors.HexColor('#555555'),
-        spaceAfter=8,
-        spaceBefore=8,
-        fontName='Helvetica-Bold'
-    )
+    # ------------------------------------------------------------------
+    # Logo (top-right, outside the main table – mirrors the DOCX header)
+    # ------------------------------------------------------------------
+    LOGO_REL = r"static\vfmDigitalSystem\assets\images\incident-report-logo.png"
+    logo = _logo_image(LOGO_REL, height=0.50 * inch)
 
-    normal_style = ParagraphStyle(
-        'CustomNormal',
-        parent=styles['Normal'],
-        fontSize=10,
-        spaceAfter=6,
-        alignment=TA_LEFT
-    )
-
-    # Title
-    elements.append(Paragraph("INCIDENT REPORT", title_style))
-    elements.append(Spacer(1, 0.2*inch))
-
-    # Report Information Section
-    elements.append(Paragraph("Report Information", heading_style))
-
-    report_info = [
-        ['Reference Number:', report.ir_ref_no],
-        ['Report Date:', report.report_date.strftime('%Y-%m-%d')],
-        ['Branch / Department:', report.branch_department],
-        ['Status:', report.get_status_display()],
-        ['Submitted By:', report.submitted_by.get_full_name() if report.submitted_by else 'N/A'],
-        ['Submitted At:', report.submitted_at.strftime('%Y-%m-%d %H:%M') if report.submitted_at else 'Not submitted'],
-    ]
-
-    info_table = Table(report_info, colWidths=[2*inch, 4*inch])
-    info_table.setStyle(TableStyle([
-        ('ALIGN', (0, 0), (0, -1), 'RIGHT'),
-        ('FONTNAME', (0, 0), (0, -1), 'Helvetica-Bold'),
-        ('FONTSIZE', (0, 0), (-1, -1), 10),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 8),
-        ('GRID', (0, 0), (-1, -1), 1, colors.lightgrey),
-        ('BACKGROUND', (0, 0), (0, -1), colors.HexColor('#f0f0f0')),
+    logo_row_data = [["", logo if logo else ""]]
+    logo_table = Table(logo_row_data, colWidths=[CONTENT_WIDTH * 0.60, CONTENT_WIDTH * 0.40])
+    logo_table.setStyle(TableStyle([
+        ("ALIGN",      (1, 0), (1, 0), "RIGHT"),
+        ("VALIGN",     (0, 0), (-1, -1), "MIDDLE"),
+        ("LEFTPADDING",  (0, 0), (-1, -1), 0),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+        ("TOPPADDING",   (0, 0), (-1, -1), 0),
+        ("BOTTOMPADDING",(0, 0), (-1, -1), 4),
     ]))
-    elements.append(info_table)
-    elements.append(Spacer(1, 0.3*inch))
+    story.append(logo_table)
 
-    # Incident Details Section
-    elements.append(Paragraph("Incident Details", heading_style))
-    elements.append(Paragraph(
-        "<b>Description:</b><br/>" + report.incident_description.replace("\n", "<br/>"),
-        normal_style
-    ))
-    elements.append(Spacer(1, 0.1*inch))
+    # ------------------------------------------------------------------
+    # Helper: thin border style reused throughout
+    # ------------------------------------------------------------------
+    THIN = 0.5
 
-    if report.corrective_actions:
-        elements.append(Paragraph(
-            "<b>Corrective/Preventive Actions:</b><br/>" + report.corrective_actions.replace("\n", "<br/>"),
-            normal_style
-        ))
-        elements.append(Spacer(1, 0.2*inch))
+    def _border(*args):
+        return ("BOX", (0, 0), (-1, -1), THIN, BORDER)
 
-    # Financial Impact Section
-    elements.append(Paragraph("Financial Impact", heading_style))
+    def _grid(col_span=(-1, -1)):
+        return ("INNERGRID", (0, 0), col_span, THIN, BORDER)
 
-    financial_data = [
-        ['Category', 'Local Currency', 'Foreign Currency'],
-        ['Potential Loss', f"{report.potential_loss_local:,.2f}", f"{report.potential_loss_foreign:,.2f}"],
-        ['Actual Loss', f"{report.actual_loss_local:,.2f}", f"{report.actual_loss_foreign:,.2f}"],
-        ['Amount Recovered', f"{report.amount_recovered_local:,.2f}", f"{report.amount_recovered_foreign:,.2f}"],
-    ]
+    # ==================================================================
+    # MAIN FORM TABLE  (mirrors the single large table in the DOCX)
+    # Col widths:  col-0 ~61 %  |  col-1 ~10 %  |  col-2 ~29 %
+    # ==================================================================
+    C0 = CONTENT_WIDTH * 0.610
+    C1 = CONTENT_WIDTH * 0.100
+    C2 = CONTENT_WIDTH * 0.290
+    col_widths = [C0, C1, C2]
 
-    financial_table = Table(financial_data, colWidths=[2*inch, 2*inch, 2*inch])
-    financial_table.setStyle(TableStyle([
-        ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
-        ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
-        ('FONTSIZE', (0, 0), (-1, -1), 9),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 6),
-        ('GRID', (0, 0), (-1, -1), 1, colors.grey),
-        ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#cccccc')),
-        ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, colors.HexColor('#f9f9f9')]),
-    ]))
-    elements.append(financial_table)
-    elements.append(Spacer(1, 0.2*inch))
+    def _p(text, style=cell_normal):
+        return Paragraph(str(text) if text else "", style)
 
-    # Reputational Risk Section
-    elements.append(Paragraph("Reputational Risk", heading_style))
-
-    risk_info = [
-        ['Risk Level:', report.get_reputational_risk_level_display()],
-        ['Description:', report.reputational_risk_description or 'N/A'],
-    ]
-
-    risk_table = Table(risk_info, colWidths=[2*inch, 4*inch])
-    risk_table.setStyle(TableStyle([
-        ('ALIGN', (0, 0), (0, -1), 'RIGHT'),
-        ('FONTNAME', (0, 0), (0, -1), 'Helvetica-Bold'),
-        ('FONTSIZE', (0, 0), (-1, -1), 10),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 8),
-        ('GRID', (0, 0), (-1, -1), 1, colors.lightgrey),
-        ('BACKGROUND', (0, 0), (0, -1), colors.HexColor('#f0f0f0')),
-    ]))
-    elements.append(risk_table)
-
-    # Signature Section
-    elements.append(Spacer(1, 0.2*inch))
-    elements.append(Paragraph("Signature", heading_style))
-    if report.signature_data:
+    def _money(val):
         try:
-            signature_payload = report.signature_data
-            if signature_payload.startswith('data:image/') and ',' in signature_payload:
-                signature_payload = signature_payload.split(',', 1)[1]
+            return f"{float(val):,.2f}"
+        except (TypeError, ValueError):
+            return "0.00"
 
-            signature_bytes = base64.b64decode(signature_payload)
-            signature_stream = BytesIO(signature_bytes)
-            signature_image = Image(signature_stream, width=2.8*inch, height=1.2*inch)
-            signature_image.hAlign = 'LEFT'
-            elements.append(signature_image)
-        except Exception:
-            elements.append(Paragraph("Signature was submitted but could not be rendered.", normal_style))
-    else:
-        elements.append(Paragraph("No signature available.", normal_style))
+    # ------------------------------------------------------------------
+    # Row helpers
+    # ------------------------------------------------------------------
+    def title_row():
+        """Orange title row spanning all 3 columns."""
+        return [_p("INCIDENT REPORT FORM", cell_bold), "", ""]
 
-    # Footer
-    elements.append(Spacer(1, 0.3*inch))
-    elements.append(Paragraph(
-        f"Generated on {timezone.now().strftime('%Y-%m-%d %H:%M:%S')}",
-        ParagraphStyle(
-            'Footer',
-            parent=styles['Normal'],
-            fontSize=8,
-            textColor=colors.grey,
-            alignment=TA_CENTER
+    def blank_row():
+        return ["", "", ""]
+
+    def ir_ref_row():
+        return [_p("IR REF NO:", cell_normal), "", ""]
+
+    def ir_note_row():
+        return [_p("IR ref allocated by Operational Risk", cell_italic), "", ""]
+
+    def spacer_row():
+        return ["", "", ""]
+
+    def report_date_row():
+        date_str = report.report_date.strftime("%d %B %Y") if report.report_date else ""
+        return [_p("Report Date:", cell_normal), "", _p(date_str, cell_normal)]
+
+    def branch_row():
+        return [_p("Branch/Department", cell_normal), "", _p(report.branch_department or "", cell_normal)]
+
+    def section_heading_row(label):
+        return [_p(label, section_heading), "", ""]
+
+    def description_row():
+        text = (report.incident_description or "").replace("\n", "<br/>")
+        return [_p(text, cell_normal), "", ""]
+
+    def corrective_section_heading_row():
+        return [_p("Corrective/Preventive Actions taken to-date", section_heading), "", ""]
+
+    def corrective_row():
+        text = (report.corrective_actions or "").replace("\n", "<br/>")
+        return [_p(text, cell_normal), "", ""]
+
+    def corrective_spacer_rows():
+        return [["", "", ""], ["", "", ""], ["", "", ""]]
+
+    def financial_heading_row():
+        return [_p("Financial/Reputational Impact", section_heading), "", ""]
+
+    def financial_sub_header_row():
+        return ["", _p("Local Currency", cell_bold), _p("Foreign Currency", cell_bold)]
+
+    def financial_data_row(label, local_val, foreign_val):
+        return [_p(label, cell_bold), _p(_money(local_val), cell_normal), _p(_money(foreign_val), cell_normal)]
+
+    def rep_risk_row():
+        risk_label = report.get_reputational_risk_level_display() if hasattr(report, "get_reputational_risk_level_display") else (report.reputational_risk_level or "")
+        return [_p("Reputational Risk", cell_bold), _p(risk_label, cell_normal), ""]
+
+    def rep_risk_scale_row():
+        return [_p("(High, Medium, Low)", cell_italic), "", ""]
+
+    def spacer2():
+        return ["", "", ""]
+
+    # Signature row
+    def sign_label_row():
+        return [_p("sign:", cell_normal), "", ""]
+
+    def sign_image_row():
+        """Returns the row; signature image goes in col-0 spanning all cols."""
+        if report.signature_data:
+            try:
+                payload = report.signature_data
+                if payload.startswith("data:image/") and "," in payload:
+                    payload = payload.split(",", 1)[1]
+                sig_bytes  = base64.b64decode(payload)
+                sig_stream = BytesIO(sig_bytes)
+                sig_img    = Image(sig_stream, width=2.2 * inch, height=0.75 * inch)
+                sig_img.hAlign = "LEFT"
+                return [sig_img, "", ""]
+            except Exception:
+                return [_p("(Signature submitted but could not be rendered)", cell_italic), "", ""]
+        return ["", "", ""]
+
+    def name_row():
+        full_name = report.submitted_by.get_full_name() if report.submitted_by else ""
+        return [_p(f"Name: {full_name}", cell_normal), "", ""]
+
+    def notes_rows():
+        return [
+            [
+                _p("Notes:", cell_normal),
+                _p(
+                    "1) Report to Operational Risk all incidents that come to your knowledge with 24 hours by telephone",
+                    cell_normal,
+                ),
+                "",
+            ],
+            [
+                "",
+                _p(
+                    "2) Submit a signed copy report to operational Risk Manager and an electronic copy to Head of department.",
+                    cell_normal,
+                ),
+                "",
+            ],
+            [
+                "",
+                _p(
+                    "3) The Incident report should be factual and Brief. Attach supportive documents where applicable",
+                    cell_normal,
+                ),
+                "",
+            ],
+        ]
+
+    # ------------------------------------------------------------------
+    # Assemble all rows and track which rows need special formatting
+    # ------------------------------------------------------------------
+    data = []
+    row_meta = []  # list of dicts describing merge/shading per row
+
+    def add(row, span_all=False, bg=None, span_12=False, height=None):
+        """Append a row and its metadata."""
+        data.append(row)
+        row_meta.append({"span_all": span_all, "bg": bg, "span_12": span_12, "height": height})
+
+    # Row 0 – title
+    add(title_row(),            span_all=True,  bg=ORANGE_HEADER, height=18)
+    # Row 1 – blank spacer
+    add(blank_row(),            span_all=True,  height=10)
+    # Row 2 – IR REF NO (spans col 0+1, col 2 separate blank)
+    add(ir_ref_row(),           height=14)
+    # Row 3 – IR note
+    add(ir_note_row(),          height=12)
+    # Row 4 – spacer
+    add(spacer_row(),           span_all=True,  height=8)
+    # Row 5 – Report date
+    add(report_date_row(),      height=14)
+    # Row 6 – Branch
+    add(branch_row(),           height=14)
+    # Row 7 – Description section heading
+    add(section_heading_row("Description  of the incident:(Include Date/time incident occurred/Discovered by)"),
+        span_all=True, bg=GREY_SECTION, height=14)
+    # Row 8 – Description content (tall)
+    add(description_row(),      span_all=True,  height=60)
+    # Row 9 – blank
+    add(blank_row(),            span_all=True,  height=8)
+    # Row 10 – blank
+    add(blank_row(),            span_all=True,  height=8)
+    # Row 11 – Corrective heading
+    add(corrective_section_heading_row(), span_all=True, bg=GREY_SECTION, height=14)
+    # Row 12 – Corrective content (tall)
+    add(corrective_row(),       span_all=True,  height=55)
+    # Row 13-15 – extra blank rows under corrective
+    add(blank_row(),            span_all=True,  height=12)
+    add(blank_row(),            span_all=True,  height=12)
+    add(blank_row(),            span_all=True,  height=12)
+    # Row 16 – Financial heading
+    add(financial_heading_row(), span_all=True, bg=GREY_SECTION, height=14)
+    # Row 17 – Sub-header  (blank | Local | Foreign)
+    add(financial_sub_header_row(), height=14)
+    # Row 18-21 – Financial data rows
+    add(financial_data_row("Potential Loss",    report.potential_loss_local,    report.potential_loss_foreign),  height=14)
+    add(financial_data_row("Actual Loss",       report.actual_loss_local,       report.actual_loss_foreign),     height=14)
+    add(financial_data_row("Amount Recovered",  report.amount_recovered_local,  report.amount_recovered_foreign), height=14)
+    add(rep_risk_row(),         height=14)
+    # Row 22 – (High, Medium, Low)
+    add(rep_risk_scale_row(),   height=12)
+    # Row 23 – spacer
+    add(spacer2(),              span_all=True,  height=8)
+    # Row 24 – sign label
+    add(sign_label_row(),       height=14)
+    # Row 25 – signature image
+    add(sign_image_row(),       span_all=True,  height=50)
+    # Row 26 – Name
+    add(name_row(),             height=14)
+    # Rows 27-29 – Notes
+    for nr in notes_rows():
+        add(nr, span_12=True,   height=28)
+
+    # ------------------------------------------------------------------
+    # Build TableStyle commands
+    # ------------------------------------------------------------------
+    ts_cmds = [
+        # Overall box and grid
+        ("BOX",       (0, 0), (-1, -1), THIN, BORDER),
+        ("INNERGRID", (0, 0), (-1, -1), THIN, BORDER),
+        # Global alignment and padding
+        ("VALIGN",    (0, 0), (-1, -1), "MIDDLE"),
+        ("LEFTPADDING",  (0, 0), (-1, -1), 4),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+        ("TOPPADDING",   (0, 0), (-1, -1), 2),
+        ("BOTTOMPADDING",(0, 0), (-1, -1), 2),
+    ]
+
+    for i, meta in enumerate(row_meta):
+        if meta["bg"]:
+            ts_cmds.append(("BACKGROUND", (0, i), (-1, i), meta["bg"]))
+        if meta["span_all"]:
+            ts_cmds.append(("SPAN", (0, i), (2, i)))
+            ts_cmds.append(("ALIGN", (0, i), (2, i), "CENTER" if meta["bg"] == ORANGE_HEADER else "LEFT"))
+        if meta["span_12"]:
+            ts_cmds.append(("SPAN", (1, i), (2, i)))
+        if meta["height"]:
+            ts_cmds.append(("ROWHEIGHT", (0, i), (-1, i), meta["height"]))
+
+    # Row 0 – title: centre text
+    ts_cmds.append(("ALIGN", (0, 0), (2, 0), "CENTER"))
+
+    # Financial sub-header: right-align the two currency columns
+    ts_cmds.append(("ALIGN", (1, 17), (2, 17), "CENTER"))
+
+    # Financial data rows: right-align values
+    for r in range(18, 23):
+        ts_cmds.append(("ALIGN", (1, r), (2, r), "RIGHT"))
+
+    # Notes column-1 spans col 1+2
+    # (already handled by span_12 above for rows 27-29)
+
+    # ------------------------------------------------------------------
+    # Row heights – explicit minimum row heights via ROWHEIGHT
+    # (ReportLab respects these as minimums when content is taller)
+    # ------------------------------------------------------------------
+
+    main_table = Table(data, colWidths=col_widths, repeatRows=0)
+    main_table.setStyle(TableStyle(ts_cmds))
+
+    story.append(main_table)
+
+    # ------------------------------------------------------------------
+    # Footer – generation timestamp (centred, small grey text)
+    # ------------------------------------------------------------------
+    story.append(Spacer(1, 0.15 * inch))
+    story.append(
+        Paragraph(
+            f"Generated on {timezone.now().strftime('%Y-%m-%d %H:%M:%S')}",
+            ParagraphStyle(
+                "Footer",
+                parent=styles["Normal"],
+                fontSize=7,
+                textColor=colors.grey,
+                alignment=TA_CENTER,
+            ),
         )
-    ))
+    )
 
-    # Build PDF
-    doc.build(elements)
-
-    # Get PDF buffer content
+    # ------------------------------------------------------------------
+    # Build and return
+    # ------------------------------------------------------------------
+    doc.build(story)
     pdf_buffer.seek(0)
 
-    # Create HTTP response
-    response = HttpResponse(pdf_buffer.getvalue(), content_type='application/pdf')
-    response['Content-Disposition'] = f'attachment; filename="incident-report-{report.ir_ref_no}.pdf"'
-
+    response = HttpResponse(pdf_buffer.getvalue(), content_type="application/pdf")
+    response["Content-Disposition"] = (
+        f'attachment; filename="incident-report-{report.ir_ref_no}.pdf"'
+    )
     return response
 
 
