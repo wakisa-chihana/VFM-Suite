@@ -18,8 +18,8 @@ class App(models.Model):
     url_name = models.CharField(max_length=100, help_text="Django URL name for the app")
     
     # Color styling (Tailwind gradient classes)
-    color_from = models.CharField(max_length=50, default="from-blue-500", help_text="Starting gradient color")
-    color_to = models.CharField(max_length=50, default="to-blue-600", help_text="Ending gradient color")
+    color_from = models.CharField(max_length=50, default="from-orange-500", help_text="Starting gradient color")
+    color_to = models.CharField(max_length=50, default="to-orange-600", help_text="Ending gradient color")
     
     # Display and management
     is_active = models.BooleanField(default=True, help_text="Inactive apps won't be shown to users")

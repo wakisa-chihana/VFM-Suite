@@ -1039,6 +1039,10 @@ class IncidentReport(models.Model):
         blank=True,
         help_text='Corrective or preventive actions taken'
     )
+    signature_data = models.TextField(
+        blank=True,
+        help_text='Base64 encoded signature image captured during submission'
+    )
     
     # Financial Impact Fields
     potential_loss_local = models.DecimalField(

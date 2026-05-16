@@ -288,6 +288,12 @@ class ScheduleOverrideForm(forms.ModelForm):
 
 class IncidentReportForm(forms.ModelForm):
     """Form for creating and editing incident reports."""
+
+    signature_data = forms.CharField(
+        required=True,
+        widget=forms.HiddenInput(attrs={'id': 'signatureData'}),
+        error_messages={'required': 'Signature is required before submitting the report.'}
+    )
     
     class Meta:
         model = IncidentReport
@@ -296,6 +302,7 @@ class IncidentReportForm(forms.ModelForm):
             'corrective_actions', 'potential_loss_local', 'potential_loss_foreign',
             'actual_loss_local', 'actual_loss_foreign', 'amount_recovered_local',
             'amount_recovered_foreign', 'reputational_risk_level',
+            'signature_data',
             'reputational_risk_description'
         ]
         widgets = {
@@ -358,6 +365,7 @@ class IncidentReportForm(forms.ModelForm):
                 'rows': 4,
                 'placeholder': 'Describe the reputational impact',
             }),
+            'signature_data': forms.HiddenInput(attrs={'id': 'signatureData'}),
         }
     
     def __init__(self, *args, **kwargs):
@@ -385,12 +393,19 @@ class IncidentReportForm(forms.ModelForm):
         cleaned_data = super().clean()
         report_date = cleaned_data.get('report_date')
         incident_description = cleaned_data.get('incident_description')
+        signature_data = cleaned_data.get('signature_data')
         
         if not report_date:
             raise ValidationError("Report date is required")
         
         if not incident_description or not incident_description.strip():
             raise ValidationError("Incident description is required")
+
+        if not signature_data:
+            raise ValidationError("Signature is required before submitting the report")
+
+        if not str(signature_data).startswith('data:image/'):
+            raise ValidationError("Invalid signature format. Please re-add your signature.")
         
         return cleaned_data
 

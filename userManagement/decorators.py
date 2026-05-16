@@ -58,8 +58,8 @@ def app_view(
     app_description="",
     icon="fas fa-cube",
     url_name=None,
-    color_from="from-blue-500",
-    color_to="to-blue-600",
+    color_from="from-orange-500",
+    color_to="to-orange-600",
     order=0,
 ):
     """

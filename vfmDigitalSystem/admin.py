@@ -51,7 +51,7 @@ class ScheduleAdmin(admin.ModelAdmin):
 	def rotation_type_badge(self, obj):
 		colors = {
 			'daily': '#0dcaf0',
-			'weekly': '#0d6efd',
+			'weekly': '#F97316',
 			'biweekly': '#6610f2',
 			'monthly': '#fd7e14',
 			'custom': '#6c757d',

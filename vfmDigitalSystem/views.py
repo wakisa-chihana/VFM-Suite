@@ -8,6 +8,7 @@ from django.db import transaction
 from django.utils import timezone
 from datetime import datetime, timedelta, date
 from decimal import Decimal, InvalidOperation
+import base64
 from .models import (Schedule, ScheduleMember, ScheduleOverride, ScheduleInstance, OverriddenInstance, PreCOBSubmission, UnauthorisedAmount, COBConfig, COBProcessDraft, IncidentReport)
 from .forms import ScheduleForm, ScheduleMemberForm, ScheduleOverrideForm, IncidentReportForm
 import json
@@ -34,8 +35,8 @@ except ImportError:
     app_description='COB operations and workflows',
     icon='fas fa-chart-line',
     url_name='dashboard',
-    color_from='from-blue-500',
-    color_to='to-blue-600',
+    color_from='from-orange-500',
+    color_to='to-orange-600',
     order=0,
 )
 def dashboard(request):
@@ -2538,6 +2539,25 @@ def incident_report_export_pdf(request, report_id):
         ('BACKGROUND', (0, 0), (0, -1), colors.HexColor('#f0f0f0')),
     ]))
     elements.append(risk_table)
+
+    # Signature Section
+    elements.append(Spacer(1, 0.2*inch))
+    elements.append(Paragraph("Signature", heading_style))
+    if report.signature_data:
+        try:
+            signature_payload = report.signature_data
+            if signature_payload.startswith('data:image/') and ',' in signature_payload:
+                signature_payload = signature_payload.split(',', 1)[1]
+
+            signature_bytes = base64.b64decode(signature_payload)
+            signature_stream = BytesIO(signature_bytes)
+            signature_image = Image(signature_stream, width=2.8*inch, height=1.2*inch)
+            signature_image.hAlign = 'LEFT'
+            elements.append(signature_image)
+        except Exception:
+            elements.append(Paragraph("Signature was submitted but could not be rendered.", normal_style))
+    else:
+        elements.append(Paragraph("No signature available.", normal_style))
 
     # Footer
     elements.append(Spacer(1, 0.3*inch))
