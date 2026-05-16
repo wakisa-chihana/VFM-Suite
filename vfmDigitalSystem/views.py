@@ -2572,7 +2572,7 @@ def incident_report_export_pdf(request, report_id):
         return [_p("IR REF NO:", cell_normal), "", _p(report.ir_ref_no or "", cell_normal)]
 
     def ir_note_row():
-        return [_p("IR ref automatically allocated by the system on submission", cell_italic), "", ""]
+        return [_p("", cell_italic), "", ""]
 
     def spacer_row():
         return ["", "", ""]
