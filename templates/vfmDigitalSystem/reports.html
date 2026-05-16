@@ -4,6 +4,7 @@
 {% block title %}vfmDigitalSystem - Incident Reports{% endblock %}
 
 {% block extra_css %}
+<script src="https://cdn.tailwindcss.com"></script>
 <style>
 /* Custom styles for incident report form */
 @media (max-width: 768px) {
@@ -72,6 +73,68 @@
       font-size: 0.75rem;
     }
   }
+
+  /* Signature Styles */
+  .signature-container {
+    border: 2px dashed #e9ecef;
+    border-radius: 0.5rem;
+    padding: 2rem;
+    text-align: center;
+    background-color: #f8f9fa;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    min-height: 150px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+  }
+
+  .signature-container:hover {
+    border-color: #0d6efd;
+    background-color: #e7f1ff;
+  }
+
+  .signature-container.has-signature {
+    border-color: #28a745;
+    background-color: #f0fdf4;
+  }
+
+  .signature-display {
+    max-width: 100%;
+    max-height: 200px;
+    margin: 1rem 0;
+    padding: 1rem;
+    border: 1px solid #dee2e6;
+    border-radius: 0.375rem;
+    background-color: white;
+    display: none;
+  }
+
+  .signature-display.show {
+    display: block;
+  }
+
+  .signature-display img {
+    max-width: 100%;
+    max-height: 150px;
+    object-fit: contain;
+  }
+
+  #signatureCanvas {
+    border: 1px solid #dee2e6;
+    border-radius: 0.375rem;
+    background-color: white;
+    cursor: crosshair;
+    display: block;
+    margin: 1rem auto;
+  }
+
+  .signature-tab-icon {
+    font-size: 1rem;
+    line-height: 1;
+  }
+
 </style>
 {% endblock %}
 
@@ -346,7 +409,31 @@
 
                 <hr class="my-4">
 
-                <!-- Section 4: Important Notes -->
+                <!-- Section 4: Signature -->
+                <div class="mb-4">
+                  <h6 class="small fw-semibold text-secondary text-uppercase mb-3 section-header" style="letter-spacing: 0.45px;">
+                    <i class="ti ti-signature me-1"></i>Signature Authorization
+                  </h6>
+
+                  <div class="signature-container" id="signatureContainer" role="button" tabindex="0" title="Click to add signature">
+                    <div>
+                      <i class="ti ti-signature display-4 text-muted mb-2"></i>
+                      <p class="text-muted mb-0 small">Click here to add your signature</p>
+                      <small class="text-secondary d-block mt-1">Draw or upload a photo of your signature</small>
+                    </div>
+                  </div>
+
+                  <div class="signature-display" id="signatureDisplay">
+                    <img id="signatureImage" src="" alt="Signature" />
+                  </div>
+
+                  <input type="hidden" id="signatureData" name="signature_data" value="" />
+                  <small class="text-secondary d-block mt-2" style="font-size: 0.65rem;">*Your signature is required to submit this report</small>
+                </div>
+
+                <hr class="my-4">
+
+                <!-- Section 5: Important Notes -->
                 <div class="mb-4 p-3 bg-info bg-opacity-10 rounded-2 border border-info border-opacity-25">
                   <h6 class="small fw-semibold text-info mb-2">
                     <i class="ti ti-info-circle me-1"></i>Important Instructions
@@ -378,6 +465,81 @@
 
   </div>
 
+</div>
+
+<!-- Signature Modal -->
+<div class="modal fade" id="signatureModal" tabindex="-1" aria-labelledby="signatureModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header border-bottom">
+        <h5 class="modal-title" id="signatureModalLabel">
+          <i class="ti ti-signature me-2"></i>Add Your Signature
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <!-- Tabs for Draw/Upload -->
+        <ul class="nav nav-tabs mb-4" role="tablist">
+          <li class="nav-item" role="presentation">
+            <button class="nav-link active" id="draw-tab" data-bs-toggle="tab" data-bs-target="#draw-content" type="button" role="tab" aria-controls="draw-content" aria-selected="true">
+              <i class="ti ti-pencil signature-tab-icon me-2"></i>Draw Signature
+            </button>
+          </li>
+          <li class="nav-item" role="presentation">
+            <button class="nav-link" id="upload-tab" data-bs-toggle="tab" data-bs-target="#upload-content" type="button" role="tab" aria-controls="upload-content" aria-selected="false">
+              <i class="ti ti-upload signature-tab-icon me-2"></i>Upload Photo
+            </button>
+          </li>
+        </ul>
+
+        <!-- Draw Signature Tab -->
+        <div class="tab-content">
+          <div class="tab-pane fade show active" id="draw-content" role="tabpanel" aria-labelledby="draw-tab">
+            <div class="mb-3">
+              <label class="form-label small fw-semibold mb-3">Draw your signature below:</label>
+              <canvas id="signatureCanvas" width="500" height="200" style="border: 1px solid #dee2e6; border-radius: 0.375rem; background-color: white; cursor: crosshair; width: 100%; max-width: 100%; display: block; margin: 1rem auto;"></canvas>
+              <small class="text-secondary d-block mt-2">Use your mouse or touchpad to sign</small>
+            </div>
+            <div class="d-flex gap-2">
+              <button type="button" class="btn btn-outline-secondary btn-sm" id="clearSignatureBtn">
+                <i class="ti ti-eraser me-1"></i>Clear
+              </button>
+              <button type="button" class="btn btn-primary btn-sm ms-auto" id="confirmDrawBtn">
+                <i class="ti ti-check me-1"></i>Confirm Signature
+              </button>
+            </div>
+          </div>
+
+          <!-- Upload Photo Tab -->
+          <div class="tab-pane fade" id="upload-content" role="tabpanel" aria-labelledby="upload-tab">
+            <div class="mb-3">
+              <label class="form-label small fw-semibold">Select signature image:</label>
+              <div class="input-group">
+                <input type="file" id="signatureUploadInput" class="form-control" accept="image/*" />
+                <button class="btn btn-outline-secondary" type="button" id="uploadSignatureBtn">
+                  <i class="ti ti-upload me-1"></i>Upload
+                </button>
+              </div>
+              <small class="text-secondary d-block mt-2">Supported formats: JPG, PNG, GIF, WebP</small>
+            </div>
+            <div id="uploadPreview" class="mb-3" style="display: none;">
+              <img id="uploadPreviewImage" src="" alt="Preview" style="max-width: 100%; max-height: 200px; border: 1px solid #dee2e6; border-radius: 0.375rem; padding: 0.5rem;" />
+            </div>
+            <div class="d-flex gap-2 justify-content-end">
+              <button type="button" class="btn btn-primary btn-sm" id="confirmUploadBtn" style="display: none;">
+                <i class="ti ti-check me-1"></i>Use This Image
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer border-top">
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">
+          <i class="ti ti-x me-1"></i>Cancel
+        </button>
+      </div>
+    </div>
+  </div>
 </div>
 
 {% block extra_js %}
@@ -453,6 +615,284 @@ function getCookie(name) {
   }
   return cookieValue;
 }
+
+// Signature functionality
+let signatureModal = null;
+
+const initializeSignature = function() {
+  const signatureContainer = document.getElementById('signatureContainer');
+  const signatureCanvas = document.getElementById('signatureCanvas');
+  const signatureData = document.getElementById('signatureData');
+  const signatureDisplay = document.getElementById('signatureDisplay');
+  const signatureImage = document.getElementById('signatureImage');
+
+  let isDrawing = false;
+  let canvasContext = null;
+
+  // Initialize canvas context when modal is shown
+  const initCanvasWhenNeeded = function() {
+    if (signatureCanvas && !canvasContext) {
+      // Set canvas actual resolution
+      const container = signatureCanvas.parentElement;
+      if (container) {
+        const width = container.offsetWidth - 2; // Account for border
+        signatureCanvas.width = Math.max(width, 300);
+      } else {
+        signatureCanvas.width = 500;
+      }
+      signatureCanvas.height = 200;
+      
+      canvasContext = signatureCanvas.getContext('2d');
+      canvasContext.strokeStyle = '#000';
+      canvasContext.lineWidth = 2;
+      canvasContext.lineCap = 'round';
+      canvasContext.lineJoin = 'round';
+    }
+  };
+  
+  // Initialize canvas on modal shown
+  const modalElement = document.getElementById('signatureModal');
+  if (modalElement) {
+    modalElement.addEventListener('shown.bs.modal', initCanvasWhenNeeded);
+  }
+
+  const syncSignatureTabStyles = function() {
+    const tabButtons = [document.getElementById('draw-tab'), document.getElementById('upload-tab')].filter(Boolean);
+    const panes = [document.getElementById('draw-content'), document.getElementById('upload-content')].filter(Boolean);
+
+    tabButtons.forEach((button) => {
+      const isActive = button.getAttribute('aria-selected') === 'true' || button.classList.contains('active');
+      button.classList.toggle('active', isActive);
+      button.classList.toggle('bg-gray-200', isActive);
+      button.classList.toggle('bg-gray-100', !isActive);
+      button.classList.toggle('text-gray-700', isActive);
+      button.classList.toggle('text-gray-600', !isActive);
+    });
+
+    panes.forEach((pane) => {
+      const activeButton = tabButtons.find((button) => button.getAttribute('data-bs-target') === `#${pane.id}` && (button.getAttribute('aria-selected') === 'true' || button.classList.contains('active')));
+      pane.classList.toggle('show', Boolean(activeButton));
+      pane.classList.toggle('active', Boolean(activeButton));
+    });
+  };
+
+  document.addEventListener('shown.bs.tab', syncSignatureTabStyles);
+  document.addEventListener('click', function(event) {
+    const clickedTab = event.target.closest('#draw-tab, #upload-tab');
+    if (!clickedTab) return;
+
+    const tabButtons = [document.getElementById('draw-tab'), document.getElementById('upload-tab')].filter(Boolean);
+    tabButtons.forEach((button) => {
+      const shouldActivate = button === clickedTab;
+      button.classList.toggle('active', shouldActivate);
+      button.setAttribute('aria-selected', shouldActivate ? 'true' : 'false');
+      button.classList.toggle('bg-gray-200', shouldActivate);
+      button.classList.toggle('bg-gray-100', !shouldActivate);
+      button.classList.toggle('text-gray-700', shouldActivate);
+      button.classList.toggle('text-gray-600', !shouldActivate);
+    });
+
+    const drawPane = document.getElementById('draw-content');
+    const uploadPane = document.getElementById('upload-content');
+    if (drawPane && uploadPane) {
+      const showDraw = clickedTab.id === 'draw-tab';
+      drawPane.classList.toggle('show', showDraw);
+      drawPane.classList.toggle('active', showDraw);
+      uploadPane.classList.toggle('show', !showDraw);
+      uploadPane.classList.toggle('active', !showDraw);
+    }
+  });
+  if (modalElement) {
+    modalElement.addEventListener('shown.bs.modal', syncSignatureTabStyles);
+  }
+
+  syncSignatureTabStyles();
+
+  // Initialize Bootstrap modal only when needed
+  const getSignatureModal = function() {
+    if (!signatureModal && typeof bootstrap !== 'undefined') {
+      const modalElement = document.getElementById('signatureModal');
+      signatureModal = new bootstrap.Modal(modalElement);
+    }
+    return signatureModal;
+  };
+
+  // Open signature modal
+  if (signatureContainer) {
+    signatureContainer.addEventListener('click', function() {
+      const modal = getSignatureModal();
+      if (modal) modal.show();
+    });
+
+    signatureContainer.addEventListener('keypress', function(e) {
+      if (e.key === 'Enter' || e.key === ' ') {
+        const modal = getSignatureModal();
+        if (modal) modal.show();
+      }
+    });
+  }
+
+  // Drawing functionality
+  if (signatureCanvas) {
+    signatureCanvas.addEventListener('mousedown', (e) => {
+      isDrawing = true;
+      const rect = signatureCanvas.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      canvasContext.beginPath();
+      canvasContext.moveTo(x, y);
+    });
+
+    signatureCanvas.addEventListener('mousemove', (e) => {
+      if (!isDrawing) return;
+      const rect = signatureCanvas.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      canvasContext.lineTo(x, y);
+      canvasContext.stroke();
+    });
+
+    signatureCanvas.addEventListener('mouseup', () => {
+      isDrawing = false;
+    });
+
+    signatureCanvas.addEventListener('mouseout', () => {
+      isDrawing = false;
+    });
+
+    // Touch support for mobile
+    signatureCanvas.addEventListener('touchstart', (e) => {
+      isDrawing = true;
+      const rect = signatureCanvas.getBoundingClientRect();
+      const touch = e.touches[0];
+      const x = touch.clientX - rect.left;
+      const y = touch.clientY - rect.top;
+      canvasContext.beginPath();
+      canvasContext.moveTo(x, y);
+      e.preventDefault();
+    });
+
+    signatureCanvas.addEventListener('touchmove', (e) => {
+      if (!isDrawing) return;
+      const rect = signatureCanvas.getBoundingClientRect();
+      const touch = e.touches[0];
+      const x = touch.clientX - rect.left;
+      const y = touch.clientY - rect.top;
+      canvasContext.lineTo(x, y);
+      canvasContext.stroke();
+      e.preventDefault();
+    });
+
+    signatureCanvas.addEventListener('touchend', () => {
+      isDrawing = false;
+    });
+  }
+
+  // Clear button
+  const clearBtn = document.getElementById('clearSignatureBtn');
+  if (clearBtn) {
+    clearBtn.addEventListener('click', function() {
+      if (canvasContext) {
+        canvasContext.clearRect(0, 0, signatureCanvas.width, signatureCanvas.height);
+      }
+    });
+  }
+
+  // Confirm drawn signature
+  const confirmDrawBtn = document.getElementById('confirmDrawBtn');
+  if (confirmDrawBtn) {
+    confirmDrawBtn.addEventListener('click', function() {
+      const isEmpty = !canvasContext.getImageData(0, 0, signatureCanvas.width, signatureCanvas.height).data.some(channel => channel !== 0);
+      
+      if (isEmpty) {
+        alert('Please draw your signature first!');
+        return;
+      }
+
+      signatureData.value = signatureCanvas.toDataURL('image/png');
+      signatureImage.src = signatureData.value;
+      signatureDisplay.classList.add('show');
+      signatureContainer.classList.add('has-signature');
+      const modal = getSignatureModal();
+      if (modal) modal.hide();
+    });
+  }
+
+  // Upload functionality
+  const uploadInput = document.getElementById('signatureUploadInput');
+  const uploadBtn = document.getElementById('uploadSignatureBtn');
+  const uploadPreview = document.getElementById('uploadPreview');
+  const uploadPreviewImage = document.getElementById('uploadPreviewImage');
+  const confirmUploadBtn = document.getElementById('confirmUploadBtn');
+
+  if (uploadBtn) {
+    uploadBtn.addEventListener('click', function() {
+      uploadInput.click();
+    });
+  }
+
+  if (uploadInput) {
+    uploadInput.addEventListener('change', function(e) {
+      const file = e.target.files[0];
+      
+      if (!file) return;
+      
+      // Validate file type
+      if (!file.type.startsWith('image/')) {
+        alert('Please select an image file');
+        return;
+      }
+      
+      // Validate file size (max 5MB)
+      if (file.size > 5 * 1024 * 1024) {
+        alert('File size must be less than 5MB');
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = function(event) {
+        const imageData = event.target.result;
+        uploadPreviewImage.src = imageData;
+        uploadPreview.style.display = 'block';
+        confirmUploadBtn.style.display = 'block';
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  // Confirm upload
+  if (confirmUploadBtn) {
+    confirmUploadBtn.addEventListener('click', function() {
+      const imageData = uploadPreviewImage.src;
+      signatureData.value = imageData;
+      signatureImage.src = imageData;
+      signatureDisplay.classList.add('show');
+      signatureContainer.classList.add('has-signature');
+      const modal = getSignatureModal();
+      if (modal) modal.hide();
+      
+      // Reset upload form
+      uploadInput.value = '';
+      uploadPreview.style.display = 'none';
+      confirmUploadBtn.style.display = 'none';
+    });
+  }
+
+  // Form submission validation
+  const form = document.getElementById('incidentReportForm');
+  if (form) {
+    form.addEventListener('submit', function(e) {
+      if (!signatureData.value) {
+        e.preventDefault();
+        alert('Please add your signature before submitting the report');
+        signatureContainer.scrollIntoView({ behavior: 'smooth' });
+      }
+    });
+  }
+};
+
+// Initialize signature when DOM is ready
+document.addEventListener('DOMContentLoaded', initializeSignature);
 </script>
 {% endblock %}
 
