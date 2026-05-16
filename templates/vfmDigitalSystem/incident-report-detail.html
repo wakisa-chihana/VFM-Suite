@@ -134,12 +134,25 @@
     <!-- Signature -->
     <p class="fw-semibold small text-uppercase text-muted mb-3">Signature</p>
     <div class="mb-4">
+      <div class="row g-3 mb-3">
+        <div class="col-sm-6 col-md-4">
+          <div class="text-muted small mb-1">Name</div>
+          <div class="fw-medium">{{ report.signatory_name|default:report.submitted_by.get_full_name|default:report.submitted_by.username|default:"N/A" }}</div>
+        </div>
+      </div>
       {% if report.signature_data %}
         <img src="{{ report.signature_data }}" alt="Submitted signature" style="max-width: 320px; max-height: 160px; border: 1px solid #dee2e6; border-radius: 0.375rem; padding: 0.5rem; background: #fff;" />
       {% else %}
         <div class="text-muted small">No signature stored for this report.</div>
       {% endif %}
     </div>
+
+    {% if report.notes %}
+    <div class="mb-4">
+      <div class="text-muted small mb-1">Notes</div>
+      <div style="white-space: pre-wrap; line-height: 1.7;">{{ report.notes }}</div>
+    </div>
+    {% endif %}
 
     <hr class="my-3">
 

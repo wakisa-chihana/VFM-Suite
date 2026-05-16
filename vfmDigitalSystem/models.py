@@ -1043,6 +1043,15 @@ class IncidentReport(models.Model):
         blank=True,
         help_text='Base64 encoded signature image captured during submission'
     )
+    signatory_name = models.CharField(
+        max_length=150,
+        blank=True,
+        help_text='Name of the person signing the report'
+    )
+    notes = models.TextField(
+        blank=True,
+        help_text='Additional notes or remarks for the incident report'
+    )
     
     # Financial Impact Fields
     potential_loss_local = models.DecimalField(

@@ -2633,8 +2633,15 @@ def incident_report_export_pdf(request, report_id):
         return ["", "", ""]
 
     def name_row():
-        full_name = report.submitted_by.get_full_name() if report.submitted_by else ""
+        full_name = (report.signatory_name or (report.submitted_by.get_full_name() if report.submitted_by else ""))
         return [_p(f"Name: {full_name}", cell_normal), "", ""]
+
+    def additional_notes_heading_row():
+        return [_p("Additional Notes", section_heading), "", ""]
+
+    def additional_notes_row():
+        text = (report.notes or "").replace("\n", "<br/>")
+        return [_p(text, cell_normal), "", ""]
 
     def notes_rows():
         return [
@@ -2725,7 +2732,11 @@ def incident_report_export_pdf(request, report_id):
     add(sign_image_row(),       span_all=True,  height=50)
     # Row 26 – Name
     add(name_row(),             height=14)
-    # Rows 27-29 – Notes
+    # Row 27 – Additional notes (optional)
+    if report.notes:
+        add(additional_notes_heading_row(), span_all=True, bg=GREY_SECTION, height=14)
+        add(additional_notes_row(),         span_all=True, height=28)
+    # Rows 28-30 – Notes
     for nr in notes_rows():
         add(nr, span_12=True,   height=28)
 
