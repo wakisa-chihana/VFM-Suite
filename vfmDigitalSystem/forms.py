@@ -303,7 +303,7 @@ class IncidentReportForm(forms.ModelForm):
             'actual_loss_local', 'actual_loss_foreign', 'amount_recovered_local',
             'amount_recovered_foreign', 'reputational_risk_level',
             'signature_data',
-            'signatory_name',
+            'evidence_image_data',
             'notes',
             'reputational_risk_description'
         ]
@@ -368,11 +368,7 @@ class IncidentReportForm(forms.ModelForm):
                 'placeholder': 'Describe the reputational impact',
             }),
             'signature_data': forms.HiddenInput(attrs={'id': 'signatureData'}),
-            'signatory_name': forms.TextInput(attrs={
-                'class': 'form-control form-control-sm',
-                'placeholder': 'e.g., Gray Nasala',
-                'required': True,
-            }),
+            'evidence_image_data': forms.HiddenInput(attrs={'id': 'evidenceImageData'}),
             'notes': forms.Textarea(attrs={
                 'class': 'form-control form-control-sm',
                 'rows': 3,
@@ -406,7 +402,6 @@ class IncidentReportForm(forms.ModelForm):
         report_date = cleaned_data.get('report_date')
         incident_description = cleaned_data.get('incident_description')
         signature_data = cleaned_data.get('signature_data')
-        signatory_name = cleaned_data.get('signatory_name')
         
         if not report_date:
             raise ValidationError("Report date is required")
@@ -419,9 +414,6 @@ class IncidentReportForm(forms.ModelForm):
 
         if not str(signature_data).startswith('data:image/'):
             raise ValidationError("Invalid signature format. Please re-add your signature.")
-
-        if not signatory_name or not str(signatory_name).strip():
-            raise ValidationError("Signatory name is required before submitting the report")
         
         return cleaned_data
 

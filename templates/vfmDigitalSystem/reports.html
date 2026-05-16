@@ -303,7 +303,7 @@
                   </h6>
 
                   <div class="alert alert-light border small py-2 px-3 mb-3">
-                    <strong>IR REF NO:</strong> IR ref allocated by Operational Risk on submission
+                    <strong>IR REF NO:</strong> Automatically allocated by the system on submission
                   </div>
 
                   <div class="row g-3">
@@ -437,20 +437,32 @@
                   {% endif %}
 
                   <div class="row g-3 mt-3">
-                    <div class="col-lg-6">
-                      <label class="form-label small fw-medium mb-2">Name *</label>
-                      {% if form.signatory_name.errors %}
-                        <div class="alert alert-danger small py-1 px-2 mb-2">{{ form.signatory_name.errors }}</div>
-                      {% endif %}
-                      {{ form.signatory_name }}
-                    </div>
-                    <div class="col-lg-6">
+                    <div class="col-12">
                       <label class="form-label small fw-medium mb-2">Notes</label>
                       {% if form.notes.errors %}
                         <div class="alert alert-danger small py-1 px-2 mb-2">{{ form.notes.errors }}</div>
                       {% endif %}
                       {{ form.notes }}
                     </div>
+                  </div>
+
+                  <div class="mt-3">
+                    <label class="form-label small fw-medium mb-2">Evidence Screenshot</label>
+                    <small class="text-secondary d-block mb-2" style="font-size: 0.65rem;">Paste an image from your clipboard or upload a screenshot or photo as evidence.</small>
+                    <div id="evidencePasteArea" class="border rounded-2 p-3 bg-light text-secondary small" tabindex="0" style="min-height: 96px; cursor: text;">
+                      Click here, then paste your screenshot with Ctrl+V, or choose a file below.
+                    </div>
+                    <div class="d-flex gap-2 align-items-center mt-2">
+                      <input type="file" id="evidenceUploadInput" class="form-control form-control-sm" accept="image/*" />
+                      <button type="button" class="btn btn-outline-secondary btn-sm" id="evidenceClearBtn">Clear</button>
+                    </div>
+                    <div id="evidencePreview" class="mt-3" style="display: none;">
+                      <img id="evidencePreviewImage" src="" alt="Evidence screenshot preview" style="max-width: 100%; max-height: 220px; border: 1px solid #dee2e6; border-radius: 0.375rem; padding: 0.5rem; background: #fff;" />
+                    </div>
+                    {{ form.evidence_image_data }}
+                    {% if form.evidence_image_data.errors %}
+                      <div class="alert alert-danger small py-1 px-2 mt-2 mb-0">{{ form.evidence_image_data.errors }}</div>
+                    {% endif %}
                   </div>
 
                   <small class="text-secondary d-block mt-2" style="font-size: 0.65rem;">*Your signature is required to submit this report</small>
@@ -849,9 +861,46 @@ const initializeSignature = function() {
   const uploadPreview = document.getElementById('uploadPreview');
   const uploadPreviewImage = document.getElementById('uploadPreviewImage');
   const confirmUploadBtn = document.getElementById('confirmUploadBtn');
+    const evidencePasteArea = document.getElementById('evidencePasteArea');
+    const evidenceUploadInput = document.getElementById('evidenceUploadInput');
+    const evidencePreview = document.getElementById('evidencePreview');
+    const evidencePreviewImage = document.getElementById('evidencePreviewImage');
+    const evidenceClearBtn = document.getElementById('evidenceClearBtn');
+    const evidenceImageData = document.getElementById('evidenceImageData');
 
-  if (uploadBtn) {
-    uploadBtn.addEventListener('click', function() {
+    const setEvidenceImage = function(imageData) {
+      if (!evidenceImageData) return;
+      evidenceImageData.value = imageData;
+      if (evidencePreviewImage) {
+        evidencePreviewImage.src = imageData;
+      }
+      if (evidencePreview) {
+        evidencePreview.style.display = 'block';
+      }
+      if (evidencePasteArea) {
+        evidencePasteArea.textContent = 'Evidence screenshot attached.';
+        evidencePasteArea.classList.add('border-success', 'bg-white');
+      }
+    };
+
+    const clearEvidenceImage = function() {
+      if (evidenceImageData) {
+        evidenceImageData.value = '';
+      }
+      if (evidencePreviewImage) {
+        evidencePreviewImage.src = '';
+      }
+      if (evidencePreview) {
+        evidencePreview.style.display = 'none';
+      }
+      if (evidencePasteArea) {
+        evidencePasteArea.textContent = 'Click here, then paste your screenshot with Ctrl+V, or choose a file below.';
+        evidencePasteArea.classList.remove('border-success', 'bg-white');
+      }
+      if (evidenceUploadInput) {
+        evidenceUploadInput.value = '';
+      }
+    };
       uploadInput.click();
     });
   }
@@ -901,6 +950,57 @@ const initializeSignature = function() {
       uploadPreview.style.display = 'none';
       confirmUploadBtn.style.display = 'none';
     });
+  }
+
+  if (evidencePasteArea) {
+    evidencePasteArea.addEventListener('paste', function(event) {
+      const clipboardItems = event.clipboardData && event.clipboardData.items ? event.clipboardData.items : [];
+      const imageItem = Array.from(clipboardItems).find((item) => item.type && item.type.indexOf('image') === 0);
+      if (!imageItem) {
+        return;
+      }
+
+      const file = imageItem.getAsFile();
+      if (!file) {
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = function(loadEvent) {
+        setEvidenceImage(loadEvent.target.result);
+      };
+      reader.readAsDataURL(file);
+      event.preventDefault();
+    });
+  }
+
+  if (evidenceUploadInput) {
+    evidenceUploadInput.addEventListener('change', function(event) {
+      const file = event.target.files[0];
+      if (!file) {
+        return;
+      }
+
+      if (!file.type.startsWith('image/')) {
+        alert('Please select an image file for evidence');
+        return;
+      }
+
+      if (file.size > 5 * 1024 * 1024) {
+        alert('Evidence image must be less than 5MB');
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = function(loadEvent) {
+        setEvidenceImage(loadEvent.target.result);
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  if (evidenceClearBtn) {
+    evidenceClearBtn.addEventListener('click', clearEvidenceImage);
   }
 
   // Form submission validation

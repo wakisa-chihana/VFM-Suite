@@ -1025,7 +1025,7 @@ class IncidentReport(models.Model):
     ir_ref_no = models.CharField(
         max_length=50,
         unique=True,
-        help_text='Incident Report reference number'
+        help_text='Incident Report reference number automatically allocated by the system on submission'
     )
     report_date = models.DateField()
     branch_department = models.CharField(
@@ -1042,6 +1042,10 @@ class IncidentReport(models.Model):
     signature_data = models.TextField(
         blank=True,
         help_text='Base64 encoded signature image captured during submission'
+    )
+    evidence_image_data = models.TextField(
+        blank=True,
+        help_text='Base64 encoded evidence screenshot pasted or uploaded during submission'
     )
     signatory_name = models.CharField(
         max_length=150,

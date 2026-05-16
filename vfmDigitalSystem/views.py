@@ -52,6 +52,7 @@ def reports(request):
         if form.is_valid():
             report = form.save(commit=False)
             report.submitted_by = request.user
+            report.signatory_name = request.user.get_full_name().strip() or request.user.username
             report.submitted_at = timezone.now()
             report.status = IncidentReport.STATUS_SUBMITTED
             report.save()
@@ -2504,22 +2505,29 @@ def incident_report_export_pdf(request, report_id):
     )
 
     # ------------------------------------------------------------------
-    # Logo (top-right, outside the main table – mirrors the DOCX header)
+    # Logo (drawn on every page in the same top-right position)
     # ------------------------------------------------------------------
     LOGO_REL = r"static\vfmDigitalSystem\assets\images\incident-report-logo.png"
-    logo = _logo_image(LOGO_REL, height=0.50 * inch)
+    from django.conf import settings
 
-    logo_row_data = [["", logo if logo else ""]]
-    logo_table = Table(logo_row_data, colWidths=[CONTENT_WIDTH * 0.60, CONTENT_WIDTH * 0.40])
-    logo_table.setStyle(TableStyle([
-        ("ALIGN",      (1, 0), (1, 0), "RIGHT"),
-        ("VALIGN",     (0, 0), (-1, -1), "MIDDLE"),
-        ("LEFTPADDING",  (0, 0), (-1, -1), 0),
-        ("RIGHTPADDING", (0, 0), (-1, -1), 0),
-        ("TOPPADDING",   (0, 0), (-1, -1), 0),
-        ("BOTTOMPADDING",(0, 0), (-1, -1), 4),
-    ]))
-    story.append(logo_table)
+    logo_candidates = [
+        os.path.join(settings.BASE_DIR, LOGO_REL),
+        os.path.join(settings.BASE_DIR, "static", "vfmDigitalSystem", "assets", "images", "incident-report-logo.png"),
+    ]
+    logo_path = next((path for path in logo_candidates if os.path.isfile(path)), None)
+
+    def draw_page_header(canvas, doc_obj):
+        if not logo_path:
+            return
+        canvas.drawImage(
+            logo_path,
+            doc_obj.pagesize[0] - doc_obj.rightMargin - 1.45 * inch,
+            doc_obj.pagesize[1] - 0.60 * inch,
+            width=1.35 * inch,
+            height=0.45 * inch,
+            preserveAspectRatio=True,
+            mask="auto",
+        )
 
     # ------------------------------------------------------------------
     # Helper: thin border style reused throughout
@@ -2561,10 +2569,10 @@ def incident_report_export_pdf(request, report_id):
         return ["", "", ""]
 
     def ir_ref_row():
-        return [_p("IR REF NO:", cell_normal), "", ""]
+        return [_p("IR REF NO:", cell_normal), "", _p(report.ir_ref_no or "", cell_normal)]
 
     def ir_note_row():
-        return [_p("IR ref allocated by Operational Risk", cell_italic), "", ""]
+        return [_p("IR ref automatically allocated by the system on submission", cell_italic), "", ""]
 
     def spacer_row():
         return ["", "", ""]
@@ -2789,6 +2797,24 @@ def incident_report_export_pdf(request, report_id):
 
     story.append(main_table)
 
+    if report.evidence_image_data:
+        try:
+            evidence_payload = report.evidence_image_data
+            if evidence_payload.startswith("data:image/") and "," in evidence_payload:
+                evidence_payload = evidence_payload.split(",", 1)[1]
+            evidence_bytes = base64.b64decode(evidence_payload)
+            evidence_stream = BytesIO(evidence_bytes)
+            evidence_title = Paragraph("Evidence Screenshot", section_heading)
+            evidence_image = Image(evidence_stream, width=4.8 * inch, height=2.8 * inch)
+            evidence_image.hAlign = "LEFT"
+            story.append(Spacer(1, 0.18 * inch))
+            story.append(evidence_title)
+            story.append(Spacer(1, 0.08 * inch))
+            story.append(evidence_image)
+        except Exception:
+            story.append(Spacer(1, 0.18 * inch))
+            story.append(Paragraph("Evidence screenshot was provided but could not be rendered.", cell_italic))
+
     # ------------------------------------------------------------------
     # Footer – generation timestamp (centred, small grey text)
     # ------------------------------------------------------------------
@@ -2809,7 +2835,7 @@ def incident_report_export_pdf(request, report_id):
     # ------------------------------------------------------------------
     # Build and return
     # ------------------------------------------------------------------
-    doc.build(story)
+    doc.build(story, onFirstPage=draw_page_header, onLaterPages=draw_page_header)
     pdf_buffer.seek(0)
 
     response = HttpResponse(pdf_buffer.getvalue(), content_type="application/pdf")
