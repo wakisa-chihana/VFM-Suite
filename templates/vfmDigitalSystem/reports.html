@@ -52,16 +52,43 @@
     padding: 0.35rem 0.65rem;
   }
 
-  .nav-tabs .nav-link {
-    border: none;
-    border-bottom: 2px solid transparent;
-    color: #6c757d;
-    font-weight: 500;
+  .modal-content {
+    animation: slideInUp 0.3s ease;
+    backdrop-filter: blur(0px);
   }
 
-  .nav-tabs .nav-link.active {
-    border-bottom-color: #fd7e14;
-    color: #fd7e14;
+  .modal-backdrop {
+    backdrop-filter: blur(12px);
+    background-color: rgba(0, 0, 0, 0.4);
+  }
+
+  .modal-backdrop.show {
+    opacity: 1;
+    backdrop-filter: blur(12px);
+  }
+
+  body.modal-open {
+    overflow: hidden;
+  }
+
+  .modal.fade.show {
+    animation: fadeIn 0.3s ease;
+  }
+
+  @keyframes slideInUp {
+    from {
+      transform: translateY(20px);
+      opacity: 0;
+    }
+    to {
+      transform: translateY(0);
+      opacity: 1;
+    }
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
   }
 
   @media (max-width: 768px) {
@@ -142,25 +169,6 @@
 <!-- MAIN CONTENT -->
 <div class="container-fluid">
 
-  <!-- Top Bar -->
-  <div class="row mb-3">
-    <div class="col-12">
-      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
-        <nav aria-label="breadcrumb">
-          <ol class="breadcrumb small mb-0">
-            <li class="breadcrumb-item"><a href="{% url 'dashboard' %}" class="text-decoration-none text-secondary">Dashboard</a></li>
-            <li class="breadcrumb-item active fw-medium">Incident Reports</li>
-          </ol>
-        </nav>
-        <div class="d-flex gap-2">
-          <button class="btn btn-outline-secondary btn-sm small" type="button" id="refreshBtn" title="Refresh reports list">
-            <i class="ti ti-refresh me-1"></i>Refresh
-          </button>
-        </div>
-      </div>
-    </div>
-  </div>
-
   <!-- Tab Navigation -->
   <div class="row mb-3">
     <div class="col-12">
@@ -231,8 +239,9 @@
                               <a href="{% url 'incident_report_detail' report.id %}" class="btn btn-sm btn-outline-primary" title="View Details">
                                 <i class="ti ti-eye"></i>
                               </a>
-                              <a href="{% url 'incident_report_export_pdf' report.id %}" class="btn btn-sm btn-outline-secondary" title="Export as PDF">
-                                <i class="ti ti-file-pdf"></i>
+                               <a href="{% url 'incident_report_export_pdf' report.id %}" class="btn btn-sm btn-outline-secondary" title="Export as PDF" aria-label="Export as PDF">
+                                 <i class="ti ti-file-pdf me-1"></i>
+                                 PDF
                               </a>
                               <button type="button" class="btn btn-sm btn-outline-danger delete-report" data-report-id="{{ report.id }}" data-report-ref="{{ report.ir_ref_no }}" title="Delete">
                                 <i class="ti ti-trash"></i>
@@ -579,6 +588,30 @@
   </div>
 </div>
 
+<!-- Delete Report Modal -->
+<div class="modal fade" id="deleteReportModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered" style="max-width: 460px;">
+    <div class="modal-content border-0 shadow">
+      <div class="modal-body p-4">
+        <div class="d-flex align-items-start gap-3">
+          <div class="bg-danger bg-opacity-10 rounded-circle d-flex align-items-center justify-content-center" style="width: 42px; height: 42px; flex: 0 0 auto;">
+            <i class="ti ti-trash text-danger"></i>
+          </div>
+          <div class="flex-grow-1">
+            <h5 class="fw-bold mb-2">Delete incident report?</h5>
+            <p class="text-secondary small mb-0" id="deleteReportText" style="line-height: 1.6;">This will permanently remove the selected report and its data.</p>
+          </div>
+        </div>
+
+        <div class="d-flex gap-2 mt-4">
+          <button type="button" class="btn btn-outline-secondary btn-sm flex-grow-1" data-bs-dismiss="modal">Cancel</button>
+          <button type="button" class="btn btn-danger btn-sm flex-grow-1" id="confirmDeleteReportBtn">Delete</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
 {% block extra_js %}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.25/jspdf.plugin.autotable.min.js"></script>
@@ -587,14 +620,6 @@
 {% block content_js %}
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-  // Refresh button
-  const refreshBtn = document.getElementById('refreshBtn');
-  if (refreshBtn) {
-    refreshBtn.addEventListener('click', function() {
-      location.reload();
-    });
-  }
-
   // Go to create button in empty state
   const goToCreateBtn = document.getElementById('goToCreateBtn');
   if (goToCreateBtn) {
@@ -605,36 +630,66 @@ document.addEventListener('DOMContentLoaded', function() {
 
   // Delete report functionality
   const deleteButtons = document.querySelectorAll('.delete-report');
+  const deleteModalElement = document.getElementById('deleteReportModal');
+  const deleteReportText = document.getElementById('deleteReportText');
+  const confirmDeleteReportBtn = document.getElementById('confirmDeleteReportBtn');
+  const deleteReportModal = deleteModalElement ? bootstrap.Modal.getOrCreateInstance(deleteModalElement) : null;
+  let pendingDeleteReportId = '';
+
   deleteButtons.forEach(btn => {
     btn.addEventListener('click', function(e) {
       e.preventDefault();
-      const reportId = this.dataset.reportId;
-      const reportRef = this.dataset.reportRef;
+      pendingDeleteReportId = this.dataset.reportId || '';
+      const reportRef = this.dataset.reportRef || 'this report';
 
-      if (confirm(`Are you sure you want to delete incident report ${reportRef}?`)) {
-        fetch(`/vfmDigitalSystem/api/incident-reports/${reportId}/delete/`, {
+      if (deleteReportText) {
+        deleteReportText.textContent = `This will permanently delete incident report ${reportRef}.`;
+      }
+
+      if (deleteReportModal) {
+        deleteReportModal.show();
+      }
+    });
+  });
+
+  if (confirmDeleteReportBtn) {
+    confirmDeleteReportBtn.addEventListener('click', async function() {
+      if (!pendingDeleteReportId) return;
+
+      const originalHtml = this.innerHTML;
+      this.disabled = true;
+      this.innerHTML = 'Deleting...';
+
+      try {
+        const response = await fetch(`/vfmDigitalSystem/api/incident-reports/${pendingDeleteReportId}/delete/`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
             'X-CSRFToken': getCookie('csrftoken')
           }
-        })
-        .then(response => response.json())
-        .then(data => {
-          if (data.success) {
-            alert('Report deleted successfully');
-            location.reload();
-          } else {
-            alert('Error deleting report: ' + data.error);
-          }
-        })
-        .catch(error => {
-          console.error('Error:', error);
-          alert('Error deleting report');
         });
+
+        const data = await response.json();
+        if (!response.ok || !data.success) {
+          throw new Error(data.error || 'Error deleting report');
+        }
+
+        if (deleteReportModal) {
+          deleteReportModal.hide();
+        }
+        location.reload();
+      } catch (error) {
+        if (deleteReportModal) {
+          deleteReportModal.hide();
+        }
+        alert(error.message || 'Error deleting report');
+      } finally {
+        this.disabled = false;
+        this.innerHTML = originalHtml;
+        pendingDeleteReportId = '';
       }
     });
-  });
+  }
 });
 
 // Get CSRF token from cookie
@@ -956,33 +1011,6 @@ const confirmUploadBtn = document.getElementById('confirmUploadBtn');
       if (!file) {
         return;
       }
-
-      const reader = new FileReader();
-      reader.onload = function(loadEvent) {
-        setEvidenceImage(loadEvent.target.result);
-      };
-      reader.readAsDataURL(file);
-      event.preventDefault();
-    });
-  }
-
-  if (evidenceUploadInput) {
-    evidenceUploadInput.addEventListener('change', function(event) {
-      const file = event.target.files[0];
-      if (!file) {
-        return;
-      }
-
-      if (!file.type.startsWith('image/')) {
-        alert('Please select an image file for evidence');
-        return;
-      }
-
-      if (file.size > 5 * 1024 * 1024) {
-        alert('Evidence image must be less than 5MB');
-        return;
-      }
-
       const reader = new FileReader();
       reader.onload = function(loadEvent) {
         setEvidenceImage(loadEvent.target.result);
