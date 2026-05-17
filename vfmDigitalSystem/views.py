@@ -61,7 +61,7 @@ def reports(request):
         form = IncidentReportForm()
     
     # Get all incident reports for display
-    incident_reports = IncidentReport.objects.all().order_by('-created_at')
+    incident_reports = IncidentReport.objects.filter(is_trashed=False).order_by('-created_at')
     
     context = {
         'form': form,
@@ -2398,7 +2398,7 @@ def api_schedules_swap_preview(request):
 @login_required
 def incident_report_detail(request, report_id):
     """Display details of a specific incident report."""
-    report = get_object_or_404(IncidentReport, id=report_id)
+    report = get_object_or_404(IncidentReport, id=report_id, is_trashed=False)
     context = {'report': report}
     return render(request, 'vfmDigitalSystem/incident-report-detail.html', context)
 
@@ -2458,7 +2458,7 @@ def incident_report_export_pdf(request, report_id):
     if not HAS_REPORTLAB:
         return JsonResponse({"error": "PDF export requires reportlab package"}, status=400)
 
-    report = get_object_or_404(IncidentReport, id=report_id)
+    report = get_object_or_404(IncidentReport, id=report_id, is_trashed=False)
 
     pdf_buffer = BytesIO()
 
@@ -2852,7 +2852,7 @@ def api_incident_reports_list(request):
     if request.method != 'GET':
         return JsonResponse({'error': 'Method not allowed'}, status=405)
     
-    reports = IncidentReport.objects.all().order_by('-created_at').values(
+    reports = IncidentReport.objects.filter(is_trashed=False).order_by('-created_at').values(
         'id', 'ir_ref_no', 'report_date', 'branch_department', 'status', 'created_at'
     )
     
@@ -2865,17 +2865,31 @@ def api_incident_reports_list(request):
 
 @login_required
 def api_incident_report_delete(request, report_id):
-    """API endpoint to delete an incident report."""
+    """API endpoint to move an incident report to trash."""
     if request.method != 'POST':
         return JsonResponse({'error': 'Method not allowed'}, status=405)
     
     try:
         report = IncidentReport.objects.get(id=report_id)
         ir_ref = report.ir_ref_no
-        report.delete()
+        if report.is_trashed:
+            return JsonResponse({
+                'success': False,
+                'error': 'This report is already in trash.'
+            }, status=400)
+
+        if timezone.now() - report.created_at > timedelta(days=1):
+            return JsonResponse({
+                'success': False,
+                'error': 'Reports older than 1 day cannot be moved to trash.'
+            }, status=400)
+
+        report.is_trashed = True
+        report.trashed_at = timezone.now()
+        report.save()
         return JsonResponse({
             'success': True,
-            'message': f'Incident report {ir_ref} deleted successfully'
+            'message': f'Incident report {ir_ref} moved to trash successfully'
         })
     except IncidentReport.DoesNotExist:
         return JsonResponse({'error': 'Report not found'}, status=404)

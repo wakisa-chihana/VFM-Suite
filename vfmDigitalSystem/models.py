@@ -13,6 +13,13 @@ except ImportError:
     holidays = None
 
 
+# =========================================================
+# COB (Close of Business) MODELS
+# =========================================================
+# Models for managing Pre-COB submissions, configurations,
+# and process drafts related to end-of-day processing.
+
+
 class PreCOBSubmission(models.Model):
     """A record of a Pre-COB checklist submission.
 
@@ -201,13 +208,12 @@ class COBConfig(models.Model):
     def get_active_config(cls):
         return cls.objects.filter(is_active=True).order_by('-created_at').first()
 
-# ---------------------------------------------------------------------------
-# Schedule models
-# - Schedule: defines a rotation (name, start date, rotation type)
-# - ScheduleMember: ordered members in the rotation with duration (days)
-# - ScheduleOverride: temporary replacement for a schedule member
-# - ActivityLog: tracks activities for the recent activity feed
-# ---------------------------------------------------------------------------
+
+# =========================================================
+# SCHEDULE MODELS
+# =========================================================
+# Models for managing rotating on-call/duty schedules,
+# schedule members, overrides, instances, and related auditing.
 
 
 class Schedule(models.Model):
@@ -994,6 +1000,13 @@ class ActivityLog(models.Model):
         )
 
 
+# =========================================================
+# INCIDENT REPORT MODELS
+# =========================================================
+# Models for managing incident reports with financial
+# and reputational impact tracking.
+
+
 class IncidentReport(models.Model):
     """
     Model for storing incident reports with financial and reputational impact tracking.
@@ -1130,6 +1143,8 @@ class IncidentReport(models.Model):
         blank=True,
         help_text='Date/time when report was submitted'
     )
+    is_trashed = models.BooleanField(default=False)
+    trashed_at = models.DateTimeField(null=True, blank=True)
     
     class Meta:
         app_label = 'vfmDigitalSystem'
@@ -1139,6 +1154,7 @@ class IncidentReport(models.Model):
         indexes = [
             models.Index(fields=['-created_at']),
             models.Index(fields=['status', '-created_at']),
+            models.Index(fields=['is_trashed', '-created_at']),
             models.Index(fields=['report_date']),
         ]
     

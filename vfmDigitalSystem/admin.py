@@ -3,6 +3,97 @@ from django.utils.html import format_html
 from . import models
 
 
+@admin.register(models.PreCOBSubmission)
+class PreCOBSubmissionAdmin(admin.ModelAdmin):
+	list_display = ('user', 'schedule', 'override', 'actual_cob_time', 'is_override', 'created_at')
+	list_filter = ('is_override', 'created_at')
+	search_fields = ('user__username', 'user__first_name', 'user__last_name', 'notes')
+	date_hierarchy = 'created_at'
+	ordering = ('-created_at',)
+	readonly_fields = ('id', 'created_at', 'updated_at')
+	raw_id_fields = ('user', 'override', 'schedule', 'override_by')
+
+	fieldsets = (
+		('Submission', {
+			'fields': ('id', 'user', 'schedule', 'override', 'override_by')
+		}),
+		('Timing', {
+			'fields': ('actual_cob_time', 'delay_time', 'is_override')
+		}),
+		('Details', {
+			'fields': ('notes', 'checklist_data')
+		}),
+		('Audit', {
+			'fields': ('created_at', 'updated_at'),
+			'classes': ('collapse',)
+		}),
+	)
+
+
+@admin.register(models.UnauthorisedAmount)
+class UnauthorisedAmountAdmin(admin.ModelAdmin):
+	list_display = ('submission', 'code', 'other', 'amount', 'created_at')
+	list_filter = ('created_at',)
+	search_fields = ('code', 'other', 'submission__user__username')
+	date_hierarchy = 'created_at'
+	ordering = ('-created_at',)
+	readonly_fields = ('id', 'created_at')
+	raw_id_fields = ('submission',)
+
+	fieldsets = (
+		('Amount', {
+			'fields': ('id', 'submission', 'code', 'other', 'amount')
+		}),
+		('Audit', {
+			'fields': ('created_at',),
+			'classes': ('collapse',)
+		}),
+	)
+
+
+@admin.register(models.COBConfig)
+class COBConfigAdmin(admin.ModelAdmin):
+	list_display = ('default_cob_time_label', 'timezone_label', 'is_active', 'created_at')
+	list_filter = ('is_active', 'timezone_label', 'created_at')
+	search_fields = ('default_cob_time_label', 'timezone_label')
+	ordering = ('-created_at',)
+	readonly_fields = ('id', 'created_at', 'updated_at')
+
+	fieldsets = (
+		('Configuration', {
+			'fields': ('id', 'default_cob_time_label', 'default_cob_time', 'timezone_label', 'is_active')
+		}),
+		('Audit', {
+			'fields': ('created_at', 'updated_at'),
+			'classes': ('collapse',)
+		}),
+	)
+
+
+@admin.register(models.COBProcessDraft)
+class COBProcessDraftAdmin(admin.ModelAdmin):
+	list_display = ('user', 'for_date', 'current_step', 'is_completed', 'updated_at')
+	list_filter = ('is_completed', 'for_date', 'created_at', 'updated_at')
+	search_fields = ('user__username', 'user__first_name', 'user__last_name')
+	date_hierarchy = 'for_date'
+	ordering = ('-updated_at',)
+	readonly_fields = ('id', 'created_at', 'updated_at', 'completed_at')
+	raw_id_fields = ('user', 'schedule', 'override')
+
+	fieldsets = (
+		('Draft', {
+			'fields': ('id', 'user', 'for_date', 'schedule', 'override', 'is_override')
+		}),
+		('Progress', {
+			'fields': ('current_step', 'form_data', 'is_completed', 'completed_at')
+		}),
+		('Audit', {
+			'fields': ('created_at', 'updated_at'),
+			'classes': ('collapse',)
+		}),
+	)
+
+
 class ScheduleMemberInline(admin.TabularInline):
 	model = models.ScheduleMember
 	extra = 1
@@ -29,7 +120,7 @@ class ScheduleAdmin(admin.ModelAdmin):
 	
 	fieldsets = (
 		('Schedule Information', {
-			'fields': ('id', 'name', 'description', 'start_date')
+			'fields': ('id', 'name', 'description', 'start_date', 'end_date')
 		}),
 		('Rotation Settings', {
 			'fields': ('rotation_type', 'rotation_interval', 'auto_rotate'),
@@ -368,4 +459,77 @@ class ActivityLogAdmin(admin.ModelAdmin):
 			'classes': ('collapse',)
 		}),
 	)
+
+
+@admin.register(models.IncidentReport)
+class IncidentReportAdmin(admin.ModelAdmin):
+	list_display = ('ir_ref_no', 'report_date', 'branch_department', 'status', 'is_trashed', 'submitted_by', 'created_at')
+	list_filter = ('status', 'is_trashed', 'report_date', 'created_at')
+	search_fields = ('ir_ref_no', 'branch_department', 'incident_description', 'signatory_name', 'notes')
+	date_hierarchy = 'created_at'
+	ordering = ('-created_at',)
+	readonly_fields = ('id', 'created_at', 'updated_at', 'submitted_at', 'trashed_at')
+	raw_id_fields = ('submitted_by',)
+	actions = ['restore_trashed_reports']
+
+	fieldsets = (
+		('Report', {
+			'fields': ('id', 'ir_ref_no', 'report_date', 'branch_department', 'status', 'is_trashed', 'trashed_at')
+		}),
+		('Content', {
+			'fields': (
+				'incident_description',
+				'corrective_actions',
+				'signature_data',
+				'evidence_image_data',
+				'signatory_name',
+				'notes',
+			)
+		}),
+		('Impact', {
+			'fields': (
+				'potential_loss_local',
+				'potential_loss_foreign',
+				'actual_loss_local',
+				'actual_loss_foreign',
+				'amount_recovered_local',
+				'amount_recovered_foreign',
+				'reputational_risk_level',
+				'reputational_risk_description',
+			)
+		}),
+		('Submission', {
+			'fields': ('submitted_by', 'submitted_at', 'created_at', 'updated_at')
+		}),
+	)
+
+	def restore_trashed_reports(self, request, queryset):
+		"""Restore trashed incident reports."""
+		from django.contrib import messages
+		from django.utils import timezone
+		
+		restored_count = 0
+		
+		# Restore each trashed report
+		for report in queryset:
+			if report.is_trashed:
+				report.is_trashed = False
+				report.trashed_at = None
+				report.save()
+				restored_count += 1
+		
+		if restored_count > 0:
+			self.message_user(
+				request,
+				f'Successfully restored {restored_count} incident report(s).',
+				messages.SUCCESS
+			)
+		else:
+			self.message_user(
+				request,
+				f'No trashed reports found in selection.',
+				messages.INFO
+			)
+	
+	restore_trashed_reports.short_description = 'Restore selected trashed reports'
 
