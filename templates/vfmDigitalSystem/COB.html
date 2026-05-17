@@ -121,8 +121,7 @@
                   <div class="progress-bar bg-success" id="prog-bar-2" style="width:0%"></div>
                 </div>
               </div>
-              <!-- EOD steps would go here -->
-              <div class="text-center py-4"><small class="text-secondary">EOD steps content would load here</small></div>
+                {% include "vfmDigitalSystem/components/EOD Processing.html" %}
             </div>
           </div>
 
@@ -952,6 +951,17 @@
     }
 
     [1,2,3].forEach(i=>{const panel=document.getElementById('panel-'+i); if(panel) panel.classList.toggle('active', i===n);});
+
+    const setPanelState = (panelNumber, isUnlocked) => {
+      const lockedEl = document.getElementById(`panel-${panelNumber}-locked`);
+      const contentEl = document.getElementById(`panel-${panelNumber}-content`);
+      if (lockedEl) lockedEl.style.display = isUnlocked ? 'none' : 'block';
+      if (contentEl) contentEl.style.display = isUnlocked ? 'block' : 'none';
+    };
+
+    setPanelState(2, !window.COB || window.COB.canAccessStep(2));
+    setPanelState(3, window.COB ? window.COB.canAccessStep(3) : false);
+
     if (window.COB) {
       window.COB.currentStep = requestedStep;
       window.COB.updateStepTabs(window.COB.currentStep);

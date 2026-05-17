@@ -1,0 +1,1058 @@
+<style>
+  .slrs-section {
+    border-left: 3px solid #fd7e14;
+    padding-left: 0.75rem;
+    margin-bottom: 0.25rem;
+  }
+  .slrs-label {
+    font-size: 0.78rem;
+    color: #6c757d;
+    margin-bottom: 0.2rem;
+    font-weight: 500;
+  }
+  .slrs-table th {
+    background-color: #fff3e0;
+    font-size: 0.78rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .slrs-table td {
+    font-size: 0.82rem;
+    vertical-align: middle;
+  }
+  .slrs-table input, .slrs-table select {
+    font-size: 0.8rem;
+    padding: 0.25rem 0.4rem;
+    height: auto;
+  }
+  .section-card {
+    border: 1px solid #e9ecef;
+    border-radius: 0.5rem;
+    margin-bottom: 1.25rem;
+  }
+  .section-card .card-header {
+    background: #fff8f0;
+    border-bottom: 1px solid #ffe0b2;
+    padding: 0.6rem 1rem;
+    border-radius: 0.5rem 0.5rem 0 0;
+  }
+  .section-card .card-header h6 {
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: #e65100;
+    margin: 0;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+  }
+  .section-card .card-body {
+    padding: 1rem;
+  }
+  .yn-btn-group .btn {
+    font-size: 0.75rem;
+    padding: 0.2rem 0.6rem;
+  }
+  .yn-btn-group .btn.active {
+    color: #fff;
+  }
+  .yn-btn-group .btn-yn-y.active { background-color: #198754; border-color: #198754; }
+  .yn-btn-group .btn-yn-n.active { background-color: #dc3545; border-color: #dc3545; }
+  .screenshot-zone {
+    border: 2px dashed #ced4da;
+    border-radius: 0.5rem;
+    min-height: 110px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    background: #f8f9fa;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    position: relative;
+  }
+  .screenshot-zone:hover, .screenshot-zone.drag-over {
+    border-color: #fd7e14;
+    background: #fff8f0;
+  }
+  .screenshot-zone.has-image {
+    border-color: #198754;
+    background: #f0fdf4;
+  }
+  .screenshot-preview {
+    max-width: 100%;
+    max-height: 200px;
+    border-radius: 0.375rem;
+    border: 1px solid #dee2e6;
+    padding: 0.25rem;
+    background: #fff;
+    display: none;
+  }
+  .screenshot-preview.show { display: block; }
+  .remove-screenshot {
+    position: absolute;
+    top: 6px; right: 8px;
+    background: rgba(220,53,69,0.85);
+    color: #fff;
+    border: none;
+    border-radius: 50%;
+    width: 22px; height: 22px;
+    font-size: 0.85rem;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    z-index: 5;
+  }
+  .screenshot-zone.has-image .remove-screenshot { display: flex; }
+  .form-control:focus, .form-select:focus {
+    border-color: #fd7e14;
+    box-shadow: 0 0 0 0.18rem rgba(253,126,20,0.2);
+  }
+  .status-pass { color: #198754; font-weight: 600; }
+  .status-fail { color: #dc3545; font-weight: 600; }
+</style>
+
+<div class="container-fluid">
+
+  <form id="slrsForm" method="POST" novalidate>
+    {% csrf_token %}
+
+    <div class="section-card">
+      <div class="card-header">
+        <h6><i class="ti ti-info-circle me-2"></i>Report Identification</h6>
+      </div>
+      <div class="card-body">
+        <div class="row g-3">
+          <div class="col-lg-3 col-md-6">
+            <label class="slrs-label">EOD Date <span class="text-danger">*</span></label>
+            <input type="date" class="form-control form-control-sm" name="eod_date" id="eod_date" required />
+          </div>
+          <div class="col-lg-3 col-md-6">
+            <label class="slrs-label">EOD Completed By <span class="text-danger">*</span></label>
+            <input type="text" class="form-control form-control-sm" name="completed_by" placeholder="e.g. Gray Nasala" required />
+          </div>
+          <div class="col-lg-3 col-md-6">
+            <label class="slrs-label">T24 Version</label>
+            <input type="text" class="form-control form-control-sm" name="t24_version" value="R14" />
+          </div>
+          <div class="col-lg-3 col-md-6">
+            <label class="slrs-label">Time Difference VFM &amp; RJB (hrs)</label>
+            <input type="number" step="0.01" class="form-control form-control-sm" name="time_diff" placeholder="0.33" />
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-header">
+        <h6><i class="ti ti-clock me-2"></i>EOD Status</h6>
+      </div>
+      <div class="card-body">
+        <div class="row g-3">
+          <div class="col-lg-3 col-md-6">
+            <label class="slrs-label">Scheduled EOD Availability Time</label>
+            <input type="time" class="form-control form-control-sm" name="scheduled_avail_time" value="20:00" />
+          </div>
+          <div class="col-lg-3 col-md-6">
+            <label class="slrs-label">Actual EOD Availability Time</label>
+            <input type="time" class="form-control form-control-sm" name="actual_avail_time" value="20:00" />
+          </div>
+          <div class="col-lg-3 col-md-6">
+            <label class="slrs-label">EOD Delayed by VFM?</label>
+            <div class="d-flex gap-2 mt-1 yn-btn-group">
+              <button type="button" class="btn btn-sm btn-outline-success btn-yn-y" data-target="eod_delayed" data-val="Y">Y</button>
+              <button type="button" class="btn btn-sm btn-outline-danger btn-yn-n" data-target="eod_delayed" data-val="N">N</button>
+              <input type="hidden" name="eod_delayed" id="eod_delayed" value="N" />
+            </div>
+          </div>
+          <div class="col-lg-3 col-md-6" id="delay_fields">
+            <label class="slrs-label">Delay Duration (HH:MM:SS)</label>
+            <input type="text" class="form-control form-control-sm" name="delay_duration" placeholder="00:00:00" />
+          </div>
+          <div class="col-lg-4 col-md-6" id="delay_auth_field">
+            <label class="slrs-label">Who Authorized the Delay?</label>
+            <input type="text" class="form-control form-control-sm" name="delay_authorized_by" />
+          </div>
+          <div class="col-lg-4 col-md-6" id="delay_branch_field">
+            <label class="slrs-label">Branch / Location</label>
+            <input type="text" class="form-control form-control-sm" name="delay_branch" />
+          </div>
+          <div class="col-lg-2 col-md-4">
+            <label class="slrs-label">EOD Completed?</label>
+            <div class="d-flex gap-2 mt-1 yn-btn-group">
+              <button type="button" class="btn btn-sm btn-outline-success btn-yn-y active" data-target="eod_completed" data-val="Y">Y</button>
+              <button type="button" class="btn btn-sm btn-outline-danger btn-yn-n" data-target="eod_completed" data-val="N">N</button>
+              <input type="hidden" name="eod_completed" id="eod_completed" value="Y" />
+            </div>
+          </div>
+          <div class="col-lg-2 col-md-4">
+            <label class="slrs-label">Errors Occurred?</label>
+            <div class="d-flex gap-2 mt-1 yn-btn-group">
+              <button type="button" class="btn btn-sm btn-outline-success btn-yn-y" data-target="errors_occurred" data-val="Y">Y</button>
+              <button type="button" class="btn btn-sm btn-outline-danger btn-yn-n active" data-target="errors_occurred" data-val="N">N</button>
+              <input type="hidden" name="errors_occurred" id="errors_occurred" value="N" />
+            </div>
+          </div>
+          <div class="col-lg-2 col-md-4">
+            <label class="slrs-label">Errors Resolved?</label>
+            <div class="d-flex gap-2 mt-1 yn-btn-group">
+              <button type="button" class="btn btn-sm btn-outline-success btn-yn-y" data-target="errors_resolved" data-val="Y">Y</button>
+              <button type="button" class="btn btn-sm btn-outline-danger btn-yn-n" data-target="errors_resolved" data-val="N">N</button>
+              <input type="hidden" name="errors_resolved" id="errors_resolved" value="" />
+            </div>
+          </div>
+          <div class="col-lg-3 col-md-6">
+            <label class="slrs-label">Time System Online for VFM</label>
+            <input type="time" class="form-control form-control-sm" name="system_online_time" value="20:00" />
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-header">
+        <h6><i class="ti ti-timeline me-2"></i>EOD Process Times</h6>
+      </div>
+      <div class="card-body">
+        <div class="row g-3">
+          <div class="col-lg-3 col-md-6">
+            <label class="slrs-label">Normal EOD Start Time</label>
+            <input type="time" class="form-control form-control-sm" name="normal_eod_start" value="22:00" />
+          </div>
+          <div class="col-lg-3 col-md-6">
+            <label class="slrs-label">Pre-Check Start Time</label>
+            <input type="time" class="form-control form-control-sm" name="precheck_start" value="19:30" />
+          </div>
+          <div class="col-lg-3 col-md-6">
+            <label class="slrs-label">Pre-Batch Start Time</label>
+            <input type="time" class="form-control form-control-sm" name="prebatch_start" value="19:30" />
+          </div>
+          <div class="col-lg-3 col-md-6">
+            <label class="slrs-label">Pre-Batch Duration</label>
+            <input type="text" class="form-control form-control-sm" name="prebatch_duration" placeholder="e.g. 30minutes" />
+          </div>
+          <div class="col-lg-3 col-md-6">
+            <label class="slrs-label">Pre-Batch End Time</label>
+            <input type="time" class="form-control form-control-sm" name="prebatch_end" />
+          </div>
+          <div class="col-lg-3 col-md-6">
+            <label class="slrs-label">EOD Backup Start</label>
+            <input type="time" class="form-control form-control-sm" name="eod_backup_start" />
+          </div>
+          <div class="col-lg-3 col-md-6">
+            <label class="slrs-label">COB Auto Batch Start</label>
+            <input type="time" class="form-control form-control-sm" name="cob_start" />
+          </div>
+          <div class="col-lg-3 col-md-6">
+            <label class="slrs-label">COB Duration</label>
+            <input type="text" class="form-control form-control-sm" name="cob_duration" placeholder="e.g. 60minutes" />
+          </div>
+          <div class="col-lg-3 col-md-6">
+            <label class="slrs-label">SOD Backup Start</label>
+            <input type="time" class="form-control form-control-sm" name="sod_start" />
+          </div>
+          <div class="col-lg-3 col-md-6">
+            <label class="slrs-label">SOD Backup Finish</label>
+            <input type="time" class="form-control form-control-sm" name="sod_finish" />
+          </div>
+          <div class="col-lg-3 col-md-6">
+            <label class="slrs-label">SOD Duration</label>
+            <input type="text" class="form-control form-control-sm" name="sod_duration" placeholder="e.g. 60minutes" />
+          </div>
+          <div class="col-lg-3 col-md-6">
+            <label class="slrs-label">Post-Batch Start Time</label>
+            <input type="time" class="form-control form-control-sm" name="postbatch_start" />
+          </div>
+          <div class="col-lg-3 col-md-6">
+            <label class="slrs-label">Post-Batch End Time</label>
+            <input type="time" class="form-control form-control-sm" name="postbatch_end" />
+          </div>
+          <div class="col-lg-3 col-md-6">
+            <label class="slrs-label">EOD End Time</label>
+            <input type="time" class="form-control form-control-sm" name="eod_end" />
+          </div>
+        </div>
+
+        <hr class="my-3">
+        <p class="slrs-label fw-semibold mb-2">Working Day Dates</p>
+        <div class="row g-3">
+          <div class="col-lg-3 col-md-6">
+            <label class="slrs-label">TODAY (dd/mm/yyyy)</label>
+            <input type="text" class="form-control form-control-sm" name="today_date" placeholder="25042026" />
+          </div>
+          <div class="col-lg-3 col-md-6">
+            <label class="slrs-label">LAST WORKING DAY</label>
+            <input type="text" class="form-control form-control-sm" name="last_working_day" placeholder="24042026" />
+          </div>
+          <div class="col-lg-3 col-md-6">
+            <label class="slrs-label">NEXT WORKING DAY</label>
+            <input type="text" class="form-control form-control-sm" name="next_working_day" placeholder="26042026" />
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-header">
+        <h6><i class="ti ti-database me-2"></i>Database &amp; Archive Size Summary (GB)</h6>
+      </div>
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-sm table-bordered slrs-table mb-0">
+            <thead>
+              <tr>
+                <th style="min-width:200px;">Metric</th>
+                <th>Monday</th><th>Tuesday</th><th>Wednesday</th>
+                <th>Thursday</th><th>Friday</th><th>Saturday</th><th>Sunday</th>
+                <th style="min-width:140px;">Comments</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in db_rows %}
+              <tr>
+                <td class="fw-medium text-muted" style="font-size:0.76rem;">{{ row.label }}</td>
+                {% for day in "1234567" %}
+                <td><input type="number" step="0.01" class="form-control form-control-sm border-0"
+                           name="{{ row.name }}_{{ day }}" placeholder="—" /></td>
+                {% endfor %}
+                <td><input type="text" class="form-control form-control-sm border-0"
+                           name="{{ row.name }}_comment" placeholder="Comment" /></td>
+              </tr>
+              {% empty %}
+              <tr>
+                <td class="fw-medium text-muted" style="font-size:0.76rem;">BNK EOD Backup Size (GB)</td>
+                <td><input type="number" step="0.01" class="form-control form-control-sm border-0" name="bnk_eod_1" placeholder="—" /></td>
+                <td><input type="number" step="0.01" class="form-control form-control-sm border-0" name="bnk_eod_2" placeholder="—" /></td>
+                <td><input type="number" step="0.01" class="form-control form-control-sm border-0" name="bnk_eod_3" placeholder="—" /></td>
+                <td><input type="number" step="0.01" class="form-control form-control-sm border-0" name="bnk_eod_4" placeholder="—" /></td>
+                <td><input type="number" step="0.01" class="form-control form-control-sm border-0" name="bnk_eod_5" placeholder="—" /></td>
+                <td><input type="number" step="0.01" class="form-control form-control-sm border-0" name="bnk_eod_6" placeholder="—" /></td>
+                <td><input type="number" step="0.01" class="form-control form-control-sm border-0" name="bnk_eod_7" placeholder="—" /></td>
+                <td><input type="text" class="form-control form-control-sm border-0" name="bnk_eod_comment" /></td>
+              </tr>
+              <tr>
+                <td class="fw-medium text-muted" style="font-size:0.76rem;">Last BNK Directory Size (GB)</td>
+                <td><input type="number" step="0.01" class="form-control form-control-sm border-0" name="bnk_dir_1" placeholder="—" /></td>
+                <td><input type="number" step="0.01" class="form-control form-control-sm border-0" name="bnk_dir_2" placeholder="—" /></td>
+                <td><input type="number" step="0.01" class="form-control form-control-sm border-0" name="bnk_dir_3" placeholder="—" /></td>
+                <td><input type="number" step="0.01" class="form-control form-control-sm border-0" name="bnk_dir_4" placeholder="—" /></td>
+                <td><input type="number" step="0.01" class="form-control form-control-sm border-0" name="bnk_dir_5" placeholder="—" /></td>
+                <td><input type="number" step="0.01" class="form-control form-control-sm border-0" name="bnk_dir_6" placeholder="—" /></td>
+                <td><input type="number" step="0.01" class="form-control form-control-sm border-0" name="bnk_dir_7" placeholder="—" /></td>
+                <td><input type="text" class="form-control form-control-sm border-0" name="bnk_dir_comment" /></td>
+              </tr>
+              <tr>
+                <td class="fw-medium text-muted" style="font-size:0.76rem;">BNK SOD Backup Size (GB)</td>
+                <td><input type="number" step="0.01" class="form-control form-control-sm border-0" name="bnk_sod_1" placeholder="—" /></td>
+                <td><input type="number" step="0.01" class="form-control form-control-sm border-0" name="bnk_sod_2" placeholder="—" /></td>
+                <td><input type="number" step="0.01" class="form-control form-control-sm border-0" name="bnk_sod_3" placeholder="—" /></td>
+                <td><input type="number" step="0.01" class="form-control form-control-sm border-0" name="bnk_sod_4" placeholder="—" /></td>
+                <td><input type="number" step="0.01" class="form-control form-control-sm border-0" name="bnk_sod_5" placeholder="—" /></td>
+                <td><input type="number" step="0.01" class="form-control form-control-sm border-0" name="bnk_sod_6" placeholder="—" /></td>
+                <td><input type="number" step="0.01" class="form-control form-control-sm border-0" name="bnk_sod_7" placeholder="—" /></td>
+                <td><input type="text" class="form-control form-control-sm border-0" name="bnk_sod_comment" /></td>
+              </tr>
+              <tr>
+                <td class="fw-medium text-muted" style="font-size:0.76rem;">S3FS Size (GB)</td>
+                <td><input type="number" step="0.01" class="form-control form-control-sm border-0" name="s3fs_1" placeholder="—" /></td>
+                <td><input type="number" step="0.01" class="form-control form-control-sm border-0" name="s3fs_2" placeholder="—" /></td>
+                <td><input type="number" step="0.01" class="form-control form-control-sm border-0" name="s3fs_3" placeholder="—" /></td>
+                <td><input type="number" step="0.01" class="form-control form-control-sm border-0" name="s3fs_4" placeholder="—" /></td>
+                <td><input type="number" step="0.01" class="form-control form-control-sm border-0" name="s3fs_5" placeholder="—" /></td>
+                <td><input type="number" step="0.01" class="form-control form-control-sm border-0" name="s3fs_6" placeholder="—" /></td>
+                <td><input type="number" step="0.01" class="form-control form-control-sm border-0" name="s3fs_7" placeholder="—" /></td>
+                <td><input type="text" class="form-control form-control-sm border-0" name="s3fs_comment" /></td>
+              </tr>
+              <tr>
+                <td class="fw-medium text-muted" style="font-size:0.76rem;">T24 Document Output Size (MB)</td>
+                <td><input type="number" step="0.01" class="form-control form-control-sm border-0" name="t24doc_1" placeholder="—" /></td>
+                <td><input type="number" step="0.01" class="form-control form-control-sm border-0" name="t24doc_2" placeholder="—" /></td>
+                <td><input type="number" step="0.01" class="form-control form-control-sm border-0" name="t24doc_3" placeholder="—" /></td>
+                <td><input type="number" step="0.01" class="form-control form-control-sm border-0" name="t24doc_4" placeholder="—" /></td>
+                <td><input type="number" step="0.01" class="form-control form-control-sm border-0" name="t24doc_5" placeholder="—" /></td>
+                <td><input type="number" step="0.01" class="form-control form-control-sm border-0" name="t24doc_6" placeholder="—" /></td>
+                <td><input type="number" step="0.01" class="form-control form-control-sm border-0" name="t24doc_7" placeholder="—" /></td>
+                <td><input type="text" class="form-control form-control-sm border-0" name="t24doc_comment" /></td>
+              </tr>
+              <tr>
+                <td class="fw-medium text-muted" style="font-size:0.76rem;">Total Daily Archive Size (GB)</td>
+                <td><input type="number" step="0.01" class="form-control form-control-sm border-0" name="total_archive_1" placeholder="—" /></td>
+                <td><input type="number" step="0.01" class="form-control form-control-sm border-0" name="total_archive_2" placeholder="—" /></td>
+                <td><input type="number" step="0.01" class="form-control form-control-sm border-0" name="total_archive_3" placeholder="—" /></td>
+                <td><input type="number" step="0.01" class="form-control form-control-sm border-0" name="total_archive_4" placeholder="—" /></td>
+                <td><input type="number" step="0.01" class="form-control form-control-sm border-0" name="total_archive_5" placeholder="—" /></td>
+                <td><input type="number" step="0.01" class="form-control form-control-sm border-0" name="total_archive_6" placeholder="—" /></td>
+                <td><input type="number" step="0.01" class="form-control form-control-sm border-0" name="total_archive_7" placeholder="—" /></td>
+                <td><input type="text" class="form-control form-control-sm border-0" name="total_archive_comment" /></td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <h6 class="mb-0"><i class="ti ti-server me-2"></i>Hard Drive Summary</h6>
+        <button type="button" class="btn btn-outline-secondary btn-sm" id="addDriveRow">
+          <i class="ti ti-plus me-1"></i>Add Row
+        </button>
+      </div>
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-sm table-bordered slrs-table mb-0" id="driveTable">
+            <thead>
+              <tr>
+                <th>Server Name</th>
+                <th>Drive Partition</th>
+                <th>Total Disk (GB)</th>
+                <th>Total Free (GB)</th>
+                <th>% Free</th>
+                <th>Health Check</th>
+                <th style="width:36px;"></th>
+              </tr>
+            </thead>
+            <tbody id="driveBody">
+              <tr>
+                <td><input type="text" class="form-control form-control-sm border-0" name="drive_server[]" value="T24 Live Server" /></td>
+                <td><input type="text" class="form-control form-control-sm border-0" name="drive_partition[]" value="/" /></td>
+                <td><input type="number" step="0.01" class="form-control form-control-sm border-0" name="drive_total[]" /></td>
+                <td><input type="number" step="0.01" class="form-control form-control-sm border-0" name="drive_free[]" /></td>
+                <td><input type="text" class="form-control form-control-sm border-0" name="drive_pct[]" placeholder="e.g. 10%" /></td>
+                <td>
+                  <select class="form-select form-select-sm border-0" name="drive_health[]">
+                    <option value="Good">✅ Good</option>
+                    <option value="Caution">⚠️ Caution</option>
+                    <option value="Bad">❌ Bad</option>
+                  </select>
+                </td>
+                <td><button type="button" class="btn btn-sm btn-link text-danger p-0 remove-drive-row"><i class="ti ti-trash"></i></button></td>
+              </tr>
+              <tr>
+                <td><input type="text" class="form-control form-control-sm border-0" name="drive_server[]" value="T24 Live Server" /></td>
+                <td><input type="text" class="form-control form-control-sm border-0" name="drive_partition[]" value="/t24" /></td>
+                <td><input type="number" step="0.01" class="form-control form-control-sm border-0" name="drive_total[]" /></td>
+                <td><input type="number" step="0.01" class="form-control form-control-sm border-0" name="drive_free[]" /></td>
+                <td><input type="text" class="form-control form-control-sm border-0" name="drive_pct[]" placeholder="e.g. 26%" /></td>
+                <td>
+                  <select class="form-select form-select-sm border-0" name="drive_health[]">
+                    <option value="Good">✅ Good</option>
+                    <option value="Caution" selected>⚠️ Caution</option>
+                    <option value="Bad">❌ Bad</option>
+                  </select>
+                </td>
+                <td><button type="button" class="btn btn-sm btn-link text-danger p-0 remove-drive-row"><i class="ti ti-trash"></i></button></td>
+              </tr>
+              <tr>
+                <td><input type="text" class="form-control form-control-sm border-0" name="drive_server[]" value="T24 Live Server" /></td>
+                <td><input type="text" class="form-control form-control-sm border-0" name="drive_partition[]" value="/var/lib/mysql" /></td>
+                <td><input type="number" step="0.01" class="form-control form-control-sm border-0" name="drive_total[]" /></td>
+                <td><input type="number" step="0.01" class="form-control form-control-sm border-0" name="drive_free[]" /></td>
+                <td><input type="text" class="form-control form-control-sm border-0" name="drive_pct[]" placeholder="e.g. 40%" /></td>
+                <td>
+                  <select class="form-select form-select-sm border-0" name="drive_health[]">
+                    <option value="Good">✅ Good</option>
+                    <option value="Caution">⚠️ Caution</option>
+                    <option value="Bad" selected>❌ Bad</option>
+                  </select>
+                </td>
+                <td><button type="button" class="btn btn-sm btn-link text-danger p-0 remove-drive-row"><i class="ti ti-trash"></i></button></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-header">
+        <h6><i class="ti ti-chart-bar me-2"></i>Daily Transaction Summary</h6>
+      </div>
+      <div class="card-body">
+        <div class="row g-2">
+          {% for field in txn_fields %}
+          <div class="col-lg-3 col-md-4 col-sm-6">
+            <label class="slrs-label">{{ field.label }}</label>
+            <input type="number" class="form-control form-control-sm" name="{{ field.name }}" placeholder="0" />
+          </div>
+          {% empty %}
+          <div class="col-lg-3 col-md-4 col-sm-6"><label class="slrs-label">New Customer Records Entered</label><input type="number" class="form-control form-control-sm" name="new_customers" placeholder="0" /></div>
+          <div class="col-lg-3 col-md-4 col-sm-6"><label class="slrs-label">New Accounts Opened</label><input type="number" class="form-control form-control-sm" name="new_accounts" placeholder="0" /></div>
+          <div class="col-lg-3 col-md-4 col-sm-6"><label class="slrs-label">Teller to Teller</label><input type="number" class="form-control form-control-sm" name="teller_to_teller" placeholder="0" /></div>
+          <div class="col-lg-3 col-md-4 col-sm-6"><label class="slrs-label">Cash Withdrawal</label><input type="number" class="form-control form-control-sm" name="cash_withdrawal" placeholder="0" /></div>
+          <div class="col-lg-3 col-md-4 col-sm-6"><label class="slrs-label">Adjust Denominations</label><input type="number" class="form-control form-control-sm" name="adjust_denominations" placeholder="0" /></div>
+          <div class="col-lg-3 col-md-4 col-sm-6"><label class="slrs-label">Cash Deposits</label><input type="number" class="form-control form-control-sm" name="cash_deposits" placeholder="0" /></div>
+          <div class="col-lg-3 col-md-4 col-sm-6"><label class="slrs-label">Total Teller Transactions</label><input type="number" class="form-control form-control-sm" name="total_teller" placeholder="0" /></div>
+          <div class="col-lg-3 col-md-4 col-sm-6"><label class="slrs-label">Accounting Entries (FT)</label><input type="number" class="form-control form-control-sm" name="accounting_entries" placeholder="0" /></div>
+          <div class="col-lg-3 col-md-4 col-sm-6"><label class="slrs-label">Account Transfer</label><input type="number" class="form-control form-control-sm" name="account_transfer" placeholder="0" /></div>
+          <div class="col-lg-3 col-md-4 col-sm-6"><label class="slrs-label">Salary Payment</label><input type="number" class="form-control form-control-sm" name="salary_payment" placeholder="0" /></div>
+          <div class="col-lg-3 col-md-4 col-sm-6"><label class="slrs-label">Total Funds Transfer Transactions</label><input type="number" class="form-control form-control-sm" name="total_funds_transfer" placeholder="0" /></div>
+          <div class="col-lg-3 col-md-4 col-sm-6"><label class="slrs-label">Data Capture Transactions</label><input type="number" class="form-control form-control-sm" name="data_capture" placeholder="0" /></div>
+          <div class="col-lg-3 col-md-4 col-sm-6"><label class="slrs-label">Loans &amp; Deposits Transactions</label><input type="number" class="form-control form-control-sm" name="loans_deposits" placeholder="0" /></div>
+          <div class="col-lg-3 col-md-4 col-sm-6"><label class="slrs-label">Loans</label><input type="number" class="form-control form-control-sm" name="loans" placeholder="0" /></div>
+          {% endfor %}
+        </div>
+        <div class="row g-2 mt-1">
+          <div class="col-12">
+            <label class="slrs-label">Comments</label>
+            <input type="text" class="form-control form-control-sm" name="txn_comments" placeholder="Transaction comments" />
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-header">
+        <h6><i class="ti ti-alert-triangle me-2"></i>Mismatches Between CRB and Actual Transaction Entries</h6>
+      </div>
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-sm table-bordered slrs-table mb-0">
+            <thead>
+              <tr>
+                <th>Mismatch Type</th>
+                <th>Previous Day's Total</th>
+                <th>Today's Total</th>
+                <th>New Mismatches Today</th>
+                <th>Ticket &amp; Date Opened &amp; Pacs #</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="fw-semibold">AC</td>
+                <td><input type="number" class="form-control form-control-sm border-0" name="mismatch_prev_ac" placeholder="0" /></td>
+                <td><input type="number" class="form-control form-control-sm border-0" name="mismatch_today_ac" placeholder="0" /></td>
+                <td><input type="number" class="form-control form-control-sm border-0" name="mismatch_new_ac" placeholder="0" /></td>
+                <td><input type="text" class="form-control form-control-sm border-0" name="mismatch_ticket_ac" placeholder="Ticket # - date" /></td>
+              </tr>
+              <tr>
+                <td class="fw-semibold">LD</td>
+                <td><input type="number" class="form-control form-control-sm border-0" name="mismatch_prev_ld" placeholder="0" /></td>
+                <td><input type="number" class="form-control form-control-sm border-0" name="mismatch_today_ld" placeholder="0" /></td>
+                <td><input type="number" class="form-control form-control-sm border-0" name="mismatch_new_ld" placeholder="0" /></td>
+                <td><input type="text" class="form-control form-control-sm border-0" name="mismatch_ticket_ld" placeholder="Ticket # - date" /></td>
+              </tr>
+              <tr>
+                <td class="fw-semibold">PD</td>
+                <td><input type="number" class="form-control form-control-sm border-0" name="mismatch_prev_pd" placeholder="0" /></td>
+                <td><input type="number" class="form-control form-control-sm border-0" name="mismatch_today_pd" placeholder="0" /></td>
+                <td><input type="number" class="form-control form-control-sm border-0" name="mismatch_new_pd" placeholder="0" /></td>
+                <td><input type="text" class="form-control form-control-sm border-0" name="mismatch_ticket_pd" placeholder="Ticket # - date" /></td>
+              </tr>
+              <tr>
+                <td class="fw-semibold">AA</td>
+                <td><input type="number" class="form-control form-control-sm border-0" name="mismatch_prev_aa" placeholder="0" /></td>
+                <td><input type="number" class="form-control form-control-sm border-0" name="mismatch_today_aa" placeholder="0" /></td>
+                <td><input type="number" class="form-control form-control-sm border-0" name="mismatch_new_aa" placeholder="0" /></td>
+                <td><input type="text" class="form-control form-control-sm border-0" name="mismatch_ticket_aa" placeholder="Ticket # - date" /></td>
+              </tr>
+              <tr>
+                <td class="fw-semibold">Other</td>
+                <td><input type="number" class="form-control form-control-sm border-0" name="mismatch_prev_other" placeholder="0" /></td>
+                <td><input type="number" class="form-control form-control-sm border-0" name="mismatch_today_other" placeholder="0" /></td>
+                <td><input type="number" class="form-control form-control-sm border-0" name="mismatch_new_other" placeholder="0" /></td>
+                <td><input type="text" class="form-control form-control-sm border-0" name="mismatch_ticket_other" placeholder="Ticket # - date" /></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-header">
+        <h6><i class="ti ti-calculator me-2"></i>T24 General Ledger System Summary</h6>
+      </div>
+      <div class="card-body">
+        <div class="row g-3">
+          <div class="col-lg-3 col-md-6">
+            <label class="slrs-label">Last Working Day AL Amount (LCY)</label>
+            <input type="number" step="0.01" class="form-control form-control-sm" name="gl_lwd_al" placeholder="0.00" />
+          </div>
+          <div class="col-lg-3 col-md-6">
+            <label class="slrs-label">Last Working Day PL Amount (LCY)</label>
+            <input type="number" step="0.01" class="form-control form-control-sm" name="gl_lwd_pl" placeholder="0.00" />
+          </div>
+          <div class="col-lg-3 col-md-6">
+            <label class="slrs-label">Last Working Day LCY Exception</label>
+            <input type="number" step="0.01" class="form-control form-control-sm" name="gl_lwd_exception" placeholder="0.00" />
+          </div>
+          <div class="col-lg-3 col-md-6">
+            <label class="slrs-label">LWD Ticket &amp; Date Opened</label>
+            <input type="text" class="form-control form-control-sm" name="gl_lwd_ticket" placeholder="#2294 - 4/24/2023" />
+          </div>
+          <div class="col-lg-3 col-md-6">
+            <label class="slrs-label">Today's AL Amount (LCY)</label>
+            <input type="number" step="0.01" class="form-control form-control-sm" name="gl_today_al" placeholder="0.00" />
+          </div>
+          <div class="col-lg-3 col-md-6">
+            <label class="slrs-label">Today's PL Amount (LCY)</label>
+            <input type="number" step="0.01" class="form-control form-control-sm" name="gl_today_pl" placeholder="0.00" />
+          </div>
+          <div class="col-lg-3 col-md-6">
+            <label class="slrs-label">Today's LCY Exception Amount</label>
+            <input type="number" step="0.01" class="form-control form-control-sm" name="gl_today_exception" placeholder="0.00" />
+          </div>
+          <div class="col-12">
+            <label class="slrs-label">GL Journal Summary (paste raw text)</label>
+            <textarea class="form-control form-control-sm" name="gl_journal_text" rows="4" placeholder="Paste the ContingentJournal or GL summary text here..."></textarea>
+          </div>
+          <div class="col-12">
+            <label class="slrs-label">GL Comments</label>
+            <input type="text" class="form-control form-control-sm" name="gl_comments" />
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-header">
+        <h6><i class="ti ti-heart-rate-monitor me-2"></i>Database Health Check</h6>
+      </div>
+      <div class="card-body">
+        <div class="row g-3">
+          <div class="col-lg-3 col-md-6">
+            <label class="slrs-label">Date Checked</label>
+            <input type="date" class="form-control form-control-sm" name="db_health_date" />
+          </div>
+          <div class="col-lg-3 col-md-6">
+            <label class="slrs-label">Checked By</label>
+            <input type="text" class="form-control form-control-sm" name="db_health_checked_by" placeholder="e.g. Gray Nasala" />
+          </div>
+          <div class="col-lg-3 col-md-6">
+            <label class="slrs-label">Status</label>
+            <select class="form-select form-select-sm" name="db_health_status">
+              <option value="Passed">✅ Passed</option>
+              <option value="Failed">❌ Failed</option>
+              <option value="Warning">⚠️ Warning</option>
+            </select>
+          </div>
+          <div class="col-lg-3 col-md-6">
+            <label class="slrs-label">Ticket &amp; Date Opened</label>
+            <input type="text" class="form-control form-control-sm" name="db_health_ticket" placeholder="N/A" />
+          </div>
+          <div class="col-12">
+            <label class="slrs-label">Comments</label>
+            <input type="text" class="form-control form-control-sm" name="db_health_comments" placeholder="Please reference the JSTAT tab for detailed health check status results." />
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <h6 class="mb-0"><i class="ti ti-bug me-2"></i>EB.EOD.ERROR Status</h6>
+        <button type="button" class="btn btn-outline-secondary btn-sm" id="addErrRow">
+          <i class="ti ti-plus me-1"></i>Add Row
+        </button>
+      </div>
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-sm table-bordered slrs-table mb-0" id="errTable">
+            <thead>
+              <tr>
+                <th>Time / Date</th>
+                <th style="min-width:260px;">Description</th>
+                <th>Application ID</th>
+                <th>Fix Required</th>
+                <th>Ticket &amp; Date</th>
+                <th style="width:36px;"></th>
+              </tr>
+            </thead>
+            <tbody id="errBody">
+              <tr>
+                <td><input type="datetime-local" class="form-control form-control-sm border-0" name="err_time[]" /></td>
+                <td><input type="text" class="form-control form-control-sm border-0" name="err_desc[]" placeholder="Description" /></td>
+                <td><input type="text" class="form-control form-control-sm border-0" name="err_app[]" placeholder="AA / AC / FT …" /></td>
+                <td>
+                  <select class="form-select form-select-sm border-0" name="err_fix[]">
+                    <option value="NO">NO</option>
+                    <option value="YES">YES</option>
+                  </select>
+                </td>
+                <td><input type="text" class="form-control form-control-sm border-0" name="err_ticket[]" placeholder="#0000 - DD/MM/YYYY" /></td>
+                <td><button type="button" class="btn btn-sm btn-link text-danger p-0 remove-err-row"><i class="ti ti-trash"></i></button></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="px-3 py-2 bg-light border-top">
+          <div class="row g-2">
+            <div class="col-lg-3 col-md-6">
+              <label class="slrs-label">Date Checked</label>
+              <input type="date" class="form-control form-control-sm" name="eee_date_checked" />
+            </div>
+            <div class="col-lg-3 col-md-6">
+              <label class="slrs-label">Checked By</label>
+              <input type="text" class="form-control form-control-sm" name="eee_checked_by" />
+            </div>
+            <div class="col-lg-3 col-md-6">
+              <label class="slrs-label">Unallocated Lines Status</label>
+              <input type="text" class="form-control form-control-sm" name="unallocated_status" placeholder="No Un-Allocated Lines Detected" />
+            </div>
+            <div class="col-12">
+              <label class="slrs-label">Comments</label>
+              <input type="text" class="form-control form-control-sm" name="eee_comments" placeholder="Please reference the UNALLOCATED LINES tab..." />
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-header">
+        <h6><i class="ti ti-file-search me-2"></i>Large File Check &amp; Database Resizing</h6>
+      </div>
+      <div class="card-body">
+        <div class="row g-3">
+          <div class="col-12">
+            <label class="slrs-label">Large File List (paste output)</label>
+            <textarea class="form-control form-control-sm" name="large_file_list" rows="5" placeholder="Paste the large file check output here e.g. &#10;113G    /t24/database/live/bnk/..."></textarea>
+          </div>
+          <div class="col-lg-6">
+            <label class="slrs-label">Large File Check Comments</label>
+            <input type="text" class="form-control form-control-sm" name="large_file_comments" placeholder="e.g. The file check was good. No resizing was needed." />
+          </div>
+          <div class="col-lg-6">
+            <label class="slrs-label">Files Resized Today</label>
+            <input type="text" class="form-control form-control-sm" name="files_resized" placeholder="None / list files" />
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-header">
+        <h6><i class="ti ti-settings-automation me-2"></i>Automatic Service Parameters After COB</h6>
+      </div>
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-sm table-bordered slrs-table mb-0">
+            <thead>
+              <tr><th>Auto Service</th><th>Services Check</th><th>Comments</th></tr>
+            </thead>
+            <tbody>
+              {% for svc in auto_services %}
+              <tr>
+                <td class="fw-medium" style="font-size:0.76rem;">{{ svc }}</td>
+                <td>
+                  <select class="form-select form-select-sm border-0" name="svc_status_{{ forloop.counter }}">
+                    <option value="">—</option>
+                    <option value="OK">✅ OK</option>
+                    <option value="Issue">⚠️ Issue</option>
+                    <option value="Stopped">❌ Stopped</option>
+                  </select>
+                </td>
+                <td><input type="text" class="form-control form-control-sm border-0" name="svc_comment_{{ forloop.counter }}" /></td>
+              </tr>
+              {% empty %}
+              <tr>
+                <td class="fw-medium" style="font-size:0.76rem;">AA.SIMULATION.SERVICE</td>
+                <td><select class="form-select form-select-sm border-0" name="svc_status_1"><option value="">—</option><option value="OK">✅ OK</option><option value="Issue">⚠️ Issue</option><option value="Stopped">❌ Stopped</option></select></td>
+                <td><input type="text" class="form-control form-control-sm border-0" name="svc_comment_1" /></td>
+              </tr>
+              <tr>
+                <td class="fw-medium" style="font-size:0.76rem;">AC.HVT.MERGE.SERVICE</td>
+                <td><select class="form-select form-select-sm border-0" name="svc_status_2"><option value="">—</option><option value="OK">✅ OK</option><option value="Issue">⚠️ Issue</option><option value="Stopped">❌ Stopped</option></select></td>
+                <td><input type="text" class="form-control form-control-sm border-0" name="svc_comment_2" /></td>
+              </tr>
+              <tr>
+                <td class="fw-medium" style="font-size:0.76rem;">DO.BULK.RUN</td>
+                <td><select class="form-select form-select-sm border-0" name="svc_status_3"><option value="">—</option><option value="OK">✅ OK</option><option value="Issue">⚠️ Issue</option><option value="Stopped">❌ Stopped</option></select></td>
+                <td><input type="text" class="form-control form-control-sm border-0" name="svc_comment_3" /></td>
+              </tr>
+              <tr>
+                <td class="fw-medium" style="font-size:0.76rem;">DO.PROCESS.BULK</td>
+                <td><select class="form-select form-select-sm border-0" name="svc_status_4"><option value="">—</option><option value="OK">✅ OK</option><option value="Issue">⚠️ Issue</option><option value="Stopped">❌ Stopped</option></select></td>
+                <td><input type="text" class="form-control form-control-sm border-0" name="svc_comment_4" /></td>
+              </tr>
+              <tr>
+                <td class="fw-medium" style="font-size:0.76rem;">DO.PROCESS.LOCAL</td>
+                <td><select class="form-select form-select-sm border-0" name="svc_status_5"><option value="">—</option><option value="OK">✅ OK</option><option value="Issue">⚠️ Issue</option><option value="Stopped">❌ Stopped</option></select></td>
+                <td><input type="text" class="form-control form-control-sm border-0" name="svc_comment_5" /></td>
+              </tr>
+              <tr>
+                <td class="fw-medium" style="font-size:0.76rem;">DOPRINT.OUT</td>
+                <td><select class="form-select form-select-sm border-0" name="svc_status_6"><option value="">—</option><option value="OK">✅ OK</option><option value="Issue">⚠️ Issue</option><option value="Stopped">❌ Stopped</option></select></td>
+                <td><input type="text" class="form-control form-control-sm border-0" name="svc_comment_6" /></td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <h6 class="mb-0"><i class="ti ti-photo me-2"></i>Screenshots &amp; Evidence</h6>
+        <button type="button" class="btn btn-outline-secondary btn-sm" id="addScreenshot">
+          <i class="ti ti-plus me-1"></i>Add Screenshot
+        </button>
+      </div>
+      <div class="card-body">
+        <div id="screenshotContainer" class="row g-3"></div>
+      </div>
+    </div>
+
+    <div class="section-card">
+      <div class="card-header">
+        <h6><i class="ti ti-notes me-2"></i>General Notes &amp; Comments</h6>
+      </div>
+      <div class="card-body">
+        <textarea class="form-control form-control-sm" name="general_notes" rows="4" placeholder="Any additional notes, observations or handover comments..."></textarea>
+      </div>
+    </div>
+
+    <div class="d-flex gap-2 justify-content-end pb-4">
+      <button type="button" class="btn btn-outline-secondary btn-sm" onclick="resetForm()">
+        <i class="ti ti-refresh me-1"></i>Reset Form
+      </button>
+      <button type="submit" class="btn btn-primary btn-sm">
+        <i class="ti ti-device-floppy me-1"></i>Save SLRS Report
+      </button>
+    </div>
+  </form>
+</div>
+
+<template id="screenshotTpl">
+  <div class="col-lg-4 col-md-6 screenshot-slot">
+    <div class="mb-1 d-flex justify-content-between align-items-center">
+      <input type="text" class="form-control form-control-sm" name="screenshot_label[]" placeholder="Label (e.g. EOD Backup, GL Summary)" style="font-size:0.78rem;" />
+      <button type="button" class="btn btn-sm btn-link text-danger ms-2 remove-slot p-0">
+        <i class="ti ti-trash"></i>
+      </button>
+    </div>
+    <div class="screenshot-zone" tabindex="0">
+      <button type="button" class="remove-screenshot">&times;</button>
+      <div class="screenshot-placeholder text-center">
+        <i class="ti ti-photo display-6 text-muted"></i>
+        <p class="text-muted small mb-0 mt-1">Click, paste (Ctrl+V) or drop image</p>
+      </div>
+      <img class="screenshot-preview" src="" alt="Screenshot preview" />
+    </div>
+    <input type="hidden" name="screenshot_data[]" class="screenshot-data" value="" />
+    <div class="d-flex gap-1 mt-1">
+      <input type="file" class="form-control form-control-sm screenshot-file-input" accept="image/*" style="font-size:0.72rem;" />
+    </div>
+  </div>
+</template>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  const today = new Date().toISOString().split('T')[0];
+  const eodDate = document.getElementById('eod_date');
+  if (eodDate) eodDate.value = today;
+  const dbHealthDate = document.querySelector('[name="db_health_date"]');
+  if (dbHealthDate) dbHealthDate.value = today;
+  const eeeDate = document.querySelector('[name="eee_date_checked"]');
+  if (eeeDate) eeeDate.value = today;
+
+  document.querySelectorAll('.yn-btn-group .btn').forEach(btn => {
+    btn.addEventListener('click', function () {
+      const target = this.dataset.target;
+      const val = this.dataset.val;
+      const group = this.closest('.yn-btn-group');
+      if (group) {
+        group.querySelectorAll('.btn').forEach(b => b.classList.remove('active'));
+      }
+      this.classList.add('active');
+      const hidden = document.getElementById(target);
+      if (hidden) hidden.value = val;
+    });
+  });
+
+  const addDriveRowBtn = document.getElementById('addDriveRow');
+  if (addDriveRowBtn) {
+    addDriveRowBtn.addEventListener('click', function () {
+      const tbody = document.getElementById('driveBody');
+      if (!tbody) return;
+      const row = document.createElement('tr');
+      row.innerHTML = `
+        <td><input type="text" class="form-control form-control-sm border-0" name="drive_server[]" /></td>
+        <td><input type="text" class="form-control form-control-sm border-0" name="drive_partition[]" /></td>
+        <td><input type="number" step="0.01" class="form-control form-control-sm border-0" name="drive_total[]" /></td>
+        <td><input type="number" step="0.01" class="form-control form-control-sm border-0" name="drive_free[]" /></td>
+        <td><input type="text" class="form-control form-control-sm border-0" name="drive_pct[]" placeholder="e.g. 40%" /></td>
+        <td><select class="form-select form-select-sm border-0" name="drive_health[]">
+              <option value="Good">✅ Good</option>
+              <option value="Caution">⚠️ Caution</option>
+              <option value="Bad">❌ Bad</option>
+            </select></td>
+        <td><button type="button" class="btn btn-sm btn-link text-danger p-0 remove-drive-row"><i class="ti ti-trash"></i></button></td>`;
+      tbody.appendChild(row);
+    });
+  }
+  const driveBody = document.getElementById('driveBody');
+  if (driveBody) {
+    driveBody.addEventListener('click', function (e) {
+      const btn = e.target.closest('.remove-drive-row');
+      if (btn) btn.closest('tr').remove();
+    });
+  }
+
+  const addErrRowBtn = document.getElementById('addErrRow');
+  if (addErrRowBtn) {
+    addErrRowBtn.addEventListener('click', function () {
+      const tbody = document.getElementById('errBody');
+      if (!tbody) return;
+      const row = document.createElement('tr');
+      row.innerHTML = `
+        <td><input type="datetime-local" class="form-control form-control-sm border-0" name="err_time[]" /></td>
+        <td><input type="text" class="form-control form-control-sm border-0" name="err_desc[]" placeholder="Description" /></td>
+        <td><input type="text" class="form-control form-control-sm border-0" name="err_app[]" placeholder="AA / AC / FT …" /></td>
+        <td><select class="form-select form-select-sm border-0" name="err_fix[]">
+              <option value="NO">NO</option><option value="YES">YES</option>
+            </select></td>
+        <td><input type="text" class="form-control form-control-sm border-0" name="err_ticket[]" placeholder="#0000 - DD/MM/YYYY" /></td>
+        <td><button type="button" class="btn btn-sm btn-link text-danger p-0 remove-err-row"><i class="ti ti-trash"></i></button></td>`;
+      tbody.appendChild(row);
+    });
+  }
+  const errBody = document.getElementById('errBody');
+  if (errBody) {
+    errBody.addEventListener('click', function (e) {
+      const btn = e.target.closest('.remove-err-row');
+      if (btn) btn.closest('tr').remove();
+    });
+  }
+
+  const container = document.getElementById('screenshotContainer');
+  const tpl = document.getElementById('screenshotTpl');
+
+  function initSlot(slot) {
+    const zone = slot.querySelector('.screenshot-zone');
+    const preview = slot.querySelector('.screenshot-preview');
+    const dataInput = slot.querySelector('.screenshot-data');
+    const fileInput = slot.querySelector('.screenshot-file-input');
+    const removeBtn = slot.querySelector('.remove-screenshot');
+    const placeholder = slot.querySelector('.screenshot-placeholder');
+
+    function setImage(src) {
+      dataInput.value = src;
+      preview.src = src;
+      preview.classList.add('show');
+      placeholder.style.display = 'none';
+      zone.classList.add('has-image');
+    }
+
+    function clearImage() {
+      dataInput.value = '';
+      preview.src = '';
+      preview.classList.remove('show');
+      placeholder.style.display = '';
+      zone.classList.remove('has-image');
+      fileInput.value = '';
+    }
+
+    zone.addEventListener('click', function (e) {
+      if (e.target === removeBtn) return;
+      if (!zone.classList.contains('has-image')) fileInput.click();
+    });
+
+    fileInput.addEventListener('change', function () {
+      const file = this.files[0];
+      if (!file || !file.type.startsWith('image/')) return;
+      const reader = new FileReader();
+      reader.onload = e => setImage(e.target.result);
+      reader.readAsDataURL(file);
+    });
+
+    zone.addEventListener('paste', function (e) {
+      const items = (e.clipboardData || {}).items || [];
+      const img = Array.from(items).find(i => i.type.startsWith('image/'));
+      if (!img) return;
+      const reader = new FileReader();
+      reader.onload = ev => setImage(ev.target.result);
+      reader.readAsDataURL(img.getAsFile());
+      e.preventDefault();
+    });
+
+    zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('drag-over'); });
+    zone.addEventListener('dragleave', () => zone.classList.remove('drag-over'));
+    zone.addEventListener('drop', function (e) {
+      e.preventDefault();
+      zone.classList.remove('drag-over');
+      const file = e.dataTransfer.files[0];
+      if (!file || !file.type.startsWith('image/')) return;
+      const reader = new FileReader();
+      reader.onload = ev => setImage(ev.target.result);
+      reader.readAsDataURL(file);
+    });
+
+    removeBtn.addEventListener('click', function (e) { e.stopPropagation(); clearImage(); });
+    slot.querySelector('.remove-slot').addEventListener('click', () => slot.remove());
+  }
+
+  function addScreenshotSlot() {
+    if (!container || !tpl) return;
+    const clone = tpl.content.cloneNode(true);
+    container.appendChild(clone);
+    initSlot(container.lastElementChild);
+  }
+
+  if (container && tpl) {
+    addScreenshotSlot();
+    addScreenshotSlot();
+    addScreenshotSlot();
+    const addScreenshotBtn = document.getElementById('addScreenshot');
+    if (addScreenshotBtn) {
+      addScreenshotBtn.addEventListener('click', addScreenshotSlot);
+    }
+  }
+
+  document.addEventListener('paste', function (e) {
+    if (e.target.closest('.screenshot-zone')) return;
+    const items = (e.clipboardData || {}).items || [];
+    const img = Array.from(items).find(i => i.type.startsWith('image/'));
+    if (!img || !container) return;
+    const emptySlot = [...container.querySelectorAll('.screenshot-slot')].find(s => !s.querySelector('.screenshot-data').value);
+    if (emptySlot) {
+      const reader = new FileReader();
+      reader.onload = ev => {
+        const zone = emptySlot.querySelector('.screenshot-zone');
+        const preview = emptySlot.querySelector('.screenshot-preview');
+        const dataInput = emptySlot.querySelector('.screenshot-data');
+        const placeholder = emptySlot.querySelector('.screenshot-placeholder');
+        dataInput.value = ev.target.result;
+        preview.src = ev.target.result;
+        preview.classList.add('show');
+        placeholder.style.display = 'none';
+        zone.classList.add('has-image');
+      };
+      reader.readAsDataURL(img.getAsFile());
+    }
+  });
+
+  window.resetForm = function () {
+    if (!confirm('Reset all fields? This cannot be undone.')) return;
+    const form = document.getElementById('slrsForm');
+    if (form) form.reset();
+    const eodDateReset = document.getElementById('eod_date');
+    if (eodDateReset) eodDateReset.value = today;
+    document.querySelectorAll('.yn-btn-group .btn').forEach(b => b.classList.remove('active'));
+    const completedEl = document.getElementById('eod_completed');
+    if (completedEl) completedEl.value = 'Y';
+    const completedBtn = document.querySelector('[data-target="eod_completed"][data-val="Y"]');
+    if (completedBtn) completedBtn.classList.add('active');
+    const errorsOccuredEl = document.getElementById('errors_occurred');
+    if (errorsOccuredEl) errorsOccuredEl.value = 'N';
+    const errorsOccuredBtn = document.querySelector('[data-target="errors_occurred"][data-val="N"]');
+    if (errorsOccuredBtn) errorsOccuredBtn.classList.add('active');
+    const delayedEl = document.getElementById('eod_delayed');
+    if (delayedEl) delayedEl.value = 'N';
+    const delayedBtn = document.querySelector('[data-target="eod_delayed"][data-val="N"]');
+    if (delayedBtn) delayedBtn.classList.add('active');
+    if (container) {
+      container.querySelectorAll('.screenshot-slot').forEach(s => {
+        s.querySelector('.screenshot-data').value = '';
+        const prev = s.querySelector('.screenshot-preview');
+        prev.src = '';
+        prev.classList.remove('show');
+        s.querySelector('.screenshot-placeholder').style.display = '';
+        s.querySelector('.screenshot-zone').classList.remove('has-image');
+      });
+    }
+  };
+});
+</script>
