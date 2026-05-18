@@ -431,4 +431,88 @@
   });
 </script>
 
+{% block content_js %}
+<script src="{% static 'vfmDigitalSystem/assets/js/vfm-page-search.js' %}"></script>
+<script>
+(function () {
+  if (window.__vfmReportDetailSearchInit) return;
+  window.__vfmReportDetailSearchInit = true;
+
+  var detailRoot = null;
+  var highlightClass = 'topbar-search-highlight';
+
+  function clearHighlights() {
+    if (!detailRoot) return;
+    detailRoot.querySelectorAll('.topbar-search-wrapper').forEach(function (wrapper) {
+      var parent = wrapper.parentNode;
+      if (!parent) return;
+      while (wrapper.firstChild) parent.insertBefore(wrapper.firstChild, wrapper);
+      parent.removeChild(wrapper);
+      parent.normalize();
+    });
+    detailRoot.querySelectorAll('.page-search-hidden').forEach(function (el) {
+      el.classList.remove('page-search-hidden', 'd-none');
+    });
+  }
+
+  function filterDetailSections(query) {
+    if (!detailRoot) return;
+    var normalized = query.trim().toLowerCase();
+    if (!normalized) {
+      clearHighlights();
+      return;
+    }
+    clearHighlights();
+    var blocks = detailRoot.querySelectorAll('.card-body > div, .card-body > p, .card-body > hr, .card-body > table');
+    blocks.forEach(function (block) {
+      var text = (block.textContent || '').toLowerCase();
+      if (!text.includes(normalized)) {
+        block.classList.add('page-search-hidden', 'd-none');
+      }
+    });
+    var regex = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+    var walker = document.createTreeWalker(detailRoot, NodeFilter.SHOW_TEXT, {
+      acceptNode: function (node) {
+        return regex.test(node.nodeValue) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+      }
+    });
+    var nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    nodes.forEach(function (textNode) {
+      var parentBlock = textNode.parentElement;
+      if (parentBlock) parentBlock.classList.remove('page-search-hidden', 'd-none');
+      var wrapper = document.createElement('span');
+      wrapper.className = 'topbar-search-wrapper';
+      wrapper.innerHTML = textNode.nodeValue.replace(regex, function (match) {
+        return '<mark class="' + highlightClass + '" style="background:#fff3bf;color:#212529;">' + match + '</mark>';
+      });
+      textNode.parentNode.replaceChild(wrapper, textNode);
+    });
+  }
+
+  if (window.VfmPageSearch) {
+    window.VfmPageSearch.register(
+      function (path) { return /\/incident-reports\/[^/]+\/?$/.test(path); },
+      function (query) { filterDetailSections(query); },
+      {
+        placeholder: 'Search this report…',
+        onClear: function (inputEl) {
+          if (inputEl) inputEl.value = '';
+          clearHighlights();
+        }
+      }
+    );
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    detailRoot = document.querySelector('.card.border.shadow-sm');
+    if (window.VfmPageSearch) {
+      window.VfmPageSearch.applyPlaceholder(document.getElementById('topbarPageSearchInput'));
+      document.body.classList.add('topbar-search-mode-reports');
+    }
+  });
+})();
+</script>
+{% endblock %}
+
 {% endblock %}

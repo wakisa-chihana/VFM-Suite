@@ -114,9 +114,12 @@
   </div>
 </nav>
 <style>
+  #topbarPageSearchWrapper { position: relative; }
   .page-search-active { background: #fff3bf; transition: background 0.3s ease; }
   #topbarPageSearchResults button:hover { background-color: #f8f9fa; }
+  .topbar-search-mode-reports #topbarPageSearchResults { display: none !important; }
 </style>
+<script src="{% static 'vfmDigitalSystem/assets/js/vfm-page-search.js' %}"></script>
 <script>
   document.addEventListener('DOMContentLoaded', function () {
     const searchInput = document.getElementById('topbarPageSearchInput');
@@ -124,6 +127,13 @@
     const searchWrapper = document.getElementById('topbarPageSearchWrapper');
     const contentRoot = document.querySelector('main#content, main.content, main, .content, .container-fluid') || document.body;
     const highlightClass = 'topbar-search-highlight';
+
+    if (window.VfmPageSearch) {
+      window.VfmPageSearch.applyPlaceholder(searchInput);
+      if (window.VfmPageSearch.findHandler()) {
+        document.body.classList.add('topbar-search-mode-reports');
+      }
+    }
 
     function normalizeText(value) {
       return value.trim().toLowerCase();
@@ -142,10 +152,10 @@
       });
     }
 
-    function highlightMatches(query) {
+    function highlightMatches(query, root) {
       if (!query) return;
       const regex = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
-      const walker = document.createTreeWalker(contentRoot, NodeFilter.SHOW_TEXT, {
+      const walker = document.createTreeWalker(root || contentRoot, NodeFilter.SHOW_TEXT, {
         acceptNode: function(node) {
           return regex.test(node.nodeValue) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
         }
@@ -216,9 +226,19 @@
       highlightMatches(query);
     }
 
+    function handleSearchInput(query) {
+      if (window.VfmPageSearch && window.VfmPageSearch.findHandler()) {
+        searchResults.classList.add('d-none');
+        clearHighlights();
+        window.VfmPageSearch.handleInputDebounced(query, searchInput);
+        return;
+      }
+      searchPage(query);
+    }
+
     if (searchInput) {
       searchInput.addEventListener('input', (event) => {
-        searchPage(event.target.value);
+        handleSearchInput(event.target.value);
       });
 
       searchInput.addEventListener('keydown', (event) => {
@@ -226,8 +246,17 @@
           searchInput.value = '';
           clearHighlights();
           searchResults.classList.add('d-none');
+          if (window.VfmPageSearch) {
+            window.VfmPageSearch.clear(searchInput);
+          }
         }
         if (event.key === 'Enter') {
+          if (window.VfmPageSearch && window.VfmPageSearch.findHandler()) {
+            event.preventDefault();
+            window.VfmPageSearch.cancelDebounce();
+            window.VfmPageSearch.handleInput(searchInput.value, searchInput);
+            return;
+          }
           event.preventDefault();
           const firstResultButton = searchResults.querySelector('button');
           if (firstResultButton) firstResultButton.click();
@@ -235,8 +264,15 @@
       });
     }
 
+    document.addEventListener('keydown', (event) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        if (searchInput) searchInput.focus();
+      }
+    });
+
     document.addEventListener('click', (event) => {
-      if (!searchWrapper.contains(event.target)) {
+      if (searchWrapper && !searchWrapper.contains(event.target)) {
         searchResults.classList.add('d-none');
       }
     });

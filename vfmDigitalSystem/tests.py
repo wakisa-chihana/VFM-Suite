@@ -94,3 +94,26 @@ class IncidentReportTrashTests(TestCase):
 		self.assertEqual(payload['total_count'], 1)
 		self.assertEqual(payload['reports'][0]['id'], str(report.id))
 		self.assertIn('detail_url', payload['reports'][0])
+
+	def test_dashboard_table_api_search(self):
+		self.create_report(ir_ref_no='IR-SEARCH-001', branch_department='Finance Operations')
+		self.create_report(ir_ref_no='IR-OTHER-002', branch_department='Human Resources')
+
+		response = self.client.get(reverse('api_incident_reports_dashboard_table'), {'q': 'Finance'})
+		payload = response.json()
+
+		self.assertEqual(response.status_code, 200)
+		self.assertTrue(payload['success'])
+		self.assertEqual(payload['total_count'], 1)
+		self.assertEqual(payload['reports'][0]['ir_ref_no'], 'IR-SEARCH-001')
+		self.assertEqual(payload['search_query'], 'Finance')
+
+	def test_dashboard_table_api_search_clear(self):
+		self.create_report(ir_ref_no='IR-CLEAR-001')
+
+		response = self.client.get(reverse('api_incident_reports_dashboard_table'))
+		payload = response.json()
+
+		self.assertEqual(response.status_code, 200)
+		self.assertEqual(payload['total_count'], 1)
+		self.assertEqual(payload['search_query'], '')

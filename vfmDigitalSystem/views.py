@@ -51,19 +51,51 @@ def _incident_report_status_filter(raw_status):
     return (raw_status or 'all').strip().lower()
 
 
-def _incident_reports_filtered_qs(status_filter):
+def _incident_reports_filtered_qs(status_filter, search_term=None):
     base_reports = IncidentReport.objects.all()
     if status_filter == 'trashed':
-        return base_reports.filter(is_trashed=True).order_by('-created_at')
-    filtered_reports = base_reports.filter(is_trashed=False)
-    if status_filter in {
-        IncidentReport.STATUS_SUBMITTED,
-        IncidentReport.STATUS_UNDER_REVIEW,
-        IncidentReport.STATUS_RESOLVED,
-        IncidentReport.STATUS_DRAFT,
-    }:
-        filtered_reports = filtered_reports.filter(status=status_filter)
-    return filtered_reports.order_by('-created_at')
+        filtered_reports = base_reports.filter(is_trashed=True)
+    else:
+        filtered_reports = base_reports.filter(is_trashed=False)
+        if status_filter in {
+            IncidentReport.STATUS_SUBMITTED,
+            IncidentReport.STATUS_UNDER_REVIEW,
+            IncidentReport.STATUS_RESOLVED,
+            IncidentReport.STATUS_DRAFT,
+        }:
+            filtered_reports = filtered_reports.filter(status=status_filter)
+    filtered_reports = filtered_reports.order_by('-created_at')
+    return _incident_reports_apply_search(filtered_reports, search_term)
+
+
+def _incident_reports_apply_search(queryset, search_term):
+    term = (search_term or '').strip()
+    if not term:
+        return queryset
+
+    search_q = (
+        Q(ir_ref_no__icontains=term)
+        | Q(branch_department__icontains=term)
+        | Q(incident_description__icontains=term)
+        | Q(corrective_actions__icontains=term)
+        | Q(signatory_name__icontains=term)
+        | Q(notes__icontains=term)
+        | Q(reputational_risk_description__icontains=term)
+        | Q(reputational_risk_level__icontains=term)
+        | Q(status__icontains=term)
+        | Q(submitted_by__username__icontains=term)
+        | Q(submitted_by__first_name__icontains=term)
+        | Q(submitted_by__last_name__icontains=term)
+    )
+
+    for status_code, status_label in IncidentReport.STATUS_CHOICES:
+        if term.lower() in status_label.lower() or term.lower() in status_code.replace('_', ' '):
+            search_q |= Q(status=status_code)
+
+    if term.isdigit() and len(term) == 4:
+        search_q |= Q(report_date__year=int(term))
+
+    return queryset.filter(search_q).distinct()
 
 
 def _incident_report_dashboard_stats():
@@ -125,6 +157,8 @@ def reports(request):
         'page_obj': page_obj,
         'report_stats': report_stats,
         'current_status': status_filter,
+        'chart_labels': labels,
+        'chart_counts': counts,
         'chart_labels_json': json.dumps(labels),
         'chart_counts_json': json.dumps(counts),
     }
@@ -161,8 +195,9 @@ def api_incident_reports_dashboard_table(request):
         return JsonResponse({'error': 'Method not allowed'}, status=405)
     try:
         status_filter = _incident_report_status_filter(request.GET.get('status'))
+        search_term = (request.GET.get('q') or '').strip()
         page_number = request.GET.get('page') or 1
-        filtered_reports = _incident_reports_filtered_qs(status_filter).select_related('submitted_by')
+        filtered_reports = _incident_reports_filtered_qs(status_filter, search_term).select_related('submitted_by')
         paginator = Paginator(filtered_reports, 10)
         page_obj = paginator.get_page(page_number)
         rows = []
@@ -186,6 +221,7 @@ def api_incident_reports_dashboard_table(request):
         return JsonResponse({
             'success': True,
             'current_status': status_filter,
+            'search_query': search_term,
             'reports': rows,
             'page': page_obj.number,
             'num_pages': page_obj.paginator.num_pages,

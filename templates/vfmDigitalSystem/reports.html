@@ -5,6 +5,7 @@
 
 {% block extra_css %}
 <script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="{% static 'vfmDigitalSystem/assets/css/vfm-skeleton.css' %}">
 <style>
 /* Custom styles for incident report form */
 @media (max-width: 768px) {
@@ -193,63 +194,20 @@
     line-height: 1;
   }
 
-  /* Reusable skeleton loaders (reports dashboard) */
-  @keyframes vfmSkelShimmer {
-    0% { background-position: 100% 0; }
-    100% { background-position: -100% 0; }
-  }
-
-  .vfm-skel {
+  #reportsChartRegion .vfm-region-inner {
+    min-height: 100px;
     position: relative;
-    overflow: hidden;
-    border-radius: 0.35rem;
-    background: linear-gradient(110deg, #e9ecef 8%, #f8f9fa 18%, #e9ecef 33%);
-    background-size: 200% 100%;
-    animation: vfmSkelShimmer 1.35s ease-in-out infinite;
   }
 
-  .vfm-skel-line { height: 0.65rem; }
-  .vfm-skel-line-lg { height: 0.85rem; }
-  .vfm-skel-btn { height: 2rem; border-radius: 0.25rem; }
-  .vfm-skel-avatar { width: 2rem; height: 2rem; border-radius: 0.25rem; }
-  .vfm-skel-chart { height: 100px; border-radius: 0.375rem; }
-
-  .reports-dash-region {
-    min-height: 1px;
-    transition: opacity 0.35s ease;
-  }
-
-  .reports-dash-region.is-swapping {
-    opacity: 0.45;
-    pointer-events: none;
-  }
-
-  .reports-dash-region .vfm-region-inner {
-    transition: opacity 0.4s ease;
-  }
-
-  .reports-dash-region .vfm-region-inner.is-entering {
-    opacity: 0;
-  }
-
-  .reports-dash-region .vfm-region-inner.is-visible {
-    opacity: 1;
-  }
-
-  .vfm-region-error {
-    border: 1px dashed #dee2e6;
-    border-radius: 0.375rem;
-    padding: 1rem 1.25rem;
-    background: #fff9f5;
-  }
-
-  .vfm-region-error .vfm-skel {
-    animation: none;
-    background: #e9ecef;
+  #reportsChartRegion .reports-chart-wrap {
+    height: 100px;
+    position: relative;
   }
 
   @media (max-width: 576px) {
-    .vfm-skel-chart { height: 88px; }
+    #reportsChartRegion .reports-chart-wrap {
+      height: 88px;
+    }
   }
 
 </style>
@@ -327,173 +285,20 @@
                     <button type="button" id="exportCsvBtn" class="btn btn-sm btn-outline-secondary"><i class="ti ti-file-export me-1"></i>Export CSV</button>
                   </div>
                 </form>
-                <div id="reportsStatsRegion" class="reports-dash-region" aria-live="polite">
-                  <div class="vfm-region-inner is-visible">
-                    <div class="row g-2 mb-3">
-                      <div class="col-sm-6 col-lg-2">
-                        <a href="{% url 'reports' %}" class="text-decoration-none ajax-reports-link">
-                          <div class="card border-0 shadow-sm h-100 {% if current_status == 'all' %}bg-light{% endif %}">
-                            <div class="card-body text-center py-2">
-                              <div class="small text-secondary"><i class="ti ti-list-details me-1"></i>Total</div>
-                              <div class="h5 mb-0 text-dark">{{ report_stats.total }}</div>
-                            </div>
-                          </div>
-                        </a>
-                      </div>
-                      <div class="col-sm-6 col-lg-2">
-                        <a href="{% url 'reports' %}?status=submitted" class="text-decoration-none ajax-reports-link">
-                          <div class="card border-0 shadow-sm h-100 {% if current_status == 'submitted' %}bg-light{% endif %}">
-                            <div class="card-body text-center py-2">
-                              <div class="small text-secondary"><i class="ti ti-send me-1"></i>Submitted</div>
-                              <div class="h5 mb-0 text-dark">{{ report_stats.submitted }}</div>
-                            </div>
-                          </div>
-                        </a>
-                      </div>
-                      <div class="col-sm-6 col-lg-2">
-                        <a href="{% url 'reports' %}?status=under_review" class="text-decoration-none ajax-reports-link">
-                          <div class="card border-0 shadow-sm h-100 {% if current_status == 'under_review' %}bg-light{% endif %}">
-                            <div class="card-body text-center py-2">
-                              <div class="small text-secondary"><i class="ti ti-search me-1"></i>Review</div>
-                              <div class="h5 mb-0 text-dark">{{ report_stats.under_review }}</div>
-                            </div>
-                          </div>
-                        </a>
-                      </div>
-                      <div class="col-sm-6 col-lg-2">
-                        <a href="{% url 'reports' %}?status=resolved" class="text-decoration-none ajax-reports-link">
-                          <div class="card border-0 shadow-sm h-100 {% if current_status == 'resolved' %}bg-light{% endif %}">
-                            <div class="card-body text-center py-2">
-                              <div class="small text-secondary"><i class="ti ti-check me-1"></i>Resolved</div>
-                              <div class="h5 mb-0 text-dark">{{ report_stats.resolved }}</div>
-                            </div>
-                          </div>
-                        </a>
-                      </div>
-                      <div class="col-sm-6 col-lg-2">
-                        <a href="{% url 'reports' %}?status=draft" class="text-decoration-none ajax-reports-link">
-                          <div class="card border-0 shadow-sm h-100 {% if current_status == 'draft' %}bg-light{% endif %}">
-                            <div class="card-body text-center py-2">
-                              <div class="small text-secondary"><i class="ti ti-edit me-1"></i>Draft</div>
-                              <div class="h5 mb-0 text-dark">{{ report_stats.draft }}</div>
-                            </div>
-                          </div>
-                        </a>
-                      </div>
-                      <div class="col-sm-6 col-lg-2">
-                        <a href="{% url 'reports' %}?status=trashed" class="text-decoration-none ajax-reports-link">
-                          <div class="card border-0 shadow-sm h-100 {% if current_status == 'trashed' %}bg-light{% endif %}">
-                            <div class="card-body text-center py-2">
-                              <div class="small text-secondary"><i class="ti ti-trash me-1"></i>Trashed</div>
-                              <div class="h5 mb-0 text-dark">{{ report_stats.trashed }}</div>
-                            </div>
-                          </div>
-                        </a>
-                      </div>
-                    </div>
+                <div id="reportsStatsRegion" class="vfm-progressive-region is-swapping" aria-live="polite">
+                  <div class="vfm-region-inner is-entering">
+                    {% include "vfmDigitalSystem/includes/skeletons/stats-cards.html" %}
                   </div>
                 </div>
-                <div id="reportsChartRegion" class="reports-dash-region mb-3" aria-live="polite">
-                  <div class="vfm-region-inner is-visible">
-                    <canvas id="reportsChart" height="80" data-labels="{{ chart_labels_json|escapejs }}" data-counts="{{ chart_counts_json|escapejs }}"></canvas>
+                <div id="reportsChartRegion" class="vfm-progressive-region mb-3 is-swapping" aria-live="polite">
+                  <div class="vfm-region-inner is-entering">
+                    {% include "vfmDigitalSystem/includes/skeletons/chart.html" %}
                   </div>
                 </div>
               </div>
-              <div class="card-body p-0 reports-dash-region" id="reportsTableRegion" aria-live="polite">
-                <div class="vfm-region-inner is-visible">
-                  {% if incident_reports %}
-                  <div class="table-responsive">
-                    <table class="table table-hover align-middle mb-0">
-                      <thead class="table-light">
-                        <tr>
-                          <th class="ps-4 small fw-semibold">Ref No.</th>
-                          <th class="small fw-semibold">Date</th>
-                          <th class="small fw-semibold">Department</th>
-                          <th class="small fw-semibold">Status</th>
-                          <th class="small fw-semibold">Submitted By</th>
-                          <th class="small fw-semibold text-center">Actions</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {% for report in incident_reports %}
-                          <tr>
-                            <td class="ps-4 small fw-medium">{{ report.ir_ref_no }}</td>
-                            <td class="small">{{ report.report_date|date:"d M Y" }}</td>
-                            <td class="small">{{ report.branch_department }}</td>
-                            <td>
-                              {% if report.status == 'submitted' %}
-                                <span class="badge bg-success status-badge">Submitted</span>
-                              {% elif report.status == 'under_review' %}
-                                <span class="badge bg-info status-badge">Under Review</span>
-                              {% elif report.status == 'resolved' %}
-                                <span class="badge bg-secondary status-badge">Resolved</span>
-                              {% else %}
-                                <span class="badge bg-warning status-badge">Draft</span>
-                              {% endif %}
-                            </td>
-                            <td class="small">{{ report.submitted_by.get_full_name|default:"N/A" }}</td>
-                            <td class="text-center">
-                              <div class="btn-group" role="group">
-                                <a href="{% url 'incident_report_detail' report.id %}" class="btn btn-sm btn-outline-primary" title="View Details">
-                                  <i class="ti ti-eye"></i>
-                                </a>
-                                <a href="{% url 'incident_report_export_pdf' report.id %}" class="btn btn-sm btn-outline-secondary" title="Export as PDF" aria-label="Export as PDF">
-                                  <i class="ti ti-file-pdf me-1"></i>
-                                  PDF
-                                </a>
-                                {% if current_status != 'trashed' and report.can_be_trashed %}
-                                <button type="button" class="btn btn-sm btn-outline-danger delete-report" data-report-id="{{ report.id }}" data-report-ref="{{ report.ir_ref_no }}" title="Move to Trash">
-                                  <i class="ti ti-trash"></i>
-                                </button>
-                                {% endif %}
-                              </div>
-                            </td>
-                          </tr>
-                        {% endfor %}
-                      </tbody>
-                    </table>
-                  </div>
-                  {% if page_obj and page_obj.paginator.num_pages > 1 %}
-                  <div class="d-flex justify-content-between align-items-center px-3 py-2 border-top">
-                    <small class="text-secondary">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</small>
-                    <nav aria-label="Incident reports pages">
-                      <ul class="pagination pagination-sm mb-0">
-                        {% if page_obj.has_previous %}
-                        <li class="page-item">
-                          <a class="page-link ajax-reports-link" href="?page={{ page_obj.previous_page_number }}{% if current_status %}&status={{ current_status }}{% endif %}">Previous</a>
-                        </li>
-                        {% else %}
-                        <li class="page-item disabled"><span class="page-link">Previous</span></li>
-                        {% endif %}
-
-                        {% if page_obj.has_next %}
-                        <li class="page-item">
-                          <a class="page-link ajax-reports-link" href="?page={{ page_obj.next_page_number }}{% if current_status %}&status={{ current_status }}{% endif %}">Next</a>
-                        </li>
-                        {% else %}
-                        <li class="page-item disabled"><span class="page-link">Next</span></li>
-                        {% endif %}
-                      </ul>
-                    </nav>
-                  </div>
-                  {% endif %}
-                  {% else %}
-                  <div class="text-center py-5 px-3">
-                    <div class="mb-3">
-                      <i class="ti ti-inbox display-1 text-muted"></i>
-                    </div>
-                    {% if report_stats.total > 0 or report_stats.trashed > 0 %}
-                    <h5 class="text-muted mb-2">No Reports Match This Filter</h5>
-                    <p class="text-secondary small mb-4">Try adjusting your search text or status filter.</p>
-                    {% else %}
-                    <h5 class="text-muted mb-2">No Incident Reports Yet</h5>
-                    <p class="text-secondary small mb-4">Create your first incident report to get started.</p>
-                    {% endif %}
-                    <button type="button" class="btn btn-primary btn-sm" id="goToCreateBtn">
-                      <i class="ti ti-plus me-1"></i>Create New Report
-                    </button>
-                  </div>
-                  {% endif %}
+              <div class="card-body p-0 vfm-progressive-region is-swapping" id="reportsTableRegion" aria-live="polite">
+                <div class="vfm-region-inner is-entering">
+                  {% include "vfmDigitalSystem/includes/skeletons/table.html" %}
                 </div>
               </div>
             </div>
@@ -534,7 +339,9 @@
                 {% csrf_token %}
 
                 <!-- Section 1: Report Identification -->
-                <div class="mb-4">
+                <div class="vfm-progressive-region mb-4">
+                  <div class="vfm-region-inner is-entering">
+                <div class="mb-0">
                   <h6 class="small fw-semibold text-secondary text-uppercase mb-3 section-header" style="letter-spacing: 0.45px;">
                     <i class="ti ti-info-circle me-1"></i>Report Identification
                   </h6>
@@ -561,11 +368,15 @@
                     </div>
                   </div>
                 </div>
+                  </div>
+                </div>
 
                 <hr class="my-4">
 
                 <!-- Section 2: Incident Details -->
-                <div class="mb-4">
+                <div class="vfm-progressive-region mb-4">
+                  <div class="vfm-region-inner is-entering">
+                <div class="mb-0">
                   <h6 class="small fw-semibold text-secondary text-uppercase mb-3 section-header" style="letter-spacing: 0.45px;">
                     <i class="ti ti-alert-triangle me-1"></i>Incident Details
                   </h6>
@@ -588,11 +399,15 @@
                     {{ form.corrective_actions }}
                   </div>
                 </div>
+                  </div>
+                </div>
 
                 <hr class="my-4">
 
                 <!-- Section 3: Financial & Reputational Impact -->
-                <div class="mb-4">
+                <div class="vfm-progressive-region mb-4">
+                  <div class="vfm-region-inner is-entering">
+                <div class="mb-0">
                   <h6 class="small fw-semibold text-secondary text-uppercase mb-3 section-header" style="letter-spacing: 0.45px;">
                     <i class="ti ti-coin me-1"></i>Financial & Reputational Impact
                   </h6>
@@ -647,11 +462,15 @@
                     </div>
                   </div>
                 </div>
+                  </div>
+                </div>
 
                 <hr class="my-4">
 
                 <!-- Section 4: Signature -->
-                <div class="mb-4">
+                <div class="vfm-progressive-region mb-4">
+                  <div class="vfm-region-inner is-entering">
+                <div class="mb-0">
                   <h6 class="small fw-semibold text-secondary text-uppercase mb-3 section-header" style="letter-spacing: 0.45px;">
                     <i class="ti ti-signature me-1"></i>Signature Authorization
                   </h6>
@@ -704,11 +523,15 @@
 
                   <small class="text-secondary d-block mt-2" style="font-size: 0.65rem;">*Your signature is required to submit this report</small>
                 </div>
+                  </div>
+                </div>
 
                 <hr class="my-4">
 
                 <!-- Section 5: Important Notes -->
-                <div class="mb-4 p-3 bg-info bg-opacity-10 rounded-2 border border-info border-opacity-25">
+                <div class="vfm-progressive-region mb-4">
+                  <div class="vfm-region-inner is-entering">
+                <div class="mb-0 p-3 bg-info bg-opacity-10 rounded-2 border border-info border-opacity-25">
                   <h6 class="small fw-semibold text-info mb-2">
                     <i class="ti ti-info-circle me-1"></i>Important Instructions
                   </h6>
@@ -718,8 +541,12 @@
                     <li><strong>3.</strong> Report should be factual and brief. Attach supportive documents where applicable</li>
                   </ul>
                 </div>
+                  </div>
+                </div>
 
                 <!-- Form Actions -->
+                <div class="vfm-progressive-region">
+                  <div class="vfm-region-inner is-entering">
                 <div class="d-flex gap-2 justify-content-end pt-3 border-top">
                   <button type="reset" class="btn btn-outline-secondary btn-sm small">
                     <i class="ti ti-refresh me-1"></i>Reset
@@ -729,6 +556,8 @@
                       <i class="ti ti-check me-1"></i>Submit Report
                     </span>
                   </button>
+                </div>
+                  </div>
                 </div>
 
               </form>
@@ -870,7 +699,10 @@
   </div>
 </div>
 
+{% endblock %}
+
 {% block extra_js %}
+<script src="{% static 'vfmDigitalSystem/assets/js/vfm-skeleton.js' %}"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.25/jspdf.plugin.autotable.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -882,6 +714,24 @@
   if (window.__vfmReportsDashboardInit) return;
   window.__vfmReportsDashboardInit = true;
 
+  var applySearchRef = null;
+  var clearSearchRef = null;
+
+  if (window.VfmPageSearch) {
+    window.VfmPageSearch.register(
+      function(path) { return /\/reports\/?$/.test(path); },
+      function(query) {
+        if (applySearchRef) applySearchRef(query);
+      },
+      {
+        placeholder: 'Search reports by ref, department, status…',
+        onClear: function(inputEl) {
+          if (clearSearchRef) clearSearchRef(inputEl);
+        }
+      }
+    );
+  }
+
 document.addEventListener('DOMContentLoaded', function() {
   const deleteModalElement = document.getElementById('deleteReportModal');
   const deleteReportText = document.getElementById('deleteReportText');
@@ -891,44 +741,79 @@ document.addEventListener('DOMContentLoaded', function() {
   let reportsChartInstance = null;
   let dashboardLoadToken = 0;
   let lastDashboardUrl = window.location.href;
+  let lastDashboardState = null;
+  let cachedDashboardStats = null;
+  let createFormRevealed = false;
+  let activeSearchQuery = '';
+  let tableFetchController = null;
 
-  const reportsDashSkel = {
-    stats: function() {
-      var cells = '';
-      for (var i = 0; i < 6; i++) {
-        cells += '<div class="col-sm-6 col-lg-2"><div class="card border-0 shadow-sm h-100"><div class="card-body text-center py-2">' +
-          '<div class="vfm-skel vfm-skel-line mx-auto mb-2" style="width:64%"></div>' +
-          '<div class="vfm-skel vfm-skel-line-lg mx-auto" style="width:42%"></div></div></div></div>';
-      }
-      return '<div class="row g-2 mb-3">' + cells + '</div>';
-    },
-    chart: function() {
-      return '<div class="vfm-skel vfm-skel-chart w-100" role="presentation" aria-hidden="true"></div>';
-    },
-    table: function() {
-      var rows = '';
-      for (var i = 0; i < 8; i++) {
-        rows += '<tr><td class="ps-4 py-3"><div class="vfm-skel vfm-skel-line" style="width:76px"></div></td>' +
-          '<td class="py-3"><div class="vfm-skel vfm-skel-line" style="width:88px"></div></td>' +
-          '<td class="py-3"><div class="vfm-skel vfm-skel-line" style="width:58%"></div></td>' +
-          '<td class="py-3"><div class="vfm-skel vfm-skel-line" style="width:80px"></div></td>' +
-          '<td class="py-3"><div class="vfm-skel vfm-skel-line" style="width:100px"></div></td>' +
-          '<td class="text-center py-3"><div class="vfm-skel vfm-skel-btn d-inline-block" style="width:128px"></div></td></tr>';
-      }
-      return '<div class="table-responsive"><table class="table table-hover align-middle mb-0">' +
-        '<thead class="table-light"><tr><th class="ps-4 small fw-semibold">Ref No.</th><th class="small fw-semibold">Date</th>' +
-        '<th class="small fw-semibold">Department</th><th class="small fw-semibold">Status</th>' +
-        '<th class="small fw-semibold">Submitted By</th><th class="small fw-semibold text-center">Actions</th></tr></thead>' +
-        '<tbody>' + rows + '</tbody></table></div>';
-    }
-  };
+  const skel = window.VfmSkeleton;
+  const skelTpl = skel ? skel.templates : {};
 
   const parseReportsDashboardUrl = function(url) {
     var u = new URL(url, window.location.origin);
     var status = (u.searchParams.get('status') || 'all').toLowerCase();
     var page = u.searchParams.get('page') || '1';
-    return { status: status, page: page, href: u.pathname + u.search };
+    var q = (u.searchParams.get('q') || '').trim();
+    return { status: status, page: page, q: q, href: u.pathname + u.search };
   };
+
+  const buildDashboardUrl = function(parsed) {
+    var container = document.getElementById('reportsDynamicContainer');
+    var root = normalizeReportsBase(container ? container.dataset.reportsBaseUrl : window.location.pathname);
+    var params = new URLSearchParams();
+    if (parsed.status && parsed.status !== 'all') params.set('status', parsed.status);
+    if (parsed.page && String(parsed.page) !== '1') params.set('page', String(parsed.page));
+    if (parsed.q) params.set('q', parsed.q);
+    var qs = params.toString();
+    return root + (qs ? '?' + qs : '');
+  };
+
+  const syncSearchInUrl = function(q, replace) {
+    var u = new URL(window.location.href);
+    if (q) {
+      u.searchParams.set('q', q);
+    } else {
+      u.searchParams.delete('q');
+    }
+    if (replace || !q) {
+      u.searchParams.delete('page');
+    }
+    var next = u.pathname + u.search;
+    if (replace) {
+      window.history.replaceState({ url: next }, '', next);
+    }
+    return next;
+  };
+
+  const ensureReportsListTabActive = function() {
+    var reportsTab = document.getElementById('reports-tab');
+    if (reportsTab && !reportsTab.classList.contains('active')) {
+      reportsTab.click();
+    }
+  };
+
+  const applyReportsSearch = function(query) {
+    activeSearchQuery = (query || '').trim();
+    ensureReportsListTabActive();
+
+    var parsed = parseReportsDashboardUrl(window.location.href);
+    parsed.q = activeSearchQuery;
+    parsed.page = '1';
+    var url = buildDashboardUrl(parsed);
+
+    loadReportsDashboard(url, false, null, { tableOnly: true });
+    syncSearchInUrl(activeSearchQuery, true);
+  };
+
+  const clearReportsSearch = function(inputEl) {
+    activeSearchQuery = '';
+    if (inputEl) inputEl.value = '';
+    applyReportsSearch('');
+  };
+
+  applySearchRef = applyReportsSearch;
+  clearSearchRef = clearReportsSearch;
 
   const normalizeReportsBase = function(raw) {
     if (!raw) return '/vfmDigitalSystem/reports/';
@@ -938,32 +823,24 @@ document.addEventListener('DOMContentLoaded', function() {
   };
 
   const setRegionInnerHtml = function(regionEl, html) {
-    if (!regionEl) return;
-    var inner = regionEl.querySelector('.vfm-region-inner');
-    if (!inner) {
-      regionEl.innerHTML = html;
-      return;
-    }
-    inner.classList.remove('is-visible');
-    inner.classList.add('is-entering');
-    inner.innerHTML = html;
-    window.requestAnimationFrame(function() {
-      inner.classList.remove('is-entering');
-      inner.classList.add('is-visible');
-    });
+    if (skel) skel.setContent(regionEl, html);
   };
 
   const setRegionError = function(regionEl, message, onRetry) {
-    if (!regionEl) return;
-    var inner = regionEl.querySelector('.vfm-region-inner');
-    var target = inner || regionEl;
-    target.innerHTML =
-      '<div class="vfm-region-error text-start" role="alert">' +
-      '<div class="fw-semibold text-secondary small mb-1">Could not load this section</div>' +
-      '<div class="text-muted small mb-2">' + (message || 'Something went wrong.') + '</div>' +
-      '<button type="button" class="btn btn-sm btn-outline-primary">Retry</button></div>';
-    var btn = target.querySelector('button');
-    if (btn) btn.addEventListener('click', onRetry);
+    if (skel) skel.setError(regionEl, message, onRetry);
+  };
+
+  const getLoadScope = function(parsed, retryRegion, options) {
+    options = options || {};
+    if (options.tableOnly) return { stats: false, chart: false, table: true };
+    if (retryRegion === 'stats') return { stats: true, chart: false, table: false };
+    if (retryRegion === 'chart') return { stats: false, chart: true, table: false };
+    if (retryRegion === 'table') return { stats: false, chart: false, table: true };
+    if (!lastDashboardState) return { stats: true, chart: true, table: true };
+    if (parsed.status !== lastDashboardState.status) return { stats: true, chart: true, table: true };
+    if (parsed.q !== lastDashboardState.q) return { stats: false, chart: false, table: true };
+    if (parsed.page !== lastDashboardState.page) return { stats: false, chart: false, table: true };
+    return { stats: true, chart: true, table: true };
   };
 
   const formatReportDateIso = function(iso) {
@@ -1006,22 +883,34 @@ document.addEventListener('DOMContentLoaded', function() {
   const buildTableSectionHtml = function(payload, stats, reportsBase) {
     var root = normalizeReportsBase(reportsBase);
     var currentStatus = payload.current_status || 'all';
+    var searchQuery = payload.search_query || '';
     var rows = payload.reports || [];
     var page = payload.page || 1;
     var numPages = payload.num_pages || 1;
 
     function pageHref(p) {
-      var q = 'page=' + encodeURIComponent(String(p));
-      if (currentStatus && currentStatus !== 'all') {
-        q = 'status=' + encodeURIComponent(currentStatus) + '&' + q;
-      }
-      return root + '?' + q;
+      var params = new URLSearchParams();
+      if (currentStatus && currentStatus !== 'all') params.set('status', currentStatus);
+      if (p && String(p) !== '1') params.set('page', String(p));
+      if (searchQuery) params.set('q', searchQuery);
+      var qs = params.toString();
+      return root + (qs ? '?' + qs : '');
     }
 
     if (!rows.length) {
       var hasAny = stats && (stats.total > 0 || stats.trashed > 0);
-      var title = hasAny ? 'No Reports Match This Filter' : 'No Incident Reports Yet';
-      var desc = hasAny ? 'Try adjusting your search text or status filter.' : 'Create your first incident report to get started.';
+      var title;
+      var desc;
+      if (searchQuery) {
+        title = 'No Reports Match Your Search';
+        desc = 'Try different keywords or clear the search field to see all reports.';
+      } else if (hasAny) {
+        title = 'No Reports Match This Filter';
+        desc = 'Try adjusting your status filter.';
+      } else {
+        title = 'No Incident Reports Yet';
+        desc = 'Create your first incident report to get started.';
+      }
       return '<div class="text-center py-5 px-3">' +
         '<div class="mb-3"><i class="ti ti-inbox display-1 text-muted"></i></div>' +
         '<h5 class="text-muted mb-2">' + title + '</h5>' +
@@ -1076,8 +965,10 @@ document.addEventListener('DOMContentLoaded', function() {
     var labels = [];
     var counts = [];
     try {
-      labels = JSON.parse(el.dataset.labels || '[]');
-      counts = JSON.parse(el.dataset.counts || '[]');
+      if (el.dataset.labels && el.dataset.counts) {
+        labels = JSON.parse(el.dataset.labels);
+        counts = JSON.parse(el.dataset.counts);
+      }
     } catch (error) {
       labels = [];
       counts = [];
@@ -1110,7 +1001,8 @@ document.addEventListener('DOMContentLoaded', function() {
     });
   };
 
-  const loadReportsDashboard = async function(url, pushHistory, retryRegion) {
+  const loadReportsDashboard = async function(url, pushHistory, retryRegion, options) {
+    options = options || {};
     var container = document.getElementById('reportsDynamicContainer');
     if (!container || !container.dataset.apiStatsUrl) {
       window.location.href = url;
@@ -1126,64 +1018,62 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     var parsed = parseReportsDashboardUrl(url);
+    if (options.preserveSearch !== false) {
+      parsed.q = activeSearchQuery || parsed.q;
+    }
+    activeSearchQuery = parsed.q || '';
     var token = ++dashboardLoadToken;
-    if (!retryRegion) {
-      lastDashboardUrl = url;
+    var scope = getLoadScope(parsed, retryRegion, options);
+    if (!retryRegion && !options.tableOnly) {
+      lastDashboardUrl = buildDashboardUrl(parsed);
     }
 
     var statusSelect = document.getElementById('reportStatusFilter');
-    if (statusSelect && !retryRegion) {
+    if (statusSelect && !retryRegion && !options.tableOnly) {
       statusSelect.value = parsed.status;
     }
 
     var reportsBase = container.dataset.reportsBaseUrl || window.location.pathname;
 
     var applySkeleton = function(region, key, html) {
-      if (retryRegion && retryRegion !== key) return;
-      if (!retryRegion) {
-        region.classList.add('is-swapping');
-      }
-      setRegionInnerHtml(region, html);
+      if (!scope[key]) return;
+      if (skel) skel.applySkeleton(region, html);
     };
 
-    if (!retryRegion) {
-      applySkeleton(statsRegion, 'stats', reportsDashSkel.stats());
+    if (scope.stats) applySkeleton(statsRegion, 'stats', skelTpl.statsCards ? skelTpl.statsCards() : '');
+    if (scope.chart) {
       if (reportsChartInstance) {
         reportsChartInstance.destroy();
         reportsChartInstance = null;
       }
-      applySkeleton(chartRegion, 'chart', reportsDashSkel.chart());
-      applySkeleton(tableRegion, 'table', reportsDashSkel.table());
-    } else if (retryRegion === 'stats') {
-      applySkeleton(statsRegion, 'stats', reportsDashSkel.stats());
-    } else if (retryRegion === 'chart') {
-      if (reportsChartInstance) {
-        reportsChartInstance.destroy();
-        reportsChartInstance = null;
-      }
-      applySkeleton(chartRegion, 'chart', reportsDashSkel.chart());
-    } else if (retryRegion === 'table') {
-      applySkeleton(tableRegion, 'table', reportsDashSkel.table());
+      applySkeleton(chartRegion, 'chart', skelTpl.chart ? skelTpl.chart() : '');
     }
+    if (scope.table) applySkeleton(tableRegion, 'table', skelTpl.table ? skelTpl.table() : '');
 
     var statsUrl = container.dataset.apiStatsUrl;
     var chartUrl = container.dataset.apiChartUrl + '?status=' + encodeURIComponent(parsed.status);
-    var tableUrl = container.dataset.apiTableUrl + '?status=' + encodeURIComponent(parsed.status) + '&page=' + encodeURIComponent(parsed.page);
+    var tableUrl = container.dataset.apiTableUrl
+      + '?status=' + encodeURIComponent(parsed.status)
+      + '&page=' + encodeURIComponent(parsed.page);
+    if (parsed.q) {
+      tableUrl += '&q=' + encodeURIComponent(parsed.q);
+    }
 
     var xhrHeaders = { 'X-Requested-With': 'XMLHttpRequest' };
 
     var finishSwap = function(region) {
       if (token !== dashboardLoadToken) return;
-      region.classList.remove('is-swapping');
+      if (skel) skel.finishSwap(region);
     };
 
     var loadStats = async function() {
-      if (retryRegion && retryRegion !== 'stats') return;
+      if (!scope.stats) return;
       try {
         var r = await fetch(statsUrl, { headers: xhrHeaders, cache: 'no-store' });
         var data = await r.json();
         if (token !== dashboardLoadToken) return;
         if (!r.ok || !data.success) throw new Error(data.error || 'Failed to load statistics');
+        cachedDashboardStats = data.stats;
         setRegionInnerHtml(statsRegion, buildStatsCardsHtml(data.stats, parsed.status, reportsBase));
         finishSwap(statsRegion);
         bindReportsAreaInteractions();
@@ -1195,19 +1085,19 @@ document.addEventListener('DOMContentLoaded', function() {
     };
 
     var loadChart = async function() {
-      if (retryRegion && retryRegion !== 'chart') return;
+      if (!scope.chart) return;
       try {
         var r = await fetch(chartUrl, { headers: xhrHeaders, cache: 'no-store' });
         var data = await r.json();
         if (token !== dashboardLoadToken) return;
         if (!r.ok || !data.success) throw new Error(data.error || 'Failed to load chart');
-        setRegionInnerHtml(chartRegion, '<canvas id="reportsChart" height="80"></canvas>');
+        setRegionInnerHtml(chartRegion, '<div class="reports-chart-wrap"><canvas id="reportsChart"></canvas></div>');
         var canvas = document.getElementById('reportsChart');
         if (canvas) {
           canvas.dataset.labels = JSON.stringify(data.labels || []);
           canvas.dataset.counts = JSON.stringify(data.counts || []);
         }
-        renderReportsChart();
+        window.requestAnimationFrame(renderReportsChart);
         finishSwap(chartRegion);
       } catch (err) {
         if (token !== dashboardLoadToken) return;
@@ -1217,20 +1107,30 @@ document.addEventListener('DOMContentLoaded', function() {
     };
 
     var loadTable = async function() {
-      if (retryRegion && retryRegion !== 'table') return;
+      if (!scope.table) return;
+      if (tableFetchController) {
+        tableFetchController.abort();
+      }
+      tableFetchController = new AbortController();
+      var signal = tableFetchController.signal;
       try {
-        var r = await fetch(tableUrl, { headers: xhrHeaders, cache: 'no-store' });
+        var r = await fetch(tableUrl, { headers: xhrHeaders, cache: 'no-store', signal: signal });
         var data = await r.json();
         if (token !== dashboardLoadToken) return;
         if (!r.ok || !data.success) throw new Error(data.error || 'Failed to load reports list');
-        var statsSnapshot = null;
-        try {
-          var rs = await fetch(statsUrl, { headers: xhrHeaders, cache: 'no-store' });
-          var sj = await rs.json();
-          if (rs.ok && sj.success) statsSnapshot = sj.stats;
-        } catch (ignore) { /* empty table empty-state still works */ }
+        var statsForTable = cachedDashboardStats;
+        if (!statsForTable) {
+          try {
+            var rs = await fetch(statsUrl, { headers: xhrHeaders, cache: 'no-store' });
+            var sj = await rs.json();
+            if (rs.ok && sj.success) {
+              statsForTable = sj.stats;
+              cachedDashboardStats = sj.stats;
+            }
+          } catch (ignore) { /* empty-state fallback */ }
+        }
         if (token !== dashboardLoadToken) return;
-        setRegionInnerHtml(tableRegion, buildTableSectionHtml(data, statsSnapshot, reportsBase));
+        setRegionInnerHtml(tableRegion, buildTableSectionHtml(data, statsForTable, reportsBase));
         finishSwap(tableRegion);
         var tabBadge = document.querySelector('#reports-tab .badge');
         var count = typeof data.total_count === 'number' ? data.total_count : 0;
@@ -1245,13 +1145,16 @@ document.addEventListener('DOMContentLoaded', function() {
               reportsTab.appendChild(b);
             }
           }
-        } else if (tabBadge) {
+        } else if (tabBadge && !parsed.q) {
           tabBadge.remove();
+        } else if (tabBadge && parsed.q) {
+          tabBadge.textContent = '0';
         }
         bindReportsAreaInteractions();
       } catch (err) {
+        if (err && err.name === 'AbortError') return;
         if (token !== dashboardLoadToken) return;
-        setRegionError(tableRegion, err.message, function() { loadReportsDashboard(lastDashboardUrl || window.location.href, false, 'table'); });
+        setRegionError(tableRegion, err.message, function() { loadReportsDashboard(buildDashboardUrl(parsed), false, 'table', options); });
         finishSwap(tableRegion);
       }
     };
@@ -1260,8 +1163,12 @@ document.addEventListener('DOMContentLoaded', function() {
     loadChart();
     loadTable();
 
-    if (pushHistory && !retryRegion) {
-      window.history.pushState({ url: url }, '', parsed.href);
+    if (!retryRegion) {
+      lastDashboardState = { status: parsed.status, page: parsed.page, q: parsed.q || '' };
+    }
+
+    if (pushHistory && !retryRegion && !options.tableOnly) {
+      window.history.pushState({ url: buildDashboardUrl(parsed) }, '', buildDashboardUrl(parsed));
     }
   };
 
@@ -1303,8 +1210,11 @@ document.addEventListener('DOMContentLoaded', function() {
     if (statusFilter && filterForm && statusFilter.dataset.boundStatus !== '1') {
       statusFilter.dataset.boundStatus = '1';
       statusFilter.addEventListener('change', function() {
-        const url = `${filterForm.action || window.location.pathname}?status=${encodeURIComponent(statusFilter.value || 'all')}`;
-        ajaxReplaceReportsArea(url);
+        activeSearchQuery = '';
+        var searchInput = document.getElementById('topbarPageSearchInput');
+        if (searchInput) searchInput.value = '';
+        var parsed = { status: statusFilter.value || 'all', page: '1', q: '' };
+        ajaxReplaceReportsArea(buildDashboardUrl(parsed));
       });
     }
 
@@ -1385,11 +1295,40 @@ document.addEventListener('DOMContentLoaded', function() {
   }
 
   window.addEventListener('popstate', function() {
+    var parsed = parseReportsDashboardUrl(window.location.href);
+    activeSearchQuery = parsed.q || '';
+    var searchInput = document.getElementById('topbarPageSearchInput');
+    if (searchInput) searchInput.value = activeSearchQuery;
     ajaxReplaceReportsArea(window.location.href, false);
   });
 
   bindReportsAreaInteractions();
-  renderReportsChart();
+
+  if (window.VfmPageSearch) {
+    window.VfmPageSearch.applyPlaceholder(document.getElementById('topbarPageSearchInput'));
+    document.body.classList.add('topbar-search-mode-reports');
+  }
+
+  var dashboardContainer = document.getElementById('reportsDynamicContainer');
+  if (dashboardContainer && dashboardContainer.dataset.apiStatsUrl && document.getElementById('reportsStatsRegion')) {
+    var initialParsed = parseReportsDashboardUrl(window.location.href);
+    activeSearchQuery = initialParsed.q || '';
+    var topbarSearch = document.getElementById('topbarPageSearchInput');
+    if (topbarSearch && activeSearchQuery) {
+      topbarSearch.value = activeSearchQuery;
+    }
+    loadReportsDashboard(window.location.href, false);
+  }
+
+  var createTab = document.getElementById('create-tab');
+  var createContent = document.getElementById('create-content');
+  if (createTab && createContent && skel) {
+    createTab.addEventListener('shown.bs.tab', function() {
+      if (createFormRevealed) return;
+      createFormRevealed = true;
+      skel.progressiveReveal(createContent, '.vfm-progressive-region', 75);
+    });
+  }
 });
 
 })();
@@ -1841,6 +1780,4 @@ const confirmUploadBtn = document.getElementById('confirmUploadBtn');
   document.addEventListener('DOMContentLoaded', initializeSignature);
 })();
 </script>
-{% endblock %}
-
 {% endblock %}
