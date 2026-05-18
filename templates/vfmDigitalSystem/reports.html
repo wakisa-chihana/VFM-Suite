@@ -229,7 +229,7 @@
     <!-- Reports List Tab -->
     <div class="tab-pane fade show active" id="reports-content" role="tabpanel" aria-labelledby="reports-tab">
       <div class="row">
-        <div class="col-12">
+        <div class="col-12" id="reportsDynamicContainer">
           {% if incident_reports %}
             <!-- Reports List -->
             <div class="card border-0 shadow-sm">
@@ -254,7 +254,7 @@
                 </form>
                 <div class="row g-2 mb-3">
                   <div class="col-sm-6 col-lg-2">
-                    <a href="{% url 'reports' %}" class="text-decoration-none">
+                    <a href="{% url 'reports' %}" class="text-decoration-none ajax-reports-link">
                       <div class="card border-0 shadow-sm h-100 {% if current_status == 'all' %}bg-light{% endif %}">
                         <div class="card-body text-center py-2">
                           <div class="small text-secondary"><i class="ti ti-list-details me-1"></i>Total</div>
@@ -264,7 +264,7 @@
                     </a>
                   </div>
                   <div class="col-sm-6 col-lg-2">
-                    <a href="{% url 'reports' %}?status=submitted" class="text-decoration-none">
+                    <a href="{% url 'reports' %}?status=submitted" class="text-decoration-none ajax-reports-link">
                       <div class="card border-0 shadow-sm h-100 {% if current_status == 'submitted' %}bg-light{% endif %}">
                         <div class="card-body text-center py-2">
                           <div class="small text-secondary"><i class="ti ti-send me-1"></i>Submitted</div>
@@ -274,7 +274,7 @@
                     </a>
                   </div>
                   <div class="col-sm-6 col-lg-2">
-                    <a href="{% url 'reports' %}?status=under_review" class="text-decoration-none">
+                    <a href="{% url 'reports' %}?status=under_review" class="text-decoration-none ajax-reports-link">
                       <div class="card border-0 shadow-sm h-100 {% if current_status == 'under_review' %}bg-light{% endif %}">
                         <div class="card-body text-center py-2">
                           <div class="small text-secondary"><i class="ti ti-search me-1"></i>Review</div>
@@ -284,7 +284,7 @@
                     </a>
                   </div>
                   <div class="col-sm-6 col-lg-2">
-                    <a href="{% url 'reports' %}?status=resolved" class="text-decoration-none">
+                    <a href="{% url 'reports' %}?status=resolved" class="text-decoration-none ajax-reports-link">
                       <div class="card border-0 shadow-sm h-100 {% if current_status == 'resolved' %}bg-light{% endif %}">
                         <div class="card-body text-center py-2">
                           <div class="small text-secondary"><i class="ti ti-check me-1"></i>Resolved</div>
@@ -294,7 +294,7 @@
                     </a>
                   </div>
                   <div class="col-sm-6 col-lg-2">
-                    <a href="{% url 'reports' %}?status=draft" class="text-decoration-none">
+                    <a href="{% url 'reports' %}?status=draft" class="text-decoration-none ajax-reports-link">
                       <div class="card border-0 shadow-sm h-100 {% if current_status == 'draft' %}bg-light{% endif %}">
                         <div class="card-body text-center py-2">
                           <div class="small text-secondary"><i class="ti ti-edit me-1"></i>Draft</div>
@@ -304,7 +304,7 @@
                     </a>
                   </div>
                   <div class="col-sm-6 col-lg-2">
-                    <a href="{% url 'reports' %}?status=trashed" class="text-decoration-none">
+                    <a href="{% url 'reports' %}?status=trashed" class="text-decoration-none ajax-reports-link">
                       <div class="card border-0 shadow-sm h-100 {% if current_status == 'trashed' %}bg-light{% endif %}">
                         <div class="card-body text-center py-2">
                           <div class="small text-secondary"><i class="ti ti-trash me-1"></i>Trashed</div>
@@ -315,10 +315,10 @@
                   </div>
                 </div>
                 <div class="mb-3">
-                  <canvas id="reportsChart" height="80"></canvas>
+                  <canvas id="reportsChart" height="80" data-labels="{{ chart_labels_json|escapejs }}" data-counts="{{ chart_counts_json|escapejs }}"></canvas>
                 </div>
               </div>
-              <div class="card-body p-0">
+              <div class="card-body p-0" id="reportsListContainer">
                 <div class="table-responsive">
                   <table class="table table-hover align-middle mb-0">
                     <thead class="table-light">
@@ -377,7 +377,7 @@
                     <ul class="pagination pagination-sm mb-0">
                       {% if page_obj.has_previous %}
                       <li class="page-item">
-                        <a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if current_status %}&status={{ current_status }}{% endif %}">Previous</a>
+                        <a class="page-link ajax-reports-link" href="?page={{ page_obj.previous_page_number }}{% if current_status %}&status={{ current_status }}{% endif %}">Previous</a>
                       </li>
                       {% else %}
                       <li class="page-item disabled"><span class="page-link">Previous</span></li>
@@ -385,7 +385,7 @@
 
                       {% if page_obj.has_next %}
                       <li class="page-item">
-                        <a class="page-link" href="?page={{ page_obj.next_page_number }}{% if current_status %}&status={{ current_status }}{% endif %}">Next</a>
+                        <a class="page-link ajax-reports-link" href="?page={{ page_obj.next_page_number }}{% if current_status %}&status={{ current_status }}{% endif %}">Next</a>
                       </li>
                       {% else %}
                       <li class="page-item disabled"><span class="page-link">Next</span></li>
@@ -797,37 +797,174 @@
 {% block content_js %}
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-  // Go to create button in empty state
-  const goToCreateBtn = document.getElementById('goToCreateBtn');
-  if (goToCreateBtn) {
-    goToCreateBtn.addEventListener('click', function() {
-      document.getElementById('create-tab').click();
-    });
-  }
-
-  // Delete report functionality
-  const deleteButtons = document.querySelectorAll('.delete-report');
   const deleteModalElement = document.getElementById('deleteReportModal');
   const deleteReportText = document.getElementById('deleteReportText');
   const confirmDeleteReportBtn = document.getElementById('confirmDeleteReportBtn');
   const deleteReportModal = deleteModalElement ? bootstrap.Modal.getOrCreateInstance(deleteModalElement) : null;
   let pendingDeleteReportId = '';
+  let reportsChartInstance = null;
 
-  deleteButtons.forEach(btn => {
-    btn.addEventListener('click', function(e) {
-      e.preventDefault();
-      pendingDeleteReportId = this.dataset.reportId || '';
-      const reportRef = this.dataset.reportRef || 'this report';
+  const renderReportsChart = function() {
+    const el = document.getElementById('reportsChart');
+    if (!el || typeof Chart === 'undefined') return;
 
-      if (deleteReportText) {
-        deleteReportText.textContent = `This will move incident report ${reportRef} to trash.`;
-      }
+    let labels = [];
+    let counts = [];
+    try {
+      labels = JSON.parse(el.dataset.labels || '[]');
+      counts = JSON.parse(el.dataset.counts || '[]');
+    } catch (error) {
+      labels = [];
+      counts = [];
+    }
 
-      if (deleteReportModal) {
-        deleteReportModal.show();
+    if (reportsChartInstance) {
+      reportsChartInstance.destroy();
+      reportsChartInstance = null;
+    }
+
+    reportsChartInstance = new Chart(el.getContext('2d'), {
+      type: 'line',
+      data: {
+        labels: labels,
+        datasets: [{
+          label: 'Reports (last 7 days)',
+          data: counts,
+          backgroundColor: 'rgba(249,115,22,0.08)',
+          borderColor: 'rgba(249,115,22,0.9)',
+          pointBackgroundColor: 'rgba(249,115,22,1)',
+          fill: true,
+          tension: 0.25,
+        }]
+      },
+      options: {
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: { y: { beginAtZero: true, precision: 0 } }
       }
     });
-  });
+  };
+
+  const ajaxReplaceReportsArea = async function(url, pushHistory = true) {
+    const currentContainer = document.getElementById('reportsDynamicContainer');
+    if (!currentContainer) {
+      window.location.href = url;
+      return;
+    }
+
+    currentContainer.style.opacity = '0.55';
+    try {
+      const response = await fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+      if (!response.ok) throw new Error('Failed to load reports view');
+
+      const html = await response.text();
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      const nextContainer = doc.getElementById('reportsDynamicContainer');
+      if (!nextContainer) throw new Error('Reports container not found');
+
+      currentContainer.replaceWith(nextContainer);
+
+      const nextBadge = doc.querySelector('#reports-tab .badge');
+      const currentBadge = document.querySelector('#reports-tab .badge');
+      if (currentBadge && nextBadge) {
+        currentBadge.textContent = nextBadge.textContent;
+      } else if (currentBadge && !nextBadge) {
+        currentBadge.remove();
+      } else if (!currentBadge && nextBadge) {
+        const reportsTab = document.getElementById('reports-tab');
+        if (reportsTab) reportsTab.appendChild(nextBadge.cloneNode(true));
+      }
+
+      bindReportsAreaInteractions();
+      renderReportsChart();
+
+      if (pushHistory) {
+        window.history.pushState({ url: url }, '', url);
+      }
+    } catch (error) {
+      window.location.href = url;
+    } finally {
+      const refreshed = document.getElementById('reportsDynamicContainer');
+      if (refreshed) refreshed.style.opacity = '';
+    }
+  };
+
+  const bindDeleteButtons = function() {
+    const deleteButtons = document.querySelectorAll('.delete-report');
+    deleteButtons.forEach(btn => {
+      if (btn.dataset.boundDelete === '1') return;
+      btn.dataset.boundDelete = '1';
+      btn.addEventListener('click', function(e) {
+        e.preventDefault();
+        pendingDeleteReportId = this.dataset.reportId || '';
+        const reportRef = this.dataset.reportRef || 'this report';
+
+        if (deleteReportText) {
+          deleteReportText.textContent = `This will move incident report ${reportRef} to trash.`;
+        }
+
+        if (deleteReportModal) {
+          deleteReportModal.show();
+        }
+      });
+    });
+  };
+
+  const bindReportsAreaInteractions = function() {
+    const goToCreateBtn = document.getElementById('goToCreateBtn');
+    if (goToCreateBtn && goToCreateBtn.dataset.boundCreate !== '1') {
+      goToCreateBtn.dataset.boundCreate = '1';
+      goToCreateBtn.addEventListener('click', function() {
+        const createTab = document.getElementById('create-tab');
+        if (createTab) createTab.click();
+      });
+    }
+
+    const statusFilter = document.getElementById('reportStatusFilter');
+    const filterForm = document.getElementById('reportFilterForm');
+    if (statusFilter && filterForm && statusFilter.dataset.boundStatus !== '1') {
+      statusFilter.dataset.boundStatus = '1';
+      statusFilter.addEventListener('change', function() {
+        const url = `${filterForm.action || window.location.pathname}?status=${encodeURIComponent(statusFilter.value || 'all')}`;
+        ajaxReplaceReportsArea(url);
+      });
+    }
+
+    const ajaxLinks = document.querySelectorAll('#reportsDynamicContainer a.ajax-reports-link');
+    ajaxLinks.forEach(link => {
+      if (link.dataset.boundAjax === '1') return;
+      link.dataset.boundAjax = '1';
+      link.addEventListener('click', function(e) {
+        e.preventDefault();
+        ajaxReplaceReportsArea(this.href);
+      });
+    });
+
+    const exportBtn = document.getElementById('exportCsvBtn');
+    if (exportBtn && exportBtn.dataset.boundExport !== '1') {
+      exportBtn.dataset.boundExport = '1';
+      exportBtn.addEventListener('click', function() {
+        const rows = Array.from(document.querySelectorAll('#reports-content table tbody tr'));
+        const header = ['Ref No.', 'Date', 'Department', 'Status', 'Submitted By'];
+        const csvRows = [header.join(',')];
+        rows.forEach(row => {
+          const cols = Array.from(row.querySelectorAll('td')).slice(0, 5).map(td => '"' + (td.textContent || '').replace(/"/g, '""') + '"');
+          csvRows.push(cols.join(','));
+        });
+        const csvBlob = new Blob([csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+        const blobUrl = URL.createObjectURL(csvBlob);
+        const a = document.createElement('a');
+        a.href = blobUrl;
+        a.download = 'incident-reports.csv';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(blobUrl);
+      });
+    }
+
+    bindDeleteButtons();
+  };
 
   if (confirmDeleteReportBtn) {
     confirmDeleteReportBtn.addEventListener('click', async function() {
@@ -854,7 +991,8 @@ document.addEventListener('DOMContentLoaded', function() {
         if (deleteReportModal) {
           deleteReportModal.hide();
         }
-        location.reload();
+
+        await ajaxReplaceReportsArea(window.location.href, false);
       } catch (error) {
         if (deleteReportModal) {
           deleteReportModal.hide();
@@ -867,69 +1005,13 @@ document.addEventListener('DOMContentLoaded', function() {
       }
     });
   }
-  // Render reports chart if data available
-  try {
-    const labels = {{ chart_labels_json|safe }};
-    const counts = {{ chart_counts_json|safe }};
-    const el = document.getElementById('reportsChart');
-    if (el && typeof Chart !== 'undefined') {
-      new Chart(el.getContext('2d'), {
-        type: 'line',
-        data: {
-          labels: labels,
-          datasets: [{
-            label: 'Reports (last 7 days)',
-            data: counts,
-            backgroundColor: 'rgba(249,115,22,0.08)',
-            borderColor: 'rgba(249,115,22,0.9)',
-            pointBackgroundColor: 'rgba(249,115,22,1)',
-            fill: true,
-            tension: 0.25,
-          }]
-        },
-        options: {
-          maintainAspectRatio: false,
-          plugins: { legend: { display: false } },
-          scales: { y: { beginAtZero: true, precision: 0 } }
-        }
-      });
-    }
-  } catch (e) {
-    // swallow chart errors
-    console.warn('Reports chart error', e);
-  }
-});
 
-// Filter UX + CSV export
-document.addEventListener('DOMContentLoaded', function() {
-  const filterForm = document.getElementById('reportFilterForm');
-  const statusFilter = document.getElementById('reportStatusFilter');
-  const exportBtn = document.getElementById('exportCsvBtn');
-
-  if (statusFilter && filterForm) {
-    statusFilter.addEventListener('change', function() {
-      filterForm.submit();
-    });
-  }
-
-  if (exportBtn) exportBtn.addEventListener('click', function() {
-    const rows = Array.from(document.querySelectorAll('#reports-content table tbody tr'));
-    const header = ['Ref No.', 'Date', 'Department', 'Status', 'Submitted By'];
-    const csvRows = [header.join(',')];
-    rows.forEach(row => {
-      const cols = Array.from(row.querySelectorAll('td')).slice(0,5).map(td => '"' + (td.textContent || '').replace(/"/g, '""') + '"');
-      csvRows.push(cols.join(','));
-    });
-    const csvBlob = new Blob([csvRows.join('\n')], {type: 'text/csv;charset=utf-8;'});
-    const url = URL.createObjectURL(csvBlob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'incident-reports.csv';
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
+  window.addEventListener('popstate', function() {
+    ajaxReplaceReportsArea(window.location.href, false);
   });
+
+  bindReportsAreaInteractions();
+  renderReportsChart();
 });
 
 // Get CSRF token from cookie
