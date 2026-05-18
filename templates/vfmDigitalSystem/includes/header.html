@@ -9,6 +9,13 @@
   <button id="mobileBtn" class="btn btn-light btn-icon btn-sm d-lg-none me-2">
     <i class="ti ti-layout-sidebar-left-expand"></i>
   </button>
+
+  <div id="topbarPageSearchWrapper" class="hidden md:flex items-center rounded-lg px-3 py-1.5 border transition-all" style="background-color: #f8f9fa; border-color: #dee2e6;">
+    <i class="fas fa-search text-xs" style="color: #6c757d;"></i>
+    <input id="topbarPageSearchInput" type="text" placeholder="Search..." class="bg-transparent border-none outline-none text-sm placeholder-gray-400 ml-2 w-48 focus:w-64 transition-all duration-300" style="color: #495057; font-weight: 300; border-color: transparent;" autocomplete="off">
+    <span class="text-xs ml-2 px-1.5 py-0.5 rounded" style="color: #6c757d; background-color: #e9ecef;">⌘K</span>
+    <div id="topbarPageSearchResults" class="d-none position-absolute bg-white border rounded shadow-sm" style="top: calc(100% + 0.25rem); left: 0; right: 0; z-index: 2000; max-height: 260px; overflow-y: auto;"></div>
+  </div>
   <div>
     <!-- Navbar nav -->
     <ul class="list-unstyled d-flex align-items-center mb-0 gap-1">
@@ -106,3 +113,132 @@
     </ul>
   </div>
 </nav>
+<style>
+  .page-search-active { background: #fff3bf; transition: background 0.3s ease; }
+  #topbarPageSearchResults button:hover { background-color: #f8f9fa; }
+</style>
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    const searchInput = document.getElementById('topbarPageSearchInput');
+    const searchResults = document.getElementById('topbarPageSearchResults');
+    const searchWrapper = document.getElementById('topbarPageSearchWrapper');
+    const contentRoot = document.querySelector('main#content, main.content, main, .content, .container-fluid') || document.body;
+    const highlightClass = 'topbar-search-highlight';
+
+    function normalizeText(value) {
+      return value.trim().toLowerCase();
+    }
+
+    function clearHighlights() {
+      const wrappers = contentRoot.querySelectorAll('.topbar-search-wrapper');
+      wrappers.forEach((wrapper) => {
+        const parent = wrapper.parentNode;
+        if (!parent) return;
+        while (wrapper.firstChild) {
+          parent.insertBefore(wrapper.firstChild, wrapper);
+        }
+        parent.removeChild(wrapper);
+        parent.normalize();
+      });
+    }
+
+    function highlightMatches(query) {
+      if (!query) return;
+      const regex = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+      const walker = document.createTreeWalker(contentRoot, NodeFilter.SHOW_TEXT, {
+        acceptNode: function(node) {
+          return regex.test(node.nodeValue) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+        }
+      });
+      const textNodes = [];
+      while (walker.nextNode()) {
+        textNodes.push(walker.currentNode);
+      }
+      textNodes.forEach((textNode) => {
+        const wrapper = document.createElement('span');
+        wrapper.className = 'topbar-search-wrapper';
+        wrapper.innerHTML = textNode.nodeValue.replace(regex, (match) => `<mark class="${highlightClass}" style="background: #fff3bf; color: #212529;">${match}</mark>`);
+        textNode.parentNode.replaceChild(wrapper, textNode);
+      });
+    }
+
+    function buildSnippet(text, query) {
+      const lowerText = text.toLowerCase();
+      const lowerQuery = query.toLowerCase();
+      const index = lowerText.indexOf(lowerQuery);
+      if (index === -1) return text.trim();
+      const start = Math.max(0, index - 30);
+      const end = Math.min(text.length, index + query.length + 30);
+      let snippet = text.substring(start, end).trim();
+      if (start > 0) snippet = '…' + snippet;
+      if (end < text.length) snippet += '…';
+      return snippet.replace(new RegExp(query, 'gi'), (match) => `<strong>${match}</strong>`);
+    }
+
+    function renderResults(results, query) {
+      if (!results.length) {
+        searchResults.innerHTML = '<div class="px-3 py-2 text-muted" style="font-size: 0.85rem;">No matches found</div>';
+        searchResults.classList.remove('d-none');
+        return;
+      }
+      const html = results.slice(0, 8).map((item) => {
+        return `<button type="button" class="list-group-item list-group-item-action text-start border-0 p-2" style="font-size: 0.85rem; background: transparent; width: 100%; text-align: left;">${item.snippet}</button>`;
+      }).join('');
+      searchResults.innerHTML = `<div class="list-group list-group-flush">${html}</div>`;
+      searchResults.classList.remove('d-none');
+      Array.from(searchResults.querySelectorAll('button')).forEach((button, index) => {
+        button.addEventListener('click', () => {
+          const target = results[index].element;
+          if (target) {
+            target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            target.classList.add('page-search-active');
+            setTimeout(() => target.classList.remove('page-search-active'), 1600);
+          }
+          searchResults.classList.add('d-none');
+        });
+      });
+    }
+
+    function searchPage(query) {
+      clearHighlights();
+      if (!query) {
+        searchResults.classList.add('d-none');
+        return;
+      }
+      const normalizedQuery = normalizeText(query);
+      const elements = Array.from(contentRoot.querySelectorAll('h1,h2,h3,h4,h5,h6,p,li,td,th,span,div,button,a,label,summary,legend'))
+        .filter((node) => node.textContent && normalizeText(node.textContent).includes(normalizedQuery));
+      const results = elements.map((node) => ({
+        element: node,
+        snippet: buildSnippet(node.textContent, query)
+      }));
+      renderResults(results, query);
+      highlightMatches(query);
+    }
+
+    if (searchInput) {
+      searchInput.addEventListener('input', (event) => {
+        searchPage(event.target.value);
+      });
+
+      searchInput.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') {
+          searchInput.value = '';
+          clearHighlights();
+          searchResults.classList.add('d-none');
+        }
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          const firstResultButton = searchResults.querySelector('button');
+          if (firstResultButton) firstResultButton.click();
+        }
+      });
+    }
+
+    document.addEventListener('click', (event) => {
+      if (!searchWrapper.contains(event.target)) {
+        searchResults.classList.add('d-none');
+      }
+    });
+  });
+</script>
