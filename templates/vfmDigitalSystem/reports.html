@@ -802,7 +802,16 @@ document.addEventListener('DOMContentLoaded', function() {
     parsed.page = '1';
     var url = buildDashboardUrl(parsed);
 
-    loadReportsDashboard(url, false, null, { tableOnly: true });
+    // show header spinner if present
+    var topbarSpinner = document.getElementById('topbarPageSearchSpinner');
+    if (topbarSpinner) topbarSpinner.classList.remove('d-none');
+
+    // await dashboard load to avoid flicker and then hide spinner
+    loadReportsDashboard(url, false, null, { tableOnly: true }).then(function() {
+      if (topbarSpinner) topbarSpinner.classList.add('d-none');
+    }).catch(function() {
+      if (topbarSpinner) topbarSpinner.classList.add('d-none');
+    });
     syncSearchInUrl(activeSearchQuery, true);
   };
 

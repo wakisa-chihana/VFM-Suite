@@ -3,19 +3,46 @@
 {% block title %}vfmDigitalSystem - COB Reports{% endblock %}
 
 {% block content %}
+<script src="https://cdn.tailwindcss.com"></script>
+
 <style>
+  
+  /* Modern Card Styling */
   .card {
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    border: none;
+    border-radius: 8px;
   }
 
   .card:hover {
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+    box-shadow: 0 6px 12px rgba(0, 0, 0, 0.06);
+    transform: translateY(-1px);
   }
 
+  /* Stat Cards */
   .stat-card {
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
     border-radius: 8px;
-    min-height: 104px;
+    min-height: 88px;
+    background: #ffffff;
+    border: 1px solid #eef2f7;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .stat-card::before {
+    content: '';
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    width: 56px;
+    height: 56px;
+    background: radial-gradient(circle, rgba(59, 130, 246, 0.06) 0%, transparent 70%);
+    border-radius: 50%;
+  }
+
+  .stat-card:hover {
+    box-shadow: 0 16px 32px rgba(0, 0, 0, 0.08);
   }
 
   #statsRow {
@@ -37,62 +64,144 @@
     flex-direction: column;
     justify-content: center;
     gap: 6px;
-    padding-top: 0.9rem !important;
-    padding-bottom: 0.9rem !important;
+    padding: 0.6rem 0.9rem !important;
+    position: relative;
+    z-index: 1;
   }
 
   #statsRow .stat-card p {
-    margin-bottom: 3px !important;
+    margin-bottom: 0 !important;
+    font-size: 0.65rem;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    color: #6b7280;
+    font-weight: 600;
   }
 
   #statsRow .stat-card h5,
   #statsRow .stat-card h6 {
     margin-bottom: 0 !important;
     line-height: 1.1 !important;
+    font-size: 1.05rem;
+    font-weight: 700;
   }
 
-  .schedule-stat-accent-current {
-    background: linear-gradient(135deg, var(--orange-100), var(--orange-200)) !important;
-    border: 1px solid rgba(202, 95, 18, 0.16);
+  #statsRow .stat-card small {
+    font-size: 0.65rem !important;
+    color: #9ca3af;
   }
 
-  .schedule-stat-accent-next {
-    background: linear-gradient(135deg, var(--blue-100), #FFF7ED) !important;
-    border: 1px solid rgba(194, 65, 12, 0.12);
+  .stat-icon-wrapper {
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1rem;
+    transition: all 0.2s ease;
   }
 
-  .schedule-stat-text-current {
-    color: var(--orange-800) !important;
+  .stat-card:hover .stat-icon-wrapper {
+    transform: scale(1.1);
   }
 
-  .schedule-stat-text-next {
-    color: var(--blue-900) !important;
+  .stat-total {
+    background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+    color: white;
   }
 
-  .schedule-progress {
-    background-color: var(--field-200) !important;
+  .stat-pending {
+    background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+    color: white;
   }
 
-  .schedule-progress-bar {
-    background: linear-gradient(90deg, var(--grey-700), var(--grey-500)) !important;
+  .stat-completed {
+    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+    color: white;
+  }
+
+  .stat-date {
+    background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%);
+    color: white;
   }
 
   .cob-action-btn {
-    background-color: color-mix(in srgb, var(--primary) 92%, white) !important;
-    border-color: color-mix(in srgb, var(--primary) 92%, white) !important;
+    background: linear-gradient(135deg, var(--primary) 0%, color-mix(in srgb, var(--primary) 85%, black) 100%);
+    border: none;
     color: #fff !important;
+    font-weight: 600;
+    transition: all 0.3s ease;
   }
 
   .cob-action-btn:hover,
   .cob-action-btn:focus {
-    background-color: var(--primary) !important;
-    border-color: var(--primary) !important;
+    transform: translateY(-2px);
+    box-shadow: 0 8px 16px rgba(0, 0, 0, 0.15);
     color: #fff !important;
   }
 
+  /* Table Enhancements */
+  .table-responsive {
+    border-radius: 12px;
+  }
+
+  .table {
+    font-size: 0.875rem;
+  }
+
+  .table thead th {
+    background: linear-gradient(135deg, #f8fafc 0%, #ffffff 100%);
+    border: none;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.45px;
+    font-size: 0.72rem;
+    padding: 0.6rem 0.75rem;
+    color: #374151;
+  }
+
+  .table tbody tr {
+    border-color: #e5e7eb;
+    transition: all 0.2s ease;
+  }
+
+  .table tbody tr:hover {
+    background-color: #f9fafb;
+  }
+
+  .table tbody td {
+    padding: 0.6rem 0.75rem;
+    vertical-align: middle;
+    border-color: #eef2f7;
+  }
+
+  /* Badge Styling */
+  .badge {
+    font-weight: 600;
+    padding: 0.5rem 0.75rem;
+    border-radius: 6px;
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+  }
+
+  .rotation-badge-current {
+    background: linear-gradient(135deg, #fed7aa 0%, #fecaca 100%);
+    color: #92400e;
+  }
+
+  .rotation-badge-next {
+    background: linear-gradient(135deg, #bbf7d0 0%, #a7f3d0 100%);
+    color: #065f46;
+  }
+
+  /* Modal Styling */
   .modal-content {
     animation: slideInUp 0.3s ease;
     backdrop-filter: blur(0px);
+    border: none;
+    border-radius: 12px;
   }
 
   .modal-backdrop {
@@ -113,13 +222,31 @@
     animation: fadeIn 0.3s ease;
   }
 
-  @media (max-width: 575.98px) {
-    #statsRow .stat-card .card-body {
-      padding-top: 0.75rem !important;
-      padding-bottom: 0.75rem !important;
-    }
+  /* Search suggestions styling */
+  .cob-suggestion-btn:hover {
+    background-color: #f3f4f6 !important;
   }
 
+  .cob-suggestion-btn:active {
+    background-color: #e5e7eb !important;
+  }
+
+  /* Header Styling */
+  .page-header {
+    background: linear-gradient(135deg, #ffffff 0%, #f9fafb 100%);
+    border-bottom: 2px solid #e5e7eb;
+    padding: 1.5rem 0;
+    margin-bottom: 2rem;
+  }
+
+  .page-title {
+    font-size: 1.75rem;
+    font-weight: 700;
+    color: #1f2937;
+    margin: 0;
+  }
+
+  /* Animations */
   @keyframes slideInUp {
     from {
       transform: translateY(20px);
@@ -135,212 +262,143 @@
     from { opacity: 0; }
     to { opacity: 1; }
   }
+
+  @media (max-width: 768px) {
+    #statsRow .stat-card .card-body {
+      padding: 1rem !important;
+    }
+    
+    .page-title {
+      font-size: 1.25rem;
+    }
+  }
 </style>
 <!-- MAIN CONTENT -->
 <div class="container-fluid">
   
-  <!-- Top Bar -->
-  <div class="row mb-2">
-    <div class="col-12">
-      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
-        <nav aria-label="breadcrumb">
-          <ol class="breadcrumb small mb-0">
-            <li class="breadcrumb-item"><a href="{% url 'dashboard' %}" class="text-decoration-none text-secondary">Operations</a></li>
-            <li class="breadcrumb-item active fw-medium">COB Reports</li>
-          </ol>
-        </nav>
-        <div class="d-flex gap-1">
-          <div class="dropdown">
-            <button class="btn btn-outline-secondary btn-sm dropdown-toggle small" data-bs-toggle="dropdown">
-              <i class="ti ti-download me-1"></i>Export
-            </button>
-            <ul class="dropdown-menu dropdown-menu-end shadow-sm small">
-              <li><a class="dropdown-item" href="#"><i class="ti ti-file-excel me-2"></i>Excel</a></li>
-              <li><a class="dropdown-item" href="#"><i class="ti ti-file-pdf me-2"></i>PDF</a></li>
-            </ul>
+  <!-- Stats Grid -->
+  <div class="row g-3 mb-4" id="statsRow">
+    <div class="col-xl-3 col-md-6 col-sm-6">
+      <div class="card shadow-sm stat-card">
+        <div class="card-body">
+          <div class="d-flex justify-content-between align-items-start">
+            <div>
+              <p class="mb-1">TOTAL PROCESSES</p>
+              <h5 class="fw-bold mb-0">{{ total_processes }}</h5>
+            </div>
+            <div class="stat-icon-wrapper stat-total">
+              <i class="ti ti-clipboard-list"></i>
+            </div>
           </div>
-          <a href="{% url 'cob' %}?new=1" class="btn btn-sm small px-3 cob-action-btn">
-            <i class="ti ti-plus me-1"></i>Start COB
-          </a>
+        </div>
+      </div>
+    </div>
+    
+    <div class="col-xl-3 col-md-6 col-sm-6">
+      <div class="card shadow-sm stat-card">
+        <div class="card-body">
+          <div class="d-flex justify-content-between align-items-start">
+            <div>
+              <p class="mb-1">PENDING</p>
+              <h5 class="fw-bold mb-2 text-warning">{{ pending_count }}</h5>
+              <small>In progress</small>
+            </div>
+            <div class="stat-icon-wrapper stat-pending">
+              <i class="ti ti-alert-circle"></i>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+    <div class="col-xl-3 col-md-6 col-sm-6">
+      <div class="card shadow-sm stat-card">
+        <div class="card-body">
+          <div class="d-flex justify-content-between align-items-start">
+            <div>
+              <p class="mb-1">COMPLETED</p>
+              <h5 class="fw-bold mb-2 text-success">{{ completed_count }}</h5>
+              <small>Today & earlier</small>
+            </div>
+            <div class="stat-icon-wrapper stat-completed">
+              <i class="ti ti-check"></i>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+    <div class="col-xl-3 col-md-6 col-sm-6">
+      <div class="card shadow-sm stat-card">
+        <div class="card-body">
+          <div>
+            <p class="mb-1">BUSINESS DATE</p>
+            <h5 class="fw-bold mb-2">{{ today|date:"d M Y" }}</h5>
+            <small>{{ today|date:"l" }}</small>
+          </div>
+          <div class="stat-icon-wrapper stat-date position-absolute" style="bottom: 1rem; right: 1.5rem;">
+            <i class="ti ti-calendar"></i>
+          </div>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- Compact Stats Row -->
-  <div class="row g-2 mb-3" id="statsRow">
-    <div class="col-xl-3 col-md-6">
-      <div class="card border-0 shadow-sm stat-card">
-        <div class="card-body py-2 px-3">
-          <div class="d-flex justify-content-between align-items-start">
-            <div>
-              <p class="text-secondary mb-0" style="font-size: 0.65rem; letter-spacing: 0.5px; line-height: 1;">TOTAL PROCESSES</p>
-              <h5 class="fw-bold mb-0" style="font-size: 1rem; line-height: 1.2;">{{ total_processes }}</h5>
-            </div>
-            <div class="schedule-stat-accent-current" style="width: 30px; height: 30px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center;">
-              <i class="ti ti-clipboard-list schedule-stat-text-current" style="font-size: 1rem;"></i>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-    
-    <div class="col-xl-3 col-md-6">
-      <div class="card border-0 shadow-sm stat-card">
-        <div class="card-body py-2 px-3">
-          <div class="d-flex justify-content-between align-items-start">
-            <div>
-              <p class="text-secondary mb-0" style="font-size: 0.65rem; letter-spacing: 0.5px; line-height: 1;">PENDING/INCOMPLETE</p>
-              <h5 class="fw-bold mb-0 text-warning" style="font-size: 1rem; line-height: 1.2;">{{ pending_count }}</h5>
-              <small style="font-size: 0.58rem; line-height: 1;" class="text-secondary">In progress</small>
-            </div>
-            <div class="schedule-stat-accent-current" style="width: 30px; height: 30px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center;">
-              <i class="ti ti-alert-circle schedule-stat-text-current" style="font-size: 1rem;"></i>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-    
-    <div class="col-xl-3 col-md-6">
-      <div class="card border-0 shadow-sm stat-card">
-        <div class="card-body py-2 px-3">
-          <div class="d-flex justify-content-between align-items-start">
-            <div>
-              <p class="text-secondary mb-0" style="font-size: 0.65rem; letter-spacing: 0.5px; line-height: 1;">COMPLETED</p>
-              <h5 class="fw-bold mb-0 text-success" style="font-size: 1rem; line-height: 1.2;">{{ completed_count }}</h5>
-              <small style="font-size: 0.58rem; line-height: 1;" class="text-secondary">Today & earlier</small>
-            </div>
-            <div class="schedule-stat-accent-next" style="width: 30px; height: 30px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center;">
-              <i class="ti ti-check schedule-stat-text-next" style="font-size: 1rem;"></i>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-    
-    <div class="col-xl-3 col-md-6">
-      <div class="card border-0 shadow-sm stat-card">
-        <div class="card-body py-2 px-3">
-          <p class="text-secondary mb-1" style="font-size: 0.65rem; letter-spacing: 0.5px; line-height: 1;">BUSINESS DATE</p>
-          <h5 class="fw-bold mb-0" style="font-size: 1rem; line-height: 1.2;">{{ today|date:"d M Y" }}</h5>
-          <small style="font-size: 0.58rem; line-height: 1;" class="text-secondary">{{ today|date:"l" }}</small>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Continue / In-Progress Section -->
-  <div class="row g-2 mb-3">
+  <!-- Reports Table Card -->
+  <div class="row">
     <div class="col-12">
-      <div class="card border-0 shadow-sm">
-        <div class="card-header bg-white border-bottom py-2 px-3 d-flex justify-content-between align-items-center">
-          <h6 class="mb-0 small fw-semibold"><i class="ti ti-player-play me-1 text-primary"></i>In Progress - Continue COB</h6>
-          {% if active_incomplete_draft %}
-            <span class="badge bg-warning text-dark small">Step {{ active_incomplete_draft.current_step }} of 3</span>
-          {% endif %}
-        </div>
-        <div class="card-body p-0">
-          {% if active_incomplete_draft %}
-            <div class="p-3">
-              <div class="row g-3 align-items-center">
-                <div class="col">
-                  <div>
-                    <p class="text-secondary mb-1" style="font-size: 0.7rem;">Latest Unfinished Process</p>
-                    <h6 class="fw-bold mb-1">Business Date: <span class="text-primary">{{ active_incomplete_draft.for_date|date:"d M Y" }}</span></h6>
-                    {% widthratio active_incomplete_draft.current_step 3 100 as progress_pct %}
-                    <div class="progress schedule-progress" style="height: 6px;">
-                      <div class="progress-bar schedule-progress-bar" data-cob-progress="{{ progress_pct }}"></div>
-                    </div>
-                    <small class="text-secondary mt-1 d-block" style="font-size: 0.65rem;">Last saved: {{ active_incomplete_draft.updated_at|date:"d M Y H:i" }}</small>
-                  </div>
-                </div>
-                <div class="col-auto">
-                  <a href="{% url 'cob_draft' active_incomplete_draft.id %}" class="btn btn-sm small cob-action-btn">
-                    <i class="ti ti-player-play me-1"></i>Resume
-                  </a>
-                </div>
+      <div class="card shadow-sm">
+        <div class="card-header bg-transparent border-bottom py-3 px-4">
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+            <h6 class="mb-0 fw-bold"><i class="ti ti-list-check me-2 text-primary"></i>Recent Reports</h6>
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+              <select class="form-select form-select-sm" style="width: 140px;" data-cob-status-filter>
+                <option value="all" selected>All Statuses</option>
+                <option value="pending">Pending Only</option>
+                <option value="completed">Completed Only</option>
+              </select>
+              <div class="dropdown">
+                <button class="btn btn-outline-secondary btn-sm dropdown-toggle" data-bs-toggle="dropdown" title="More options">
+                  <i class="ti ti-dots-vertical"></i>
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end shadow-lg" style="border: none; border-radius: 12px;">
+                  <li><a class="dropdown-item" href="#"><i class="ti ti-file-excel me-2 text-success"></i>Export as Excel</a></li>
+                  <li><a class="dropdown-item" href="#"><i class="ti ti-file-pdf me-2 text-danger"></i>Export as PDF</a></li>
+                  <li><hr class="dropdown-divider"></li>
+                  <li><a class="dropdown-item" href="{% url 'cob' %}?new=1"><i class="ti ti-plus me-2 text-primary"></i>Start New COB</a></li>
+                </ul>
               </div>
             </div>
-          {% else %}
-            <div class="p-4 text-center text-secondary">
-              <i class="ti ti-inbox" style="font-size: 1.2rem; opacity: 0.5;"></i>
-              <p class="mb-0 mt-2" style="font-size: 0.85rem;">No unfinished COB process. <a href="{% url 'cob' %}?new=1" class="text-primary fw-medium">Start a new one</a></p>
-            </div>
-          {% endif %}
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <div class="row mb-3">
-    <div class="col-12">
-      <div class="card border-0 shadow-sm">
-        <div class="card-header bg-white border-bottom py-2 px-3">
-          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
-            <div class="d-flex align-items-center gap-2 flex-wrap">
-              <h6 class="mb-0 small fw-semibold"><i class="ti ti-list-check me-1 text-primary"></i>COB Process Reports</h6>
-              <select class="form-select form-select-sm small" style="width: 150px;" data-cob-status-filter>
-                <option value="all" selected>All Statuses</option>
-                <option value="pending">Pending</option>
-                <option value="completed">Completed</option>
-              </select>
-              <input type="text" class="form-control form-control-sm small" style="width: 150px;" data-cob-date-search placeholder="Search date (e.g., 13 May 2026)">
-            </div>
-            <div class="d-flex align-items-center gap-2">
-              <span class="badge rotation-badge-current small">{{ pending_count }} Pending</span>
-              <span class="badge rotation-badge-next small">{{ completed_count }} Completed</span>
-            </div>
           </div>
         </div>
         <div class="card-body p-0">
-          <div class="table-responsive" style="max-height: 360px; overflow-y: auto; scrollbar-gutter: stable;">
-            <table class="table mb-0 table-hover align-middle small">
+          <div class="table-responsive" style="max-height: 500px; overflow-y: auto; scrollbar-gutter: stable;">
+            <table class="table mb-0 align-middle">
               <thead class="table-light">
                 <tr>
-                  <th class="ps-3" style="font-size: 0.7rem;">Business Date</th>
-                  <th style="font-size: 0.7rem;">Status</th>
-                  <th style="font-size: 0.7rem;">Step</th>
-                  <th style="font-size: 0.7rem;">Progress</th>
-                  <th style="font-size: 0.7rem;">Last Saved</th>
-                  <th style="font-size: 0.7rem;">Completed At</th>
-                  <th class="text-end pe-3" style="font-size: 0.7rem;">Action</th>
+                  <th class="ps-4">ID</th>
+                  <th>Business Date</th>
+                  <th>Submitted By</th>
+                  <th>Status</th>
+                  <th>Last Saved</th>
+                  <th>Completed At</th>
+                  <th class="text-end pe-4">Action</th>
                 </tr>
               </thead>
               <tbody>
                 {% for draft in drafts %}
-                  <tr data-cob-status="{% if draft.is_completed %}completed{% else %}pending{% endif %}">
-                    <td class="ps-3 fw-semibold">{{ draft.for_date|date:"d M Y" }}</td>
+                    <tr data-cob-status="{% if draft.is_completed %}completed{% else %}pending{% endif %}"
+                      data-search="{{ draft.id|default:'' }} {{ draft.for_date|date:'d M Y' }} {{ draft.updated_at|date:'d M Y H:i' }} {{ draft.completed_at|date:'d M Y H:i' }} {{ draft.operator_name|default:'' }} {{ draft.branch_department|default:'' }} {{ draft.description|default:'' }} {{ draft.comments|default:'' }} {{ draft.current_step|default:'' }}">
+                    <td class="ps-4 fw-semibold"><small class="text-muted">{{ draft.id|truncatechars:13 }}</small></td>
+                    <td class="fw-semibold">{{ draft.for_date|date:"d M Y" }}</td>
                     <td>
-                      {% if draft.is_completed %}
-                        <span class="badge rotation-badge-next">Completed</span>
-                      {% else %}
-                        <span class="badge rotation-badge-current">Pending</span>
-                      {% endif %}
+                      <small class="text-secondary">{{ draft.user.get_full_name|default:draft.user.username }}</small>
                     </td>
                     <td>
                       {% if draft.is_completed %}
-                        <span class="badge rotation-badge-upcoming">Done</span>
+                        <span class="badge rotation-badge-next"><i class="ti ti-check me-1"></i>Completed</span>
                       {% else %}
-                        <span class="badge rotation-badge-upcoming">{{ draft.current_step }}/3</span>
-                      {% endif %}
-                    </td>
-                    <td>
-                      {% if draft.is_completed %}
-                        <div class="d-flex align-items-center gap-2">
-                          <div class="progress flex-grow-1 schedule-progress" style="height: 5px; min-width: 80px;">
-                            <div class="progress-bar schedule-progress-bar" style="width: 100%;"></div>
-                          </div>
-                          <span class="text-secondary" style="font-size: 0.65rem;">100%</span>
-                        </div>
-                      {% else %}
-                        {% widthratio draft.current_step 3 100 as progress_pct %}
-                        <div class="d-flex align-items-center gap-2">
-                          <div class="progress flex-grow-1 schedule-progress" style="height: 5px; min-width: 80px;">
-                            <div class="progress-bar schedule-progress-bar" data-cob-progress="{{ progress_pct }}"></div>
-                          </div>
-                          <span class="text-secondary" style="font-size: 0.65rem;">{{ progress_pct }}%</span>
-                        </div>
+                        <span class="badge rotation-badge-current"><i class="ti ti-clock me-1"></i>Pending</span>
                       {% endif %}
                     </td>
                     <td>
@@ -351,18 +409,18 @@
                         {% if draft.is_completed %}
                           {{ draft.completed_at|date:"d M Y H:i" }}
                         {% else %}
-                          —
+                          <span class="text-muted">—</span>
                         {% endif %}
                       </small>
                     </td>
-                    <td class="text-end pe-3">
+                    <td class="text-end pe-4">
                       {% if draft.is_completed %}
-                        <a href="#" class="btn btn-sm py-0 px-2 cob-action-btn">Review</a>
+                        <a href="#" class="btn btn-sm py-1 px-3 cob-action-btn">Review</a>
                       {% else %}
-                        <div class="d-inline-flex align-items-center gap-1 flex-wrap justify-content-end">
-                          <a href="{% url 'cob_draft' draft.id %}" class="btn btn-sm py-0 px-2 cob-action-btn">Continue</a>
-                          <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2 js-delete-draft" data-draft-id="{{ draft.id }}" data-draft-label="{{ draft.for_date|date:'d M Y' }}">
-                            Delete
+                        <div class="d-inline-flex align-items-center gap-2">
+                          <a href="{% url 'cob_draft' draft.id %}" class="btn btn-sm py-1 px-3 cob-action-btn">Continue</a>
+                          <button type="button" class="btn btn-sm btn-outline-danger py-1 px-3 js-delete-draft" data-draft-id="{{ draft.id }}" data-draft-label="{{ draft.for_date|date:'d M Y' }}">
+                            <i class="ti ti-trash me-1"></i>Delete
                           </button>
                         </div>
                       {% endif %}
@@ -370,18 +428,32 @@
                   </tr>
                 {% empty %}
                   <tr>
-                    <td colspan="7" class="text-center py-4 text-secondary">
-                      <i class="ti ti-inbox me-1"></i>No COB reports found
+                    <td colspan="7" class="text-center py-5">
+                      <div class="text-secondary">
+                        <i class="ti ti-inbox me-2 d-block mb-3" style="font-size: 3rem; opacity: 0.2;"></i>
+                        <p class="mb-2 fw-semibold">No COB Reports Yet</p>
+                        <p class="small mb-0 text-muted">Click the menu button above to start your first COB process.</p>
+                      </div>
                     </td>
                   </tr>
                 {% endfor %}
+                <!-- Dynamic empty-state row for client-side filtering -->
+                <tr id="cob-empty-state" class="d-none">
+                  <td colspan="7" class="text-center py-4 text-secondary">
+                    <i class="ti ti-search me-2" style="opacity: 0.35;"></i>
+                    <span class="fw-semibold">No COB reports found</span>
+                    <div class="small text-muted">Try adjusting your search or filters.</div>
+                  </td>
+                </tr>
               </tbody>
             </table>
           </div>
         </div>
-        <div class="card-footer bg-white border-top py-1 px-3">
-          <small class="text-secondary" style="font-size: 0.6rem;">{{ total_processes }} total process{{ total_processes|pluralize }} · pending shown first in the list</small>
+        {% if total_processes > 0 %}
+        <div class="card-footer bg-light border-top py-2 px-4">
+          <small class="text-muted">{{ total_processes }} total process{{ total_processes|pluralize }} · {{ pending_count }} pending · {{ completed_count }} completed</small>
         </div>
+        {% endif %}
       </div>
     </div>
   </div>
@@ -416,9 +488,7 @@
 <script>
 document.addEventListener('DOMContentLoaded', function () {
   const statusFilter = document.querySelector('[data-cob-status-filter]');
-  const dateSearch = document.querySelector('[data-cob-date-search]');
   const rows = document.querySelectorAll('[data-cob-status]');
-  const progressBars = document.querySelectorAll('[data-cob-progress]');
   const deleteButtons = document.querySelectorAll('.js-delete-draft');
   const deleteModalEl = document.getElementById('deleteDraftModal');
   const deleteText = document.getElementById('deleteDraftText');
@@ -426,6 +496,25 @@ document.addEventListener('DOMContentLoaded', function () {
   const toastContainer = document.getElementById('cobReportsToastContainer');
   let pendingDeleteId = '';
   let pendingDeleteRow = null;
+
+  // Register VfmPageSearch early with function references
+  var applyCobSearchRef = null;
+  var clearCobSearchRef = null;
+
+  if (window.VfmPageSearch) {
+    window.VfmPageSearch.register(
+      function(path) { return /\/vfmDigitalSystem\/cob-reports\/?$/.test(path); },
+      function(query) {
+        if (applyCobSearchRef) applyCobSearchRef(query);
+      },
+      {
+        placeholder: 'Search COB reports by ID, date, name, status…',
+        onClear: function(inputEl) {
+          if (clearCobSearchRef) clearCobSearchRef(inputEl);
+        }
+      }
+    );
+  }
   let deleteModal = null;
 
   const getCookie = (name) => {
@@ -464,19 +553,23 @@ document.addEventListener('DOMContentLoaded', function () {
     deleteModal = bootstrap.Modal.getOrCreateInstance(deleteModalEl);
   }
 
-  deleteButtons.forEach((button) => {
-    button.addEventListener('click', () => {
-      pendingDeleteId = button.getAttribute('data-draft-id') || '';
-      pendingDeleteRow = button.closest('tr');
-      const label = button.getAttribute('data-draft-label') || 'this draft';
-      if (deleteText) {
-        deleteText.textContent = `This will permanently delete the pending COB draft for ${label}.`;
-      }
-      if (deleteModal) {
-        deleteModal.show();
-      }
+  // Attach delete-button handlers for rows (will also be called after table updates)
+  const attachRowBindings = () => {
+    const newDeleteBtns = document.querySelectorAll('.js-delete-draft');
+    newDeleteBtns.forEach((btn) => {
+      if (btn.dataset.boundDelete === '1') return;
+      btn.dataset.boundDelete = '1';
+      btn.addEventListener('click', () => {
+        pendingDeleteId = btn.getAttribute('data-draft-id') || '';
+        pendingDeleteRow = btn.closest('tr');
+        const label = btn.getAttribute('data-draft-label') || 'this draft';
+        if (deleteText) {
+          deleteText.textContent = `This will permanently delete the pending COB draft for ${label}.`;
+        }
+        if (deleteModal) deleteModal.show();
+      });
     });
-  });
+  };
 
   if (confirmDeleteBtn) {
     confirmDeleteBtn.addEventListener('click', async () => {
@@ -487,7 +580,7 @@ document.addEventListener('DOMContentLoaded', function () {
       confirmDeleteBtn.innerHTML = 'Deleting...';
 
       try {
-        const response = await fetch('{% url 'api_cob_progress_delete' %}', {
+        const response = await fetch("{% url 'api_cob_progress_delete' %}", {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -518,41 +611,106 @@ document.addEventListener('DOMContentLoaded', function () {
     });
   }
 
+  // If no status filter exists, just show toasts and exit
   if (!statusFilter) {
     readQueuedToast();
     return;
   }
 
-  const applyFilter = () => {
-    const selectedStatus = statusFilter.value;
-    const searchText = dateSearch ? dateSearch.value.toLowerCase() : '';
-    
-    rows.forEach((row) => {
-      const rowStatus = row.getAttribute('data-cob-status');
-      const dateCell = row.querySelector('td:first-child');
-      const dateText = dateCell ? dateCell.textContent.toLowerCase() : '';
-      
-      const statusMatch = selectedStatus === 'all' || rowStatus === selectedStatus;
-      const dateMatch = !searchText || dateText.includes(searchText);
-      
-      row.hidden = !statusMatch || !dateMatch;
-    });
+  const emptyStateRow = document.getElementById('cob-empty-state');
+  const apiUrl = "{% url 'api_cob_reports_table' %}";
+  let tableFetchController = null;
+  let activeSearchQuery = '';
+
+  const buildRowsHtml = (rowsData) => {
+    if (!rowsData || !rowsData.length) return '';
+    return rowsData.map(r => {
+      const id = r.id || '';
+      const idDisplay = id.substring(0, 12) + (id.length > 12 ? '...' : '');
+      const forDate = r.for_date_display || '';
+      const submittedBy = r.submitted_by || '';
+      const updatedAt = r.updated_at ? new Date(r.updated_at).toLocaleString() : '';
+      const completedAt = r.completed_at ? new Date(r.completed_at).toLocaleString() : '';
+      const statusBadge = r.is_completed
+        ? '<span class="badge rotation-badge-next"><i class="ti ti-check me-1"></i>Completed</span>'
+        : '<span class="badge rotation-badge-current"><i class="ti ti-clock me-1"></i>Pending</span>';
+      const actionHtml = r.is_completed
+        ? `<a href="#" class="btn btn-sm py-1 px-3 cob-action-btn">Review</a>`
+        : `<div class="d-inline-flex align-items-center gap-2"><a href="${r.detail_url}" class="btn btn-sm py-1 px-3 cob-action-btn">Continue</a><button type="button" class="btn btn-sm btn-outline-danger py-1 px-3 js-delete-draft" data-draft-id="${r.id}" data-draft-label="${forDate}"><i class="ti ti-trash me-1"></i>Delete</button></div>`;
+      return `<tr data-cob-status="${r.is_completed ? 'completed' : 'pending'}"><td class="ps-4 fw-semibold"><small class="text-muted">${idDisplay}</small></td><td class="fw-semibold">${forDate}</td><td><small class="text-secondary">${submittedBy}</small></td><td>${statusBadge}</td><td><small class="text-secondary">${updatedAt}</small></td><td><small class="text-secondary">${r.is_completed ? completedAt : '<span class="text-muted">—</span>'}</small></td><td class="text-end pe-4">${actionHtml}</td></tr>`;
+    }).join('');
   };
 
-  statusFilter.addEventListener('change', applyFilter);
-  if (dateSearch) {
-    dateSearch.addEventListener('keyup', applyFilter);
-  }
-  applyFilter();
-
-  progressBars.forEach((bar) => {
-    const progressValue = bar.getAttribute('data-cob-progress');
-    if (progressValue !== null) {
-      bar.style.width = progressValue + '%';
+  const showSkeleton = () => {
+    const s = [];
+    for (let i = 0; i < 6; i++) {
+      s.push('<tr><td class="ps-4"><div style="height:14px;width:90px;background:#ececec;border-radius:4px;"></div></td><td><div style="height:14px;width:90px;background:#ececec;border-radius:4px;"></div></td><td><div style="height:14px;width:70px;background:#ececec;border-radius:4px;"></div></td><td><div style="height:14px;width:60px;background:#ececec;border-radius:4px;"></div></td><td><div style="height:14px;width:80px;background:#ececec;border-radius:4px;"></div></td><td><div style="height:14px;width:80px;background:#ececec;border-radius:4px;"></div></td><td></td></tr>');
     }
-  });
+    return s.join('');
+  };
 
-  readQueuedToast();
+  const fetchCobTable = async (opts) => {
+    opts = opts || {};
+    const q = opts.q || activeSearchQuery || '';
+    const status = opts.status || (statusFilter ? statusFilter.value : 'all');
+    const page = opts.page || 1;
+
+    const tableBody = document.querySelector('.table-responsive table tbody');
+    if (!tableBody) return;
+
+    if (tableFetchController) tableFetchController.abort();
+    tableFetchController = new AbortController();
+    const signal = tableFetchController.signal;
+
+    tableBody.innerHTML = showSkeleton();
+
+    try {
+      const url = apiUrl + '?q=' + encodeURIComponent(q) + '&status=' + encodeURIComponent(status) + '&page=' + encodeURIComponent(page);
+      const r = await fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' }, signal: signal, cache: 'no-store' });
+      const data = await r.json();
+      if (!r.ok || !data.success) throw new Error(data.error || 'Failed to load COB reports');
+
+      const html = buildRowsHtml(data.rows || '');
+      if (!html) {
+        tableBody.innerHTML = '';
+        const empty = document.getElementById('cob-empty-state');
+        if (empty) {
+          empty.classList.remove('d-none');
+          tableBody.appendChild(empty);
+        } else {
+          tableBody.innerHTML = '<tr><td colspan="7" class="text-center py-4 text-secondary">No COB reports found</td></tr>';
+        }
+      } else {
+        const empty = document.getElementById('cob-empty-state');
+        if (empty && empty.parentNode) empty.parentNode.removeChild(empty);
+        tableBody.innerHTML = html;
+      }
+
+      attachRowBindings();
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+      tableBody.innerHTML = '<tr><td colspan="7" class="text-center py-4 text-danger">Error loading results</td></tr>';
+    }
+  };
+
+  const applyCobSearch = async (query) => {
+    activeSearchQuery = (query || '').trim();
+    var topbarSpinner = document.getElementById('topbarPageSearchSpinner');
+    if (topbarSpinner) topbarSpinner.classList.remove('d-none');
+    
+    await fetchCobTable({ q: activeSearchQuery, status: statusFilter ? statusFilter.value : 'all', page: 1 });
+    
+    if (topbarSpinner) topbarSpinner.classList.add('d-none');
+  };
+
+  const clearCobSearch = function(inputEl) {
+    activeSearchQuery = '';
+    if (inputEl) inputEl.value = '';
+    applyCobSearch('');
+  };
+
+  applyCobSearchRef = applyCobSearch;
+  clearCobSearchRef = clearCobSearch;
 });
 </script>
 {% endblock %}

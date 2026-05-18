@@ -250,6 +250,60 @@ def cob_reports(request):
 
 
 @login_required
+def api_cob_reports_table(request):
+    if request.method != 'GET':
+        return JsonResponse({'error': 'Method not allowed'}, status=405)
+    try:
+        q = (request.GET.get('q') or '').strip()
+        status = (request.GET.get('status') or 'all').strip().lower()
+        page_number = int(request.GET.get('page') or 1)
+
+        qs = COBProcessDraft.objects.filter(user=request.user).order_by('is_completed', '-for_date', '-updated_at')
+
+        if status == 'pending':
+            qs = qs.filter(is_completed=False)
+        elif status == 'completed':
+            qs = qs.filter(is_completed=True)
+
+        if q:
+            # basic search across common fields (only fields that exist on the model)
+            qs = qs.filter(
+                Q(id__icontains=q) |
+                Q(for_date__icontains=q)
+            )
+
+        paginator = Paginator(qs, 10)
+        page_obj = paginator.get_page(page_number)
+
+        rows = []
+        for draft in page_obj.object_list:
+            rows.append({
+                'id': str(draft.id),
+                'for_date': draft.for_date.isoformat() if draft.for_date else '',
+                'for_date_display': draft.for_date.strftime('%d %b %Y') if draft.for_date else '',
+                'operator_name': draft.form_data.get('operator_name', '') if draft.form_data else '',
+                'branch_department': draft.form_data.get('branch_department', '') if draft.form_data else '',
+                'is_completed': bool(draft.is_completed),
+                'updated_at': draft.updated_at.isoformat() if draft.updated_at else '',
+                'completed_at': draft.completed_at.isoformat() if draft.completed_at else '',
+                'detail_url': reverse('cob_draft', args=[draft.id]) if draft.id else '',
+                'submitted_by': draft.user.get_full_name() or draft.user.username,
+            })
+
+        return JsonResponse({
+            'success': True,
+            'query': q,
+            'status': status,
+            'page': page_obj.number,
+            'num_pages': page_obj.paginator.num_pages,
+            'total_count': page_obj.paginator.count,
+            'rows': rows,
+        })
+    except Exception as exc:
+        return JsonResponse({'success': False, 'error': str(exc)}, status=500)
+
+
+@login_required
 def cob_legacy_redirect(request):
     return redirect('cob')
 

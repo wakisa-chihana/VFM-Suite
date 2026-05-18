@@ -13,6 +13,7 @@
   <div id="topbarPageSearchWrapper" class="hidden md:flex items-center rounded-lg px-3 py-1.5 border transition-all" style="background-color: #f8f9fa; border-color: #dee2e6;">
     <i class="fas fa-search text-xs" style="color: #6c757d;"></i>
     <input id="topbarPageSearchInput" type="text" placeholder="Search..." class="bg-transparent border-none outline-none text-sm placeholder-gray-400 ml-2 w-48 focus:w-64 transition-all duration-300" style="color: #495057; font-weight: 300; border-color: transparent;" autocomplete="off">
+    <span id="topbarPageSearchSpinner" class="spinner-border spinner-border-sm text-primary d-none ms-2" role="status" aria-hidden="true"></span>
     <span class="text-xs ml-2 px-1.5 py-0.5 rounded" style="color: #6c757d; background-color: #e9ecef;">⌘K</span>
     <div id="topbarPageSearchResults" class="d-none position-absolute bg-white border rounded shadow-sm" style="top: calc(100% + 0.25rem); left: 0; right: 0; z-index: 2000; max-height: 260px; overflow-y: auto;"></div>
   </div>
@@ -238,10 +239,12 @@
 
     if (searchInput) {
       searchInput.addEventListener('input', (event) => {
+        if (searchInput.dataset.disableGlobalSearch === '1') return;
         handleSearchInput(event.target.value);
       });
 
       searchInput.addEventListener('keydown', (event) => {
+        if (searchInput.dataset.disableGlobalSearch === '1') return;
         if (event.key === 'Escape') {
           searchInput.value = '';
           clearHighlights();
