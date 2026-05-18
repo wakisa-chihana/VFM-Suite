@@ -3,7 +3,8 @@ from django.views.decorators.http import require_http_methods
 from userManagement.decorators import app_view
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse, HttpResponse
-from django.db.models import Q, Prefetch
+from django.db.models import Q, Prefetch, Count
+from django.core.paginator import Paginator
 from django.db import transaction
 from django.utils import timezone
 from datetime import datetime, timedelta, date
@@ -60,12 +61,57 @@ def reports(request):
     else:
         form = IncidentReportForm()
     
-    # Get all incident reports for display
-    incident_reports = IncidentReport.objects.filter(is_trashed=False).order_by('-created_at')
-    
+    status_filter = (request.GET.get('status') or 'all').strip().lower()
+    page_number = request.GET.get('page') or 1
+
+    base_reports = IncidentReport.objects.all()
+    if status_filter == 'trashed':
+        filtered_reports = base_reports.filter(is_trashed=True)
+    else:
+        filtered_reports = base_reports.filter(is_trashed=False)
+        if status_filter in {
+            IncidentReport.STATUS_SUBMITTED,
+            IncidentReport.STATUS_UNDER_REVIEW,
+            IncidentReport.STATUS_RESOLVED,
+            IncidentReport.STATUS_DRAFT,
+        }:
+            filtered_reports = filtered_reports.filter(status=status_filter)
+
+    filtered_reports = filtered_reports.order_by('-created_at')
+
+    paginator = Paginator(filtered_reports, 10)
+    page_obj = paginator.get_page(page_number)
+    incident_reports = page_obj.object_list
+
+    status_qs = base_reports.filter(is_trashed=False).values('status').annotate(count=Count('id'))
+    status_counts = {item['status']: item['count'] for item in status_qs}
+
+    report_stats = {
+        'total': base_reports.filter(is_trashed=False).count(),
+        'submitted': status_counts.get(IncidentReport.STATUS_SUBMITTED, 0),
+        'under_review': status_counts.get(IncidentReport.STATUS_UNDER_REVIEW, 0),
+        'resolved': status_counts.get(IncidentReport.STATUS_RESOLVED, 0),
+        'draft': status_counts.get(IncidentReport.STATUS_DRAFT, 0),
+        'trashed': base_reports.filter(is_trashed=True).count(),
+    }
+
+    chart_base = filtered_reports
+    today = timezone.localdate()
+    labels = []
+    counts = []
+    for i in range(6, -1, -1):
+        day = today - timedelta(days=i)
+        labels.append(day.strftime('%d %b'))
+        counts.append(chart_base.filter(created_at__date=day).count())
+
     context = {
         'form': form,
         'incident_reports': incident_reports,
+        'page_obj': page_obj,
+        'report_stats': report_stats,
+        'current_status': status_filter,
+        'chart_labels_json': json.dumps(labels),
+        'chart_counts_json': json.dumps(counts),
     }
     return render(request, 'vfmDigitalSystem/reports.html', context)
 

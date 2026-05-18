@@ -1230,6 +1230,16 @@ class IncidentReport(models.Model):
         else:
             return self.created_at.strftime('%b %d')
 
+    def can_be_trashed(self):
+        """Return True when this report is eligible to be moved to trash.
+
+        Reports older than 1 day are not allowed to be trashed.
+        """
+        try:
+            return (timezone.now() - self.created_at) <= timedelta(days=1)
+        except Exception:
+            return False
+
 
 # Automatically generate schedule instances when a Schedule is first created.
 @receiver(post_save, sender=Schedule)

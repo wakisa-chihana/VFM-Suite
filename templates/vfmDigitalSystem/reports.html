@@ -75,6 +75,23 @@
     animation: fadeIn 0.3s ease;
   }
 
+  .report-loading-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: #fff;
+    display: inline-block;
+    animation: reportDotPulse 1s infinite ease-in-out;
+  }
+
+  .report-loading-dot:nth-child(2) {
+    animation-delay: 0.15s;
+  }
+
+  .report-loading-dot:nth-child(3) {
+    animation-delay: 0.3s;
+  }
+
   @keyframes slideInUp {
     from {
       transform: translateY(20px);
@@ -89,6 +106,20 @@
   @keyframes fadeIn {
     from { opacity: 0; }
     to { opacity: 1; }
+  }
+
+  @keyframes reportDotPulse {
+    0%,
+    80%,
+    100% {
+      transform: scale(0.7);
+      opacity: 0.45;
+    }
+
+    40% {
+      transform: scale(1);
+      opacity: 1;
+    }
   }
 
   @media (max-width: 768px) {
@@ -169,6 +200,8 @@
 <!-- MAIN CONTENT -->
 <div class="container-fluid">
 
+  
+
   <!-- Tab Navigation -->
   <div class="row mb-3">
     <div class="col-12">
@@ -176,8 +209,8 @@
         <li class="nav-item" role="presentation">
           <button class="nav-link active" id="reports-tab" data-bs-toggle="tab" data-bs-target="#reports-content" type="button" role="tab" aria-controls="reports-content" aria-selected="true">
             <i class="ti ti-list me-2"></i>Incident Reports
-            {% if incident_reports %}
-              <span class="badge bg-primary ms-2">{{ incident_reports|length }}</span>
+            {% if page_obj and page_obj.paginator.count %}
+              <span class="badge bg-primary ms-2">{{ page_obj.paginator.count }}</span>
             {% endif %}
           </button>
         </li>
@@ -202,6 +235,88 @@
             <div class="card border-0 shadow-sm">
               <div class="card-header bg-white border-bottom py-3 px-4">
                 <h5 class="mb-0 fw-bold"><i class="ti ti-alert-circle me-2 text-warning"></i>Submitted Incident Reports</h5>
+              </div>
+              <div class="px-3 pt-3">
+                <form method="get" id="reportFilterForm" class="row g-2 mb-2 align-items-center">
+                  <div class="col-md-6 col-lg-3 mb-2 mb-md-0">
+                    <select id="reportStatusFilter" name="status" class="form-select form-select-sm">
+                      <option value="all" {% if current_status == 'all' %}selected{% endif %}>All statuses</option>
+                      <option value="submitted" {% if current_status == 'submitted' %}selected{% endif %}>Submitted</option>
+                      <option value="under_review" {% if current_status == 'under_review' %}selected{% endif %}>Under Review</option>
+                      <option value="resolved" {% if current_status == 'resolved' %}selected{% endif %}>Resolved</option>
+                      <option value="draft" {% if current_status == 'draft' %}selected{% endif %}>Draft</option>
+                      <option value="trashed" {% if current_status == 'trashed' %}selected{% endif %}>Trashed</option>
+                    </select>
+                  </div>
+                  <div class="col-md-6 col-lg-5 ms-auto text-end">
+                    <button type="button" id="exportCsvBtn" class="btn btn-sm btn-outline-secondary"><i class="ti ti-file-export me-1"></i>Export CSV</button>
+                  </div>
+                </form>
+                <div class="row g-2 mb-3">
+                  <div class="col-sm-6 col-lg-2">
+                    <a href="{% url 'reports' %}" class="text-decoration-none">
+                      <div class="card border-0 shadow-sm h-100 {% if current_status == 'all' %}bg-light{% endif %}">
+                        <div class="card-body text-center py-2">
+                          <div class="small text-secondary"><i class="ti ti-list-details me-1"></i>Total</div>
+                          <div class="h5 mb-0 text-dark">{{ report_stats.total }}</div>
+                        </div>
+                      </div>
+                    </a>
+                  </div>
+                  <div class="col-sm-6 col-lg-2">
+                    <a href="{% url 'reports' %}?status=submitted" class="text-decoration-none">
+                      <div class="card border-0 shadow-sm h-100 {% if current_status == 'submitted' %}bg-light{% endif %}">
+                        <div class="card-body text-center py-2">
+                          <div class="small text-secondary"><i class="ti ti-send me-1"></i>Submitted</div>
+                          <div class="h5 mb-0 text-dark">{{ report_stats.submitted }}</div>
+                        </div>
+                      </div>
+                    </a>
+                  </div>
+                  <div class="col-sm-6 col-lg-2">
+                    <a href="{% url 'reports' %}?status=under_review" class="text-decoration-none">
+                      <div class="card border-0 shadow-sm h-100 {% if current_status == 'under_review' %}bg-light{% endif %}">
+                        <div class="card-body text-center py-2">
+                          <div class="small text-secondary"><i class="ti ti-search me-1"></i>Review</div>
+                          <div class="h5 mb-0 text-dark">{{ report_stats.under_review }}</div>
+                        </div>
+                      </div>
+                    </a>
+                  </div>
+                  <div class="col-sm-6 col-lg-2">
+                    <a href="{% url 'reports' %}?status=resolved" class="text-decoration-none">
+                      <div class="card border-0 shadow-sm h-100 {% if current_status == 'resolved' %}bg-light{% endif %}">
+                        <div class="card-body text-center py-2">
+                          <div class="small text-secondary"><i class="ti ti-check me-1"></i>Resolved</div>
+                          <div class="h5 mb-0 text-dark">{{ report_stats.resolved }}</div>
+                        </div>
+                      </div>
+                    </a>
+                  </div>
+                  <div class="col-sm-6 col-lg-2">
+                    <a href="{% url 'reports' %}?status=draft" class="text-decoration-none">
+                      <div class="card border-0 shadow-sm h-100 {% if current_status == 'draft' %}bg-light{% endif %}">
+                        <div class="card-body text-center py-2">
+                          <div class="small text-secondary"><i class="ti ti-edit me-1"></i>Draft</div>
+                          <div class="h5 mb-0 text-dark">{{ report_stats.draft }}</div>
+                        </div>
+                      </div>
+                    </a>
+                  </div>
+                  <div class="col-sm-6 col-lg-2">
+                    <a href="{% url 'reports' %}?status=trashed" class="text-decoration-none">
+                      <div class="card border-0 shadow-sm h-100 {% if current_status == 'trashed' %}bg-light{% endif %}">
+                        <div class="card-body text-center py-2">
+                          <div class="small text-secondary"><i class="ti ti-trash me-1"></i>Trashed</div>
+                          <div class="h5 mb-0 text-dark">{{ report_stats.trashed }}</div>
+                        </div>
+                      </div>
+                    </a>
+                  </div>
+                </div>
+                <div class="mb-3">
+                  <canvas id="reportsChart" height="80"></canvas>
+                </div>
               </div>
               <div class="card-body p-0">
                 <div class="table-responsive">
@@ -243,9 +358,11 @@
                                  <i class="ti ti-file-pdf me-1"></i>
                                  PDF
                               </a>
+                              {% if current_status != 'trashed' and report.can_be_trashed %}
                               <button type="button" class="btn btn-sm btn-outline-danger delete-report" data-report-id="{{ report.id }}" data-report-ref="{{ report.ir_ref_no }}" title="Move to Trash">
                                 <i class="ti ti-trash"></i>
                               </button>
+                              {% endif %}
                             </div>
                           </td>
                         </tr>
@@ -253,6 +370,30 @@
                     </tbody>
                   </table>
                 </div>
+                {% if page_obj and page_obj.paginator.num_pages > 1 %}
+                <div class="d-flex justify-content-between align-items-center px-3 py-2 border-top">
+                  <small class="text-secondary">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</small>
+                  <nav aria-label="Incident reports pages">
+                    <ul class="pagination pagination-sm mb-0">
+                      {% if page_obj.has_previous %}
+                      <li class="page-item">
+                        <a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if current_status %}&status={{ current_status }}{% endif %}">Previous</a>
+                      </li>
+                      {% else %}
+                      <li class="page-item disabled"><span class="page-link">Previous</span></li>
+                      {% endif %}
+
+                      {% if page_obj.has_next %}
+                      <li class="page-item">
+                        <a class="page-link" href="?page={{ page_obj.next_page_number }}{% if current_status %}&status={{ current_status }}{% endif %}">Next</a>
+                      </li>
+                      {% else %}
+                      <li class="page-item disabled"><span class="page-link">Next</span></li>
+                      {% endif %}
+                    </ul>
+                  </nav>
+                </div>
+                {% endif %}
               </div>
             </div>
           {% else %}
@@ -262,8 +403,13 @@
                 <div class="mb-3">
                   <i class="ti ti-inbox display-1 text-muted"></i>
                 </div>
+                {% if report_stats.total > 0 or report_stats.trashed > 0 %}
+                <h5 class="text-muted mb-2">No Reports Match This Filter</h5>
+                <p class="text-secondary small mb-4">Try adjusting your search text or status filter.</p>
+                {% else %}
                 <h5 class="text-muted mb-2">No Incident Reports Yet</h5>
                 <p class="text-secondary small mb-4">Create your first incident report to get started.</p>
+                {% endif %}
                 <button type="button" class="btn btn-primary btn-sm" id="goToCreateBtn">
                   <i class="ti ti-plus me-1"></i>Create New Report
                 </button>
@@ -496,8 +642,10 @@
                   <button type="reset" class="btn btn-outline-secondary btn-sm small">
                     <i class="ti ti-refresh me-1"></i>Reset
                   </button>
-                  <button type="submit" class="btn btn-primary btn-sm small">
-                    <i class="ti ti-check me-1"></i>Submit Report
+                  <button type="button" class="btn btn-primary btn-sm small" id="submitReportBtn">
+                    <span id="submitReportBtnText" class="d-inline-flex align-items-center gap-1">
+                      <i class="ti ti-check me-1"></i>Submit Report
+                    </span>
                   </button>
                 </div>
 
@@ -612,9 +760,38 @@
   </div>
 </div>
 
+<!-- Submit Report Confirmation Modal -->
+<div class="modal fade" id="submitReportModal" tabindex="-1" aria-labelledby="submitReportModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered" style="max-width: 520px;">
+    <div class="modal-content border-0 shadow">
+      <div class="modal-body p-4">
+        <div class="d-flex align-items-start gap-3">
+          <div class="bg-warning bg-opacity-10 rounded-circle d-flex align-items-center justify-content-center flex-shrink-0" style="width: 42px; height: 42px;">
+            <i class="ti ti-alert-circle text-warning"></i>
+          </div>
+          <div class="flex-grow-1">
+            <h5 class="fw-bold mb-2" id="submitReportModalLabel">Submit incident report?</h5>
+            <p class="text-secondary small mb-2">Please review the report before sending it for approval.</p>
+            <div id="missingEvidenceWarning" class="alert alert-warning small py-2 px-3 mb-0" style="display: none;">
+              No evidence screenshot has been attached. The report will be submitted without supporting evidence.
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer border-top px-4 py-3">
+        <button type="button" class="btn btn-outline-secondary btn-sm" id="cancelSubmitReportBtn" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-primary btn-sm d-inline-flex align-items-center justify-content-center gap-2" id="confirmSubmitReportBtn">
+          <span id="confirmSubmitReportBtnText">Confirm Submit</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
 {% block extra_js %}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.25/jspdf.plugin.autotable.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 {% endblock %}
 
 {% block content_js %}
@@ -690,6 +867,69 @@ document.addEventListener('DOMContentLoaded', function() {
       }
     });
   }
+  // Render reports chart if data available
+  try {
+    const labels = {{ chart_labels_json|safe }};
+    const counts = {{ chart_counts_json|safe }};
+    const el = document.getElementById('reportsChart');
+    if (el && typeof Chart !== 'undefined') {
+      new Chart(el.getContext('2d'), {
+        type: 'line',
+        data: {
+          labels: labels,
+          datasets: [{
+            label: 'Reports (last 7 days)',
+            data: counts,
+            backgroundColor: 'rgba(249,115,22,0.08)',
+            borderColor: 'rgba(249,115,22,0.9)',
+            pointBackgroundColor: 'rgba(249,115,22,1)',
+            fill: true,
+            tension: 0.25,
+          }]
+        },
+        options: {
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { y: { beginAtZero: true, precision: 0 } }
+        }
+      });
+    }
+  } catch (e) {
+    // swallow chart errors
+    console.warn('Reports chart error', e);
+  }
+});
+
+// Filter UX + CSV export
+document.addEventListener('DOMContentLoaded', function() {
+  const filterForm = document.getElementById('reportFilterForm');
+  const statusFilter = document.getElementById('reportStatusFilter');
+  const exportBtn = document.getElementById('exportCsvBtn');
+
+  if (statusFilter && filterForm) {
+    statusFilter.addEventListener('change', function() {
+      filterForm.submit();
+    });
+  }
+
+  if (exportBtn) exportBtn.addEventListener('click', function() {
+    const rows = Array.from(document.querySelectorAll('#reports-content table tbody tr'));
+    const header = ['Ref No.', 'Date', 'Department', 'Status', 'Submitted By'];
+    const csvRows = [header.join(',')];
+    rows.forEach(row => {
+      const cols = Array.from(row.querySelectorAll('td')).slice(0,5).map(td => '"' + (td.textContent || '').replace(/"/g, '""') + '"');
+      csvRows.push(cols.join(','));
+    });
+    const csvBlob = new Blob([csvRows.join('\n')], {type: 'text/csv;charset=utf-8;'});
+    const url = URL.createObjectURL(csvBlob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'incident-reports.csv';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  });
 });
 
 // Get CSRF token from cookie
@@ -1025,13 +1265,109 @@ const confirmUploadBtn = document.getElementById('confirmUploadBtn');
 
   // Form submission validation
   const form = document.getElementById('incidentReportForm');
+  const submitReportBtn = document.getElementById('submitReportBtn');
+  const submitReportBtnText = document.getElementById('submitReportBtnText');
+  const submitReportModalElement = document.getElementById('submitReportModal');
+  const submitReportModal = submitReportModalElement && typeof bootstrap !== 'undefined'
+    ? bootstrap.Modal.getOrCreateInstance(submitReportModalElement)
+    : null;
+  const confirmSubmitReportBtn = document.getElementById('confirmSubmitReportBtn');
+  const confirmSubmitReportBtnText = document.getElementById('confirmSubmitReportBtnText');
+  const cancelSubmitReportBtn = document.getElementById('cancelSubmitReportBtn');
+  const missingEvidenceWarning = document.getElementById('missingEvidenceWarning');
+  let allowReportSubmit = false;
+
+  const setReportSubmitLoading = function() {
+    if (!submitReportBtn || !submitReportBtnText || submitReportBtn.disabled) return;
+
+    const fixedHeight = submitReportBtn.offsetHeight;
+    submitReportBtn.style.height = fixedHeight + 'px';
+    submitReportBtn.disabled = true;
+    submitReportBtnText.innerHTML =
+      '<span class="d-inline-flex align-items-center gap-1" aria-hidden="true">' +
+      '<span class="report-loading-dot"></span>' +
+      '<span class="report-loading-dot"></span>' +
+      '<span class="report-loading-dot"></span>' +
+      '</span>';
+  };
+
+  const openSubmitConfirmation = function() {
+    if (!submitReportModal) return;
+
+    if (missingEvidenceWarning) {
+      missingEvidenceWarning.style.display = evidenceImageData && evidenceImageData.value ? 'none' : 'block';
+    }
+
+    if (confirmSubmitReportBtn) {
+      confirmSubmitReportBtn.disabled = false;
+    }
+    if (confirmSubmitReportBtnText) {
+      confirmSubmitReportBtnText.textContent = 'Confirm Submit';
+    }
+
+    submitReportModal.show();
+  };
+
   if (form) {
     form.addEventListener('submit', function(e) {
+      if (!allowReportSubmit) {
+        e.preventDefault();
+        openSubmitConfirmation();
+        return;
+      }
+
       if (!signatureData.value) {
         e.preventDefault();
         alert('Please add your signature before submitting the report');
-        signatureContainer.scrollIntoView({ behavior: 'smooth' });
+        if (signatureContainer) {
+          signatureContainer.scrollIntoView({ behavior: 'smooth' });
+        }
       }
+    });
+  }
+
+  if (submitReportBtn) {
+    submitReportBtn.addEventListener('click', function() {
+      if (!signatureData || !signatureData.value) {
+        alert('Please add your signature before submitting the report');
+        if (signatureContainer) {
+          signatureContainer.scrollIntoView({ behavior: 'smooth' });
+        }
+        return;
+      }
+
+      openSubmitConfirmation();
+    });
+  }
+
+  if (confirmSubmitReportBtn) {
+    confirmSubmitReportBtn.addEventListener('click', function() {
+      if (!form) return;
+
+      allowReportSubmit = true;
+      setReportSubmitLoading();
+
+      if (confirmSubmitReportBtnText) {
+        confirmSubmitReportBtn.disabled = true;
+        confirmSubmitReportBtnText.innerHTML =
+          '<span class="d-inline-flex align-items-center gap-1" aria-hidden="true">' +
+          '<span class="report-loading-dot"></span>' +
+          '<span class="report-loading-dot"></span>' +
+          '<span class="report-loading-dot"></span>' +
+          '</span>';
+      }
+
+      if (submitReportModal) {
+        submitReportModal.hide();
+      }
+
+      form.requestSubmit();
+    });
+  }
+
+  if (cancelSubmitReportBtn) {
+    cancelSubmitReportBtn.addEventListener('click', function() {
+      allowReportSubmit = false;
     });
   }
 };
