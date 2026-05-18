@@ -67,3 +67,30 @@ class IncidentReportTrashTests(TestCase):
 		self.assertEqual(response.status_code, 200)
 		self.assertEqual(payload['count'], 1)
 		self.assertEqual(payload['reports'][0]['id'], str(active_report.id))
+
+	def test_dashboard_stats_api(self):
+		self.create_report(ir_ref_no='IR-STAT-001')
+		response = self.client.get(reverse('api_incident_reports_dashboard_stats'))
+		payload = response.json()
+		self.assertEqual(response.status_code, 200)
+		self.assertTrue(payload['success'])
+		self.assertEqual(payload['stats']['total'], 1)
+
+	def test_dashboard_chart_api(self):
+		self.create_report(ir_ref_no='IR-CHART-001')
+		response = self.client.get(reverse('api_incident_reports_dashboard_chart'))
+		payload = response.json()
+		self.assertEqual(response.status_code, 200)
+		self.assertTrue(payload['success'])
+		self.assertEqual(len(payload['labels']), 7)
+		self.assertEqual(len(payload['counts']), 7)
+
+	def test_dashboard_table_api(self):
+		report = self.create_report(ir_ref_no='IR-TABLE-001')
+		response = self.client.get(reverse('api_incident_reports_dashboard_table'))
+		payload = response.json()
+		self.assertEqual(response.status_code, 200)
+		self.assertTrue(payload['success'])
+		self.assertEqual(payload['total_count'], 1)
+		self.assertEqual(payload['reports'][0]['id'], str(report.id))
+		self.assertIn('detail_url', payload['reports'][0])

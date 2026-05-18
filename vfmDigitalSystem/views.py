@@ -1,4 +1,5 @@
 from django.shortcuts import render, redirect, get_object_or_404
+from django.urls import reverse
 from django.views.decorators.http import require_http_methods
 from userManagement.decorators import app_view
 from django.contrib.auth.decorators import login_required
@@ -45,6 +46,51 @@ except ImportError:
 def dashboard(request):
     return render(request, 'vfmDigitalSystem/dashboard.html')
 
+
+def _incident_report_status_filter(raw_status):
+    return (raw_status or 'all').strip().lower()
+
+
+def _incident_reports_filtered_qs(status_filter):
+    base_reports = IncidentReport.objects.all()
+    if status_filter == 'trashed':
+        return base_reports.filter(is_trashed=True).order_by('-created_at')
+    filtered_reports = base_reports.filter(is_trashed=False)
+    if status_filter in {
+        IncidentReport.STATUS_SUBMITTED,
+        IncidentReport.STATUS_UNDER_REVIEW,
+        IncidentReport.STATUS_RESOLVED,
+        IncidentReport.STATUS_DRAFT,
+    }:
+        filtered_reports = filtered_reports.filter(status=status_filter)
+    return filtered_reports.order_by('-created_at')
+
+
+def _incident_report_dashboard_stats():
+    base_reports = IncidentReport.objects.all()
+    status_qs = base_reports.filter(is_trashed=False).values('status').annotate(count=Count('id'))
+    status_counts = {item['status']: item['count'] for item in status_qs}
+    return {
+        'total': base_reports.filter(is_trashed=False).count(),
+        'submitted': status_counts.get(IncidentReport.STATUS_SUBMITTED, 0),
+        'under_review': status_counts.get(IncidentReport.STATUS_UNDER_REVIEW, 0),
+        'resolved': status_counts.get(IncidentReport.STATUS_RESOLVED, 0),
+        'draft': status_counts.get(IncidentReport.STATUS_DRAFT, 0),
+        'trashed': base_reports.filter(is_trashed=True).count(),
+    }
+
+
+def _incident_report_dashboard_chart_series(filtered_reports_qs):
+    today = timezone.localdate()
+    labels = []
+    counts = []
+    for i in range(6, -1, -1):
+        day = today - timedelta(days=i)
+        labels.append(day.strftime('%d %b'))
+        counts.append(filtered_reports_qs.filter(created_at__date=day).count())
+    return labels, counts
+
+
 @login_required
 def reports(request):
     """Display incident reports and handle form submission."""
@@ -61,48 +107,17 @@ def reports(request):
     else:
         form = IncidentReportForm()
     
-    status_filter = (request.GET.get('status') or 'all').strip().lower()
+    status_filter = _incident_report_status_filter(request.GET.get('status'))
     page_number = request.GET.get('page') or 1
 
-    base_reports = IncidentReport.objects.all()
-    if status_filter == 'trashed':
-        filtered_reports = base_reports.filter(is_trashed=True)
-    else:
-        filtered_reports = base_reports.filter(is_trashed=False)
-        if status_filter in {
-            IncidentReport.STATUS_SUBMITTED,
-            IncidentReport.STATUS_UNDER_REVIEW,
-            IncidentReport.STATUS_RESOLVED,
-            IncidentReport.STATUS_DRAFT,
-        }:
-            filtered_reports = filtered_reports.filter(status=status_filter)
-
-    filtered_reports = filtered_reports.order_by('-created_at')
+    filtered_reports = _incident_reports_filtered_qs(status_filter)
 
     paginator = Paginator(filtered_reports, 10)
     page_obj = paginator.get_page(page_number)
     incident_reports = page_obj.object_list
 
-    status_qs = base_reports.filter(is_trashed=False).values('status').annotate(count=Count('id'))
-    status_counts = {item['status']: item['count'] for item in status_qs}
-
-    report_stats = {
-        'total': base_reports.filter(is_trashed=False).count(),
-        'submitted': status_counts.get(IncidentReport.STATUS_SUBMITTED, 0),
-        'under_review': status_counts.get(IncidentReport.STATUS_UNDER_REVIEW, 0),
-        'resolved': status_counts.get(IncidentReport.STATUS_RESOLVED, 0),
-        'draft': status_counts.get(IncidentReport.STATUS_DRAFT, 0),
-        'trashed': base_reports.filter(is_trashed=True).count(),
-    }
-
-    chart_base = filtered_reports
-    today = timezone.localdate()
-    labels = []
-    counts = []
-    for i in range(6, -1, -1):
-        day = today - timedelta(days=i)
-        labels.append(day.strftime('%d %b'))
-        counts.append(chart_base.filter(created_at__date=day).count())
+    report_stats = _incident_report_dashboard_stats()
+    labels, counts = _incident_report_dashboard_chart_series(filtered_reports)
 
     context = {
         'form': form,
@@ -114,6 +129,70 @@ def reports(request):
         'chart_counts_json': json.dumps(counts),
     }
     return render(request, 'vfmDigitalSystem/reports.html', context)
+
+
+@login_required
+def api_incident_reports_dashboard_stats(request):
+    if request.method != 'GET':
+        return JsonResponse({'error': 'Method not allowed'}, status=405)
+    try:
+        stats = _incident_report_dashboard_stats()
+        return JsonResponse({'success': True, 'stats': stats})
+    except Exception as exc:
+        return JsonResponse({'success': False, 'error': str(exc)}, status=500)
+
+
+@login_required
+def api_incident_reports_dashboard_chart(request):
+    if request.method != 'GET':
+        return JsonResponse({'error': 'Method not allowed'}, status=405)
+    try:
+        status_filter = _incident_report_status_filter(request.GET.get('status'))
+        filtered_reports = _incident_reports_filtered_qs(status_filter)
+        labels, counts = _incident_report_dashboard_chart_series(filtered_reports)
+        return JsonResponse({'success': True, 'labels': labels, 'counts': counts})
+    except Exception as exc:
+        return JsonResponse({'success': False, 'error': str(exc)}, status=500)
+
+
+@login_required
+def api_incident_reports_dashboard_table(request):
+    if request.method != 'GET':
+        return JsonResponse({'error': 'Method not allowed'}, status=405)
+    try:
+        status_filter = _incident_report_status_filter(request.GET.get('status'))
+        page_number = request.GET.get('page') or 1
+        filtered_reports = _incident_reports_filtered_qs(status_filter).select_related('submitted_by')
+        paginator = Paginator(filtered_reports, 10)
+        page_obj = paginator.get_page(page_number)
+        rows = []
+        for report in page_obj.object_list:
+            submitter = report.submitted_by
+            if submitter:
+                submitted_display = (submitter.get_full_name() or '').strip() or submitter.username
+            else:
+                submitted_display = 'N/A'
+            rows.append({
+                'id': str(report.id),
+                'ir_ref_no': report.ir_ref_no,
+                'report_date': report.report_date.isoformat(),
+                'branch_department': report.branch_department,
+                'status': report.status,
+                'submitted_by_display': submitted_display,
+                'can_be_trashed': report.can_be_trashed(),
+                'detail_url': reverse('incident_report_detail', args=[report.id]),
+                'export_pdf_url': reverse('incident_report_export_pdf', args=[report.id]),
+            })
+        return JsonResponse({
+            'success': True,
+            'current_status': status_filter,
+            'reports': rows,
+            'page': page_obj.number,
+            'num_pages': page_obj.paginator.num_pages,
+            'total_count': page_obj.paginator.count,
+        })
+    except Exception as exc:
+        return JsonResponse({'success': False, 'error': str(exc)}, status=500)
 
 
 @login_required
@@ -2891,7 +2970,6 @@ def incident_report_export_pdf(request, report_id):
     return response
 
 
-@login_required
 @login_required
 def api_incident_reports_list(request):
     """API endpoint to list incident reports."""

@@ -61,5 +61,8 @@ urlpatterns = [
     path('incident-reports/<uuid:report_id>/', views.incident_report_detail, name='incident_report_detail'),
     path('incident-reports/<uuid:report_id>/export-pdf/', views.incident_report_export_pdf, name='incident_report_export_pdf'),
     path('api/incident-reports/', views.api_incident_reports_list, name='api_incident_reports_list'),
+    path('api/incident-reports/dashboard/stats/', views.api_incident_reports_dashboard_stats, name='api_incident_reports_dashboard_stats'),
+    path('api/incident-reports/dashboard/chart/', views.api_incident_reports_dashboard_chart, name='api_incident_reports_dashboard_chart'),
+    path('api/incident-reports/dashboard/table/', views.api_incident_reports_dashboard_table, name='api_incident_reports_dashboard_table'),
     path('api/incident-reports/<uuid:report_id>/delete/', views.api_incident_report_delete, name='api_incident_report_delete'),
 ]
