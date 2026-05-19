@@ -234,7 +234,11 @@ def api_incident_reports_dashboard_table(request):
 @login_required
 def cob_reports(request):
     today = date.today()
-    drafts = COBProcessDraft.objects.filter(user=request.user).order_by('is_completed', '-for_date', '-updated_at')
+    # Staff users may view all COB drafts; regular users see only their own
+    if request.user.is_staff:
+        drafts = COBProcessDraft.objects.all().order_by('is_completed', '-for_date', '-updated_at')
+    else:
+        drafts = COBProcessDraft.objects.filter(user=request.user).order_by('is_completed', '-for_date', '-updated_at')
     incomplete_drafts = drafts.filter(is_completed=False)
     completed_drafts = drafts.filter(is_completed=True)
 
@@ -258,7 +262,11 @@ def api_cob_reports_table(request):
         status = (request.GET.get('status') or 'all').strip().lower()
         page_number = int(request.GET.get('page') or 1)
 
-        qs = COBProcessDraft.objects.filter(user=request.user).order_by('is_completed', '-for_date', '-updated_at')
+        # Allow staff to query all drafts; otherwise restrict to user's drafts
+        if request.user.is_staff:
+            qs = COBProcessDraft.objects.all().order_by('is_completed', '-for_date', '-updated_at')
+        else:
+            qs = COBProcessDraft.objects.filter(user=request.user).order_by('is_completed', '-for_date', '-updated_at')
 
         if status == 'pending':
             qs = qs.filter(is_completed=False)
@@ -266,11 +274,48 @@ def api_cob_reports_table(request):
             qs = qs.filter(is_completed=True)
 
         if q:
-            # basic search across common fields (only fields that exist on the model)
-            qs = qs.filter(
-                Q(id__icontains=q) |
-                Q(for_date__icontains=q)
+            # Search by ID/date plus submitted-by identity fields.
+            search_q = (
+                Q(id__icontains=q)
+                | Q(for_date__icontains=q)
+                | Q(updated_at__icontains=q)
+                | Q(completed_at__icontains=q)
+                | Q(user__username__icontains=q)
+                | Q(user__first_name__icontains=q)
+                | Q(user__last_name__icontains=q)
             )
+
+            q_lower = q.lower()
+            if q_lower in {'completed', 'complete', 'done'}:
+                search_q |= Q(is_completed=True)
+            if q_lower in {'pending', 'in progress', 'in-progress', 'incomplete'}:
+                search_q |= Q(is_completed=False)
+
+            parsed_date = None
+            for fmt in ('%d %b %Y', '%d %B %Y', '%Y-%m-%d'):
+                try:
+                    parsed_date = datetime.strptime(q, fmt).date()
+                    break
+                except ValueError:
+                    continue
+            if parsed_date:
+                search_q |= Q(for_date=parsed_date)
+                search_q |= Q(updated_at__date=parsed_date)
+                search_q |= Q(completed_at__date=parsed_date)
+
+            # Support full-name searches like "First Last" by matching each token.
+            name_tokens = [token for token in q.split() if token]
+            if len(name_tokens) > 1:
+                token_q = Q()
+                for token in name_tokens:
+                    token_q &= (
+                        Q(user__username__icontains=token)
+                        | Q(user__first_name__icontains=token)
+                        | Q(user__last_name__icontains=token)
+                    )
+                search_q |= token_q
+
+            qs = qs.filter(search_q)
 
         paginator = Paginator(qs, 10)
         page_obj = paginator.get_page(page_number)
@@ -414,10 +459,14 @@ def cob(request, draft_id=None):
     requested_draft_id = None if start_fresh else (draft_id or request.GET.get('draft_id'))
     draft = None
     if requested_draft_id:
-        draft = COBProcessDraft.objects.filter(
-            id=requested_draft_id,
-            user=request.user,
-        ).first()
+        # Staff may open any draft by id; regular users only their own drafts
+        if request.user.is_staff:
+            draft = COBProcessDraft.objects.filter(id=requested_draft_id).first()
+        else:
+            draft = COBProcessDraft.objects.filter(
+                id=requested_draft_id,
+                user=request.user,
+            ).first()
 
     if draft is None and not start_fresh:
         draft = COBProcessDraft.objects.filter(
@@ -426,11 +475,49 @@ def cob(request, draft_id=None):
             is_completed=False,
         ).first()
 
-    all_drafts = COBProcessDraft.objects.filter(user=request.user).order_by('-for_date', '-updated_at')
+    # Staff can view all drafts; regular users see their own
+    if request.user.is_staff:
+        all_drafts = COBProcessDraft.objects.all().order_by('-for_date', '-updated_at')
+    else:
+        all_drafts = COBProcessDraft.objects.filter(user=request.user).order_by('-for_date', '-updated_at')
     incomplete_drafts = all_drafts.filter(is_completed=False)
     completed_drafts = all_drafts.filter(is_completed=True)
 
+    # Load latest Pre-COB submission for the active schedule (if any)
+    latest_precob = None
+    try:
+        precob_ctx = _get_active_cob_context_for_user(scheduled_user)
+        latest_precob = PreCOBSubmission.objects.filter(schedule=precob_ctx['schedule']).order_by('-created_at').first()
+    except Exception:
+        latest_precob = None
+
+    precob_context = None
+    if latest_precob:
+        precob_context = {
+            'id': str(latest_precob.id),
+            'user_display': (latest_precob.user.get_full_name() or latest_precob.user.username),
+            'created_at': latest_precob.created_at,
+        }
+
+    # Resolve display for actual COB time: prefer Pre-COB delay_time, then Pre-COB actual_cob_time,
+    # otherwise fall back to active COBConfig.default_cob_time_label
+    config = COBConfig.get_config_for_date(today)
+    default_label = config.default_cob_time_label if config else '20:00 CAT'
+    actual_cob_time_display = default_label
+    try:
+        if latest_precob and latest_precob.delay_time:
+            tz = (config.timezone_label if config and config.timezone_label else '').strip()
+            tz_suffix = (' ' + tz) if tz else ''
+            actual_cob_time_display = latest_precob.delay_time.strftime('%H:%M') + tz_suffix
+        elif latest_precob and latest_precob.actual_cob_time:
+            actual_cob_time_display = latest_precob.actual_cob_time
+        else:
+            actual_cob_time_display = default_label
+    except Exception:
+        actual_cob_time_display = default_label
+
     context = {
+        'today': today,
         'scheduled_user': scheduled_user,
         'is_on_behalf_of': on_behalf_of is not None,
         'is_override': is_override,
@@ -444,6 +531,8 @@ def cob(request, draft_id=None):
         'completed_drafts': completed_drafts,
         'pending_count': incomplete_drafts.count(),
         'completed_count': completed_drafts.count(),
+        'precob_submission': precob_context,
+        'actual_cob_time_display': actual_cob_time_display,
     }
     
     return render(request, 'vfmDigitalSystem/COB.html', context)
@@ -517,6 +606,11 @@ def api_cob_progress_save(request):
     if ctx['schedule'] is None:
         return JsonResponse({'success': False, 'error': 'No active COB schedule or override was found for today.'}, status=400)
 
+    # Ensure EOD is being performed by the Pre-COB submitter and inject Pre-COB values
+    latest_precob = PreCOBSubmission.objects.filter(schedule=ctx['schedule']).order_by('-created_at').first()
+    if not latest_precob or latest_precob.user != request.user:
+        return JsonResponse({'success': False, 'error': 'EOD may only be performed by the user who submitted the Pre-COB checklist.'}, status=403)
+
     incoming_form_data = payload.get('form_data') or {}
     if not isinstance(incoming_form_data, dict):
         return JsonResponse({'success': False, 'error': 'form_data must be a JSON object.'}, status=400)
@@ -555,6 +649,13 @@ def api_cob_progress_save(request):
     if draft.is_completed:
         draft.is_completed = False
         draft.completed_at = None
+
+    # Override any client-supplied EOD identification with Pre-COB values
+    try:
+        incoming_form_data['eod_date'] = ctx['today'].isoformat()
+        incoming_form_data['completed_by'] = (latest_precob.user.get_full_name() or latest_precob.user.username)
+    except Exception:
+        pass
 
     draft.schedule = ctx['schedule']
     draft.override = ctx['active_override']
@@ -600,9 +701,23 @@ def api_cob_progress_complete(request):
     if not draft:
         return JsonResponse({'success': True, 'message': 'No draft found to finalize.'})
 
+    # Confirm the Pre-COB submitter is the same user completing EOD
+    latest_precob = PreCOBSubmission.objects.filter(schedule=ctx['schedule']).order_by('-created_at').first()
+    if not latest_precob or latest_precob.user != request.user:
+        return JsonResponse({'success': False, 'error': 'EOD finalization may only be performed by the Pre-COB submitter.'}, status=403)
+
+    # Ensure EOD identification fields reflect Pre-COB
+    try:
+        # Persist the final EOD info in the draft.form_data before completion for auditing
+        form_data = draft.form_data if isinstance(draft.form_data, dict) else {}
+        form_data['eod_date'] = ctx['today'].isoformat()
+        form_data['completed_by'] = (latest_precob.user.get_full_name() or latest_precob.user.username)
+        draft.form_data = form_data
+    except Exception:
+        pass
+
     draft.is_completed = True
     draft.completed_at = timezone.now()
-    draft.form_data = {}
     draft.current_step = 1
     draft.save(update_fields=['is_completed', 'completed_at', 'form_data', 'current_step', 'updated_at'])
 
@@ -652,7 +767,7 @@ def api_precob_submit(request):
             'error': 'No active COB schedule or override was found for today.'
         }, status=400)
 
-    config = COBConfig.get_active_config()
+    config = COBConfig.get_config_for_date(today)
     actual_cob_time = str(payload.get('actual_cob_time') or '').strip() or (config.default_cob_time_label if config else '20:00 CAT')
     delay_time_value = str(payload.get('delay_time') or '').strip()
     delay_time = None

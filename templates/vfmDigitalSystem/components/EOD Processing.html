@@ -136,11 +136,21 @@
         <div class="row g-3">
           <div class="col-lg-3 col-md-6">
             <label class="slrs-label">EOD Date <span class="text-danger">*</span></label>
-            <input type="date" class="form-control form-control-sm" name="eod_date" id="eod_date" required />
+            {% if precob_submission %}
+              <div class="form-control form-control-sm bg-light" style="height:auto;">{{ today|date:"Y-m-d" }}</div>
+              <input type="hidden" name="eod_date" id="eod_date" value="{{ today|date:'Y-m-d' }}" />
+            {% else %}
+              <input type="date" class="form-control form-control-sm" name="eod_date" id="eod_date" required />
+            {% endif %}
           </div>
           <div class="col-lg-3 col-md-6">
             <label class="slrs-label">EOD Completed By <span class="text-danger">*</span></label>
-            <input type="text" class="form-control form-control-sm" name="completed_by" placeholder="e.g. Gray Nasala" required />
+            {% if precob_submission %}
+              <div class="form-control form-control-sm bg-light" style="height:auto;">{{ precob_submission.user_display }}</div>
+              <input type="hidden" name="completed_by" value="{{ precob_submission.user_display }}" />
+            {% else %}
+              <input type="text" class="form-control form-control-sm" name="completed_by" placeholder="e.g. Gray Nasala" required />
+            {% endif %}
           </div>
           <div class="col-lg-3 col-md-6">
             <label class="slrs-label">T24 Version</label>
@@ -878,7 +888,7 @@
 document.addEventListener('DOMContentLoaded', function () {
   const today = new Date().toISOString().split('T')[0];
   const eodDate = document.getElementById('eod_date');
-  if (eodDate) eodDate.value = today;
+  if (eodDate && eodDate.type !== 'hidden') eodDate.value = today;
   const dbHealthDate = document.querySelector('[name="db_health_date"]');
   if (dbHealthDate) dbHealthDate.value = today;
   const eeeDate = document.querySelector('[name="eee_date_checked"]');
@@ -1106,7 +1116,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const form = document.getElementById('slrsForm');
     if (form) form.reset();
     const eodDateReset = document.getElementById('eod_date');
-    if (eodDateReset) eodDateReset.value = today;
+    if (eodDateReset && eodDateReset.type !== 'hidden') eodDateReset.value = today;
     document.querySelectorAll('.yn-btn-group .btn').forEach(b => b.classList.remove('active'));
     const completedEl = document.getElementById('eod_completed');
     if (completedEl) completedEl.value = 'Y';

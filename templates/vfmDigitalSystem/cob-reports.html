@@ -1,6 +1,15 @@
 {% extends "vfmDigitalSystem/includes/base.html" %}
+{% load static %}
 
 {% block title %}vfmDigitalSystem - COB Reports{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'vfmDigitalSystem/assets/css/vfm-skeleton.css' %}">
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'vfmDigitalSystem/assets/js/vfm-skeleton.js' %}"></script>
+{% endblock %}
 
 {% block content %}
 <script src="https://cdn.tailwindcss.com"></script>
@@ -277,6 +286,8 @@
 <div class="container-fluid">
   
   <!-- Stats Grid -->
+  <div id="cobStatsRegion" class="vfm-progressive-region">
+    <div class="vfm-region-inner is-visible">
   <div class="row g-3 mb-4" id="statsRow">
     <div class="col-xl-3 col-md-6 col-sm-6">
       <div class="card shadow-sm stat-card">
@@ -343,6 +354,8 @@
       </div>
     </div>
   </div>
+    </div>
+  </div>
 
   <!-- Reports Table Card -->
   <div class="row">
@@ -371,7 +384,8 @@
             </div>
           </div>
         </div>
-        <div class="card-body p-0">
+        <div class="card-body p-0 vfm-progressive-region" id="cobTableRegion">
+          <div class="vfm-region-inner is-visible">
           <div class="table-responsive" style="max-height: 500px; overflow-y: auto; scrollbar-gutter: stable;">
             <table class="table mb-0 align-middle">
               <thead class="table-light">
@@ -448,6 +462,7 @@
               </tbody>
             </table>
           </div>
+          </div>
         </div>
         {% if total_processes > 0 %}
         <div class="card-footer bg-light border-top py-2 px-4">
@@ -485,6 +500,8 @@
 
 <div id="cobReportsToastContainer" class="position-fixed top-0 end-0 m-3" style="z-index: 9999;"></div>
 
+<template id="cobTableSkeletonTemplate">{% include "vfmDigitalSystem/includes/skeletons/cob-table.html" %}</template>
+
 <script>
 document.addEventListener('DOMContentLoaded', function () {
   const statusFilter = document.querySelector('[data-cob-status-filter]');
@@ -494,6 +511,11 @@ document.addEventListener('DOMContentLoaded', function () {
   const deleteText = document.getElementById('deleteDraftText');
   const confirmDeleteBtn = document.getElementById('confirmDeleteDraftBtn');
   const toastContainer = document.getElementById('cobReportsToastContainer');
+  const skel = window.VfmSkeleton;
+  const statsRegion = document.getElementById('cobStatsRegion');
+  const tableRegion = document.getElementById('cobTableRegion');
+  const tableSkeletonTemplate = document.getElementById('cobTableSkeletonTemplate');
+  const tableSkeletonHtml = tableSkeletonTemplate ? tableSkeletonTemplate.innerHTML : '';
   let pendingDeleteId = '';
   let pendingDeleteRow = null;
 
@@ -600,13 +622,37 @@ document.addEventListener('DOMContentLoaded', function () {
     return;
   }
 
-  const emptyStateRow = document.getElementById('cob-empty-state');
   const apiUrl = "{% url 'api_cob_reports_table' %}";
   let tableFetchController = null;
   let activeSearchQuery = '';
+  const MIN_SKELETON_MS = 180;
+
+  const wait = function(ms) {
+    return new Promise(function(resolve) { setTimeout(resolve, ms); });
+  };
+
+  const renderTableHtml = function(rowsHtml) {
+    return `<div class="table-responsive" style="max-height: 500px; overflow-y: auto; scrollbar-gutter: stable;">
+      <table class="table mb-0 align-middle">
+        <thead class="table-light">
+          <tr>
+            <th class="ps-4">ID</th>
+            <th>Business Date</th>
+            <th>Submitted By</th>
+            <th>Status</th>
+            <th>Last Saved</th>
+            <th>Completed At</th>
+            <th class="text-end pe-4">Action</th>
+          </tr>
+        </thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>
+    </div>`;
+  };
 
   const buildRowsHtml = (rowsData) => {
     if (!rowsData || !rowsData.length) return '';
+    const escape = (s) => (s === null || s === undefined) ? '' : String(s).replace(/"/g, '&quot;').replace(/</g, '&lt;');
     return rowsData.map(r => {
       const id = r.id || '';
       const idDisplay = id.substring(0, 12) + (id.length > 12 ? '...' : '');
@@ -620,16 +666,9 @@ document.addEventListener('DOMContentLoaded', function () {
       const actionHtml = r.is_completed
         ? `<a href="#" class="btn btn-sm py-1 px-3 cob-action-btn">Review</a>`
         : `<div class="d-inline-flex align-items-center gap-2"><a href="${r.detail_url}" class="btn btn-sm py-1 px-3 cob-action-btn">Continue</a><button type="button" class="btn btn-sm btn-outline-danger py-1 px-3 js-delete-draft" data-draft-id="${r.id}" data-draft-label="${forDate}"><i class="ti ti-trash me-1"></i>Delete</button></div>`;
-      return `<tr data-cob-status="${r.is_completed ? 'completed' : 'pending'}"><td class="ps-4 fw-semibold"><small class="text-muted">${idDisplay}</small></td><td class="fw-semibold">${forDate}</td><td><small class="text-secondary">${submittedBy}</small></td><td>${statusBadge}</td><td><small class="text-secondary">${updatedAt}</small></td><td><small class="text-secondary">${r.is_completed ? completedAt : '<span class="text-muted">—</span>'}</small></td><td class="text-end pe-4">${actionHtml}</td></tr>`;
+      const dataSearch = [id, forDate, updatedAt, completedAt, submittedBy, r.operator_name || '', r.branch_department || ''].join(' ');
+      return `<tr data-cob-status="${r.is_completed ? 'completed' : 'pending'}" data-search="${escape(dataSearch)}"><td class="ps-4 fw-semibold"><small class="text-muted">${idDisplay}</small></td><td class="fw-semibold">${forDate}</td><td><small class="text-secondary">${submittedBy}</small></td><td>${statusBadge}</td><td><small class="text-secondary">${updatedAt}</small></td><td><small class="text-secondary">${r.is_completed ? completedAt : '<span class="text-muted">—</span>'}</small></td><td class="text-end pe-4">${actionHtml}</td></tr>`;
     }).join('');
-  };
-
-  const showSkeleton = () => {
-    const s = [];
-    for (let i = 0; i < 6; i++) {
-      s.push('<tr><td class="ps-4"><div style="height:14px;width:90px;background:#ececec;border-radius:4px;"></div></td><td><div style="height:14px;width:90px;background:#ececec;border-radius:4px;"></div></td><td><div style="height:14px;width:70px;background:#ececec;border-radius:4px;"></div></td><td><div style="height:14px;width:60px;background:#ececec;border-radius:4px;"></div></td><td><div style="height:14px;width:80px;background:#ececec;border-radius:4px;"></div></td><td><div style="height:14px;width:80px;background:#ececec;border-radius:4px;"></div></td><td></td></tr>');
-    }
-    return s.join('');
   };
 
   const fetchCobTable = async (opts) => {
@@ -638,14 +677,19 @@ document.addEventListener('DOMContentLoaded', function () {
     const status = opts.status || (statusFilter ? statusFilter.value : 'all');
     const page = opts.page || 1;
 
-    const tableBody = document.querySelector('.table-responsive table tbody');
-    if (!tableBody) return;
+    const tableBody = document.querySelector('#cobTableRegion .table-responsive table tbody');
+    if (!tableRegion && !tableBody) return;
 
     if (tableFetchController) tableFetchController.abort();
     tableFetchController = new AbortController();
     const signal = tableFetchController.signal;
 
-    tableBody.innerHTML = showSkeleton();
+    const skeletonStart = Date.now();
+    if (skel && tableRegion && tableSkeletonHtml.trim()) {
+      skel.applySkeleton(tableRegion, tableSkeletonHtml);
+    } else if (tableBody) {
+      tableBody.innerHTML = '<tr><td colspan="7" class="py-4"><div class="vfm-skel vfm-skel-line" style="width: 100%; height: 12px;"></div></td></tr>';
+    }
 
     try {
       const url = apiUrl + '?q=' + encodeURIComponent(q) + '&status=' + encodeURIComponent(status) + '&page=' + encodeURIComponent(page);
@@ -653,28 +697,44 @@ document.addEventListener('DOMContentLoaded', function () {
       const data = await r.json();
       if (!r.ok || !data.success) throw new Error(data.error || 'Failed to load COB reports');
 
-      const html = buildRowsHtml(data.rows || '');
+      const elapsed = Date.now() - skeletonStart;
+      if (elapsed < MIN_SKELETON_MS) {
+        await wait(MIN_SKELETON_MS - elapsed);
+      }
+
+      const html = buildRowsHtml(data.rows || []);
+      let tableHtml = '';
       if (!html) {
-        tableBody.innerHTML = '';
-        const empty = document.getElementById('cob-empty-state');
-        if (empty) {
-          empty.classList.remove('d-none');
-          tableBody.appendChild(empty);
-        } else {
-          tableBody.innerHTML = '<tr><td colspan="7" class="text-center py-4 text-secondary">No COB reports found</td></tr>';
-        }
+        tableHtml = renderTableHtml('<tr><td colspan="7" class="text-center py-4 text-secondary"><i class="ti ti-search me-2" style="opacity: 0.35;"></i><span class="fw-semibold">No COB reports found</span><div class="small text-muted">Try adjusting your search or filters.</div></td></tr>');
       } else {
-        const empty = document.getElementById('cob-empty-state');
-        if (empty && empty.parentNode) empty.parentNode.removeChild(empty);
+        tableHtml = renderTableHtml(html);
+      }
+
+      if (skel && tableRegion) {
+        skel.setContent(tableRegion, tableHtml);
+        skel.finishSwap(tableRegion);
+      } else if (tableBody) {
         tableBody.innerHTML = html;
       }
 
       attachRowBindings();
     } catch (err) {
       if (err && err.name === 'AbortError') return;
-      tableBody.innerHTML = '<tr><td colspan="7" class="text-center py-4 text-danger">Error loading results</td></tr>';
+      if (skel && tableRegion) {
+        skel.setError(tableRegion, err.message || 'Error loading results', function () {
+          fetchCobTable({ q: activeSearchQuery, status: statusFilter ? statusFilter.value : 'all', page: 1 });
+        });
+      } else if (tableBody) {
+        tableBody.innerHTML = '<tr><td colspan="7" class="text-center py-4 text-danger">Error loading results</td></tr>';
+      }
     }
   };
+
+  if (statusFilter) {
+    statusFilter.addEventListener('change', function() {
+      fetchCobTable({ q: activeSearchQuery, status: statusFilter.value || 'all', page: 1 });
+    });
+  }
 
   const applyCobSearch = async (query) => {
     activeSearchQuery = (query || '').trim();
@@ -700,28 +760,69 @@ document.addEventListener('DOMContentLoaded', function () {
         const resultsEl = document.getElementById('topbarPageSearchResults');
         if (!resultsEl) return;
         const q = (query || '').trim();
-        if (!q) { resultsEl.classList.add('d-none'); return; }
+        if (!q) {
+          resultsEl.classList.add('d-none');
+          clearCobSearch(inputEl);
+          return;
+        }
+
+        const escapeHtml = function(value) {
+          return String(value || '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+        };
 
         const rows = Array.from(document.querySelectorAll('tbody tr[data-search]'));
-        const matches = rows.map(r => ({ row: r, text: (r.dataset.search || '').trim() }))
-          .filter(item => item.text.toLowerCase().includes(q.toLowerCase()));
+        const entries = [];
+        rows.forEach((r) => {
+          const cols = r.querySelectorAll('td');
+          const idText = (cols[0] ? cols[0].textContent : '').trim();
+          const businessDateText = (cols[1] ? cols[1].textContent : '').trim();
+          const submittedByText = (cols[2] ? cols[2].textContent : '').trim();
+          const statusText = (cols[3] ? cols[3].textContent : '').trim();
+          const completedAtText = (cols[5] ? cols[5].textContent : '').trim();
+
+          const rowFields = [
+            { field: 'ID', value: idText },
+            { field: 'Business Date', value: businessDateText },
+            { field: 'Submitted By', value: submittedByText },
+            { field: 'Status', value: statusText },
+            { field: 'Completed At', value: completedAtText },
+          ];
+
+          rowFields.forEach((f) => {
+            if (!f.value || f.value === '—') return;
+            entries.push({ row: r, field: f.field, value: f.value });
+          });
+        });
+
+        const queryLower = q.toLowerCase();
+        const dedupe = new Set();
+        const matches = entries.filter((entry) => {
+          const key = entry.field + '|' + entry.value;
+          if (dedupe.has(key)) return false;
+          const ok = entry.value.toLowerCase().includes(queryLower);
+          if (ok) dedupe.add(key);
+          return ok;
+        });
 
         if (!matches.length) {
+          // Keep table in sync with the typed query even when suggestions have no local matches.
+          try { applyCobSearch(q); } catch (e) { /* ignore */ }
           resultsEl.innerHTML = '<div class="px-3 py-2 text-muted" style="font-size: 0.85rem;">No matches found</div>';
           resultsEl.classList.remove('d-none');
           return;
         }
 
+        const qEsc = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const qRe = new RegExp(qEsc, 'gi');
         const html = matches.slice(0, 12).map(m => {
-          const lower = m.text.toLowerCase();
-          const idx = lower.indexOf(q.toLowerCase());
-          let start = Math.max(0, idx - 30);
-          let end = Math.min(m.text.length, idx + q.length + 30);
-          let snippet = m.text.substring(start, end).trim();
-          if (start > 0) snippet = '…' + snippet;
-          if (end < m.text.length) snippet += '…';
-          const safeSnippet = snippet.replace(new RegExp(q, 'gi'), (match) => '<strong>' + match + '</strong>');
-          return `<button type="button" class="list-group-item list-group-item-action text-start border-0 p-2" style="font-size:0.85rem;width:100%;text-align:left;">${safeSnippet}</button>`;
+          const safeLabel = escapeHtml(`${m.field}: ${m.value}`);
+          const highlighted = safeLabel.replace(qRe, (match) => '<strong>' + match + '</strong>');
+          return `<button type="button" class="list-group-item list-group-item-action text-start border-0 p-2" style="font-size:0.85rem;width:100%;text-align:left;">${highlighted}</button>`;
         }).join('');
 
         resultsEl.innerHTML = `<div class="list-group list-group-flush">${html}</div>`;
@@ -729,6 +830,14 @@ document.addEventListener('DOMContentLoaded', function () {
 
         Array.from(resultsEl.querySelectorAll('button')).forEach((btn, idx) => {
           btn.addEventListener('click', () => {
+            const selectedQuery = (matches[idx] && matches[idx].value) ? matches[idx].value : q;
+            const targetInput = inputEl || document.getElementById('topbarPageSearchInput');
+            if (targetInput) {
+              targetInput.value = selectedQuery;
+              targetInput.focus();
+            }
+            try { applyCobSearch(selectedQuery); } catch (e) { /* ignore */ }
+
             const target = matches[idx].row;
             if (target) {
               target.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -748,8 +857,13 @@ document.addEventListener('DOMContentLoaded', function () {
       }
     );
 
-    // Ensure placeholder is applied to the topbar input
+    // Ensure placeholder is applied to the topbar input and show results dropdown
     try { window.VfmPageSearch.applyPlaceholder(document.getElementById('topbarPageSearchInput')); } catch (e) {}
+    try { document.body.classList.remove('topbar-search-mode-reports'); } catch (e) {}
+  }
+
+  if (skel) {
+    skel.progressiveReveal(document.body, '#cobStatsRegion, #cobTableRegion', 65);
   }
 });
 </script>

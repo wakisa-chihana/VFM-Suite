@@ -174,8 +174,8 @@ class UnauthorisedAmount(models.Model):
 class COBConfig(models.Model):
     """Configurable settings for COB behaviour.
 
-    Keeping this lightweight: one or more rows may exist but the application
-    should use the most recently created active row or the first active one.
+    Keeps the standard daily running time used for normal operations.
+    Date-specific overrides are managed in the separate COBConfigDateOverride table.
     """
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -206,7 +206,61 @@ class COBConfig(models.Model):
 
     @classmethod
     def get_active_config(cls):
+        """Get the active default config."""
         return cls.objects.filter(is_active=True).order_by('-created_at').first()
+
+    @classmethod
+    def get_config_for_date(cls, target_date):
+        """Return effective COB config for the given date.
+
+        First checks for a date-specific active override in COBConfigDateOverride;
+        if found, returns it. Otherwise returns the active default config.
+        """
+        # Check for date-specific override first
+        try:
+            override = COBConfigDateOverride.objects.filter(date=target_date, is_active=True).order_by('-updated_at').first()
+        except Exception:
+            override = None
+
+        if override:
+            from types import SimpleNamespace
+            return SimpleNamespace(
+                default_cob_time_label=override.default_cob_time_label,
+                default_cob_time=override.default_cob_time,
+                timezone_label=override.timezone_label,
+            )
+
+        # Fall back to default active config
+        return cls.get_active_config()
+
+
+class COBConfigDateOverride(models.Model):
+    """A date-specific override for COB configuration.
+
+    When present and active for a specific date, this override takes
+    precedence over the default active `COBConfig`.
+    """
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    date = models.DateField(help_text='Operational date this override applies to', unique=True)
+
+    # Mirror the COBConfig fields that may be overridden for a single date
+    default_cob_time_label = models.CharField(max_length=32, default='20:00 CAT')
+    default_cob_time = models.TimeField(null=True, blank=True)
+    timezone_label = models.CharField(max_length=16, default='CAT')
+
+    is_active = models.BooleanField(default=True, help_text='Apply this override for the given date when active')
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        app_label = 'vfmDigitalSystem'
+        ordering = ['-date']
+        verbose_name = 'COB config date override'
+        verbose_name_plural = 'COB config date overrides'
+
+    def __str__(self):
+        return f"COB override · {self.date} · {self.default_cob_time_label} ({'active' if self.is_active else 'inactive'})"
 
 
 # =========================================================

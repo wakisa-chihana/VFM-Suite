@@ -36,9 +36,9 @@
         <div class="card-body py-2 px-3">
           <div class="d-flex justify-content-between align-items-start">
             <div>
-              <p class="text-secondary mb-0" style="font-size: 0.65rem; letter-spacing: 0.5px;">DATE</p>
-              <h6 class="fw-bold mb-0" id="cobDate" style="font-size: 0.85rem;">—</h6>
-              <small style="font-size: 0.58rem;" class="text-secondary">Today</small>
+                <p class="text-secondary mb-0" style="font-size: 0.65rem; letter-spacing: 0.5px;">DATE</p>
+                <h6 class="fw-bold mb-0" id="cobDate" style="font-size: 0.85rem;">—</h6>
+                <small style="font-size: 0.58rem;" class="text-secondary">Today</small>
             </div>
             <div class="bg-info bg-opacity-10 rounded-2 d-flex align-items-center justify-content-center p-2">
               <i class="ti ti-calendar text-info" style="font-size: 0.9rem;"></i>
@@ -53,9 +53,9 @@
         <div class="card-body py-2 px-3">
           <div class="d-flex justify-content-between align-items-start">
             <div>
-              <p class="text-secondary mb-0" style="font-size: 0.65rem; letter-spacing: 0.5px;">ACTUAL COB TIME</p>
-              <h6 class="fw-bold mb-0" id="actualCobTimeValue" style="font-size: 0.85rem;">20:00 CAT</h6>
-              <small style="font-size: 0.58rem;" class="text-secondary">Uses delay time if entered</small>
+                <p class="text-secondary mb-0" style="font-size: 0.65rem; letter-spacing: 0.5px;">ACTUAL COB TIME</p>
+                <h6 class="fw-bold mb-0" id="actualCobTimeValue" style="font-size: 0.85rem;">{{ actual_cob_time_display }}</h6>
+                <small style="font-size: 0.58rem;" class="text-secondary">Uses configured COB time; shows delay time if entered</small>
             </div>
             <div class="bg-success bg-opacity-10 rounded-2 d-flex align-items-center justify-content-center p-2">
               <i class="ti ti-alarm text-success" style="font-size: 0.9rem;"></i>
@@ -111,15 +111,9 @@
               <p class="text-secondary small">Complete Pre-COB checklist to unlock EOD Processing</p>
             </div>
             <div id="panel-2-content" style="display:none" class="p-3">
-              <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-                <span class="small text-secondary">Review the next step. You can return to Pre-COB and edit before finishing the workflow.</span>
-                <button type="button" class="btn btn-outline-secondary btn-sm small" onclick="goTab(1)">Back to Pre-COB</button>
-              </div>
+              
               <div class="d-flex justify-content-between align-items-center mb-3">
-                <span class="small" id="prog-text-2">0 / 6 steps</span>
-                <div class="progress flex-grow-1 ms-2" style="height: 4px;">
-                  <div class="progress-bar bg-success" id="prog-bar-2" style="width:0%"></div>
-                </div>
+                
               </div>
                 {% include "vfmDigitalSystem/components/EOD Processing.html" %}
             </div>
@@ -274,6 +268,7 @@
 
 {{ cob_draft|json_script:"cob-draft-data" }}
 {{ cob_draft_id|json_script:"cob-draft-id" }}
+{{ actual_cob_time_display|json_script:"actual-cob-time-display" }}
 
 <script>
 /*
@@ -285,12 +280,15 @@
 (function(){
   class CobModel {
     constructor() {
-      this.defaultCob = '20:00 CAT';
+      // Get configured COB time from database (injected via json_script)
+      const configuredTimeEl = document.getElementById('actual-cob-time-display');
+      this.defaultCob = configuredTimeEl ? JSON.parse(configuredTimeEl.textContent) : '20:00 CAT';
+      
       this.submitUrl = "{% url 'api_precob_submit' %}";
       this.progressLoadUrl = "{% url 'api_cob_progress' %}";
       this.progressSaveUrl = "{% url 'api_cob_progress_save' %}";
       this.progressCompleteUrl = "{% url 'api_cob_progress_complete' %}";
-      this.startFresh = {{ cob_start_fresh|default:False|yesno:"true,false" }};
+      this.startFresh = '{{ cob_start_fresh|default:"False"|yesno:"true,false" }}' === 'true';
       this.draftId = '';
       this.handoverEl = document.getElementById('handoverTimeValue');
       this.actualEl = document.getElementById('actualCobTimeValue');
@@ -943,14 +941,19 @@
   });
 
   // expose goTab and createOverride for other scripts
-  window.goTab = function(n){
+  window.goTab = function(n) {
     const requestedStep = Number(n) || 1;
     if (window.COB && !window.COB.canAccessStep(requestedStep)) {
       alert('Complete the previous step first.');
       return;
     }
 
-    [1,2,3].forEach(i=>{const panel=document.getElementById('panel-'+i); if(panel) panel.classList.toggle('active', i===n);});
+    [1, 2, 3].forEach(i => {
+      const panel = document.getElementById('panel-' + i);
+      if (panel) {
+        panel.classList.toggle('active', i === n);
+      }
+    });
 
     const setPanelState = (panelNumber, isUnlocked) => {
       const lockedEl = document.getElementById(`panel-${panelNumber}-locked`);
@@ -968,7 +971,10 @@
       window.COB.queueDraftSave();
     }
   };
-  window.createOverride = function(){ window.location.href = '/vfmDigitalSystem/schedules/?open=override'; };
+
+  window.createOverride = function() {
+    window.location.href = '/vfmDigitalSystem/schedules/?open=override';
+  };
 
 })();
 </script>

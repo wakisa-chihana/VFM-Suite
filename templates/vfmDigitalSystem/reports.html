@@ -720,8 +720,90 @@
   if (window.VfmPageSearch) {
     window.VfmPageSearch.register(
       function(path) { return /\/reports\/?$/.test(path); },
-      function(query) {
-        if (applySearchRef) applySearchRef(query);
+      function(query, inputEl) {
+        var resultsEl = document.getElementById('topbarPageSearchResults');
+        var q = (query || '').trim();
+
+        if (!q) {
+          if (resultsEl) resultsEl.classList.add('d-none');
+          if (clearSearchRef) clearSearchRef(inputEl);
+          return;
+        }
+
+        var escapeHtml = function(value) {
+          return String(value || '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+        };
+
+        if (resultsEl) {
+          var rows = Array.from(document.querySelectorAll('#reportsTableRegion table tbody tr'));
+          var entries = [];
+          rows.forEach(function(r) {
+            var cols = r.querySelectorAll('td');
+            if (!cols || cols.length < 5) return;
+            var fields = [
+              { field: 'Ref No.', value: (cols[0].textContent || '').trim() },
+              { field: 'Business Date', value: (cols[1].textContent || '').trim() },
+              { field: 'Department', value: (cols[2].textContent || '').trim() },
+              { field: 'Status', value: (cols[3].textContent || '').trim() },
+              { field: 'Submitted By', value: (cols[4].textContent || '').trim() }
+            ];
+            fields.forEach(function(f) {
+              if (!f.value || f.value === '—') return;
+              entries.push({ row: r, field: f.field, value: f.value });
+            });
+          });
+
+          var queryLower = q.toLowerCase();
+          var seen = new Set();
+          var matches = entries.filter(function(entry) {
+            var key = entry.field + '|' + entry.value;
+            if (seen.has(key)) return false;
+            var ok = entry.value.toLowerCase().includes(queryLower);
+            if (ok) seen.add(key);
+            return ok;
+          });
+
+          if (!matches.length) {
+            resultsEl.innerHTML = '<div class="px-3 py-2 text-muted" style="font-size: 0.85rem;">No matches found</div>';
+            resultsEl.classList.remove('d-none');
+          } else {
+            var qEsc = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            var qRe = new RegExp(qEsc, 'gi');
+            var html = matches.slice(0, 12).map(function(m) {
+              var label = escapeHtml(m.field + ': ' + m.value);
+              return '<button type="button" class="list-group-item list-group-item-action text-start border-0 p-2" style="font-size:0.85rem;width:100%;text-align:left;">' + label.replace(qRe, function(hit) { return '<strong>' + hit + '</strong>'; }) + '</button>';
+            }).join('');
+
+            resultsEl.innerHTML = '<div class="list-group list-group-flush">' + html + '</div>';
+            resultsEl.classList.remove('d-none');
+
+            Array.from(resultsEl.querySelectorAll('button')).forEach(function(btn, idx) {
+              btn.addEventListener('click', function() {
+                var selectedQuery = matches[idx] && matches[idx].value ? matches[idx].value : q;
+                var targetInput = inputEl || document.getElementById('topbarPageSearchInput');
+                if (targetInput) {
+                  targetInput.value = selectedQuery;
+                  targetInput.focus();
+                }
+                if (applySearchRef) applySearchRef(selectedQuery);
+                var targetRow = matches[idx].row;
+                if (targetRow) {
+                  targetRow.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                  targetRow.classList.add('page-search-active');
+                  setTimeout(function() { targetRow.classList.remove('page-search-active'); }, 1400);
+                }
+                resultsEl.classList.add('d-none');
+              });
+            });
+          }
+        }
+
+        if (applySearchRef) applySearchRef(q);
       },
       {
         placeholder: 'Search reports by ref, department, status…',
@@ -1315,7 +1397,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
   if (window.VfmPageSearch) {
     window.VfmPageSearch.applyPlaceholder(document.getElementById('topbarPageSearchInput'));
-    document.body.classList.add('topbar-search-mode-reports');
+    document.body.classList.remove('topbar-search-mode-reports');
   }
 
   var dashboardContainer = document.getElementById('reportsDynamicContainer');

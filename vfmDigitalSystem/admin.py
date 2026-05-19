@@ -70,6 +70,25 @@ class COBConfigAdmin(admin.ModelAdmin):
 	)
 
 
+@admin.register(models.COBConfigDateOverride)
+class COBConfigDateOverrideAdmin(admin.ModelAdmin):
+	list_display = ('date', 'default_cob_time_label', 'timezone_label', 'is_active', 'created_at')
+	list_filter = ('is_active', 'timezone_label', 'created_at')
+	search_fields = ('default_cob_time_label', 'timezone_label')
+	ordering = ('-date',)
+	readonly_fields = ('id', 'created_at', 'updated_at')
+
+	fieldsets = (
+		('Override', {
+			'fields': ('id', 'date', 'default_cob_time_label', 'default_cob_time', 'timezone_label', 'is_active')
+		}),
+		('Audit', {
+			'fields': ('created_at', 'updated_at'),
+			'classes': ('collapse',)
+		}),
+	)
+
+
 @admin.register(models.COBProcessDraft)
 class COBProcessDraftAdmin(admin.ModelAdmin):
 	list_display = ('user', 'for_date', 'current_step', 'is_completed', 'updated_at')
