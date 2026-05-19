@@ -497,24 +497,7 @@ document.addEventListener('DOMContentLoaded', function () {
   let pendingDeleteId = '';
   let pendingDeleteRow = null;
 
-  // Register VfmPageSearch early with function references
-  var applyCobSearchRef = null;
-  var clearCobSearchRef = null;
-
-  if (window.VfmPageSearch) {
-    window.VfmPageSearch.register(
-      function(path) { return /\/vfmDigitalSystem\/cob-reports\/?$/.test(path); },
-      function(query) {
-        if (applyCobSearchRef) applyCobSearchRef(query);
-      },
-      {
-        placeholder: 'Search COB reports by ID, date, name, status…',
-        onClear: function(inputEl) {
-          if (clearCobSearchRef) clearCobSearchRef(inputEl);
-        }
-      }
-    );
-  }
+  // Use the generic topbar search UI for suggestions and highlighting.
   let deleteModal = null;
 
   const getCookie = (name) => {
@@ -709,8 +692,65 @@ document.addEventListener('DOMContentLoaded', function () {
     applyCobSearch('');
   };
 
-  applyCobSearchRef = applyCobSearch;
-  clearCobSearchRef = clearCobSearch;
+  // Register a page-specific VfmPageSearch handler that builds suggestions from table rows
+  if (window.VfmPageSearch) {
+    window.VfmPageSearch.register(
+      function(path) { return /\/vfmDigitalSystem\/cob-reports\/?$/.test(path); },
+      function(query, inputEl) {
+        const resultsEl = document.getElementById('topbarPageSearchResults');
+        if (!resultsEl) return;
+        const q = (query || '').trim();
+        if (!q) { resultsEl.classList.add('d-none'); return; }
+
+        const rows = Array.from(document.querySelectorAll('tbody tr[data-search]'));
+        const matches = rows.map(r => ({ row: r, text: (r.dataset.search || '').trim() }))
+          .filter(item => item.text.toLowerCase().includes(q.toLowerCase()));
+
+        if (!matches.length) {
+          resultsEl.innerHTML = '<div class="px-3 py-2 text-muted" style="font-size: 0.85rem;">No matches found</div>';
+          resultsEl.classList.remove('d-none');
+          return;
+        }
+
+        const html = matches.slice(0, 12).map(m => {
+          const lower = m.text.toLowerCase();
+          const idx = lower.indexOf(q.toLowerCase());
+          let start = Math.max(0, idx - 30);
+          let end = Math.min(m.text.length, idx + q.length + 30);
+          let snippet = m.text.substring(start, end).trim();
+          if (start > 0) snippet = '…' + snippet;
+          if (end < m.text.length) snippet += '…';
+          const safeSnippet = snippet.replace(new RegExp(q, 'gi'), (match) => '<strong>' + match + '</strong>');
+          return `<button type="button" class="list-group-item list-group-item-action text-start border-0 p-2" style="font-size:0.85rem;width:100%;text-align:left;">${safeSnippet}</button>`;
+        }).join('');
+
+        resultsEl.innerHTML = `<div class="list-group list-group-flush">${html}</div>`;
+        resultsEl.classList.remove('d-none');
+
+        Array.from(resultsEl.querySelectorAll('button')).forEach((btn, idx) => {
+          btn.addEventListener('click', () => {
+            const target = matches[idx].row;
+            if (target) {
+              target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              target.classList.add('page-search-active');
+              setTimeout(() => target.classList.remove('page-search-active'), 1600);
+            }
+            resultsEl.classList.add('d-none');
+          });
+        });
+
+        // Also apply the search to the table (AJAX fetch)
+        try { applyCobSearch(q); } catch (e) { /* ignore */ }
+      },
+      {
+        placeholder: 'Search COB reports by ID, date, name, status…',
+        onClear: function(inputEl) { clearCobSearch(inputEl); }
+      }
+    );
+
+    // Ensure placeholder is applied to the topbar input
+    try { window.VfmPageSearch.applyPlaceholder(document.getElementById('topbarPageSearchInput')); } catch (e) {}
+  }
 });
 </script>
 {% endblock %}
