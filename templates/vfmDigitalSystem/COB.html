@@ -288,8 +288,8 @@
       this.progressLoadUrl = "{% url 'api_cob_progress' %}";
       this.progressSaveUrl = "{% url 'api_cob_progress_save' %}";
       this.progressCompleteUrl = "{% url 'api_cob_progress_complete' %}";
-      this.startFresh = '{{ cob_start_fresh|default:"False"|yesno:"true,false" }}' === 'true';
-      this.draftId = '';
+      this.startFresh = false;
+      this.draftId = this.getDraftIdFromUrl();
       this.handoverEl = document.getElementById('handoverTimeValue');
       this.actualEl = document.getElementById('actualCobTimeValue');
       this.dateEl = document.getElementById('cobDate');
@@ -305,6 +305,16 @@
       this.delayChoice = document.getElementById('choice-delay');
 
       this.init();
+    }
+
+    getDraftIdFromUrl(){
+      try {
+        const parts = window.location.pathname.split('/').filter(Boolean);
+        const maybeId = parts[parts.length - 1] || '';
+        return /^[0-9a-fA-F-]{32,36}$/.test(maybeId) ? maybeId : '';
+      } catch (e) {
+        return '';
+      }
     }
 
     init() {
@@ -500,7 +510,6 @@
       }
 
       let formData = {};
-      this.draftId = '';
       try {
         const inlineEl = document.getElementById('cob-draft-data');
         if (inlineEl && inlineEl.textContent) {
@@ -880,6 +889,7 @@
       const checklistAnswers = this.collectChecklistAnswers();
 
       const payload = {
+        draft_id: this.draftId || '',
         actual_cob_time: actualCob,
         delay_time: delay,
         unauthorised: unauth,
@@ -912,6 +922,9 @@
           throw new Error(data.error || 'Failed to submit checklist');
         }
 
+        if (data.submission_id) {
+          this.draftId = data.submission_id;
+        }
         this.showToast(data.message || 'Pre-COB checklist submitted successfully.');
         if (this.submitConfirmModalInstance) {
           this.submitConfirmModalInstance.hide();

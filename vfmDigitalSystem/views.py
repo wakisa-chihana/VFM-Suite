@@ -502,7 +502,7 @@ def cob(request, draft_id=None):
                 user=request.user,
             ).first()
 
-    if draft is None:
+    if draft is None and not requested_draft_id:
         draft = PreCOBSubmission.objects.filter(
             user=request.user,
             for_date=today,
@@ -665,7 +665,6 @@ def api_cob_progress(request):
         draft = PreCOBSubmission.objects.filter(
             id=requested_draft_id,
             user=request.user,
-            is_completed=False,
         ).first()
 
     if draft is None:
@@ -719,7 +718,7 @@ def api_cob_progress_save(request):
     requested_draft_id = payload.get('draft_id')
     submission = None
     if requested_draft_id:
-        submission = PreCOBSubmission.objects.filter(id=requested_draft_id, user=request.user, is_completed=False).first()
+        submission = PreCOBSubmission.objects.filter(id=requested_draft_id, user=request.user).first()
 
     if submission is None:
         submission, _ = PreCOBSubmission.objects.get_or_create(
@@ -926,10 +925,22 @@ def api_precob_submit(request):
 
     checklist_data = payload.get('checklist_answers') or {}
     unauthorised_rows = payload.get('unauthorised') or []
+    requested_draft_id = payload.get('draft_id')
 
     with transaction.atomic():
-        # Reuse an existing draft-submission if present for today
-        submission = PreCOBSubmission.objects.filter(user=request.user, schedule=schedule, for_date=today).first()
+        # Reuse the exact draft opened in the browser when possible.
+        submission = None
+        if requested_draft_id:
+            submission = PreCOBSubmission.objects.filter(
+                id=requested_draft_id,
+                user=request.user,
+                schedule=schedule,
+                for_date=today,
+            ).first()
+
+        # Fallback to the latest draft for today if no draft_id was supplied.
+        if submission is None:
+            submission = PreCOBSubmission.objects.filter(user=request.user, schedule=schedule, for_date=today).first()
         if submission:
             submission.actual_cob_time = actual_cob_time
             submission.delay_time = delay_time
@@ -1026,14 +1037,11 @@ def api_precob_submit(request):
             ))
 
         # keep in-progress state persisted for later stages on the PreCOBSubmission
-        # Mark submission as completed (actual) when Pre-COB step is submitted
         try:
             submission.current_step = 2
             submission.max_unlocked_step = max(submission.max_unlocked_step or 1, 2)
             submission.actual_cob_time = actual_cob_time
             submission.delay_time = delay_time
-            submission.is_completed = True  # Mark as actual/final when submitted
-            submission.completed_at = timezone.now()
             submission.save()
         except Exception:
             pass
