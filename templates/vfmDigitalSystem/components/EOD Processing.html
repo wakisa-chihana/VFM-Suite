@@ -189,7 +189,12 @@
           </div>
           <div class="col-lg-4 col-md-6" id="delay_auth_field">
             <label class="slrs-label">Who Authorized the Delay?</label>
-            <input type="text" class="form-control form-control-sm" name="delay_authorized_by" />
+            {% if active_override and active_override.created_by %}
+              <div class="form-control form-control-sm bg-light" style="height:auto;">{{ active_override.created_by.get_full_name|default:active_override.created_by.username }}</div>
+              <input type="hidden" name="delay_authorized_by" value="{{ active_override.created_by.get_full_name|default:active_override.created_by.username }}" />
+            {% else %}
+              <input type="text" class="form-control form-control-sm" name="delay_authorized_by" />
+            {% endif %}
           </div>
           <div class="col-lg-2 col-md-4">
             <label class="slrs-label">EOD Completed?</label>

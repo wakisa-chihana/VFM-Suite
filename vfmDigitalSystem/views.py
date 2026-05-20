@@ -580,6 +580,7 @@ def cob(request, draft_id=None):
     context = {
         'today': today,
         'scheduled_user': scheduled_user,
+        'active_override': _get_active_cob_context_for_user(scheduled_user)['active_override'] if scheduled_user else None,
         'is_on_behalf_of': on_behalf_of is not None,
         'is_override': is_override,
         'override_reason': override_reason,
