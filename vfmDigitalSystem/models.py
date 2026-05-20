@@ -6,6 +6,7 @@ from django.utils import timezone
 from django.core.exceptions import ValidationError
 from django.db.models.signals import post_save
 from django.dispatch import receiver
+from vfmSuite.middleware import get_current_user
 
 try:
     import holidays
@@ -172,6 +173,23 @@ class COBConfig(models.Model):
     timezone_label = models.CharField(max_length=16, default='CAT')
     is_active = models.BooleanField(default=True, help_text='Use this config when active')
 
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='cob_configs_created',
+        help_text='User who created this COB config'
+    )
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='cob_configs_modified',
+        help_text='User who last modified this COB config'
+    )
+
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -183,6 +201,14 @@ class COBConfig(models.Model):
 
     def __str__(self):
         return f"COB config · {self.default_cob_time_label} ({'active' if self.is_active else 'inactive'})"
+
+    def save(self, *args, **kwargs):
+        user = get_current_user()
+        if user and getattr(user, 'is_authenticated', False):
+            if not self.pk and not getattr(self, 'created_by_id', None):
+                self.created_by = user
+            self.updated_by = user
+        super().save(*args, **kwargs)
 
     @classmethod
     def get_active_config(cls):
@@ -257,6 +283,17 @@ class COBConfigDateOverride(models.Model):
 
     def __str__(self):
         return f"COB override · {self.date} · {self.default_cob_time_label} ({'active' if self.is_active else 'inactive'})"
+
+    def save(self, *args, **kwargs):
+        # Prefer explicit values (e.g., from admin.save_model). Otherwise
+        # fall back to middleware-provided current user when available.
+        user = get_current_user()
+        if user and getattr(user, 'is_authenticated', False):
+            if not self.pk and not getattr(self, 'created_by_id', None):
+                self.created_by = user
+            # Always update the updated_by when a user is present
+            self.updated_by = user
+        super().save(*args, **kwargs)
 
 
 # =========================================================

@@ -533,8 +533,6 @@ def cob(request, draft_id=None):
             'created_at': latest_precob.created_at,
         }
 
-    # Resolve display for actual COB time: prefer Pre-COB delay_time, then Pre-COB actual_cob_time,
-    # otherwise fall back to active COBConfig.default_cob_time_label
     default_config = COBConfig.get_active_config()
     effective_config = COBConfig.get_config_for_date(today)
     default_label = (default_config.default_cob_time_label if default_config else None) or '20:00 CAT'
@@ -558,8 +556,11 @@ def cob(request, draft_id=None):
 
         return time_value, display_label
 
-    scheduled_time_obj, scheduled_eod_availability_display = _config_time_info(default_config or effective_config, default_label)
-    actual_time_obj, actual_eod_availability_display = _config_time_info(effective_config or default_config, default_label)
+    scheduled_source_config = default_config or effective_config
+    actual_source_config = effective_config or default_config
+
+    scheduled_time_obj, scheduled_eod_availability_display = _config_time_info(scheduled_source_config, default_label)
+    actual_time_obj, actual_eod_availability_display = _config_time_info(actual_source_config, default_label)
 
     eod_delayed_by_vfm = False
     eod_delay_duration_display = '00:00:00'
@@ -575,15 +576,6 @@ def cob(request, draft_id=None):
         eod_delay_duration_display = '00:00:00'
 
     actual_cob_time_display = actual_eod_availability_display
-    try:
-        if latest_precob and latest_precob.delay_time:
-            tz = (effective_config.timezone_label if effective_config and effective_config.timezone_label else '').strip()
-            tz_suffix = (' ' + tz) if tz else ''
-            actual_cob_time_display = latest_precob.delay_time.strftime('%H:%M') + tz_suffix
-        elif latest_precob and latest_precob.actual_cob_time:
-            actual_cob_time_display = latest_precob.actual_cob_time
-    except Exception:
-        actual_cob_time_display = actual_eod_availability_display
 
     context = {
         'today': today,

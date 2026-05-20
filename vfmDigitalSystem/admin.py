@@ -60,21 +60,28 @@ class UnauthorisedAmountAdmin(admin.ModelAdmin):
 
 @admin.register(models.COBConfig)
 class COBConfigAdmin(admin.ModelAdmin):
-	list_display = ('default_cob_time_label', 'timezone_label', 'is_active', 'created_at')
+	list_display = ('default_cob_time_label', 'timezone_label', 'is_active', 'created_by', 'updated_by', 'created_at')
 	list_filter = ('is_active', 'timezone_label', 'created_at')
 	search_fields = ('default_cob_time_label', 'timezone_label')
 	ordering = ('-created_at',)
-	readonly_fields = ('id', 'created_at', 'updated_at')
+	readonly_fields = ('id', 'created_by', 'updated_by', 'created_at', 'updated_at')
 
 	fieldsets = (
 		('Configuration', {
-			'fields': ('id', 'default_cob_time_label', 'default_cob_time', 'timezone_label', 'is_active')
+			'fields': ('id', 'created_by', 'updated_by', 'default_cob_time_label', 'default_cob_time', 'timezone_label', 'is_active')
 		}),
 		('Audit', {
 			'fields': ('created_at', 'updated_at'),
 			'classes': ('collapse',)
 		}),
 	)
+
+	def save_model(self, request, obj, form, change):
+		if request.user.is_authenticated:
+			if not change and not obj.created_by_id:
+				obj.created_by = request.user
+			obj.updated_by = request.user
+		super().save_model(request, obj, form, change)
 
 
 @admin.register(models.COBConfigDateOverride)
