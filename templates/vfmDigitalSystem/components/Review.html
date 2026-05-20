@@ -1,0 +1,558 @@
+<div class="card border shadow-sm">
+  <div class="card-body px-4 py-4">
+
+    <p class="fw-semibold small text-uppercase text-muted mb-3">Review Summary</p>
+    <div class="d-flex justify-content-end mb-3 no-print">
+      <div class="btn-group" role="group" aria-label="Review actions">
+        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="collapseAll()">Collapse All</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="expandAll()">Expand All</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="exportReviewJSON()">Export JSON</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="window.print()">Print</button>
+      </div>
+    </div>
+    <div class="row g-3 mb-4">
+      <div class="col-sm-6 col-md-4">
+        <div class="text-muted small mb-1">Draft ID</div>
+        <div class="fw-medium"><span id="review-draft-id">{{ cob_draft.id|default:"(unsaved)" }}</span></div>
+      </div>
+      <div class="col-sm-6 col-md-4">
+        <div class="text-muted small mb-1">Business Date</div>
+        <div class="fw-medium">{{ cob_draft.for_date|default:today|date:"d M Y" }}</div>
+      </div>
+      <div class="col-sm-6 col-md-4">
+        <div class="text-muted small mb-1">Operator</div>
+        <div class="fw-medium">{% if cob_draft.user %}{{ cob_draft.user.get_full_name|default:cob_draft.user.username }}{% else %}—{% endif %}</div>
+      </div>
+    </div>
+
+    <hr class="my-3">
+
+    <p class="fw-semibold small text-uppercase text-muted mb-3">Checklist Answers</p>
+    <div class="mb-3">
+      {% with answers=cob_draft.checklist_answers %}
+        {% if answers %}
+          <div class="row g-3 mb-2">
+            <div class="col-md-4">
+              <div class="text-muted small mb-1">Delay</div>
+              <div class="fw-medium" id="review-delay-choice">{{ answers.delay.choice|default:'—' }}</div>
+            </div>
+            <div class="col-md-4">
+              <div class="text-muted small mb-1">Unauthorized Transactions</div>
+              <div class="fw-medium" id="review-unauth-choice">{{ answers.unauthorised.choice|default:'—' }}</div>
+            </div>
+            <div class="col-md-4">
+              <div class="text-muted small mb-1">System Date</div>
+              <div class="fw-medium" id="review-sysdate-choice">{{ answers.sysdate.choice|default:'—' }}</div>
+            </div>
+          </div>
+          <div class="mb-3">
+              {% if answers.unauthorised.rows %}
+              <div class="text-muted small mb-1">Unauthorized rows</div>
+              <table class="table table-sm table-bordered mb-3">
+                <thead class="table-light"><tr><th>Type</th><th class="text-end">Amount</th></tr></thead>
+                <tbody id="review-unauth-rows-server">
+                  {% for r in answers.unauthorised.rows %}
+                    <tr>
+                      <td class="small">{{ r.code|default:r.other|default:'-' }}</td>
+                      <td class="small text-end">{{ r.amount|default:'-' }}</td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            {% endif %}
+            <table class="table table-sm table-bordered mb-3" id="review-unauth-rows-client" style="display:none;">
+              <thead class="table-light"><tr><th>Type</th><th class="text-end">Amount</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        {% else %}
+          <div class="text-muted small">No checklist answers recorded.</div>
+        {% endif %}
+      {% endwith %}
+    </div>
+
+    <hr class="my-3">
+
+    <p class="fw-semibold small text-uppercase text-muted mb-3">EOD Processing Summary</p>
+    <div class="row g-3 mb-3">
+      <div class="col-md-4">
+        <div class="text-muted small mb-1">Actual COB Time</div>
+        <div class="fw-medium" id="review-actual-cob-time">{{ cob_draft.actual_cob_time|default:actual_cob_time_display }}</div>
+      </div>
+      <div class="col-md-4">
+        <div class="text-muted small mb-1">EOD End Time</div>
+        <div class="fw-medium" id="review-eod-end">{{ cob_draft.eod_end|default:'—' }}</div>
+      </div>
+      <div class="col-md-4">
+        <div class="text-muted small mb-1">Pre-Batch Start</div>
+        <div class="fw-medium" id="review-prebatch-start">{{ cob_draft.prebatch_start|default:'—' }}</div>
+      </div>
+    </div>
+
+    <hr class="my-3">
+
+    <p class="fw-semibold small text-uppercase text-muted mb-3">Working Day Dates</p>
+    <div class="row g-3 mb-3">
+      <div class="col-md-4">
+        <div class="text-muted small mb-1">Today</div>
+        <div class="fw-medium" id="review-today">{{ cob_draft.checklist_answers.sysdate.today|default:today }}</div>
+      </div>
+      <div class="col-md-4">
+        <div class="text-muted small mb-1">Last Working Day</div>
+        <div class="fw-medium" id="review-last">{{ cob_draft.checklist_answers.sysdate.last_working_day|default:'—' }}</div>
+      </div>
+      <div class="col-md-4">
+        <div class="text-muted small mb-1">Next Working Day</div>
+        <div class="fw-medium" id="review-next">{{ cob_draft.checklist_answers.sysdate.next_working_day|default:'—' }}</div>
+      </div>
+    </div>
+
+    <hr class="my-3">
+
+    <p class="fw-semibold small text-uppercase text-muted mb-3">Notes &amp; Metadata</p>
+    <div class="mb-3">
+      <div class="text-muted small mb-1">Notes</div>
+      <div style="white-space: pre-wrap; line-height:1.6;">{{ cob_draft.notes|default:'No notes.' }}</div>
+    </div>
+
+    <div class="section-card" data-section="drive">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <h6 class="mb-0">Drive Summary</h6>
+        <button type="button" class="btn btn-sm btn-link no-print" onclick="toggleSection(this)">Toggle</button>
+      </div>
+      <div class="card-body py-2 px-3">
+        <div class="table-responsive">
+          <table class="table table-sm table-borderless mb-0" style="font-size:0.85rem;">
+            <thead class="table-light"><tr><th>Server</th><th>Partition</th><th class="text-end">Total (GB)</th><th class="text-end">Free (GB)</th><th class="text-end">% Free</th><th>Health</th></tr></thead>
+            <tbody id="review-drive-rows"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-card" data-section="txn">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <h6 class="mb-0">Daily Transaction Summary</h6>
+        <button type="button" class="btn btn-sm btn-link no-print" onclick="toggleSection(this)">Toggle</button>
+      </div>
+      <div class="card-body py-2 px-3">
+        <div class="table-responsive">
+          <table class="table table-sm table-borderless mb-0" id="review-txn-table" style="font-size:0.85rem;">
+            <thead class="table-light"><tr><th>Metric</th><th class="text-end">Value</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-card" data-section="errors">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <h6 class="mb-0">Errors (EB.EOD.ERROR)</h6>
+        <button type="button" class="btn btn-sm btn-link no-print" onclick="toggleSection(this)">Toggle</button>
+      </div>
+      <div class="card-body py-2 px-3">
+        <div class="table-responsive">
+          <table class="table table-sm table-borderless mb-0" id="review-err-table" style="font-size:0.85rem;">
+            <thead class="table-light"><tr><th>Time</th><th>Description</th><th>App</th><th>Fix</th><th>Ticket</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-card" data-section="services">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <h6 class="mb-0">Service Status</h6>
+        <button type="button" class="btn btn-sm btn-link no-print" onclick="toggleSection(this)">Toggle</button>
+      </div>
+      <div class="card-body py-2 px-3">
+        <div class="table-responsive">
+          <table class="table table-sm table-borderless mb-0" id="review-svc-table" style="font-size:0.85rem;">
+            <thead class="table-light"><tr><th>Service</th><th>Status</th><th>Comments</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-card" data-section="screenshots">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <h6 class="mb-0">Screenshots & Evidence</h6>
+        <button type="button" class="btn btn-sm btn-link no-print" onclick="toggleSection(this)">Toggle</button>
+      </div>
+      <div class="card-body py-2 px-3" id="review-screenshots"></div>
+    </div>
+
+    <div class="section-card" data-section="gl">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <h6 class="mb-0">GL Summary & Misc</h6>
+        <button type="button" class="btn btn-sm btn-link no-print" onclick="toggleSection(this)">Toggle</button>
+      </div>
+      <div class="card-body py-2 px-3">
+        <div class="text-muted small mb-1">GL Journal</div>
+        <pre id="review-gl-journal" style="white-space:pre-wrap;">{{ cob_draft.gl_journal_text|default:'' }}</pre>
+        <div class="text-muted small mb-1 mt-2">GL Comments</div>
+        <div id="review-gl-comments">{{ cob_draft.gl_comments|default:'' }}</div>
+      </div>
+    </div>
+
+    <div class="section-card" data-section="other">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <h6 class="mb-0">Other Entered Fields</h6>
+        <button type="button" class="btn btn-sm btn-link no-print" onclick="toggleSection(this)">Toggle</button>
+      </div>
+      <div class="card-body py-2 px-3"><pre id="review-other-fields" style="white-space:pre-wrap;margin:0;font-size:0.85rem;"></pre></div>
+    </div>
+
+    <div class="row g-3 mt-3">
+      <div class="col d-flex justify-content-start align-items-center gap-2">
+        <button type="button" class="btn btn-outline-secondary btn-sm" onclick="goTab(2)">Back to EOD</button>
+      </div>
+      <div class="col d-flex justify-content-end align-items-center gap-2">
+        <button type="button" class="btn btn-primary btn-sm" id="review-submit-final">Submit Final</button>
+      </div>
+    </div>
+
+  </div>
+  <div class="card-footer bg-light d-flex justify-content-between align-items-center px-4 py-2">
+    <small class="text-muted">Draft ID: <code id="review-draft-id-footer">{{ cob_draft.id|default:'(unsaved)' }}</code></small>
+  </div>
+</div>
+
+<script>
+  (function(){
+    // Print styles
+    const style = document.createElement('style');
+    style.textContent = `
+      @media print {
+        .no-print { display: none !important; }
+        .card { box-shadow: none !important; border: none !important; }
+        body { font-size: 11pt; }
+        table { width: 100%; border-collapse: collapse; }
+        table td, table th { border: 1px solid #ddd; padding: 6px; }
+      }
+      .section-card { margin-bottom: 0.75rem; border: 1px solid #e9ecef; border-radius: 0.4rem; }
+      .section-card .card-header { background: #fff; padding: 0.5rem 0.75rem; border-bottom: 1px solid #eee; }
+    `;
+    document.head.appendChild(style);
+
+    function toggleSection(btn) {
+      const sec = btn.closest('.section-card');
+      if (!sec) return;
+      const body = sec.querySelector('.card-body');
+      if (!body) return;
+      if (body.style.display === 'none') body.style.display = '';
+      else body.style.display = 'none';
+    }
+
+    function collapseAll() {
+      document.querySelectorAll('.section-card .card-body').forEach(b => b.style.display = 'none');
+    }
+
+    function expandAll() {
+      document.querySelectorAll('.section-card .card-body').forEach(b => b.style.display = '');
+    }
+
+    function hideEmptySections() {
+      document.querySelectorAll('.section-card').forEach(sec => {
+        const body = sec.querySelector('.card-body');
+        if (!body) return;
+        const text = body.textContent.trim();
+        if (!text || text === '-' || text === 'No notes.') {
+          sec.style.display = 'none';
+        } else {
+          sec.style.display = '';
+        }
+      });
+    }
+
+    function exportReviewJSON(){
+      try {
+        const data = collectReviewData();
+        const blob = new Blob([JSON.stringify(data, null, 2)], {type: 'application/json'});
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = `cob_review_${data.draft_id||'draft'}.json`;
+        document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+      } catch(e){ console.error(e); alert('Failed to export JSON'); }
+    }
+
+    function collectReviewData(){
+      const out = {};
+      out.draft_id = document.getElementById('review-draft-id')?.textContent || null;
+      out.business_date = document.querySelector('[data-section]') ? document.querySelector('[data-section]') : null;
+      out.checklist = {
+        delay: document.getElementById('review-delay-choice')?.textContent || null,
+        unauthorised_choice: document.getElementById('review-unauth-choice')?.textContent || null,
+        sysdate_choice: document.getElementById('review-sysdate-choice')?.textContent || null,
+      };
+      out.eod = {
+        actual_cob_time: document.getElementById('review-actual-cob-time')?.textContent || null,
+        eod_end: document.getElementById('review-eod-end')?.textContent || null,
+        prebatch_start: document.getElementById('review-prebatch-start')?.textContent || null,
+      };
+      // drives
+      out.drives = Array.from(document.querySelectorAll('#review-drive-rows tr')).map(tr => {
+        const tds = tr.querySelectorAll('td');
+        return { server: tds[0]?.textContent?.trim(), partition: tds[1]?.textContent?.trim(), total: tds[2]?.textContent?.trim(), free: tds[3]?.textContent?.trim(), pct: tds[4]?.textContent?.trim(), health: tds[5]?.textContent?.trim() };
+      });
+      // txns
+      out.txns = {};
+      document.querySelectorAll('#review-txn-table tbody tr').forEach(tr => {
+        const tds = tr.querySelectorAll('td');
+        if (tds.length>=2) out.txns[tds[0].textContent.trim()] = tds[1].textContent.trim();
+      });
+      // errors
+      out.errors = Array.from(document.querySelectorAll('#review-err-table tbody tr')).map(tr=>{ const td=tr.querySelectorAll('td'); return {time:td[0]?.textContent?.trim(), desc:td[1]?.textContent?.trim(), app:td[2]?.textContent?.trim(), fix:td[3]?.textContent?.trim(), ticket:td[4]?.textContent?.trim()}; });
+      // services
+      out.services = Array.from(document.querySelectorAll('#review-svc-table tbody tr')).map(tr=>{ const td=tr.querySelectorAll('td'); return {service:td[0]?.textContent?.trim(), status:td[1]?.textContent?.trim(), comments:td[2]?.textContent?.trim()}; });
+      // screenshots
+      out.screenshots = Array.from(document.querySelectorAll('#review-screenshots img')).map(img=>({src:img.src}));
+      out.gl_journal = document.getElementById('review-gl-journal')?.textContent || '';
+      try { out.other = JSON.parse(document.getElementById('review-other-fields')?.textContent || '{}'); } catch(e){ out.other_raw = document.getElementById('review-other-fields')?.textContent; }
+      return out;
+    }
+
+    // Try to hydrate review panel from client-side forms if present
+    function hydrateReviewFromForm() {
+      try {
+        const draftIdJson = document.getElementById('cob-draft-id');
+        if (draftIdJson) {
+          try {
+            const parsed = JSON.parse(draftIdJson.textContent || '""');
+            if (parsed) {
+              const el = document.getElementById('review-draft-id'); if (el) el.textContent = parsed;
+              const elf = document.getElementById('review-draft-id-footer'); if (elf) elf.textContent = parsed;
+            }
+          } catch(e) {}
+        }
+
+        const form = document.getElementById('slrsForm');
+        if (!form) return;
+
+        const getVal = (name) => {
+          const el = form.querySelector('[name="' + name + '"]');
+          return el ? el.value : null;
+        };
+
+        const actual = getVal('actual_cob_time') || (window.COB && window.COB.actualEl ? window.COB.actualEl.textContent : '');
+        if (actual) document.getElementById('review-actual-cob-time').textContent = actual;
+        const eodEnd = getVal('eod_end'); if (eodEnd) document.getElementById('review-eod-end').textContent = eodEnd;
+        const prebatch = getVal('prebatch_start'); if (prebatch) document.getElementById('review-prebatch-start').textContent = prebatch;
+
+        const today = getVal('today_date'); if (today) document.getElementById('review-today').textContent = today;
+        const last = getVal('last_working_day'); if (last) document.getElementById('review-last').textContent = last;
+        const next = getVal('next_working_day'); if (next) document.getElementById('review-next').textContent = next;
+
+        // unauthorized rows from client form inputs (if any)
+        const uaRows = [];
+        form.querySelectorAll('.unauth-row').forEach(r => {
+          const code = r.querySelector('.unauth-code')?.value || r.querySelector('.unauth-other')?.value || 'OTHER';
+          const amount = r.querySelector('.unauth-amount')?.value || '';
+          if (code || amount) uaRows.push({ code, amount });
+        });
+        if (uaRows.length) {
+          const tbody = document.querySelector('#review-unauth-rows-client tbody');
+          if (tbody) {
+            tbody.innerHTML = '';
+            uaRows.forEach(row => {
+              const tr = document.createElement('tr');
+              tr.innerHTML = `<td class="small">${row.code}</td><td class="small text-end">${row.amount || '-'}</td>`;
+              tbody.appendChild(tr);
+            });
+            document.getElementById('review-unauth-rows-client').style.display = '';
+            const serverTbl = document.getElementById('review-unauth-rows-server'); if (serverTbl) serverTbl.style.display = 'none';
+          }
+        }
+
+          // Drive rows
+          try {
+            const driveTbody = document.getElementById('review-drive-rows');
+            if (driveTbody) {
+              driveTbody.innerHTML = '';
+              const servers = form.querySelectorAll('[name="drive_server[]"]');
+              servers.forEach((srv, i) => {
+                const part = form.querySelectorAll('[name="drive_partition[]"]')[i]?.value || '';
+                const total = form.querySelectorAll('[name="drive_total[]"]')[i]?.value || '';
+                const free = form.querySelectorAll('[name="drive_free[]"]')[i]?.value || '';
+                const pct = form.querySelectorAll('[name="drive_pct[]"]')[i]?.value || '';
+                const health = form.querySelectorAll('[name="drive_health[]"]')[i]?.value || '';
+                const tr = document.createElement('tr');
+                tr.innerHTML = `<td>${srv.value || ''}</td><td>${part}</td><td class="text-end">${total || '-'}</td><td class="text-end">${free || '-'}</td><td class="text-end">${pct || '-'}</td><td>${health || '-'}</td>`;
+                driveTbody.appendChild(tr);
+              });
+            }
+          } catch (e) { console.warn('drive hydrate', e); }
+
+          // Transaction summary: collect inputs in txn area by filtering common txn names and numeric inputs
+          try {
+            const txnTbl = document.querySelector('#review-txn-table tbody');
+            if (txnTbl) {
+              txnTbl.innerHTML = '';
+              const excludePrefix = ['drive_', 'err_', 'svc_', 'screenshot', 'csrfmiddlewaretoken'];
+              const seen = new Set();
+              Array.from(form.elements).forEach(el => {
+                if (!el.name) return;
+                if (excludePrefix.some(p => el.name.startsWith(p))) return;
+                if (el.type === 'hidden' || el.disabled) return;
+                // focus on numeric and number-like fields and named txn fields
+                const isNumber = el.type === 'number' || el.name.match(/txn|total|cash|transfer|account|loans|salary|data_capture|new_|teller|accounting_entries|today_/i);
+                if (!isNumber) return;
+                if (seen.has(el.name)) return; seen.add(el.name);
+                const label = el.getAttribute('aria-label') || el.name.replace(/_/g, ' ');
+                const val = el.value || '-';
+                const tr = document.createElement('tr');
+                tr.innerHTML = `<td>${label}</td><td class="text-end">${val}</td>`;
+                txnTbl.appendChild(tr);
+              });
+            }
+          } catch (e) { console.warn('txn hydrate', e); }
+
+          // Errors
+          try {
+            const errBody = document.querySelector('#review-err-table tbody');
+            if (errBody) {
+              errBody.innerHTML = '';
+              const times = form.querySelectorAll('[name="err_time[]"]');
+              const descs = form.querySelectorAll('[name="err_desc[]"]');
+              const apps = form.querySelectorAll('[name="err_app[]"]');
+              const fixes = form.querySelectorAll('[name="err_fix[]"]');
+              const tickets = form.querySelectorAll('[name="err_ticket[]"]');
+              const max = Math.max(times.length, descs.length, apps.length, fixes.length, tickets.length);
+              for (let i=0;i<max;i++) {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `<td>${times[i]?.value||'-'}</td><td>${descs[i]?.value||'-'}</td><td>${apps[i]?.value||'-'}</td><td>${fixes[i]?.value||'-'}</td><td>${tickets[i]?.value||'-'}</td>`;
+                errBody.appendChild(tr);
+              }
+            }
+          } catch (e) { console.warn('err hydrate', e); }
+
+          // Services
+          try {
+            const svcBody = document.querySelector('#review-svc-table tbody');
+            if (svcBody) {
+              svcBody.innerHTML = '';
+              form.querySelectorAll('select[name^="svc_status_"]').forEach(s => {
+                const tr = s.closest('tr');
+                const svcName = tr ? (tr.querySelector('td')?.textContent || s.name) : s.name;
+                const comment = tr ? (tr.querySelector('input[name^="svc_comment_"]')?.value || '') : '';
+                const status = (s.value || '').toUpperCase();
+                let statusHtml = '-';
+                if (status === 'OK') statusHtml = '<span class="badge bg-success">OK</span>';
+                else if (status === 'ISSUE') statusHtml = '<span class="badge bg-warning text-dark">Issue</span>';
+                else if (status === 'STOPPED') statusHtml = '<span class="badge bg-danger">Stopped</span>';
+                const row = document.createElement('tr');
+                row.innerHTML = `<td>${svcName}</td><td>${statusHtml}</td><td>${comment || '-'}</td>`;
+                svcBody.appendChild(row);
+              });
+            }
+          } catch (e) { console.warn('svc hydrate', e); }
+
+          // Screenshots
+          try {
+            const ssContainer = document.getElementById('review-screenshots');
+            if (ssContainer) {
+              ssContainer.innerHTML = '';
+              const slots = form.querySelectorAll('.screenshot-slot');
+              slots.forEach(slot => {
+                const label = slot.querySelector('[name="screenshot_label[]"]')?.value || '';
+                const data = slot.querySelector('.screenshot-data')?.value || '';
+                const div = document.createElement('div');
+                div.className = 'd-inline-block me-2 mb-2 text-center';
+                if (data) {
+                  div.innerHTML = `<div style="width:160px;">${label?'<div class="text-muted small mb-1">'+label+'</div>':''}<img src="${data}" style="max-width:160px;max-height:120px;border:1px solid #ddd;border-radius:6px;"/></div>`;
+                } else if (label) {
+                  div.innerHTML = `<div style="width:160px;">${label}<div class="text-muted small">No image</div></div>`;
+                }
+                ssContainer.appendChild(div);
+              });
+            }
+          } catch (e) { console.warn('screenshot hydrate', e); }
+
+          // GL and other textual fields
+          try {
+            const glText = form.querySelector('[name="gl_journal_text"]')?.value || form.querySelector('[name="gl_journal_text"]')?.textContent || '';
+            const glComments = form.querySelector('[name="gl_comments"]')?.value || '';
+            const glPre = document.getElementById('review-gl-journal'); if (glPre) glPre.textContent = glText;
+            const glCom = document.getElementById('review-gl-comments'); if (glCom) glCom.textContent = glComments;
+          } catch (e) { console.warn('gl hydrate', e); }
+
+          // Other fields: dump remaining inputs not already shown
+          try {
+            const shown = new Set();
+            // mark common shown names
+            ['drive_server[]','drive_partition[]','drive_total[]','drive_free[]','drive_pct[]','drive_health[]','err_time[]','err_desc[]','err_app[]','err_fix[]','err_ticket[]','general_notes','gl_journal_text','gl_comments'].forEach(n=>shown.add(n));
+            const other = {};
+            Array.from(form.elements).forEach(el => {
+              if (!el.name) return;
+              if (shown.has(el.name)) return;
+              if (el.type === 'button' || el.type === 'submit' || el.disabled) return;
+              if (el.name.startsWith('svc_status_') || el.name.startsWith('svc_comment_') || el.name.startsWith('drive_') || el.name.startsWith('err_') || el.name.startsWith('screenshot')) return;
+              other[el.name] = el.value;
+            });
+            const otherPre = document.getElementById('review-other-fields'); if (otherPre) otherPre.textContent = JSON.stringify(other, null, 2);
+          } catch (e) { console.warn('other hydrate', e); }
+      } catch (e) {
+        console.warn('hydrateReviewFromForm error', e);
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', hydrateReviewFromForm);
+    // Also run immediately in case review tab is shown after initial load
+    try { hydrateReviewFromForm(); } catch (e) {}
+    // Hide empty sections after hydration
+    try { hideEmptySections(); } catch(e) {}
+    const btn = document.getElementById('review-submit-final');
+    if (!btn) return;
+
+    function getCookie(name) {
+      const v = document.cookie.match('(^|;)\\s*' + name + '\\s*=\\s*([^;]+)');
+      return v ? v.pop() : '';
+    }
+
+    btn.addEventListener('click', async function(){
+      if (!confirm('Finalize this COB draft? This action cannot be undone.')) return;
+      const url = window.COB && window.COB.progressCompleteUrl ? window.COB.progressCompleteUrl : '{% url "api_cob_progress_complete" %}';
+      // use safe json_script injected id when available
+      let draftId = null;
+      try {
+        const el = document.getElementById('cob-draft-id');
+        if (el) draftId = JSON.parse(el.textContent || 'null');
+      } catch (e) {
+        draftId = null;
+      }
+      const payload = { draft_id: draftId };
+      try {
+        btn.disabled = true;
+        btn.textContent = 'Submitting...';
+        const res = await fetch(url, {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': window.COB ? window.COB.getCookie('csrftoken') : getCookie('csrftoken'),
+            'Accept': 'application/json'
+          },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+          throw new Error(data.error || 'Failed to finalize draft');
+        }
+        if (window.COB && typeof window.COB.showToast === 'function') {
+          window.COB.showToast(data.message || 'COB draft finalized.');
+        } else {
+          alert(data.message || 'COB draft finalized.');
+        }
+        // redirect to reports list after finalize
+        window.location.href = '{% url "cob_reports" %}';
+      } catch (e) {
+        console.error('finalize error', e);
+        alert(e.message || 'Failed to finalize draft');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Submit Final';
+      }
+    });
+  })();
+</script>

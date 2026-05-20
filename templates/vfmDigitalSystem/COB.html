@@ -96,7 +96,7 @@
         <li class="nav-item" role="presentation">
           <button class="nav-link" id="step-3-tab" data-step-tab="3" onclick="goTab(3)" type="button" role="tab">
             <span class="cob-step-num">3</span>
-            <span>Post-COB Review</span>
+            <span>Review</span>
           </button>
         </li>
       </ul>
@@ -132,7 +132,7 @@
           <!-- Panel 3 -->
           <div class="tab-panel" id="panel-3" role="tabpanel">
             <div class="card-header bg-white border-bottom py-3 px-3">
-              <h6 class="mb-0 fw-semibold small"><i class="ti ti-clipboard-check me-1 text-info"></i>Post-COB Review</h6>
+              <h6 class="mb-0 fw-semibold small"><i class="ti ti-clipboard-check me-1 text-info"></i>Review</h6>
             </div>
             <div id="panel-3-locked" class="p-5 text-center">
               <div class="mb-3"><i class="ti ti-lock text-secondary" style="font-size: 2rem;"></i></div>
@@ -141,10 +141,9 @@
             <div id="panel-3-content" style="display:none" class="p-3">
               <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
                 <span class="small text-secondary">Final review stage. Go back if you still need to change earlier answers.</span>
-                <button type="button" class="btn btn-outline-secondary btn-sm small" onclick="goTab(1)">Back to Pre-COB</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm small" onclick="goTab(2)">Back to EOD Processing</button>
               </div>
-              <!-- Post-COB review content would load here -->
-              <div class="text-center py-4"><small class="text-secondary">Post-COB review content would load here</small></div>
+              {% include "vfmDigitalSystem/components/Review.html" %}
             </div>
           </div>
 
@@ -353,6 +352,7 @@
       window.selectYN = this.selectYN.bind(this);
       window.ackHotline = this.ackHotline.bind(this);
       window.submitStage1 = this.submitStage1.bind(this);
+      window.submitStage2 = this.submitStage2.bind(this);
     }
 
     setDate(){
@@ -953,6 +953,70 @@
         this.showToast('Failed to submit checklist', true);
       } finally {
         this.setSubmitLoading(false);
+      }
+    }
+
+    async submitStage2(){
+      // client-side EOD save path: save draft state (including EOD form) and unlock Review
+      await this.performStage2Submit();
+    }
+
+    async performStage2Submit(){
+      try {
+        const form = document.getElementById('slrsForm');
+        const values = {};
+        if (form) {
+          for (const el of Array.from(form.elements)) {
+            if (!el.name) continue;
+            // skip buttons
+            if (el.type === 'button' || el.type === 'submit') continue;
+            let val = null;
+            if (el.type === 'checkbox') {
+              if (!el.checked) continue;
+              val = el.value || true;
+            } else if (el.type === 'radio') {
+              if (!el.checked) continue;
+              val = el.value;
+            } else {
+              val = el.value;
+            }
+            if (values.hasOwnProperty(el.name)) {
+              if (!Array.isArray(values[el.name])) values[el.name] = [values[el.name]];
+              values[el.name].push(val);
+            } else {
+              values[el.name] = val;
+            }
+          }
+        }
+
+        // Merge EOD form into draft state
+        const payload = {
+          draft_id: this.draftId || '',
+          current_step: this.maxUnlockedStep,
+          form_data: Object.assign({}, this.collectDraftState(), { eod_form: values }),
+        };
+
+        // attempt to persist via existing draft save endpoint (best-effort)
+        await fetch(this.progressSaveUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': this.getCookie('csrftoken'),
+            'Accept': 'application/json',
+          },
+          credentials: 'same-origin',
+          body: JSON.stringify(payload),
+        });
+
+        // Unlock Review step client-side so user can proceed
+        this.maxUnlockedStep = Math.max(this.maxUnlockedStep, 3);
+        this.currentStep = 3;
+        this.queueDraftSave();
+        this.showToast('EOD saved (client-side). You may proceed to Review.');
+        goTab(3);
+      } catch (e) {
+        console.error('performStage2Submit error', e);
+        this.showToast('Failed to save EOD data locally.', true);
       }
     }
 
