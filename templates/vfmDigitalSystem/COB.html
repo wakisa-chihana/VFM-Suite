@@ -8,16 +8,26 @@
 <div class="container-fluid">
   
   <!-- Status Stats -->
+  <div class="row g-2 mb-3"><!-- Status Stats with Back Button -->
   <div class="row g-2 mb-3">
+    <!-- Back Button Row -->
+    <div class="col-12 mb-1">
+      <button type="button" 
+              class="btn btn-link p-0 d-inline-flex align-items-center gap-1 text-secondary text-decoration-none back-btn" 
+              onclick="window.history.back()" 
+              aria-label="Go back">
+        <i class="ti ti-arrow-left arrow-icon"></i>
+        <span class="back-text">Back</span>
+      </button>
+    </div>
     <div class="col-lg-3 col-md-6">
       <div class="card border-0 shadow-sm h-100">
         <div class="card-body py-2 px-3">
           <div class="d-flex justify-content-between align-items-start">
+            
             <div>
               <p class="text-secondary mb-0" style="font-size: 0.65rem; letter-spacing: 0.5px;">
-                <button type="button" class="btn btn-link p-0 me-1 align-baseline text-secondary" onclick="window.history.back()" aria-label="Go back" style="font-size: 0.7rem; line-height: 1; text-decoration: none;">
-                  <i class="ti ti-arrow-left"></i>
-                </button>
+                
                 OPERATOR{% if is_override %} <span class="badge bg-warning-subtle text-warning-emphasis" style="font-size: 0.5rem; padding: 2px 6px;">OVERRIDE</span>{% endif %}
               </p>
               <h6 class="fw-bold mb-0" style="font-size: 0.85rem;">{% if scheduled_user %}{{ scheduled_user.first_name }} {{ scheduled_user.last_name }}{% else %}—{% endif %}</h6>
@@ -198,6 +208,11 @@
 <style>
 .tab-panel { display: none; }
 .tab-panel.active { display: block; }
+
+/* Keep Step 1 actions hidden whenever Step 1 panel is not active */
+#panel-1:not(.active) .card-footer {
+  display: none !important;
+}
 
 .cob-step-num {
   width: 1.1rem;

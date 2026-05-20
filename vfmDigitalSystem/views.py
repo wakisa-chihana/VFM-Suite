@@ -517,11 +517,15 @@ def cob(request, draft_id=None):
     incomplete_drafts = all_drafts.filter(is_completed=False)
     completed_drafts = all_drafts.filter(is_completed=True)
 
-    # Load latest Pre-COB submission for the active schedule (if any)
+    # Load today's latest Pre-COB submission for the active schedule (if any)
     latest_precob = None
     try:
         precob_ctx = _get_active_cob_context_for_user(scheduled_user)
-        latest_precob = PreCOBSubmission.objects.filter(schedule=precob_ctx['schedule']).order_by('-created_at').first()
+        latest_precob = PreCOBSubmission.objects.filter(
+            schedule=precob_ctx['schedule'],
+            for_date=today,
+            max_unlocked_step__gte=2,
+        ).order_by('-created_at').first()
     except Exception:
         latest_precob = None
 
@@ -729,8 +733,12 @@ def api_cob_progress_save(request):
     if ctx['schedule'] is None:
         return JsonResponse({'success': False, 'error': 'No active COB schedule or override was found for today.'}, status=400)
 
-    # Ensure EOD is being performed by the Pre-COB submitter and inject Pre-COB values
-    latest_precob = PreCOBSubmission.objects.filter(schedule=ctx['schedule'], is_completed=True).order_by('-completed_at', '-created_at').first()
+    # Ensure EOD is being performed by today's Pre-COB submitter and inject Pre-COB values
+    latest_precob = PreCOBSubmission.objects.filter(
+        schedule=ctx['schedule'],
+        for_date=ctx['today'],
+        max_unlocked_step__gte=2,
+    ).order_by('-created_at').first()
     if not latest_precob or latest_precob.user != request.user:
         return JsonResponse({'success': False, 'error': 'EOD may only be performed by the user who submitted the Pre-COB checklist.'}, status=403)
 
@@ -879,8 +887,12 @@ def api_cob_progress_complete(request):
     if not submission:
         return JsonResponse({'success': True, 'message': 'No draft found to finalize.'})
 
-    # Confirm the Pre-COB submitter is the same user completing EOD
-    latest_precob = PreCOBSubmission.objects.filter(schedule=ctx['schedule']).order_by('-created_at').first()
+    # Confirm today's Pre-COB submitter is the same user completing EOD
+    latest_precob = PreCOBSubmission.objects.filter(
+        schedule=ctx['schedule'],
+        for_date=ctx['today'],
+        max_unlocked_step__gte=2,
+    ).order_by('-created_at').first()
     if not latest_precob or latest_precob.user != request.user:
         return JsonResponse({'success': False, 'error': 'EOD finalization may only be performed by the Pre-COB submitter.'}, status=403)
 
