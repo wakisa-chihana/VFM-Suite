@@ -535,20 +535,55 @@ def cob(request, draft_id=None):
 
     # Resolve display for actual COB time: prefer Pre-COB delay_time, then Pre-COB actual_cob_time,
     # otherwise fall back to active COBConfig.default_cob_time_label
-    config = COBConfig.get_config_for_date(today)
-    default_label = config.default_cob_time_label if config else '20:00 CAT'
-    actual_cob_time_display = default_label
+    default_config = COBConfig.get_active_config()
+    effective_config = COBConfig.get_config_for_date(today)
+    default_label = (default_config.default_cob_time_label if default_config else None) or '20:00 CAT'
+
+    def _config_time_info(config_obj, fallback_label):
+        label = (getattr(config_obj, 'default_cob_time_label', '') or '').strip() if config_obj else ''
+        time_value = getattr(config_obj, 'default_cob_time', None) if config_obj else None
+        timezone_label = (getattr(config_obj, 'timezone_label', '') or '').strip() if config_obj else ''
+
+        if time_value is None and label:
+            try:
+                time_value = datetime.strptime(label.split()[0], '%H:%M').time()
+            except Exception:
+                time_value = None
+
+        display_label = label or fallback_label
+        if time_value:
+            display_label = time_value.strftime('%I:%M %p').lstrip('0')
+            if timezone_label:
+                display_label = f'{display_label} {timezone_label}'
+
+        return time_value, display_label
+
+    scheduled_time_obj, scheduled_eod_availability_display = _config_time_info(default_config or effective_config, default_label)
+    actual_time_obj, actual_eod_availability_display = _config_time_info(effective_config or default_config, default_label)
+
+    eod_delayed_by_vfm = False
+    eod_delay_duration_display = '00:00:00'
+    try:
+        if scheduled_time_obj and actual_time_obj:
+            scheduled_minutes = (scheduled_time_obj.hour * 60) + scheduled_time_obj.minute
+            actual_minutes = (actual_time_obj.hour * 60) + actual_time_obj.minute
+            if actual_minutes > scheduled_minutes:
+                eod_delayed_by_vfm = True
+                eod_delay_duration_display = str(timedelta(minutes=actual_minutes - scheduled_minutes))
+    except Exception:
+        eod_delayed_by_vfm = False
+        eod_delay_duration_display = '00:00:00'
+
+    actual_cob_time_display = actual_eod_availability_display
     try:
         if latest_precob and latest_precob.delay_time:
-            tz = (config.timezone_label if config and config.timezone_label else '').strip()
+            tz = (effective_config.timezone_label if effective_config and effective_config.timezone_label else '').strip()
             tz_suffix = (' ' + tz) if tz else ''
             actual_cob_time_display = latest_precob.delay_time.strftime('%H:%M') + tz_suffix
         elif latest_precob and latest_precob.actual_cob_time:
             actual_cob_time_display = latest_precob.actual_cob_time
-        else:
-            actual_cob_time_display = default_label
     except Exception:
-        actual_cob_time_display = default_label
+        actual_cob_time_display = actual_eod_availability_display
 
     context = {
         'today': today,
@@ -566,6 +601,10 @@ def cob(request, draft_id=None):
         'completed_count': completed_drafts.count(),
         'precob_submission': precob_context,
         'actual_cob_time_display': actual_cob_time_display,
+        'scheduled_eod_availability_display': scheduled_eod_availability_display,
+        'actual_eod_availability_display': actual_eod_availability_display,
+        'eod_delayed_by_vfm': eod_delayed_by_vfm,
+        'eod_delay_duration_display': eod_delay_duration_display,
     }
     
     return render(request, 'vfmDigitalSystem/COB.html', context)

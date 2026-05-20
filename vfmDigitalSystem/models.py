@@ -221,6 +221,22 @@ class COBConfigDateOverride(models.Model):
     precedence over the default active `COBConfig`.
     """
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='cob_config_date_overrides_created',
+        help_text='User who created this COB config date override'
+    )
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='cob_config_date_overrides_modified',
+        help_text='User who last modified this COB config date override'
+    )
     date = models.DateField(help_text='Operational date this override applies to', unique=True)
 
     # Mirror the COBConfig fields that may be overridden for a single date

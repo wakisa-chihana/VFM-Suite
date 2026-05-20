@@ -79,21 +79,28 @@ class COBConfigAdmin(admin.ModelAdmin):
 
 @admin.register(models.COBConfigDateOverride)
 class COBConfigDateOverrideAdmin(admin.ModelAdmin):
-	list_display = ('date', 'default_cob_time_label', 'timezone_label', 'is_active', 'created_at')
+	list_display = ('date', 'default_cob_time_label', 'timezone_label', 'is_active', 'created_by', 'updated_by', 'created_at')
 	list_filter = ('is_active', 'timezone_label', 'created_at')
 	search_fields = ('default_cob_time_label', 'timezone_label')
 	ordering = ('-date',)
-	readonly_fields = ('id', 'created_at', 'updated_at')
+	readonly_fields = ('id', 'created_by', 'updated_by', 'created_at', 'updated_at')
 
 	fieldsets = (
 		('Override', {
-			'fields': ('id', 'date', 'default_cob_time_label', 'default_cob_time', 'timezone_label', 'is_active')
+			'fields': ('id', 'created_by', 'updated_by', 'date', 'default_cob_time_label', 'default_cob_time', 'timezone_label', 'is_active')
 		}),
 		('Audit', {
 			'fields': ('created_at', 'updated_at'),
 			'classes': ('collapse',)
 		}),
 	)
+
+	def save_model(self, request, obj, form, change):
+		if request.user.is_authenticated:
+			if not change and not obj.created_by_id:
+				obj.created_by = request.user
+			obj.updated_by = request.user
+		super().save_model(request, obj, form, change)
 
 
 # COBProcessDraft model removed; PreCOBSubmission now holds draft and final data.
