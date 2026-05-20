@@ -220,10 +220,7 @@
               <input type="hidden" name="errors_resolved" id="errors_resolved" value="" />
             </div>
           </div>
-          <div class="col-lg-3 col-md-6">
-            <label class="slrs-label">Time System Online for VFM</label>
-            <input type="time" class="form-control form-control-sm" name="system_online_time" value="20:00" />
-          </div>
+        
         </div>
       </div>
     </div>
@@ -248,7 +245,7 @@
           </div>
           <div class="col-lg-3 col-md-6">
             <label class="slrs-label">Pre-Batch Duration</label>
-            <input type="text" class="form-control form-control-sm" name="prebatch_duration" placeholder="e.g. 30minutes" />
+            <input type="text" class="form-control form-control-sm bg-light" name="prebatch_duration" id="prebatch_duration" placeholder="Auto-calculated" readonly />
           </div>
           <div class="col-lg-3 col-md-6">
             <label class="slrs-label">Pre-Batch End Time</label>
@@ -264,7 +261,7 @@
           </div>
           <div class="col-lg-3 col-md-6">
             <label class="slrs-label">COB Duration</label>
-            <input type="text" class="form-control form-control-sm" name="cob_duration" placeholder="e.g. 60minutes" />
+            <input type="text" class="form-control form-control-sm bg-light" name="cob_duration" id="cob_duration" placeholder="Auto-calculated" readonly />
           </div>
           <div class="col-lg-3 col-md-6">
             <label class="slrs-label">SOD Backup Start</label>
@@ -280,7 +277,7 @@
           </div>
           <div class="col-lg-3 col-md-6">
             <label class="slrs-label">Post-Batch Start Time</label>
-            <input type="time" class="form-control form-control-sm" name="postbatch_start" />
+            <input type="time" class="form-control form-control-sm bg-light" name="postbatch_start" id="postbatch_start" readonly />
           </div>
           <div class="col-lg-3 col-md-6">
             <label class="slrs-label">Post-Batch End Time</label>
@@ -297,15 +294,15 @@
         <div class="row g-3">
           <div class="col-lg-3 col-md-6">
             <label class="slrs-label">TODAY (dd/mm/yyyy)</label>
-            <input type="text" class="form-control form-control-sm" name="today_date" placeholder="25042026" />
+            <input type="text" class="form-control form-control-sm bg-light" name="today_date" value="{{ cob_draft.checklist_answers.sysdate.today|default:'' }}" readonly />
           </div>
           <div class="col-lg-3 col-md-6">
             <label class="slrs-label">LAST WORKING DAY</label>
-            <input type="text" class="form-control form-control-sm" name="last_working_day" placeholder="24042026" />
+            <input type="text" class="form-control form-control-sm bg-light" name="last_working_day" value="{{ cob_draft.checklist_answers.sysdate.last_working_day|default:'' }}" readonly />
           </div>
           <div class="col-lg-3 col-md-6">
             <label class="slrs-label">NEXT WORKING DAY</label>
-            <input type="text" class="form-control form-control-sm" name="next_working_day" placeholder="26042026" />
+            <input type="text" class="form-control form-control-sm bg-light" name="next_working_day" value="{{ cob_draft.checklist_answers.sysdate.next_working_day|default:'' }}" readonly />
           </div>
         </div>
       </div>
@@ -926,6 +923,81 @@ document.addEventListener('DOMContentLoaded', function () {
     }
   }
 
+  function parseTimeToMinutes(value) {
+    if (!value) return null;
+    const parts = String(value).split(':');
+    if (parts.length < 2) return null;
+    const hours = Number.parseInt(parts[0], 10);
+    const minutes = Number.parseInt(parts[1], 10);
+    if (Number.isNaN(hours) || Number.isNaN(minutes)) return null;
+    return (hours * 60) + minutes;
+  }
+
+  function formatDuration(minutes) {
+    if (minutes === null || minutes === undefined || Number.isNaN(minutes)) return '';
+    const totalSeconds = Math.max(0, Math.round(minutes * 60));
+    const hours = Math.floor(totalSeconds / 3600);
+    const mins = Math.floor((totalSeconds % 3600) / 60);
+    const secs = totalSeconds % 60;
+    return [hours, mins, secs].map(part => String(part).padStart(2, '0')).join(':');
+  }
+
+  function formatTime(minutes) {
+    if (minutes === null || minutes === undefined || Number.isNaN(minutes)) return '';
+    const normalized = ((minutes % (24 * 60)) + (24 * 60)) % (24 * 60);
+    const hours = Math.floor(normalized / 60);
+    const mins = normalized % 60;
+    return `${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}`;
+  }
+
+  function recalculateEodTimeline() {
+    const prebatchStart = parseTimeToMinutes(document.querySelector('[name="prebatch_start"]')?.value);
+    const prebatchEnd = parseTimeToMinutes(document.querySelector('[name="prebatch_end"]')?.value);
+    const cobStart = parseTimeToMinutes(document.querySelector('[name="cob_start"]')?.value);
+    const sodStart = parseTimeToMinutes(document.querySelector('[name="sod_start"]')?.value);
+    const sodFinish = parseTimeToMinutes(document.querySelector('[name="sod_finish"]')?.value);
+
+    const prebatchDuration = document.getElementById('prebatch_duration');
+    const cobDuration = document.getElementById('cob_duration');
+    const postbatchStart = document.getElementById('postbatch_start');
+
+    if (prebatchDuration) {
+      if (prebatchStart !== null && prebatchEnd !== null) {
+        const diff = prebatchEnd >= prebatchStart
+          ? prebatchEnd - prebatchStart
+          : (24 * 60) - prebatchStart + prebatchEnd;
+        prebatchDuration.value = formatDuration(diff);
+      } else {
+        prebatchDuration.value = '';
+      }
+    }
+
+    if (cobDuration) {
+      if (cobStart !== null && sodStart !== null) {
+        const diff = sodStart >= cobStart
+          ? sodStart - cobStart
+          : (24 * 60) - cobStart + sodStart;
+        cobDuration.value = formatDuration(diff);
+      } else {
+        cobDuration.value = '';
+      }
+    }
+
+    if (postbatchStart) {
+      postbatchStart.value = sodFinish !== null ? formatTime(sodFinish) : '';
+    }
+  }
+
+  ['prebatch_start', 'prebatch_end', 'cob_start', 'sod_start', 'sod_finish'].forEach(name => {
+    const field = document.querySelector(`[name="${name}"]`);
+    if (field) {
+      field.addEventListener('input', recalculateEodTimeline);
+      field.addEventListener('change', recalculateEodTimeline);
+    }
+  });
+
+  recalculateEodTimeline();
+
   document.querySelectorAll('.health-dropdown').forEach(dropdown => {
     const hidden = dropdown.querySelector('input[type="hidden"]');
     if (hidden) setHealthDropdown(dropdown, hidden.value);
@@ -1141,6 +1213,7 @@ document.addEventListener('DOMContentLoaded', function () {
         s.querySelector('.screenshot-zone').classList.remove('has-image');
       });
     }
+    recalculateEodTimeline();
   };
   document.querySelectorAll('.health-dropdown').forEach(dropdown => {
     const hidden = dropdown.querySelector('input[type="hidden"]');
