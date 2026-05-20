@@ -2359,22 +2359,85 @@ def api_activity_log(request):
         from .models import ActivityLog
         from django.utils import timezone
         from datetime import timedelta
-        
-        # Restrict to the last 24 hours by default.
-        hours = int(request.GET.get('hours', 24))
-        hours = max(1, min(hours, 72))
-        cutoff = timezone.now() - timedelta(hours=hours)
-        
-        # Fetch recent activities
-        activities = ActivityLog.objects.select_related(
-            'schedule', 'user'
-        ).filter(created_at__gte=cutoff).order_by('-created_at')
-        
-        data = [activity.to_dict() for activity in activities]
-        
+
+        def _relative_time(dt):
+            now = timezone.now()
+            diff = now - dt
+            if diff < timedelta(minutes=1):
+                return 'Just now'
+            if diff < timedelta(hours=1):
+                mins = max(1, diff.seconds // 60)
+                return f'{mins} minute{"s" if mins != 1 else ""} ago'
+            if diff < timedelta(days=1):
+                hrs = max(1, diff.seconds // 3600)
+                return f'{hrs} hour{"s" if hrs != 1 else ""} ago'
+            if diff < timedelta(days=2):
+                return 'Yesterday'
+            days = diff.days
+            return f'{days} days ago'
+
+        # Optional hour filter (for backward compatibility). If omitted, return all activity.
+        hours_raw = request.GET.get('hours')
+        hours = None
+        if hours_raw not in (None, ''):
+            try:
+                hours = int(hours_raw)
+            except (TypeError, ValueError):
+                hours = None
+            if hours is not None:
+                hours = max(1, min(hours, 24 * 90))
+
+        # Pagination for lazy loading.
+        try:
+            page = int(request.GET.get('page', 1))
+        except (TypeError, ValueError):
+            page = 1
+        try:
+            page_size = int(request.GET.get('page_size', 20))
+        except (TypeError, ValueError):
+            page_size = 20
+
+        page = max(1, page)
+        page_size = max(1, min(page_size, 100))
+
+        activities_qs = ActivityLog.objects.select_related('schedule', 'user').order_by('-created_at')
+        if hours is not None:
+            cutoff = timezone.now() - timedelta(hours=hours)
+            activities_qs = activities_qs.filter(created_at__gte=cutoff)
+
+        paginator = Paginator(activities_qs, page_size)
+        page_obj = paginator.get_page(page)
+        data = []
+        for activity in page_obj.object_list:
+            data.append({
+                'id': str(activity.id),
+                'activity_type': activity.activity_type,
+                'title': activity.title,
+                'description': activity.description,
+                'schedule': {
+                    'id': str(activity.schedule.id),
+                    'name': activity.schedule.name,
+                } if activity.schedule else None,
+                'user': {
+                    'id': str(activity.user.id),
+                    'full_name': (activity.user.get_full_name() or activity.user.username),
+                } if activity.user else None,
+                'created_at': activity.created_at.isoformat(),
+                'created_at_relative': _relative_time(activity.created_at),
+                'metadata': activity.metadata or {},
+            })
+
         return JsonResponse({
             'success': True,
             'activities': data,
+            'pagination': {
+                'page': page_obj.number,
+                'page_size': page_size,
+                'total': paginator.count,
+                'total_pages': paginator.num_pages,
+                'has_next': page_obj.has_next(),
+                'has_previous': page_obj.has_previous(),
+            },
         })
 
     except Exception as e:

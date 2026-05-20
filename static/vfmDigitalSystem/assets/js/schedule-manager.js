@@ -14,6 +14,11 @@ class ScheduleManager {
         this.scheduleDisplayLimit = 15;
         this.scheduleDisplayStep = 10;
         this.scheduleTableScrollBound = false;
+        this.activityPage = 1;
+        this.activityPageSize = 20;
+        this.activityHasNext = true;
+        this.activityIsLoading = false;
+        this.activityScrollBound = false;
         this.init();
     }
 
@@ -21,13 +26,51 @@ class ScheduleManager {
         console.log('[ScheduleManager] Initializing...');
         this.setupEventListeners();
         this.setupScheduleLazyLoading();
+        this.setupActivityLazyLoading();
         this.loadSchedules();
         this.loadUsers();
-        this.loadActivities();
+        this.loadActivities(true);
         // Ensure modal event listener is set up after a short delay for DOM readiness
         setTimeout(() => this.setupModalListener(), 100);
         // Allow deep-linking directly into the override modal from COB.
         setTimeout(() => this.openOverrideModalFromQuery(), 200);
+    }
+
+    setupActivityLazyLoading() {
+        const container = document.getElementById('recentActivityList');
+        if (!container || this.activityScrollBound) return;
+
+        container.addEventListener('scroll', () => {
+            const threshold = 50;
+            const nearBottom = container.scrollTop + container.clientHeight >= container.scrollHeight - threshold;
+            if (nearBottom && this.activityHasNext && !this.activityIsLoading) {
+                this.loadActivities(false);
+            }
+        });
+
+        this.activityScrollBound = true;
+    }
+
+    renderActivityFooter(container, message = '') {
+        if (!container) return;
+
+        const oldFooter = container.querySelector('.recent-activity-footer');
+        if (oldFooter) oldFooter.remove();
+
+        const footer = document.createElement('div');
+        footer.className = 'list-group-item border-0 px-3 py-2 text-center text-secondary recent-activity-footer';
+        footer.innerHTML = `<small style="font-size: 0.65rem;">${message}</small>`;
+        container.appendChild(footer);
+    }
+
+    maybeAutoFillActivityContainer(container) {
+        if (!container) return;
+        // If content is shorter than the viewport, keep loading until scrolling becomes possible
+        // or until there are no more pages.
+        const hasOverflow = container.scrollHeight > container.clientHeight + 4;
+        if (!hasOverflow && this.activityHasNext && !this.activityIsLoading) {
+            setTimeout(() => this.loadActivities(false), 0);
+        }
     }
 
     openOverrideModalFromQuery() {
@@ -1673,47 +1716,86 @@ class ScheduleManager {
     /**
      * Load recent activities for the activity feed
      */
-    async loadActivities() {
+    async loadActivities(reset = false) {
         const container = document.getElementById('recentActivityList');
         if (!container) return;
-        
+
+        if (this.activityIsLoading) return;
+
+        if (reset) {
+            this.activityPage = 1;
+            this.activityHasNext = true;
+            container.innerHTML = `
+                <div class="list-group-item border-0 px-3 py-2 text-center text-secondary">
+                    <small style="font-size: 0.65rem;">Loading activity...</small>
+                </div>
+            `;
+        }
+
+        if (!this.activityHasNext) return;
+
+        this.activityIsLoading = true;
+
         try {
-            // Use a wider window so the feed still shows useful history on quiet days.
-            const response = await fetch(`${this.baseUrl}/activity/?hours=168`);
+            const response = await fetch(`${this.baseUrl}/activity/?page=${this.activityPage}&page_size=${this.activityPageSize}`, {
+                credentials: 'same-origin',
+                headers: { 'Accept': 'application/json' },
+            });
             const data = await response.json();
 
             const activities = Array.isArray(data.activities) ? data.activities : [];
             if (data.success && activities.length > 0) {
-                this.renderActivities(activities);
+                this.renderActivities(activities, { append: this.activityPage > 1 });
+                this.activityHasNext = !!(data.pagination && data.pagination.has_next);
+                this.activityPage += 1;
+
+                if (this.activityHasNext) {
+                    this.renderActivityFooter(container, 'Scroll to load more activity...');
+                }
+
+                this.maybeAutoFillActivityContainer(container);
             } else {
-                container.innerHTML = `
-                    <div class="list-group-item border-0 px-3 py-2 text-center text-secondary">
-                        <small style="font-size: 0.65rem;">No recent activity</small>
-                    </div>
-                `;
+                if (this.activityPage === 1) {
+                    container.innerHTML = `
+                        <div class="list-group-item border-0 px-3 py-2 text-center text-secondary">
+                            <small style="font-size: 0.65rem;">No recent activity</small>
+                        </div>
+                    `;
+                }
+                this.activityHasNext = false;
             }
         } catch (error) {
             console.error('[ScheduleManager] Error loading activities:', error);
-            container.innerHTML = `
-                <div class="list-group-item border-0 px-3 py-2 text-center text-secondary">
-                    <small style="font-size: 0.65rem;">Unable to load activity</small>
-                </div>
-            `;
+            if (this.activityPage === 1) {
+                container.innerHTML = `
+                    <div class="list-group-item border-0 px-3 py-2 text-center text-secondary">
+                        <small style="font-size: 0.65rem;">Unable to load activity</small>
+                    </div>
+                `;
+            }
+            this.activityHasNext = false;
+        } finally {
+            this.activityIsLoading = false;
         }
     }
     
     /**
      * Render activities in the Recent Activity section
      */
-    renderActivities(activities) {
+    renderActivities(activities, options = {}) {
         const container = document.getElementById('recentActivityList');
         if (!container) return;
+
+        const append = !!options.append;
+
+        const oldFooter = container.querySelector('.recent-activity-footer');
+        if (oldFooter) oldFooter.remove();
         
         const iconMap = {
             'schedule_created': { icon: 'plus', color: 'primary' },
             'schedule_updated': { icon: 'edit', color: 'info' },
             'schedule_deleted': { icon: 'trash', color: 'danger' },
-            'schedule_rotated': { icon: 'rotate', color: 'primary' },
+            'schedule_rotated': { icon: 'refresh', color: 'primary' },
             'member_added': { icon: 'user-plus', color: 'success' },
             'member_removed': { icon: 'user-minus', color: 'secondary' },
             'override_created': { icon: 'user-check', color: 'warning' },
@@ -1726,7 +1808,7 @@ class ScheduleManager {
         
         let html = '';
         activities.forEach(activity => {
-            const typeInfo = iconMap[activity.activity_type] || { icon: 'ti-activity', color: 'secondary' };
+            const typeInfo = iconMap[activity.activity_type] || { icon: 'activity', color: 'secondary' };
             const bgColor = `bg-${typeInfo.color} bg-opacity-10`;
             
             html += `
@@ -1751,8 +1833,12 @@ class ScheduleManager {
                 </div>
             `;
         });
-        
-        container.innerHTML = html;
+
+        if (append) {
+            container.insertAdjacentHTML('beforeend', html);
+        } else {
+            container.innerHTML = html;
+        }
     }
     
     /**

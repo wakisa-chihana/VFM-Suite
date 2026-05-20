@@ -2294,6 +2294,134 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 </script>
 
-<script src="{% static 'vfmDigitalSystem/assets/js/schedule-manager.js' %}"></script>
+<script src="{% static 'vfmDigitalSystem/assets/js/schedule-manager.js' %}?v=20260520-activity-lazy"></script>
+<script>
+(function () {
+  function esc(value) {
+    return String(value || '').replace(/[&<>"']/g, function (ch) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch] || ch;
+    });
+  }
+
+  function initRecentActivityFallback() {
+    const container = document.getElementById('recentActivityList');
+    if (!container) return;
+
+    let page = 1;
+    const pageSize = 25;
+    let hasNext = true;
+    let isLoading = false;
+
+    function clearFooter() {
+      const f = container.querySelector('.recent-activity-footer');
+      if (f) f.remove();
+    }
+
+    function setFooter(msg) {
+      clearFooter();
+      const footer = document.createElement('div');
+      footer.className = 'list-group-item border-0 px-3 py-2 text-center text-secondary recent-activity-footer';
+      footer.innerHTML = '<small style="font-size: 0.65rem;">' + esc(msg) + '</small>';
+      container.appendChild(footer);
+    }
+
+    function renderRows(rows, append) {
+      const html = rows.map(function (activity) {
+        const title = esc(activity && activity.title ? activity.title : 'Activity');
+        const description = esc(activity && activity.description ? activity.description : '');
+        const rel = esc(activity && activity.created_at_relative ? activity.created_at_relative : '');
+        const by = esc(activity && activity.user && activity.user.full_name ? activity.user.full_name : 'System');
+        return '' +
+          '<div class="list-group-item border-0 px-3 py-2" data-activity-item="1">' +
+            '<div class="d-flex justify-content-between">' +
+              '<strong style="font-size: 0.7rem;">' + title + '</strong>' +
+              '<small class="text-secondary" style="font-size: 0.6rem;">' + rel + '</small>' +
+            '</div>' +
+            '<small class="text-secondary d-block" style="font-size: 0.6rem;">' + description + '</small>' +
+            '<small class="text-secondary" style="font-size: 0.58rem;">By ' + by + '</small>' +
+          '</div>';
+      }).join('');
+
+      if (append) {
+        container.insertAdjacentHTML('beforeend', html);
+      } else {
+        container.innerHTML = html;
+      }
+    }
+
+    async function loadNext(reset) {
+      if (isLoading || (!hasNext && !reset)) return;
+
+      if (reset) {
+        page = 1;
+        hasNext = true;
+        container.innerHTML = '<div class="list-group-item border-0 px-3 py-2 text-center text-secondary"><small style="font-size: 0.65rem;">Loading activity...</small></div>';
+      }
+
+      isLoading = true;
+      clearFooter();
+
+      try {
+        const res = await fetch('/vfmDigitalSystem/api/activity/?page=' + page + '&page_size=' + pageSize, {
+          credentials: 'same-origin',
+          headers: { 'Accept': 'application/json' },
+          cache: 'no-store',
+        });
+        const data = await res.json();
+        const rows = Array.isArray(data.activities) ? data.activities : [];
+
+        if (rows.length === 0 && page === 1) {
+          container.innerHTML = '<div class="list-group-item border-0 px-3 py-2 text-center text-secondary"><small style="font-size: 0.65rem;">No recent activity</small></div>';
+          hasNext = false;
+          return;
+        }
+
+        if (rows.length > 0) {
+          renderRows(rows, page > 1);
+          hasNext = !!(data.pagination && data.pagination.has_next);
+          page += 1;
+          if (hasNext) setFooter('Scroll to load more activity...');
+
+          // If content still doesn't overflow, continue loading automatically.
+          const hasOverflow = container.scrollHeight > container.clientHeight + 4;
+          if (!hasOverflow && hasNext && !isLoading) {
+            setTimeout(function () { loadNext(false); }, 0);
+          }
+        } else {
+          hasNext = false;
+        }
+      } catch (e) {
+        if (page === 1) {
+          container.innerHTML = '<div class="list-group-item border-0 px-3 py-2 text-center text-secondary"><small style="font-size: 0.65rem;">Unable to load activity</small></div>';
+        }
+        hasNext = false;
+      } finally {
+        isLoading = false;
+      }
+    }
+
+    container.addEventListener('scroll', function () {
+      const nearBottom = container.scrollTop + container.clientHeight >= container.scrollHeight - 50;
+      if (nearBottom && hasNext && !isLoading) {
+        loadNext(false);
+      }
+    });
+
+    const text = (container.textContent || '').toLowerCase();
+    const shouldForceReload = text.indexOf('no recent activity') !== -1 || text.indexOf('loading activity') !== -1;
+    if (shouldForceReload) {
+      loadNext(true);
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', function () {
+      setTimeout(initRecentActivityFallback, 900);
+    });
+  } else {
+    setTimeout(initRecentActivityFallback, 900);
+  }
+})();
+</script>
 
 {% endblock %}
