@@ -1678,11 +1678,13 @@ class ScheduleManager {
         if (!container) return;
         
         try {
-            const response = await fetch(`${this.baseUrl}/activity/?hours=24`);
+            // Use a wider window so the feed still shows useful history on quiet days.
+            const response = await fetch(`${this.baseUrl}/activity/?hours=168`);
             const data = await response.json();
-            
-            if (data.success && data.activities.length > 0) {
-                this.renderActivities(data.activities);
+
+            const activities = Array.isArray(data.activities) ? data.activities : [];
+            if (data.success && activities.length > 0) {
+                this.renderActivities(activities);
             } else {
                 container.innerHTML = `
                     <div class="list-group-item border-0 px-3 py-2 text-center text-secondary">
@@ -1708,18 +1710,18 @@ class ScheduleManager {
         if (!container) return;
         
         const iconMap = {
-            'schedule_created': { icon: 'ti-plus', color: 'primary' },
-            'schedule_updated': { icon: 'ti-edit', color: 'info' },
-            'schedule_deleted': { icon: 'ti-trash', color: 'danger' },
-            'schedule_rotated': { icon: 'ti-rotate', color: 'primary' },
-            'member_added': { icon: 'ti-user-plus', color: 'success' },
-            'member_removed': { icon: 'ti-user-minus', color: 'secondary' },
-            'override_created': { icon: 'ti-user-check', color: 'warning' },
-            'override_ended': { icon: 'ti-user-x', color: 'secondary' },
-            'swap_approved': { icon: 'ti-arrows-exchange', color: 'info' },
-            'swap_requested': { icon: 'ti-arrows-exchange', color: 'secondary' },
-            'schedule_paused': { icon: 'ti-player-pause', color: 'warning' },
-            'schedule_resumed': { icon: 'ti-player-play', color: 'success' },
+            'schedule_created': { icon: 'plus', color: 'primary' },
+            'schedule_updated': { icon: 'edit', color: 'info' },
+            'schedule_deleted': { icon: 'trash', color: 'danger' },
+            'schedule_rotated': { icon: 'rotate', color: 'primary' },
+            'member_added': { icon: 'user-plus', color: 'success' },
+            'member_removed': { icon: 'user-minus', color: 'secondary' },
+            'override_created': { icon: 'user-check', color: 'warning' },
+            'override_ended': { icon: 'user-x', color: 'secondary' },
+            'swap_approved': { icon: 'arrows-exchange', color: 'info' },
+            'swap_requested': { icon: 'arrows-exchange', color: 'secondary' },
+            'schedule_paused': { icon: 'player-pause', color: 'warning' },
+            'schedule_resumed': { icon: 'player-play', color: 'success' },
         };
         
         let html = '';
