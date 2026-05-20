@@ -509,10 +509,14 @@
     </div>
 
     <div class="section-card">
-      <div class="card-header">
-        <h6><i class="ti ti-alert-triangle me-2"></i>Mismatches Between CRB and Actual Transaction Entries</h6>
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <h6 class="mb-0"><i class="ti ti-alert-triangle me-2"></i>Mismatches Between CRB and Actual Transaction Entries</h6>
+        <div class="form-check form-check-inline mb-0">
+          <input class="form-check-input" type="checkbox" id="includeMismatchCRB" name="include_mismatch_crb">
+          <label class="form-check-label small text-muted ms-1" for="includeMismatchCRB">Include</label>
+        </div>
       </div>
-      <div class="card-body p-0">
+      <div id="mismatchSection" class="card-body p-0" style="display:none;">
         <div class="table-responsive">
           <table class="table table-sm table-bordered slrs-table mb-0">
             <thead>
@@ -567,10 +571,14 @@
     </div>
 
     <div class="section-card">
-      <div class="card-header">
-        <h6><i class="ti ti-calculator me-2"></i>T24 General Ledger System Summary</h6>
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <h6 class="mb-0"><i class="ti ti-calculator me-2"></i>T24 General Ledger System Summary</h6>
+        <div class="form-check form-check-inline mb-0">
+          <input class="form-check-input" type="checkbox" id="includeGLSummary" name="include_gl_summary">
+          <label class="form-check-label small text-muted ms-1" for="includeGLSummary">Include</label>
+        </div>
       </div>
-      <div class="card-body">
+      <div id="glSummarySection" class="card-body" style="display:none;">
         <div class="row g-3">
           <div class="col-lg-3 col-md-6">
             <label class="slrs-label">Last Working Day AL Amount (LCY)</label>
@@ -624,7 +632,12 @@
           </div>
           <div class="col-lg-3 col-md-6">
             <label class="slrs-label">Checked By</label>
-            <input type="text" class="form-control form-control-sm" name="db_health_checked_by" placeholder="e.g. Gray Nasala" />
+            {% if precob_submission %}
+              <div class="form-control form-control-sm bg-light" style="height:auto;">{{ precob_submission.user_display }}</div>
+              <input type="hidden" name="db_health_checked_by" value="{{ precob_submission.user_display }}" />
+            {% else %}
+              <input type="text" class="form-control form-control-sm" name="db_health_checked_by" placeholder="e.g. Gray Nasala" />
+            {% endif %}
           </div>
           <div class="col-lg-3 col-md-6">
             <label class="slrs-label">Status</label>
@@ -640,10 +653,7 @@
               </ul>
             </div>
           </div>
-          <div class="col-lg-3 col-md-6">
-            <label class="slrs-label">Ticket &amp; Date Opened</label>
-            <input type="text" class="form-control form-control-sm" name="db_health_ticket" placeholder="N/A" />
-          </div>
+          
           <div class="col-12">
             <label class="slrs-label">Comments</label>
             <input type="text" class="form-control form-control-sm" name="db_health_comments" placeholder="Please reference the JSTAT tab for detailed health check status results." />
@@ -713,10 +723,14 @@
     </div>
 
     <div class="section-card">
-      <div class="card-header">
-        <h6><i class="ti ti-file-search me-2"></i>Large File Check &amp; Database Resizing</h6>
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <h6 class="mb-0"><i class="ti ti-file-search me-2"></i>Large File Check &amp; Database Resizing</h6>
+        <div class="form-check form-check-inline mb-0">
+          <input class="form-check-input" type="checkbox" id="includeLargeFile" name="include_large_file">
+          <label class="form-check-label small text-muted ms-1" for="includeLargeFile">Include</label>
+        </div>
       </div>
-      <div class="card-body">
+      <div id="largeFileSection" class="card-body" style="display:none;">
         <div class="row g-3">
           <div class="col-12">
             <label class="slrs-label">Large File List (paste output)</label>
@@ -751,9 +765,9 @@
                 <td>
                   <select class="form-select form-select-sm border-0" name="svc_status_{{ forloop.counter }}">
                     <option value="">—</option>
-                    <option value="OK">✅ OK</option>
-                    <option value="Issue">⚠️ Issue</option>
-                    <option value="Stopped">❌ Stopped</option>
+                    <option value="OK">OK</option>
+                    <option value="Issue">Issue</option>
+                    <option value="Stopped">Stopped</option>
                   </select>
                 </td>
                 <td><input type="text" class="form-control form-control-sm border-0" name="svc_comment_{{ forloop.counter }}" /></td>
@@ -761,32 +775,32 @@
               {% empty %}
               <tr>
                 <td class="fw-medium" style="font-size:0.76rem;">AA.SIMULATION.SERVICE</td>
-                <td><select class="form-select form-select-sm border-0" name="svc_status_1"><option value="">—</option><option value="OK">✅ OK</option><option value="Issue">⚠️ Issue</option><option value="Stopped">❌ Stopped</option></select></td>
+                <td><select class="form-select form-select-sm border-0" name="svc_status_1"><option value="">—</option><option value="OK">OK</option><option value="Issue">Issue</option><option value="Stopped">Stopped</option></select></td>
                 <td><input type="text" class="form-control form-control-sm border-0" name="svc_comment_1" /></td>
               </tr>
               <tr>
                 <td class="fw-medium" style="font-size:0.76rem;">AC.HVT.MERGE.SERVICE</td>
-                <td><select class="form-select form-select-sm border-0" name="svc_status_2"><option value="">—</option><option value="OK">✅ OK</option><option value="Issue">⚠️ Issue</option><option value="Stopped">❌ Stopped</option></select></td>
+                <td><select class="form-select form-select-sm border-0" name="svc_status_2"><option value="">—</option><option value="OK">OK</option><option value="Issue">Issue</option><option value="Stopped">Stopped</option></select></td>
                 <td><input type="text" class="form-control form-control-sm border-0" name="svc_comment_2" /></td>
               </tr>
               <tr>
                 <td class="fw-medium" style="font-size:0.76rem;">DO.BULK.RUN</td>
-                <td><select class="form-select form-select-sm border-0" name="svc_status_3"><option value="">—</option><option value="OK">✅ OK</option><option value="Issue">⚠️ Issue</option><option value="Stopped">❌ Stopped</option></select></td>
+                <td><select class="form-select form-select-sm border-0" name="svc_status_3"><option value="">—</option><option value="OK">OK</option><option value="Issue">Issue</option><option value="Stopped">Stopped</option></select></td>
                 <td><input type="text" class="form-control form-control-sm border-0" name="svc_comment_3" /></td>
               </tr>
               <tr>
                 <td class="fw-medium" style="font-size:0.76rem;">DO.PROCESS.BULK</td>
-                <td><select class="form-select form-select-sm border-0" name="svc_status_4"><option value="">—</option><option value="OK">✅ OK</option><option value="Issue">⚠️ Issue</option><option value="Stopped">❌ Stopped</option></select></td>
+                <td><select class="form-select form-select-sm border-0" name="svc_status_4"><option value="">—</option><option value="OK">OK</option><option value="Issue">Issue</option><option value="Stopped">Stopped</option></select></td>
                 <td><input type="text" class="form-control form-control-sm border-0" name="svc_comment_4" /></td>
               </tr>
               <tr>
                 <td class="fw-medium" style="font-size:0.76rem;">DO.PROCESS.LOCAL</td>
-                <td><select class="form-select form-select-sm border-0" name="svc_status_5"><option value="">—</option><option value="OK">✅ OK</option><option value="Issue">⚠️ Issue</option><option value="Stopped">❌ Stopped</option></select></td>
+                <td><select class="form-select form-select-sm border-0" name="svc_status_5"><option value="">—</option><option value="OK">OK</option><option value="Issue">Issue</option><option value="Stopped">Stopped</option></select></td>
                 <td><input type="text" class="form-control form-control-sm border-0" name="svc_comment_5" /></td>
               </tr>
               <tr>
                 <td class="fw-medium" style="font-size:0.76rem;">DOPRINT.OUT</td>
-                <td><select class="form-select form-select-sm border-0" name="svc_status_6"><option value="">—</option><option value="OK">✅ OK</option><option value="Issue">⚠️ Issue</option><option value="Stopped">❌ Stopped</option></select></td>
+                <td><select class="form-select form-select-sm border-0" name="svc_status_6"><option value="">—</option><option value="OK">OK</option><option value="Issue">Issue</option><option value="Stopped">Stopped</option></select></td>
                 <td><input type="text" class="form-control form-control-sm border-0" name="svc_comment_6" /></td>
               </tr>
               {% endfor %}
@@ -860,6 +874,13 @@ document.addEventListener('DOMContentLoaded', function () {
   if (dbHealthDate) dbHealthDate.value = today;
   const eeeDate = document.querySelector('[name="eee_date_checked"]');
   if (eeeDate) eeeDate.value = today;
+
+  // Default auto service statuses to OK when form loads
+  document.querySelectorAll('select[name^="svc_status_"]').forEach(s => {
+    try {
+      if (s && (s.value === '' || s.value === null)) s.value = 'OK';
+    } catch (e) { /* ignore */ }
+  });
 
   function syncArchiveReportingDate() {
     const archiveReportingDate = document.getElementById('archiveReportingDate');
@@ -1275,6 +1296,39 @@ document.addEventListener('DOMContentLoaded', function () {
       if (btn) btn.closest('tr').remove();
     });
   }
+
+  // Toggle for optional Mismatches Between CRB section
+  (function () {
+    const checkbox = document.getElementById('includeMismatchCRB');
+    const section = document.getElementById('mismatchSection');
+    function toggle() {
+      const show = checkbox && checkbox.checked;
+      if (section) section.style.display = show ? '' : 'none';
+      if (section) {
+        section.querySelectorAll('input,select,textarea').forEach(el => el.disabled = !show);
+      }
+    }
+    if (checkbox) checkbox.addEventListener('change', toggle);
+    // initialize state on load
+    toggle();
+  })();
+
+  // Toggles for GL Summary and Large File sections
+  (function () {
+    function attachToggle(checkboxId, sectionId) {
+      const cb = document.getElementById(checkboxId);
+      const sec = document.getElementById(sectionId);
+      function toggleSec() {
+        const show = cb && cb.checked;
+        if (sec) sec.style.display = show ? '' : 'none';
+        if (sec) sec.querySelectorAll('input,select,textarea').forEach(el => el.disabled = !show);
+      }
+      if (cb) cb.addEventListener('change', toggleSec);
+      toggleSec();
+    }
+    attachToggle('includeGLSummary', 'glSummarySection');
+    attachToggle('includeLargeFile', 'largeFileSection');
+  })();
 
   const container = document.getElementById('screenshotContainer');
   const tpl = document.getElementById('screenshotTpl');
