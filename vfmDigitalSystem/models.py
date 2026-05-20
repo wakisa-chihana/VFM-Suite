@@ -71,8 +71,38 @@ class PreCOBSubmission(models.Model):
         help_text='User who approved an override (if applicable)'
     )
 
+    # Draft/final lifecycle fields
+    for_date = models.DateField(null=True, blank=True, help_text='Business date this Pre-COB submission (or draft) belongs to')
+    current_step = models.PositiveSmallIntegerField(default=1)
+    max_unlocked_step = models.PositiveSmallIntegerField(default=1)
+
+    # Form fields (expanded from previous checklist_data JSON)
+    # Delay group
+    delay_choice = models.CharField(max_length=8, blank=True)
+    delay_ticket = models.CharField(max_length=200, blank=True)
+    # `delay_time` field already exists above (precise time)
+
+    # Sysdate group
+    sysdate_choice = models.CharField(max_length=8, blank=True)
+    sysdate_today = models.DateField(null=True, blank=True)
+    sysdate_last_working_day = models.DateField(null=True, blank=True)
+    sysdate_next_working_day = models.DateField(null=True, blank=True)
+
+    # Changes group
+    changes_choice = models.CharField(max_length=8, blank=True)
+    changes_reports = models.CharField(max_length=200, blank=True)
+    changes_services = models.CharField(max_length=200, blank=True)
+    changes_holiday_table = models.CharField(max_length=200, blank=True)
+    changes_user_errors = models.CharField(max_length=200, blank=True)
+
+    # Unauthorised/rows – choice kept here; row details remain in `UnauthorisedAmount`
+    unauthorised_choice = models.CharField(max_length=8, blank=True)
+
     notes = models.TextField(blank=True)
-    checklist_data = models.JSONField(default=dict, blank=True, help_text='Raw checklist answers captured from the Pre-COB form')
+
+    # Lifecycle flags for draft vs final submission
+    is_completed = models.BooleanField(default=False)
+    completed_at = models.DateTimeField(null=True, blank=True)
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -88,57 +118,7 @@ class PreCOBSubmission(models.Model):
         return f"Pre-COB · {who} · {self.created_at.strftime('%Y-%m-%d %H:%M')}"
 
 
-class COBProcessDraft(models.Model):
-    """In-progress COB data persisted between page reloads/navigation.
 
-    One draft is maintained per user per day and kept until the process
-    is explicitly completed.
-    """
-
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    user = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.CASCADE,
-        related_name='cob_process_drafts',
-    )
-    for_date = models.DateField(help_text='Business date this COB draft belongs to')
-
-    schedule = models.ForeignKey(
-        'Schedule',
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name='cob_process_drafts',
-    )
-    override = models.ForeignKey(
-        'ScheduleOverride',
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name='cob_process_drafts',
-    )
-    is_override = models.BooleanField(default=False)
-
-    current_step = models.PositiveSmallIntegerField(default=1)
-    form_data = models.JSONField(default=dict, blank=True)
-
-    is_completed = models.BooleanField(default=False)
-    completed_at = models.DateTimeField(null=True, blank=True)
-
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
-
-    class Meta:
-        app_label = 'vfmDigitalSystem'
-        ordering = ['-updated_at']
-        constraints = [
-            models.UniqueConstraint(fields=['user', 'for_date'], name='uniq_cob_draft_user_date')
-        ]
-        verbose_name = 'COB process draft'
-        verbose_name_plural = 'COB process drafts'
-
-    def __str__(self):
-        return f"COB draft · {self.user_id} · {self.for_date}"
 
 
 class UnauthorisedAmount(models.Model):

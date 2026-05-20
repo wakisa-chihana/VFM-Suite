@@ -21,7 +21,14 @@ class PreCOBSubmissionAdmin(admin.ModelAdmin):
 			'fields': ('actual_cob_time', 'delay_time', 'is_override')
 		}),
 		('Details', {
-			'fields': ('notes', 'checklist_data')
+			'fields': (
+				'notes',
+				'for_date', 'current_step', 'max_unlocked_step',
+				'delay_choice', 'delay_ticket',
+				'sysdate_choice', 'sysdate_today', 'sysdate_last_working_day', 'sysdate_next_working_day',
+				'changes_choice', 'changes_reports', 'changes_services', 'changes_holiday_table', 'changes_user_errors',
+				'unauthorised_choice',
+			)
 		}),
 		('Audit', {
 			'fields': ('created_at', 'updated_at'),
@@ -89,28 +96,7 @@ class COBConfigDateOverrideAdmin(admin.ModelAdmin):
 	)
 
 
-@admin.register(models.COBProcessDraft)
-class COBProcessDraftAdmin(admin.ModelAdmin):
-	list_display = ('user', 'for_date', 'current_step', 'is_completed', 'updated_at')
-	list_filter = ('is_completed', 'for_date', 'created_at', 'updated_at')
-	search_fields = ('user__username', 'user__first_name', 'user__last_name')
-	date_hierarchy = 'for_date'
-	ordering = ('-updated_at',)
-	readonly_fields = ('id', 'created_at', 'updated_at', 'completed_at')
-	raw_id_fields = ('user', 'schedule', 'override')
-
-	fieldsets = (
-		('Draft', {
-			'fields': ('id', 'user', 'for_date', 'schedule', 'override', 'is_override')
-		}),
-		('Progress', {
-			'fields': ('current_step', 'form_data', 'is_completed', 'completed_at')
-		}),
-		('Audit', {
-			'fields': ('created_at', 'updated_at'),
-			'classes': ('collapse',)
-		}),
-	)
+# COBProcessDraft model removed; PreCOBSubmission now holds draft and final data.
 
 
 class ScheduleMemberInline(admin.TabularInline):
