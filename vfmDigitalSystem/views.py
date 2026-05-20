@@ -456,8 +456,41 @@ def cob(request, draft_id=None):
         }
         return render(request, 'vfmDigitalSystem/COB.html', context, status=403)
 
-    start_fresh = request.GET.get('new') == '1'
-    requested_draft_id = None if start_fresh else (draft_id or request.GET.get('draft_id'))
+    # If ?new=1 is requested, create a fresh draft upfront with an ID and redirect
+    if request.GET.get('new') == '1':
+        try:
+            # Create a new PreCOBSubmission with an assigned ID
+            active_override = ScheduleOverride.objects.filter(
+                replacement_user=request.user,
+                start_date__lte=today,
+                end_date__gte=today,
+                is_active=True,
+            ).first()
+            
+            schedule_instance = ScheduleInstance.objects.filter(
+                member__user=request.user,
+                start_date__lte=today,
+                end_date__gte=today,
+            ).first()
+            
+            schedule = active_override.schedule if active_override else (schedule_instance.schedule if schedule_instance else None)
+            
+            new_draft = PreCOBSubmission.objects.create(
+                user=request.user,
+                for_date=today,
+                schedule=schedule,
+                override=active_override,
+                is_override=bool(active_override),
+                current_step=1,
+                max_unlocked_step=1,
+            )
+            # Redirect to the draft URL with the new ID (no ?new=1)
+            return redirect('cob', draft_id=str(new_draft.id))
+        except Exception:
+            # If draft creation fails, continue with the render
+            pass
+
+    requested_draft_id = draft_id or request.GET.get('draft_id')
     draft = None
     if requested_draft_id:
         # Staff may open any draft by id; regular users only their own drafts
@@ -469,7 +502,7 @@ def cob(request, draft_id=None):
                 user=request.user,
             ).first()
 
-    if draft is None and not start_fresh:
+    if draft is None:
         draft = PreCOBSubmission.objects.filter(
             user=request.user,
             for_date=today,
@@ -523,10 +556,9 @@ def cob(request, draft_id=None):
         'is_on_behalf_of': on_behalf_of is not None,
         'is_override': is_override,
         'override_reason': override_reason,
-        'cob_draft': draft.form_data if draft else {},
+        'cob_draft': _submission_to_form_data(draft) if draft else {},
         'cob_draft_step': draft.current_step if draft else 1,
         'cob_draft_id': str(draft.id) if draft else '',
-        'cob_start_fresh': start_fresh,
         'active_incomplete_draft': draft,
         'incomplete_drafts': incomplete_drafts,
         'completed_drafts': completed_drafts,
@@ -994,11 +1026,14 @@ def api_precob_submit(request):
             ))
 
         # keep in-progress state persisted for later stages on the PreCOBSubmission
+        # Mark submission as completed (actual) when Pre-COB step is submitted
         try:
             submission.current_step = 2
             submission.max_unlocked_step = max(submission.max_unlocked_step or 1, 2)
             submission.actual_cob_time = actual_cob_time
             submission.delay_time = delay_time
+            submission.is_completed = True  # Mark as actual/final when submitted
+            submission.completed_at = timezone.now()
             submission.save()
         except Exception:
             pass
