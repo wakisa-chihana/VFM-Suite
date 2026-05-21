@@ -379,6 +379,25 @@ def cob(request, draft_id=None):
     scheduled_user = request.user
     is_override = False
     override_reason = None
+
+    requested_draft_id = draft_id or request.GET.get('draft_id')
+    draft = None
+    if requested_draft_id:
+        if request.user.is_staff:
+            draft = PreCOBSubmission.objects.filter(id=requested_draft_id).first()
+        else:
+            draft = PreCOBSubmission.objects.filter(
+                id=requested_draft_id,
+                user=request.user,
+            ).first()
+
+    # Staff can view all drafts; regular users see their own
+    if request.user.is_staff:
+        all_drafts = PreCOBSubmission.objects.all().order_by('-for_date', '-updated_at')
+    else:
+        all_drafts = PreCOBSubmission.objects.filter(user=request.user).order_by('-for_date', '-updated_at')
+    incomplete_drafts = all_drafts.filter(is_completed=False)
+    completed_drafts = all_drafts.filter(is_completed=True)
     
     # Check if user is attempting to perform COB on behalf of a colleague
     on_behalf_of = request.GET.get('on_behalf_of')
@@ -403,7 +422,28 @@ def cob(request, draft_id=None):
 
         if not has_override_for_colleague:
             context = {
-                'error': 'Schedule override required to perform COB for a colleague today. Please create an override first.'
+                'error': 'Schedule override required to perform COB for a colleague today. Please create an override first.',
+                'current_user': request.user,
+                'today': today,
+                'scheduled_user': None,
+                'active_override': None,
+                'is_on_behalf_of': False,
+                'is_override': False,
+                'override_reason': None,
+                'cob_draft': {},
+                'cob_draft_step': 1,
+                'cob_draft_id': '',
+                'active_incomplete_draft': None,
+                'incomplete_drafts': incomplete_drafts,
+                'completed_drafts': completed_drafts,
+                'pending_count': incomplete_drafts.count(),
+                'completed_count': completed_drafts.count(),
+                'precob_submission': None,
+                'actual_cob_time_display': '',
+                'scheduled_eod_availability_display': '',
+                'actual_eod_availability_display': '',
+                'eod_delayed_by_vfm': False,
+                'eod_delay_duration_display': '00:00:00',
             }
             return render(request, 'vfmDigitalSystem/COB.html', context, status=403)
 
@@ -449,10 +489,30 @@ def cob(request, draft_id=None):
             if override:
                 override_reason = override.reason
     
-    if not has_schedule_today:
+    if not has_schedule_today and draft is None:
         context = {
             'error': 'You are not scheduled for COB today. COB can only be performed during your scheduled period.',
             'current_user': request.user,
+            'today': today,
+            'scheduled_user': None,
+            'active_override': None,
+            'is_on_behalf_of': False,
+            'is_override': False,
+            'override_reason': None,
+            'cob_draft': {},
+            'cob_draft_step': 1,
+            'cob_draft_id': '',
+            'active_incomplete_draft': None,
+            'incomplete_drafts': incomplete_drafts,
+            'completed_drafts': completed_drafts,
+            'pending_count': incomplete_drafts.count(),
+            'completed_count': completed_drafts.count(),
+            'precob_submission': None,
+            'actual_cob_time_display': '',
+            'scheduled_eod_availability_display': '',
+            'actual_eod_availability_display': '',
+            'eod_delayed_by_vfm': False,
+            'eod_delay_duration_display': '00:00:00',
         }
         return render(request, 'vfmDigitalSystem/COB.html', context, status=403)
 
@@ -490,32 +550,12 @@ def cob(request, draft_id=None):
             # If draft creation fails, continue with the render
             pass
 
-    requested_draft_id = draft_id or request.GET.get('draft_id')
-    draft = None
-    if requested_draft_id:
-        # Staff may open any draft by id; regular users only their own drafts
-        if request.user.is_staff:
-            draft = PreCOBSubmission.objects.filter(id=requested_draft_id).first()
-        else:
-            draft = PreCOBSubmission.objects.filter(
-                id=requested_draft_id,
-                user=request.user,
-            ).first()
-
     if draft is None and not requested_draft_id:
         draft = PreCOBSubmission.objects.filter(
             user=request.user,
             for_date=today,
             is_completed=False,
         ).first()
-
-    # Staff can view all drafts; regular users see their own
-    if request.user.is_staff:
-        all_drafts = PreCOBSubmission.objects.all().order_by('-for_date', '-updated_at')
-    else:
-        all_drafts = PreCOBSubmission.objects.filter(user=request.user).order_by('-for_date', '-updated_at')
-    incomplete_drafts = all_drafts.filter(is_completed=False)
-    completed_drafts = all_drafts.filter(is_completed=True)
 
     # Load today's latest Pre-COB submission for the active schedule (if any)
     latest_precob = None
@@ -692,9 +732,6 @@ def _submission_to_form_data(submission: PreCOBSubmission):
 @require_http_methods(["GET"])
 def api_cob_progress(request):
     ctx = _get_active_cob_context_for_user(request.user)
-    if ctx['schedule'] is None:
-        return JsonResponse({'success': False, 'error': 'No active COB schedule or override was found for today.'}, status=400)
-
     requested_draft_id = request.GET.get('draft_id')
     draft = None
     if requested_draft_id:
@@ -702,6 +739,9 @@ def api_cob_progress(request):
             id=requested_draft_id,
             user=request.user,
         ).first()
+
+    if ctx['schedule'] is None and draft is None:
+        return JsonResponse({'success': False, 'error': 'No active COB schedule or override was found for today.'}, status=400)
 
     if draft is None:
         draft = PreCOBSubmission.objects.filter(
@@ -730,13 +770,21 @@ def api_cob_progress_save(request):
         return JsonResponse({'success': False, 'error': 'Invalid JSON payload.'}, status=400)
 
     ctx = _get_active_cob_context_for_user(request.user)
-    if ctx['schedule'] is None:
+    requested_draft_id = payload.get('draft_id')
+    submission = None
+    if requested_draft_id:
+        submission = PreCOBSubmission.objects.filter(id=requested_draft_id, user=request.user).first()
+
+    draft_date = submission.for_date if submission and submission.for_date else ctx['today']
+    draft_schedule = submission.schedule if submission and submission.schedule else ctx['schedule']
+
+    if draft_schedule is None and submission is None:
         return JsonResponse({'success': False, 'error': 'No active COB schedule or override was found for today.'}, status=400)
 
-    # Ensure EOD is being performed by today's Pre-COB submitter and inject Pre-COB values
+    # Ensure EOD is being performed by the Pre-COB submitter for the draft date and inject Pre-COB values
     latest_precob = PreCOBSubmission.objects.filter(
-        schedule=ctx['schedule'],
-        for_date=ctx['today'],
+        schedule=draft_schedule,
+        for_date=draft_date,
         max_unlocked_step__gte=2,
     ).order_by('-created_at').first()
     if not latest_precob or latest_precob.user != request.user:
@@ -755,17 +803,12 @@ def api_cob_progress_save(request):
     if current_step < 1:
         current_step = 1
 
-    requested_draft_id = payload.get('draft_id')
-    submission = None
-    if requested_draft_id:
-        submission = PreCOBSubmission.objects.filter(id=requested_draft_id, user=request.user).first()
-
     if submission is None:
         submission, _ = PreCOBSubmission.objects.get_or_create(
             user=request.user,
-            for_date=ctx['today'],
+            for_date=draft_date,
             defaults={
-                'schedule': ctx['schedule'],
+                'schedule': draft_schedule,
                 'override': ctx['active_override'],
                 'is_override': bool(ctx['active_override']),
                 'current_step': current_step,
@@ -779,16 +822,16 @@ def api_cob_progress_save(request):
 
     # Override any client-supplied EOD identification with Pre-COB values
     try:
-        incoming_form_data['eod_date'] = ctx['today'].isoformat()
+        incoming_form_data['eod_date'] = draft_date.isoformat()
         incoming_form_data['completed_by'] = (latest_precob.user.get_full_name() or latest_precob.user.username)
     except Exception:
         pass
 
     # Map incoming_form_data into submission fields
     try:
-        submission.schedule = ctx['schedule']
-        submission.override = ctx['active_override']
-        submission.is_override = bool(ctx['active_override'])
+        submission.schedule = draft_schedule
+        submission.override = submission.override or ctx['active_override']
+        submission.is_override = bool(submission.override)
         submission.current_step = current_step
         submission.max_unlocked_step = int(incoming_form_data.get('max_unlocked_step') or submission.max_unlocked_step or 1)
         submission.actual_cob_time = (incoming_form_data.get('actual_cob_time') or submission.actual_cob_time or '')
@@ -871,15 +914,14 @@ def api_cob_progress_complete(request):
         payload = {}
 
     ctx = _get_active_cob_context_for_user(request.user)
-    if ctx['schedule'] is None:
-        return JsonResponse({'success': False, 'error': 'No active COB schedule or override was found for today.'}, status=400)
-
-
     requested_draft_id = payload.get('draft_id')
 
     submission = None
     if requested_draft_id:
         submission = PreCOBSubmission.objects.filter(id=requested_draft_id, user=request.user, is_completed=False).first()
+
+    if ctx['schedule'] is None and submission is None:
+        return JsonResponse({'success': False, 'error': 'No active COB schedule or override was found for today.'}, status=400)
 
     if submission is None:
         submission = PreCOBSubmission.objects.filter(user=request.user, for_date=ctx['today'], is_completed=False).first()
@@ -888,9 +930,12 @@ def api_cob_progress_complete(request):
         return JsonResponse({'success': True, 'message': 'No draft found to finalize.'})
 
     # Confirm today's Pre-COB submitter is the same user completing EOD
+    draft_date = submission.for_date if submission and submission.for_date else ctx['today']
+    draft_schedule = submission.schedule if submission and submission.schedule else ctx['schedule']
+
     latest_precob = PreCOBSubmission.objects.filter(
-        schedule=ctx['schedule'],
-        for_date=ctx['today'],
+        schedule=draft_schedule,
+        for_date=draft_date,
         max_unlocked_step__gte=2,
     ).order_by('-created_at').first()
     if not latest_precob or latest_precob.user != request.user:
