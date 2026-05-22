@@ -1,86 +1,569 @@
 {% extends "vfmDigitalSystem/includes/base.html" %}
 {% load static %}
 
-{% block title %}vfmDigitalSystem - Help Contacts{% endblock %}
+{% block title %}vfmDigitalSystem - Help & Escalation{% endblock %}
 
 {% block content %}
 <div class="container-fluid px-3 py-3">
-  <div class="row mb-3">
+  
+  <!-- Official Alert Banner -->
+  <div class="row mb-4">
     <div class="col-12">
-      <div class="alert alert-primary border-0 shadow-sm d-flex align-items-start gap-3 mb-0 py-2 px-3" role="alert">
-        <div class="bg-primary bg-opacity-10 rounded-3 d-flex align-items-center justify-content-center" style="width: 34px; height: 34px; flex: 0 0 34px;">
-          <i class="ti ti-help-circle text-primary" style="font-size: 1rem;"></i>
+      <div class="alert alert-info border-0 shadow-sm d-flex align-items-start gap-3 mb-0 py-3 px-4" role="alert" style="background: #f0f7ff; border-left: 5px solid #0d6efd;">
+        <div class="bg-primary bg-opacity-10 rounded-circle d-flex align-items-center justify-content-center" style="width: 44px; height: 44px; flex: 0 0 44px;">
+          <i class="ti ti-help-circle text-primary" style="font-size: 1.4rem;"></i>
         </div>
         <div class="flex-grow-1">
-          <div class="fw-semibold small mb-1">Need help closing the business process?</div>
-          <div class="text-secondary" style="font-size: 0.72rem; line-height: 1.4;">
-            If you are having issues with the close of business execution process, contact the support team below for guidance and escalation. They can help you confirm the correct steps and resolve blocking issues quickly.
+          <div class="fw-semibold text-dark mb-1" style="font-size: 1rem;">Need assistance with the Close of Business process?</div>
+          <div class="text-secondary" style="font-size: 0.85rem; line-height: 1.6;">
+            If you are experiencing issues with the close of business execution process, please follow the escalation matrix below. 
+            Our support team is available to provide guidance and resolve blocking issues promptly.
+          </div>
+        </div>
+        <div class="d-none d-md-block">
+          <button class="btn btn-sm btn-outline-primary" onclick="document.querySelector('.escalation-matrix').scrollIntoView({behavior: 'smooth'})">
+            <i class="ti ti-arrow-down me-1"></i>View Matrix
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Official Escalation Path - Desktop Horizontal -->
+  <div class="row mb-4 d-none d-lg-block">
+    <div class="col-12">
+      <div class="card border-0 shadow-sm bg-white">
+        <div class="card-body py-3">
+          <div class="d-flex justify-content-between align-items-center px-4">
+            <!-- Level 0 -->
+            <div class="text-center" style="flex: 1;">
+              <div class="badge bg-success text-white px-3 py-1 mb-2" style="font-size: 0.65rem; letter-spacing: 0.5px;">LEVEL 0</div>
+              <div class="fw-semibold text-dark" style="font-size: 0.85rem;">EOD Support</div>
+              <div class="text-secondary small" style="font-size: 0.7rem;">Immediate Response</div>
+            </div>
+            <i class="ti ti-arrow-right text-secondary" style="font-size: 1.2rem;"></i>
+            <!-- Level 1 -->
+            <div class="text-center" style="flex: 1;">
+              <div class="badge bg-warning text-dark px-3 py-1 mb-2" style="font-size: 0.65rem; letter-spacing: 0.5px;">LEVEL 1</div>
+              <div class="fw-semibold text-dark" style="font-size: 0.85rem;">Backup Officers</div>
+              <div class="text-secondary small" style="font-size: 0.7rem;">Within 10 min</div>
+            </div>
+            <i class="ti ti-arrow-right text-secondary" style="font-size: 1.2rem;"></i>
+            <!-- Level 2 -->
+            <div class="text-center" style="flex: 1;">
+              <div class="badge bg-primary text-white px-3 py-1 mb-2" style="font-size: 0.65rem; letter-spacing: 0.5px;">LEVEL 2</div>
+              <div class="fw-semibold text-dark" style="font-size: 0.85rem;">IT Manager</div>
+              <div class="text-secondary small" style="font-size: 0.7rem;">Within 15 min</div>
+            </div>
+            <i class="ti ti-arrow-right text-secondary" style="font-size: 1.2rem;"></i>
+            <!-- Level 3 -->
+            <div class="text-center" style="flex: 1;">
+              <div class="badge bg-danger text-white px-3 py-1 mb-2" style="font-size: 0.65rem; letter-spacing: 0.5px;">LEVEL 3</div>
+              <div class="fw-semibold text-dark" style="font-size: 0.85rem;">The 3 C's</div>
+              <div class="text-secondary small" style="font-size: 0.7rem;">Within 30 min</div>
+            </div>
           </div>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- Cards row: two columns on large screens, stacked on mobile -->
-  <div class="row g-3">
-    <div class="col-12 col-lg-6">
-      <div class="card border-0 shadow-sm h-100">
-        <div class="card-header bg-white border-bottom py-2 px-3">
-          <h6 class="mb-0 small fw-semibold"><i class="ti ti-user-star me-1 text-primary"></i>Primary Contact</h6>
+  <!-- Official Escalation Path - Mobile Vertical Timeline -->
+  <div class="row mb-4 d-lg-none">
+    <div class="col-12">
+      <div class="card border-0 shadow-sm bg-white">
+        <div class="card-body py-3">
+          <div class="d-flex flex-column gap-3 px-2">
+            <!-- Level 0 -->
+            <div class="d-flex align-items-center gap-3">
+              <div class="badge bg-success text-white px-3 py-2" style="font-size: 0.7rem; letter-spacing: 0.5px; min-width: 70px;">LEVEL 0</div>
+              <div>
+                <div class="fw-semibold text-dark" style="font-size: 0.85rem;">EOD Support</div>
+                <div class="text-secondary small" style="font-size: 0.7rem;">Immediate Response</div>
+              </div>
+            </div>
+            <div class="text-center text-secondary">
+              <i class="ti ti-arrow-down"></i>
+            </div>
+            <!-- Level 1 -->
+            <div class="d-flex align-items-center gap-3">
+              <div class="badge bg-warning text-dark px-3 py-2" style="font-size: 0.7rem; letter-spacing: 0.5px; min-width: 70px;">LEVEL 1</div>
+              <div>
+                <div class="fw-semibold text-dark" style="font-size: 0.85rem;">Backup Officers</div>
+                <div class="text-secondary small" style="font-size: 0.7rem;">Within 10 min</div>
+              </div>
+            </div>
+            <div class="text-center text-secondary">
+              <i class="ti ti-arrow-down"></i>
+            </div>
+            <!-- Level 2 -->
+            <div class="d-flex align-items-center gap-3">
+              <div class="badge bg-primary text-white px-3 py-2" style="font-size: 0.7rem; letter-spacing: 0.5px; min-width: 70px;">LEVEL 2</div>
+              <div>
+                <div class="fw-semibold text-dark" style="font-size: 0.85rem;">IT Manager</div>
+                <div class="text-secondary small" style="font-size: 0.7rem;">Within 15 min</div>
+              </div>
+            </div>
+            <div class="text-center text-secondary">
+              <i class="ti ti-arrow-down"></i>
+            </div>
+            <!-- Level 3 -->
+            <div class="d-flex align-items-center gap-3">
+              <div class="badge bg-danger text-white px-3 py-2" style="font-size: 0.7rem; letter-spacing: 0.5px; min-width: 70px;">LEVEL 3</div>
+              <div>
+                <div class="fw-semibold text-dark" style="font-size: 0.85rem;">The 3 C's</div>
+                <div class="text-secondary small" style="font-size: 0.7rem;">Within 30 min</div>
+              </div>
+            </div>
+          </div>
         </div>
-        <div class="card-body py-3 px-3 small">
-          <div class="d-flex justify-content-between align-items-start mb-2">
+      </div>
+    </div>
+  </div>
+
+  <!-- Search Bar -->
+  <div class="row mb-4">
+    <div class="col-12">
+      <div class="input-group input-group-sm shadow-sm">
+        <span class="input-group-text bg-white border-end-0">
+          <i class="ti ti-search text-secondary"></i>
+        </span>
+        <input type="text" 
+               class="form-control border-start-0" 
+               placeholder="Search contacts by name, role, or phone number..." 
+               id="contactSearch"
+               aria-label="Search contacts">
+        <span class="input-group-text bg-white border-start-0">
+          <button class="btn btn-sm btn-link text-secondary p-0" id="clearSearch" style="display: none;">
+            <i class="ti ti-x"></i>
+          </button>
+        </span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Contact Cards - Clean Professional Style with Hover Copy -->
+  <div class="row g-4 mb-4 contact-cards">
+    <!-- Primary Contact -->
+    <div class="col-12 col-lg-6 contact-card" data-search="kingsley mbewe primary incident manager 0995443985">
+      <div class="card border-0 shadow-sm h-100" style="border-radius: 8px;">
+        <div class="card-header bg-white border-bottom py-3 px-4 d-flex justify-content-between align-items-center" style="border-radius: 8px 8px 0 0;">
+          <div>
+            <h6 class="mb-0 fw-semibold text-dark" style="font-size: 0.9rem;">
+              <i class="ti ti-user-star me-2 text-primary"></i>Primary Contact
+            </h6>
+            <span class="badge bg-success bg-opacity-10 text-success mt-1" style="font-weight: 500; font-size: 0.65rem; padding: 0.25rem 0.75rem;">First Point of Contact</span>
+          </div>
+          <span class="badge bg-primary text-white rounded-pill px-3" style="font-weight: 500; font-size: 0.65rem;">
+            <span class="online-indicator bg-success rounded-circle d-inline-block me-1" style="width: 8px; height: 8px;" title="Available"></span>
+            24/7 Support
+          </span>
+        </div>
+        <div class="card-body py-4 px-4">
+          <div class="d-flex align-items-center mb-4">
+            <div class="bg-primary bg-opacity-10 rounded-3 d-flex align-items-center justify-content-center me-3" style="width: 56px; height: 56px;">
+              <i class="ti ti-user text-primary" style="font-size: 1.5rem;"></i>
+            </div>
             <div>
-              <div class="fw-bold">Kingsley Mbewe</div>
-              <div class="text-secondary" style="font-size:0.78rem;">Major Incident Manager</div>
-            </div>
-            <span class="badge bg-primary bg-opacity-10 text-primary small fw-medium">24/7</span>
-          </div>
-          <div class="row g-2 align-items-center">
-            <div class="col-7">
-              <div class="text-secondary" style="font-size:0.68rem;">Mobile</div>
-              <div id="primaryPhone" class="fw-semibold">+265 995 443 985</div>
-            </div>
-            <div class="col-5 text-end">
-              <button class="btn btn-sm btn-outline-secondary small copy-phone-btn" data-phone="+265 995 443 985" data-contact="primary"><i class="ti ti-copy me-1"></i>Copy</button>
+              <div class="fw-bold text-dark" style="font-size: 1rem;">Kingsley Mbewe</div>
+              <div class="text-secondary" style="font-size: 0.8rem;">Major Incident Manager</div>
             </div>
           </div>
-          <div class="row g-2 mt-2">
+          
+          <div class="row g-3">
+            <div class="col-12 col-sm-7">
+              <div class="text-secondary text-uppercase small fw-semibold" style="font-size: 0.6rem; letter-spacing: 0.5px;">Mobile</div>
+              <div class="copy-wrapper">
+                <span class="fw-semibold text-dark d-flex align-items-center gap-2" style="font-size: 0.95rem;">
+                  <i class="ti ti-phone text-primary small"></i>
+                  +265 995 443 985
+                </span>
+                <button class="copy-trigger" data-phone="+265 995 443 985" data-name="Kingsley Mbewe" aria-label="Copy Kingsley Mbewe's phone number">
+                  <i class="ti ti-copy"></i>
+                </button>
+              </div>
+            </div>
+            <div class="col-12 col-sm-5 text-sm-end d-none d-sm-block">
+              <!-- Empty for spacing - copy appears on hover -->
+            </div>
+          </div>
+          
+          <div class="row g-2 mt-3 pt-3 border-top">
             <div class="col-12">
-              <div class="text-secondary" style="font-size:0.68rem;">Email</div>
-              <div class="fw-semibold small">kingsley.mbewe@vfmdigitalsystem.com</div>
+              <div class="text-secondary text-uppercase small fw-semibold" style="font-size: 0.6rem; letter-spacing: 0.5px;">Email</div>
+              <div class="copy-wrapper">
+                <span class="fw-semibold text-dark text-break" style="font-size: 0.85rem;">
+                  <i class="ti ti-mail text-primary me-1"></i>
+                  kingsley.mbewe@vfmdigitalsystem.com
+                </span>
+                <button class="copy-trigger" data-phone="kingsley.mbewe@vfmdigitalsystem.com" data-name="Kingsley Mbewe's email" aria-label="Copy Kingsley Mbewe's email">
+                  <i class="ti ti-copy"></i>
+                </button>
+              </div>
             </div>
           </div>
         </div>
       </div>
     </div>
 
-    <div class="col-12 col-lg-6">
-      <div class="card border-0 shadow-sm h-100">
-        <div class="card-header bg-white border-bottom py-2 px-3">
-          <h6 class="mb-0 small fw-semibold"><i class="ti ti-user-check me-1 text-secondary"></i>Secondary Contact</h6>
+    <!-- Secondary Contact -->
+    <div class="col-12 col-lg-6 contact-card" data-search="linda nyirenda deputy operations lead 0996635033">
+      <div class="card border-0 shadow-sm h-100" style="border-radius: 8px;">
+        <div class="card-header bg-white border-bottom py-3 px-4 d-flex justify-content-between align-items-center" style="border-radius: 8px 8px 0 0;">
+          <div>
+            <h6 class="mb-0 fw-semibold text-dark" style="font-size: 0.9rem;">
+              <i class="ti ti-user-check me-2 text-secondary"></i>Secondary Contact
+            </h6>
+            <span class="badge bg-secondary bg-opacity-10 text-secondary mt-1" style="font-weight: 500; font-size: 0.65rem; padding: 0.25rem 0.75rem;">Level 1 Backup</span>
+          </div>
+          <span class="badge bg-secondary text-white rounded-pill px-3" style="font-weight: 500; font-size: 0.65rem;">
+            <span class="online-indicator bg-warning rounded-circle d-inline-block me-1" style="width: 8px; height: 8px;" title="Away"></span>
+            Backup
+          </span>
         </div>
-        <div class="card-body py-3 px-3 small">
-          <div class="d-flex justify-content-between align-items-start mb-2">
+        <div class="card-body py-4 px-4">
+          <div class="d-flex align-items-center mb-4">
+            <div class="bg-secondary bg-opacity-10 rounded-3 d-flex align-items-center justify-content-center me-3" style="width: 56px; height: 56px;">
+              <i class="ti ti-user text-secondary" style="font-size: 1.5rem;"></i>
+            </div>
             <div>
-              <div class="fw-bold">Linda Nyirenda</div>
-              <div class="text-secondary" style="font-size:0.78rem;">Deputy Operations Lead</div>
-            </div>
-            <span class="badge bg-secondary bg-opacity-10 text-secondary small fw-medium">Backup</span>
-          </div>
-          <div class="row g-2 align-items-center">
-            <div class="col-7">
-              <div class="text-secondary" style="font-size:0.68rem;">Mobile</div>
-              <div id="secondaryPhone" class="fw-semibold">+265 996 635 033</div>
-            </div>
-            <div class="col-5 text-end">
-              <button class="btn btn-sm btn-outline-secondary small copy-phone-btn" data-phone="+265 996 635 033" data-contact="secondary"><i class="ti ti-copy me-1"></i>Copy</button>
+              <div class="fw-bold text-dark" style="font-size: 1rem;">Linda Nyirenda</div>
+              <div class="text-secondary" style="font-size: 0.8rem;">Deputy Operations Lead</div>
             </div>
           </div>
-          <div class="row g-2 mt-2">
+          
+          <div class="row g-3">
+            <div class="col-12 col-sm-7">
+              <div class="text-secondary text-uppercase small fw-semibold" style="font-size: 0.6rem; letter-spacing: 0.5px;">Mobile</div>
+              <div class="copy-wrapper">
+                <span class="fw-semibold text-dark d-flex align-items-center gap-2" style="font-size: 0.95rem;">
+                  <i class="ti ti-phone text-secondary small"></i>
+                  +265 996 635 033
+                </span>
+                <button class="copy-trigger" data-phone="+265 996 635 033" data-name="Linda Nyirenda" aria-label="Copy Linda Nyirenda's phone number">
+                  <i class="ti ti-copy"></i>
+                </button>
+              </div>
+            </div>
+            <div class="col-12 col-sm-5 text-sm-end d-none d-sm-block">
+              <!-- Empty for spacing - copy appears on hover -->
+            </div>
+          </div>
+          
+          <div class="row g-2 mt-3 pt-3 border-top">
             <div class="col-12">
-              <div class="text-secondary" style="font-size:0.68rem;">Email</div>
-              <div class="fw-semibold small">linda.nyirenda@vfmdigitalsystem.com</div>
+              <div class="text-secondary text-uppercase small fw-semibold" style="font-size: 0.6rem; letter-spacing: 0.5px;">Email</div>
+              <div class="copy-wrapper">
+                <span class="fw-semibold text-dark text-break" style="font-size: 0.85rem;">
+                  <i class="ti ti-mail text-secondary me-1"></i>
+                  linda.nyirenda@vfmdigitalsystem.com
+                </span>
+                <button class="copy-trigger" data-phone="linda.nyirenda@vfmdigitalsystem.com" data-name="Linda Nyirenda's email" aria-label="Copy Linda Nyirenda's email">
+                  <i class="ti ti-copy"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tertiary Contact -->
+    <div class="col-12 col-lg-6 contact-card" data-search="donald kadzamira senior it manager 0999834343">
+      <div class="card border-0 shadow-sm h-100" style="border-radius: 8px;">
+        <div class="card-header bg-white border-bottom py-3 px-4 d-flex justify-content-between align-items-center" style="border-radius: 8px 8px 0 0;">
+          <div>
+            <h6 class="mb-0 fw-semibold text-dark" style="font-size: 0.9rem;">
+              <i class="ti ti-user-cog me-2 text-info"></i>Tertiary Contact
+            </h6>
+            <span class="badge bg-info bg-opacity-10 text-info mt-1" style="font-weight: 500; font-size: 0.65rem; padding: 0.25rem 0.75rem;">Level 2 Escalation</span>
+          </div>
+          <span class="badge bg-info text-white rounded-pill px-3" style="font-weight: 500; font-size: 0.65rem;">
+            <span class="online-indicator bg-success rounded-circle d-inline-block me-1" style="width: 8px; height: 8px;" title="Available"></span>
+            IT Manager
+          </span>
+        </div>
+        <div class="card-body py-4 px-4">
+          <div class="d-flex align-items-center mb-4">
+            <div class="bg-info bg-opacity-10 rounded-3 d-flex align-items-center justify-content-center me-3" style="width: 56px; height: 56px;">
+              <i class="ti ti-user-cog text-info" style="font-size: 1.5rem;"></i>
+            </div>
+            <div>
+              <div class="fw-bold text-dark" style="font-size: 1rem;">Donald Kadzamira</div>
+              <div class="text-secondary" style="font-size: 0.8rem;">Senior IT Manager</div>
+            </div>
+          </div>
+          
+          <div class="row g-3">
+            <div class="col-12 col-sm-7">
+              <div class="text-secondary text-uppercase small fw-semibold" style="font-size: 0.6rem; letter-spacing: 0.5px;">Mobile</div>
+              <div class="copy-wrapper">
+                <span class="fw-semibold text-dark d-flex align-items-center gap-2" style="font-size: 0.95rem;">
+                  <i class="ti ti-phone text-info small"></i>
+                  +265 999 834 343
+                </span>
+                <button class="copy-trigger" data-phone="+265 999 834 343" data-name="Donald Kadzamira" aria-label="Copy Donald Kadzamira's phone number">
+                  <i class="ti ti-copy"></i>
+                </button>
+              </div>
+            </div>
+            <div class="col-12 col-sm-5 text-sm-end d-none d-sm-block">
+              <!-- Empty for spacing - copy appears on hover -->
+            </div>
+          </div>
+          
+          <div class="row g-2 mt-3 pt-3 border-top">
+            <div class="col-12">
+              <div class="text-secondary text-uppercase small fw-semibold" style="font-size: 0.6rem; letter-spacing: 0.5px;">Email</div>
+              <div class="copy-wrapper">
+                <span class="fw-semibold text-dark text-break" style="font-size: 0.85rem;">
+                  <i class="ti ti-mail text-info me-1"></i>
+                  donald.kadzamira@vfmdigitalsystem.com
+                </span>
+                <button class="copy-trigger" data-phone="donald.kadzamira@vfmdigitalsystem.com" data-name="Donald Kadzamira's email" aria-label="Copy Donald Kadzamira's email">
+                  <i class="ti ti-copy"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Fourth Contact -->
+    <div class="col-12 col-lg-6 contact-card" data-search="precious nyondo operations coordinator 0994980522">
+      <div class="card border-0 shadow-sm h-100" style="border-radius: 8px;">
+        <div class="card-header bg-white border-bottom py-3 px-4 d-flex justify-content-between align-items-center" style="border-radius: 8px 8px 0 0;">
+          <div>
+            <h6 class="mb-0 fw-semibold text-dark" style="font-size: 0.9rem;">
+              <i class="ti ti-user-check me-2 text-success"></i>Fourth Contact
+            </h6>
+            <span class="badge bg-success bg-opacity-10 text-success mt-1" style="font-weight: 500; font-size: 0.65rem; padding: 0.25rem 0.75rem;">Operations Support</span>
+          </div>
+          <span class="badge bg-success text-white rounded-pill px-3" style="font-weight: 500; font-size: 0.65rem;">
+            <span class="online-indicator bg-success rounded-circle d-inline-block me-1" style="width: 8px; height: 8px;" title="Available"></span>
+            Available
+          </span>
+        </div>
+        <div class="card-body py-4 px-4">
+          <div class="d-flex align-items-center mb-4">
+            <div class="bg-success bg-opacity-10 rounded-3 d-flex align-items-center justify-content-center me-3" style="width: 56px; height: 56px;">
+              <i class="ti ti-user-check text-success" style="font-size: 1.5rem;"></i>
+            </div>
+            <div>
+              <div class="fw-bold text-dark" style="font-size: 1rem;">Precious Nyondo</div>
+              <div class="text-secondary" style="font-size: 0.8rem;">Operations Coordinator</div>
+            </div>
+          </div>
+          
+          <div class="row g-3">
+            <div class="col-12 col-sm-7">
+              <div class="text-secondary text-uppercase small fw-semibold" style="font-size: 0.6rem; letter-spacing: 0.5px;">Mobile</div>
+              <div class="copy-wrapper">
+                <span class="fw-semibold text-dark d-flex align-items-center gap-2" style="font-size: 0.95rem;">
+                  <i class="ti ti-phone text-success small"></i>
+                  +265 994 980 522
+                </span>
+                <button class="copy-trigger" data-phone="+265 994 980 522" data-name="Precious Nyondo" aria-label="Copy Precious Nyondo's phone number">
+                  <i class="ti ti-copy"></i>
+                </button>
+              </div>
+            </div>
+            <div class="col-12 col-sm-5 text-sm-end d-none d-sm-block">
+              <!-- Empty for spacing - copy appears on hover -->
+            </div>
+          </div>
+          
+          <div class="row g-2 mt-3 pt-3 border-top">
+            <div class="col-12">
+              <div class="text-secondary text-uppercase small fw-semibold" style="font-size: 0.6rem; letter-spacing: 0.5px;">Email</div>
+              <div class="copy-wrapper">
+                <span class="fw-semibold text-dark text-break" style="font-size: 0.85rem;">
+                  <i class="ti ti-mail text-success me-1"></i>
+                  precious.nyondo@vfmdigitalsystem.com
+                </span>
+                <button class="copy-trigger" data-phone="precious.nyondo@vfmdigitalsystem.com" data-name="Precious Nyondo's email" aria-label="Copy Precious Nyondo's email">
+                  <i class="ti ti-copy"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Official Escalation Matrix -->
+  <div class="row escalation-matrix">
+    <div class="col-12">
+      <div class="card border-0 shadow-sm" style="border-radius: 8px;">
+        <div class="card-header bg-white border-bottom py-3 px-4 d-flex justify-content-between align-items-center flex-wrap" style="border-radius: 8px 8px 0 0;">
+          <div>
+            <h6 class="mb-1 fw-semibold text-dark" style="font-size: 1rem;">
+              <i class="ti ti-sitemap me-2 text-primary"></i>Escalation Matrix
+            </h6>
+            <span class="text-secondary small" style="font-size: 0.8rem;">Official escalation process for issue resolution</span>
+          </div>
+          <div class="d-flex gap-2 mt-2 mt-sm-0">
+            <span class="badge bg-success bg-opacity-10 text-success border border-success" style="font-weight: 500;">L0</span>
+            <span class="badge bg-warning bg-opacity-10 text-warning border border-warning" style="font-weight: 500;">L1</span>
+            <span class="badge bg-primary bg-opacity-10 text-primary border border-primary" style="font-weight: 500;">L2</span>
+            <span class="badge bg-danger bg-opacity-10 text-danger border border-danger" style="font-weight: 500;">L3</span>
+          </div>
+        </div>
+        <div class="card-body px-2 py-3">
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0" style="font-size: 0.85rem;">
+              <thead style="background: #f8f9fa;">
+                <tr>
+                  <th class="ps-3 text-uppercase small fw-semibold text-secondary" style="width: 80px; letter-spacing: 0.3px;">Level</th>
+                  <th class="text-uppercase small fw-semibold text-secondary" style="min-width: 160px; letter-spacing: 0.3px;">Role / Contact</th>
+                  <th class="text-uppercase small fw-semibold text-secondary" style="min-width: 200px; letter-spacing: 0.3px;">Escalation Criteria</th>
+                  <th class="text-uppercase small fw-semibold text-secondary" style="min-width: 140px; letter-spacing: 0.3px;">Response Time</th>
+                  <th class="text-uppercase small fw-semibold text-secondary" style="min-width: 160px; letter-spacing: 0.3px;">Contact Method</th>
+                  <th class="pe-3 text-uppercase small fw-semibold text-secondary" style="min-width: 220px; letter-spacing: 0.3px;">Contact List</th>
+                </tr>
+              </thead>
+              <tbody>
+                <!-- Level 0 -->
+                <tr style="border-left: 4px solid #198754;">
+                  <td class="ps-3">
+                    <div class="d-flex align-items-center gap-2">
+                      <span class="fw-bold text-success" style="font-size: 1.1rem;">0</span>
+                    </div>
+                  </td>
+                  <td class="fw-semibold">
+                    <div class="d-flex align-items-center gap-2">
+                      <i class="ti ti-user-star text-success"></i>
+                      <span>EOD Support Officer</span>
+                    </div>
+                  </td>
+                  <td>First point of contact for EOD issue</td>
+                  <td>
+                    <span class="badge bg-success text-white px-3 py-1 rounded-pill" style="font-weight: 500; font-size: 0.7rem;">
+                      <i class="ti ti-clock me-1"></i>Immediate
+                    </span>
+                  </td>
+                  <td>
+                    <span class="text-secondary" style="font-size: 0.75rem;">
+                      <i class="ti ti-brand-teams me-1"></i>Teams / <i class="ti ti-message ms-1 me-1"></i>Slack / <i class="ti ti-phone ms-1 me-1"></i>Phone
+                    </span>
+                  </td>
+                  <td class="pe-3" rowspan="5" style="vertical-align: middle; background: #fafbfc; border-left: 1px solid #e9ecef;">
+                    <div class="p-2" style="background: white; border-radius: 4px;">
+                      <div class="fw-semibold text-primary mb-2" style="font-size: 0.7rem; letter-spacing: 0.3px;">
+                        <i class="ti ti-users me-1"></i>Emergency Contact List
+                      </div>
+                      <ol class="mb-0 ps-3" style="font-size: 0.75rem; line-height: 2;">
+                        <li class="emergency-contact" data-phone="0996635033" data-name="Linda Nyirenda" title="Click to copy number">
+                          <span class="fw-semibold">Linda Nyirenda:</span> <span class="text-secondary">099 6635 033</span>
+                          <i class="ti ti-copy text-secondary ms-1" style="font-size: 0.7rem; opacity: 0.6;"></i>
+                        </li>
+                        <li class="emergency-contact" data-phone="0995443985" data-name="Kingsley Mbewe" title="Click to copy number">
+                          <span class="fw-semibold">Kingsley Mbewe:</span> <span class="text-secondary">099 5443 985</span>
+                          <i class="ti ti-copy text-secondary ms-1" style="font-size: 0.7rem; opacity: 0.6;"></i>
+                        </li>
+                        <li class="emergency-contact" data-phone="0999834343" data-name="Donald Kadzamira" title="Click to copy number">
+                          <span class="fw-semibold">Donald Kadzamira:</span> <span class="text-secondary">099 9834 343</span>
+                          <i class="ti ti-copy text-secondary ms-1" style="font-size: 0.7rem; opacity: 0.6;"></i>
+                        </li>
+                        <li class="emergency-contact" data-phone="0994980522" data-name="Precious Nyondo" title="Click to copy number">
+                          <span class="fw-semibold">Precious Nyondo:</span> <span class="text-secondary">099 4980 522</span>
+                          <i class="ti ti-copy text-secondary ms-1" style="font-size: 0.7rem; opacity: 0.6;"></i>
+                        </li>
+                        <li class="emergency-contact" data-phone="0999167494" data-name="Theodora Ntaba" title="Click to copy number">
+                          <span class="fw-semibold">Theodora Ntaba:</span> <span class="text-secondary">099 9167 494</span>
+                          <i class="ti ti-copy text-secondary ms-1" style="font-size: 0.7rem; opacity: 0.6;"></i>
+                        </li>
+                      </ol>
+                    </div>
+                  </td>
+                </tr>
+                <!-- Level 1 -->
+                <tr style="border-left: 4px solid #ffc107;">
+                  <td class="ps-3">
+                    <span class="fw-bold text-warning" style="font-size: 1.1rem;">1</span>
+                  </td>
+                  <td class="fw-semibold">
+                    <div class="d-flex align-items-center gap-2">
+                      <i class="ti ti-user-check text-warning"></i>
+                      <span>EOD Backup Officers</span>
+                    </div>
+                  </td>
+                  <td>Primary officer unavailable or requires assistance</td>
+                  <td>
+                    <span class="badge bg-warning text-dark px-3 py-1 rounded-pill" style="font-weight: 500; font-size: 0.7rem;">
+                      <i class="ti ti-clock me-1"></i>&lt; 10 minutes
+                    </span>
+                  </td>
+                  <td>
+                    <span class="text-secondary" style="font-size: 0.75rem;">
+                      <i class="ti ti-phone me-1"></i>Phone / <i class="ti ti-brand-teams ms-1 me-1"></i>Teams Group Call
+                    </span>
+                  </td>
+                </tr>
+                <!-- Level 2 -->
+                <tr style="border-left: 4px solid #0d6efd;">
+                  <td class="ps-3">
+                    <span class="fw-bold text-primary" style="font-size: 1.1rem;">2</span>
+                  </td>
+                  <td class="fw-semibold">
+                    <div class="d-flex align-items-center gap-2">
+                      <i class="ti ti-user-cog text-primary"></i>
+                      <span>IT Manager</span>
+                    </div>
+                  </td>
+                  <td>Issue unresolved after 30 mins or critical system failure</td>
+                  <td>
+                    <span class="badge bg-primary text-white px-3 py-1 rounded-pill" style="font-weight: 500; font-size: 0.7rem;">
+                      <i class="ti ti-clock me-1"></i>&lt; 15 minutes
+                    </span>
+                  </td>
+                  <td>
+                    <span class="text-secondary" style="font-size: 0.75rem;">
+                      <i class="ti ti-phone me-1"></i>Direct Call + <i class="ti ti-mail ms-1 me-1"></i>Email Follow-up
+                    </span>
+                  </td>
+                </tr>
+                <!-- Level 3 -->
+                <tr style="border-left: 4px solid #dc3545;">
+                  <td class="ps-3">
+                    <span class="fw-bold text-danger" style="font-size: 1.1rem;">3</span>
+                  </td>
+                  <td class="fw-semibold">
+                    <div class="d-flex align-items-center gap-2">
+                      <i class="ti ti-alert-triangle text-danger"></i>
+                      <span>The 3 C's</span>
+                    </div>
+                  </td>
+                  <td>Major business impact; unresolved after IT Manager engagement</td>
+                  <td>
+                    <span class="badge bg-danger text-white px-3 py-1 rounded-pill" style="font-weight: 500; font-size: 0.7rem;">
+                      <i class="ti ti-clock me-1"></i>&lt; 30 minutes
+                    </span>
+                  </td>
+                  <td>
+                    <span class="text-secondary" style="font-size: 0.75rem;">
+                      <i class="ti ti-phone me-1"></i>Emergency Line + <i class="ti ti-mail ms-1 me-1"></i>Email
+                    </span>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card-footer bg-white py-2 px-4 border-top">
+          <div class="d-flex justify-content-between align-items-center flex-wrap">
+            <small class="text-secondary" style="font-size: 0.75rem;">
+              <i class="ti ti-info-circle me-1"></i>Escalation levels must be followed sequentially unless critical system failure occurs.
+            </small>
+            <div class="d-flex gap-2">
+              <button class="btn btn-sm btn-outline-primary" onclick="exportContacts()" style="font-weight: 500; font-size: 0.75rem;">
+                <i class="ti ti-download me-1"></i>Export
+              </button>
+              <button class="btn btn-sm btn-outline-secondary" onclick="window.print()" style="font-weight: 500; font-size: 0.75rem;">
+                <i class="ti ti-printer me-1"></i>Print
+              </button>
             </div>
           </div>
         </div>
@@ -90,40 +573,408 @@
 
 </div>
 
+<!-- Professional CSS with Hover Copy -->
+<style>
+  /* Card improvements */
+  .card {
+    border-radius: 8px;
+    transition: box-shadow 0.2s ease;
+  }
+  .card:hover {
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08) !important;
+  }
+  
+  /* Copy wrapper - hover to show copy button */
+  .copy-wrapper {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    width: 100%;
+    padding: 4px 0;
+    border-radius: 4px;
+    transition: background-color 0.2s ease;
+  }
+  
+  .copy-wrapper:hover {
+    background-color: #f8f9fa;
+  }
+  
+  .copy-wrapper .copy-trigger {
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: transparent;
+    border: none;
+    color: #6c757d;
+    font-size: 1rem;
+    padding: 4px 8px;
+    border-radius: 4px;
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity 0.2s ease, background-color 0.2s ease, color 0.2s ease;
+  }
+  
+  .copy-wrapper:hover .copy-trigger {
+    opacity: 1;
+  }
+  
+  .copy-wrapper .copy-trigger:hover {
+    background-color: #e9ecef;
+    color: #0d6efd;
+  }
+  
+  .copy-wrapper .copy-trigger.copied {
+    color: #198754;
+    background-color: #d1e7dd;
+  }
+  
+  /* Emergency contact list items */
+  .emergency-contact {
+    cursor: pointer;
+    transition: background-color 0.2s ease;
+    padding: 2px 4px;
+    border-radius: 3px;
+  }
+  
+  .emergency-contact:hover {
+    background-color: #e9ecef;
+  }
+  
+  .emergency-contact:hover .ti-copy {
+    opacity: 1 !important;
+  }
+  
+  .emergency-contact.copied {
+    background-color: #d1e7dd;
+  }
+  
+  /* Online indicator pulse */
+  .online-indicator {
+    animation: pulse 2s infinite;
+  }
+  
+  @keyframes pulse {
+    0% {
+      box-shadow: 0 0 0 0 rgba(25, 135, 84, 0.7);
+    }
+    70% {
+      box-shadow: 0 0 0 6px rgba(25, 135, 84, 0);
+    }
+    100% {
+      box-shadow: 0 0 0 0 rgba(25, 135, 84, 0);
+    }
+  }
+  
+  /* Table improvements */
+  .table-hover tbody tr {
+    transition: background-color 0.15s ease;
+  }
+  .table-hover tbody tr:hover {
+    background-color: #f8f9fa !important;
+  }
+  
+  /* Badge consistency */
+  .badge.rounded-pill {
+    padding: 0.3rem 0.8rem;
+    font-weight: 500;
+  }
+  
+  /* Toast animation */
+  .toast-custom {
+    animation: slideInUp 0.3s ease-out;
+  }
+  
+  @keyframes slideInUp {
+    from {
+      transform: translateY(100%);
+      opacity: 0;
+    }
+    to {
+      transform: translateY(0);
+      opacity: 1;
+    }
+  }
+  
+  /* No results message */
+  .no-results {
+    display: none;
+    text-align: center;
+    padding: 2rem;
+    color: #6c757d;
+  }
+  
+  .no-results.show {
+    display: block;
+  }
+  
+  /* Print styles */
+  @media print {
+    .btn, .badge.bg-opacity-10, .bg-opacity-10, .copy-trigger, 
+    #contactSearch, .input-group, .emergency-contact .ti-copy,
+    .online-indicator {
+      display: none !important;
+    }
+    .card {
+      border: 1px solid #ddd !important;
+      box-shadow: none !important;
+    }
+    .card-header {
+      background: #f8f9fa !important;
+    }
+    .table tbody tr {
+      page-break-inside: avoid;
+    }
+    .copy-wrapper:hover {
+      background-color: transparent !important;
+    }
+    .contact-card {
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+    .emergency-contact {
+      cursor: default !important;
+    }
+  }
+  
+  /* Mobile optimization */
+  @media (max-width: 576px) {
+    .card-body .row > .col-12 {
+      margin-bottom: 0.5rem;
+    }
+    .table-responsive {
+      font-size: 0.75rem;
+    }
+    .table-responsive .badge {
+      font-size: 0.6rem;
+      padding: 0.2rem 0.5rem;
+    }
+    .card-header .d-flex {
+      flex-wrap: wrap;
+    }
+    .copy-wrapper .copy-trigger {
+      opacity: 1;
+      background-color: #f8f9fa;
+    }
+    .emergency-contact .ti-copy {
+      opacity: 1 !important;
+    }
+  }
+</style>
+
+{% endblock %}
 
 {% block extra_js %}
 <script>
   (function(){
-    function showTransient(msg){
+    // Toast notification system
+    function showToast(msg, type = 'success'){
+      // Remove existing toasts
+      document.querySelectorAll('.toast-custom').forEach(function(t){ t.remove(); });
+      
+      var icons = {
+        success: '<i class="ti ti-check me-1"></i>',
+        error: '<i class="ti ti-x me-1"></i>',
+        info: '<i class="ti ti-info-circle me-1"></i>'
+      };
+      
       var el = document.createElement('div');
-      el.className = 'toast align-items-center text-white bg-dark border-0';
-      el.style.position = 'fixed';
-      el.style.right = '16px';
-      el.style.bottom = '16px';
-      el.style.zIndex = 1200;
-      el.style.padding = '8px 12px';
-      el.style.borderRadius = '6px';
-      el.innerText = msg;
+      el.className = 'toast-custom';
+      el.style.cssText = 'position:fixed;right:20px;bottom:20px;z-index:9999;' +
+        'padding:12px 20px;border-radius:8px;font-size:0.9rem;font-weight:500;' +
+        'box-shadow:0 8px 32px rgba(0,0,0,0.12);display:flex;align-items:center;' +
+        'gap:8px;min-width:250px;';
+      
+      if(type === 'success'){
+        el.style.background = '#198754';
+        el.style.color = 'white';
+      } else if(type === 'error'){
+        el.style.background = '#dc3545';
+        el.style.color = 'white';
+      } else {
+        el.style.background = '#0d6efd';
+        el.style.color = 'white';
+      }
+      
+      el.innerHTML = (icons[type] || '') + msg;
       document.body.appendChild(el);
-      setTimeout(function(){ el.remove(); }, 1400);
+      
+      setTimeout(function(){ 
+        el.style.transition = 'opacity 0.3s ease, transform 0.3s ease';
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(20px)';
+        setTimeout(function(){ el.remove(); }, 300);
+      }, 2500);
     }
 
-    async function copyPhone(phone, name){
-      if(!phone) return showTransient('No number to copy');
-      try{ await navigator.clipboard.writeText(phone); showTransient(name + ' copied: ' + phone); }
+    // Copy text to clipboard
+    function copyText(text, name, element){
+      if(!text){
+        showToast('No content to copy', 'error');
+        return;
+      }
+      
+      // Clean phone number for copying
+      var cleanText = text.replace(/\s+/g, '').trim();
+      
+      try{ 
+        navigator.clipboard.writeText(cleanText).then(function(){
+          showToast('Copied: ' + name, 'success');
+          
+          // Visual feedback on element
+          if(element){
+            element.classList.add('copied');
+            setTimeout(function(){ element.classList.remove('copied'); }, 1500);
+          }
+        }).catch(function(err){
+          fallbackCopy(cleanText, name, element);
+        });
+      }
       catch(e){
-        var ta = document.createElement('textarea'); ta.value = phone; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
-        showTransient(name + ' copied: ' + phone);
+        fallbackCopy(cleanText, name, element);
+      }
+    }
+    
+    // Fallback copy method for older browsers
+    function fallbackCopy(text, name, element){
+      var ta = document.createElement('textarea'); 
+      ta.value = text; 
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta); 
+      ta.select(); 
+      try {
+        document.execCommand('copy');
+        showToast('Copied: ' + name, 'success');
+        if(element){
+          element.classList.add('copied');
+          setTimeout(function(){ element.classList.remove('copied'); }, 1500);
+        }
+      } catch(err) {
+        showToast('Failed to copy. Please try manually.', 'error');
+      }
+      ta.remove();
+    }
+
+    // Attach copy handlers to copy buttons
+    document.querySelectorAll('.copy-trigger').forEach(function(btn){
+      btn.addEventListener('click', function(e){ 
+        e.preventDefault(); 
+        e.stopPropagation();
+        var text = btn.getAttribute('data-phone'); 
+        var name = btn.getAttribute('data-name'); 
+        copyText(text, name, btn);
+      });
+    });
+    
+    // Attach copy handlers to emergency contact list items
+    document.querySelectorAll('.emergency-contact').forEach(function(item){
+      item.addEventListener('click', function(e){
+        e.preventDefault();
+        var phone = item.getAttribute('data-phone');
+        var name = item.getAttribute('data-name');
+        copyText(phone, name, item);
+      });
+    });
+
+    // Search functionality
+    var searchInput = document.getElementById('contactSearch');
+    var clearButton = document.getElementById('clearSearch');
+    var contactCards = document.querySelectorAll('.contact-card');
+    var noResultsMsg = document.getElementById('noResultsMessage');
+    
+    if(searchInput){
+      searchInput.addEventListener('input', function(){
+        var query = this.value.toLowerCase().trim();
+        
+        // Show/hide clear button
+        if(clearButton){
+          clearButton.style.display = query ? 'inline-block' : 'none';
+        }
+        
+        var visibleCount = 0;
+        
+        contactCards.forEach(function(card){
+          var searchData = card.getAttribute('data-search') || '';
+          if(query === '' || searchData.includes(query)){
+            card.style.display = '';
+            visibleCount++;
+          } else {
+            card.style.display = 'none';
+          }
+        });
+        
+        // Show/hide no results message
+        if(noResultsMsg){
+          if(visibleCount === 0 && query !== ''){
+            noResultsMsg.classList.add('show');
+          } else {
+            noResultsMsg.classList.remove('show');
+          }
+        }
+      });
+      
+      // Clear search
+      if(clearButton){
+        clearButton.addEventListener('click', function(){
+          searchInput.value = '';
+          searchInput.dispatchEvent(new Event('input'));
+          searchInput.focus();
+        });
       }
     }
 
-    document.querySelectorAll('.copy-phone-btn').forEach(function(btn){
-      btn.addEventListener('click', function(e){ e.preventDefault(); var phone = btn.getAttribute('data-phone'); var name = btn.getAttribute('data-contact') === 'primary' ? 'Kingsley Mbewe' : 'Linda Nyirenda'; copyPhone(phone, name); });
-    });
+    // Export contacts function
+    window.exportContacts = function(){
+      var contacts = [];
+      document.querySelectorAll('.contact-card').forEach(function(card){
+        var name = card.querySelector('.fw-bold')?.textContent?.trim() || '';
+        var role = card.querySelector('.text-secondary')?.textContent?.trim() || '';
+        var phone = card.querySelector('[data-phone]')?.getAttribute('data-phone') || '';
+        contacts.push({name: name, role: role, phone: phone});
+      });
+      
+      // Add emergency contacts
+      document.querySelectorAll('.emergency-contact').forEach(function(item){
+        var name = item.getAttribute('data-name') || '';
+        var phone = item.getAttribute('data-phone') || '';
+        contacts.push({name: name, role: 'Emergency Contact', phone: phone});
+      });
+      
+      // Create CSV
+      var csv = 'Name,Role,Phone\n';
+      contacts.forEach(function(c){
+        csv += '"' + c.name + '","' + c.role + '","' + c.phone + '"\n';
+      });
+      
+      // Download
+      var blob = new Blob([csv], {type: 'text/csv'});
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = 'escalation_contacts_' + new Date().toISOString().split('T')[0] + '.csv';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      
+      showToast('Contacts exported successfully', 'success');
+    };
 
-    var refreshBtn = document.getElementById('refreshHelpHint');
-    if(refreshBtn) refreshBtn.addEventListener('click', function(e){ e.preventDefault(); showTransient('Help contacts refreshed'); });
+    // Keyboard shortcut for search (Ctrl+K or Cmd+K)
+    document.addEventListener('keydown', function(e){
+      if((e.ctrlKey || e.metaKey) && e.key === 'k'){
+        e.preventDefault();
+        if(searchInput){
+          searchInput.focus();
+        }
+      }
+    });
+    
+    // Initialize - show all cards
+    if(searchInput){
+      searchInput.dispatchEvent(new Event('input'));
+    }
   })();
 </script>
-{% endblock %}
 {% endblock %}
