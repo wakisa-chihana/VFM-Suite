@@ -4,7 +4,6 @@ from django.views.decorators.http import require_http_methods
 from userManagement.decorators import app_view
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse, HttpResponse
-from django.core.exceptions import ObjectDoesNotExist
 from django.db.models import Q, Prefetch, Count
 from django.core.paginator import Paginator
 from django.db import transaction
@@ -4094,7 +4093,7 @@ def api_schedules_swap(request):
                 )
                 message = 'Partial period swap executed successfully.'
             else:
-                return JsonResponse({'success': False, 'error': f'Unknown swap type: {swap_mode}'}, status=400)
+                return JsonResponse({'success': False, 'error': f'Unknown swap type: {swap_type}'}, status=400)
             
             return JsonResponse({
                 'success': True,
