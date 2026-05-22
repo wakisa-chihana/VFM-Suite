@@ -136,10 +136,12 @@ class User(AbstractBaseUser, PermissionsMixin):
         return self.get_full_name() or self.username
 
     def get_full_name(self) -> str:
-        return f"{self.first_name} {self.last_name}".strip()
+        first_name = self.first_name.strip().title() if self.first_name else ''
+        last_name = self.last_name.strip().title() if self.last_name else ''
+        return f"{first_name} {last_name}".strip()
 
     def get_short_name(self) -> str:
-        return self.first_name
+        return self.first_name.strip().title() if self.first_name else ''
 
     # ----------------------------------------------------------
     # Permissions — cached to avoid repeated DB hits per request

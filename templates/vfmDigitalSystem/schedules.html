@@ -21,22 +21,13 @@
             <li class="breadcrumb-item active fw-medium">COB Schedules</li>
           </ol>
         </nav>
-        <div class="d-flex gap-1">
-          <div class="dropdown">
-            <button class="btn btn-outline-secondary btn-sm dropdown-toggle small" data-bs-toggle="dropdown">
-              <i class="ti ti-download me-1"></i>Export
-            </button>
-            <ul class="dropdown-menu dropdown-menu-end shadow-sm small">
-              <li><a class="dropdown-item" href="#"><i class="ti ti-file-excel me-2"></i>Excel</a></li>
-              <li><a class="dropdown-item" href="#"><i class="ti ti-file-pdf me-2"></i>PDF</a></li>
-              <li><a class="dropdown-item" href="#"><i class="ti ti-calendar me-2"></i>iCal</a></li>
-            </ul>
-          </div>
+          <div class="d-flex gap-1">
           <div class="dropdown">
             <button class="btn btn-outline-secondary btn-sm dropdown-toggle small" data-bs-toggle="dropdown">
               <i class="ti ti-bolt me-1"></i>Quick Actions
             </button>
             <ul class="dropdown-menu dropdown-menu-end shadow-sm small">
+              <li><a class="dropdown-item" href="{% url 'schedules_export_excel' %}"><i class="ti ti-file-spreadsheet me-2"></i>Export All Schedules</a></li>
               <li>
                 <button class="dropdown-item" type="button" data-bs-toggle="modal" data-bs-target="#overrideModal">
                   <i class="ti ti-user-edit me-2"></i>Create Override
@@ -2294,6 +2285,9 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 </script>
 
+<script>
+  window.scheduleExportExcelUrl = "{% url 'schedules_export_excel' %}";
+</script>
 <script src="{% static 'vfmDigitalSystem/assets/js/schedule-manager.js' %}?v=20260520-activity-lazy"></script>
 <script>
 (function () {
@@ -2306,6 +2300,10 @@ document.addEventListener('DOMContentLoaded', function() {
   function initRecentActivityFallback() {
     const container = document.getElementById('recentActivityList');
     if (!container) return;
+
+    if (container.querySelector('[data-activity-item="1"]')) {
+      return;
+    }
 
     let page = 1;
     const pageSize = 25;
@@ -2409,7 +2407,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
     const text = (container.textContent || '').toLowerCase();
     const shouldForceReload = text.indexOf('no recent activity') !== -1 || text.indexOf('loading activity') !== -1;
-    if (shouldForceReload) {
+    if (shouldForceReload && !container.querySelector('[data-activity-item="1"]')) {
       loadNext(true);
     }
   }

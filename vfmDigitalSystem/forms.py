@@ -14,7 +14,7 @@ class ScheduleForm(forms.ModelForm):
             'name', 'description', 'start_date', 'rotation_type',
             'end_date',
             'rotation_interval', 'auto_rotate', 'skip_weekends',
-            'skip_holidays', 'holiday_country', 'is_active'
+            'skip_holidays', 'holiday_country', 'eod_support_officer', 'is_active'
         ]
         widgets = {
             'name': forms.TextInput(attrs={
@@ -61,6 +61,9 @@ class ScheduleForm(forms.ModelForm):
                 'class': 'form-control form-control-sm small',
                 'placeholder': 'e.g., US, GB, ZA',
                 'maxlength': 10,
+            }),
+            'eod_support_officer': forms.Select(attrs={
+                'class': 'form-select form-select-sm small',
             }),
             'is_active': forms.CheckboxInput(attrs={
                 'class': 'form-check-input',

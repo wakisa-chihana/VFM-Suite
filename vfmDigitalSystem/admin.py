@@ -134,12 +134,13 @@ class ScheduleAdmin(admin.ModelAdmin):
 	search_fields = ('name', 'description')
 	date_hierarchy = 'start_date'
 	ordering = ('-created_at',)
+	raw_id_fields = ('eod_support_officer',)
 	inlines = [ScheduleMemberInline, ScheduleOverrideInline]
 	readonly_fields = ('created_at', 'updated_at', 'id')
 	
 	fieldsets = (
 		('Schedule Information', {
-			'fields': ('id', 'name', 'description', 'start_date', 'end_date')
+			'fields': ('id', 'name', 'description', 'start_date', 'end_date', 'eod_support_officer')
 		}),
 		('Rotation Settings', {
 			'fields': ('rotation_type', 'rotation_interval', 'auto_rotate'),
@@ -203,7 +204,7 @@ class ScheduleAdmin(admin.ModelAdmin):
 	def get_readonly_fields(self, request, obj=None):
 		fields = list(super().get_readonly_fields(request, obj))
 		if obj and obj.is_edit_locked():
-			fields.extend(['name', 'description', 'start_date', 'end_date', 'rotation_type', 'rotation_interval', 'is_active', 'auto_rotate', 'skip_weekends', 'skip_holidays', 'holiday_country'])
+			fields.extend(['name', 'description', 'start_date', 'end_date', 'rotation_type', 'rotation_interval', 'is_active', 'auto_rotate', 'skip_weekends', 'skip_holidays', 'holiday_country', 'eod_support_officer'])
 		return tuple(dict.fromkeys(fields))
 
 	def has_change_permission(self, request, obj=None):

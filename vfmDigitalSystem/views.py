@@ -4,6 +4,7 @@ from django.views.decorators.http import require_http_methods
 from userManagement.decorators import app_view
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse, HttpResponse
+from django.core.exceptions import ObjectDoesNotExist
 from django.db.models import Q, Prefetch, Count
 from django.core.paginator import Paginator
 from django.db import transaction
@@ -356,6 +357,257 @@ def cob_legacy_redirect(request):
 @login_required
 def schedules(request):
     return render(request, 'vfmDigitalSystem/schedules.html')
+
+
+@login_required
+def schedules_export_excel(request):
+    """Export schedules in a roster layout that matches the sample workbook."""
+    schedule_id = request.GET.get('schedule_id')
+    schedules = (
+        Schedule.objects.filter(id=schedule_id).order_by('name')
+        if schedule_id
+        else Schedule.objects.all().order_by('name')
+    )
+
+    try:
+        from openpyxl import Workbook
+        from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+        from openpyxl.utils import get_column_letter
+    except Exception:
+        import csv
+
+        response = HttpResponse(content_type='text/csv')
+        response['Content-Disposition'] = 'attachment; filename="schedules.csv"'
+        writer = csv.writer(response)
+        writer.writerow(['Week', 'Month', 'Date', 'COB Support Officer', 'Alternate Officer', 'EOD Support - Officer Name'])
+        for schedule in schedules:
+            instances = list(schedule.instances.select_related('member__user').order_by('start_date', 'period_index'))
+            backup_member = schedule.schedule_members.filter(is_backup=True).select_related('user').order_by('order').first()
+            eod_officer = schedule.eod_support_officer or (backup_member.user if backup_member else None)
+            eod_name = (eod_officer.get_full_name() or '').strip() if eod_officer else ''
+            for instance in instances:
+                next_member = schedule.get_next_member(instance.member)
+                writer.writerow([
+                    instance.period_index + 1,
+                    instance.start_date.strftime('%B, %Y'),
+                    f"{instance.start_date.day} - {instance.end_date.day}",
+                    instance.user.get_full_name(),
+                    next_member.user.get_full_name() if next_member else '',
+                    eod_name,
+                ])
+        return response
+
+    def ordinal_day(value):
+        suffix = 'th'
+        if value % 100 not in (11, 12, 13):
+            suffix = {1: 'st', 2: 'nd', 3: 'rd'}.get(value % 10, 'th')
+        return f'{value}{suffix}'
+
+    def compact_range(start_date, end_date):
+        return f'{ordinal_day(start_date.day)} - {ordinal_day(end_date.day)}'
+
+    def display_name(user_obj):
+        if not user_obj:
+            return ''
+        return (user_obj.get_full_name() or '').strip() or getattr(user_obj, 'username', '')
+
+    def build_rows_for_schedule(schedule):
+        rows = []
+        instances = list(
+            schedule.instances.select_related('member__user').order_by('start_date', 'period_index')
+        )
+
+        if not instances:
+            members = list(schedule.schedule_members.select_related('user').order_by('order'))
+            if not members:
+                return rows
+
+            limit_date = schedule.end_date or (schedule.start_date + timedelta(days=83))
+            current_date = schedule.start_date
+            period_index = 0
+            member_index = 0
+
+            while current_date <= limit_date:
+                member = members[member_index % len(members)]
+                duration = max(1, member.duration_days)
+                period_end = min(limit_date, current_date + timedelta(days=duration - 1))
+                rows.append({
+                    'week': period_index + 1,
+                    'month': current_date.strftime('%B, %Y'),
+                    'start_date': current_date,
+                    'end_date': period_end,
+                    'cob_support': display_name(member.user),
+                    'alternate_support': display_name(schedule.get_next_member(member).user) if schedule.get_next_member(member) else '',
+                    'eod_support': display_name(schedule.eod_support_officer) if schedule.eod_support_officer else (display_name(schedule.schedule_members.filter(is_backup=True).select_related('user').first().user) if schedule.schedule_members.filter(is_backup=True).exists() else display_name(member.user)),
+                })
+                period_index += 1
+                current_date = period_end + timedelta(days=1)
+                member_index += 1
+
+            return rows
+
+        backup_member = schedule.schedule_members.filter(is_backup=True).select_related('user').order_by('order').first()
+        eod_name = display_name(schedule.eod_support_officer) if schedule.eod_support_officer else (display_name(backup_member.user) if backup_member else '')
+
+        for instance in instances:
+            next_member = schedule.get_next_member(instance.member)
+            rows.append({
+                'week': (instance.period_index or 0) + 1,
+                'month': instance.start_date.strftime('%B, %Y'),
+                'start_date': instance.start_date,
+                'end_date': instance.end_date,
+                'cob_support': display_name(instance.user),
+                'alternate_support': display_name(next_member.user) if next_member else '',
+                'eod_support': eod_name,
+            })
+
+        return rows
+
+    def apply_table_style(ws, start_row, end_row, header_row, data_start_row):
+        thin = Side(style='thin', color='000000')
+        border = Border(left=thin, right=thin, top=thin, bottom=thin)
+        peach = PatternFill('solid', fgColor='F8CBAD')
+        white = PatternFill('solid', fgColor='FFFFFF')
+        header_font = Font(name='Calibri', bold=True, size=11)
+        title_font = Font(name='Calibri', bold=True, size=14)
+        body_font = Font(name='Calibri', size=11)
+
+        # title row
+        ws.merge_cells('A1:F1')
+        ws['A1'] = f"Weekly Roster: {schedule_title}"
+        ws['A1'].font = title_font
+        ws['A1'].alignment = Alignment(horizontal='left', vertical='center')
+
+        # header blocks
+        ws.merge_cells('A3:A4')
+        ws.merge_cells('B3:B4')
+        ws.merge_cells('C3:C4')
+        ws.merge_cells('D3:E3')
+        ws.merge_cells('F3:F4')
+
+        ws['A3'] = 'Week'
+        ws['B3'] = 'Month'
+        ws['C3'] = 'Date'
+        ws['D3'] = 'On-Site Support Officer'
+        ws['D4'] = 'COB Support Officer'
+        ws['E4'] = 'Alternate Officer'
+        ws['F3'] = 'EOD Support - Officer Name'
+
+        for cell_ref in ('A3', 'B3', 'C3', 'D3', 'D4', 'E4', 'F3'):
+            ws[cell_ref].font = header_font
+            ws[cell_ref].alignment = Alignment(horizontal='center', vertical='center', wrap_text=True)
+
+        for row in range(3, end_row + 1):
+            for col in range(1, 7):
+                cell = ws.cell(row=row, column=col)
+                cell.border = border
+                if row >= data_start_row:
+                    cell.font = body_font
+                    cell.fill = peach if col >= 3 else white
+                else:
+                    cell.fill = white
+
+        # Make sure all cells in merged header area are bordered
+        for col in range(1, 7):
+            for row in (3, 4):
+                ws.cell(row=row, column=col).border = border
+
+        ws.row_dimensions[1].height = 22
+        ws.row_dimensions[3].height = 20
+        ws.row_dimensions[4].height = 20
+
+        for row in range(data_start_row, end_row + 1):
+            ws.row_dimensions[row].height = 18
+            for col in range(1, 7):
+                ws.cell(row=row, column=col).border = border
+                ws.cell(row=row, column=col).alignment = Alignment(vertical='center', wrap_text=True)
+                ws.cell(row=row, column=col).font = body_font
+                if col >= 3:
+                    ws.cell(row=row, column=col).fill = peach
+                else:
+                    ws.cell(row=row, column=col).fill = white
+
+        ws.column_dimensions['A'].width = 12
+        ws.column_dimensions['B'].width = 16
+        ws.column_dimensions['C'].width = 14
+        ws.column_dimensions['D'].width = 20
+        ws.column_dimensions['E'].width = 20
+        ws.column_dimensions['F'].width = 24
+        ws.freeze_panes = 'A5'
+        ws.sheet_view.showGridLines = False
+
+        # Apply rotated month labels per contiguous month group.
+        month_groups = []
+        current_month = None
+        group_start = None
+        for row in range(data_start_row, end_row + 1):
+            month_value = ws.cell(row=row, column=2).value
+            if month_value != current_month:
+                if current_month is not None:
+                    month_groups.append((group_start, row - 1, current_month))
+                current_month = month_value
+                group_start = row
+        if current_month is not None:
+            month_groups.append((group_start, end_row, current_month))
+
+        for start_row_idx, end_row_idx, month_value in month_groups:
+            if start_row_idx == end_row_idx:
+                ws.cell(row=start_row_idx, column=2).alignment = Alignment(
+                    horizontal='center', vertical='center', textRotation=45, wrap_text=True
+                )
+                continue
+            ws.merge_cells(start_row=start_row_idx, start_column=2, end_row=end_row_idx, end_column=2)
+            month_cell = ws.cell(row=start_row_idx, column=2)
+            month_cell.value = month_value
+            month_cell.alignment = Alignment(horizontal='center', vertical='center', textRotation=45, wrap_text=True)
+            month_cell.border = border
+            month_cell.fill = white
+
+    workbook = Workbook()
+    workbook.remove(workbook.active)
+
+    export_schedules = list(schedules)
+    if not export_schedules:
+        export_schedules = []
+
+    for index, schedule in enumerate(export_schedules):
+        sheet_name = schedule.name[:31] or f'Schedule {index + 1}'
+        worksheet = workbook.create_sheet(title=sheet_name)
+        schedule_rows = build_rows_for_schedule(schedule)
+        schedule_title = f'{schedule.start_date.strftime("%B")} - {schedule.end_date.strftime("%B, %Y")}' if schedule.end_date else schedule.name
+
+        # Populate the data portion first, then apply the final formatting.
+        for row_number, item in enumerate(schedule_rows, start=5):
+            worksheet.cell(row=row_number, column=1, value=item['week'])
+            worksheet.cell(row=row_number, column=2, value=item['month'])
+            worksheet.cell(row=row_number, column=3, value=f"{compact_range(item['start_date'], item['end_date'])}")
+            worksheet.cell(row=row_number, column=4, value=item['cob_support'])
+            worksheet.cell(row=row_number, column=5, value=item['alternate_support'])
+            worksheet.cell(row=row_number, column=6, value=item['eod_support'])
+
+        if schedule_rows:
+            apply_table_style(worksheet, 1, 4 + len(schedule_rows), 3, 5)
+        else:
+            # Empty sheet still keeps the sample-style header structure.
+            schedule_title = schedule.name
+            apply_table_style(worksheet, 1, 4, 3, 5)
+
+    if not workbook.sheetnames:
+        worksheet = workbook.create_sheet(title='Roster')
+        schedule_title = 'Schedules'
+        apply_table_style(worksheet, 1, 4, 3, 5)
+
+    output = BytesIO()
+    workbook.save(output)
+    output.seek(0)
+
+    filename = 'schedules-roster.xlsx' if not schedule_id else f'schedule-{schedule_id}-roster.xlsx'
+    response = HttpResponse(
+        output.getvalue(),
+        content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    )
+    response['Content-Disposition'] = f'attachment; filename="{filename}"'
+    return response
 
 
 @login_required
@@ -1430,6 +1682,11 @@ def api_schedules_list(request):
                     'start_date': schedule.start_date.isoformat(),
                     'end_date': schedule.end_date.isoformat() if getattr(schedule, 'end_date', None) else None,
                     'rotation_type': schedule.get_rotation_type_display(),
+                'eod_support_officer': {
+                    'id': str(schedule.eod_support_officer.id),
+                    'username': schedule.eod_support_officer.username,
+                    'full_name': schedule.eod_support_officer.get_full_name(),
+                } if schedule.eod_support_officer else None,
                 'is_active': schedule.is_active,
                 'is_completed': is_completed,
                 'is_edit_locked': schedule.is_edit_locked(),
@@ -1561,6 +1818,11 @@ def api_schedule_detail(request, schedule_id):
                     'skip_weekends': schedule.skip_weekends,
                     'skip_holidays': schedule.skip_holidays,
                     'holiday_country': schedule.holiday_country,
+                    'eod_support_officer': {
+                        'id': str(schedule.eod_support_officer.id),
+                        'username': schedule.eod_support_officer.username,
+                        'full_name': schedule.eod_support_officer.get_full_name(),
+                    } if schedule.eod_support_officer else None,
                     'is_active': schedule.is_active,
                     'is_completed': schedule.is_completed,
                     'is_edit_locked': schedule.is_edit_locked(),
@@ -3832,7 +4094,7 @@ def api_schedules_swap(request):
                 )
                 message = 'Partial period swap executed successfully.'
             else:
-                return JsonResponse({'success': False, 'error': f'Unknown swap type: {swap_type}'}, status=400)
+                return JsonResponse({'success': False, 'error': f'Unknown swap type: {swap_mode}'}, status=400)
             
             return JsonResponse({
                 'success': True,

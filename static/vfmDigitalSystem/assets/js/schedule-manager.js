@@ -365,6 +365,12 @@ class ScheduleManager {
 
             if (action === 'delete-schedule') {
                 this.deleteSchedule(scheduleId);
+                return;
+            }
+
+            if (action === 'export-schedule') {
+                const exportUrl = window.scheduleExportExcelUrl || '/schedules/export/excel/';
+                window.location.href = `${exportUrl}?schedule_id=${encodeURIComponent(scheduleId)}`;
             }
         });
 
@@ -543,10 +549,13 @@ class ScheduleManager {
                     `}
                 </td>
                 <td class="text-end pe-3">
-                    ${schedule.is_completed ? `
-                        <span class="text-secondary small">Locked</span>
-                    ` : `
-                        <div class="btn-group btn-group-sm">
+                    <div class="btn-group btn-group-sm">
+                        <button class="btn btn-outline-success btn-sm py-0 px-1" title="Export Excel" data-action="export-schedule">
+                            <i class="ti ti-file-excel" style="font-size: 0.7rem;"></i>
+                        </button>
+                        ${schedule.is_completed ? `
+                            <span class="text-secondary small align-self-center ms-2">Locked</span>
+                        ` : `
                             <button class="btn btn-outline-secondary btn-sm py-0 px-1" title="Edit" data-action="edit-schedule">
                                 <i class="ti ti-edit" style="font-size: 0.7rem;"></i>
                             </button>
@@ -556,8 +565,8 @@ class ScheduleManager {
                             <button class="btn btn-outline-danger btn-sm py-0 px-1" title="Delete" data-action="delete-schedule">
                                 <i class="ti ti-trash" style="font-size: 0.7rem;"></i>
                             </button>
-                        </div>
-                    `}
+                        `}
+                    </div>
                 </td>
             </tr>
         `).join('');
@@ -775,6 +784,34 @@ class ScheduleManager {
             }
         });
 
+        const eodSelect = document.querySelector('select[name="eod_support_officer"]');
+        if (eodSelect) {
+            const currentValue = eodSelect.value;
+            eodSelect.innerHTML = '<option value="">Select one officer...</option>';
+
+            if (users.length === 0) {
+                const noOpt = document.createElement('option');
+                noOpt.value = '';
+                noOpt.textContent = 'No authorized users';
+                noOpt.disabled = true;
+                eodSelect.appendChild(noOpt);
+            } else {
+                users.forEach(user => {
+                    const option = document.createElement('option');
+                    option.value = user.id;
+                    option.textContent = `${user.first_name} ${user.last_name}`;
+                    if (user.email) {
+                        option.textContent += ` (${user.email})`;
+                    }
+                    eodSelect.appendChild(option);
+                });
+            }
+
+            if (currentValue && users.some(u => u.id === currentValue)) {
+                eodSelect.value = currentValue;
+            }
+        }
+
         // Update override user selects (clear and repopulate)
         const overrideSelects = document.querySelectorAll('#overrideModal select[name*="user"]');
         overrideSelects.forEach(select => {
@@ -924,6 +961,8 @@ class ScheduleManager {
             is_backup: false,
         })).filter(m => m.user && m.user !== '' && m.user !== 'Select team member...');
 
+        const eodSupportOfficer = formData.get('eod_support_officer');
+
         console.log('[ScheduleManager] Filtered members to submit:', members);
 
         const scheduleData = {
@@ -937,6 +976,7 @@ class ScheduleManager {
             skip_weekends: formData.has('skip_weekends'),
             skip_holidays: formData.has('skip_holidays'),
             holiday_country: 'MW',
+            eod_support_officer: eodSupportOfficer || null,
             is_active: true,
             members: members,
         };
@@ -1382,6 +1422,12 @@ class ScheduleManager {
         form.querySelector('input[name="skip_weekends"]').checked = !!schedule.skip_weekends;
         form.querySelector('input[name="skip_holidays"]').checked = !!schedule.skip_holidays;
 
+        const eodOfficerSelect = form.querySelector('select[name="eod_support_officer"]');
+        if (eodOfficerSelect) {
+            const officerId = schedule.eod_support_officer?.id || schedule.eod_support_officer_id || '';
+            eodOfficerSelect.value = officerId ? String(officerId) : '';
+        }
+
         const customDaysDiv = document.getElementById('modalCustomDays');
         if (customDaysDiv) {
             customDaysDiv.style.display = schedule.rotation_type === 'custom' ? 'block' : 'none';
@@ -1452,6 +1498,11 @@ class ScheduleManager {
         const rotationTypeInput = form.querySelector('select[name="rotation_type"]');
         if (rotationTypeInput) {
             rotationTypeInput.value = 'weekly';
+        }
+
+        const eodOfficerSelect = form.querySelector('select[name="eod_support_officer"]');
+        if (eodOfficerSelect) {
+            eodOfficerSelect.value = '';
         }
 
         const customDaysDiv = document.getElementById('modalCustomDays');
@@ -1792,30 +1843,31 @@ class ScheduleManager {
         if (oldFooter) oldFooter.remove();
         
         const iconMap = {
-            'schedule_created': { icon: 'plus', color: 'primary' },
-            'schedule_updated': { icon: 'edit', color: 'info' },
-            'schedule_deleted': { icon: 'trash', color: 'danger' },
-            'schedule_rotated': { icon: 'refresh', color: 'primary' },
-            'member_added': { icon: 'user-plus', color: 'success' },
-            'member_removed': { icon: 'user-minus', color: 'secondary' },
-            'override_created': { icon: 'user-check', color: 'warning' },
-            'override_ended': { icon: 'user-x', color: 'secondary' },
-            'swap_approved': { icon: 'arrows-exchange', color: 'info' },
-            'swap_requested': { icon: 'arrows-exchange', color: 'secondary' },
-            'schedule_paused': { icon: 'player-pause', color: 'warning' },
-            'schedule_resumed': { icon: 'player-play', color: 'success' },
+            'schedule_created': { symbol: '+', color: 'primary' },
+            'schedule_updated': { symbol: '✎', color: 'info' },
+            'schedule_deleted': { symbol: '🗑', color: 'danger' },
+            'schedule_rotated': { symbol: '↻', color: 'primary' },
+            'member_added': { symbol: '＋', color: 'success' },
+            'member_removed': { symbol: '−', color: 'secondary' },
+            'override_created': { symbol: '✓', color: 'warning' },
+            'override_ended': { symbol: '×', color: 'secondary' },
+            'swap_approved': { symbol: '⇄', color: 'info' },
+            'swap_requested': { symbol: '⇄', color: 'secondary' },
+            'schedule_paused': { symbol: '⏸', color: 'warning' },
+            'schedule_resumed': { symbol: '▶', color: 'success' },
         };
         
         let html = '';
         activities.forEach(activity => {
             const typeInfo = iconMap[activity.activity_type] || { icon: 'activity', color: 'secondary' };
             const bgColor = `bg-${typeInfo.color} bg-opacity-10`;
+            const badgeSymbol = typeInfo.symbol || '•';
             
             html += `
-                <div class="list-group-item border-0 px-3 py-2">
+                <div class="list-group-item border-0 px-3 py-2" data-activity-item="1">
                     <div class="d-flex gap-2">
                         <div class="${bgColor} rounded-circle d-flex align-items-center justify-content-center" style="width: 28px; height: 28px;">
-                            <i class="ti ti-${typeInfo.icon} text-${typeInfo.color}" style="font-size: 0.7rem;"></i>
+                            <span class="text-${typeInfo.color} fw-bold" style="font-size: 0.74rem; line-height: 1;">${badgeSymbol}</span>
                         </div>
                         <div class="flex-grow-1">
                             <div class="d-flex justify-content-between">

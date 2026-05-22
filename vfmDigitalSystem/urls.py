@@ -5,6 +5,7 @@ urlpatterns = [
     # Pages
     path('', views.dashboard, name='dashboard'),
     path('schedules/', views.schedules, name='schedules'),
+    path('schedules/export/excel/', views.schedules_export_excel, name='schedules_export_excel'),
     path('help-contacts/', views.help_contacts, name='help_contacts'),
     path('reports/', views.reports, name='reports'),
     path('cob-reports/', views.cob_reports, name='cob_reports'),

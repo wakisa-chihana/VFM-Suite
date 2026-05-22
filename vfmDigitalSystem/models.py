@@ -361,6 +361,14 @@ class Schedule(models.Model):
         default='US',
         help_text='ISO country code for holidays (e.g., US, GB, ZA)'
     )
+    eod_support_officer = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='eod_support_schedules',
+        help_text='Single user assigned as the EOD support officer for this schedule'
+    )
     
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
