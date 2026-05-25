@@ -429,7 +429,7 @@
                     </td>
                     <td class="text-end pe-4">
                       {% if draft.is_completed %}
-                        <a href="#" class="btn btn-sm py-1 px-3 cob-action-btn">Review</a>
+                        <a href="{% url 'cob_review' draft.id %}" class="btn btn-sm py-1 px-3 cob-action-btn">Review</a>
                       {% else %}
                         <div class="d-inline-flex align-items-center gap-2">
                           <a href="{% url 'cob_draft' draft.id %}" class="btn btn-sm py-1 px-3 cob-action-btn">Continue</a>
@@ -521,6 +521,43 @@ document.addEventListener('DOMContentLoaded', function () {
 
   // Use the generic topbar search UI for suggestions and highlighting.
   let deleteModal = null;
+  let deleteModalBackdrop = null;
+
+  const showDeleteModal = () => {
+    if (!deleteModalEl) return;
+    if (window.bootstrap && bootstrap.Modal) {
+      if (!deleteModal) deleteModal = bootstrap.Modal.getOrCreateInstance(deleteModalEl);
+      deleteModal.show();
+      return;
+    }
+
+    deleteModalEl.style.display = 'block';
+    deleteModalEl.classList.add('show');
+    deleteModalEl.removeAttribute('aria-hidden');
+    document.body.classList.add('modal-open');
+    if (!deleteModalBackdrop) {
+      deleteModalBackdrop = document.createElement('div');
+      deleteModalBackdrop.className = 'modal-backdrop fade show';
+      document.body.appendChild(deleteModalBackdrop);
+    }
+  };
+
+  const hideDeleteModal = () => {
+    if (!deleteModalEl) return;
+    if (window.bootstrap && bootstrap.Modal && deleteModal) {
+      deleteModal.hide();
+      return;
+    }
+
+    deleteModalEl.style.display = 'none';
+    deleteModalEl.classList.remove('show');
+    deleteModalEl.setAttribute('aria-hidden', 'true');
+    document.body.classList.remove('modal-open');
+    if (deleteModalBackdrop) {
+      deleteModalBackdrop.remove();
+      deleteModalBackdrop = null;
+    }
+  };
 
   const getCookie = (name) => {
     const match = document.cookie.match(new RegExp('(?:^|; )' + name.replace(/([.$?*|{}()\[\]\\\/\+^])/g, '\\$1') + '=([^;]*)'));
@@ -554,7 +591,7 @@ document.addEventListener('DOMContentLoaded', function () {
     showToast(queued, false);
   };
 
-  if (deleteModalEl) {
+  if (deleteModalEl && window.bootstrap && bootstrap.Modal) {
     deleteModal = bootstrap.Modal.getOrCreateInstance(deleteModalEl);
   }
 
@@ -571,10 +608,12 @@ document.addEventListener('DOMContentLoaded', function () {
         if (deleteText) {
           deleteText.textContent = `This will permanently delete the pending COB draft for ${label}.`;
         }
-        if (deleteModal) deleteModal.show();
+        showDeleteModal();
       });
     });
   };
+
+  attachRowBindings();
 
   if (confirmDeleteBtn) {
     confirmDeleteBtn.addEventListener('click', async () => {
@@ -602,10 +641,10 @@ document.addEventListener('DOMContentLoaded', function () {
         }
 
         sessionStorage.setItem('cobReportsToast', data.message || 'Pending COB draft deleted.');
-        if (deleteModal) deleteModal.hide();
+        hideDeleteModal();
         window.location.reload();
       } catch (error) {
-        if (deleteModal) deleteModal.hide();
+        hideDeleteModal();
         showToast(error.message || 'Failed to delete draft', true);
       } finally {
         confirmDeleteBtn.disabled = false;
@@ -664,7 +703,7 @@ document.addEventListener('DOMContentLoaded', function () {
         ? '<span class="badge rotation-badge-next"><i class="ti ti-check me-1"></i>Completed</span>'
         : '<span class="badge rotation-badge-current"><i class="ti ti-clock me-1"></i>Pending</span>';
       const actionHtml = r.is_completed
-        ? `<a href="#" class="btn btn-sm py-1 px-3 cob-action-btn">Review</a>`
+        ? `<a href="${r.review_url || '#'}" class="btn btn-sm py-1 px-3 cob-action-btn">Review</a>`
         : `<div class="d-inline-flex align-items-center gap-2"><a href="${r.detail_url}" class="btn btn-sm py-1 px-3 cob-action-btn">Continue</a><button type="button" class="btn btn-sm btn-outline-danger py-1 px-3 js-delete-draft" data-draft-id="${r.id}" data-draft-label="${forDate}"><i class="ti ti-trash me-1"></i>Delete</button></div>`;
       const dataSearch = [id, forDate, updatedAt, completedAt, submittedBy, r.operator_name || '', r.branch_department || ''].join(' ');
       return `<tr data-cob-status="${r.is_completed ? 'completed' : 'pending'}" data-search="${escape(dataSearch)}"><td class="ps-4 fw-semibold"><small class="text-muted">${idDisplay}</small></td><td class="fw-semibold">${forDate}</td><td><small class="text-secondary">${submittedBy}</small></td><td>${statusBadge}</td><td><small class="text-secondary">${updatedAt}</small></td><td><small class="text-secondary">${r.is_completed ? completedAt : '<span class="text-muted">—</span>'}</small></td><td class="text-end pe-4">${actionHtml}</td></tr>`;

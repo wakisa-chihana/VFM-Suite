@@ -3,7 +3,7 @@ from django.urls import reverse
 from django.views.decorators.http import require_http_methods
 from userManagement.decorators import app_view
 from django.contrib.auth.decorators import login_required
-from django.http import JsonResponse, HttpResponse
+from django.http import JsonResponse, HttpResponse, Http404
 from django.db.models import Q, Prefetch, Count
 from django.core.paginator import Paginator
 from django.db import transaction
@@ -254,6 +254,52 @@ def cob_reports(request):
 
 
 @login_required
+def cob_review(request, draft_id):
+    drafts_qs = COBReports.objects.select_related('user', 'updated_by').prefetch_related('unauthorised_rows')
+
+    if draft_id:
+        if request.user.is_staff:
+            draft = get_object_or_404(drafts_qs, id=draft_id)
+        else:
+            draft = get_object_or_404(drafts_qs, id=draft_id, user=request.user)
+    else:
+        drafts_qs = drafts_qs.filter(user=request.user)
+        if not request.user.is_staff:
+            drafts_qs = drafts_qs.filter(is_completed=True)
+        draft = drafts_qs.order_by('-completed_at', '-updated_at').first()
+
+    if not draft:
+        raise Http404('COB report not found.')
+
+    form_data = _submission_to_form_data(draft)
+    eod_fields = [
+        {
+            'name': field_name,
+            'label': field_name.replace('_', ' ').title(),
+            'value': form_data.get(field_name, ''),
+        }
+        for field_name in EOD_COLUMN_FIELDS
+    ]
+    operator_display = (draft.completed_by or '').strip()
+    if not operator_display and draft.user:
+        operator_display = (draft.user.get_full_name() or '').strip()
+        if not operator_display:
+            operator_display = getattr(draft.user, 'username', '')
+
+    context = {
+        'today': date.today(),
+        'draft': draft,
+        'cob_draft': form_data,
+        'form_data': form_data,
+        'eod_fields': eod_fields,
+        'unauthorised_rows': form_data.get('unauthorised', []) or [],
+        'operator_display': operator_display,
+        'is_completed': bool(draft.is_completed),
+    }
+    return render(request, 'vfmDigitalSystem/cob-review-details.html', context)
+
+
+@login_required
 def api_cob_reports_table(request):
     if request.method != 'GET':
         return JsonResponse({'error': 'Method not allowed'}, status=405)
@@ -333,6 +379,7 @@ def api_cob_reports_table(request):
                 'updated_at': draft.updated_at.isoformat() if draft.updated_at else '',
                 'completed_at': draft.completed_at.isoformat() if draft.completed_at else '',
                 'detail_url': reverse('cob_draft', args=[draft.id]) if draft.id else '',
+                'review_url': reverse('cob_review', kwargs={'draft_id': draft.id}) if draft.id else '',
                 'submitted_by': draft.user.get_full_name() or draft.user.username,
             })
 
@@ -977,7 +1024,10 @@ def _save_cob_submission_payload(submission, *, form_data, draft_date, draft_sch
 
     try:
         incoming_form_data['eod_date'] = draft_date.isoformat()
-        incoming_form_data['completed_by'] = (latest_precob.user.get_full_name() or latest_precob.user.username)
+        if latest_precob and getattr(latest_precob, 'user', None):
+            incoming_form_data['completed_by'] = (latest_precob.user.get_full_name() or latest_precob.user.username)
+        else:
+            incoming_form_data['completed_by'] = (owner_user.get_full_name() or owner_user.username)
     except Exception:
         pass
 
@@ -1258,29 +1308,19 @@ def api_cob_progress_complete(request):
 
     submission = None
     if requested_draft_id:
-        submission = COBReports.objects.filter(id=requested_draft_id, user=request.user, is_completed=False).first()
+        submission = COBReports.objects.filter(id=requested_draft_id, is_completed=False).first()
 
     if ctx['schedule'] is None and submission is None:
         return JsonResponse({'success': False, 'error': 'No active COB schedule or override was found for today.'}, status=400)
 
     if submission is None:
-        submission = COBReports.objects.filter(user=request.user, for_date=ctx['today'], is_completed=False).first()
+        submission = COBReports.objects.filter(for_date=ctx['today'], is_completed=False).first()
 
     if not submission:
         return JsonResponse({'success': True, 'message': 'No draft found to finalize.'})
 
-    # Confirm today's Pre-COB submitter is the same user completing EOD
     draft_date = submission.for_date if submission and submission.for_date else ctx['today']
     draft_schedule = submission.schedule if submission and submission.schedule else ctx['schedule']
-
-    latest_precob = COBReports.objects.filter(
-        schedule=draft_schedule,
-        for_date=draft_date,
-        user=request.user,
-        max_unlocked_step__gte=2,
-    ).order_by('-created_at').first()
-    if not latest_precob or latest_precob.user != request.user:
-        return JsonResponse({'success': False, 'error': 'EOD finalization may only be performed by the Pre-COB submitter.'}, status=403)
 
     try:
         with transaction.atomic():
@@ -1291,7 +1331,7 @@ def api_cob_progress_complete(request):
                     draft_date=draft_date,
                     draft_schedule=draft_schedule,
                     current_step=3,
-                    latest_precob=latest_precob,
+                    latest_precob=None,
                     owner_user=request.user,
                     active_override=ctx['active_override'],
                 )
@@ -1301,7 +1341,7 @@ def api_cob_progress_complete(request):
             submission.completed_at = timezone.now()
             # persist audit info into notes for traceability
             try:
-                completed_by = (latest_precob.user.get_full_name() or latest_precob.user.username)
+                completed_by = (request.user.get_full_name() or request.user.username)
                 if not getattr(submission, 'completed_by', ''):
                     submission.completed_by = completed_by
                 submission.notes = (submission.notes or '') + f"\nFinalized by {completed_by} on {submission.completed_at.isoformat()}"
@@ -1327,14 +1367,17 @@ def api_cob_progress_delete(request):
     if not draft_id:
         return JsonResponse({'success': False, 'error': 'draft_id is required.'}, status=400)
 
-    submission = COBReports.objects.filter(
+    delete_qs = COBReports.objects.filter(
         id=draft_id,
-        user=request.user,
         is_completed=False,
-    ).first()
+    )
+    if not request.user.is_staff:
+        delete_qs = delete_qs.filter(user=request.user)
+
+    submission = delete_qs.first()
 
     if not submission:
-        return JsonResponse({'success': False, 'error': 'Pending draft not found.'}, status=404)
+        return JsonResponse({'success': False, 'error': 'Pending draft not found or you do not have permission to delete it.'}, status=404)
 
     submission.delete()
     return JsonResponse({'success': True, 'message': 'Pending COB draft deleted.'})

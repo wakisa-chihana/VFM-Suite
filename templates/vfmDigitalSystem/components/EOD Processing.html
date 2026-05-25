@@ -874,12 +874,17 @@
 <script>
 document.addEventListener('DOMContentLoaded', function () {
   const today = new Date().toISOString().split('T')[0];
+  const cobBusinessDate = (
+    document.querySelector('[name="today_date"]')?.value ||
+    document.getElementById('eod_date')?.value ||
+    today
+  ).trim();
   const eodDate = document.getElementById('eod_date');
-  if (eodDate && eodDate.type !== 'hidden') eodDate.value = today;
+  if (eodDate && eodDate.type !== 'hidden') eodDate.value = cobBusinessDate;
   const dbHealthDate = document.querySelector('[name="db_health_date"]');
-  if (dbHealthDate) dbHealthDate.value = today;
+  if (dbHealthDate) dbHealthDate.value = cobBusinessDate;
   const eeeDate = document.querySelector('[name="eee_date_checked"]');
-  if (eeeDate) eeeDate.value = today;
+  if (eeeDate) eeeDate.value = cobBusinessDate;
 
   // Default auto service statuses to OK when form loads
   document.querySelectorAll('select[name^="svc_status_"]').forEach(s => {
@@ -1459,7 +1464,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const form = document.getElementById('slrsForm');
     if (form) form.reset();
     const eodDateReset = document.getElementById('eod_date');
-    if (eodDateReset && eodDateReset.type !== 'hidden') eodDateReset.value = today;
+    if (eodDateReset && eodDateReset.type !== 'hidden') eodDateReset.value = cobBusinessDate;
     document.querySelectorAll('.yn-btn-group .btn').forEach(b => b.classList.remove('active'));
     const completedEl = document.getElementById('eod_completed');
     if (completedEl) completedEl.value = 'Y';
