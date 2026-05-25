@@ -10,12 +10,13 @@
 	.slrs-section-title { font-weight: bold; border-bottom: 2px solid #333; padding: 8px 0; margin: 15px 0 10px 0; background: #f0f0f0; padding-left: 5px; }
 	.slrs-table { border-collapse: collapse; width: 100%; margin-bottom: 15px; font-size: 12px; }
 	.slrs-table td, .slrs-table th { border: 1px solid #999; padding: 6px 8px; }
-	.slrs-table th { background: #e0e0e0; font-weight: bold; }
+	.slrs-table th { background: #e0e0e0; font-weight: bold; text-align: center; }
 	.slrs-table tr:nth-child(even) { background: #f9f9f9; }
-	.slrs-label { font-weight: 500; width: 35%; }
+	.slrs-label { font-weight: 500; width: 30%; }
 	.slrs-value { padding: 6px 8px; }
 	.text-end { text-align: right; }
 	.btn-header-group { display: flex; gap: 10px; align-items: center; margin-bottom: 15px; }
+	@media print { body { font-size: 11pt; } .btn-header-group { display: none; } }
 </style>
 
 <div class="container-fluid p-3">
@@ -34,28 +35,29 @@
 
 	<!-- SLRS Header -->
 	<div class="slrs-header">
-		<div class="slrs-header-title">Service Level Reporting System (SLRS)</div>
-		<div style="font-size: 12px; margin-bottom: 8px;">VisionFund Malawi (VFM)</div>
-		<div style="font-size: 11px; color: #666;">Report ID: {{ draft.id }}</div>
+		<table style="width: 100%; border: none;">
+			<tr>
+				<td style="border: none; font-weight: bold;">VisionFund</td>
+				<td style="border: none; text-align: center; font-weight: bold; font-size: 14px;">Service Level Reporting System (SLRS)</td>
+				<td style="border: none; text-align: right;">T24 Version: {{ draft.t24_version|default:"R14" }}</td>
+			</tr>
+		</table>
+		<div style="margin-top: 8px; font-size: 12px;">VisionFund Malawi (VFM)</div>
 	</div>
 
-	<!-- Report Info -->
+	<!-- Time Difference Summary -->
 	<table class="slrs-table">
 		<tr>
-			<td class="slrs-label">Business Date</td>
-			<td class="slrs-value">{{ draft.for_date|date:"d M Y"|default:"—" }}</td>
-			<td class="slrs-label">Operator</td>
+			<td class="slrs-label">Time difference between VFM and PUB</td>
+			<td class="slrs-value">8:00</td>
+			<td class="slrs-label">EOD summary for (mm/dd/yyyy)</td>
+			<td class="slrs-value">{{ draft.for_date|date:"m/d/Y"|default:"—" }}</td>
+		</tr>
+		<tr>
+			<td class="slrs-label">EOD processes completed by</td>
 			<td class="slrs-value">{{ operator_display|default:"—" }}</td>
-		</tr>
-		<tr>
-			<td class="slrs-label">Completed At</td>
-			<td class="slrs-value">{{ draft.completed_at|date:"d M Y H:i"|default:"—" }}</td>
-			<td class="slrs-label">Last Updated</td>
-			<td class="slrs-value">{{ draft.updated_at|date:"d M Y H:i"|default:"—" }}</td>
-		</tr>
-		<tr>
-			<td class="slrs-label">Notes</td>
-			<td colspan="3" class="slrs-value">{{ draft.notes|default:"—" }}</td>
+			<td class="slrs-label"></td>
+			<td class="slrs-value"></td>
 		</tr>
 	</table>
 
@@ -64,28 +66,100 @@
 	<table class="slrs-table">
 		<thead>
 			<tr>
-				<th>Status Description</th>
-				<th>Value</th>
+				<th style="width: 35%;">Status Description</th>
+				<th style="width: 20%;">VFM Time</th>
 				<th>Comment</th>
 			</tr>
 		</thead>
 		<tbody>
 			<tr>
-				<td>Business Date</td>
-				<td>{{ draft.for_date|date:"d M Y"|default:"—" }}</td>
-				<td rowspan="10" style="vertical-align: top;"></td>
+				<td>Time system scheduled to be available for EOD</td>
+				<td>{{ draft.scheduled_avail_time|default:"—" }}</td>
+				<td rowspan="9" style="vertical-align: top;"></td>
 			</tr>
 			<tr>
-				<td>Completion Status</td>
-				<td>{% if is_completed %}Completed{% else %}Pending{% endif %}</td>
+				<td>Time system became available for EOD</td>
+				<td>{{ draft.actual_avail_time|default:"—" }}</td>
 			</tr>
 			<tr>
-				<td>Completed By</td>
-				<td>{{ operator_display|default:"—" }}</td>
+				<td>How long was it delayed? (HH:MM:SS)</td>
+				<td>{{ draft.delay_duration|default:"—" }}</td>
 			</tr>
 			<tr>
-				<td>Completed At</td>
-				<td>{{ draft.completed_at|date:"d M Y H:i"|default:"—" }}</td>
+				<td>Who authorized the delay?</td>
+				<td>{{ draft.delay_authorized_by|default:"—" }}</td>
+			</tr>
+			<tr>
+				<td>Did EOD complete (Y/N)?</td>
+				<td>{% if is_completed %}Y{% else %}N{% endif %}</td>
+			</tr>
+			<tr>
+				<td>Did errors or problems occur during EOD (Y/N)?</td>
+				<td>{{ draft.bnk_eod_comment|default:"—" }}</td>
+			</tr>
+			<tr>
+				<td>Were the errors or problems resolved (Y/N)?</td>
+				<td></td>
+			</tr>
+			<tr>
+				<td>Time system online for VFM</td>
+				<td>{{ draft.actual_avail_time|default:"—" }}</td>
+			</tr>
+		</tbody>
+	</table>
+
+	<!-- Database & Archive Size Summary -->
+	<div class="slrs-section-title">Database & Archive Size Summary</div>
+	<table class="slrs-table">
+		<thead>
+			<tr>
+				<th style="width: 25%;">Item</th>
+				<th>Monday</th>
+				<th>Tuesday</th>
+				<th>Wednesday</th>
+				<th>Thursday</th>
+				<th>Friday</th>
+				<th>Saturday</th>
+				<th>Sunday</th>
+				<th>Comments</th>
+			</tr>
+		</thead>
+		<tbody>
+			<tr>
+				<td>ENK EDD Backup Size (GB)</td>
+				<td>{{ draft.bnk_eod|default:"—" }}</td>
+				<td></td><td></td><td></td><td></td><td></td><td></td>
+				<td>{{ draft.bnk_eod_comment|default:"—" }}</td>
+			</tr>
+			<tr>
+				<td>Last ENK Directory Size (GB)</td>
+				<td>{{ draft.bnk_dir|default:"—" }}</td>
+				<td></td><td></td><td></td><td></td><td></td><td></td>
+				<td>{{ draft.bnk_dir_comment|default:"—" }}</td>
+			</tr>
+			<tr>
+				<td>ENK SOD Backup Size (GB)</td>
+				<td>{{ draft.bnk_sod|default:"—" }}</td>
+				<td></td><td></td><td></td><td></td><td></td><td></td>
+				<td>{{ draft.bnk_sod_comment|default:"—" }}</td>
+			</tr>
+			<tr>
+				<td>SCFS Size (GB)</td>
+				<td>{{ draft.s3fs|default:"—" }}</td>
+				<td></td><td></td><td></td><td></td><td></td><td></td>
+				<td>{{ draft.s3fs_comment|default:"—" }}</td>
+			</tr>
+			<tr>
+				<td>T24 Output Size (MB)</td>
+				<td>{{ draft.t24doc|default:"—" }}</td>
+				<td></td><td></td><td></td><td></td><td></td><td></td>
+				<td>{{ draft.t24doc_comment|default:"—" }}</td>
+			</tr>
+			<tr>
+				<td>Daily Archive Size (GB)</td>
+				<td>{{ draft.total_archive|default:"—" }}</td>
+				<td></td><td></td><td></td><td></td><td></td><td></td>
+				<td>{{ draft.total_archive_comment|default:"—" }}</td>
 			</tr>
 		</tbody>
 	</table>
@@ -95,74 +169,259 @@
 	<table class="slrs-table">
 		<thead>
 			<tr>
-				<th>Field Description</th>
-				<th>Value</th>
+				<th style="width: 35%;">Process Name</th>
+				<th>VFM Time</th>
 				<th>Duration</th>
-				<th>Comment</th>
+				<th>Comments</th>
 			</tr>
 		</thead>
 		<tbody>
-			{% for field in eod_fields %}
-				<tr>
-					<td>{{ field.label }}</td>
-					<td>{{ field.value|default:"—" }}</td>
-					<td style="text-align: center;">—</td>
-					<td></td>
-				</tr>
-			{% empty %}
-				<tr>
-					<td colspan="4" style="text-align: center; color: #999;">No EOD process details available.</td>
-				</tr>
-			{% endfor %}
+			<tr><td>Normal EOD Start Time</td><td>{{ draft.normal_eod_start|default:"—" }}</td><td></td><td></td></tr>
+			<tr><td>Pre-Check Start Time</td><td>{{ draft.precheck_start|default:"—" }}</td><td></td><td></td></tr>
+			<tr><td>Pre-Check End Time</td><td>{{ draft.eod_backup_start|default:"—" }}</td><td></td><td></td></tr>
+			<tr><td>T204 Date (dd/mm/yyyy)</td><td>{{ draft.today_date|default:"—" }}</td><td></td><td></td></tr>
+			<tr><td>Working Days</td><td></td><td></td><td></td></tr>
+			<tr><td>Pre-Batch Start Time</td><td>{{ draft.prebatch_start|default:"—" }}</td><td></td><td></td></tr>
+			<tr><td>Pre-Batch End Time</td><td>{{ draft.prebatch_end|default:"—" }}</td><td>{{ draft.prebatch_duration|default:"—" }}</td><td></td></tr>
+			<tr><td>BOD Start Time</td><td>{{ draft.cob_start|default:"—" }}</td><td></td><td></td></tr>
+			<tr><td>COB Auto-Batch - Start</td><td>{{ draft.sod_start|default:"—" }}</td><td>{{ draft.cob_duration|default:"—" }}</td><td></td></tr>
+			<tr><td>SDD Backup - Start</td><td>{{ draft.sod_finish|default:"—" }}</td><td>{{ draft.sod_duration|default:"—" }}</td><td></td></tr>
+			<tr><td>Post-Batch Start Time</td><td>{{ draft.postbatch_start|default:"—" }}</td><td></td><td></td></tr>
+			<tr><td>DD Process Start Time</td><td>{{ draft.postbatch_end|default:"—" }}</td><td>{{ draft.postbatch_duration|default:"—" }}</td><td></td></tr>
+			<tr><td>EOF Start Time</td><td>{{ draft.eod_end|default:"—" }}</td><td></td><td></td></tr>
 		</tbody>
 	</table>
 
-	<!-- Unauthorised Amounts -->
-	<div class="slrs-section-title">Unauthorised Amounts</div>
+	<!-- Hard Drive Summary -->
+	<div class="slrs-section-title">Hard Drive Summary</div>
 	<table class="slrs-table">
 		<thead>
 			<tr>
-				<th>Code</th>
-				<th>Other</th>
-				<th style="text-align: right;">Amount</th>
-				<th>Notes</th>
+				<th>Server</th>
+				<th>Partition</th>
+				<th class="text-end">Total Disk (GB)</th>
+				<th class="text-end">Total Used (GB)</th>
+				<th class="text-end">Total Free (GB)</th>
+				<th class="text-end">Percent Full</th>
+				<th>Health Check</th>
 			</tr>
 		</thead>
 		<tbody>
-			{% for row in unauthorised_rows %}
-				<tr>
-					<td>{{ row.code|default:"—" }}</td>
-					<td>{{ row.other|default:"—" }}</td>
-					<td class="text-end">{{ row.amount|default:"—" }}</td>
-					<td></td>
-				</tr>
-			{% empty %}
-				<tr>
-					<td colspan="4" style="text-align: center; color: #999; padding: 15px;">No unauthorised amounts recorded.</td>
-				</tr>
+			<tr><td></td><td></td><td class="text-end"></td><td class="text-end"></td><td class="text-end"></td><td class="text-end"></td><td></td></tr>
+			<tr><td></td><td></td><td class="text-end"></td><td class="text-end"></td><td class="text-end"></td><td class="text-end"></td><td></td></tr>
+			<tr><td></td><td></td><td class="text-end"></td><td class="text-end"></td><td class="text-end"></td><td class="text-end"></td><td></td></tr>
+		</tbody>
+	</table>
+
+	<!-- Daily Transaction Summary -->
+	<div class="slrs-section-title">Daily Transaction Summary</div>
+	<table class="slrs-table">
+		<thead>
+			<tr>
+				<th style="width: 60%;">Metric</th>
+				<th class="text-end">Value</th>
+			</tr>
+		</thead>
+		<tbody>
+			<tr><td>New Customer Records Entered</td><td class="text-end">{{ draft.new_customers|default:"—" }}</td></tr>
+			<tr><td>New Account Opened</td><td class="text-end">{{ draft.new_accounts|default:"—" }}</td></tr>
+		</tbody>
+	</table>
+
+	<!-- Mismatches Between CRB -->
+	<div class="slrs-section-title">Mismatches Between the CRB and the Actual Transaction Entries</div>
+	<table class="slrs-table">
+		<thead>
+			<tr>
+				<th>Mismatch Types</th>
+				<th class="text-end">Previous Day's Total Mismatches</th>
+				<th class="text-end">Today's Total Mismatches</th>
+				<th class="text-end">New Mismatches Today</th>
+				<th>Ticket & Date Opened & Pass #</th>
+			</tr>
+		</thead>
+		<tbody>
+			<tr><td>AC</td><td class="text-end">—</td><td class="text-end">—</td><td class="text-end">—</td><td></td></tr>
+			<tr><td>LD</td><td class="text-end">—</td><td class="text-end">—</td><td class="text-end">—</td><td></td></tr>
+			<tr><td>FD</td><td class="text-end">—</td><td class="text-end">—</td><td class="text-end">—</td><td></td></tr>
+			<tr><td>AA</td><td class="text-end">—</td><td class="text-end">—</td><td class="text-end">—</td><td></td></tr>
+			<tr><td>Other</td><td class="text-end">—</td><td class="text-end">—</td><td class="text-end">—</td><td></td></tr>
+			<tr><td>Total</td><td class="text-end">—</td><td class="text-end">—</td><td class="text-end">—</td><td></td></tr>
+		</tbody>
+	</table>
+
+	<!-- T24 GL Complete System Summary -->
+	<div class="slrs-section-title">T24 General Ledger Complete System Summary for all Accounts and Dates</div>
+	<table class="slrs-table">
+		<thead>
+			<tr>
+				<th>Description</th>
+				<th class="text-end">DR Amount LCY</th>
+				<th class="text-end">CR Amount LCY</th>
+				<th class="text-end">ER Amount</th>
+				<th>Ticket & Date Opened</th>
+			</tr>
+		</thead>
+		<tbody>
+			<tr><td>Last Working Day's System Summary</td><td class="text-end">—</td><td class="text-end">—</td><td class="text-end">—</td><td></td></tr>
+			<tr><td>Today's EB System Summary</td><td class="text-end">—</td><td class="text-end">—</td><td class="text-end">—</td><td></td></tr>
+		</tbody>
+	</table>
+
+	<!-- T24 GL Daily Transactions Only -->
+	<div class="slrs-section-title">T24 General Ledger System Summary for Todays Transactions Only</div>
+	<table class="slrs-table">
+		<thead>
+			<tr>
+				<th>Account GL</th>
+				<th class="text-end">DR Amount</th>
+				<th class="text-end">CR Amount</th>
+				<th class="text-end">Exception Amount</th>
+				<th>Comments</th>
+			</tr>
+		</thead>
+		<tbody>
+			<tr><td>Application</td><td class="text-end">—</td><td class="text-end">—</td><td class="text-end">—</td><td></td></tr>
+			<tr><td>AA</td><td class="text-end">—</td><td class="text-end">—</td><td class="text-end">—</td><td></td></tr>
+			<tr><td>AC</td><td class="text-end">—</td><td class="text-end">—</td><td class="text-end">—</td><td></td></tr>
+			<tr><td>FT</td><td class="text-end">—</td><td class="text-end">—</td><td class="text-end">—</td><td></td></tr>
+			<tr><td>LD</td><td class="text-end">—</td><td class="text-end">—</td><td class="text-end">—</td><td></td></tr>
+			<tr><td>TT</td><td class="text-end">—</td><td class="text-end">—</td><td class="text-end">—</td><td></td></tr>
+			<tr><td><strong>Total</strong></td><td class="text-end">—</td><td class="text-end">—</td><td class="text-end">—</td><td></td></tr>
+		</tbody>
+	</table>
+
+	<!-- Database Health Check -->
+	<div class="slrs-section-title">Database Health Check</div>
+	<table class="slrs-table">
+		<tr>
+			<td class="slrs-label">Date Checked</td>
+			<td class="slrs-value">{{ draft.db_health_date|default:"—" }}</td>
+			<td class="slrs-label">Checked by</td>
+			<td class="slrs-value">{{ draft.db_health_checked_by|default:"—" }}</td>
+		</tr>
+		<tr>
+			<td class="slrs-label">Status</td>
+			<td class="slrs-value">{{ draft.eee_date_checked|default:"—" }}</td>
+			<td class="slrs-label">Comments</td>
+			<td class="slrs-value">{{ draft.db_health_comments|default:"—" }}</td>
+		</tr>
+	</table>
+
+	<!-- Large File Check -->
+	<div class="slrs-section-title">Large File Check & Needed Database Resizing</div>
+	<table class="slrs-table">
+		<tr>
+			<td colspan="2" style="height: 100px; vertical-align: top; padding: 8px;">
+				<strong>Large File Check Comments</strong><br/>
+				{{ draft.eee_comments|default:"" }}
+			</td>
+			<td colspan="2" style="height: 100px; vertical-align: top; padding: 8px;">
+				<strong>Files Resized Today</strong><br/>
+			</td>
+		</tr>
+	</table>
+
+	<!-- Holiday Table -->
+	<div class="slrs-section-title">Holiday Table</div>
+	<table class="slrs-table">
+		<thead>
+			<tr>
+				<th style="width: 35%;">Dates that the Bank is scheduled to be closed</th>
+				<th>Date holiday table was last checked</th>
+				<th>Checked by</th>
+				<th>Date holiday table was last updated</th>
+				<th>Updated by</th>
+			</tr>
+		</thead>
+		<tbody>
+			{% for month in "Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec".split:"|" %}
+				<tr><td>{{ month }}</td><td></td><td></td><td></td><td></td></tr>
 			{% endfor %}
 		</tbody>
 	</table>
 
-	<!-- Summary Info -->
-	<div class="slrs-section-title">Summary</div>
+	<!-- Installed T24 Patches -->
+	<div class="slrs-section-title">Installed T24 Patches</div>
 	<table class="slrs-table">
 		<tr>
-			<td class="slrs-label">Status</td>
-			<td class="slrs-value">{% if is_completed %}Report Completed{% else %}Report Pending{% endif %}</td>
+			<td class="slrs-label">Date Checked</td>
+			<td class="slrs-value">{{ draft.eee_checked_by|default:"—" }}</td>
+			<td class="slrs-label">Checked by</td>
+			<td class="slrs-value"></td>
 		</tr>
-		{% if cob_draft.actual_cob_time %}
-			<tr>
-				<td class="slrs-label">Actual COB Time</td>
-				<td class="slrs-value">{{ cob_draft.actual_cob_time }}</td>
-			</tr>
-		{% endif %}
-		{% if cob_draft.current_step %}
-			<tr>
-				<td class="slrs-label">Current Step</td>
-				<td class="slrs-value">{{ cob_draft.current_step }}</td>
-			</tr>
-		{% endif %}
+		<tr>
+			<td class="slrs-label">Ticket & Date Opened</td>
+			<td colspan="3" class="slrs-value">—</td>
+		</tr>
 	</table>
+
+	<!-- EB.EOD.ERROR Status -->
+	<div class="slrs-section-title">EB.EOD.ERROR Status</div>
+	<table class="slrs-table">
+		<thead>
+			<tr>
+				<th>TIME/DATE</th>
+				<th>DESCRIPTION</th>
+				<th>APP ID</th>
+				<th>FIX REQUIRED</th>
+				<th>Ticket & Date Opened</th>
+			</tr>
+		</thead>
+		<tbody>
+			<tr><td>—</td><td>—</td><td>—</td><td>—</td><td></td></tr>
+			<tr><td>—</td><td>—</td><td>—</td><td>—</td><td></td></tr>
+		</tbody>
+	</table>
+
+	<!-- Unallocated Lines -->
+	<div class="slrs-section-title">Unallocated Lines</div>
+	<table class="slrs-table">
+		<tr>
+			<td class="slrs-label">Date Checked</td>
+			<td class="slrs-value">{{ draft.unallocated_status|default:"—" }}</td>
+			<td class="slrs-label">Status</td>
+			<td class="slrs-value">—</td>
+		</tr>
+		<tr>
+			<td class="slrs-label">Ticket & Date Opened</td>
+			<td colspan="3" class="slrs-value">—</td>
+		</tr>
+	</table>
+
+	<!-- Automatic Service Parameters -->
+	<div class="slrs-section-title">Automatic Service Parameters After COB:</div>
+	<table class="slrs-table">
+		<thead>
+			<tr>
+				<th style="width: 70%;">Service</th>
+				<th>Status Check</th>
+				<th>Comments</th>
+			</tr>
+		</thead>
+		<tbody>
+			<tr><td>AA SIMULATION SERVICE</td><td style="text-align: center;">✓</td><td></td></tr>
+			<tr><td>AC PULT MERGE SERVICE</td><td style="text-align: center;">✓</td><td></td></tr>
+			<tr><td>DD BULK RUN</td><td style="text-align: center;">✓</td><td></td></tr>
+			<tr><td>DD PROCESS BULK</td><td style="text-align: center;">✓</td><td></td></tr>
+			<tr><td>DD PROCESS LOCAL</td><td style="text-align: center;">✓</td><td></td></tr>
+			<tr><td>DD PRINT OUT</td><td style="text-align: center;">✓</td><td></td></tr>
+			<tr><td>DIRECTORY TO DB PROCESS</td><td style="text-align: center;">✓</td><td></td></tr>
+			<tr><td>EML LOG PROCESS</td><td style="text-align: center;">✓</td><td></td></tr>
+			<tr><td>EML TM PROCESS</td><td style="text-align: center;">✓</td><td></td></tr>
+			<tr><td>EM WGF PROCESS</td><td style="text-align: center;">✓</td><td></td></tr>
+			<tr><td>LDC PROTOCOL SERVICE</td><td style="text-align: center;">✓</td><td></td></tr>
+			<tr><td>UFS MESSAGE SERVICE</td><td style="text-align: center;">✓</td><td></td></tr>
+			<tr><td>BC CYCLER ONLINE SERVICE</td><td style="text-align: center;">✓</td><td></td></tr>
+			<tr><td>Boot</td><td style="text-align: center;">✓</td><td></td></tr>
+			<tr><td>EDT_agent start -p20000</td><td style="text-align: center;">✓</td><td></td></tr>
+		</tbody>
+	</table>
+
+	<!-- Footer -->
+	<div style="margin-top: 20px; text-align: center; border-top: 1px solid #ccc; padding-top: 10px; font-size: 11px; color: #666;">
+		<p>Report Generated: {{ now|date:"d M Y H:i" }}</p>
+	</div>
 </div>
+
 {% endblock %}

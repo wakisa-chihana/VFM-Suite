@@ -1,218 +1,405 @@
-<div class="card border shadow-sm">
-  <div class="card-body px-4 py-4">
+<div style="padding: 20px; background: #fff; font-family: Arial, sans-serif;">
+  <style>
+    .slrs-header { border: 1px solid #999; padding: 12px; margin-bottom: 15px; background: #f9f9f9; }
+    .slrs-header-title { font-weight: bold; font-size: 14px; margin-bottom: 5px; }
+    .slrs-section-title { font-weight: bold; border-bottom: 2px solid #333; padding: 8px 5px; margin: 15px 0 10px 0; background: #f0f0f0; }
+    .slrs-table { border-collapse: collapse; width: 100%; margin-bottom: 15px; font-size: 12px; }
+    .slrs-table td, .slrs-table th { border: 1px solid #999; padding: 6px 8px; }
+    .slrs-table th { background: #e0e0e0; font-weight: bold; text-align: center; }
+    .slrs-table tr:nth-child(even) { background: #f9f9f9; }
+    .slrs-label { font-weight: 500; width: 30%; }
+    .slrs-value { padding: 6px 8px; }
+    .text-end { text-align: right; }
+  </style>
 
-    <p class="fw-semibold small text-uppercase text-muted mb-3">Review Summary</p>
-
-    <div class="summary-compact mb-3">
-      <div class="summary-row">
-        <div class="summary-item">
-          <span class="summary-label">Draft ID</span>
-          <span class="summary-value" id="review-draft-id">{{ cob_draft.id|default:"(unsaved)" }}</span>
-        </div>
-        <div class="summary-item">
-          <span class="summary-label">Business Date</span>
-          <span class="summary-value">{{ cob_draft.for_date|default:today|date:"d M Y" }}</span>
-        </div>
-        <div class="summary-item">
-          <span class="summary-label">Operator</span>
-          <span class="summary-value" id="review-operator">{% if cob_draft.completed_by %}{{ cob_draft.completed_by }}{% elif cob_draft.user %}{{ cob_draft.user.get_full_name|default:cob_draft.user.username }}{% elif precob_submission and precob_submission.user_display %}{{ precob_submission.user_display }}{% else %}—{% endif %}</span>
-        </div>
-      </div>
-    </div>
-
-    <hr class="my-3">
-
-    <div class="section-tight mb-3">
-      <div class="section-tight-title">Checklist Answers</div>
-      {% with answers=cob_draft.checklist_answers %}
-        {% if answers %}
-          <div class="info-pills mb-2">
-            <div class="info-pill"><span>Delay</span><strong id="review-delay-choice">{{ answers.delay.choice|default:'—' }}</strong></div>
-            <div class="info-pill"><span>Unauthorized Transactions</span><strong id="review-unauth-choice">{{ answers.unauthorised.choice|default:'—' }}</strong></div>
-            <div class="info-pill"><span>System Date</span><strong id="review-sysdate-choice">{{ answers.sysdate.choice|default:'—' }}</strong></div>
-          </div>
-          <div class="mb-0">
-              {% if answers.unauthorised.rows %}
-              <div class="text-muted small mb-1">Unauthorized rows</div>
-              <table class="table table-sm table-bordered mb-2">
-                <thead class="table-light"><tr><th>Type</th><th class="text-end">Amount</th></tr></thead>
-                <tbody id="review-unauth-rows-server">
-                  {% for r in answers.unauthorised.rows %}
-                    <tr>
-                      <td class="small">{{ r.code|default:r.other|default:'-' }}</td>
-                      <td class="small text-end">{{ r.amount|default:'-' }}</td>
-                    </tr>
-                  {% endfor %}
-                </tbody>
-              </table>
-            {% endif %}
-            <table class="table table-sm table-bordered mb-0" id="review-unauth-rows-client" style="display:none;">
-              <thead class="table-light"><tr><th>Type</th><th class="text-end">Amount</th></tr></thead>
-              <tbody></tbody>
-            </table>
-          </div>
-        {% else %}
-          <div class="text-muted small">No checklist answers recorded.</div>
-        {% endif %}
-      {% endwith %}
-    </div>
-
-    <hr class="my-3">
-
-    <div class="section-tight mb-3">
-      <div class="section-tight-title">EOD Processing Summary</div>
-      <div class="info-pills">
-        <div class="info-pill"><span>Actual COB Time</span><strong id="review-actual-cob-time">{{ cob_draft.actual_cob_time|default:actual_cob_time_display }}</strong></div>
-        <div class="info-pill"><span>EOD End Time</span><strong id="review-eod-end">{{ cob_draft.eod_end|default:'—' }}</strong></div>
-        <div class="info-pill"><span>Pre-Batch Start</span><strong id="review-prebatch-start">{{ cob_draft.prebatch_start|default:'—' }}</strong></div>
-      </div>
-    </div>
-
-    <hr class="my-3">
-
-    <div class="section-tight mb-3">
-      <div class="section-tight-title">Working Day Dates</div>
-      <div class="info-pills">
-        <div class="info-pill"><span>Today</span><strong id="review-today">{{ cob_draft.checklist_answers.sysdate.today|default:today }}</strong></div>
-        <div class="info-pill"><span>Last Working Day</span><strong id="review-last">{{ cob_draft.checklist_answers.sysdate.last_working_day|default:'—' }}</strong></div>
-        <div class="info-pill"><span>Next Working Day</span><strong id="review-next">{{ cob_draft.checklist_answers.sysdate.next_working_day|default:'—' }}</strong></div>
-      </div>
-    </div>
-
-    <hr class="my-3">
-
-    <div class="section-tight mb-2">
-      <div class="section-tight-title">Notes &amp; Metadata</div>
-      <div class="notes-compact">{{ cob_draft.notes|default:'No notes.' }}</div>
-    </div>
-
-    <div class="section-card" data-section="drive">
-      <div class="card-header d-flex justify-content-between align-items-center">
-        <h6 class="mb-0">Drive Summary</h6>
-        <button type="button" class="btn btn-sm btn-link no-print" onclick="toggleSection(this)">Toggle</button>
-      </div>
-      <div class="card-body py-2 px-3">
-        <div class="table-responsive">
-          <table class="table table-sm table-borderless mb-0" style="font-size:0.85rem;">
-            <thead class="table-light"><tr><th>Server</th><th>Partition</th><th class="text-end">Total (GB)</th><th class="text-end">Free (GB)</th><th class="text-end">% Free</th><th>Health</th></tr></thead>
-            <tbody id="review-drive-rows"></tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-
-    <div class="section-card" data-section="txn">
-      <div class="card-header d-flex justify-content-between align-items-center">
-        <h6 class="mb-0">Daily Transaction Summary</h6>
-        <button type="button" class="btn btn-sm btn-link no-print" onclick="toggleSection(this)">Toggle</button>
-      </div>
-      <div class="card-body py-2 px-3">
-        <div class="table-responsive">
-          <table class="table table-sm table-borderless mb-0" id="review-txn-table" style="font-size:0.85rem;">
-            <thead class="table-light"><tr><th>Metric</th><th class="text-end">Value</th></tr></thead>
-            <tbody></tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-
-    <div class="section-card" data-section="errors">
-      <div class="card-header d-flex justify-content-between align-items-center">
-        <h6 class="mb-0">Errors (EB.EOD.ERROR)</h6>
-        <button type="button" class="btn btn-sm btn-link no-print" onclick="toggleSection(this)">Toggle</button>
-      </div>
-      <div class="card-body py-2 px-3">
-        <div class="table-responsive">
-          <table class="table table-sm table-borderless mb-0" id="review-err-table" style="font-size:0.85rem;">
-            <thead class="table-light"><tr><th>Time</th><th>Description</th><th>App</th><th>Fix</th><th>Ticket</th></tr></thead>
-            <tbody></tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-
-    <div class="section-card" data-section="services">
-      <div class="card-header d-flex justify-content-between align-items-center">
-        <h6 class="mb-0">Service Status</h6>
-        <button type="button" class="btn btn-sm btn-link no-print" onclick="toggleSection(this)">Toggle</button>
-      </div>
-      <div class="card-body py-2 px-3">
-        <div class="table-responsive">
-          <table class="table table-sm table-borderless mb-0" id="review-svc-table" style="font-size:0.85rem;">
-            <thead class="table-light"><tr><th>Service</th><th>Status</th><th>Comments</th></tr></thead>
-            <tbody></tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-
-    <div class="section-card" data-section="screenshots">
-      <div class="card-header d-flex justify-content-between align-items-center">
-        <h6 class="mb-0">Screenshots & Evidence</h6>
-        <button type="button" class="btn btn-sm btn-link no-print" onclick="toggleSection(this)">Toggle</button>
-      </div>
-      <div class="card-body py-2 px-3" id="review-screenshots"></div>
-    </div>
-
-    <div class="section-card" data-section="gl">
-      <div class="card-header d-flex justify-content-between align-items-center">
-        <h6 class="mb-0">GL Summary & Misc</h6>
-        <button type="button" class="btn btn-sm btn-link no-print" onclick="toggleSection(this)">Toggle</button>
-      </div>
-      <div class="card-body py-2 px-3">
-        <div class="text-muted small mb-1">GL Journal</div>
-        <pre id="review-gl-journal" style="white-space:pre-wrap;">{{ cob_draft.gl_journal_text|default:'' }}</pre>
-        <div class="text-muted small mb-1 mt-2">GL Comments</div>
-        <div id="review-gl-comments">{{ cob_draft.gl_comments|default:'' }}</div>
-      </div>
-    </div>
-
-    <div class="section-card" data-section="other">
-      <div class="card-header d-flex justify-content-between align-items-center">
-        <h6 class="mb-0">Other Entered Fields</h6>
-        <button type="button" class="btn btn-sm btn-link no-print" onclick="toggleSection(this)">Toggle</button>
-      </div>
-      <div class="card-body py-2 px-3">
-        <div id="review-other-fields" class="other-fields-container" data-json="{}">
-          <div class="no-data text-muted small">No additional fields captured.</div>
-          <div class="table-responsive" style="display:none;">
-            <table class="table table-sm mb-0 other-fields-table" style="font-size:0.9rem;">
-              <tbody></tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <div class="row g-3 mt-3">
-      <div class="col d-flex justify-content-start align-items-center gap-2">
-        <button type="button" class="btn btn-outline-secondary btn-sm" onclick="goTab(2)">Back to EOD</button>
-      </div>
-      <div class="col d-flex justify-content-end align-items-center gap-2">
-        <button type="button" class="btn btn-primary btn-sm" id="review-submit-final">Submit Final</button>
-      </div>
-    </div>
-
+  <!-- SLRS Header -->
+  <div class="slrs-header">
+    <table style="width: 100%; border: none;">
+      <tr>
+        <td style="border: none; font-weight: bold;">VisionFund</td>
+        <td style="border: none; text-align: center; font-weight: bold; font-size: 14px;">Service Level Reporting System (SLRS)</td>
+        <td style="border: none; text-align: right;">T24 Version: {{ cob_draft.t24_version|default:"R14" }}</td>
+      </tr>
+    </table>
+    <div style="margin-top: 8px; font-size: 12px;">VisionFund Malawi (VFM)</div>
   </div>
-  <div class="card-footer bg-light d-flex justify-content-between align-items-center px-4 py-2">
-    <small class="text-muted">Draft ID: <code id="review-draft-id-footer">{{ cob_draft.id|default:'(unsaved)' }}</code></small>
+
+  <!-- Time Difference Summary -->
+  <div class="slrs-section-title">Report Summary</div>
+  <table class="slrs-table">
+    <tr>
+      <td class="slrs-label">Draft ID</td>
+      <td class="slrs-value" id="review-draft-id">{{ cob_draft.id|default:"(unsaved)" }}</td>
+      <td class="slrs-label">Business Date</td>
+      <td class="slrs-value">{{ cob_draft.for_date|default:today|date:"d M Y" }}</td>
+    </tr>
+    <tr>
+      <td class="slrs-label">Operator</td>
+      <td class="slrs-value" id="review-operator">{% if cob_draft.completed_by %}{{ cob_draft.completed_by }}{% elif cob_draft.user %}{{ cob_draft.user.get_full_name|default:cob_draft.user.username }}{% else %}—{% endif %}</td>
+      <td class="slrs-label">Status</td>
+      <td class="slrs-value">{% if cob_draft.is_completed %}Completed{% else %}Pending{% endif %}</td>
+    </tr>
+  </table>
+
+  <!-- Checklist Answers -->
+  <div class="slrs-section-title">Checklist Answers</div>
+  {% with answers=cob_draft.checklist_answers %}
+    {% if answers %}
+      <table class="slrs-table">
+        <tr>
+          <td class="slrs-label">Delay (Y/N)</td>
+          <td class="slrs-value" id="review-delay-choice">{{ answers.delay.choice|default:'—' }}</td>
+          <td class="slrs-label">Unauthorized Transactions (Y/N)</td>
+          <td class="slrs-value" id="review-unauth-choice">{{ answers.unauthorised.choice|default:'—' }}</td>
+        </tr>
+        <tr>
+          <td class="slrs-label">System Date OK (Y/N)</td>
+          <td class="slrs-value" id="review-sysdate-choice">{{ answers.sysdate.choice|default:'—' }}</td>
+          <td class="slrs-label"></td>
+          <td class="slrs-value"></td>
+        </tr>
+      </table>
+
+      {% if answers.unauthorised.rows %}
+        <div class="slrs-section-title">Unauthorised Amounts</div>
+        <table class="slrs-table">
+          <thead>
+            <tr>
+              <th>Code/Other</th>
+              <th class="text-end">Amount</th>
+            </tr>
+          </thead>
+          <tbody id="review-unauth-rows-server">
+            {% for r in answers.unauthorised.rows %}
+              <tr>
+                <td>{{ r.code|default:r.other|default:'—' }}</td>
+                <td class="text-end">{{ r.amount|default:'—' }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% endif %}
+      
+      <table class="slrs-table" id="review-unauth-rows-client" style="display:none;">
+        <thead>
+          <tr>
+            <th>Code/Other</th>
+            <th class="text-end">Amount</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    {% else %}
+      <div style="padding: 8px; color: #666; font-size: 12px;">No checklist answers recorded.</div>
+    {% endif %}
+  {% endwith %}
+
+  <!-- EOD Processing Summary -->
+  <div class="slrs-section-title">EOD Status</div>
+  <table class="slrs-table">
+    <thead>
+      <tr>
+        <th style="width: 35%;">Status Description</th>
+        <th>VFM Time</th>
+        <th>Comment</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Time system scheduled to be available for EOD</td>
+        <td id="review-scheduled-avail">{{ cob_draft.scheduled_avail_time|default:"—" }}</td>
+        <td rowspan="9" style="vertical-align: top;"></td>
+      </tr>
+      <tr>
+        <td>Time system became available for EOD</td>
+        <td id="review-actual-avail">{{ cob_draft.actual_avail_time|default:"—" }}</td>
+      </tr>
+      <tr>
+        <td>How long was it delayed? (HH:MM:SS)</td>
+        <td id="review-delay-duration">{{ cob_draft.delay_duration|default:"—" }}</td>
+      </tr>
+      <tr>
+        <td>Who authorized the delay?</td>
+        <td id="review-delay-auth">{{ cob_draft.delay_authorized_by|default:"—" }}</td>
+      </tr>
+      <tr>
+        <td>Did EOD complete (Y/N)?</td>
+        <td>{% if cob_draft.is_completed %}Y{% else %}N{% endif %}</td>
+      </tr>
+      <tr>
+        <td>Did errors or problems occur during EOD (Y/N)?</td>
+        <td id="review-errors-occur">{{ cob_draft.bnk_eod_comment|default:"—" }}</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <!-- Database & Archive Size Summary -->
+  <div class="slrs-section-title">Database & Archive Size Summary</div>
+  <table class="slrs-table">
+    <thead>
+      <tr>
+        <th style="width: 25%;">Item</th>
+        <th>Mon</th><th>Tue</th><th>Wed</th><th>Thu</th><th>Fri</th><th>Sat</th><th>Sun</th>
+        <th>Comments</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>ENK EDD Backup (GB)</td>
+        <td id="review-bnk-eod">{{ cob_draft.bnk_eod|default:"" }}</td>
+        <td></td><td></td><td></td><td></td><td></td><td></td>
+        <td id="review-bnk-eod-comment">{{ cob_draft.bnk_eod_comment|default:"—" }}</td>
+      </tr>
+      <tr>
+        <td>Last ENK Directory (GB)</td>
+        <td id="review-bnk-dir">{{ cob_draft.bnk_dir|default:"" }}</td>
+        <td></td><td></td><td></td><td></td><td></td><td></td>
+        <td id="review-bnk-dir-comment">{{ cob_draft.bnk_dir_comment|default:"—" }}</td>
+      </tr>
+      <tr>
+        <td>ENK SOD Backup (GB)</td>
+        <td id="review-bnk-sod">{{ cob_draft.bnk_sod|default:"" }}</td>
+        <td></td><td></td><td></td><td></td><td></td><td></td>
+        <td id="review-bnk-sod-comment">{{ cob_draft.bnk_sod_comment|default:"—" }}</td>
+      </tr>
+      <tr>
+        <td>SCFS Size (GB)</td>
+        <td id="review-s3fs">{{ cob_draft.s3fs|default:"" }}</td>
+        <td></td><td></td><td></td><td></td><td></td><td></td>
+        <td id="review-s3fs-comment">{{ cob_draft.s3fs_comment|default:"—" }}</td>
+      </tr>
+      <tr>
+        <td>T24 Output (MB)</td>
+        <td id="review-t24doc">{{ cob_draft.t24doc|default:"" }}</td>
+        <td></td><td></td><td></td><td></td><td></td><td></td>
+        <td id="review-t24doc-comment">{{ cob_draft.t24doc_comment|default:"—" }}</td>
+      </tr>
+      <tr>
+        <td>Daily Archive (GB)</td>
+        <td id="review-total-archive">{{ cob_draft.total_archive|default:"" }}</td>
+        <td></td><td></td><td></td><td></td><td></td><td></td>
+        <td id="review-total-archive-comment">{{ cob_draft.total_archive_comment|default:"—" }}</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <!-- EOD Process Details -->
+  <div class="slrs-section-title">EOD Process Details</div>
+  <table class="slrs-table">
+    <thead>
+      <tr>
+        <th style="width: 35%;">Process Name</th>
+        <th>VFM Time</th>
+        <th>Duration</th>
+        <th>Comments</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td>Normal EOD Start</td><td id="review-normal-eod-start">{{ cob_draft.normal_eod_start|default:"—" }}</td><td></td><td></td></tr>
+      <tr><td>Pre-Check Start</td><td id="review-precheck-start">{{ cob_draft.precheck_start|default:"—" }}</td><td></td><td></td></tr>
+      <tr><td>Pre-Check End</td><td id="review-eod-backup-start">{{ cob_draft.eod_backup_start|default:"—" }}</td><td></td><td></td></tr>
+      <tr><td>T204 Date</td><td id="review-today-date">{{ cob_draft.today_date|default:"—" }}</td><td></td><td></td></tr>
+      <tr><td>Last Working Day</td><td id="review-last-working-day">{{ cob_draft.last_working_day|default:"—" }}</td><td></td><td></td></tr>
+      <tr><td>Next Working Day</td><td id="review-next-working-day">{{ cob_draft.next_working_day|default:"—" }}</td><td></td><td></td></tr>
+      <tr><td>Pre-Batch Start</td><td id="review-prebatch-start">{{ cob_draft.prebatch_start|default:"—" }}</td><td></td><td></td></tr>
+      <tr><td>Pre-Batch End</td><td id="review-prebatch-end">{{ cob_draft.prebatch_end|default:"—" }}</td><td id="review-prebatch-duration">{{ cob_draft.prebatch_duration|default:"—" }}</td><td></td></tr>
+      <tr><td>BOD Start</td><td id="review-cob-start">{{ cob_draft.cob_start|default:"—" }}</td><td></td><td></td></tr>
+      <tr><td>COB Auto-Batch Start</td><td id="review-sod-start">{{ cob_draft.sod_start|default:"—" }}</td><td id="review-cob-duration">{{ cob_draft.cob_duration|default:"—" }}</td><td></td></tr>
+      <tr><td>SDD Backup</td><td id="review-sod-finish">{{ cob_draft.sod_finish|default:"—" }}</td><td id="review-sod-duration">{{ cob_draft.sod_duration|default:"—" }}</td><td></td></tr>
+      <tr><td>Post-Batch Start</td><td id="review-postbatch-start">{{ cob_draft.postbatch_start|default:"—" }}</td><td></td><td></td></tr>
+      <tr><td>DD Process</td><td id="review-postbatch-end">{{ cob_draft.postbatch_end|default:"—" }}</td><td id="review-postbatch-duration">{{ cob_draft.postbatch_duration|default:"—" }}</td><td></td></tr>
+      <tr><td>EOD End</td><td id="review-eod-end">{{ cob_draft.eod_end|default:"—" }}</td><td></td><td></td></tr>
+    </tbody>
+  </table>
+
+  <!-- Hard Drive Summary -->
+  <div class="slrs-section-title">Hard Drive Summary</div>
+  <table class="slrs-table">
+    <thead>
+      <tr>
+        <th>Server</th>
+        <th>Partition</th>
+        <th class="text-end">Total (GB)</th>
+        <th class="text-end">Used (GB)</th>
+        <th class="text-end">Free (GB)</th>
+        <th>Health</th>
+      </tr>
+    </thead>
+    <tbody id="review-drive-rows">
+      <tr><td colspan="6" style="text-align: center; padding: 10px; color: #999;">No drive data available.</td></tr>
+    </tbody>
+  </table>
+
+  <!-- Daily Transaction Summary -->
+  <div class="slrs-section-title">Daily Transaction Summary</div>
+  <table class="slrs-table" id="review-txn-table">
+    <thead>
+      <tr>
+        <th style="width: 60%;">Metric</th>
+        <th class="text-end">Value</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td>New Customer Records Entered</td><td class="text-end" id="review-new-customers">{{ cob_draft.new_customers|default:"—" }}</td></tr>
+      <tr><td>New Account Opened</td><td class="text-end" id="review-new-accounts">{{ cob_draft.new_accounts|default:"—" }}</td></tr>
+    </tbody>
+  </table>
+
+  <!-- Mismatches -->
+  <div class="slrs-section-title">Mismatches Between CRB and Actual Transaction Entries</div>
+  <table class="slrs-table">
+    <thead>
+      <tr>
+        <th>Mismatch Type</th>
+        <th class="text-end">Previous Day Total</th>
+        <th class="text-end">Today Total</th>
+        <th class="text-end">New Today</th>
+        <th>Ticket</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td>AC</td><td class="text-end">—</td><td class="text-end">—</td><td class="text-end">—</td><td></td></tr>
+      <tr><td>LD</td><td class="text-end">—</td><td class="text-end">—</td><td class="text-end">—</td><td></td></tr>
+      <tr><td>FD</td><td class="text-end">—</td><td class="text-end">—</td><td class="text-end">—</td><td></td></tr>
+      <tr><td>AA</td><td class="text-end">—</td><td class="text-end">—</td><td class="text-end">—</td><td></td></tr>
+      <tr><td>Other</td><td class="text-end">—</td><td class="text-end">—</td><td class="text-end">—</td><td></td></tr>
+      <tr><td><strong>Total</strong></td><td class="text-end">—</td><td class="text-end">—</td><td class="text-end">—</td><td></td></tr>
+    </tbody>
+  </table>
+
+  <!-- GL Summary -->
+  <div class="slrs-section-title">T24 General Ledger Complete System Summary</div>
+  <table class="slrs-table">
+    <thead>
+      <tr>
+        <th>Description</th>
+        <th class="text-end">DR Amount LCY</th>
+        <th class="text-end">CR Amount LCY</th>
+        <th class="text-end">Exception</th>
+        <th>Ticket</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td>Last Working Day System Summary</td><td class="text-end">—</td><td class="text-end">—</td><td class="text-end">—</td><td></td></tr>
+      <tr><td>Today's System Summary</td><td class="text-end">—</td><td class="text-end">—</td><td class="text-end">—</td><td></td></tr>
+    </tbody>
+  </table>
+
+  <!-- GL Daily Transactions -->
+  <div class="slrs-section-title">T24 General Ledger Daily Transactions Only</div>
+  <table class="slrs-table">
+    <thead>
+      <tr>
+        <th>Account GL</th>
+        <th class="text-end">DR Amount</th>
+        <th class="text-end">CR Amount</th>
+        <th class="text-end">Exception</th>
+        <th>Comments</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td>Application</td><td class="text-end">—</td><td class="text-end">—</td><td class="text-end">—</td><td></td></tr>
+      <tr><td>AA</td><td class="text-end">—</td><td class="text-end">—</td><td class="text-end">—</td><td></td></tr>
+      <tr><td>AC</td><td class="text-end">—</td><td class="text-end">—</td><td class="text-end">—</td><td></td></tr>
+      <tr><td>FT</td><td class="text-end">—</td><td class="text-end">—</td><td class="text-end">—</td><td></td></tr>
+      <tr><td>LD</td><td class="text-end">—</td><td class="text-end">—</td><td class="text-end">—</td><td></td></tr>
+      <tr><td>TT</td><td class="text-end">—</td><td class="text-end">—</td><td class="text-end">—</td><td></td></tr>
+      <tr><td><strong>Total</strong></td><td class="text-end">—</td><td class="text-end">—</td><td class="text-end">—</td><td></td></tr>
+    </tbody>
+  </table>
+
+  <!-- Database Health -->
+  <div class="slrs-section-title">Database Health Check</div>
+  <table class="slrs-table">
+    <tr>
+      <td class="slrs-label">Date Checked</td>
+      <td class="slrs-value" id="review-db-health-date">{{ cob_draft.db_health_date|default:"—" }}</td>
+      <td class="slrs-label">Checked by</td>
+      <td class="slrs-value" id="review-db-health-checked-by">{{ cob_draft.db_health_checked_by|default:"—" }}</td>
+    </tr>
+    <tr>
+      <td class="slrs-label">Status</td>
+      <td class="slrs-value">—</td>
+      <td class="slrs-label">Comments</td>
+      <td class="slrs-value" id="review-db-health-comments">{{ cob_draft.db_health_comments|default:"—" }}</td>
+    </tr>
+  </table>
+
+  <!-- Errors -->
+  <div class="slrs-section-title">EB.EOD.ERROR Status</div>
+  <table class="slrs-table" id="review-err-table">
+    <thead>
+      <tr>
+        <th>TIME/DATE</th>
+        <th>DESCRIPTION</th>
+        <th>APP ID</th>
+        <th>FIX REQUIRED</th>
+        <th>Ticket & Date</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td colspan="5" style="text-align: center; padding: 10px; color: #999;">No error data available.</td></tr>
+    </tbody>
+  </table>
+
+  <!-- Services -->
+  <div class="slrs-section-title">Automatic Service Parameters After COB</div>
+  <table class="slrs-table" id="review-svc-table">
+    <thead>
+      <tr>
+        <th style="width: 70%;">Service</th>
+        <th>Status</th>
+        <th>Comments</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td>AA SIMULATION SERVICE</td><td>✓ Received</td><td></td></tr>
+      <tr><td>AC PULT MERGE SERVICE</td><td>✓ Received</td><td></td></tr>
+      <tr><td>DD BULK RUN</td><td>✓ Received</td><td></td></tr>
+      <tr><td>DD PROCESS BULK</td><td>✓ Received</td><td></td></tr>
+      <tr><td>DD PROCESS LOCAL</td><td>✓ Received</td><td></td></tr>
+      <tr><td>DD PRINT OUT</td><td>✓ Received</td><td></td></tr>
+      <tr><td>DIRECTORY TO DB PROCESS</td><td>✓ Received</td><td></td></tr>
+      <tr><td>EML LOG PROCESS</td><td>✓ Received</td><td></td></tr>
+      <tr><td>EML TM PROCESS</td><td>✓ Received</td><td></td></tr>
+      <tr><td>EM WGF PROCESS</td><td>✓ Received</td><td></td></tr>
+      <tr><td>LDC PROTOCOL SERVICE</td><td>✓ Received</td><td></td></tr>
+      <tr><td>UFS MESSAGE SERVICE</td><td>✓ Received</td><td></td></tr>
+      <tr><td>BC CYCLER ONLINE SERVICE</td><td>✓ Received</td><td></td></tr>
+      <tr><td>Boot</td><td>✓ Received</td><td></td></tr>
+      <tr><td>EDT_agent start -p20000</td><td>✓ Received</td><td></td></tr>
+    </tbody>
+  </table>
+
+  <!-- Notes -->
+  {% if cob_draft.notes %}
+    <div class="slrs-section-title">Notes</div>
+    <div style="border: 1px solid #999; padding: 8px; margin-bottom: 15px; background: #f9f9f9; white-space: pre-wrap; font-size: 12px;">{{ cob_draft.notes }}</div>
+  {% endif %}
+
+  <!-- Action Buttons -->
+  <div style="margin-top: 20px; display: flex; gap: 10px; justify-content: space-between;">
+    <button type="button" class="btn btn-outline-secondary" onclick="goTab(2)" style="padding: 8px 16px; border: 1px solid #ccc; background: #fff; cursor: pointer; border-radius: 4px; font-size: 12px;">Back to EOD</button>
+    <button type="button" class="btn btn-outline-secondary btn-sm" id="review-submit-final" data-bs-toggle="modal" data-bs-target="#finalizeConfirmModal" style="padding: 8px 16px; cursor: pointer; border-radius: 4px; font-size: 12px;">Submit Final</button>
   </div>
+
+  <div id="review-draft-id-footer" style="margin-top: 15px; padding-top: 10px; border-top: 1px solid #ddd; font-size: 11px; color: #666;">Draft ID: {{ cob_draft.id|default:'(unsaved)' }}</div>
 </div>
 
 <!-- Finalize confirmation modal -->
 <div class="modal fade" id="finalizeConfirmModal" tabindex="-1" aria-labelledby="finalizeConfirmModalLabel" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered" style="max-width: 560px;">
+  <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content">
       <div class="modal-header">
         <h5 class="modal-title" id="finalizeConfirmModalLabel">Confirm Finalize</h5>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
-      <div class="modal-body py-2">
-        <p class="mb-0">Finalize this COB draft? This action cannot be undone.</p>
-        <div id="finalizeConfirmError" class="alert alert-danger small d-none mt-3 mb-0" role="alert"></div>
+      <div class="modal-body">
+        <p>Finalize this COB draft? This action cannot be undone.</p>
+        <div id="finalizeConfirmError" class="alert alert-danger small d-none" role="alert"></div>
       </div>
-      <div class="modal-footer py-2">
-        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal" onclick="(function(){const m=document.getElementById('finalizeConfirmModal'); const err=document.getElementById('finalizeConfirmError'); if (err) { err.classList.add('d-none'); err.textContent=''; } if (!m) return; m.style.display='none'; m.classList.remove('show'); document.body.classList.remove('modal-open'); const bd=document.querySelector('.modal-backdrop'); if (bd) bd.remove(); })()">Cancel</button>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
         <button type="button" class="btn btn-danger btn-sm" id="review-finalize-confirm-btn">Yes, Finalize</button>
       </div>
     </div>
@@ -221,502 +408,188 @@
 
 <script>
   (function(){
-    // Print styles
-    const style = document.createElement('style');
-    style.textContent = `
-      @media print {
-        .no-print { display: none !important; }
-        .card { box-shadow: none !important; border: none !important; }
-        body { font-size: 11pt; }
-        table { width: 100%; border-collapse: collapse; }
-        table td, table th { border: 1px solid #ddd; padding: 6px; }
-      }
-      .section-card { margin-bottom: 0.75rem; border: 1px solid #e9ecef; border-radius: 0.4rem; }
-      .section-card .card-header { background: #fff; padding: 0.5rem 0.75rem; border-bottom: 1px solid #eee; }
-
-      .summary-compact { background: #f8fafc; border: 1px solid #e9ecef; border-radius: 0.5rem; padding: 0.75rem 0.85rem; }
-      .summary-row { display: flex; flex-wrap: wrap; gap: 0.75rem 1rem; }
-      .summary-item { flex: 1 1 180px; min-width: 0; }
-      .summary-label { display: block; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: #6c757d; line-height: 1.1; margin-bottom: 0.2rem; }
-      .summary-value { display: block; font-weight: 600; color: #212529; line-height: 1.25; word-break: break-word; }
-
-      .section-tight-title { font-size: 0.68rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: #6c757d; margin-bottom: 0.45rem; }
-      .info-pills { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-      .info-pill { flex: 1 1 180px; min-width: 0; background: #fff; border: 1px solid #e9ecef; border-radius: 0.45rem; padding: 0.5rem 0.65rem; }
-      .info-pill span { display: block; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; color: #6c757d; margin-bottom: 0.2rem; }
-      .info-pill strong { display: block; font-size: 0.92rem; font-weight: 600; line-height: 1.25; color: #212529; word-break: break-word; }
-      .notes-compact { white-space: pre-wrap; line-height: 1.4; font-size: 0.92rem; color: #212529; background: #fff; border: 1px solid #e9ecef; border-radius: 0.45rem; padding: 0.5rem 0.65rem; }
-
-      /* Other fields styling */
-      .other-fields-container .no-data { padding: 0.5rem 0; }
-      .other-fields-table td:first-child { width: 42%; color: #6c757d; vertical-align: top; }
-      .other-fields-table td { padding: 0.45rem 0.5rem; }
-      .other-fields-table td + td { white-space: pre-wrap; word-break: break-word; }
-    `;
-    document.head.appendChild(style);
-
-    function toggleSection(btn) {
-      const sec = btn.closest('.section-card');
-      if (!sec) return;
-      const body = sec.querySelector('.card-body');
-      if (!body) return;
-      if (body.style.display === 'none') body.style.display = '';
-      else body.style.display = 'none';
-    }
-
-    function collapseAll() {
-      document.querySelectorAll('.section-card .card-body').forEach(b => b.style.display = 'none');
-    }
-
-    function expandAll() {
-      document.querySelectorAll('.section-card .card-body').forEach(b => b.style.display = '');
-    }
-
-    function hideEmptySections() {
-      document.querySelectorAll('.section-card').forEach(sec => {
-        const body = sec.querySelector('.card-body');
-        if (!body) return;
-        const text = body.textContent.trim();
-        if (!text || text === '-' || text === 'No notes.') {
-          sec.style.display = 'none';
-        } else {
-          sec.style.display = '';
-        }
-      });
-    }
-
-    function exportReviewJSON(){
-      try {
-        const data = collectReviewData();
-        const blob = new Blob([JSON.stringify(data, null, 2)], {type: 'application/json'});
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url; a.download = `cob_review_${data.draft_id||'draft'}.json`;
-        document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
-      } catch(e){ console.error(e); alert('Failed to export JSON'); }
-    }
-
-    function collectReviewData(){
-      const out = {};
-      out.draft_id = document.getElementById('review-draft-id')?.textContent || null;
-      out.business_date = document.querySelector('[data-section]') ? document.querySelector('[data-section]') : null;
-      out.checklist = {
-        delay: document.getElementById('review-delay-choice')?.textContent || null,
-        unauthorised_choice: document.getElementById('review-unauth-choice')?.textContent || null,
-        sysdate_choice: document.getElementById('review-sysdate-choice')?.textContent || null,
-      };
-      out.eod = {
-        actual_cob_time: document.getElementById('review-actual-cob-time')?.textContent || null,
-        eod_end: document.getElementById('review-eod-end')?.textContent || null,
-        prebatch_start: document.getElementById('review-prebatch-start')?.textContent || null,
-      };
-      // drives
-      out.drives = Array.from(document.querySelectorAll('#review-drive-rows tr')).map(tr => {
-        const tds = tr.querySelectorAll('td');
-        return { server: tds[0]?.textContent?.trim(), partition: tds[1]?.textContent?.trim(), total: tds[2]?.textContent?.trim(), free: tds[3]?.textContent?.trim(), pct: tds[4]?.textContent?.trim(), health: tds[5]?.textContent?.trim() };
-      });
-      // txns
-      out.txns = {};
-      document.querySelectorAll('#review-txn-table tbody tr').forEach(tr => {
-        const tds = tr.querySelectorAll('td');
-        if (tds.length>=2) out.txns[tds[0].textContent.trim()] = tds[1].textContent.trim();
-      });
-      // errors
-      out.errors = Array.from(document.querySelectorAll('#review-err-table tbody tr')).map(tr=>{ const td=tr.querySelectorAll('td'); return {time:td[0]?.textContent?.trim(), desc:td[1]?.textContent?.trim(), app:td[2]?.textContent?.trim(), fix:td[3]?.textContent?.trim(), ticket:td[4]?.textContent?.trim()}; });
-      // services
-      out.services = Array.from(document.querySelectorAll('#review-svc-table tbody tr')).map(tr=>{ const td=tr.querySelectorAll('td'); return {service:td[0]?.textContent?.trim(), status:td[1]?.textContent?.trim(), comments:td[2]?.textContent?.trim()}; });
-      // screenshots
-      out.screenshots = Array.from(document.querySelectorAll('#review-screenshots img')).map(img=>({src:img.src}));
-      out.gl_journal = document.getElementById('review-gl-journal')?.textContent || '';
-      try {
-        const otherEl = document.getElementById('review-other-fields');
-        if (otherEl) {
-          out.other = JSON.parse(otherEl.dataset.json || '{}');
-        } else {
-          out.other = {};
-        }
-      } catch(e){
-        const oe = document.getElementById('review-other-fields');
-        out.other_raw = oe ? (oe.dataset.json || oe.textContent) : null;
-      }
-      return out;
-    }
-
-    // Try to hydrate review panel from client-side forms if present
     function hydrateReviewFromForm() {
       try {
-        const draftIdJson = document.getElementById('cob-draft-id');
-        if (draftIdJson) {
-          try {
-            const parsed = JSON.parse(draftIdJson.textContent || '""');
-            if (parsed) {
-              const el = document.getElementById('review-draft-id'); if (el) el.textContent = parsed;
-              const elf = document.getElementById('review-draft-id-footer'); if (elf) elf.textContent = parsed;
-            }
-          } catch(e) {}
-        }
-
         const form = document.getElementById('slrsForm');
         if (!form) return;
 
         const getVal = (name) => {
           const el = form.querySelector('[name="' + name + '"]');
-          return el ? el.value : null;
+          return el ? el.value : '';
         };
 
-        // If the form provides a completed_by value, use it as the Operator display
+        // Drive rows
         try {
-          const completedBy = getVal('completed_by');
-          if (completedBy) {
-            const opEl = document.getElementById('review-operator');
-            if (opEl) opEl.textContent = completedBy;
-          }
-        } catch (e) { /* ignore */ }
-
-        const actual = getVal('actual_cob_time') || (window.COB && window.COB.actualEl ? window.COB.actualEl.textContent : '');
-        if (actual) document.getElementById('review-actual-cob-time').textContent = actual;
-        const eodEnd = getVal('eod_end'); if (eodEnd) document.getElementById('review-eod-end').textContent = eodEnd;
-        const prebatch = getVal('prebatch_start'); if (prebatch) document.getElementById('review-prebatch-start').textContent = prebatch;
-
-        const today = getVal('today_date'); if (today) document.getElementById('review-today').textContent = today;
-        const last = getVal('last_working_day'); if (last) document.getElementById('review-last').textContent = last;
-        const next = getVal('next_working_day'); if (next) document.getElementById('review-next').textContent = next;
-
-        // unauthorized rows from client form inputs (if any)
-        const uaRows = [];
-        form.querySelectorAll('.unauth-row').forEach(r => {
-          const code = r.querySelector('.unauth-code')?.value || r.querySelector('.unauth-other')?.value || 'OTHER';
-          const amount = r.querySelector('.unauth-amount')?.value || '';
-          if (code || amount) uaRows.push({ code, amount });
-        });
-        if (uaRows.length) {
-          const tbody = document.querySelector('#review-unauth-rows-client tbody');
-          if (tbody) {
-            tbody.innerHTML = '';
-            uaRows.forEach(row => {
-              const tr = document.createElement('tr');
-              tr.innerHTML = `<td class="small">${row.code}</td><td class="small text-end">${row.amount || '-'}</td>`;
-              tbody.appendChild(tr);
-            });
-            document.getElementById('review-unauth-rows-client').style.display = '';
-            const serverTbl = document.getElementById('review-unauth-rows-server'); if (serverTbl) serverTbl.style.display = 'none';
-          }
-        }
-
-          // Drive rows
-          try {
-            const driveTbody = document.getElementById('review-drive-rows');
-            if (driveTbody) {
-              driveTbody.innerHTML = '';
-              const servers = form.querySelectorAll('[name="drive_server[]"]');
+          const driveTbody = document.getElementById('review-drive-rows');
+          if (driveTbody) {
+            driveTbody.innerHTML = '';
+            const servers = form.querySelectorAll('[name="drive_server[]"]');
+            if (servers.length > 0) {
               servers.forEach((srv, i) => {
                 const part = form.querySelectorAll('[name="drive_partition[]"]')[i]?.value || '';
                 const total = form.querySelectorAll('[name="drive_total[]"]')[i]?.value || '';
+                const used = form.querySelectorAll('[name="drive_used[]"]')[i]?.value || '';
                 const free = form.querySelectorAll('[name="drive_free[]"]')[i]?.value || '';
-                const pct = form.querySelectorAll('[name="drive_pct[]"]')[i]?.value || '';
                 const health = form.querySelectorAll('[name="drive_health[]"]')[i]?.value || '';
                 const tr = document.createElement('tr');
-                tr.innerHTML = `<td>${srv.value || ''}</td><td>${part}</td><td class="text-end">${total || '-'}</td><td class="text-end">${free || '-'}</td><td class="text-end">${pct || '-'}</td><td>${health || '-'}</td>`;
+                tr.innerHTML = `<td>${srv.value || ''}</td><td>${part}</td><td class="text-end">${total || ''}</td><td class="text-end">${used || ''}</td><td class="text-end">${free || ''}</td><td>${health || ''}</td>`;
                 driveTbody.appendChild(tr);
               });
             }
-          } catch (e) { console.warn('drive hydrate', e); }
+          }
+        } catch (e) { console.warn('drive hydrate', e); }
 
-          // Transaction summary: collect inputs in txn area by filtering common txn names and numeric inputs
-          try {
-            const txnTbl = document.querySelector('#review-txn-table tbody');
-            if (txnTbl) {
-              txnTbl.innerHTML = '';
-              const excludePrefix = ['drive_', 'err_', 'svc_', 'screenshot', 'csrfmiddlewaretoken'];
-              const seen = new Set();
-              Array.from(form.elements).forEach(el => {
-                if (!el.name) return;
-                if (excludePrefix.some(p => el.name.startsWith(p))) return;
-                if (el.type === 'hidden' || el.disabled) return;
-                // focus on numeric and number-like fields and named txn fields
-                const isNumber = el.type === 'number' || el.name.match(/txn|total|cash|transfer|account|loans|salary|data_capture|new_|teller|accounting_entries|today_/i);
-                if (!isNumber) return;
-                if (seen.has(el.name)) return; seen.add(el.name);
-                const label = el.getAttribute('aria-label') || el.name.replace(/_/g, ' ');
-                const val = el.value || '-';
-                const tr = document.createElement('tr');
-                tr.innerHTML = `<td>${label}</td><td class="text-end">${val}</td>`;
-                txnTbl.appendChild(tr);
-              });
+        // Transaction summary
+        try {
+          const txnTbl = document.querySelector('#review-txn-table tbody');
+          if (txnTbl && txnTbl.children.length <= 1) {
+            const txnRow = txnTbl.querySelector('tr');
+            if (txnRow && txnRow.textContent.includes('No drive data')) {
+              txnTbl.innerHTML = `
+                <tr><td>New Customer Records Entered</td><td class="text-end">${getVal('new_customers') || '—'}</td></tr>
+                <tr><td>New Account Opened</td><td class="text-end">${getVal('new_accounts') || '—'}</td></tr>
+              `;
             }
-          } catch (e) { console.warn('txn hydrate', e); }
+          }
+        } catch (e) { console.warn('txn hydrate', e); }
 
-          // Errors
-          try {
-            const errBody = document.querySelector('#review-err-table tbody');
-            if (errBody) {
+        // Errors
+        try {
+          const errBody = document.querySelector('#review-err-table tbody');
+          if (errBody) {
+            const times = form.querySelectorAll('[name="err_time[]"]');
+            if (times.length > 0) {
               errBody.innerHTML = '';
-              const times = form.querySelectorAll('[name="err_time[]"]');
               const descs = form.querySelectorAll('[name="err_desc[]"]');
               const apps = form.querySelectorAll('[name="err_app[]"]');
               const fixes = form.querySelectorAll('[name="err_fix[]"]');
               const tickets = form.querySelectorAll('[name="err_ticket[]"]');
               const max = Math.max(times.length, descs.length, apps.length, fixes.length, tickets.length);
-              for (let i=0;i<max;i++) {
+              for (let i=0; i<max; i++) {
                 const tr = document.createElement('tr');
-                tr.innerHTML = `<td>${times[i]?.value||'-'}</td><td>${descs[i]?.value||'-'}</td><td>${apps[i]?.value||'-'}</td><td>${fixes[i]?.value||'-'}</td><td>${tickets[i]?.value||'-'}</td>`;
+                tr.innerHTML = `<td>${times[i]?.value||''}</td><td>${descs[i]?.value||''}</td><td>${apps[i]?.value||''}</td><td>${fixes[i]?.value||''}</td><td>${tickets[i]?.value||''}</td>`;
                 errBody.appendChild(tr);
               }
             }
-          } catch (e) { console.warn('err hydrate', e); }
+          }
+        } catch (e) { console.warn('err hydrate', e); }
 
-          // Services
-          try {
-            const svcBody = document.querySelector('#review-svc-table tbody');
-            if (svcBody) {
+        // Services
+        try {
+          const svcBody = document.querySelector('#review-svc-table tbody');
+          if (svcBody) {
+            const svcs = form.querySelectorAll('[name="svc_name[]"]');
+            if (svcs.length > 0) {
               svcBody.innerHTML = '';
-              form.querySelectorAll('select[name^="svc_status_"]').forEach(s => {
-                const tr = s.closest('tr');
-                const svcName = tr ? (tr.querySelector('td')?.textContent || s.name) : s.name;
-                const comment = tr ? (tr.querySelector('input[name^="svc_comment_"]')?.value || '') : '';
-                const status = (s.value || '').toUpperCase();
-                let statusHtml = '-';
-                if (status === 'OK') statusHtml = '<span class="badge bg-success">OK</span>';
-                else if (status === 'ISSUE') statusHtml = '<span class="badge bg-warning text-dark">Issue</span>';
-                else if (status === 'STOPPED') statusHtml = '<span class="badge bg-danger">Stopped</span>';
-                const row = document.createElement('tr');
-                row.innerHTML = `<td>${svcName}</td><td>${statusHtml}</td><td>${comment || '-'}</td>`;
-                svcBody.appendChild(row);
-              });
-            }
-          } catch (e) { console.warn('svc hydrate', e); }
-
-          // Screenshots
-          try {
-            const ssContainer = document.getElementById('review-screenshots');
-            if (ssContainer) {
-              ssContainer.innerHTML = '';
-              const slots = form.querySelectorAll('.screenshot-slot');
-              slots.forEach(slot => {
-                const label = slot.querySelector('[name="screenshot_label[]"]')?.value || '';
-                const data = slot.querySelector('.screenshot-data')?.value || '';
-                const div = document.createElement('div');
-                div.className = 'd-inline-block me-2 mb-2 text-center';
-                if (data) {
-                  div.innerHTML = `<div style="width:160px;">${label?'<div class="text-muted small mb-1">'+label+'</div>':''}<img src="${data}" style="max-width:160px;max-height:120px;border:1px solid #ddd;border-radius:6px;"/></div>`;
-                } else if (label) {
-                  div.innerHTML = `<div style="width:160px;">${label}<div class="text-muted small">No image</div></div>`;
-                }
-                ssContainer.appendChild(div);
-              });
-            }
-          } catch (e) { console.warn('screenshot hydrate', e); }
-
-          // GL and other textual fields
-          try {
-            const glText = form.querySelector('[name="gl_journal_text"]')?.value || form.querySelector('[name="gl_journal_text"]')?.textContent || '';
-            const glComments = form.querySelector('[name="gl_comments"]')?.value || '';
-            const glPre = document.getElementById('review-gl-journal'); if (glPre) glPre.textContent = glText;
-            const glCom = document.getElementById('review-gl-comments'); if (glCom) glCom.textContent = glComments;
-          } catch (e) { console.warn('gl hydrate', e); }
-
-            // Other fields: dump remaining inputs not already shown and render as key/value table
-          try {
-            const shown = new Set();
-            // mark common shown names
-            ['drive_server[]','drive_partition[]','drive_total[]','drive_free[]','drive_pct[]','drive_health[]','err_time[]','err_desc[]','err_app[]','err_fix[]','err_ticket[]','general_notes','gl_journal_text','gl_comments','csrfmiddlewaretoken','completed_by'].forEach(n=>shown.add(n));
-            const other = {};
-            Array.from(form.elements).forEach(el => {
-              if (!el.name) return;
-              if (shown.has(el.name)) return;
-              if (el.type === 'button' || el.type === 'submit' || el.type === 'hidden' || el.disabled) return;
-              if (el.name.startsWith('svc_status_') || el.name.startsWith('svc_comment_') || el.name.startsWith('drive_') || el.name.startsWith('err_') || el.name.startsWith('screenshot')) return;
-              // prefer readable labels when available
-              const label = el.getAttribute('aria-label') || el.name;
-              other[label] = el.value;
-            });
-            const otherEl = document.getElementById('review-other-fields');
-            if (otherEl) {
-              // store JSON for export
-              otherEl.dataset.json = JSON.stringify(other);
-              const tblWrap = otherEl.querySelector('.table-responsive');
-              const tbody = otherEl.querySelector('table tbody');
-              const nodata = otherEl.querySelector('.no-data');
-              if (!tbody) {
-                otherEl.textContent = JSON.stringify(other, null, 2);
-              } else {
-                const labelMap = {
-                  eod_date: 'EOD Date', t24_version: 'T24 Version', scheduled_avail_time: 'Scheduled Available Time', actual_avail_time: 'Actual Available Time',
-                  delay_duration: 'Delay Duration', delay_authorized_by: 'Delay Authorized By', normal_eod_start: 'Normal EOD Start', precheck_start: 'Precheck Start',
-                  eod_backup_start: 'EOD Backup Start', prebatch_start: 'Prebatch Start', prebatch_end: 'Prebatch End', prebatch_duration: 'Prebatch Duration',
-                  cob_start: 'COB Start', sod_start: 'SOD Start', cob_duration: 'COB Duration', sod_finish: 'SOD Finish', sod_duration: 'SOD Duration',
-                  postbatch_start: 'Postbatch Start', postbatch_end: 'Postbatch End', postbatch_duration: 'Postbatch Duration', eod_end: 'EOD End',
-                  today_date: 'Today', last_working_day: 'Last Working Day', next_working_day: 'Next Working Day', db_health_date: 'DB Health Date',
-                  db_health_checked_by: 'DB Health Checked By', db_health_comments: 'DB Health Comments',
-                  eee_date_checked: 'EEE Date Checked', eee_checked_by: 'EEE Checked By', eee_checked_by: 'EEE Checked By', eee_comments: 'EEE Comments',
-                  bnk_eod: 'Bank EOD', bnk_eod_comment: 'Bank EOD Comment', bnk_dir: 'Bank Directory', bnk_dir_comment: 'Bank Dir Comment',
-                  bnk_sod: 'Bank SOD', bnk_sod_comment: 'Bank SOD Comment', s3fs: 'S3FS', s3fs_comment: 'S3FS Comment', t24doc: 'T24 Doc', t24doc_comment: 'T24 Doc Comment',
-                  total_archive: 'Total Archive', total_archive_comment: 'Total Archive Comment', new_customers: 'New Customers', new_accounts: 'New Accounts',
-                  teller_to_teller: 'Teller to Teller', cash_withdrawal: 'Cash Withdrawal', adjust_denominations: 'Adjust Denominations', cash_deposits: 'Cash Deposits',
-                  total_teller: 'Total Teller', accounting_entries: 'Accounting Entries', account_transfer: 'Account Transfer', salary_payment: 'Salary Payment',
-                  total_funds_transfer: 'Total Funds Transfer', data_capture: 'Data Capture', loans_deposits: 'Loans Deposits', loans: 'Loans', txn_comments: 'Transaction Comments',
-                  include_mismatch_crb: 'Include mismatch CRB', include_gl_summary: 'Include GL summary', include_eee: 'Include EEE', include_large_file: 'Include large file',
-                  unallocated_status: 'Unallocated Status'
-                };
-
-                function friendlyKey(k) {
-                  if (labelMap[k]) return labelMap[k];
-                  return k.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
-                }
-
-                function formatValue(k, v) {
-                  if (v === undefined || v === null || v === '' || v === '-') return '—';
-                  const vs = String(v).trim();
-                  if (vs === 'on' || vs.toLowerCase() === 'true') return 'Yes';
-                  if (vs === 'off' || vs.toLowerCase() === 'false') return 'No';
-                  // ISO date YYYY-MM-DD
-                  if (/^\d{4}-\d{2}-\d{2}$/.test(vs)) {
-                    try {
-                      const d = new Date(vs + 'T00:00:00');
-                      return d.toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' });
-                    } catch (e) { /* fallthrough */ }
-                  }
-                  // time-like values or with timezone remain as-is
-                  return vs;
-                }
-
-                if (!Object.keys(other).length) {
-                  if (nodata) nodata.style.display = '';
-                  if (tblWrap) tblWrap.style.display = 'none';
-                } else {
-                  if (nodata) nodata.style.display = 'none';
-                  if (tblWrap) tblWrap.style.display = '';
-                  // prefer a sensible field order
-                  const preferred = ['eod_date','today_date','last_working_day','next_working_day','t24_version','scheduled_avail_time','actual_avail_time','precheck_start','prebatch_start','prebatch_end','prebatch_duration','eod_end'];
-                  const keys = Array.from(new Set(preferred.concat(Object.keys(other))));
-                  tbody.innerHTML = '';
-                  keys.forEach(k => {
-                    if (!other.hasOwnProperty(k)) return;
-                    const tr = document.createElement('tr');
-                    const label = friendlyKey(k);
-                    const val = formatValue(k, other[k]);
-                    tr.innerHTML = `<td class="text-muted small">${label}</td><td class="text-break">${val}</td>`;
-                    tbody.appendChild(tr);
-                  });
-                }
+              const statuses = form.querySelectorAll('[name="svc_status[]"]');
+              const comments = form.querySelectorAll('[name="svc_comments[]"]');
+              const max = Math.max(svcs.length, statuses.length, comments.length);
+              for (let i=0; i<max; i++) {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `<td>${svcs[i]?.value||''}</td><td>${statuses[i]?.value||''}</td><td>${comments[i]?.value||''}</td>`;
+                svcBody.appendChild(tr);
               }
             }
-          } catch (e) { console.warn('other hydrate', e); }
-      } catch (e) {
-        console.warn('hydrateReviewFromForm error', e);
-      }
+          }
+        } catch (e) { console.warn('svc hydrate', e); }
+
+      } catch(e){ console.error('Hydration error', e); }
     }
 
+    // Hydrate on page load
     document.addEventListener('DOMContentLoaded', hydrateReviewFromForm);
-    // Also run immediately in case review tab is shown after initial load
-    try { hydrateReviewFromForm(); } catch (e) {}
-    // Hide empty sections after hydration
-    try { hideEmptySections(); } catch(e) {}
-    const btn = document.getElementById('review-submit-final');
-    if (!btn) return;
-
-    // confirmation modal elements (added below in the markup)
-    const modalEl = document.getElementById('finalizeConfirmModal');
-    const confirmBtn = document.getElementById('review-finalize-confirm-btn');
-    const errorEl = document.getElementById('finalizeConfirmError');
+    hydrateReviewFromForm();
 
     function getCookie(name) {
-      const v = document.cookie.match('(^|;)\\s*' + name + '\\s*=\\s*([^;]+)');
-      return v ? v.pop() : '';
+      const value = document.cookie.match('(^|;)\\s*' + name + '\\s*=\\s*([^;]+)');
+      return value ? value.pop() : '';
     }
 
-    function showConfirmModal() {
-      if (errorEl) {
-        errorEl.classList.add('d-none');
-        errorEl.textContent = '';
+    async function finalizeReviewDraft() {
+      const draftId = "{{ cob_draft.id|default:'' }}";
+      const finalizeBtn = document.getElementById('review-finalize-confirm-btn');
+      const errorBox = document.getElementById('finalizeConfirmError');
+      const modalEl = document.getElementById('finalizeConfirmModal');
+
+      if (errorBox) {
+        errorBox.classList.add('d-none');
+        errorBox.textContent = '';
       }
-      if (!modalEl) {
-        // fallback to simple confirm
-        return confirm('Finalize this COB draft? This action cannot be undone.');
-      }
-      if (typeof bootstrap !== 'undefined' && bootstrap.Modal) {
-        const m = new bootstrap.Modal(modalEl);
-        m.show();
-        return m;
-      }
-      // simple show without Bootstrap JS
-      modalEl.style.display = 'block';
-      modalEl.classList.add('show');
-      document.body.classList.add('modal-open');
-      const backdrop = document.createElement('div');
-      backdrop.className = 'modal-backdrop fade show';
-      document.body.appendChild(backdrop);
-      return {
-        hide() {
-          modalEl.style.display = 'none';
-          modalEl.classList.remove('show');
-          document.body.classList.remove('modal-open');
-          backdrop.remove();
+
+      if (!draftId) {
+        if (errorBox) {
+          errorBox.textContent = 'No draft is available to finalize.';
+          errorBox.classList.remove('d-none');
         }
-      };
+        return;
+      }
+
+      const payload = { draft_id: draftId };
+      if (window.COB && typeof window.COB.collectFullCobState === 'function') {
+        payload.form_data = window.COB.collectFullCobState();
+      }
+
+      const originalHtml = finalizeBtn ? finalizeBtn.innerHTML : '';
+      if (finalizeBtn) {
+        finalizeBtn.disabled = true;
+        finalizeBtn.innerHTML = 'Finalizing...';
+      }
+
+      try {
+        const response = await fetch('{% url "api_cob_progress_complete" %}', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': getCookie('csrftoken'),
+            'Accept': 'application/json',
+          },
+          credentials: 'same-origin',
+          body: JSON.stringify(payload),
+        });
+
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok || !data.success) {
+          throw new Error(data.error || 'Failed to finalize draft.');
+        }
+
+        if (modalEl && window.bootstrap) {
+          const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+          modal.hide();
+        }
+
+        window.location.href = draftId
+          ? '/vfmDigitalSystem/cob-reports/review/' + encodeURIComponent(draftId) + '/'
+          : '{% url "cob_reports" %}';
+      } catch (error) {
+        if (errorBox) {
+          errorBox.textContent = error.message || 'Failed to finalize draft.';
+          errorBox.classList.remove('d-none');
+        } else {
+          alert(error.message || 'Failed to finalize draft.');
+        }
+      } finally {
+        if (finalizeBtn) {
+          finalizeBtn.disabled = false;
+          finalizeBtn.innerHTML = originalHtml || 'Yes, Finalize';
+        }
+      }
     }
 
-    btn.addEventListener('click', function(){
-      // open modal; actual finalize occurs when user clicks confirmBtn
-      showConfirmModal();
-    });
+    const finalizeConfirmBtn = document.getElementById('review-finalize-confirm-btn');
+    if (finalizeConfirmBtn) {
+      finalizeConfirmBtn.addEventListener('click', finalizeReviewDraft);
+    }
 
-    if (confirmBtn) {
-      confirmBtn.addEventListener('click', async function(){
-        const url = window.COB && window.COB.progressCompleteUrl ? window.COB.progressCompleteUrl : '{% url "api_cob_progress_complete" %}';
-        // use safe json_script injected id when available
-        let draftId = null;
-        try {
-          const el = document.getElementById('cob-draft-id');
-          if (el) draftId = JSON.parse(el.textContent || 'null');
-        } catch (e) {
-          draftId = null;
-        }
-        const payload = {
-          draft_id: draftId,
-          form_data: window.COB && typeof window.COB.collectFullCobState === 'function'
-            ? window.COB.collectFullCobState()
-            : (window.COB && typeof window.COB.collectDraftState === 'function' ? window.COB.collectDraftState() : {}),
-        };
-        try {
-          confirmBtn.disabled = true;
-          confirmBtn.textContent = 'Submitting...';
-          const res = await fetch(url, {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: {
-              'Content-Type': 'application/json',
-              'X-CSRFToken': window.COB ? window.COB.getCookie('csrftoken') : getCookie('csrftoken'),
-              'Accept': 'application/json'
-            },
-            body: JSON.stringify(payload)
-          });
-          const data = await res.json();
-          if (!res.ok || !data.success) {
-            throw new Error(data.error || 'Failed to finalize draft');
-          }
-          if (errorEl) {
-            errorEl.classList.add('d-none');
-            errorEl.textContent = '';
-          }
-          if (window.COB && typeof window.COB.showToast === 'function') {
-            window.COB.showToast(data.message || 'COB draft finalized.');
-          }
-          // redirect to reports list after finalize
-          window.location.href = '{% url "cob_reports" %}';
-        } catch (e) {
-          console.error('finalize error', e);
-          if (errorEl) {
-            errorEl.textContent = e.message || 'Failed to finalize draft';
-            errorEl.classList.remove('d-none');
-          } else if (window.COB && typeof window.COB.showToast === 'function') {
-            window.COB.showToast(e.message || 'Failed to finalize draft', true);
-          }
-        } finally {
-          confirmBtn.disabled = false;
-          confirmBtn.textContent = 'Yes, Finalize';
+    const submitFinalBtn = document.getElementById('review-submit-final');
+    if (submitFinalBtn && window.bootstrap) {
+      submitFinalBtn.addEventListener('click', function() {
+        const modalEl = document.getElementById('finalizeConfirmModal');
+        if (modalEl) {
+          bootstrap.Modal.getOrCreateInstance(modalEl).show();
         }
       });
     }
+
+    window.hydrateReviewFromForm = hydrateReviewFromForm;
   })();
 </script>

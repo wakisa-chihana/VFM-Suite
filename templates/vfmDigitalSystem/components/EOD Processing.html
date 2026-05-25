@@ -9,6 +9,9 @@
     color: #6c757d;
     margin-bottom: 0.2rem;
     font-weight: 500;
+    white-space: normal;
+    line-height: 1.35;
+    word-break: break-word;
   }
   .slrs-table th {
     background-color: #fff3e0;
@@ -149,12 +152,17 @@
               <div class="form-control form-control-sm bg-light" style="height:auto;">{{ precob_submission.user_display }}</div>
               <input type="hidden" name="completed_by" value="{{ precob_submission.user_display }}" />
             {% else %}
-              <input type="text" class="form-control form-control-sm" name="completed_by" placeholder="e.g. Gray Nasala" required />
+              <select class="form-control form-control-sm" name="completed_by" id="completed_by_select" required>
+                <option value="">-- Select User --</option>
+                {% for user in system_users %}
+                  <option value="{{ user.get_full_name|default:user.username }}" {% if user.id == current_user.id %}selected{% endif %}>{{ user.get_full_name|default:user.username }}</option>
+                {% endfor %}
+              </select>
             {% endif %}
           </div>
           <div class="col-lg-3 col-md-6">
-            <label class="slrs-label">T24 Version</label>
-            <input type="text" class="form-control form-control-sm" name="t24_version" value="R14" />
+            <label class="slrs-label">Date Checked</label>
+            <input type="text" class="form-control form-control-sm bg-light" name="date_checked" value="{{ cob_draft.checklist_answers.sysdate.last_working_day|default:'' }}" readonly />
           </div>
           
         </div>
@@ -370,7 +378,7 @@
               </tr>
               <tr>
                 <td class="fw-medium text-muted" style="font-size:0.76rem;">Total Daily Archive Size (GB)</td>
-                <td><input type="number" step="0.01" class="form-control form-control-sm border-0" name="total_archive" placeholder="—" /></td>
+                <td><input type="number" step="0.01" class="form-control form-control-sm border-0 bg-light" name="total_archive" id="total_archive" placeholder="Auto-calculated" readonly /></td>
                 <td><input type="text" class="form-control form-control-sm border-0" name="total_archive_comment" /></td>
               </tr>
               {% endfor %}
@@ -851,7 +859,7 @@
 <template id="screenshotTpl">
   <div class="col-lg-4 col-md-6 screenshot-slot">
     <div class="mb-1 d-flex justify-content-between align-items-center">
-      <input type="text" class="form-control form-control-sm" name="screenshot_label[]" placeholder="Label (e.g. EOD Backup, GL Summary)" style="font-size:0.78rem;" />
+      <input type="text" class="form-control form-control-sm screenshot-label-input" name="screenshot_label[]" placeholder="Label (e.g. STARTED AUTO SERVICES, EODCHECK, SODCHECK)" style="font-size:0.78rem;" />
       <button type="button" class="btn btn-sm btn-link text-danger ms-2 remove-slot p-0">
         <i class="ti ti-trash"></i>
       </button>
@@ -1354,6 +1362,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
   const container = document.getElementById('screenshotContainer');
   const tpl = document.getElementById('screenshotTpl');
+  const archiveTotalInput = document.getElementById('total_archive');
 
   function initSlot(slot) {
     const zone = slot.querySelector('.screenshot-zone');
@@ -1362,6 +1371,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const fileInput = slot.querySelector('.screenshot-file-input');
     const removeBtn = slot.querySelector('.remove-screenshot');
     const placeholder = slot.querySelector('.screenshot-placeholder');
+    const labelInput = slot.querySelector('.screenshot-label-input');
 
     function setImage(src) {
       dataInput.value = src;
@@ -1417,24 +1427,63 @@ document.addEventListener('DOMContentLoaded', function () {
 
     removeBtn.addEventListener('click', function (e) { e.stopPropagation(); clearImage(); });
     slot.querySelector('.remove-slot').addEventListener('click', () => slot.remove());
+
+    if (labelInput) {
+      labelInput.addEventListener('focus', function () {
+        this.select();
+      });
+    }
   }
 
-  function addScreenshotSlot() {
+  function addScreenshotSlot(defaultLabel = '') {
     if (!container || !tpl) return;
     const clone = tpl.content.cloneNode(true);
     container.appendChild(clone);
-    initSlot(container.lastElementChild);
+    const slot = container.lastElementChild;
+    initSlot(slot);
+    const labelInput = slot.querySelector('.screenshot-label-input');
+    if (labelInput && defaultLabel) {
+      labelInput.value = defaultLabel;
+    }
+  }
+
+  function calculateArchiveTotal() {
+    if (!archiveTotalInput) return;
+
+    const bnkEod = parseFloat(document.querySelector('[name="bnk_eod"]')?.value || '');
+    const bnkDir = parseFloat(document.querySelector('[name="bnk_dir"]')?.value || '');
+    const bnkSod = parseFloat(document.querySelector('[name="bnk_sod"]')?.value || '');
+    const s3fs = parseFloat(document.querySelector('[name="s3fs"]')?.value || '');
+    const t24docMb = parseFloat(document.querySelector('[name="t24doc"]')?.value || '');
+
+    const values = [bnkEod, bnkDir, bnkSod, s3fs, t24docMb].filter(value => !Number.isNaN(value));
+    const hasAnyValue = values.length > 0;
+
+    const total = (Number.isNaN(bnkEod) ? 0 : bnkEod)
+      + (Number.isNaN(bnkDir) ? 0 : bnkDir)
+      + (Number.isNaN(bnkSod) ? 0 : bnkSod)
+      + (Number.isNaN(s3fs) ? 0 : s3fs)
+      + ((Number.isNaN(t24docMb) ? 0 : t24docMb) / 1024);
+
+    archiveTotalInput.value = hasAnyValue ? total.toFixed(2) : '';
   }
 
   if (container && tpl) {
-    addScreenshotSlot();
-    addScreenshotSlot();
-    addScreenshotSlot();
+    addScreenshotSlot('STARTED AUTO SERVICES');
+    addScreenshotSlot('EODCHECK');
+    addScreenshotSlot('SODCHECK');
     const addScreenshotBtn = document.getElementById('addScreenshot');
     if (addScreenshotBtn) {
-      addScreenshotBtn.addEventListener('click', addScreenshotSlot);
+      addScreenshotBtn.addEventListener('click', () => addScreenshotSlot());
     }
   }
+
+  ['bnk_eod', 'bnk_dir', 'bnk_sod', 's3fs', 't24doc'].forEach(name => {
+    const field = document.querySelector('[name="' + name + '"]');
+    if (field) field.addEventListener('input', calculateArchiveTotal);
+  });
+
+  calculateArchiveTotal();
 
   document.addEventListener('paste', function (e) {
     if (e.target.closest('.screenshot-zone')) return;
@@ -1491,6 +1540,7 @@ document.addEventListener('DOMContentLoaded', function () {
         s.querySelector('.screenshot-zone').classList.remove('has-image');
       });
     }
+    calculateArchiveTotal();
     recalculateEodTimeline();
     syncArchiveReportingDate();
   };
