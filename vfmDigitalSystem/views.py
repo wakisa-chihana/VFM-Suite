@@ -1183,6 +1183,7 @@ def api_cob_progress_save(request):
     latest_precob = COBReports.objects.filter(
         schedule=draft_schedule,
         for_date=draft_date,
+        user=request.user,
         max_unlocked_step__gte=2,
     ).order_by('-created_at').first()
     if not latest_precob or latest_precob.user != request.user:
@@ -1275,6 +1276,7 @@ def api_cob_progress_complete(request):
     latest_precob = COBReports.objects.filter(
         schedule=draft_schedule,
         for_date=draft_date,
+        user=request.user,
         max_unlocked_step__gte=2,
     ).order_by('-created_at').first()
     if not latest_precob or latest_precob.user != request.user:
