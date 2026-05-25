@@ -179,6 +179,7 @@ class COBReports(models.Model):
     unallocated_status = models.TextField(blank=True, default='')
     eee_comments = models.TextField(blank=True, default='')
     include_large_file = models.TextField(blank=True, default='')
+    screenshot_payload = models.JSONField(default=list, blank=True)
 
     notes = models.TextField(blank=True)
 

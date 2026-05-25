@@ -371,6 +371,22 @@
     </tbody>
   </table>
 
+  {% if cob_draft.screenshot_payload %}
+  <div class="slrs-section-title">Evidence Images</div>
+  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 15px;">
+    {% for item in cob_draft.screenshot_payload %}
+      <div style="border: 1px solid #999; background: #f9f9f9; padding: 8px;">
+        <div style="font-size: 12px; font-weight: 600; margin-bottom: 6px; word-break: break-word;">{{ item.label|default:"Untitled" }}</div>
+        {% if item.data %}
+          <img src="{{ item.data }}" alt="{{ item.label|default:'Screenshot' }}" style="width: 100%; max-height: 220px; object-fit: contain; border: 1px solid #ddd; background: #fff;" />
+        {% else %}
+          <div style="font-size: 12px; color: #777;">No image attached.</div>
+        {% endif %}
+      </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
   <!-- Notes -->
   {% if cob_draft.notes %}
     <div class="slrs-section-title">Notes</div>

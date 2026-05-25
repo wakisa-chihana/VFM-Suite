@@ -1662,8 +1662,34 @@ def _normalize_cob_form_data(form_data):
     return form_data
 
 
+def _build_screenshot_payload(form_data):
+    labels = form_data.get('screenshot_label[]') or form_data.get('screenshot_label') or []
+    data_values = form_data.get('screenshot_data[]') or form_data.get('screenshot_data') or []
+
+    if isinstance(labels, str):
+        labels = [labels]
+    if isinstance(data_values, str):
+        data_values = [data_values]
+
+    payload = []
+    max_items = max(len(labels), len(data_values)) if (labels or data_values) else 0
+    for index in range(max_items):
+        label = ''
+        data_value = ''
+        if index < len(labels):
+            label = str(labels[index] or '').strip()
+        if index < len(data_values):
+            data_value = str(data_values[index] or '').strip()
+        if not label and not data_value:
+            continue
+        payload.append({'label': label, 'data': data_value})
+
+    return payload
+
+
 def _save_cob_submission_payload(submission, *, form_data, draft_date, draft_schedule, current_step, latest_precob, owner_user, active_override):
     incoming_form_data = _normalize_cob_form_data(form_data)
+    incoming_form_data['screenshot_payload'] = _build_screenshot_payload(incoming_form_data)
 
     try:
         incoming_form_data['eod_date'] = draft_date.isoformat()
@@ -1683,6 +1709,7 @@ def _save_cob_submission_payload(submission, *, form_data, draft_date, draft_sch
     if not submission.created_by_id:
         submission.created_by = owner_user
     submission.updated_by = owner_user
+    submission.screenshot_payload = incoming_form_data.get('screenshot_payload') or submission.screenshot_payload
 
     # delay fields
     submission.delay_choice = (incoming_form_data.get('checklist_answers') or {}).get('delay', {}).get('choice') or submission.delay_choice
@@ -1788,6 +1815,7 @@ def _submission_to_form_data(submission: COBReports):
         'actual_cob_time': submission.actual_cob_time or '',
         'delay_time': fmt_time(submission.delay_time),
         'unauthorised': unauth_rows,
+        'screenshot_payload': submission.screenshot_payload or [],
         'checklist_answers': {
             'delay': {
                 'choice': submission.delay_choice or None,

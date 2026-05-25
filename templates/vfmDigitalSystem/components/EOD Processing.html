@@ -858,8 +858,15 @@
 
 <template id="screenshotTpl">
   <div class="col-lg-4 col-md-6 screenshot-slot">
-    <div class="mb-1 d-flex justify-content-between align-items-center">
-      <input type="text" class="form-control form-control-sm screenshot-label-input" name="screenshot_label[]" placeholder="Label (e.g. STARTED AUTO SERVICES, EODCHECK, SODCHECK)" style="font-size:0.78rem;" />
+    <div class="mb-1 d-flex gap-2 align-items-center flex-wrap">
+      <select class="form-select form-select-sm screenshot-label-select" style="font-size:0.78rem; min-width: 0; flex: 1 1 180px;">
+        <option value="STARTED AUTO SERVICES">STARTED AUTO SERVICES</option>
+        <option value="EODCHECK">EODCHECK</option>
+        <option value="SODCHECK">SODCHECK</option>
+        <option value="__custom__">Custom...</option>
+      </select>
+      <input type="text" class="form-control form-control-sm screenshot-label-custom d-none" placeholder="Custom label" style="font-size:0.78rem; min-width: 0; flex: 1 1 180px;" />
+      <input type="hidden" name="screenshot_label[]" class="screenshot-label-value" value="STARTED AUTO SERVICES" />
       <button type="button" class="btn btn-sm btn-link text-danger ms-2 remove-slot p-0">
         <i class="ti ti-trash"></i>
       </button>
@@ -1363,15 +1370,49 @@ document.addEventListener('DOMContentLoaded', function () {
   const container = document.getElementById('screenshotContainer');
   const tpl = document.getElementById('screenshotTpl');
   const archiveTotalInput = document.getElementById('total_archive');
+  const defaultScreenshotLabels = ['STARTED AUTO SERVICES', 'EODCHECK', 'SODCHECK'];
 
-  function initSlot(slot) {
+  function initSlot(slot, defaultLabel = 'STARTED AUTO SERVICES') {
     const zone = slot.querySelector('.screenshot-zone');
     const preview = slot.querySelector('.screenshot-preview');
     const dataInput = slot.querySelector('.screenshot-data');
     const fileInput = slot.querySelector('.screenshot-file-input');
     const removeBtn = slot.querySelector('.remove-screenshot');
     const placeholder = slot.querySelector('.screenshot-placeholder');
-    const labelInput = slot.querySelector('.screenshot-label-input');
+    const labelSelect = slot.querySelector('.screenshot-label-select');
+    const labelCustom = slot.querySelector('.screenshot-label-custom');
+    const labelValue = slot.querySelector('.screenshot-label-value');
+
+    function syncLabelValue() {
+      if (!labelSelect || !labelValue) return;
+      const selected = labelSelect.value;
+      if (selected === '__custom__') {
+        const customValue = (labelCustom && labelCustom.value.trim()) || '';
+        labelValue.value = customValue;
+        if (labelCustom) labelCustom.classList.remove('d-none');
+      } else {
+        labelValue.value = selected;
+        if (labelCustom) labelCustom.classList.add('d-none');
+      }
+    }
+
+    function setLabel(label) {
+      if (!labelSelect || !labelValue) return;
+      const fixedOptions = ['STARTED AUTO SERVICES', 'EODCHECK', 'SODCHECK'];
+      if (fixedOptions.includes(label)) {
+        labelSelect.value = label;
+        if (labelCustom) labelCustom.value = '';
+        labelValue.value = label;
+        if (labelCustom) labelCustom.classList.add('d-none');
+      } else {
+        labelSelect.value = '__custom__';
+        if (labelCustom) {
+          labelCustom.value = label || '';
+          labelCustom.classList.remove('d-none');
+        }
+        labelValue.value = label || '';
+      }
+    }
 
     function setImage(src) {
       dataInput.value = src;
@@ -1428,11 +1469,17 @@ document.addEventListener('DOMContentLoaded', function () {
     removeBtn.addEventListener('click', function (e) { e.stopPropagation(); clearImage(); });
     slot.querySelector('.remove-slot').addEventListener('click', () => slot.remove());
 
-    if (labelInput) {
-      labelInput.addEventListener('focus', function () {
+    if (labelSelect) {
+      labelSelect.addEventListener('change', syncLabelValue);
+    }
+    if (labelCustom) {
+      labelCustom.addEventListener('input', syncLabelValue);
+      labelCustom.addEventListener('focus', function () {
         this.select();
       });
     }
+
+    setLabel(defaultLabel);
   }
 
   function addScreenshotSlot(defaultLabel = '') {
@@ -1440,11 +1487,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const clone = tpl.content.cloneNode(true);
     container.appendChild(clone);
     const slot = container.lastElementChild;
-    initSlot(slot);
-    const labelInput = slot.querySelector('.screenshot-label-input');
-    if (labelInput && defaultLabel) {
-      labelInput.value = defaultLabel;
-    }
+    initSlot(slot, defaultLabel);
   }
 
   function calculateArchiveTotal() {
@@ -1469,9 +1512,9 @@ document.addEventListener('DOMContentLoaded', function () {
   }
 
   if (container && tpl) {
-    addScreenshotSlot('STARTED AUTO SERVICES');
-    addScreenshotSlot('EODCHECK');
-    addScreenshotSlot('SODCHECK');
+    addScreenshotSlot(defaultScreenshotLabels[0]);
+    addScreenshotSlot(defaultScreenshotLabels[1]);
+    addScreenshotSlot(defaultScreenshotLabels[2]);
     const addScreenshotBtn = document.getElementById('addScreenshot');
     if (addScreenshotBtn) {
       addScreenshotBtn.addEventListener('click', () => addScreenshotSlot());
@@ -1531,13 +1574,30 @@ document.addEventListener('DOMContentLoaded', function () {
       setHealthDropdown(dropdown, 'Good');
     });
     if (container) {
-      container.querySelectorAll('.screenshot-slot').forEach(s => {
+      container.querySelectorAll('.screenshot-slot').forEach((s, index) => {
         s.querySelector('.screenshot-data').value = '';
         const prev = s.querySelector('.screenshot-preview');
         prev.src = '';
         prev.classList.remove('show');
         s.querySelector('.screenshot-placeholder').style.display = '';
         s.querySelector('.screenshot-zone').classList.remove('has-image');
+        const select = s.querySelector('.screenshot-label-select');
+        const custom = s.querySelector('.screenshot-label-custom');
+        const value = s.querySelector('.screenshot-label-value');
+        const defaultLabel = defaultScreenshotLabels[index] || 'STARTED AUTO SERVICES';
+        if (select && value) {
+          if (['STARTED AUTO SERVICES', 'EODCHECK', 'SODCHECK'].includes(defaultLabel)) {
+            select.value = defaultLabel;
+            value.value = defaultLabel;
+          } else {
+            select.value = '__custom__';
+            value.value = defaultLabel;
+          }
+        }
+        if (custom) {
+          custom.value = '';
+          custom.classList.add('d-none');
+        }
       });
     }
     calculateArchiveTotal();
