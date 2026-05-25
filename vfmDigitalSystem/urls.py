@@ -10,6 +10,7 @@ urlpatterns = [
     path('reports/', views.reports, name='reports'),
     path('cob-reports/', views.cob_reports, name='cob_reports'),
     path('cob-reports/review/<uuid:draft_id>/', views.cob_review, name='cob_review'),
+    path('cob-reports/review/<uuid:draft_id>/export/', views.cob_review_export, name='cob_review_export'),
     path('cob-reports/cob/', views.cob, name='cob'),
     path('cob-reports/cob/<uuid:draft_id>/', views.cob, name='cob_draft'),
     path('cob/', views.cob_legacy_redirect, name='cob_legacy'),

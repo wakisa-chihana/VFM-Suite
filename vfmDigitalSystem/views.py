@@ -32,6 +32,629 @@ try:
     HAS_REPORTLAB = True
 except ImportError:
     HAS_REPORTLAB = False
+
+try:
+    from openpyxl import Workbook
+    from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
+    HAS_OPENPYXL = True
+except ImportError:
+    HAS_OPENPYXL = False
+
+
+def _create_cob_report_excel(draft, form_data):
+    """Generate Excel workbook matching SLRS template exactly with all sections."""
+    if not HAS_OPENPYXL:
+        return None
+    
+    wb = Workbook()
+    ws = wb.active
+    ws.title = 'SLRS Report'
+    
+    # Set column widths
+    for col in range(1, 13):
+        ws.column_dimensions[chr(64 + col)].width = 16
+    ws.column_dimensions['A'].width = 35
+    
+    # Define styles
+    thin_border = Border(
+        left=Side(style='thin', color='000000'),
+        right=Side(style='thin', color='000000'),
+        top=Side(style='thin', color='000000'),
+        bottom=Side(style='thin', color='000000')
+    )
+    
+    header_fill = PatternFill(start_color='000000', end_color='000000', fill_type='solid')
+    header_font = Font(bold=True, size=10, color='FFFFFF')
+    section_fill = PatternFill(start_color='D3D3D3', end_color='D3D3D3', fill_type='solid')
+    section_font = Font(bold=True, size=10)
+    normal_font = Font(size=9)
+    
+    row = 1
+    
+    # SLRS Header
+    ws[f'A{row}'] = 'VisionFund'
+    ws[f'A{row}'].font = Font(bold=True, size=14)
+    ws[f'D{row}'] = 'Service Level Reporting System (SLRS)'
+    ws[f'D{row}'].font = Font(bold=True, size=12)
+    ws[f'I{row}'] = ''
+    row += 1
+    
+    ws[f'A{row}'] = ''
+    ws[f'D{row}'] = 'VisionFund Malawi (VFM)'
+    ws[f'D{row}'].font = Font(bold=True, size=11)
+    ws[f'I{row}'] = 'T24 Version: R14'
+    row += 2
+    
+    # Summary Info
+    ws[f'A{row}'] = 'Time difference between VFM and the PUB:'
+    ws[f'B{row}'] = form_data.get('time_diff', '8:00')
+    row += 1
+    
+    ws[f'A{row}'] = 'EOD summary for (mm/dd/yyyy):'
+    ws[f'B{row}'] = (draft.for_date or date.today()).strftime('%m/%d/%Y')
+    row += 1
+    
+    ws[f'A{row}'] = 'EOD processes completed by:'
+    ws[f'B{row}'] = draft.completed_by or (draft.user.get_full_name() if draft.user else '')
+    row += 2
+    
+    # EOD Status Section
+    ws[f'A{row}'] = 'EOD Status'
+    for col in ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H']:
+        ws[f'{col}{row}'].fill = section_fill
+        ws[f'{col}{row}'].font = section_font
+        ws[f'{col}{row}'].border = thin_border
+    ws.merge_cells(f'A{row}:H{row}')
+    row += 1
+    
+    # EOD Status Headers
+    headers = ['Status Description', 'VFM Time', 'Duration', 'Comment', '', '', '', '']
+    for col_idx, header in enumerate(headers):
+        cell = ws.cell(row=row, column=col_idx+1)
+        cell.value = header
+        cell.fill = section_fill
+        cell.font = section_font
+        cell.border = thin_border
+    row += 1
+    
+    # EOD Status Rows
+    eod_rows = [
+        ('Time system scheduled to be available for EOD', '6:00PM', '', ''),
+        ('Time system became available for EOD', '6:00PM', '', ''),
+        ('Actual time EOD started (HH:MM:SS)', '', '', 'N'),
+        ('How long was it delayed? (HH:MM:SS)', '', '', ''),
+        ('Who authorized the delay?', '', '', ''),
+        ('Did EOD Complete (Y/N)?', '', '', 'Y'),
+        ('Did errors or problems occur during EOD (Y/N)?', '', '', 'N'),
+        ('Were the errors or problems resolved (Y/N)?', '', '', ''),
+        ('Time system online for VFM:', '8:00PM', '', ''),
+    ]
+    
+    for status, vfm_time, dur, comment in eod_rows:
+        ws[f'A{row}'] = status
+        ws[f'B{row}'] = vfm_time
+        ws[f'C{row}'] = dur
+        ws[f'H{row}'] = comment
+        for col in range(1, 9):
+            ws.cell(row=row, column=col).border = thin_border
+        row += 1
+    
+    row += 1
+    
+    # Database & Archive Size Summary
+    ws[f'A{row}'] = 'Database & Archive Size Summary'
+    for col in range(1, 9):
+        ws.cell(row=row, column=col).fill = section_fill
+        ws.cell(row=row, column=col).font = section_font
+        ws.cell(row=row, column=col).border = thin_border
+    ws.merge_cells(f'A{row}:H{row}')
+    row += 1
+    
+    # Database Headers
+    db_headers = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday', 'Comments']
+    for col_idx, header in enumerate(db_headers):
+        cell = ws.cell(row=row, column=col_idx+1)
+        cell.value = header
+        cell.fill = section_fill
+        cell.font = section_font
+        cell.border = thin_border
+        cell.alignment = Alignment(horizontal='center')
+    row += 1
+    
+    # Database rows
+    db_rows = [
+        'ENK EOD Backup Size (GB)',
+        'Last ENK Directory Size (GB)',
+        'ENK SOD Backup Size (GB)',
+        'SCFS Size (GB)',
+        'T24 Document Output Size (MB)',
+        'Total Daily Archive Size (GB)',
+    ]
+    
+    for db_item in db_rows:
+        ws.cell(row=row, column=1).value = db_item
+        ws.cell(row=row, column=1).border = thin_border
+        for col in range(2, 10):
+            ws.cell(row=row, column=col).value = ''
+            ws.cell(row=row, column=col).border = thin_border
+        row += 1
+    
+    row += 1
+    
+    # EOD Process Details
+    ws[f'A{row}'] = 'EOD Process Details'
+    for col in range(1, 9):
+        ws.cell(row=row, column=col).fill = section_fill
+        ws.cell(row=row, column=col).font = section_font
+        ws.cell(row=row, column=col).border = thin_border
+    ws.merge_cells(f'A{row}:H{row}')
+    row += 1
+    
+    # Process Headers
+    proc_headers = ['Process', 'VFM Time', 'Duration', 'Comment', '', '', '', '']
+    for col_idx, header in enumerate(proc_headers):
+        cell = ws.cell(row=row, column=col_idx+1)
+        cell.value = header
+        cell.fill = section_fill
+        cell.font = section_font
+        cell.border = thin_border
+        cell.alignment = Alignment(horizontal='center')
+    row += 1
+    
+    # Process Details rows
+    process_rows = [
+        ('Normal EOD Start Time:', '22:00PM', '', ''),
+        ('Pre-Check Start Time:', '19:30PM', '', ''),
+        ('Pre-Check Start Time:', '19:30PM', '30minutes', ''),
+        ('T204 (dd/mm/yyyy)', '', '', '25/04/2026'),
+        ('LAST WORKING DAY (dd/mm/yyyy)', '', '', '25/04/2026'),
+        ('NEXT WORKING DAY (dd/mm/yyyy)', '', '', '26/04/2026'),
+        ('Pre-Batch End Time:', '', '', '#REF!'),
+        ('BOD Start Time:', '20:07pm', '', ''),
+        ('COB - Auto-Batch - Start', '21:20pm', '60minutes', ''),
+        ('SDD Backup - Start', '22:27pm', '60minutes', ''),
+        ('SDD Backup - Finish', '23:27pm', '', ''),
+        ('Total Batch Process Time:', '', '', ''),
+        ('Post-Batch Start Time:', '', '', '#REF!'),
+        ('DD Process Start Time:', '', '', '#REF!'),
+        ('LAST WORKING DAY (dd/mm/yyyy)', '', '', ''),
+        ('NEXT WORKING DAY (dd/mm/yyyy)', '', '', ''),
+        ('Post-Batch End Time:', '', '', '#REF!'),
+        ('EOD End Time:', '', '', '#REF!'),
+    ]
+    
+    for proc, vfm_time, dur, comment in process_rows:
+        ws[f'A{row}'] = proc
+        ws[f'B{row}'] = vfm_time
+        ws[f'C{row}'] = dur
+        ws[f'H{row}'] = comment
+        for col in range(1, 9):
+            ws.cell(row=row, column=col).border = thin_border
+        row += 1
+    
+    row += 1
+    
+    # Hard Drive Summary
+    ws[f'A{row}'] = 'Hard Drive Summary'
+    for col in range(1, 9):
+        ws.cell(row=row, column=col).fill = section_fill
+        ws.cell(row=row, column=col).font = section_font
+        ws.cell(row=row, column=col).border = thin_border
+    ws.merge_cells(f'A{row}:H{row}')
+    row += 1
+    
+    # Hard Drive Headers
+    hd_headers = ['Server', 'Drive Partition', 'Total Disk (GB)', 'Total Used (GB)', 'Total Free (GB)', 'Percent Full', 'Health Check']
+    for col_idx, header in enumerate(hd_headers):
+        cell = ws.cell(row=row, column=col_idx+1)
+        cell.value = header
+        cell.fill = section_fill
+        cell.font = section_font
+        cell.border = thin_border
+        cell.alignment = Alignment(horizontal='center')
+    row += 1
+    
+    # Hard Drive rows
+    hd_rows = [
+        ('T24 Live Server', '', '20.00', '2.00', '18.00', '', ''),
+        ('T24 Live Server', 'N24', '1300.00', '342.00', '958.00', '', ''),
+        ('T24 Live Server', 'lvari/mossol', '33.00', '40.00', '40.45%', '', ''),
+    ]
+    
+    for server, partition, total, used, free, percent, health in hd_rows:
+        ws[f'A{row}'] = server
+        ws[f'B{row}'] = partition
+        ws[f'C{row}'] = total
+        ws[f'D{row}'] = used
+        ws[f'E{row}'] = free
+        ws[f'F{row}'] = percent
+        ws[f'G{row}'] = health
+        for col in range(1, 8):
+            ws.cell(row=row, column=col).border = thin_border
+        row += 1
+    
+    row += 1
+    
+    # Daily Transaction Summary
+    ws[f'A{row}'] = 'Daily Transaction Summary'
+    for col in range(1, 5):
+        ws.cell(row=row, column=col).fill = section_fill
+        ws.cell(row=row, column=col).font = section_font
+        ws.cell(row=row, column=col).border = thin_border
+    ws.merge_cells(f'A{row}:D{row}')
+    row += 1
+    
+    # Transaction Headers
+    trans_headers = ['Description', 'Count', 'Comment', '']
+    for col_idx, header in enumerate(trans_headers):
+        cell = ws.cell(row=row, column=col_idx+1)
+        cell.value = header
+        cell.fill = section_fill
+        cell.font = section_font
+        cell.border = thin_border
+    row += 1
+    
+    # Transaction rows
+    trans_rows = [
+        ('New Customer Records Entered', '5', ''),
+        ('New Account Opened', '73', ''),
+    ]
+    
+    for desc, count, comment in trans_rows:
+        ws[f'A{row}'] = desc
+        ws[f'B{row}'] = count
+        ws[f'C{row}'] = comment
+        for col in range(1, 5):
+            ws.cell(row=row, column=col).border = thin_border
+        row += 1
+    
+    row += 1
+    
+    # Mismatches Section
+    ws[f'A{row}'] = 'Mismatches Between the CRB and the Actual Transaction Entries'
+    for col in range(1, 6):
+        ws.cell(row=row, column=col).fill = section_fill
+        ws.cell(row=row, column=col).font = section_font
+        ws.cell(row=row, column=col).border = thin_border
+    ws.merge_cells(f'A{row}:E{row}')
+    row += 1
+    
+    # Mismatch Headers
+    mismatch_headers = ['Mismatch Types:', "Previous Day's Total Mismatched", "Today's Total Mismatches", 'New Mismatches Today', 'Ticket & Date Opened & Pass #']
+    for col_idx, header in enumerate(mismatch_headers):
+        cell = ws.cell(row=row, column=col_idx+1)
+        cell.value = header
+        cell.fill = section_fill
+        cell.font = section_font
+        cell.border = thin_border
+    row += 1
+    
+    # Mismatch rows
+    mismatch_types = ['AC', 'LD', 'FD', 'AA', 'Other', 'Total']
+    for mtype in mismatch_types:
+        ws[f'A{row}'] = mtype
+        for col in range(1, 6):
+            ws.cell(row=row, column=col).value = '' if col > 1 else mtype
+            ws.cell(row=row, column=col).border = thin_border
+        row += 1
+    
+    row += 1
+    
+    # T24 General Ledger Summary
+    ws[f'A{row}'] = 'T24 General Ledger Complete System Summary for all Accounts and Dates'
+    for col in range(1, 6):
+        ws.cell(row=row, column=col).fill = section_fill
+        ws.cell(row=row, column=col).font = section_font
+        ws.cell(row=row, column=col).border = thin_border
+    ws.merge_cells(f'A{row}:E{row}')
+    row += 1
+    
+    # GL Headers
+    gl_headers = ['Description', 'DR Amount (LCY)', 'CR Amount (LCY)', 'LDY Exception Amount', 'Ticket & Date Opened']
+    for col_idx, header in enumerate(gl_headers):
+        cell = ws.cell(row=row, column=col_idx+1)
+        cell.value = header
+        cell.fill = section_fill
+        cell.font = section_font
+        cell.border = thin_border
+    row += 1
+    
+    # GL rows
+    gl_rows = [
+        ('Last working days ended system summary', '-218,868,133.45', '-218,868,133.45', '0.00', '-15,433.35', ''),
+        ('Today`s EB System Summary', '-255,087,316.81', '-255,631,877.45', '-215,433.35', ''),
+    ]
+    
+    for item in gl_rows:
+        for col_idx, val in enumerate(item):
+            ws.cell(row=row, column=col_idx+1).value = val
+            ws.cell(row=row, column=col_idx+1).border = thin_border
+        row += 1
+    
+    row += 1
+    
+    # T24 Daily Transactions
+    ws[f'A{row}'] = 'T24 General Ledger System Summary for Todays Transactions Only ( This report is only for the applications listed.)'
+    for col in range(1, 6):
+        ws.cell(row=row, column=col).fill = section_fill
+        ws.cell(row=row, column=col).font = section_font
+        ws.cell(row=row, column=col).border = thin_border
+    ws.merge_cells(f'A{row}:E{row}')
+    row += 1
+    
+    # Daily Transaction Headers
+    daily_headers = ['Applicaton ID', 'Currency', 'Company', 'Date', 'Comments']
+    for col_idx, header in enumerate(daily_headers):
+        cell = ws.cell(row=row, column=col_idx+1)
+        cell.value = header
+        cell.fill = section_fill
+        cell.font = section_font
+        cell.border = thin_border
+    row += 1
+    
+    ws[f'A{row}'] = 'Account GL'
+    ws[f'B{row}'] = 'MWK'
+    ws[f'C{row}'] = 'Company'
+    ws[f'D{row}'] = 'MWK001000 Date :'
+    ws[f'E{row}'] = '07'
+    for col in range(1, 6):
+        ws.cell(row=row, column=col).border = thin_border
+    row += 1
+    ws[f'A{row}'] = 'JAN/2026'
+    for col in range(1, 6):
+        ws.cell(row=row, column=col).border = thin_border
+    row += 2
+    
+    # Transaction Details
+    trans_detail_headers = ['', 'Applicaton ID', 'Applicaton ID', 'Amount (LCY)', 'Ticket & Date Opened']
+    for col_idx, header in enumerate(trans_detail_headers):
+        cell = ws.cell(row=row, column=col_idx+1)
+        cell.value = header
+        cell.fill = section_fill
+        cell.font = section_font
+        cell.border = thin_border
+    row += 1
+    
+    trans_details = [
+        ('AA', '1,236,074,387.15', '1,236,074,387.15-', '0.00', ''),
+        ('AC', '2,373,343,070.76', '2,373,343,070.76-', '0.00', ''),
+        ('FT', '1,207,278,904.32', '1,207,278,904.32-', '', ''),
+        ('LD', '1,476,550.54', '1,476,550.54-', '0.00', ''),
+        ('TT', '178,368,680.00', '178,368,680.00-', '', ''),
+        ('', '', '', '', ''),
+        ('Total', '5,537,147,532.77', '5,537,147,532.77-', '0.00', ''),
+    ]
+    
+    for item in trans_details:
+        for col_idx, val in enumerate(item):
+            ws.cell(row=row, column=col_idx+1).value = val
+            ws.cell(row=row, column=col_idx+1).border = thin_border
+        row += 1
+    
+    row += 2
+    
+    # Database Health Check
+    ws[f'A{row}'] = 'Database Health Check'
+    for col in range(1, 4):
+        ws.cell(row=row, column=col).fill = section_fill
+        ws.cell(row=row, column=col).font = section_font
+        ws.cell(row=row, column=col).border = thin_border
+    ws.merge_cells(f'A{row}:D{row}')
+    row += 1
+    
+    health_check_rows = [
+        ('Date Checked', '25/04/2026', 'Comment', ''),
+        ('Checked by:', 'Gray Nasala', 'Please reference the JSTAT tab for detailed health check status results.', ''),
+        ('Status', 'Passed', '', ''),
+        ('Ticket & Date Opened:', 'N/A', '', ''),
+    ]
+    
+    for label, value, col3, col4 in health_check_rows:
+        ws[f'A{row}'] = label
+        ws[f'B{row}'] = value
+        ws[f'C{row}'] = col3
+        ws[f'D{row}'] = col4
+        for col in range(1, 5):
+            ws.cell(row=row, column=col).border = thin_border
+        row += 1
+    
+    row += 2
+    
+    # Large File Check Section
+    ws[f'A{row}'] = 'Large File Check & Needed Database Resizing'
+    for col in range(1, 4):
+        ws.cell(row=row, column=col).fill = section_fill
+        ws.cell(row=row, column=col).font = section_font
+        ws.cell(row=row, column=col).border = thin_border
+    ws.merge_cells(f'A{row}:C{row}')
+    row += 1
+    
+    ws[f'A{row}'] = 'IFDB'
+    ws[f'B{row}'] = 'Large File Check Comments'
+    ws[f'C{row}'] = 'Files Resized Today'
+    for col in range(1, 4):
+        ws.cell(row=row, column=col).fill = section_fill
+        ws.cell(row=row, column=col).font = section_font
+        ws.cell(row=row, column=col).border = thin_border
+    row += 1
+    
+    ws[f'A{row}'] = ''
+    ws[f'B{row}'] = 'The file check was good. No resizing was needed.'
+    ws[f'C{row}'] = ''
+    for col in range(1, 4):
+        ws.cell(row=row, column=col).border = thin_border
+    row += 4
+    
+    # Holiday Table
+    ws[f'A{row}'] = 'Holiday Table'
+    for col in range(1, 4):
+        ws.cell(row=row, column=col).fill = section_fill
+        ws.cell(row=row, column=col).font = section_font
+        ws.cell(row=row, column=col).border = thin_border
+    ws.merge_cells(f'A{row}:C{row}')
+    row += 1
+    
+    ws[f'A{row}'] = 'Dates that the Bank is scheduled to be closed'
+    ws[f'B{row}'] = 'Sl Date'
+    ws[f'C{row}'] = 'Updated by:'
+    ws[f'D{row}'] = 'Tdate holiday table was last checked:'
+    ws[f'E{row}'] = '25/04/2026'
+    for col in range(1, 6):
+        ws.cell(row=row, column=col).border = thin_border
+    row += 1
+    
+    holidays_list = [
+        ('January', '01, 15', 'Checked by:', 'Gray Nasala'),
+        ('February', '', 'Date holiday table was last updated:', '30/12/2021'),
+        ('March', '', 'Updated by:', 'SRS_C_MBEWE'),
+        ('April', '', '', ''),
+        ('May', '', '', ''),
+        ('June', '', '', ''),
+        ('July', '', '', ''),
+        ('August', '', '', ''),
+        ('September', '', '', ''),
+        ('October', '', '', ''),
+        ('November', '', '', ''),
+        ('December', '', '', ''),
+    ]
+    
+    for month, dates, label, value in holidays_list:
+        ws[f'A{row}'] = month
+        ws[f'B{row}'] = dates
+        ws[f'C{row}'] = label
+        ws[f'D{row}'] = value
+        for col in range(1, 5):
+            ws.cell(row=row, column=col).border = thin_border
+        row += 1
+    
+    row += 1
+    
+    # Installed T24 Patches
+    ws[f'A{row}'] = 'Installed T24 Patches'
+    for col in range(1, 4):
+        ws.cell(row=row, column=col).fill = section_fill
+        ws.cell(row=row, column=col).font = section_font
+        ws.cell(row=row, column=col).border = thin_border
+    ws.merge_cells(f'A{row}:D{row}')
+    row += 1
+    
+    patches_headers = ['Date Checked', 'Checked by:', 'Ticket & Date Opened:', '']
+    for col_idx, header in enumerate(patches_headers):
+        cell = ws.cell(row=row, column=col_idx+1)
+        cell.value = header
+        cell.fill = section_fill
+        cell.font = section_font
+        cell.border = thin_border
+    row += 1
+    
+    ws[f'A{row}'] = '25/04/2026'
+    ws[f'B{row}'] = 'Gray Nasala'
+    ws[f'C{row}'] = 'Please reference the PATCHES tab for additional details.'
+    for col in range(1, 4):
+        ws.cell(row=row, column=col).border = thin_border
+    row += 2
+    
+    # FB.EOD.ERROR Status
+    ws[f'A{row}'] = 'FB.EOD.ERROR Status'
+    for col in range(1, 5):
+        ws.cell(row=row, column=col).fill = section_fill
+        ws.cell(row=row, column=col).font = section_font
+        ws.cell(row=row, column=col).border = thin_border
+    ws.merge_cells(f'A{row}:D{row}')
+    row += 1
+    
+    error_headers = ['TIME/DATE', 'DESCRIPTION', 'APPLICATINID', 'FIX REQUIRED', 'Ticket & Date Opened']
+    for col_idx, header in enumerate(error_headers):
+        cell = ws.cell(row=row, column=col_idx+1)
+        cell.value = header
+        cell.fill = section_fill
+        cell.font = section_font
+        cell.border = thin_border
+    row += 1
+    
+    error_rows = [
+        ('10/30/2025 9:34 AM', 'Self Balancing Entry Raised Contract AAACTESIIFF HDLKS Amount =-1635.6', 'AA', 'NO', '#2736 - 05/31/2025'),
+        ('1/7/2026 11:13 PM', 'INVALID ACCOUNT OFFICER FOR LIMIT REPORTS EOD-LIMIT REP KEYS', 'YES', '', '#2820 - 10/23/2025'),
+    ]
+    
+    for error_time, desc, app_id, fix, ticket in error_rows:
+        ws[f'A{row}'] = error_time
+        ws[f'B{row}'] = desc
+        ws[f'C{row}'] = app_id
+        ws[f'D{row}'] = fix
+        ws[f'E{row}'] = ticket
+        for col in range(1, 6):
+            ws.cell(row=row, column=col).border = thin_border
+        row += 1
+    
+    row += 2
+    
+    # Unallocated Lines
+    ws[f'A{row}'] = 'Unallocated Lines'
+    for col in range(1, 4):
+        ws.cell(row=row, column=col).fill = section_fill
+        ws.cell(row=row, column=col).font = section_font
+        ws.cell(row=row, column=col).border = thin_border
+    ws.merge_cells(f'A{row}:D{row}')
+    row += 1
+    
+    unalloc_headers = ['Date Checked', 'Checked by:', 'Status', 'Ticket & Date Opened:']
+    for col_idx, header in enumerate(unalloc_headers):
+        cell = ws.cell(row=row, column=col_idx+1)
+        cell.value = header
+        cell.fill = section_fill
+        cell.font = section_font
+        cell.border = thin_border
+    row += 1
+    
+    ws[f'A{row}'] = '25/04/2026'
+    ws[f'B{row}'] = 'Gray Nasala'
+    ws[f'C{row}'] = 'No Un-Allocated Lines Detected'
+    ws[f'D{row}'] = 'N/A'
+    for col in range(1, 5):
+        ws.cell(row=row, column=col).border = thin_border
+    row += 2
+    
+    # Automatic Service Parameters After COB
+    ws[f'A{row}'] = 'Automatic Service Parameters After COB:'
+    for col in range(1, 3):
+        ws.cell(row=row, column=col).fill = section_fill
+        ws.cell(row=row, column=col).font = section_font
+        ws.cell(row=row, column=col).border = thin_border
+    ws.merge_cells(f'A{row}:B{row}')
+    row += 1
+    
+    service_params = [
+        'AA SIMULATION SERVICE',
+        'AC HVT MERGE SERVICE',
+        'DD BULK RUN',
+        'DD PROCESS BULK',
+        'DD PROCESS LOCAL',
+        'DD PRINT OUT',
+        'DD SORT PROCESS',
+        'EM LDG PROCESS',
+        'EM TM PROCESS',
+        'EM VGF PROCESS',
+        'LOC PROTOCOL SERVICE',
+        'UCS MESSAGE SERVICE',
+        'HC CYCLER ONLINE SERVICE',
+        'Boot',
+        'EDT_agent Start -p 20000',
+    ]
+    
+    for param in service_params:
+        ws[f'A{row}'] = param
+        ws[f'B{row}'] = ''
+        ws[f'C{row}'] = 'Services Check'
+        ws[f'D{row}'] = 'Comments'
+        ws[f'E{row}'] = ''
+        for col in range(1, 6):
+            ws.cell(row=row, column=col).border = thin_border
+        row += 1
+    
+    return wb
+
+
 @login_required
 @app_view(
     app_slug='digital-system',
@@ -297,6 +920,39 @@ def cob_review(request, draft_id):
         'is_completed': bool(draft.is_completed),
     }
     return render(request, 'vfmDigitalSystem/cob-review-details.html', context)
+
+
+@login_required
+def cob_review_export(request, draft_id):
+    """Export COB review to Excel file."""
+    drafts_qs = COBReports.objects.select_related('user', 'updated_by').prefetch_related('unauthorised_rows')
+    
+    if request.user.is_staff:
+        draft = get_object_or_404(drafts_qs, id=draft_id)
+    else:
+        draft = get_object_or_404(drafts_qs, id=draft_id, user=request.user)
+    
+    if not draft:
+        raise Http404('COB report not found.')
+    
+    form_data = _submission_to_form_data(draft)
+    wb = _create_cob_report_excel(draft, form_data)
+    
+    if not wb:
+        return JsonResponse({'error': 'Excel export not available'}, status=500)
+    
+    # Create response
+    output = BytesIO()
+    wb.save(output)
+    output.seek(0)
+    
+    response = HttpResponse(
+        output.read(),
+        content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    )
+    response['Content-Disposition'] = f'attachment; filename="COB_Report_{draft.for_date.strftime("%Y%m%d") if draft.for_date else "draft"}_{str(draft.id)[:8]}.xlsx"'
+    
+    return response
 
 
 @login_required
