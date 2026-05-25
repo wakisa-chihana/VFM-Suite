@@ -442,30 +442,34 @@
     }
 
     wireAutosave(){
-      const panel = document.getElementById('panel-1');
-      if (!panel) return;
+      const attachAutosave = (root) => {
+        if (!root) return;
 
-      panel.addEventListener('change', (ev) => {
-        if (this.isHydrating) return;
-        const target = ev.target;
-        if (!target) return;
-        if (target.id === 'choice-unauth') {
-          this.queueDraftSave();
-          return;
-        }
-        if (target.matches('select, input, textarea')) {
-          this.queueDraftSave();
-        }
-      });
+        root.addEventListener('change', (ev) => {
+          if (this.isHydrating) return;
+          const target = ev.target;
+          if (!target) return;
+          if (target.id === 'choice-unauth') {
+            this.queueDraftSave();
+            return;
+          }
+          if (target.matches('select, input, textarea')) {
+            this.queueDraftSave();
+          }
+        });
 
-      panel.addEventListener('input', (ev) => {
-        if (this.isHydrating) return;
-        const target = ev.target;
-        if (!target) return;
-        if (target.matches('input[type="text"], input[type="time"], .unauth-other, .unauth-amount')) {
-          this.queueDraftSave();
-        }
-      });
+        root.addEventListener('input', (ev) => {
+          if (this.isHydrating) return;
+          const target = ev.target;
+          if (!target) return;
+          if (target.matches('input[type="text"], input[type="time"], .unauth-other, .unauth-amount')) {
+            this.queueDraftSave();
+          }
+        });
+      };
+
+      attachAutosave(document.getElementById('panel-1'));
+      attachAutosave(document.getElementById('slrsForm'));
     }
 
     queueDraftSave(){
@@ -489,12 +493,44 @@
       };
     }
 
+    collectEodFormValues(){
+      const form = document.getElementById('slrsForm');
+      const values = {};
+      if (form) {
+        for (const el of Array.from(form.elements)) {
+          if (!el.name) continue;
+          if (el.type === 'button' || el.type === 'submit') continue;
+          let val = null;
+          if (el.type === 'checkbox') {
+            if (!el.checked) continue;
+            val = el.value || true;
+          } else if (el.type === 'radio') {
+            if (!el.checked) continue;
+            val = el.value;
+          } else {
+            val = el.value;
+          }
+          if (values.hasOwnProperty(el.name)) {
+            if (!Array.isArray(values[el.name])) values[el.name] = [values[el.name]];
+            values[el.name].push(val);
+          } else {
+            values[el.name] = val;
+          }
+        }
+      }
+      return values;
+    }
+
+    collectFullCobState(){
+      return Object.assign({}, this.collectDraftState(), this.collectEodFormValues());
+    }
+
     async saveProgressDraft(){
       if (this.isHydrating) return;
       const payload = {
         draft_id: this.draftId || '',
         current_step: this.maxUnlockedStep,
-        form_data: this.collectDraftState(),
+        form_data: this.collectFullCobState(),
       };
       try {
         await fetch(this.progressSaveUrl, {
@@ -617,6 +653,23 @@
         if (window.preCobUnauthRowsApi && Array.isArray(formData.unauthorised)) {
           window.preCobUnauthRowsApi.setRows(formData.unauthorised);
         }
+
+        const directFieldNames = Object.keys(formData).filter(name => !['checklist_answers', 'unauthorised', 'current_step', 'max_unlocked_step', 'active_step', 'actual_cob_time', 'delay_time', 'draft_id'].includes(name));
+        directFieldNames.forEach((name) => {
+          const value = formData[name];
+          if (value === undefined || value === null || Array.isArray(value)) return;
+          const fields = document.querySelectorAll(`[name="${name}"]`);
+          if (!fields.length) return;
+          fields.forEach((field) => {
+            if (field.type === 'checkbox') {
+              field.checked = value === true || value === 'true' || value === 'on' || value === '1' || value === 1;
+            } else if (field.type === 'radio') {
+              field.checked = String(field.value) === String(value);
+            } else {
+              field.value = value;
+            }
+          });
+        });
       } finally {
         this.isHydrating = false;
         this.updateSubmitState();
@@ -963,37 +1016,11 @@
 
     async performStage2Submit(){
       try {
-        const form = document.getElementById('slrsForm');
-        const values = {};
-        if (form) {
-          for (const el of Array.from(form.elements)) {
-            if (!el.name) continue;
-            // skip buttons
-            if (el.type === 'button' || el.type === 'submit') continue;
-            let val = null;
-            if (el.type === 'checkbox') {
-              if (!el.checked) continue;
-              val = el.value || true;
-            } else if (el.type === 'radio') {
-              if (!el.checked) continue;
-              val = el.value;
-            } else {
-              val = el.value;
-            }
-            if (values.hasOwnProperty(el.name)) {
-              if (!Array.isArray(values[el.name])) values[el.name] = [values[el.name]];
-              values[el.name].push(val);
-            } else {
-              values[el.name] = val;
-            }
-          }
-        }
-
         // Merge EOD form into draft state
         const payload = {
           draft_id: this.draftId || '',
           current_step: this.maxUnlockedStep,
-          form_data: Object.assign({}, this.collectDraftState(), { eod_form: values }),
+          form_data: this.collectFullCobState(),
         };
 
         // attempt to persist via existing draft save endpoint (best-effort)

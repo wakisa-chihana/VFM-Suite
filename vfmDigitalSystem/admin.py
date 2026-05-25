@@ -3,14 +3,14 @@ from django.utils.html import format_html
 from . import models
 
 
-@admin.register(models.PreCOBSubmission)
-class PreCOBSubmissionAdmin(admin.ModelAdmin):
-	list_display = ('user', 'schedule', 'override', 'actual_cob_time', 'is_override', 'created_at')
+@admin.register(models.COBReports)
+class COBReportsAdmin(admin.ModelAdmin):
+	list_display = ('user', 'schedule', 'override', 'completed_by', 'actual_cob_time', 'is_override', 'created_by', 'updated_by', 'created_at')
 	list_filter = ('is_override', 'created_at')
 	search_fields = ('user__username', 'user__first_name', 'user__last_name', 'notes')
 	date_hierarchy = 'created_at'
 	ordering = ('-created_at',)
-	readonly_fields = ('id', 'created_at', 'updated_at')
+	readonly_fields = ('id', 'created_by', 'updated_by', 'created_at', 'updated_at')
 	raw_id_fields = ('user', 'override', 'schedule', 'override_by')
 
 	fieldsets = (
@@ -31,7 +31,7 @@ class PreCOBSubmissionAdmin(admin.ModelAdmin):
 			)
 		}),
 		('Audit', {
-			'fields': ('created_at', 'updated_at'),
+			'fields': ('created_by', 'updated_by', 'created_at', 'updated_at'),
 			'classes': ('collapse',)
 		}),
 	)
@@ -39,12 +39,12 @@ class PreCOBSubmissionAdmin(admin.ModelAdmin):
 
 @admin.register(models.UnauthorisedAmount)
 class UnauthorisedAmountAdmin(admin.ModelAdmin):
-	list_display = ('submission', 'code', 'other', 'amount', 'created_at')
+	list_display = ('submission', 'code', 'other', 'amount', 'created_by', 'updated_by', 'created_at')
 	list_filter = ('created_at',)
 	search_fields = ('code', 'other', 'submission__user__username')
 	date_hierarchy = 'created_at'
 	ordering = ('-created_at',)
-	readonly_fields = ('id', 'created_at')
+	readonly_fields = ('id', 'created_by', 'updated_by', 'created_at')
 	raw_id_fields = ('submission',)
 
 	fieldsets = (
@@ -52,7 +52,7 @@ class UnauthorisedAmountAdmin(admin.ModelAdmin):
 			'fields': ('id', 'submission', 'code', 'other', 'amount')
 		}),
 		('Audit', {
-			'fields': ('created_at',),
+			'fields': ('created_by', 'updated_by', 'created_at'),
 			'classes': ('collapse',)
 		}),
 	)
@@ -110,7 +110,7 @@ class COBConfigDateOverrideAdmin(admin.ModelAdmin):
 		super().save_model(request, obj, form, change)
 
 
-# COBProcessDraft model removed; PreCOBSubmission now holds draft and final data.
+# COBProcessDraft model removed; COBReports now holds draft and final data.
 
 
 class ScheduleMemberInline(admin.TabularInline):

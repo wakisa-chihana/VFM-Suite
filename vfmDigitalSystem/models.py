@@ -21,8 +21,8 @@ except ImportError:
 # and process drafts related to end-of-day processing.
 
 
-class PreCOBSubmission(models.Model):
-    """A record of a Pre-COB checklist submission.
+class COBReports(models.Model):
+    """A record of a COB checklist submission.
 
     Stores the submitter and context for the submission. If the COB was
     allowed via a schedule override, link to that `ScheduleOverride`.
@@ -37,6 +37,22 @@ class PreCOBSubmission(models.Model):
         on_delete=models.PROTECT,
         related_name='precob_submissions',
         help_text='User who submitted the Pre-COB checklist'
+    )
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='precob_submissions_created',
+        help_text='User who created this submission record'
+    )
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='precob_submissions_modified',
+        help_text='User who last updated this submission record'
     )
     # If this submission was permitted by a schedule override, link it here.
     override = models.ForeignKey(
@@ -99,6 +115,71 @@ class PreCOBSubmission(models.Model):
     # Unauthorised/rows – choice kept here; row details remain in `UnauthorisedAmount`
     unauthorised_choice = models.CharField(max_length=8, blank=True)
 
+    # EOD summary fields stored as explicit columns instead of JSON blobs.
+    completed_by = models.TextField(blank=True, default='')
+    eod_date = models.TextField(blank=True, default='')
+    t24_version = models.TextField(blank=True, default='')
+    scheduled_avail_time = models.TextField(blank=True, default='')
+    actual_avail_time = models.TextField(blank=True, default='')
+    delay_duration = models.TextField(blank=True, default='')
+    delay_authorized_by = models.TextField(blank=True, default='')
+    normal_eod_start = models.TextField(blank=True, default='')
+    precheck_start = models.TextField(blank=True, default='')
+    eod_backup_start = models.TextField(blank=True, default='')
+    prebatch_start = models.TextField(blank=True, default='')
+    prebatch_end = models.TextField(blank=True, default='')
+    prebatch_duration = models.TextField(blank=True, default='')
+    cob_start = models.TextField(blank=True, default='')
+    sod_start = models.TextField(blank=True, default='')
+    cob_duration = models.TextField(blank=True, default='')
+    sod_finish = models.TextField(blank=True, default='')
+    sod_duration = models.TextField(blank=True, default='')
+    postbatch_start = models.TextField(blank=True, default='')
+    postbatch_end = models.TextField(blank=True, default='')
+    postbatch_duration = models.TextField(blank=True, default='')
+    eod_end = models.TextField(blank=True, default='')
+    today_date = models.TextField(blank=True, default='')
+    last_working_day = models.TextField(blank=True, default='')
+    next_working_day = models.TextField(blank=True, default='')
+    bnk_eod = models.TextField(blank=True, default='')
+    bnk_eod_comment = models.TextField(blank=True, default='')
+    bnk_dir = models.TextField(blank=True, default='')
+    bnk_dir_comment = models.TextField(blank=True, default='')
+    bnk_sod = models.TextField(blank=True, default='')
+    bnk_sod_comment = models.TextField(blank=True, default='')
+    s3fs = models.TextField(blank=True, default='')
+    s3fs_comment = models.TextField(blank=True, default='')
+    t24doc = models.TextField(blank=True, default='')
+    t24doc_comment = models.TextField(blank=True, default='')
+    total_archive = models.TextField(blank=True, default='')
+    total_archive_comment = models.TextField(blank=True, default='')
+    new_customers = models.TextField(blank=True, default='')
+    new_accounts = models.TextField(blank=True, default='')
+    teller_to_teller = models.TextField(blank=True, default='')
+    cash_withdrawal = models.TextField(blank=True, default='')
+    adjust_denominations = models.TextField(blank=True, default='')
+    cash_deposits = models.TextField(blank=True, default='')
+    total_teller = models.TextField(blank=True, default='')
+    accounting_entries = models.TextField(blank=True, default='')
+    account_transfer = models.TextField(blank=True, default='')
+    salary_payment = models.TextField(blank=True, default='')
+    total_funds_transfer = models.TextField(blank=True, default='')
+    data_capture = models.TextField(blank=True, default='')
+    loans_deposits = models.TextField(blank=True, default='')
+    loans = models.TextField(blank=True, default='')
+    txn_comments = models.TextField(blank=True, default='')
+    include_mismatch_crb = models.TextField(blank=True, default='')
+    include_gl_summary = models.TextField(blank=True, default='')
+    db_health_date = models.TextField(blank=True, default='')
+    db_health_checked_by = models.TextField(blank=True, default='')
+    db_health_comments = models.TextField(blank=True, default='')
+    include_eee = models.TextField(blank=True, default='')
+    eee_date_checked = models.TextField(blank=True, default='')
+    eee_checked_by = models.TextField(blank=True, default='')
+    unallocated_status = models.TextField(blank=True, default='')
+    eee_comments = models.TextField(blank=True, default='')
+    include_large_file = models.TextField(blank=True, default='')
+
     notes = models.TextField(blank=True)
 
     # Lifecycle flags for draft vs final submission
@@ -111,12 +192,20 @@ class PreCOBSubmission(models.Model):
     class Meta:
         app_label = 'vfmDigitalSystem'
         ordering = ['-created_at']
-        verbose_name = 'Pre-COB submission'
-        verbose_name_plural = 'Pre-COB submissions'
+        verbose_name = 'COB report'
+        verbose_name_plural = 'COB reports'
 
     def __str__(self):
         who = self.user.get_full_name() if self.user else str(self.id)
-        return f"Pre-COB · {who} · {self.created_at.strftime('%Y-%m-%d %H:%M')}"
+        return f"COB · {who} · {self.created_at.strftime('%Y-%m-%d %H:%M')}"
+
+    def save(self, *args, **kwargs):
+        user = get_current_user()
+        if user and getattr(user, 'is_authenticated', False):
+            if not self.pk and not getattr(self, 'created_by_id', None):
+                self.created_by = user
+            self.updated_by = user
+        super().save(*args, **kwargs)
 
 
 
@@ -125,14 +214,30 @@ class PreCOBSubmission(models.Model):
 class UnauthorisedAmount(models.Model):
     """A single unauthorised amount found during the Pre-COB check.
 
-    Linked to a `PreCOBSubmission`.
+    Linked to a `COBReports` submission.
     """
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     submission = models.ForeignKey(
-        PreCOBSubmission,
+        COBReports,
         on_delete=models.CASCADE,
         related_name='unauthorised_rows'
+    )
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='unauthorised_amounts_created',
+        help_text='User who created this unauthorised amount row'
+    )
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='unauthorised_amounts_modified',
+        help_text='User who last updated this unauthorised amount row'
     )
     code = models.CharField(max_length=50, help_text='Account code or "OTHER"')
     other = models.CharField(max_length=200, blank=True, help_text='Free-text when code=OTHER')
@@ -150,6 +255,14 @@ class UnauthorisedAmount(models.Model):
 
     def __str__(self):
         return f"{self.display_code()} · {self.amount}"
+
+    def save(self, *args, **kwargs):
+        user = get_current_user()
+        if user and getattr(user, 'is_authenticated', False):
+            if not self.pk and not getattr(self, 'created_by_id', None):
+                self.created_by = user
+            self.updated_by = user
+        super().save(*args, **kwargs)
 
 
 class COBConfig(models.Model):

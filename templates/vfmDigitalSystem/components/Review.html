@@ -2,53 +2,39 @@
   <div class="card-body px-4 py-4">
 
     <p class="fw-semibold small text-uppercase text-muted mb-3">Review Summary</p>
-    <div class="d-flex justify-content-end mb-3 no-print">
-      <div class="btn-group" role="group" aria-label="Review actions">
-        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="collapseAll()">Collapse All</button>
-        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="expandAll()">Expand All</button>
-        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="exportReviewJSON()">Export JSON</button>
-        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="window.print()">Print</button>
-      </div>
-    </div>
-    <div class="row g-3 mb-4">
-      <div class="col-sm-6 col-md-4">
-        <div class="text-muted small mb-1">Draft ID</div>
-        <div class="fw-medium"><span id="review-draft-id">{{ cob_draft.id|default:"(unsaved)" }}</span></div>
-      </div>
-      <div class="col-sm-6 col-md-4">
-        <div class="text-muted small mb-1">Business Date</div>
-        <div class="fw-medium">{{ cob_draft.for_date|default:today|date:"d M Y" }}</div>
-      </div>
-      <div class="col-sm-6 col-md-4">
-        <div class="text-muted small mb-1">Operator</div>
-        <div class="fw-medium">{% if cob_draft.user %}{{ cob_draft.user.get_full_name|default:cob_draft.user.username }}{% else %}—{% endif %}</div>
+
+    <div class="summary-compact mb-3">
+      <div class="summary-row">
+        <div class="summary-item">
+          <span class="summary-label">Draft ID</span>
+          <span class="summary-value" id="review-draft-id">{{ cob_draft.id|default:"(unsaved)" }}</span>
+        </div>
+        <div class="summary-item">
+          <span class="summary-label">Business Date</span>
+          <span class="summary-value">{{ cob_draft.for_date|default:today|date:"d M Y" }}</span>
+        </div>
+        <div class="summary-item">
+          <span class="summary-label">Operator</span>
+          <span class="summary-value" id="review-operator">{% if cob_draft.completed_by %}{{ cob_draft.completed_by }}{% elif cob_draft.user %}{{ cob_draft.user.get_full_name|default:cob_draft.user.username }}{% elif precob_submission and precob_submission.user_display %}{{ precob_submission.user_display }}{% else %}—{% endif %}</span>
+        </div>
       </div>
     </div>
 
     <hr class="my-3">
 
-    <p class="fw-semibold small text-uppercase text-muted mb-3">Checklist Answers</p>
-    <div class="mb-3">
+    <div class="section-tight mb-3">
+      <div class="section-tight-title">Checklist Answers</div>
       {% with answers=cob_draft.checklist_answers %}
         {% if answers %}
-          <div class="row g-3 mb-2">
-            <div class="col-md-4">
-              <div class="text-muted small mb-1">Delay</div>
-              <div class="fw-medium" id="review-delay-choice">{{ answers.delay.choice|default:'—' }}</div>
-            </div>
-            <div class="col-md-4">
-              <div class="text-muted small mb-1">Unauthorized Transactions</div>
-              <div class="fw-medium" id="review-unauth-choice">{{ answers.unauthorised.choice|default:'—' }}</div>
-            </div>
-            <div class="col-md-4">
-              <div class="text-muted small mb-1">System Date</div>
-              <div class="fw-medium" id="review-sysdate-choice">{{ answers.sysdate.choice|default:'—' }}</div>
-            </div>
+          <div class="info-pills mb-2">
+            <div class="info-pill"><span>Delay</span><strong id="review-delay-choice">{{ answers.delay.choice|default:'—' }}</strong></div>
+            <div class="info-pill"><span>Unauthorized Transactions</span><strong id="review-unauth-choice">{{ answers.unauthorised.choice|default:'—' }}</strong></div>
+            <div class="info-pill"><span>System Date</span><strong id="review-sysdate-choice">{{ answers.sysdate.choice|default:'—' }}</strong></div>
           </div>
-          <div class="mb-3">
+          <div class="mb-0">
               {% if answers.unauthorised.rows %}
               <div class="text-muted small mb-1">Unauthorized rows</div>
-              <table class="table table-sm table-bordered mb-3">
+              <table class="table table-sm table-bordered mb-2">
                 <thead class="table-light"><tr><th>Type</th><th class="text-end">Amount</th></tr></thead>
                 <tbody id="review-unauth-rows-server">
                   {% for r in answers.unauthorised.rows %}
@@ -60,7 +46,7 @@
                 </tbody>
               </table>
             {% endif %}
-            <table class="table table-sm table-bordered mb-3" id="review-unauth-rows-client" style="display:none;">
+            <table class="table table-sm table-bordered mb-0" id="review-unauth-rows-client" style="display:none;">
               <thead class="table-light"><tr><th>Type</th><th class="text-end">Amount</th></tr></thead>
               <tbody></tbody>
             </table>
@@ -73,46 +59,31 @@
 
     <hr class="my-3">
 
-    <p class="fw-semibold small text-uppercase text-muted mb-3">EOD Processing Summary</p>
-    <div class="row g-3 mb-3">
-      <div class="col-md-4">
-        <div class="text-muted small mb-1">Actual COB Time</div>
-        <div class="fw-medium" id="review-actual-cob-time">{{ cob_draft.actual_cob_time|default:actual_cob_time_display }}</div>
-      </div>
-      <div class="col-md-4">
-        <div class="text-muted small mb-1">EOD End Time</div>
-        <div class="fw-medium" id="review-eod-end">{{ cob_draft.eod_end|default:'—' }}</div>
-      </div>
-      <div class="col-md-4">
-        <div class="text-muted small mb-1">Pre-Batch Start</div>
-        <div class="fw-medium" id="review-prebatch-start">{{ cob_draft.prebatch_start|default:'—' }}</div>
+    <div class="section-tight mb-3">
+      <div class="section-tight-title">EOD Processing Summary</div>
+      <div class="info-pills">
+        <div class="info-pill"><span>Actual COB Time</span><strong id="review-actual-cob-time">{{ cob_draft.actual_cob_time|default:actual_cob_time_display }}</strong></div>
+        <div class="info-pill"><span>EOD End Time</span><strong id="review-eod-end">{{ cob_draft.eod_end|default:'—' }}</strong></div>
+        <div class="info-pill"><span>Pre-Batch Start</span><strong id="review-prebatch-start">{{ cob_draft.prebatch_start|default:'—' }}</strong></div>
       </div>
     </div>
 
     <hr class="my-3">
 
-    <p class="fw-semibold small text-uppercase text-muted mb-3">Working Day Dates</p>
-    <div class="row g-3 mb-3">
-      <div class="col-md-4">
-        <div class="text-muted small mb-1">Today</div>
-        <div class="fw-medium" id="review-today">{{ cob_draft.checklist_answers.sysdate.today|default:today }}</div>
-      </div>
-      <div class="col-md-4">
-        <div class="text-muted small mb-1">Last Working Day</div>
-        <div class="fw-medium" id="review-last">{{ cob_draft.checklist_answers.sysdate.last_working_day|default:'—' }}</div>
-      </div>
-      <div class="col-md-4">
-        <div class="text-muted small mb-1">Next Working Day</div>
-        <div class="fw-medium" id="review-next">{{ cob_draft.checklist_answers.sysdate.next_working_day|default:'—' }}</div>
+    <div class="section-tight mb-3">
+      <div class="section-tight-title">Working Day Dates</div>
+      <div class="info-pills">
+        <div class="info-pill"><span>Today</span><strong id="review-today">{{ cob_draft.checklist_answers.sysdate.today|default:today }}</strong></div>
+        <div class="info-pill"><span>Last Working Day</span><strong id="review-last">{{ cob_draft.checklist_answers.sysdate.last_working_day|default:'—' }}</strong></div>
+        <div class="info-pill"><span>Next Working Day</span><strong id="review-next">{{ cob_draft.checklist_answers.sysdate.next_working_day|default:'—' }}</strong></div>
       </div>
     </div>
 
     <hr class="my-3">
 
-    <p class="fw-semibold small text-uppercase text-muted mb-3">Notes &amp; Metadata</p>
-    <div class="mb-3">
-      <div class="text-muted small mb-1">Notes</div>
-      <div style="white-space: pre-wrap; line-height:1.6;">{{ cob_draft.notes|default:'No notes.' }}</div>
+    <div class="section-tight mb-2">
+      <div class="section-tight-title">Notes &amp; Metadata</div>
+      <div class="notes-compact">{{ cob_draft.notes|default:'No notes.' }}</div>
     </div>
 
     <div class="section-card" data-section="drive">
@@ -201,7 +172,16 @@
         <h6 class="mb-0">Other Entered Fields</h6>
         <button type="button" class="btn btn-sm btn-link no-print" onclick="toggleSection(this)">Toggle</button>
       </div>
-      <div class="card-body py-2 px-3"><pre id="review-other-fields" style="white-space:pre-wrap;margin:0;font-size:0.85rem;"></pre></div>
+      <div class="card-body py-2 px-3">
+        <div id="review-other-fields" class="other-fields-container" data-json="{}">
+          <div class="no-data text-muted small">No additional fields captured.</div>
+          <div class="table-responsive" style="display:none;">
+            <table class="table table-sm mb-0 other-fields-table" style="font-size:0.9rem;">
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
     </div>
 
     <div class="row g-3 mt-3">
@@ -219,6 +199,26 @@
   </div>
 </div>
 
+<!-- Finalize confirmation modal -->
+<div class="modal fade" id="finalizeConfirmModal" tabindex="-1" aria-labelledby="finalizeConfirmModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-sm modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="finalizeConfirmModalLabel">Confirm Finalize</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <p class="mb-0">Finalize this COB draft? This action cannot be undone.</p>
+        <div id="finalizeConfirmError" class="alert alert-danger small d-none mt-3 mb-0" role="alert"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal" onclick="(function(){const m=document.getElementById('finalizeConfirmModal'); const err=document.getElementById('finalizeConfirmError'); if (err) { err.classList.add('d-none'); err.textContent=''; } if (!m) return; m.style.display='none'; m.classList.remove('show'); document.body.classList.remove('modal-open'); const bd=document.querySelector('.modal-backdrop'); if (bd) bd.remove(); })()">Cancel</button>
+        <button type="button" class="btn btn-danger btn-sm" id="review-finalize-confirm-btn">Yes, Finalize</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script>
   (function(){
     // Print styles
@@ -233,6 +233,25 @@
       }
       .section-card { margin-bottom: 0.75rem; border: 1px solid #e9ecef; border-radius: 0.4rem; }
       .section-card .card-header { background: #fff; padding: 0.5rem 0.75rem; border-bottom: 1px solid #eee; }
+
+      .summary-compact { background: #f8fafc; border: 1px solid #e9ecef; border-radius: 0.5rem; padding: 0.75rem 0.85rem; }
+      .summary-row { display: flex; flex-wrap: wrap; gap: 0.75rem 1rem; }
+      .summary-item { flex: 1 1 180px; min-width: 0; }
+      .summary-label { display: block; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: #6c757d; line-height: 1.1; margin-bottom: 0.2rem; }
+      .summary-value { display: block; font-weight: 600; color: #212529; line-height: 1.25; word-break: break-word; }
+
+      .section-tight-title { font-size: 0.68rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: #6c757d; margin-bottom: 0.45rem; }
+      .info-pills { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+      .info-pill { flex: 1 1 180px; min-width: 0; background: #fff; border: 1px solid #e9ecef; border-radius: 0.45rem; padding: 0.5rem 0.65rem; }
+      .info-pill span { display: block; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; color: #6c757d; margin-bottom: 0.2rem; }
+      .info-pill strong { display: block; font-size: 0.92rem; font-weight: 600; line-height: 1.25; color: #212529; word-break: break-word; }
+      .notes-compact { white-space: pre-wrap; line-height: 1.4; font-size: 0.92rem; color: #212529; background: #fff; border: 1px solid #e9ecef; border-radius: 0.45rem; padding: 0.5rem 0.65rem; }
+
+      /* Other fields styling */
+      .other-fields-container .no-data { padding: 0.5rem 0; }
+      .other-fields-table td:first-child { width: 42%; color: #6c757d; vertical-align: top; }
+      .other-fields-table td { padding: 0.45rem 0.5rem; }
+      .other-fields-table td + td { white-space: pre-wrap; word-break: break-word; }
     `;
     document.head.appendChild(style);
 
@@ -309,7 +328,17 @@
       // screenshots
       out.screenshots = Array.from(document.querySelectorAll('#review-screenshots img')).map(img=>({src:img.src}));
       out.gl_journal = document.getElementById('review-gl-journal')?.textContent || '';
-      try { out.other = JSON.parse(document.getElementById('review-other-fields')?.textContent || '{}'); } catch(e){ out.other_raw = document.getElementById('review-other-fields')?.textContent; }
+      try {
+        const otherEl = document.getElementById('review-other-fields');
+        if (otherEl) {
+          out.other = JSON.parse(otherEl.dataset.json || '{}');
+        } else {
+          out.other = {};
+        }
+      } catch(e){
+        const oe = document.getElementById('review-other-fields');
+        out.other_raw = oe ? (oe.dataset.json || oe.textContent) : null;
+      }
       return out;
     }
 
@@ -334,6 +363,15 @@
           const el = form.querySelector('[name="' + name + '"]');
           return el ? el.value : null;
         };
+
+        // If the form provides a completed_by value, use it as the Operator display
+        try {
+          const completedBy = getVal('completed_by');
+          if (completedBy) {
+            const opEl = document.getElementById('review-operator');
+            if (opEl) opEl.textContent = completedBy;
+          }
+        } catch (e) { /* ignore */ }
 
         const actual = getVal('actual_cob_time') || (window.COB && window.COB.actualEl ? window.COB.actualEl.textContent : '');
         if (actual) document.getElementById('review-actual-cob-time').textContent = actual;
@@ -477,20 +515,92 @@
             const glCom = document.getElementById('review-gl-comments'); if (glCom) glCom.textContent = glComments;
           } catch (e) { console.warn('gl hydrate', e); }
 
-          // Other fields: dump remaining inputs not already shown
+            // Other fields: dump remaining inputs not already shown and render as key/value table
           try {
             const shown = new Set();
             // mark common shown names
-            ['drive_server[]','drive_partition[]','drive_total[]','drive_free[]','drive_pct[]','drive_health[]','err_time[]','err_desc[]','err_app[]','err_fix[]','err_ticket[]','general_notes','gl_journal_text','gl_comments'].forEach(n=>shown.add(n));
+            ['drive_server[]','drive_partition[]','drive_total[]','drive_free[]','drive_pct[]','drive_health[]','err_time[]','err_desc[]','err_app[]','err_fix[]','err_ticket[]','general_notes','gl_journal_text','gl_comments','csrfmiddlewaretoken','completed_by'].forEach(n=>shown.add(n));
             const other = {};
             Array.from(form.elements).forEach(el => {
               if (!el.name) return;
               if (shown.has(el.name)) return;
-              if (el.type === 'button' || el.type === 'submit' || el.disabled) return;
+              if (el.type === 'button' || el.type === 'submit' || el.type === 'hidden' || el.disabled) return;
               if (el.name.startsWith('svc_status_') || el.name.startsWith('svc_comment_') || el.name.startsWith('drive_') || el.name.startsWith('err_') || el.name.startsWith('screenshot')) return;
-              other[el.name] = el.value;
+              // prefer readable labels when available
+              const label = el.getAttribute('aria-label') || el.name;
+              other[label] = el.value;
             });
-            const otherPre = document.getElementById('review-other-fields'); if (otherPre) otherPre.textContent = JSON.stringify(other, null, 2);
+            const otherEl = document.getElementById('review-other-fields');
+            if (otherEl) {
+              // store JSON for export
+              otherEl.dataset.json = JSON.stringify(other);
+              const tblWrap = otherEl.querySelector('.table-responsive');
+              const tbody = otherEl.querySelector('table tbody');
+              const nodata = otherEl.querySelector('.no-data');
+              if (!tbody) {
+                otherEl.textContent = JSON.stringify(other, null, 2);
+              } else {
+                const labelMap = {
+                  eod_date: 'EOD Date', t24_version: 'T24 Version', scheduled_avail_time: 'Scheduled Available Time', actual_avail_time: 'Actual Available Time',
+                  delay_duration: 'Delay Duration', delay_authorized_by: 'Delay Authorized By', normal_eod_start: 'Normal EOD Start', precheck_start: 'Precheck Start',
+                  eod_backup_start: 'EOD Backup Start', prebatch_start: 'Prebatch Start', prebatch_end: 'Prebatch End', prebatch_duration: 'Prebatch Duration',
+                  cob_start: 'COB Start', sod_start: 'SOD Start', cob_duration: 'COB Duration', sod_finish: 'SOD Finish', sod_duration: 'SOD Duration',
+                  postbatch_start: 'Postbatch Start', postbatch_end: 'Postbatch End', postbatch_duration: 'Postbatch Duration', eod_end: 'EOD End',
+                  today_date: 'Today', last_working_day: 'Last Working Day', next_working_day: 'Next Working Day', db_health_date: 'DB Health Date',
+                  db_health_checked_by: 'DB Health Checked By', db_health_comments: 'DB Health Comments',
+                  eee_date_checked: 'EEE Date Checked', eee_checked_by: 'EEE Checked By', eee_checked_by: 'EEE Checked By', eee_comments: 'EEE Comments',
+                  bnk_eod: 'Bank EOD', bnk_eod_comment: 'Bank EOD Comment', bnk_dir: 'Bank Directory', bnk_dir_comment: 'Bank Dir Comment',
+                  bnk_sod: 'Bank SOD', bnk_sod_comment: 'Bank SOD Comment', s3fs: 'S3FS', s3fs_comment: 'S3FS Comment', t24doc: 'T24 Doc', t24doc_comment: 'T24 Doc Comment',
+                  total_archive: 'Total Archive', total_archive_comment: 'Total Archive Comment', new_customers: 'New Customers', new_accounts: 'New Accounts',
+                  teller_to_teller: 'Teller to Teller', cash_withdrawal: 'Cash Withdrawal', adjust_denominations: 'Adjust Denominations', cash_deposits: 'Cash Deposits',
+                  total_teller: 'Total Teller', accounting_entries: 'Accounting Entries', account_transfer: 'Account Transfer', salary_payment: 'Salary Payment',
+                  total_funds_transfer: 'Total Funds Transfer', data_capture: 'Data Capture', loans_deposits: 'Loans Deposits', loans: 'Loans', txn_comments: 'Transaction Comments',
+                  include_mismatch_crb: 'Include mismatch CRB', include_gl_summary: 'Include GL summary', include_eee: 'Include EEE', include_large_file: 'Include large file',
+                  unallocated_status: 'Unallocated Status'
+                };
+
+                function friendlyKey(k) {
+                  if (labelMap[k]) return labelMap[k];
+                  return k.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+                }
+
+                function formatValue(k, v) {
+                  if (v === undefined || v === null || v === '' || v === '-') return '—';
+                  const vs = String(v).trim();
+                  if (vs === 'on' || vs.toLowerCase() === 'true') return 'Yes';
+                  if (vs === 'off' || vs.toLowerCase() === 'false') return 'No';
+                  // ISO date YYYY-MM-DD
+                  if (/^\d{4}-\d{2}-\d{2}$/.test(vs)) {
+                    try {
+                      const d = new Date(vs + 'T00:00:00');
+                      return d.toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' });
+                    } catch (e) { /* fallthrough */ }
+                  }
+                  // time-like values or with timezone remain as-is
+                  return vs;
+                }
+
+                if (!Object.keys(other).length) {
+                  if (nodata) nodata.style.display = '';
+                  if (tblWrap) tblWrap.style.display = 'none';
+                } else {
+                  if (nodata) nodata.style.display = 'none';
+                  if (tblWrap) tblWrap.style.display = '';
+                  // prefer a sensible field order
+                  const preferred = ['eod_date','today_date','last_working_day','next_working_day','t24_version','scheduled_avail_time','actual_avail_time','precheck_start','prebatch_start','prebatch_end','prebatch_duration','eod_end'];
+                  const keys = Array.from(new Set(preferred.concat(Object.keys(other))));
+                  tbody.innerHTML = '';
+                  keys.forEach(k => {
+                    if (!other.hasOwnProperty(k)) return;
+                    const tr = document.createElement('tr');
+                    const label = friendlyKey(k);
+                    const val = formatValue(k, other[k]);
+                    tr.innerHTML = `<td class="text-muted small">${label}</td><td class="text-break">${val}</td>`;
+                    tbody.appendChild(tr);
+                  });
+                }
+              }
+            }
           } catch (e) { console.warn('other hydrate', e); }
       } catch (e) {
         console.warn('hydrateReviewFromForm error', e);
@@ -505,54 +615,108 @@
     const btn = document.getElementById('review-submit-final');
     if (!btn) return;
 
+    // confirmation modal elements (added below in the markup)
+    const modalEl = document.getElementById('finalizeConfirmModal');
+    const confirmBtn = document.getElementById('review-finalize-confirm-btn');
+    const errorEl = document.getElementById('finalizeConfirmError');
+
     function getCookie(name) {
       const v = document.cookie.match('(^|;)\\s*' + name + '\\s*=\\s*([^;]+)');
       return v ? v.pop() : '';
     }
 
-    btn.addEventListener('click', async function(){
-      if (!confirm('Finalize this COB draft? This action cannot be undone.')) return;
-      const url = window.COB && window.COB.progressCompleteUrl ? window.COB.progressCompleteUrl : '{% url "api_cob_progress_complete" %}';
-      // use safe json_script injected id when available
-      let draftId = null;
-      try {
-        const el = document.getElementById('cob-draft-id');
-        if (el) draftId = JSON.parse(el.textContent || 'null');
-      } catch (e) {
-        draftId = null;
+    function showConfirmModal() {
+      if (errorEl) {
+        errorEl.classList.add('d-none');
+        errorEl.textContent = '';
       }
-      const payload = { draft_id: draftId };
-      try {
-        btn.disabled = true;
-        btn.textContent = 'Submitting...';
-        const res = await fetch(url, {
-          method: 'POST',
-          credentials: 'same-origin',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-CSRFToken': window.COB ? window.COB.getCookie('csrftoken') : getCookie('csrftoken'),
-            'Accept': 'application/json'
-          },
-          body: JSON.stringify(payload)
-        });
-        const data = await res.json();
-        if (!res.ok || !data.success) {
-          throw new Error(data.error || 'Failed to finalize draft');
-        }
-        if (window.COB && typeof window.COB.showToast === 'function') {
-          window.COB.showToast(data.message || 'COB draft finalized.');
-        } else {
-          alert(data.message || 'COB draft finalized.');
-        }
-        // redirect to reports list after finalize
-        window.location.href = '{% url "cob_reports" %}';
-      } catch (e) {
-        console.error('finalize error', e);
-        alert(e.message || 'Failed to finalize draft');
-      } finally {
-        btn.disabled = false;
-        btn.textContent = 'Submit Final';
+      if (!modalEl) {
+        // fallback to simple confirm
+        return confirm('Finalize this COB draft? This action cannot be undone.');
       }
+      if (typeof bootstrap !== 'undefined' && bootstrap.Modal) {
+        const m = new bootstrap.Modal(modalEl);
+        m.show();
+        return m;
+      }
+      // simple show without Bootstrap JS
+      modalEl.style.display = 'block';
+      modalEl.classList.add('show');
+      document.body.classList.add('modal-open');
+      const backdrop = document.createElement('div');
+      backdrop.className = 'modal-backdrop fade show';
+      document.body.appendChild(backdrop);
+      return {
+        hide() {
+          modalEl.style.display = 'none';
+          modalEl.classList.remove('show');
+          document.body.classList.remove('modal-open');
+          backdrop.remove();
+        }
+      };
+    }
+
+    btn.addEventListener('click', function(){
+      // open modal; actual finalize occurs when user clicks confirmBtn
+      showConfirmModal();
     });
+
+    if (confirmBtn) {
+      confirmBtn.addEventListener('click', async function(){
+        const url = window.COB && window.COB.progressCompleteUrl ? window.COB.progressCompleteUrl : '{% url "api_cob_progress_complete" %}';
+        // use safe json_script injected id when available
+        let draftId = null;
+        try {
+          const el = document.getElementById('cob-draft-id');
+          if (el) draftId = JSON.parse(el.textContent || 'null');
+        } catch (e) {
+          draftId = null;
+        }
+        const payload = {
+          draft_id: draftId,
+          form_data: window.COB && typeof window.COB.collectFullCobState === 'function'
+            ? window.COB.collectFullCobState()
+            : (window.COB && typeof window.COB.collectDraftState === 'function' ? window.COB.collectDraftState() : {}),
+        };
+        try {
+          confirmBtn.disabled = true;
+          confirmBtn.textContent = 'Submitting...';
+          const res = await fetch(url, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-CSRFToken': window.COB ? window.COB.getCookie('csrftoken') : getCookie('csrftoken'),
+              'Accept': 'application/json'
+            },
+            body: JSON.stringify(payload)
+          });
+          const data = await res.json();
+          if (!res.ok || !data.success) {
+            throw new Error(data.error || 'Failed to finalize draft');
+          }
+          if (errorEl) {
+            errorEl.classList.add('d-none');
+            errorEl.textContent = '';
+          }
+          if (window.COB && typeof window.COB.showToast === 'function') {
+            window.COB.showToast(data.message || 'COB draft finalized.');
+          }
+          // redirect to reports list after finalize
+          window.location.href = '{% url "cob_reports" %}';
+        } catch (e) {
+          console.error('finalize error', e);
+          if (errorEl) {
+            errorEl.textContent = e.message || 'Failed to finalize draft';
+            errorEl.classList.remove('d-none');
+          } else if (window.COB && typeof window.COB.showToast === 'function') {
+            window.COB.showToast(e.message || 'Failed to finalize draft', true);
+          }
+        } finally {
+          confirmBtn.disabled = false;
+          confirmBtn.textContent = 'Yes, Finalize';
+        }
+      });
+    }
   })();
 </script>

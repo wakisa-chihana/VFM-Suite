@@ -13,7 +13,7 @@ from decimal import Decimal, InvalidOperation
 from io import BytesIO
 import base64
 import os
-from .models import (Schedule, ScheduleMember, ScheduleOverride, ScheduleInstance, OverriddenInstance, PreCOBSubmission, UnauthorisedAmount, COBConfig, IncidentReport)
+from .models import (Schedule, ScheduleMember, ScheduleOverride, ScheduleInstance, OverriddenInstance, COBReports, UnauthorisedAmount, COBConfig, IncidentReport)
 from .forms import ScheduleForm, ScheduleMemberForm, ScheduleOverrideForm, IncidentReportForm
 import json
 
@@ -236,9 +236,9 @@ def cob_reports(request):
     today = date.today()
     # Staff users may view all COB drafts; regular users see only their own
     if request.user.is_staff:
-        drafts = PreCOBSubmission.objects.all().order_by('is_completed', '-for_date', '-updated_at')
+        drafts = COBReports.objects.all().order_by('is_completed', '-for_date', '-updated_at')
     else:
-        drafts = PreCOBSubmission.objects.filter(user=request.user).order_by('is_completed', '-for_date', '-updated_at')
+        drafts = COBReports.objects.filter(user=request.user).order_by('is_completed', '-for_date', '-updated_at')
     incomplete_drafts = drafts.filter(is_completed=False)
     completed_drafts = drafts.filter(is_completed=True)
 
@@ -264,9 +264,9 @@ def api_cob_reports_table(request):
 
         # Allow staff to query all drafts; otherwise restrict to user's drafts
         if request.user.is_staff:
-            qs = PreCOBSubmission.objects.all().order_by('is_completed', '-for_date', '-updated_at')
+            qs = COBReports.objects.all().order_by('is_completed', '-for_date', '-updated_at')
         else:
-            qs = PreCOBSubmission.objects.filter(user=request.user).order_by('is_completed', '-for_date', '-updated_at')
+            qs = COBReports.objects.filter(user=request.user).order_by('is_completed', '-for_date', '-updated_at')
 
         if status == 'pending':
             qs = qs.filter(is_completed=False)
@@ -635,18 +635,18 @@ def cob(request, draft_id=None):
     draft = None
     if requested_draft_id:
         if request.user.is_staff:
-            draft = PreCOBSubmission.objects.filter(id=requested_draft_id).first()
+            draft = COBReports.objects.filter(id=requested_draft_id).first()
         else:
-            draft = PreCOBSubmission.objects.filter(
+            draft = COBReports.objects.filter(
                 id=requested_draft_id,
                 user=request.user,
             ).first()
 
     # Staff can view all drafts; regular users see their own
     if request.user.is_staff:
-        all_drafts = PreCOBSubmission.objects.all().order_by('-for_date', '-updated_at')
+        all_drafts = COBReports.objects.all().order_by('-for_date', '-updated_at')
     else:
-        all_drafts = PreCOBSubmission.objects.filter(user=request.user).order_by('-for_date', '-updated_at')
+        all_drafts = COBReports.objects.filter(user=request.user).order_by('-for_date', '-updated_at')
     incomplete_drafts = all_drafts.filter(is_completed=False)
     completed_drafts = all_drafts.filter(is_completed=True)
     
@@ -786,7 +786,7 @@ def cob(request, draft_id=None):
             
             schedule = active_override.schedule if active_override else (schedule_instance.schedule if schedule_instance else None)
             
-            new_draft = PreCOBSubmission.objects.create(
+            new_draft = COBReports.objects.create(
                 user=request.user,
                 for_date=today,
                 schedule=schedule,
@@ -802,7 +802,7 @@ def cob(request, draft_id=None):
             pass
 
     if draft is None and not requested_draft_id:
-        draft = PreCOBSubmission.objects.filter(
+        draft = COBReports.objects.filter(
             user=request.user,
             for_date=today,
             is_completed=False,
@@ -812,7 +812,7 @@ def cob(request, draft_id=None):
     latest_precob = None
     try:
         precob_ctx = _get_active_cob_context_for_user(scheduled_user)
-        latest_precob = PreCOBSubmission.objects.filter(
+        latest_precob = COBReports.objects.filter(
             schedule=precob_ctx['schedule'],
             for_date=today,
             max_unlocked_step__gte=2,
@@ -921,7 +921,151 @@ def _get_active_cob_context_for_user(user):
     }
 
 
-def _submission_to_form_data(submission: PreCOBSubmission):
+EOD_COLUMN_FIELDS = [
+    'completed_by', 'eod_date', 't24_version', 'scheduled_avail_time', 'actual_avail_time',
+    'delay_duration', 'delay_authorized_by', 'normal_eod_start', 'precheck_start', 'eod_backup_start',
+    'prebatch_start', 'prebatch_end', 'prebatch_duration', 'cob_start', 'sod_start', 'cob_duration',
+    'sod_finish', 'sod_duration', 'postbatch_start', 'postbatch_end', 'postbatch_duration', 'eod_end',
+    'today_date', 'last_working_day', 'next_working_day', 'bnk_eod', 'bnk_eod_comment', 'bnk_dir',
+    'bnk_dir_comment', 'bnk_sod', 'bnk_sod_comment', 's3fs', 's3fs_comment', 't24doc', 't24doc_comment',
+    'total_archive', 'total_archive_comment', 'new_customers', 'new_accounts', 'teller_to_teller',
+    'cash_withdrawal', 'adjust_denominations', 'cash_deposits', 'total_teller', 'accounting_entries',
+    'account_transfer', 'salary_payment', 'total_funds_transfer', 'data_capture', 'loans_deposits',
+    'loans', 'txn_comments', 'include_mismatch_crb', 'include_gl_summary', 'db_health_date',
+    'db_health_checked_by', 'db_health_comments', 'include_eee', 'eee_date_checked', 'eee_checked_by',
+    'unallocated_status', 'eee_comments', 'include_large_file',
+]
+
+
+def _coerce_eod_form_value(value):
+    if isinstance(value, list):
+        for item in reversed(value):
+            if item not in (None, ''):
+                value = item
+                break
+        else:
+            value = ''
+    if value is None:
+        return ''
+    if value is True:
+        return 'on'
+    if value is False:
+        return ''
+    return value
+
+
+def _apply_eod_columns(submission, form_data):
+    for field_name in EOD_COLUMN_FIELDS:
+        setattr(submission, field_name, _coerce_eod_form_value(form_data.get(field_name, '')))
+
+
+def _normalize_cob_form_data(form_data):
+    if not isinstance(form_data, dict):
+        return {}
+
+    nested_eod_form = form_data.get('eod_form')
+    if isinstance(nested_eod_form, dict):
+        merged_form_data = dict(form_data)
+        merged_form_data.update(nested_eod_form)
+        return merged_form_data
+
+    return form_data
+
+
+def _save_cob_submission_payload(submission, *, form_data, draft_date, draft_schedule, current_step, latest_precob, owner_user, active_override):
+    incoming_form_data = _normalize_cob_form_data(form_data)
+
+    try:
+        incoming_form_data['eod_date'] = draft_date.isoformat()
+        incoming_form_data['completed_by'] = (latest_precob.user.get_full_name() or latest_precob.user.username)
+    except Exception:
+        pass
+
+    submission.schedule = draft_schedule
+    submission.override = submission.override or active_override
+    submission.is_override = bool(submission.override)
+    submission.current_step = current_step
+    submission.max_unlocked_step = int(incoming_form_data.get('max_unlocked_step') or submission.max_unlocked_step or 1)
+    submission.actual_cob_time = (incoming_form_data.get('actual_cob_time') or submission.actual_cob_time or '')
+    if not submission.created_by_id:
+        submission.created_by = owner_user
+    submission.updated_by = owner_user
+
+    # delay fields
+    submission.delay_choice = (incoming_form_data.get('checklist_answers') or {}).get('delay', {}).get('choice') or submission.delay_choice
+    submission.delay_ticket = (incoming_form_data.get('checklist_answers') or {}).get('delay', {}).get('ticket') or submission.delay_ticket
+    try:
+        dt = incoming_form_data.get('delay_time') or (incoming_form_data.get('checklist_answers') or {}).get('delay', {}).get('actual_time')
+        if dt:
+            submission.delay_time = datetime.strptime(dt, '%H:%M').time()
+    except Exception:
+        pass
+
+    # sysdate
+    chk = incoming_form_data.get('checklist_answers') or {}
+    sysdate = chk.get('sysdate') or {}
+    submission.sysdate_choice = sysdate.get('choice') or submission.sysdate_choice
+    try:
+        if sysdate.get('today'):
+            submission.sysdate_today = datetime.fromisoformat(sysdate.get('today')).date()
+    except Exception:
+        pass
+    try:
+        if sysdate.get('last_working_day'):
+            submission.sysdate_last_working_day = datetime.fromisoformat(sysdate.get('last_working_day')).date()
+    except Exception:
+        pass
+    try:
+        if sysdate.get('next_working_day'):
+            submission.sysdate_next_working_day = datetime.fromisoformat(sysdate.get('next_working_day')).date()
+    except Exception:
+        pass
+
+    # changes
+    changes = chk.get('changes') or {}
+    submission.changes_choice = changes.get('choice') or submission.changes_choice
+    submission.changes_reports = changes.get('reports') or submission.changes_reports
+    submission.changes_services = changes.get('services') or submission.changes_services
+    submission.changes_holiday_table = changes.get('holiday_table') or submission.changes_holiday_table
+    submission.changes_user_errors = changes.get('user_errors') or submission.changes_user_errors
+
+    # unauthorised
+    unauth = incoming_form_data.get('unauthorised') or (chk.get('unauthorised') or {}).get('rows') or []
+    submission.unauthorised_choice = (chk.get('unauthorised') or {}).get('choice') or submission.unauthorised_choice
+
+    # Flat EOD columns from the stage-2 form
+    _apply_eod_columns(submission, incoming_form_data)
+
+    submission.save()
+
+    # Sync unauthorised rows: replace existing rows for this submission
+    try:
+        submission.unauthorised_rows.all().delete()
+        for row in unauth:
+            if not isinstance(row, dict):
+                continue
+            code = str(row.get('code') or '').strip() or 'OTHER'
+            other = str(row.get('other') or '').strip()
+            raw_amount = str(row.get('amount') or '').strip() or '0'
+            try:
+                amount = Decimal(raw_amount)
+            except (InvalidOperation, ValueError):
+                amount = Decimal('0')
+            UnauthorisedAmount.objects.create(
+                submission=submission,
+                code=code,
+                other=other,
+                amount=amount,
+                created_by=owner_user,
+                updated_by=owner_user,
+            )
+    except Exception:
+        pass
+
+    return submission
+
+
+def _submission_to_form_data(submission: COBReports):
     """Build the frontend-compatible form_data dict from a PreCOBSubmission."""
     if not submission:
         return {}
@@ -976,6 +1120,9 @@ def _submission_to_form_data(submission: PreCOBSubmission):
             },
         }
     }
+
+    for field_name in EOD_COLUMN_FIELDS:
+        form[field_name] = getattr(submission, field_name, '') or ''
     return form
 
 
@@ -986,7 +1133,7 @@ def api_cob_progress(request):
     requested_draft_id = request.GET.get('draft_id')
     draft = None
     if requested_draft_id:
-        draft = PreCOBSubmission.objects.filter(
+        draft = COBReports.objects.filter(
             id=requested_draft_id,
             user=request.user,
         ).first()
@@ -995,7 +1142,7 @@ def api_cob_progress(request):
         return JsonResponse({'success': False, 'error': 'No active COB schedule or override was found for today.'}, status=400)
 
     if draft is None:
-        draft = PreCOBSubmission.objects.filter(
+        draft = COBReports.objects.filter(
             user=request.user,
             for_date=ctx['today'],
             is_completed=False,
@@ -1024,7 +1171,7 @@ def api_cob_progress_save(request):
     requested_draft_id = payload.get('draft_id')
     submission = None
     if requested_draft_id:
-        submission = PreCOBSubmission.objects.filter(id=requested_draft_id, user=request.user).first()
+        submission = COBReports.objects.filter(id=requested_draft_id, user=request.user).first()
 
     draft_date = submission.for_date if submission and submission.for_date else ctx['today']
     draft_schedule = submission.schedule if submission and submission.schedule else ctx['schedule']
@@ -1033,7 +1180,7 @@ def api_cob_progress_save(request):
         return JsonResponse({'success': False, 'error': 'No active COB schedule or override was found for today.'}, status=400)
 
     # Ensure EOD is being performed by the Pre-COB submitter for the draft date and inject Pre-COB values
-    latest_precob = PreCOBSubmission.objects.filter(
+    latest_precob = COBReports.objects.filter(
         schedule=draft_schedule,
         for_date=draft_date,
         max_unlocked_step__gte=2,
@@ -1055,7 +1202,7 @@ def api_cob_progress_save(request):
         current_step = 1
 
     if submission is None:
-        submission, _ = PreCOBSubmission.objects.get_or_create(
+        submission, _ = COBReports.objects.get_or_create(
             user=request.user,
             for_date=draft_date,
             defaults={
@@ -1063,89 +1210,27 @@ def api_cob_progress_save(request):
                 'override': ctx['active_override'],
                 'is_override': bool(ctx['active_override']),
                 'current_step': current_step,
+                'created_by': request.user,
+                'updated_by': request.user,
             }
         )
 
-    # If previously completed, reopen as draft
-    if submission.is_completed:
-        submission.is_completed = False
-        submission.completed_at = None
-
-    # Override any client-supplied EOD identification with Pre-COB values
     try:
-        incoming_form_data['eod_date'] = draft_date.isoformat()
-        incoming_form_data['completed_by'] = (latest_precob.user.get_full_name() or latest_precob.user.username)
-    except Exception:
-        pass
+        with transaction.atomic():
+            if submission.is_completed:
+                submission.is_completed = False
+                submission.completed_at = None
 
-    # Map incoming_form_data into submission fields
-    try:
-        submission.schedule = draft_schedule
-        submission.override = submission.override or ctx['active_override']
-        submission.is_override = bool(submission.override)
-        submission.current_step = current_step
-        submission.max_unlocked_step = int(incoming_form_data.get('max_unlocked_step') or submission.max_unlocked_step or 1)
-        submission.actual_cob_time = (incoming_form_data.get('actual_cob_time') or submission.actual_cob_time or '')
-        # delay fields
-        submission.delay_choice = (incoming_form_data.get('checklist_answers') or {}).get('delay', {}).get('choice') or submission.delay_choice
-        submission.delay_ticket = (incoming_form_data.get('checklist_answers') or {}).get('delay', {}).get('ticket') or submission.delay_ticket
-        try:
-            dt = incoming_form_data.get('delay_time') or (incoming_form_data.get('checklist_answers') or {}).get('delay', {}).get('actual_time')
-            if dt:
-                submission.delay_time = datetime.strptime(dt, '%H:%M').time()
-        except Exception:
-            pass
-
-        # sysdate
-        chk = incoming_form_data.get('checklist_answers') or {}
-        sysdate = chk.get('sysdate') or {}
-        submission.sysdate_choice = sysdate.get('choice') or submission.sysdate_choice
-        try:
-            if sysdate.get('today'):
-                submission.sysdate_today = datetime.fromisoformat(sysdate.get('today')).date()
-        except Exception:
-            pass
-        try:
-            if sysdate.get('last_working_day'):
-                submission.sysdate_last_working_day = datetime.fromisoformat(sysdate.get('last_working_day')).date()
-        except Exception:
-            pass
-        try:
-            if sysdate.get('next_working_day'):
-                submission.sysdate_next_working_day = datetime.fromisoformat(sysdate.get('next_working_day')).date()
-        except Exception:
-            pass
-
-        # changes
-        changes = chk.get('changes') or {}
-        submission.changes_choice = changes.get('choice') or submission.changes_choice
-        submission.changes_reports = changes.get('reports') or submission.changes_reports
-        submission.changes_services = changes.get('services') or submission.changes_services
-        submission.changes_holiday_table = changes.get('holiday_table') or submission.changes_holiday_table
-        submission.changes_user_errors = changes.get('user_errors') or submission.changes_user_errors
-
-        # unauthorised
-        unauth = incoming_form_data.get('unauthorised') or (chk.get('unauthorised') or {}).get('rows') or []
-        submission.unauthorised_choice = (chk.get('unauthorised') or {}).get('choice') or submission.unauthorised_choice
-
-        submission.save()
-
-        # Sync unauthorised rows: replace existing rows for this submission
-        try:
-            submission.unauthorised_rows.all().delete()
-            for row in unauth:
-                if not isinstance(row, dict):
-                    continue
-                code = str(row.get('code') or '').strip() or 'OTHER'
-                other = str(row.get('other') or '').strip()
-                raw_amount = str(row.get('amount') or '').strip() or '0'
-                try:
-                    amount = Decimal(raw_amount)
-                except (InvalidOperation, ValueError):
-                    amount = Decimal('0')
-                UnauthorisedAmount.objects.create(submission=submission, code=code, other=other, amount=amount)
-        except Exception:
-            pass
+            _save_cob_submission_payload(
+                submission,
+                form_data=incoming_form_data,
+                draft_date=draft_date,
+                draft_schedule=draft_schedule,
+                current_step=current_step,
+                latest_precob=latest_precob,
+                owner_user=request.user,
+                active_override=ctx['active_override'],
+            )
     except Exception:
         return JsonResponse({'success': False, 'error': 'Failed to save progress.'}, status=500)
 
@@ -1166,16 +1251,19 @@ def api_cob_progress_complete(request):
 
     ctx = _get_active_cob_context_for_user(request.user)
     requested_draft_id = payload.get('draft_id')
+    incoming_form_data = payload.get('form_data') or {}
+    if incoming_form_data and not isinstance(incoming_form_data, dict):
+        return JsonResponse({'success': False, 'error': 'form_data must be a JSON object.'}, status=400)
 
     submission = None
     if requested_draft_id:
-        submission = PreCOBSubmission.objects.filter(id=requested_draft_id, user=request.user, is_completed=False).first()
+        submission = COBReports.objects.filter(id=requested_draft_id, user=request.user, is_completed=False).first()
 
     if ctx['schedule'] is None and submission is None:
         return JsonResponse({'success': False, 'error': 'No active COB schedule or override was found for today.'}, status=400)
 
     if submission is None:
-        submission = PreCOBSubmission.objects.filter(user=request.user, for_date=ctx['today'], is_completed=False).first()
+        submission = COBReports.objects.filter(user=request.user, for_date=ctx['today'], is_completed=False).first()
 
     if not submission:
         return JsonResponse({'success': True, 'message': 'No draft found to finalize.'})
@@ -1184,7 +1272,7 @@ def api_cob_progress_complete(request):
     draft_date = submission.for_date if submission and submission.for_date else ctx['today']
     draft_schedule = submission.schedule if submission and submission.schedule else ctx['schedule']
 
-    latest_precob = PreCOBSubmission.objects.filter(
+    latest_precob = COBReports.objects.filter(
         schedule=draft_schedule,
         for_date=draft_date,
         max_unlocked_step__gte=2,
@@ -1192,18 +1280,33 @@ def api_cob_progress_complete(request):
     if not latest_precob or latest_precob.user != request.user:
         return JsonResponse({'success': False, 'error': 'EOD finalization may only be performed by the Pre-COB submitter.'}, status=403)
 
-    # Ensure EOD identification fields reflect Pre-COB and mark submission complete
     try:
-        submission.current_step = 1
-        submission.is_completed = True
-        submission.completed_at = timezone.now()
-        # persist audit info into notes for traceability
-        try:
-            completed_by = (latest_precob.user.get_full_name() or latest_precob.user.username)
-            submission.notes = (submission.notes or '') + f"\nFinalized by {completed_by} on {submission.completed_at.isoformat()}"
-        except Exception:
-            pass
-        submission.save(update_fields=['is_completed', 'completed_at', 'current_step', 'notes', 'updated_at'])
+        with transaction.atomic():
+            if incoming_form_data:
+                _save_cob_submission_payload(
+                    submission,
+                    form_data=incoming_form_data,
+                    draft_date=draft_date,
+                    draft_schedule=draft_schedule,
+                    current_step=3,
+                    latest_precob=latest_precob,
+                    owner_user=request.user,
+                    active_override=ctx['active_override'],
+                )
+
+            submission.current_step = 3
+            submission.is_completed = True
+            submission.completed_at = timezone.now()
+            # persist audit info into notes for traceability
+            try:
+                completed_by = (latest_precob.user.get_full_name() or latest_precob.user.username)
+                if not getattr(submission, 'completed_by', ''):
+                    submission.completed_by = completed_by
+                submission.notes = (submission.notes or '') + f"\nFinalized by {completed_by} on {submission.completed_at.isoformat()}"
+            except Exception:
+                pass
+            submission.updated_by = request.user
+            submission.save(update_fields=['is_completed', 'completed_at', 'current_step', 'notes', 'completed_by', 'updated_by', 'updated_at'])
     except Exception:
         return JsonResponse({'success': False, 'error': 'Failed to finalize draft.'}, status=500)
 
@@ -1222,7 +1325,7 @@ def api_cob_progress_delete(request):
     if not draft_id:
         return JsonResponse({'success': False, 'error': 'draft_id is required.'}, status=400)
 
-    submission = PreCOBSubmission.objects.filter(
+    submission = COBReports.objects.filter(
         id=draft_id,
         user=request.user,
         is_completed=False,
@@ -1271,7 +1374,7 @@ def api_precob_submit(request):
         # Reuse the exact draft opened in the browser when possible.
         submission = None
         if requested_draft_id:
-            submission = PreCOBSubmission.objects.filter(
+            submission = COBReports.objects.filter(
                 id=requested_draft_id,
                 user=request.user,
                 schedule=schedule,
@@ -1280,7 +1383,7 @@ def api_precob_submit(request):
 
         # Fallback to the latest draft for today if no draft_id was supplied.
         if submission is None:
-            submission = PreCOBSubmission.objects.filter(user=request.user, schedule=schedule, for_date=today).first()
+            submission = COBReports.objects.filter(user=request.user, schedule=schedule, for_date=today).first()
         if submission:
             submission.actual_cob_time = actual_cob_time
             submission.delay_time = delay_time
@@ -1288,8 +1391,11 @@ def api_precob_submit(request):
             submission.schedule = schedule
             submission.override = active_override
             submission.user = request.user
+            if not submission.created_by_id:
+                submission.created_by = request.user
+            submission.updated_by = request.user
         else:
-            submission = PreCOBSubmission.objects.create(
+            submission = COBReports.objects.create(
                 user=request.user,
                 schedule=schedule,
                 override=active_override,
@@ -1297,6 +1403,8 @@ def api_precob_submit(request):
                 delay_time=delay_time,
                 is_override=bool(active_override),
                 for_date=today,
+                created_by=request.user,
+                updated_by=request.user,
             )
 
         # Map checklist_data into explicit fields where possible
@@ -1374,6 +1482,8 @@ def api_precob_submit(request):
                 code=code,
                 other=other,
                 amount=amount,
+                created_by=request.user,
+                updated_by=request.user,
             ))
 
         # keep in-progress state persisted for later stages on the PreCOBSubmission
