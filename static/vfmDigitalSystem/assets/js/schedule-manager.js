@@ -1160,7 +1160,8 @@ class ScheduleManager {
         if (modalBody) modalBody.innerHTML = body;
         if (modalButton) {
             modalButton.textContent = confirmText;
-            modalButton.className = `btn btn-sm px-3 ${confirmClass}`;
+            modalButton.className = `btn btn-sm px-3 py-1.5 ${confirmClass}`;
+            modalButton.style.minWidth = '120px';
         }
 
         this.pendingAction = onConfirm;
