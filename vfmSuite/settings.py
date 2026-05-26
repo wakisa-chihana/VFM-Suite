@@ -58,6 +58,8 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    "tailwind",
+    "theme",
     "userManagement",
     "vfmDigitalSystem",
 ]
@@ -155,6 +157,9 @@ STATICFILES_DIRS = [
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+# Tailwind CSS Configuration
+TAILWIND_APP_NAME = "theme"
 
 # Custom User Model
 AUTH_USER_MODEL = 'userManagement.User'

@@ -47,15 +47,10 @@ function updateActiveNavLink() {
     };
 
     const currentPath = normalizePath(window.location.pathname);
-    const currentPage = window.location.pathname.split('/').pop() || '';
     const navLinks = document.querySelectorAll('.sidebar .nav-link');
 
-    console.log('Current Path:', currentPath);
-    console.log('Current Page:', currentPage);
-    console.log('Nav Links Count:', navLinks.length);
-
     if (navLinks.length > 0) {
-      navLinks.forEach((link, index) => {
+      navLinks.forEach(link => {
         link.classList.remove('active');
 
         const rawHref = link.getAttribute('href') || '';
@@ -68,17 +63,11 @@ function updateActiveNavLink() {
           linkPath = normalizePath(rawHref);
         }
 
-        console.log(`Link ${index}:`, rawHref, '→', linkPath);
+        // Only mark as active if current path equals link path OR current path starts with link path AND link path is not root
+        const isExactMatch = linkPath === currentPath;
+        const isSubMatch = currentPath.startsWith(linkPath) && linkPath !== '/' && linkPath !== '/vfmDigitalSystem';
 
-        // Check for exact path match, or if current path starts with link path (for sub-pages)
-        const isPathMatch = linkPath === currentPath;
-        const isSubPathMatch = currentPath.startsWith(linkPath + '/') && linkPath !== '/vfmDigitalSystem';
-        const isLegacyFileMatch = !!currentPage && rawHref.toLowerCase().endsWith(currentPage.toLowerCase());
-
-        console.log(`Link ${index} checks:`, { isPathMatch, isSubPathMatch, isLegacyFileMatch });
-
-        if (isPathMatch || isSubPathMatch || isLegacyFileMatch) {
-          console.log(`Link ${index} ACTIVATED:`, linkPath);
+        if (isExactMatch || isSubMatch) {
           link.classList.add('active');
         }
       });
