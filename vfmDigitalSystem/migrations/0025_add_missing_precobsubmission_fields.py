@@ -10,29 +10,4 @@ class Migration(migrations.Migration):
         ("vfmDigitalSystem", "0024_remove_precobsubmission_checklist_data_and_more"),
     ]
 
-    operations = [
-        migrations.AddField(
-            model_name='precobsubmission',
-            name='completed_at',
-            field=models.DateTimeField(blank=True, null=True),
-        ),
-        migrations.AddField(
-            model_name='precobsubmission',
-            name='for_date',
-            field=models.DateField(
-                blank=True,
-                help_text='Business date this Pre-COB submission (or draft) belongs to',
-                null=True,
-            ),
-        ),
-        migrations.AddField(
-            model_name='precobsubmission',
-            name='is_completed',
-            field=models.BooleanField(default=False),
-        ),
-        migrations.AddField(
-            model_name='precobsubmission',
-            name='max_unlocked_step',
-            field=models.PositiveSmallIntegerField(default=1),
-        ),
-    ]
+    operations = []
