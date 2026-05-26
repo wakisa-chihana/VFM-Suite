@@ -50,8 +50,12 @@ function updateActiveNavLink() {
     const currentPage = window.location.pathname.split('/').pop() || '';
     const navLinks = document.querySelectorAll('.sidebar .nav-link');
 
+    console.log('Current Path:', currentPath);
+    console.log('Current Page:', currentPage);
+    console.log('Nav Links Count:', navLinks.length);
+
     if (navLinks.length > 0) {
-      navLinks.forEach(link => {
+      navLinks.forEach((link, index) => {
         link.classList.remove('active');
 
         const rawHref = link.getAttribute('href') || '';
@@ -64,12 +68,17 @@ function updateActiveNavLink() {
           linkPath = normalizePath(rawHref);
         }
 
+        console.log(`Link ${index}:`, rawHref, '→', linkPath);
+
         // Check for exact path match, or if current path starts with link path (for sub-pages)
         const isPathMatch = linkPath === currentPath;
-        const isSubPathMatch = currentPath.startsWith(linkPath + '/');
+        const isSubPathMatch = currentPath.startsWith(linkPath + '/') && linkPath !== '/vfmDigitalSystem';
         const isLegacyFileMatch = !!currentPage && rawHref.toLowerCase().endsWith(currentPage.toLowerCase());
 
+        console.log(`Link ${index} checks:`, { isPathMatch, isSubPathMatch, isLegacyFileMatch });
+
         if (isPathMatch || isSubPathMatch || isLegacyFileMatch) {
+          console.log(`Link ${index} ACTIVATED:`, linkPath);
           link.classList.add('active');
         }
       });
