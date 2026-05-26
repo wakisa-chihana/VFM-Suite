@@ -262,7 +262,7 @@
           Quick Actions
           <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="ml-0.5"><polyline points="6 9 12 15 18 9"/></svg>
         </button>
-        <div id="quickActionsMenu" hidden class="absolute right-0 top-full mt-2 w-56 bg-white border border-border rounded-xl shadow-xl z-50 py-1 overflow-hidden">
+        <div id="quickActionsMenu" hidden class="absolute right-0 top-full mt-2 w-56 bg-white border border-border rounded-xl shadow-xl py-1 overflow-hidden" style="z-index:2000;">
           <a href="{% url 'schedules_export_excel' %}" class="flex items-center gap-2 px-3.5 py-2 text-xs text-text-secondary hover:bg-surface-hover transition-colors">
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#137333" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
             Export All Schedules
@@ -350,6 +350,37 @@
       </div>
     </div>
   </div>
+
+        <script>
+        document.addEventListener('DOMContentLoaded', function(){
+          var overrideForm = document.getElementById('overrideForm');
+          var overlay = document.getElementById('overrideConfirmOverlay');
+          var cancelBtn = document.getElementById('overrideConfirmCancel');
+          var okBtn = document.getElementById('overrideConfirmOk');
+          if (!overrideForm || !overlay || !cancelBtn || !okBtn) return;
+
+          overrideForm.addEventListener('submit', function(e){
+            if (this.dataset.confirmed === '1') {
+              // reset flag and allow submission
+              this.dataset.confirmed = '';
+              return;
+            }
+            e.preventDefault();
+            overlay.classList.add('open');
+          });
+
+          cancelBtn.addEventListener('click', function(){ overlay.classList.remove('open'); });
+          overlay.addEventListener('click', function(e){ if (e.target === overlay) overlay.classList.remove('open'); });
+
+          okBtn.addEventListener('click', function(){
+            // proceed with original form submit
+            overrideForm.dataset.confirmed = '1';
+            overlay.classList.remove('open');
+            // small timeout to allow overlay hide animation if any
+            setTimeout(function(){ overrideForm.submit(); }, 10);
+          });
+        });
+        </script>
 
   <!-- Override Banner -->
   <div class="mb-3 hidden" id="overrideBanner">
@@ -484,7 +515,19 @@
 
 <!-- Override Modal -->
 <div class="modal fade" id="overrideModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false">
-  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable" style="max-width: 460px;">
+  <style>
+    /* Blur backdrop for Bootstrap modals (applies to shown backdrops) */
+    .modal-backdrop.show {
+      background: rgba(0,0,0,0.45) !important;
+      -webkit-backdrop-filter: blur(12px) saturate(130%);
+      backdrop-filter: blur(12px) saturate(130%);
+      z-index: 1050 !important; /* Bootstrap default backdrop z-index */
+    }
+    /* Ensure override modal stacks above the backdrop but respect Bootstrap layering */
+    #overrideModal.modal { z-index: 1060 !important; }
+    #overrideModal .modal-dialog { max-width: 620px !important; }
+  </style>
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable" style="max-width: 620px;">
     <div class="modal-content border-0 shadow">
       <div class="modal-body p-4">
         <div class="d-flex align-items-start gap-3 mb-3">
@@ -556,6 +599,40 @@
     </div>
   </div>
 </div>
+
+      <!-- Override Apply Confirmation Overlay (stacks above override modal) -->
+      <style>
+        .override-confirm-overlay {
+          display: none; position: fixed; inset: 0; align-items: center; justify-content: center;
+          background: rgba(0,0,0,0.5); -webkit-backdrop-filter: blur(14px) saturate(130%); backdrop-filter: blur(14px) saturate(130%);
+          z-index: 1000005;
+        }
+        .override-confirm-overlay.open { display: flex; }
+        .override-confirm-modal {
+          background: #fff; border-radius: 10px; padding: 20px; width: 100%; max-width: 520px;
+          box-shadow: 0 18px 60px rgba(0,0,0,.35); z-index: 1000006;
+        }
+        .override-confirm-icon { width:36px;height:36px;border-radius:50%;background:#fff4ec;display:flex;align-items:center;justify-content:center;color:#c2410c;flex-shrink:0 }
+        .override-confirm-btns { display:flex; gap:10px; margin-top:16px }
+        .override-confirm-btns .btn { flex:1 }
+      </style>
+      <div class="override-confirm-overlay" id="overrideConfirmOverlay" aria-hidden="true">
+        <div class="override-confirm-modal" role="dialog" aria-modal="true" aria-labelledby="overrideConfirmTitle">
+          <div style="display:flex;align-items:flex-start;gap:12px;">
+            <div class="override-confirm-icon">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12" y2="17"/></svg>
+            </div>
+            <div style="flex:1">
+              <h5 id="overrideConfirmTitle" style="margin:0 0 6px;font-weight:700;">Apply Override</h5>
+              <p style="margin:0;color:#5f6368;font-size:0.95rem;">Apply this override and replace the assignee for the selected dates?</p>
+            </div>
+          </div>
+          <div class="override-confirm-btns">
+            <button type="button" class="btn btn-outline-secondary btn-sm" id="overrideConfirmCancel">Cancel</button>
+            <button type="button" class="btn btn-primary btn-sm" id="overrideConfirmOk">Apply Override</button>
+          </div>
+        </div>
+      </div>
 
 <!-- Swap Modal -->
 <div class="modal fade" id="swapModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false">
@@ -727,7 +804,7 @@
 </div>
 
 <!-- Override Context Menu -->
-<div id="overrideActionMenu" class="fixed z-[100] hidden bg-white border border-border rounded-lg shadow-lg py-1 min-w-[160px]" style="display: none;">
+<div id="overrideActionMenu" class="fixed hidden bg-white border border-border rounded-lg shadow-lg py-1 min-w-[160px]" style="display: none; z-index:2000;">
   <button id="overrideMenuModifyBtn" class="w-full text-left px-3 py-1.5 text-xs text-text-secondary hover:bg-surface-hover transition-colors flex items-center gap-2">
     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
     Modify Override
