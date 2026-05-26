@@ -4,745 +4,390 @@
 {% block title %}vfmDigitalSystem - Help & Escalation{% endblock %}
 
 {% block content %}
-<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-  
-  <!-- Official Alert Banner -->
-  <div class="mb-8 bg-blue-50 border-l-4 border-blue-600 rounded-r-lg p-4 flex flex-col sm:flex-row items-start gap-4 shadow-sm" role="alert">
-    <div class="flex-shrink-0 bg-blue-100 rounded-full w-11 h-11 flex items-center justify-center">
-      <svg class="w-6 h-6 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z"/></svg>
-    </div>
-    <div class="flex-1">
-      <h3 class="text-sm font-semibold text-gray-900">Need assistance with the Close of Business process?</h3>
-      <p class="mt-1 text-sm text-gray-600 leading-relaxed">
-        If you are experiencing issues with the close of business execution process, please follow the escalation matrix below. 
-        Our support team is available to provide guidance and resolve blocking issues promptly.
-      </p>
-    </div>
-    <div class="hidden sm:block flex-shrink-0">
-      <button onclick="document.querySelector('.escalation-matrix').scrollIntoView({behavior: 'smooth'})" class="inline-flex items-center px-3 py-1.5 border border-blue-600 text-sm font-medium rounded-md text-blue-600 bg-white hover:bg-blue-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-colors">
-        <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 14l-7 7m0 0l-7-7m7 7V3"/></svg>
-        View Matrix
-      </button>
-    </div>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600&family=Google+Sans+Text:wght@400;500&display=swap');
+
+  .help-page * { box-sizing: border-box; }
+  .help-page { font-family: 'Google Sans Text', 'Segoe UI', sans-serif; background: #fff; color: #202124; }
+
+  /* Banner */
+  .info-banner { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: #f8f9fa; border: 1px solid #e8eaed; border-radius: 8px; margin-bottom: 16px; }
+  .info-banner svg { flex-shrink: 0; color: #5f6368; }
+  .info-banner p { font-size: 12.5px; color: #5f6368; margin: 0; line-height: 1.4; }
+  .info-banner a { color: #1a73e8; text-decoration: none; font-weight: 500; }
+  .info-banner a:hover { text-decoration: underline; }
+
+  /* Escalation path chips */
+  .escalation-path { display: flex; align-items: center; gap: 6px; margin-bottom: 20px; flex-wrap: wrap; }
+  .esc-chip { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 16px; font-size: 11px; font-weight: 500; border: 1px solid; white-space: nowrap; }
+  .esc-chip-0 { background:#e6f4ea; color:#137333; border-color:#ceead6; }
+  .esc-chip-1 { background:#fef7e0; color:#a07500; border-color:#fde293; }
+  .esc-chip-2 { background:#e8f0fe; color:#1967d2; border-color:#d2e3fc; }
+  .esc-chip-3 { background:#fce8e6; color:#c5221f; border-color:#f5c6c5; }
+  .esc-arrow { color: #bdc1c6; font-size: 12px; }
+
+  /* Search */
+  .search-wrap { position: relative; margin-bottom: 20px; }
+  .search-wrap svg { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: #80868b; pointer-events: none; }
+  .search-input { width: 100%; padding: 8px 36px 8px 34px; border: 1px solid #e8eaed; border-radius: 24px; font-size: 13px; color: #202124; outline: none; background: #f8f9fa; transition: background .15s, border-color .15s, box-shadow .15s; }
+  .search-input:focus { background: #fff; border-color: #1a73e8; box-shadow: 0 1px 4px rgba(26,115,232,.18); }
+  .search-clear { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: none; border: none; cursor: pointer; color: #80868b; display: none; padding: 2px; line-height: 0; }
+  .search-clear:hover { color: #202124; }
+
+  /* Section heading */
+  .section-label { font-size: 11px; font-weight: 600; color: #5f6368; text-transform: uppercase; letter-spacing: .6px; margin-bottom: 10px; }
+
+  /* Contact list (Drive-style rows) */
+  .contact-list { border: 1px solid #e8eaed; border-radius: 8px; overflow: hidden; margin-bottom: 20px; }
+  .contact-row { display: flex; align-items: center; gap: 12px; padding: 9px 14px; border-bottom: 1px solid #f1f3f4; cursor: default; transition: background .12s; }
+  .contact-row:last-child { border-bottom: none; }
+  .contact-row:hover { background: #f8f9fa; }
+  .contact-avatar { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; flex-shrink: 0; }
+  .contact-info { flex: 1; min-width: 0; }
+  .contact-name { font-size: 13px; font-weight: 500; color: #202124; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .contact-role { font-size: 11.5px; color: #80868b; }
+  .contact-meta { display: flex; align-items: center; gap: 8px; }
+  .contact-number { font-size: 12px; color: #5f6368; white-space: nowrap; }
+  .icon-btn { background: none; border: none; cursor: pointer; padding: 5px; border-radius: 50%; color: #80868b; line-height: 0; transition: background .1s, color .1s; }
+  .icon-btn:hover { background: #e8eaed; color: #202124; }
+  .level-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+  .contact-badge { font-size: 10.5px; padding: 1px 7px; border-radius: 10px; font-weight: 500; white-space: nowrap; }
+
+  /* Escalation matrix table */
+  .matrix-wrap { border: 1px solid #e8eaed; border-radius: 8px; overflow: hidden; }
+  .matrix-header { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-bottom: 1px solid #e8eaed; background: #fff; }
+  .matrix-title { font-size: 13px; font-weight: 600; color: #202124; margin: 0; }
+  .matrix-actions { display: flex; gap: 6px; }
+  .mat-btn { display: inline-flex; align-items: center; gap: 4px; padding: 5px 10px; border: 1px solid #dadce0; border-radius: 4px; font-size: 12px; color: #3c4043; background: #fff; cursor: pointer; transition: background .1s; font-family: inherit; }
+  .mat-btn:hover { background: #f8f9fa; }
+  .matrix-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  .matrix-table thead th { padding: 8px 12px; text-align: left; font-size: 11px; font-weight: 600; color: #5f6368; text-transform: uppercase; letter-spacing: .5px; background: #f8f9fa; border-bottom: 1px solid #e8eaed; }
+  .matrix-table tbody tr { border-bottom: 1px solid #f1f3f4; transition: background .1s; }
+  .matrix-table tbody tr:last-child { border-bottom: none; }
+  .matrix-table tbody tr:hover { background: #f8f9fa; }
+  .matrix-table td { padding: 9px 12px; vertical-align: middle; color: #3c4043; }
+  .matrix-table td:first-child { border-left: 3px solid transparent; }
+  .tr-0 td:first-child { border-left-color: #137333; }
+  .tr-1 td:first-child { border-left-color: #a07500; }
+  .tr-2 td:first-child { border-left-color: #1967d2; }
+  .tr-3 td:first-child { border-left-color: #c5221f; }
+  .lvl-num { font-size: 12px; font-weight: 700; }
+  .time-chip { display: inline-flex; align-items: center; gap: 3px; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 500; }
+  .matrix-footer { padding: 8px 16px; background: #f8f9fa; border-top: 1px solid #e8eaed; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .matrix-note { font-size: 11px; color: #80868b; }
+
+  /* Emergency contacts side panel in table */
+  .emg-list { list-style: none; margin: 0; padding: 0; }
+  .emg-list li { padding: 3px 5px; border-radius: 4px; cursor: pointer; font-size: 11.5px; display: flex; justify-content: space-between; align-items: center; }
+  .emg-list li:hover { background: #f1f3f4; }
+  .emg-name { font-weight: 500; color: #202124; }
+  .emg-num { color: #80868b; margin-left: 4px; }
+
+  /* Responsive */
+  @media (max-width: 768px) {
+    .hide-mobile { display: none !important; }
+    .contact-meta { flex-direction: column; align-items: flex-end; gap: 3px; }
+  }
+  @media (max-width: 600px) {
+    .escalation-path { gap: 4px; }
+  }
+</style>
+
+<div class="help-page max-w-5xl mx-auto px-4 sm:px-6 py-6">
+
+  <!-- Info banner -->
+  <div class="info-banner">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+    <p>Experiencing issues with the Close of Business process? Follow the escalation matrix below or <a href="#" onclick="document.querySelector('.matrix-wrap').scrollIntoView({behavior:'smooth'});return false;">jump to the matrix</a>.</p>
   </div>
 
-  <!-- Official Escalation Path - Desktop Horizontal -->
-  <div class="hidden lg:block mb-8 escalation-matrix">
-    <div class="bg-white rounded-lg shadow-sm border border-gray-100 p-6">
-      <div class="flex justify-between items-center">
-        <!-- Level 0 -->
-        <div class="text-center flex-1">
-          <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800 mb-2">LEVEL 0</span>
-          <p class="text-sm font-semibold text-gray-900">EOD Support</p>
-          <p class="text-xs text-gray-500">Immediate Response</p>
-        </div>
-        <svg class="w-5 h-5 text-gray-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
-        <!-- Level 1 -->
-        <div class="text-center flex-1">
-          <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800 mb-2">LEVEL 1</span>
-          <p class="text-sm font-semibold text-gray-900">Backup Officers</p>
-          <p class="text-xs text-gray-500">Within 10 min</p>
-        </div>
-        <svg class="w-5 h-5 text-gray-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
-        <!-- Level 2 -->
-        <div class="text-center flex-1">
-          <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800 mb-2">LEVEL 2</span>
-          <p class="text-sm font-semibold text-gray-900">IT Manager</p>
-          <p class="text-xs text-gray-500">Within 15 min</p>
-        </div>
-        <svg class="w-5 h-5 text-gray-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
-        <!-- Level 3 -->
-        <div class="text-center flex-1">
-          <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800 mb-2">LEVEL 3</span>
-          <p class="text-sm font-semibold text-gray-900">The 3 C's</p>
-          <p class="text-xs text-gray-500">Within 30 min</p>
-        </div>
-      </div>
-    </div>
+  <!-- Escalation path -->
+  <div class="escalation-path">
+    <span class="esc-chip esc-chip-0"><span style="width:6px;height:6px;background:#137333;border-radius:50%;display:inline-block;"></span> L0 · EOD Support</span>
+    <span class="esc-arrow">›</span>
+    <span class="esc-chip esc-chip-1"><span style="width:6px;height:6px;background:#a07500;border-radius:50%;display:inline-block;"></span> L1 · Backup Officers</span>
+    <span class="esc-arrow">›</span>
+    <span class="esc-chip esc-chip-2"><span style="width:6px;height:6px;background:#1967d2;border-radius:50%;display:inline-block;"></span> L2 · IT Manager</span>
+    <span class="esc-arrow">›</span>
+    <span class="esc-chip esc-chip-3"><span style="width:6px;height:6px;background:#c5221f;border-radius:50%;display:inline-block;"></span> L3 · The 3 C's</span>
   </div>
 
-  <!-- Official Escalation Path - Mobile Vertical Timeline -->
-  <div class="lg:hidden mb-8 escalation-matrix">
-    <div class="bg-white rounded-lg shadow-sm border border-gray-100 p-6">
-      <div class="flex flex-col gap-4">
-        <!-- Level 0 -->
-        <div class="flex items-center gap-3">
-          <span class="inline-flex items-center px-3 py-1.5 rounded-full text-xs font-medium bg-green-100 text-green-800 min-w-[80px] justify-center">LEVEL 0</span>
-          <div>
-            <p class="text-sm font-semibold text-gray-900">EOD Support</p>
-            <p class="text-xs text-gray-500">Immediate Response</p>
-          </div>
-        </div>
-        <div class="flex justify-center text-gray-400"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 14l-7 7m0 0l-7-7m7 7V3"/></svg></div>
-        <!-- Level 1 -->
-        <div class="flex items-center gap-3">
-          <span class="inline-flex items-center px-3 py-1.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800 min-w-[80px] justify-center">LEVEL 1</span>
-          <div>
-            <p class="text-sm font-semibold text-gray-900">Backup Officers</p>
-            <p class="text-xs text-gray-500">Within 10 min</p>
-          </div>
-        </div>
-        <div class="flex justify-center text-gray-400"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 14l-7 7m0 0l-7-7m7 7V3"/></svg></div>
-        <!-- Level 2 -->
-        <div class="flex items-center gap-3">
-          <span class="inline-flex items-center px-3 py-1.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800 min-w-[80px] justify-center">LEVEL 2</span>
-          <div>
-            <p class="text-sm font-semibold text-gray-900">IT Manager</p>
-            <p class="text-xs text-gray-500">Within 15 min</p>
-          </div>
-        </div>
-        <div class="flex justify-center text-gray-400"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 14l-7 7m0 0l-7-7m7 7V3"/></svg></div>
-        <!-- Level 3 -->
-        <div class="flex items-center gap-3">
-          <span class="inline-flex items-center px-3 py-1.5 rounded-full text-xs font-medium bg-red-100 text-red-800 min-w-[80px] justify-center">LEVEL 3</span>
-          <div>
-            <p class="text-sm font-semibold text-gray-900">The 3 C's</p>
-            <p class="text-xs text-gray-500">Within 30 min</p>
-          </div>
-        </div>
-      </div>
-    </div>
+  <!-- Search -->
+  <div class="search-wrap">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+    <input type="text" class="search-input" id="contactSearch" placeholder="Search contacts…" autocomplete="off">
+    <button class="search-clear" id="clearSearch" aria-label="Clear">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </button>
   </div>
 
-  <!-- Search Bar -->
-  <div class="mb-8">
-    <div class="relative rounded-md shadow-sm">
-      <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-        <svg class="h-5 w-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+  <!-- Contacts -->
+  <div class="section-label">Contacts</div>
+  <div class="contact-list" id="contactList">
+
+    <!-- Kingsley Mbewe -->
+    <div class="contact-row contact-card" data-search="kingsley mbewe primary incident manager 0995443985">
+      <div class="contact-avatar" style="background:#e8f0fe;color:#1967d2;">KM</div>
+      <div class="contact-info">
+        <div class="contact-name">Kingsley Mbewe</div>
+        <div class="contact-role">Major Incident Manager</div>
       </div>
-      <input type="text" 
-             class="block w-full pl-10 pr-12 py-2.5 border border-gray-300 rounded-lg text-sm placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-shadow" 
-             placeholder="Search contacts by name, role, or phone number..." 
-             id="contactSearch"
-             aria-label="Search contacts">
-      <div class="absolute inset-y-0 right-0 pr-3 flex items-center">
-        <button class="text-gray-400 hover:text-gray-600 hidden" id="clearSearch">
-          <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+      <div class="contact-meta">
+        <span class="contact-number hide-mobile">+265 995 443 985</span>
+        <span class="contact-badge" style="background:#e6f4ea;color:#137333;">Primary · 24/7</span>
+        <button class="icon-btn" title="Copy phone" data-copy="+265995443985" data-label="Kingsley Mbewe's phone">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+        </button>
+        <button class="icon-btn" title="Copy email" data-copy="kingsley.mbewe@vfmdigitalsystem.com" data-label="Kingsley's email">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
         </button>
       </div>
     </div>
-  </div>
 
-  <!-- Contact Cards Grid -->
-  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8 contact-cards">
-    
-    <!-- Primary Contact Card -->
-    <div class="contact-card bg-white rounded-lg shadow-sm border border-gray-100 hover:shadow-md transition-shadow duration-200" data-search="kingsley mbewe primary incident manager 0995443985">
-      <div class="px-5 py-4 border-b border-gray-100 flex justify-between items-start">
-        <div>
-          <h3 class="text-sm font-semibold text-gray-900 flex items-center gap-2">
-            <svg class="w-4 h-4 text-blue-600" fill="currentColor" viewBox="0 0 20 20"><path d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z"/></svg>
-            Primary Contact
-          </h3>
-          <span class="inline-flex items-center mt-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-50 text-green-700">First Point of Contact</span>
-        </div>
-        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
-          <span class="w-2 h-2 bg-green-500 rounded-full mr-1.5 animate-pulse"></span>
-          24/7 Support
-        </span>
+    <!-- Linda Nyirenda -->
+    <div class="contact-row contact-card" data-search="linda nyirenda secondary deputy operations lead 0996635033">
+      <div class="contact-avatar" style="background:#fef7e0;color:#a07500;">LN</div>
+      <div class="contact-info">
+        <div class="contact-name">Linda Nyirenda</div>
+        <div class="contact-role">Deputy Operations Lead</div>
       </div>
-      <div class="p-5">
-        <div class="flex items-center mb-4">
-          <div class="flex-shrink-0 bg-blue-50 rounded-lg w-14 h-14 flex items-center justify-center mr-4">
-            <svg class="w-6 h-6 text-blue-600" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clip-rule="evenodd"/></svg>
-          </div>
-          <div>
-            <p class="text-base font-bold text-gray-900">Kingsley Mbewe</p>
-            <p class="text-sm text-gray-600">Major Incident Manager</p>
-          </div>
-        </div>
-        
-        <div class="mb-3">
-          <p class="text-xs font-semibold text-gray-400 uppercase tracking-wide">Mobile</p>
-          <div class="copy-wrapper relative group flex items-center justify-between py-1 rounded hover:bg-gray-50 transition-colors">
-            <span class="text-sm font-semibold text-gray-900 flex items-center gap-2">
-              <svg class="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"/></svg>
-              +265 995 443 985
-            </span>
-            <button class="copy-trigger opacity-0 group-hover:opacity-100 focus:opacity-100 p-1.5 rounded text-gray-400 hover:text-blue-600 hover:bg-gray-100 transition-all" data-phone="+265 995 443 985" data-name="Kingsley Mbewe" aria-label="Copy Kingsley Mbewe's phone number">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
-            </button>
-          </div>
-        </div>
-        
-        <div class="pt-3 border-t border-gray-100">
-          <p class="text-xs font-semibold text-gray-400 uppercase tracking-wide">Email</p>
-          <div class="copy-wrapper relative group flex items-center justify-between py-1 rounded hover:bg-gray-50 transition-colors">
-            <span class="text-sm font-semibold text-gray-900 truncate flex items-center gap-1">
-              <svg class="w-4 h-4 text-blue-600 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
-              kingsley.mbewe@vfmdigitalsystem.com
-            </span>
-            <button class="copy-trigger opacity-0 group-hover:opacity-100 focus:opacity-100 p-1.5 rounded text-gray-400 hover:text-blue-600 hover:bg-gray-100 transition-all" data-phone="kingsley.mbewe@vfmdigitalsystem.com" data-name="Kingsley Mbewe's email" aria-label="Copy Kingsley Mbewe's email">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
-            </button>
-          </div>
-        </div>
+      <div class="contact-meta">
+        <span class="contact-number hide-mobile">+265 996 635 033</span>
+        <span class="contact-badge" style="background:#fef7e0;color:#a07500;">L1 Backup</span>
+        <button class="icon-btn" title="Copy phone" data-copy="+265996635033" data-label="Linda Nyirenda's phone">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+        </button>
+        <button class="icon-btn" title="Copy email" data-copy="linda.nyirenda@vfmdigitalsystem.com" data-label="Linda's email">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+        </button>
       </div>
     </div>
 
-    <!-- Secondary Contact Card -->
-    <div class="contact-card bg-white rounded-lg shadow-sm border border-gray-100 hover:shadow-md transition-shadow duration-200" data-search="linda nyirenda deputy operations lead 0996635033">
-      <div class="px-5 py-4 border-b border-gray-100 flex justify-between items-start">
-        <div>
-          <h3 class="text-sm font-semibold text-gray-900 flex items-center gap-2">
-            <svg class="w-4 h-4 text-gray-500" fill="currentColor" viewBox="0 0 20 20"><path d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z"/></svg>
-            Secondary Contact
-          </h3>
-          <span class="inline-flex items-center mt-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-700">Level 1 Backup</span>
-        </div>
-        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-800">
-          <span class="w-2 h-2 bg-yellow-500 rounded-full mr-1.5 animate-pulse"></span>
-          Backup
-        </span>
+    <!-- Donald Kadzamira -->
+    <div class="contact-row contact-card" data-search="donald kadzamira tertiary senior it manager 0999834343">
+      <div class="contact-avatar" style="background:#e6f4ea;color:#137333;">DK</div>
+      <div class="contact-info">
+        <div class="contact-name">Donald Kadzamira</div>
+        <div class="contact-role">Senior IT Manager</div>
       </div>
-      <div class="p-5">
-        <div class="flex items-center mb-4">
-          <div class="flex-shrink-0 bg-gray-100 rounded-lg w-14 h-14 flex items-center justify-center mr-4">
-            <svg class="w-6 h-6 text-gray-600" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clip-rule="evenodd"/></svg>
-          </div>
-          <div>
-            <p class="text-base font-bold text-gray-900">Linda Nyirenda</p>
-            <p class="text-sm text-gray-600">Deputy Operations Lead</p>
-          </div>
-        </div>
-        
-        <div class="mb-3">
-          <p class="text-xs font-semibold text-gray-400 uppercase tracking-wide">Mobile</p>
-          <div class="copy-wrapper relative group flex items-center justify-between py-1 rounded hover:bg-gray-50 transition-colors">
-            <span class="text-sm font-semibold text-gray-900 flex items-center gap-2">
-              <svg class="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"/></svg>
-              +265 996 635 033
-            </span>
-            <button class="copy-trigger opacity-0 group-hover:opacity-100 focus:opacity-100 p-1.5 rounded text-gray-400 hover:text-blue-600 hover:bg-gray-100 transition-all" data-phone="+265 996 635 033" data-name="Linda Nyirenda" aria-label="Copy Linda Nyirenda's phone number">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
-            </button>
-          </div>
-        </div>
-        
-        <div class="pt-3 border-t border-gray-100">
-          <p class="text-xs font-semibold text-gray-400 uppercase tracking-wide">Email</p>
-          <div class="copy-wrapper relative group flex items-center justify-between py-1 rounded hover:bg-gray-50 transition-colors">
-            <span class="text-sm font-semibold text-gray-900 truncate flex items-center gap-1">
-              <svg class="w-4 h-4 text-gray-500 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
-              linda.nyirenda@vfmdigitalsystem.com
-            </span>
-            <button class="copy-trigger opacity-0 group-hover:opacity-100 focus:opacity-100 p-1.5 rounded text-gray-400 hover:text-blue-600 hover:bg-gray-100 transition-all" data-phone="linda.nyirenda@vfmdigitalsystem.com" data-name="Linda Nyirenda's email" aria-label="Copy Linda Nyirenda's email">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
-            </button>
-          </div>
-        </div>
+      <div class="contact-meta">
+        <span class="contact-number hide-mobile">+265 999 834 343</span>
+        <span class="contact-badge" style="background:#e8f0fe;color:#1967d2;">L2 Escalation</span>
+        <button class="icon-btn" title="Copy phone" data-copy="+265999834343" data-label="Donald Kadzamira's phone">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+        </button>
+        <button class="icon-btn" title="Copy email" data-copy="donald.kadzamira@vfmdigitalsystem.com" data-label="Donald's email">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+        </button>
       </div>
     </div>
 
-    <!-- Tertiary Contact Card -->
-    <div class="contact-card bg-white rounded-lg shadow-sm border border-gray-100 hover:shadow-md transition-shadow duration-200" data-search="donald kadzamira senior it manager 0999834343">
-      <div class="px-5 py-4 border-b border-gray-100 flex justify-between items-start">
-        <div>
-          <h3 class="text-sm font-semibold text-gray-900 flex items-center gap-2">
-            <svg class="w-4 h-4 text-cyan-600" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clip-rule="evenodd"/></svg>
-            Tertiary Contact
-          </h3>
-          <span class="inline-flex items-center mt-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-cyan-50 text-cyan-700">Level 2 Escalation</span>
-        </div>
-        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-cyan-100 text-cyan-800">
-          <span class="w-2 h-2 bg-green-500 rounded-full mr-1.5 animate-pulse"></span>
-          IT Manager
-        </span>
+    <!-- Precious Nyondo -->
+    <div class="contact-row contact-card" data-search="precious nyondo operations coordinator 0994980522">
+      <div class="contact-avatar" style="background:#fce8e6;color:#c5221f;">PN</div>
+      <div class="contact-info">
+        <div class="contact-name">Precious Nyondo</div>
+        <div class="contact-role">Operations Coordinator</div>
       </div>
-      <div class="p-5">
-        <div class="flex items-center mb-4">
-          <div class="flex-shrink-0 bg-cyan-50 rounded-lg w-14 h-14 flex items-center justify-center mr-4">
-            <svg class="w-6 h-6 text-cyan-600" fill="currentColor" viewBox="0 0 20 20"><path d="M9 4.804A7.968 7.968 0 005.5 4c-1.255 0-2.443.29-3.5.804v10A7.969 7.969 0 015.5 14c1.669 0 3.218.51 4.5 1.385A7.962 7.962 0 0114.5 14c1.255 0 2.443.29 3.5.804v-10A7.968 7.968 0 0014.5 4c-1.255 0-2.443.29-3.5.804V12a1 1 0 11-2 0V4.804z"/></svg>
-          </div>
-          <div>
-            <p class="text-base font-bold text-gray-900">Donald Kadzamira</p>
-            <p class="text-sm text-gray-600">Senior IT Manager</p>
-          </div>
-        </div>
-        
-        <div class="mb-3">
-          <p class="text-xs font-semibold text-gray-400 uppercase tracking-wide">Mobile</p>
-          <div class="copy-wrapper relative group flex items-center justify-between py-1 rounded hover:bg-gray-50 transition-colors">
-            <span class="text-sm font-semibold text-gray-900 flex items-center gap-2">
-              <svg class="w-4 h-4 text-cyan-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"/></svg>
-              +265 999 834 343
-            </span>
-            <button class="copy-trigger opacity-0 group-hover:opacity-100 focus:opacity-100 p-1.5 rounded text-gray-400 hover:text-blue-600 hover:bg-gray-100 transition-all" data-phone="+265 999 834 343" data-name="Donald Kadzamira" aria-label="Copy Donald Kadzamira's phone number">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
-            </button>
-          </div>
-        </div>
-        
-        <div class="pt-3 border-t border-gray-100">
-          <p class="text-xs font-semibold text-gray-400 uppercase tracking-wide">Email</p>
-          <div class="copy-wrapper relative group flex items-center justify-between py-1 rounded hover:bg-gray-50 transition-colors">
-            <span class="text-sm font-semibold text-gray-900 truncate flex items-center gap-1">
-              <svg class="w-4 h-4 text-cyan-600 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
-              donald.kadzamira@vfmdigitalsystem.com
-            </span>
-            <button class="copy-trigger opacity-0 group-hover:opacity-100 focus:opacity-100 p-1.5 rounded text-gray-400 hover:text-blue-600 hover:bg-gray-100 transition-all" data-phone="donald.kadzamira@vfmdigitalsystem.com" data-name="Donald Kadzamira's email" aria-label="Copy Donald Kadzamira's email">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
-            </button>
-          </div>
-        </div>
+      <div class="contact-meta">
+        <span class="contact-number hide-mobile">+265 994 980 522</span>
+        <span class="contact-badge" style="background:#f8f9fa;color:#5f6368;">Available</span>
+        <button class="icon-btn" title="Copy phone" data-copy="+265994980522" data-label="Precious Nyondo's phone">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+        </button>
+        <button class="icon-btn" title="Copy email" data-copy="precious.nyondo@vfmdigitalsystem.com" data-label="Precious's email">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+        </button>
       </div>
     </div>
 
-    <!-- Fourth Contact Card -->
-    <div class="contact-card bg-white rounded-lg shadow-sm border border-gray-100 hover:shadow-md transition-shadow duration-200" data-search="precious nyondo operations coordinator 0994980522">
-      <div class="px-5 py-4 border-b border-gray-100 flex justify-between items-start">
-        <div>
-          <h3 class="text-sm font-semibold text-gray-900 flex items-center gap-2">
-            <svg class="w-4 h-4 text-green-600" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/></svg>
-            Fourth Contact
-          </h3>
-          <span class="inline-flex items-center mt-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-50 text-green-700">Operations Support</span>
-        </div>
-        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
-          <span class="w-2 h-2 bg-green-500 rounded-full mr-1.5 animate-pulse"></span>
-          Available
-        </span>
+    <!-- Theodora Ntaba -->
+    <div class="contact-row contact-card" data-search="theodora ntaba 0999167494">
+      <div class="contact-avatar" style="background:#f3e8fd;color:#7627bb;">TN</div>
+      <div class="contact-info">
+        <div class="contact-name">Theodora Ntaba</div>
+        <div class="contact-role">Emergency Contact</div>
       </div>
-      <div class="p-5">
-        <div class="flex items-center mb-4">
-          <div class="flex-shrink-0 bg-green-50 rounded-lg w-14 h-14 flex items-center justify-center mr-4">
-            <svg class="w-6 h-6 text-green-600" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/></svg>
-          </div>
-          <div>
-            <p class="text-base font-bold text-gray-900">Precious Nyondo</p>
-            <p class="text-sm text-gray-600">Operations Coordinator</p>
-          </div>
-        </div>
-        
-        <div class="mb-3">
-          <p class="text-xs font-semibold text-gray-400 uppercase tracking-wide">Mobile</p>
-          <div class="copy-wrapper relative group flex items-center justify-between py-1 rounded hover:bg-gray-50 transition-colors">
-            <span class="text-sm font-semibold text-gray-900 flex items-center gap-2">
-              <svg class="w-4 h-4 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"/></svg>
-              +265 994 980 522
-            </span>
-            <button class="copy-trigger opacity-0 group-hover:opacity-100 focus:opacity-100 p-1.5 rounded text-gray-400 hover:text-blue-600 hover:bg-gray-100 transition-all" data-phone="+265 994 980 522" data-name="Precious Nyondo" aria-label="Copy Precious Nyondo's phone number">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
-            </button>
-          </div>
-        </div>
-        
-        <div class="pt-3 border-t border-gray-100">
-          <p class="text-xs font-semibold text-gray-400 uppercase tracking-wide">Email</p>
-          <div class="copy-wrapper relative group flex items-center justify-between py-1 rounded hover:bg-gray-50 transition-colors">
-            <span class="text-sm font-semibold text-gray-900 truncate flex items-center gap-1">
-              <svg class="w-4 h-4 text-green-600 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
-              precious.nyondo@vfmdigitalsystem.com
-            </span>
-            <button class="copy-trigger opacity-0 group-hover:opacity-100 focus:opacity-100 p-1.5 rounded text-gray-400 hover:text-blue-600 hover:bg-gray-100 transition-all" data-phone="precious.nyondo@vfmdigitalsystem.com" data-name="Precious Nyondo's email" aria-label="Copy Precious Nyondo's email">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
-            </button>
-          </div>
-        </div>
+      <div class="contact-meta">
+        <span class="contact-number hide-mobile">+265 999 167 494</span>
+        <span class="contact-badge" style="background:#f8f9fa;color:#5f6368;">On-call</span>
+        <button class="icon-btn" title="Copy phone" data-copy="+265999167494" data-label="Theodora Ntaba's phone">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+        </button>
       </div>
     </div>
-  </div>
 
-  <!-- Official Escalation Matrix Table -->
-  <div class="escalation-matrix bg-white rounded-lg shadow-sm border border-gray-100 overflow-hidden">
-    <div class="px-5 py-4 border-b border-gray-100 flex flex-col sm:flex-row justify-between sm:items-center gap-4">
-      <div>
-        <h2 class="text-lg font-semibold text-gray-900 flex items-center gap-2">
-          <svg class="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 5a1 1 0 011-1h4a1 1 0 011 1v5a1 1 0 01-1 1H5a1 1 0 01-1-1V5zm10 0a1 1 0 011-1h4a1 1 0 011 1v5a1 1 0 01-1 1h-4a1 1 0 01-1-1V5zM4 15a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1H5a1 1 0 01-1-1v-4zm10 0a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1v-4z"/></svg>
-          Escalation Matrix
-        </h2>
-        <p class="mt-1 text-sm text-gray-500">Official escalation process for issue resolution</p>
-      </div>
-      <div class="flex items-center gap-2">
-        <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-green-50 text-green-700 border border-green-200">L0</span>
-        <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-yellow-50 text-yellow-700 border border-yellow-200">L1</span>
-        <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-50 text-blue-700 border border-blue-200">L2</span>
-        <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-red-50 text-red-700 border border-red-200">L3</span>
-      </div>
-    </div>
-    
-    <div class="overflow-x-auto">
-      <table class="min-w-full divide-y divide-gray-200">
-        <thead class="bg-gray-50">
-          <tr>
-            <th class="pl-4 pr-3 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Level</th>
-            <th class="px-3 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Role / Contact</th>
-            <th class="px-3 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Escalation Criteria</th>
-            <th class="px-3 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Response Time</th>
-            <th class="px-3 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Contact Method</th>
-            <th class="pl-3 pr-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Contact List</th>
-          </tr>
-        </thead>
-        <tbody class="bg-white divide-y divide-gray-100">
-          <!-- Level 0 -->
-          <tr class="hover:bg-gray-50 transition-colors border-l-4 border-green-500">
-            <td class="pl-4 pr-3 py-4 whitespace-nowrap">
-              <span class="font-bold text-lg text-green-600">0</span>
-            </td>
-            <td class="px-3 py-4 whitespace-nowrap">
-              <div class="flex items-center gap-2">
-                <svg class="w-4 h-4 text-green-600" fill="currentColor" viewBox="0 0 20 20"><path d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z"/></svg>
-                <span class="font-semibold text-sm text-gray-900">EOD Support Officer</span>
-              </div>
-            </td>
-            <td class="px-3 py-4 text-sm text-gray-600">First point of contact for EOD issue</td>
-            <td class="px-3 py-4 whitespace-nowrap">
-              <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-green-100 text-green-800">
-                <svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                Immediate
-              </span>
-            </td>
-            <td class="px-3 py-4 text-sm text-gray-500">
-              <span class="flex items-center gap-1 flex-wrap">
-                <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.477 2 2 6.477 2 12s4.477 10 10 10 10-4.477 10-10S17.523 2 12 2zm4.5 12.5h-3.5v4h-2v-4H7.5l4.5-5 4.5 5z"/></svg> Teams /
-                <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.477 2 2 6.477 2 12s4.477 10 10 10 10-4.477 10-10S17.523 2 12 2zm4.5 12.5h-3.5v4h-2v-4H7.5l4.5-5 4.5 5z"/></svg> Slack /
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"/></svg> Phone
-              </span>
-            </td>
-            <td class="pl-3 pr-4 py-4 bg-gray-50/50 border-l border-gray-200" rowspan="5">
-              <div class="bg-white p-3 rounded border border-gray-100">
-                <p class="text-xs font-semibold text-blue-600 mb-2 flex items-center gap-1">
-                  <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path d="M13 6a3 3 0 11-6 0 3 3 0 016 0zM18 8a2 2 0 11-4 0 2 2 0 014 0zM14 15a4 4 0 00-8 0v3h8v-3zM6 8a2 2 0 11-4 0 2 2 0 014 0zM16 18v-3a5.972 5.972 0 00-.75-2.906A3.005 3.005 0 0119 15v3h-3zM4.75 12.094A5.973 5.973 0 004 15v3H1v-3a3 3 0 013.75-2.906z"/></svg>
-                  Emergency Contact List
-                </p>
-                <ol class="space-y-1.5">
-                  <li class="emergency-contact text-xs cursor-pointer hover:bg-gray-100 rounded px-1 py-0.5 transition-colors flex items-center justify-between group" data-phone="0996635033" data-name="Linda Nyirenda" title="Click to copy number">
-                    <span><span class="font-semibold">Linda Nyirenda:</span> <span class="text-gray-500">099 6635 033</span></span>
-                    <svg class="w-3 h-3 text-gray-400 opacity-0 group-hover:opacity-100 transition-opacity" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
-                  </li>
-                  <li class="emergency-contact text-xs cursor-pointer hover:bg-gray-100 rounded px-1 py-0.5 transition-colors flex items-center justify-between group" data-phone="0995443985" data-name="Kingsley Mbewe" title="Click to copy number">
-                    <span><span class="font-semibold">Kingsley Mbewe:</span> <span class="text-gray-500">099 5443 985</span></span>
-                    <svg class="w-3 h-3 text-gray-400 opacity-0 group-hover:opacity-100 transition-opacity" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
-                  </li>
-                  <li class="emergency-contact text-xs cursor-pointer hover:bg-gray-100 rounded px-1 py-0.5 transition-colors flex items-center justify-between group" data-phone="0999834343" data-name="Donald Kadzamira" title="Click to copy number">
-                    <span><span class="font-semibold">Donald Kadzamira:</span> <span class="text-gray-500">099 9834 343</span></span>
-                    <svg class="w-3 h-3 text-gray-400 opacity-0 group-hover:opacity-100 transition-opacity" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
-                  </li>
-                  <li class="emergency-contact text-xs cursor-pointer hover:bg-gray-100 rounded px-1 py-0.5 transition-colors flex items-center justify-between group" data-phone="0994980522" data-name="Precious Nyondo" title="Click to copy number">
-                    <span><span class="font-semibold">Precious Nyondo:</span> <span class="text-gray-500">099 4980 522</span></span>
-                    <svg class="w-3 h-3 text-gray-400 opacity-0 group-hover:opacity-100 transition-opacity" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
-                  </li>
-                  <li class="emergency-contact text-xs cursor-pointer hover:bg-gray-100 rounded px-1 py-0.5 transition-colors flex items-center justify-between group" data-phone="0999167494" data-name="Theodora Ntaba" title="Click to copy number">
-                    <span><span class="font-semibold">Theodora Ntaba:</span> <span class="text-gray-500">099 9167 494</span></span>
-                    <svg class="w-3 h-3 text-gray-400 opacity-0 group-hover:opacity-100 transition-opacity" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
-                  </li>
-                </ol>
-              </div>
-            </td>
-          </tr>
-          <!-- Level 1 -->
-          <tr class="hover:bg-gray-50 transition-colors border-l-4 border-yellow-500">
-            <td class="pl-4 pr-3 py-4 whitespace-nowrap">
-              <span class="font-bold text-lg text-yellow-600">1</span>
-            </td>
-            <td class="px-3 py-4 whitespace-nowrap">
-              <div class="flex items-center gap-2">
-                <svg class="w-4 h-4 text-yellow-600" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clip-rule="evenodd"/></svg>
-                <span class="font-semibold text-sm text-gray-900">EOD Backup Officers</span>
-              </div>
-            </td>
-            <td class="px-3 py-4 text-sm text-gray-600">Primary officer unavailable or requires assistance</td>
-            <td class="px-3 py-4 whitespace-nowrap">
-              <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">
-                <svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                &lt; 10 minutes
-              </span>
-            </td>
-            <td class="px-3 py-4 text-sm text-gray-500">
-              <span class="flex items-center gap-1 flex-wrap">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"/></svg> Phone /
-                <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.477 2 2 6.477 2 12s4.477 10 10 10 10-4.477 10-10S17.523 2 12 2zm4.5 12.5h-3.5v4h-2v-4H7.5l4.5-5 4.5 5z"/></svg> Teams Group Call
-              </span>
-            </td>
-          </tr>
-          <!-- Level 2 -->
-          <tr class="hover:bg-gray-50 transition-colors border-l-4 border-blue-500">
-            <td class="pl-4 pr-3 py-4 whitespace-nowrap">
-              <span class="font-bold text-lg text-blue-600">2</span>
-            </td>
-            <td class="px-3 py-4 whitespace-nowrap">
-              <div class="flex items-center gap-2">
-                <svg class="w-4 h-4 text-blue-600" fill="currentColor" viewBox="0 0 20 20"><path d="M9 4.804A7.968 7.968 0 005.5 4c-1.255 0-2.443.29-3.5.804v10A7.969 7.969 0 015.5 14c1.669 0 3.218.51 4.5 1.385A7.962 7.962 0 0114.5 14c1.255 0 2.443.29 3.5.804v-10A7.968 7.968 0 0014.5 4c-1.255 0-2.443.29-3.5.804V12a1 1 0 11-2 0V4.804z"/></svg>
-                <span class="font-semibold text-sm text-gray-900">IT Manager</span>
-              </div>
-            </td>
-            <td class="px-3 py-4 text-sm text-gray-600">Issue unresolved after 30 mins or critical system failure</td>
-            <td class="px-3 py-4 whitespace-nowrap">
-              <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
-                <svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                &lt; 15 minutes
-              </span>
-            </td>
-            <td class="px-3 py-4 text-sm text-gray-500">
-              <span class="flex items-center gap-1 flex-wrap">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"/></svg> Direct Call +
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg> Email Follow-up
-              </span>
-            </td>
-          </tr>
-          <!-- Level 3 -->
-          <tr class="hover:bg-gray-50 transition-colors border-l-4 border-red-500">
-            <td class="pl-4 pr-3 py-4 whitespace-nowrap">
-              <span class="font-bold text-lg text-red-600">3</span>
-            </td>
-            <td class="px-3 py-4 whitespace-nowrap">
-              <div class="flex items-center gap-2">
-                <svg class="w-4 h-4 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L4.082 16.5c-.77.833.192 2.5 1.732 2.5z"/></svg>
-                <span class="font-semibold text-sm text-gray-900">The 3 C's</span>
-              </div>
-            </td>
-            <td class="px-3 py-4 text-sm text-gray-600">Major business impact; unresolved after IT Manager engagement</td>
-            <td class="px-3 py-4 whitespace-nowrap">
-              <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-red-100 text-red-800">
-                <svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                &lt; 30 minutes
-              </span>
-            </td>
-            <td class="px-3 py-4 text-sm text-gray-500">
-              <span class="flex items-center gap-1 flex-wrap">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"/></svg> Emergency Line +
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg> Email
-              </span>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-    
-    <div class="px-5 py-3 bg-gray-50 border-t border-gray-200 flex flex-col sm:flex-row justify-between items-center gap-3">
-      <p class="text-xs text-gray-500 flex items-center gap-1">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M12 2a10 10 0 100 20 10 10 0 000-20z"/></svg>
-        Escalation levels must be followed sequentially unless critical system failure occurs.
-      </p>
-      <div class="flex items-center gap-2">
-        <button onclick="exportContacts()" class="inline-flex items-center px-3 py-1.5 border border-blue-300 text-xs font-medium rounded-md text-blue-700 bg-white hover:bg-blue-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-colors">
-          <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+  </div><!-- /contact-list -->
+
+  <!-- Escalation Matrix -->
+  <div class="section-label">Escalation Matrix</div>
+  <div class="matrix-wrap">
+    <div class="matrix-header">
+      <span class="matrix-title">Official Escalation Process</span>
+      <div class="matrix-actions">
+        <button class="mat-btn" onclick="exportContacts()">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
           Export
         </button>
-        <button onclick="window.print()" class="inline-flex items-center px-3 py-1.5 border border-gray-300 text-xs font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-500 transition-colors">
-          <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+        <button class="mat-btn" onclick="window.print()">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
           Print
         </button>
       </div>
     </div>
+    <div style="overflow-x:auto;">
+      <table class="matrix-table">
+        <thead>
+          <tr>
+            <th style="width:48px;">Level</th>
+            <th>Role / Contact</th>
+            <th class="hide-mobile">Escalation Criteria</th>
+            <th>Response</th>
+            <th class="hide-mobile">Method</th>
+            <th>Emergency Contacts</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="tr-0">
+            <td><span class="lvl-num" style="color:#137333;">0</span></td>
+            <td style="font-weight:500;font-size:12.5px;">EOD Support Officer</td>
+            <td class="hide-mobile" style="color:#5f6368;">First point of contact for EOD issue</td>
+            <td><span class="time-chip" style="background:#e6f4ea;color:#137333;">&lt; 5 min</span></td>
+            <td class="hide-mobile" style="color:#5f6368;">Teams / Slack / Phone</td>
+            <td rowspan="4" style="vertical-align:top;padding:10px 12px;">
+              <ul class="emg-list">
+                <li class="emg-copy" data-copy="099 5443 985" data-label="Kingsley Mbewe">
+                  <span><span class="emg-name">Kingsley Mbewe</span><span class="emg-num">099 5443 985</span></span>
+                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:#bdc1c6;flex-shrink:0;"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+                </li>
+                <li class="emg-copy" data-copy="099 6635 033" data-label="Linda Nyirenda">
+                  <span><span class="emg-name">Linda Nyirenda</span><span class="emg-num">099 6635 033</span></span>
+                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:#bdc1c6;flex-shrink:0;"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+                </li>
+                <li class="emg-copy" data-copy="0999834343" data-label="Donald Kadzamira">
+                  <span><span class="emg-name">Donald Kadzamira</span><span class="emg-num">099 9834 343</span></span>
+                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:#bdc1c6;flex-shrink:0;"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+                </li>
+                <li class="emg-copy" data-copy="0994980522" data-label="Precious Nyondo">
+                  <span><span class="emg-name">Precious Nyondo</span><span class="emg-num">099 4980 522</span></span>
+                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:#bdc1c6;flex-shrink:0;"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+                </li>
+                <li class="emg-copy" data-copy="0999167494" data-label="Theodora Ntaba">
+                  <span><span class="emg-name">Theodora Ntaba</span><span class="emg-num">099 9167 494</span></span>
+                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:#bdc1c6;flex-shrink:0;"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+                </li>
+              </ul>
+            </td>
+          </tr>
+          <tr class="tr-1">
+            <td><span class="lvl-num" style="color:#a07500;">1</span></td>
+            <td style="font-weight:500;font-size:12.5px;">EOD Backup Officers</td>
+            <td class="hide-mobile" style="color:#5f6368;">Primary officer unavailable or requires assistance</td>
+            <td><span class="time-chip" style="background:#fef7e0;color:#a07500;">&lt; 10 min</span></td>
+            <td class="hide-mobile" style="color:#5f6368;">Phone / Teams Group Call</td>
+          </tr>
+          <tr class="tr-2">
+            <td><span class="lvl-num" style="color:#1967d2;">2</span></td>
+            <td style="font-weight:500;font-size:12.5px;">IT Manager</td>
+            <td class="hide-mobile" style="color:#5f6368;">Unresolved after 30 mins or critical system failure</td>
+            <td><span class="time-chip" style="background:#e8f0fe;color:#1967d2;">&lt; 15 min</span></td>
+            <td class="hide-mobile" style="color:#5f6368;">Direct Call + Email</td>
+          </tr>
+          <tr class="tr-3">
+            <td><span class="lvl-num" style="color:#c5221f;">3</span></td>
+            <td style="font-weight:500;font-size:12.5px;">The 3 C's</td>
+            <td class="hide-mobile" style="color:#5f6368;">Major business impact; unresolved after IT Manager</td>
+            <td><span class="time-chip" style="background:#fce8e6;color:#c5221f;">&lt; 30 min</span></td>
+            <td class="hide-mobile" style="color:#5f6368;">Emergency Line + Email</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="matrix-footer">
+      <span class="matrix-note">Escalation levels must be followed sequentially unless critical system failure occurs.</span>
+    </div>
   </div>
 
-</div>
+</div><!-- /help-page -->
 
 {% endblock %}
 
 {% block extra_js %}
 <script>
-  (function(){
-    // Toast notification system
-    function showToast(msg, type = 'success'){
-      // Remove existing toasts
-      document.querySelectorAll('.toast-custom').forEach(function(t){ t.remove(); });
-      
-      var icons = {
-        success: '<svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>',
-        error: '<svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>',
-        info: '<svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M12 2a10 10 0 100 20 10 10 0 000-20z"/></svg>'
-      };
-      
-      var el = document.createElement('div');
-      el.className = 'toast-custom';
-      el.style.cssText = 'position:fixed;right:20px;bottom:20px;z-index:9999;' +
-        'padding:12px 20px;border-radius:8px;font-size:0.875rem;font-weight:500;' +
-        'box-shadow:0 8px 32px rgba(0,0,0,0.12);display:flex;align-items:center;' +
-        'gap:8px;min-width:250px;animation:slideInUp 0.3s ease-out;';
-      
-      if(type === 'success'){
-        el.style.background = '#166534';
-        el.style.color = 'white';
-      } else if(type === 'error'){
-        el.style.background = '#991b1b';
-        el.style.color = 'white';
-      } else {
-        el.style.background = '#1e40af';
-        el.style.color = 'white';
-      }
-      
-      el.innerHTML = (icons[type] || '') + msg;
-      document.body.appendChild(el);
-      
-      setTimeout(function(){ 
-        el.style.transition = 'opacity 0.3s ease, transform 0.3s ease';
-        el.style.opacity = '0';
-        el.style.transform = 'translateY(20px)';
-        setTimeout(function(){ el.remove(); }, 300);
-      }, 2500);
-    }
+(function(){
+  function toast(msg, ok){
+    document.querySelectorAll('.__toast').forEach(function(t){t.remove();});
+    var el = document.createElement('div');
+    el.className = '__toast';
+    el.style.cssText = 'position:fixed;bottom:20px;right:20px;z-index:9999;padding:9px 16px;border-radius:6px;font-size:12.5px;font-weight:500;box-shadow:0 2px 10px rgba(0,0,0,.15);display:flex;align-items:center;gap:7px;background:'+(ok?'#1e8e3e':'#d93025')+';color:#fff;font-family:inherit;';
+    el.innerHTML = (ok ? '✓ ' : '✗ ') + msg;
+    document.body.appendChild(el);
+    setTimeout(function(){ el.style.opacity='0'; el.style.transition='opacity .25s'; setTimeout(function(){ el.remove(); },260); }, 2200);
+  }
 
-    // Add keyframe for toast animation
-    if(!document.getElementById('toast-keyframes')){
-      var style = document.createElement('style');
-      style.id = 'toast-keyframes';
-      style.textContent = '@keyframes slideInUp { from { transform: translateY(100%); opacity: 0; } to { transform: translateY(0); opacity: 1; } }';
-      document.head.appendChild(style);
-    }
+  function doCopy(text, label){
+    var clean = text.replace(/\s+/g,'');
+    try {
+      navigator.clipboard.writeText(clean).then(function(){ toast('Copied ' + label, true); }).catch(function(){ fallback(clean, label); });
+    } catch(e){ fallback(clean, label); }
+  }
 
-    // Copy text to clipboard
-    function copyText(text, name, element){
-      if(!text){
-        showToast('No content to copy', 'error');
-        return;
-      }
-      
-      // Clean phone number for copying
-      var cleanText = text.replace(/\s+/g, '').trim();
-      
-      try{ 
-        navigator.clipboard.writeText(cleanText).then(function(){
-          showToast('Copied: ' + name, 'success');
-          
-          // Visual feedback on element
-          if(element){
-            element.classList.add('text-green-600');
-            setTimeout(function(){ element.classList.remove('text-green-600'); }, 1500);
-          }
-        }).catch(function(err){
-          fallbackCopy(cleanText, name, element);
-        });
-      }
-      catch(e){
-        fallbackCopy(cleanText, name, element);
-      }
-    }
-    
-    // Fallback copy method for older browsers
-    function fallbackCopy(text, name, element){
-      var ta = document.createElement('textarea'); 
-      ta.value = text; 
-      ta.style.position = 'fixed';
-      ta.style.left = '-9999px';
-      document.body.appendChild(ta); 
-      ta.select(); 
-      try {
-        document.execCommand('copy');
-        showToast('Copied: ' + name, 'success');
-        if(element){
-          element.classList.add('text-green-600');
-          setTimeout(function(){ element.classList.remove('text-green-600'); }, 1500);
-        }
-      } catch(err) {
-        showToast('Failed to copy. Please try manually.', 'error');
-      }
-      ta.remove();
-    }
+  function fallback(text, label){
+    var ta = document.createElement('textarea');
+    ta.value = text; ta.style.position='fixed'; ta.style.left='-9999px';
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); toast('Copied ' + label, true); }
+    catch(e) { toast('Copy failed', false); }
+    ta.remove();
+  }
 
-    // Attach copy handlers to copy buttons
-    document.querySelectorAll('.copy-trigger').forEach(function(btn){
-      btn.addEventListener('click', function(e){ 
-        e.preventDefault(); 
-        e.stopPropagation();
-        var text = btn.getAttribute('data-phone'); 
-        var name = btn.getAttribute('data-name'); 
-        copyText(text, name, btn);
+  // Copy buttons
+  document.querySelectorAll('[data-copy]').forEach(function(el){
+    el.addEventListener('click', function(e){ e.stopPropagation(); doCopy(el.dataset.copy, el.dataset.label || el.dataset.copy); });
+  });
+
+  // Emergency contact rows
+  document.querySelectorAll('.emg-copy').forEach(function(li){
+    li.addEventListener('click', function(){ doCopy(li.dataset.copy, li.dataset.label); });
+  });
+
+  // Search
+  var inp = document.getElementById('contactSearch');
+  var clr = document.getElementById('clearSearch');
+  var cards = document.querySelectorAll('.contact-card');
+  if(inp){
+    inp.addEventListener('input', function(){
+      var q = inp.value.toLowerCase().trim();
+      clr.style.display = q ? 'block' : 'none';
+      cards.forEach(function(c){
+        c.style.display = (!q || c.dataset.search.includes(q)) ? '' : 'none';
       });
     });
-    
-    // Attach copy handlers to emergency contact list items
-    document.querySelectorAll('.emergency-contact').forEach(function(item){
-      item.addEventListener('click', function(e){
-        e.preventDefault();
-        var phone = item.getAttribute('data-phone');
-        var name = item.getAttribute('data-name');
-        copyText(phone, name, item);
-      });
-    });
+    if(clr) clr.addEventListener('click', function(){ inp.value=''; inp.dispatchEvent(new Event('input')); inp.focus(); });
+  }
 
-    // Search functionality
-    var searchInput = document.getElementById('contactSearch');
-    var clearButton = document.getElementById('clearSearch');
-    var contactCards = document.querySelectorAll('.contact-card');
-    
-    if(searchInput){
-      searchInput.addEventListener('input', function(){
-        var query = this.value.toLowerCase().trim();
-        
-        // Show/hide clear button
-        if(clearButton){
-          if(query) {
-            clearButton.classList.remove('hidden');
-            clearButton.classList.add('flex');
-          } else {
-            clearButton.classList.add('hidden');
-            clearButton.classList.remove('flex');
-          }
-        }
-        
-        contactCards.forEach(function(card){
-          var searchData = card.getAttribute('data-search') || '';
-          if(query === '' || searchData.includes(query)){
-            card.style.display = '';
-          } else {
-            card.style.display = 'none';
-          }
-        });
-      });
-      
-      // Clear search
-      if(clearButton){
-        clearButton.addEventListener('click', function(){
-          searchInput.value = '';
-          searchInput.dispatchEvent(new Event('input'));
-          searchInput.focus();
-        });
-      }
-    }
+  // Keyboard shortcut
+  document.addEventListener('keydown', function(e){
+    if((e.ctrlKey||e.metaKey)&&e.key==='k'){ e.preventDefault(); inp&&inp.focus(); }
+  });
 
-    // Export contacts function
-    window.exportContacts = function(){
-      var contacts = [];
-      document.querySelectorAll('.contact-card').forEach(function(card){
-        var name = card.querySelector('.font-bold')?.textContent?.trim() || '';
-        var role = card.querySelector('.text-gray-600')?.textContent?.trim() || '';
-        var phone = card.querySelector('[data-phone]')?.getAttribute('data-phone') || '';
-        contacts.push({name: name, role: role, phone: phone});
-      });
-      
-      // Add emergency contacts
-      document.querySelectorAll('.emergency-contact').forEach(function(item){
-        var name = item.getAttribute('data-name') || '';
-        var phone = item.getAttribute('data-phone') || '';
-        contacts.push({name: name, role: 'Emergency Contact', phone: phone});
-      });
-      
-      // Create CSV
-      var csv = 'Name,Role,Phone\n';
-      contacts.forEach(function(c){
-        csv += '"' + c.name + '","' + c.role + '","' + c.phone + '"\n';
-      });
-      
-      // Download
-      var blob = new Blob([csv], {type: 'text/csv'});
-      var url = URL.createObjectURL(blob);
-      var a = document.createElement('a');
-      a.href = url;
-      a.download = 'escalation_contacts_' + new Date().toISOString().split('T')[0] + '.csv';
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-      
-      showToast('Contacts exported successfully', 'success');
-    };
-
-    // Keyboard shortcut for search (Ctrl+K or Cmd+K)
-    document.addEventListener('keydown', function(e){
-      if((e.ctrlKey || e.metaKey) && e.key === 'k'){
-        e.preventDefault();
-        if(searchInput){
-          searchInput.focus();
-        }
-      }
-    });
-    
-    // Initialize - show all cards and hide clear button
-    if(searchInput){
-      searchInput.dispatchEvent(new Event('input'));
-    }
-  })();
+  // Export
+  window.exportContacts = function(){
+    var rows = [['Name','Role','Phone','Email']];
+    [
+      ['Kingsley Mbewe','Major Incident Officer','+265995443985','kingsley.mbewe@vfmdigitalsystem.com'],
+      ['Linda Nyirenda','IT Manager','+265996635033','linda.nyirenda@vfmdigitalsystem.com'],
+      ['Donald Kadzamira','','+265999834343','donald.kadzamira@vfmdigitalsystem.com'],
+      ['Precious Nyondo','','+265994980522','precious.nyondo@vfmdigitalsystem.com'],
+      ['Theodora Ntaba','Chief Executive Officer','+265999167494','']
+    ].forEach(function(r){ rows.push(r); });
+    var csv = rows.map(function(r){ return r.map(function(c){ return '"'+c+'"'; }).join(','); }).join('\n');
+    var a = document.createElement('a');
+    a.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(csv);
+    a.download = 'escalation_contacts_' + new Date().toISOString().split('T')[0] + '.csv';
+    a.click();
+    toast('Contacts exported', true);
+  };
+})();
 </script>
 {% endblock %}
