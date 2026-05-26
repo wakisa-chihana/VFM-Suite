@@ -1,4 +1,5 @@
-const sidebar = document.getElementById('sidebar');
+function initSidebar() {
+    const sidebar = document.getElementById('sidebar');
     const content = document.getElementById('content');
     const topbar = document.getElementById('topbar');
     const toggleBtn = document.getElementById('toggleBtn');
@@ -30,6 +31,10 @@ const sidebar = document.getElementById('sidebar');
       });
     }
 
+    updateActiveNavLink();
+}
+
+function updateActiveNavLink() {
     const normalizePath = (value) => {
       if (!value) return '/';
       let path = value;
@@ -59,11 +64,21 @@ const sidebar = document.getElementById('sidebar');
           linkPath = normalizePath(rawHref);
         }
 
+        // Check for exact path match, or if current path starts with link path (for sub-pages)
         const isPathMatch = linkPath === currentPath;
+        const isSubPathMatch = currentPath.startsWith(linkPath + '/');
         const isLegacyFileMatch = !!currentPage && rawHref.toLowerCase().endsWith(currentPage.toLowerCase());
 
-        if (isPathMatch || isLegacyFileMatch) {
+        if (isPathMatch || isSubPathMatch || isLegacyFileMatch) {
           link.classList.add('active');
         }
       });
     }
+}
+
+// Initialize on DOM ready
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initSidebar);
+} else {
+  initSidebar();
+}
