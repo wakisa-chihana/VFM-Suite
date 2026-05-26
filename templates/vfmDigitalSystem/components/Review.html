@@ -378,7 +378,7 @@
       <div style="border: 1px solid #999; background: #f9f9f9; padding: 8px;">
         <div style="font-size: 12px; font-weight: 600; margin-bottom: 6px; word-break: break-word;">{{ item.label|default:"Untitled" }}</div>
         {% if item.data %}
-          <img src="{{ item.data }}" alt="{{ item.label|default:'Screenshot' }}" style="width: 100%; max-height: 220px; object-fit: contain; border: 1px solid #ddd; background: #fff;" />
+          <img src="{{ item.data }}" alt="{{ item.label|default:'Screenshot' }}" onclick="openImageZoom(this.src, this.alt)" style="width: 100%; max-height: 220px; object-fit: contain; border: 1px solid #ddd; background: #fff; cursor: zoom-in;" />
         {% else %}
           <div style="font-size: 12px; color: #777;">No image attached.</div>
         {% endif %}
@@ -386,6 +386,88 @@
     {% endfor %}
   </div>
   {% endif %}
+
+    <!-- ===== Image Zoom Overlay ===== -->
+    <div id="imageZoomOverlay"
+    onclick="closeImageZoom()"
+    style="display: none; position: fixed; inset: 0;
+      background: rgba(0,0,0,0.5);
+      backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+      z-index: 9999; align-items: center; justify-content: center;
+      padding: 1rem; overflow: auto;">
+
+      <div onclick="event.stopPropagation()"
+      style="position: fixed; top: 0; left: 0; right: 0; display: flex; align-items: center;
+        justify-content: center; gap: 0.5rem; padding: 0.75rem 1rem;
+        background: rgba(0,0,0,0.45); z-index: 10001;">
+        <button onclick="adjustZoom(-0.25)" title="Zoom Out ( - )"
+      style="background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.3);
+        color: #fff; font-size: 1.2rem; font-weight: bold; border-radius: 0.375rem;
+        width: 2.2rem; height: 2.2rem; cursor: pointer; display: flex;
+        align-items: center; justify-content: center; transition: background 0.2s;"
+      onmouseover="this.style.background='rgba(255,255,255,0.3)'"
+      onmouseout="this.style.background='rgba(255,255,255,0.15)'">
+     &minus;
+        </button>
+
+        <span id="zoomLabel"
+         style="color: #fff; font-size: 0.8rem; min-width: 3.5rem; text-align: center;
+           font-family: monospace; letter-spacing: 0.03em;">
+     100%
+        </span>
+
+        <button onclick="adjustZoom(0.25)" title="Zoom In ( + )"
+      style="background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.3);
+        color: #fff; font-size: 1.2rem; font-weight: bold; border-radius: 0.375rem;
+        width: 2.2rem; height: 2.2rem; cursor: pointer; display: flex;
+        align-items: center; justify-content: center; transition: background 0.2s;"
+      onmouseover="this.style.background='rgba(255,255,255,0.3)'"
+      onmouseout="this.style.background='rgba(255,255,255,0.15)'">
+     &#43;
+        </button>
+
+        <button onclick="resetZoom()" title="Reset Zoom ( 0 )"
+      style="background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.3);
+        color: #fff; font-size: 0.72rem; border-radius: 0.375rem; padding: 0 0.65rem;
+        height: 2.2rem; cursor: pointer; display: flex;
+        align-items: center; justify-content: center; transition: background 0.2s;"
+      onmouseover="this.style.background='rgba(255,255,255,0.3)'"
+      onmouseout="this.style.background='rgba(255,255,255,0.15)'">
+     Reset
+        </button>
+
+        <div style="width: 1px; height: 1.5rem; background: rgba(255,255,255,0.25); margin: 0 0.25rem;"></div>
+
+        <button onclick="closeImageZoom()" title="Close ( Esc )"
+      style="background: rgba(220,53,69,0.75); border: 1px solid rgba(220,53,69,0.95);
+        color: #fff; font-size: 1.25rem; border-radius: 0.375rem;
+        width: 2.2rem; height: 2.2rem; cursor: pointer; display: flex;
+        align-items: center; justify-content: center; transition: background 0.2s;"
+      onmouseover="this.style.background='rgba(220,53,69,1)'"
+      onmouseout="this.style.background='rgba(220,53,69,0.75)'">
+     &times;
+        </button>
+      </div>
+
+      <div id="zoomImageWrapper"
+      onclick="event.stopPropagation()"
+      style="margin-top: 3.5rem; display: flex; align-items: center; justify-content: center;
+        min-width: 100%; min-height: calc(100vh - 5rem);">
+        <img id="imageZoomImg"
+        src=""
+        alt="Evidence zoom"
+        style="border-radius: 0.5rem; box-shadow: 0 8px 48px rgba(0,0,0,0.7);
+          object-fit: contain; transition: transform 0.25s ease;
+          transform-origin: center center; cursor: default; display: block;
+          max-width: 90vw; max-height: 85vh;" />
+      </div>
+
+      <div style="position: fixed; bottom: 0.6rem; left: 50%; transform: translateX(-50%);
+        color: rgba(255,255,255,0.4); font-size: 0.68rem; pointer-events: none;
+        white-space: nowrap;">
+        Double-tap or scroll to zoom &nbsp;&middot;&nbsp; Pinch on mobile &nbsp;&middot;&nbsp; Esc to close
+      </div>
+    </div>
 
   <!-- Notes -->
   {% if cob_draft.notes %}
@@ -402,6 +484,120 @@
   <div id="review-draft-id-footer" style="margin-top: 15px; padding-top: 10px; border-top: 1px solid #ddd; font-size: 11px; color: #666;">Draft ID: {{ cob_draft.id|default:'(unsaved)' }}</div>
 </div>
 
+<script>
+  let currentScale   = 1.0;
+  const MIN_SCALE    = 0.25;
+  const MAX_SCALE    = 8.0;
+  const SCROLL_STEP  = 0.12;
+  const DOUBLE_TAP_ZOOM_IN  = 2.5;
+  const DOUBLE_TAP_THRESHOLD = 300;
+
+  let lastTapTime  = 0;
+  let lastTapX     = 0;
+  let lastTapY     = 0;
+  let pinchStartDist  = null;
+  let pinchStartScale = 1.0;
+
+  function openImageZoom(src, label) {
+    const overlay = document.getElementById('imageZoomOverlay');
+    const img     = document.getElementById('imageZoomImg');
+    img.src = src;
+    img.alt = label || 'Evidence zoom';
+    currentScale = 1.0;
+    img.style.transform = 'scale(1)';
+    document.getElementById('zoomLabel').textContent = '100%';
+    overlay.style.display = 'flex';
+    document.body.style.overflow = 'hidden';
+  }
+
+  function closeImageZoom() {
+    const overlay = document.getElementById('imageZoomOverlay');
+    const img     = document.getElementById('imageZoomImg');
+    overlay.style.display = 'none';
+    img.src = '';
+    currentScale = 1.0;
+    img.style.transform = 'scale(1)';
+    document.getElementById('zoomLabel').textContent = '100%';
+    document.body.style.overflow = '';
+  }
+
+  function adjustZoom(delta) {
+    currentScale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, currentScale + delta));
+    applyZoom();
+  }
+
+  function resetZoom() {
+    currentScale = 1.0;
+    applyZoom();
+  }
+
+  function applyZoom() {
+    const img = document.getElementById('imageZoomImg');
+    img.style.transform = 'scale(' + currentScale + ')';
+    document.getElementById('zoomLabel').textContent = Math.round(currentScale * 100) + '%';
+  }
+
+  document.getElementById('imageZoomOverlay').addEventListener('wheel', function (e) {
+    if (this.style.display === 'none') return;
+    e.preventDefault();
+    adjustZoom(e.deltaY < 0 ? SCROLL_STEP : -SCROLL_STEP);
+  }, { passive: false });
+
+  document.getElementById('imageZoomImg').addEventListener('touchend', function (e) {
+    const now  = Date.now();
+    const touch = e.changedTouches[0];
+    if (e.touches.length > 0) return;
+    const dx = touch.clientX - lastTapX;
+    const dy = touch.clientY - lastTapY;
+    const dist = Math.sqrt(dx * dx + dy * dy);
+    if (now - lastTapTime < DOUBLE_TAP_THRESHOLD && dist < 30) {
+      e.preventDefault();
+      currentScale = currentScale > 1.05 ? 1.0 : DOUBLE_TAP_ZOOM_IN;
+      applyZoom();
+      lastTapTime = 0;
+    } else {
+      lastTapTime = now;
+      lastTapX    = touch.clientX;
+      lastTapY    = touch.clientY;
+    }
+  }, { passive: false });
+
+  document.getElementById('imageZoomImg').addEventListener('touchstart', function (e) {
+    if (e.touches.length === 2) {
+      e.preventDefault();
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      pinchStartDist  = Math.sqrt(dx * dx + dy * dy);
+      pinchStartScale = currentScale;
+    }
+  }, { passive: false });
+
+  document.getElementById('imageZoomImg').addEventListener('touchmove', function (e) {
+    if (e.touches.length === 2 && pinchStartDist !== null) {
+      e.preventDefault();
+      const dx   = e.touches[0].clientX - e.touches[1].clientX;
+      const dy   = e.touches[0].clientY - e.touches[1].clientY;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      currentScale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, pinchStartScale * (dist / pinchStartDist)));
+      applyZoom();
+    }
+  }, { passive: false });
+
+  document.getElementById('imageZoomImg').addEventListener('touchend', function (e) {
+    if (e.touches.length < 2) {
+      pinchStartDist = null;
+    }
+  });
+
+  document.addEventListener('keydown', function (e) {
+    const overlay = document.getElementById('imageZoomOverlay');
+    if (!overlay || overlay.style.display === 'none') return;
+    if (e.key === 'Escape') closeImageZoom();
+    if (e.key === '=' || e.key === '+') adjustZoom(0.25);
+    if (e.key === '-') adjustZoom(-0.25);
+    if (e.key === '0') resetZoom();
+  });
+</script>
 <!-- Finalize confirmation modal -->
 <div class="modal fade" id="finalizeConfirmModal" tabindex="-1" aria-labelledby="finalizeConfirmModalLabel" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered">
@@ -573,9 +769,8 @@
           modal.hide();
         }
 
-        window.location.href = draftId
-          ? '/vfmDigitalSystem/cob-reports/review/' + encodeURIComponent(draftId) + '/'
-          : '{% url "cob_reports" %}';
+        // Always redirect to the reports listing and force a fresh load from server
+        window.location.href = 'http://127.0.0.1:8000/vfmDigitalSystem/cob-reports/?_=' + Date.now();
       } catch (error) {
         if (errorBox) {
           errorBox.textContent = error.message || 'Failed to finalize draft.';
