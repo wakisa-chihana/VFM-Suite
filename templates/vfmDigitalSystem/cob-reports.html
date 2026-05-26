@@ -12,898 +12,669 @@
 {% endblock %}
 
 {% block content %}
-<script src="https://cdn.tailwindcss.com"></script>
 
 <style>
-  
-  /* Modern Card Styling */
-  .card {
-    transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-    border: none;
+  @import url('https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600&family=Google+Sans+Text:wght@400;500&display=swap');
+
+  .cob-page * { box-sizing: border-box; }
+  .cob-page {
+    font-family: 'Google Sans Text', 'Segoe UI', sans-serif;
+    background: #fff;
+    color: #202124;
+  }
+
+  /* ── Stats row ── */
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin-bottom: 20px;
+  }
+  @media (max-width: 900px) { .stats-row { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 500px) { .stats-row { grid-template-columns: 1fr 1fr; } }
+
+  .stat-tile {
+    border: 1px solid #e8eaed;
     border-radius: 8px;
-  }
-
-  .card:hover {
-    box-shadow: 0 6px 12px rgba(0, 0, 0, 0.06);
-    transform: translateY(-1px);
-  }
-
-  /* Stat Cards */
-  .stat-card {
-    transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-    border-radius: 8px;
-    min-height: 88px;
-    background: #ffffff;
-    border: 1px solid #eef2f7;
-    position: relative;
-    overflow: hidden;
-  }
-
-  .stat-card::before {
-    content: '';
-    position: absolute;
-    top: -6px;
-    right: -6px;
-    width: 56px;
-    height: 56px;
-    background: radial-gradient(circle, rgba(59, 130, 246, 0.06) 0%, transparent 70%);
-    border-radius: 50%;
-  }
-
-  .stat-card:hover {
-    box-shadow: 0 16px 32px rgba(0, 0, 0, 0.08);
-  }
-
-  #statsRow {
-    align-items: stretch;
-  }
-
-  #statsRow > [class*="col-"] {
+    padding: 11px 14px;
     display: flex;
-  }
-
-  #statsRow .stat-card {
-    width: 100%;
-    height: 100%;
-  }
-
-  #statsRow .stat-card .card-body {
-    height: 100%;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    gap: 6px;
-    padding: 0.6rem 0.9rem !important;
-    position: relative;
-    z-index: 1;
-  }
-
-  #statsRow .stat-card p {
-    margin-bottom: 0 !important;
-    font-size: 0.65rem;
-    letter-spacing: 0.4px;
-    text-transform: uppercase;
-    color: #6b7280;
-    font-weight: 600;
-  }
-
-  #statsRow .stat-card h5,
-  #statsRow .stat-card h6 {
-    margin-bottom: 0 !important;
-    line-height: 1.1 !important;
-    font-size: 1.05rem;
-    font-weight: 700;
-  }
-
-  #statsRow .stat-card small {
-    font-size: 0.65rem !important;
-    color: #9ca3af;
-  }
-
-  .stat-icon-wrapper {
-    width: 36px;
-    height: 36px;
-    border-radius: 8px;
-    display: inline-flex;
     align-items: center;
-    justify-content: center;
-    font-size: 1rem;
-    transition: all 0.2s ease;
+    gap: 10px;
+    background: #fff;
+    transition: box-shadow .15s;
   }
-
-  .stat-card:hover .stat-icon-wrapper {
-    transform: scale(1.1);
+  .stat-tile:hover { box-shadow: 0 1px 6px rgba(0,0,0,.08); }
+  .stat-icon {
+    width: 32px; height: 32px; border-radius: 7px;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0; font-size: 14px;
   }
+  .stat-icon-blue  { background: #fef3ec; color: #c2410c; }
+  .stat-icon-amber { background: #fef7e0; color: #a07500; }
+  .stat-icon-green { background: #e6f4ea; color: #137333; }
+  .stat-icon-purple{ background: #f3e8fd; color: #7627bb; }
+  .stat-body { min-width: 0; }
+  .stat-label { font-size: 10.5px; font-weight: 600; color: #80868b; text-transform: uppercase; letter-spacing: .5px; }
+  .stat-value { font-size: 17px; font-weight: 700; color: #202124; line-height: 1.2; margin-top: 1px; }
+  .stat-sub   { font-size: 10.5px; color: #9aa0a6; margin-top: 1px; }
 
-  .stat-total {
-    background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
-    color: white;
-  }
-
-  .stat-pending {
-    background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
-    color: white;
-  }
-
-  .stat-completed {
-    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-    color: white;
-  }
-
-  .stat-date {
-    background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%);
-    color: white;
-  }
-
-  .cob-action-btn {
-    background: linear-gradient(135deg, var(--primary) 0%, color-mix(in srgb, var(--primary) 85%, black) 100%);
-    border: none;
-    color: #fff !important;
-    font-weight: 600;
-    transition: all 0.3s ease;
-  }
-
-  .cob-action-btn:hover,
-  .cob-action-btn:focus {
-    transform: translateY(-2px);
-    box-shadow: 0 8px 16px rgba(0, 0, 0, 0.15);
-    color: #fff !important;
-  }
-
-  /* Table Enhancements */
-  .table-responsive {
-    border-radius: 12px;
-  }
-
-  .table {
-    font-size: 0.875rem;
-  }
-
-  .table thead th {
-    background: linear-gradient(135deg, #f8fafc 0%, #ffffff 100%);
-    border: none;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.45px;
-    font-size: 0.72rem;
-    padding: 0.6rem 0.75rem;
-    color: #374151;
-  }
-
-  .table tbody tr {
-    border-color: #e5e7eb;
-    transition: all 0.2s ease;
-  }
-
-  .table tbody tr:hover {
-    background-color: #f9fafb;
-  }
-
-  .table tbody td {
-    padding: 0.6rem 0.75rem;
-    vertical-align: middle;
-    border-color: #eef2f7;
-  }
-
-  /* Badge Styling */
-  .badge {
-    font-weight: 600;
-    padding: 0.5rem 0.75rem;
-    border-radius: 6px;
-    font-size: 0.75rem;
-    text-transform: uppercase;
-    letter-spacing: 0.4px;
-  }
-
-  .rotation-badge-current {
-    background: linear-gradient(135deg, #fed7aa 0%, #fecaca 100%);
-    color: #92400e;
-  }
-
-  .rotation-badge-next {
-    background: linear-gradient(135deg, #bbf7d0 0%, #a7f3d0 100%);
-    color: #065f46;
-  }
-
-  /* Modal Styling */
-  .modal-content {
-    animation: slideInUp 0.3s ease;
-    backdrop-filter: blur(0px);
-    border: none;
-    border-radius: 12px;
-  }
-
-  .modal-backdrop {
-    backdrop-filter: blur(12px);
-    background-color: rgba(0, 0, 0, 0.4);
-  }
-
-  .modal-backdrop.show {
-    opacity: 1;
-    backdrop-filter: blur(12px);
-  }
-
-  body.modal-open {
+  /* ── Card / table ── */
+  .cob-card {
+    border: 1px solid #e8eaed;
+    border-radius: 8px;
     overflow: hidden;
   }
+  .cob-card-head {
+    display: flex; align-items: center; justify-content: space-between;
+    flex-wrap: wrap; gap: 8px;
+    padding: 10px 16px;
+    border-bottom: 1px solid #e8eaed;
+    background: #fff;
+  }
+  .cob-card-title {
+    font-size: 13px; font-weight: 600; color: #202124;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .cob-card-title svg { color: #c2410c; }
+  .cob-card-controls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 
-  .modal.fade.show {
-    animation: fadeIn 0.3s ease;
+  /* filter select */
+  .cob-select {
+    padding: 5px 10px; border: 1px solid #dadce0; border-radius: 4px;
+    font-size: 12px; color: #3c4043; background: #fff; outline: none;
+    font-family: inherit; cursor: pointer;
+    transition: border-color .15s;
+  }
+  .cob-select:focus { border-color: #c2410c; }
+
+  /* dropdown menu */
+  .cob-dropdown { position: relative; }
+  .cob-dropdown-menu {
+    display: none; position: absolute; right: 0; top: calc(100% + 4px);
+    background: #fff; border: 1px solid #e8eaed; border-radius: 8px;
+    box-shadow: 0 4px 16px rgba(0,0,0,.1); min-width: 180px; z-index: 100;
+    padding: 4px 0; font-size: 12.5px;
+  }
+  .cob-dropdown.open .cob-dropdown-menu { display: block; }
+  .cob-dropdown-item {
+    display: flex; align-items: center; gap: 8px;
+    padding: 7px 14px; color: #3c4043; cursor: pointer;
+    text-decoration: none; background: none; border: none; width: 100%; text-align: left;
+    font-family: inherit; font-size: 12.5px;
+  }
+  .cob-dropdown-item:hover { background: #f8f9fa; }
+  .cob-dropdown-divider { border: none; border-top: 1px solid #e8eaed; margin: 3px 0; }
+
+  .icon-btn {
+    background: none; border: 1px solid #dadce0; border-radius: 4px;
+    padding: 5px 7px; cursor: pointer; color: #5f6368;
+    display: flex; align-items: center; transition: background .1s;
+  }
+  .icon-btn:hover { background: #f8f9fa; }
+
+  /* ── Table ── */
+  .cob-table-wrap { overflow-x: auto; max-height: 520px; overflow-y: auto; }
+  .cob-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  .cob-table thead th {
+    padding: 8px 12px; text-align: left;
+    font-size: 11px; font-weight: 600; color: #5f6368;
+    text-transform: uppercase; letter-spacing: .5px;
+    background: #f8f9fa; border-bottom: 1px solid #e8eaed;
+    position: sticky; top: 0; z-index: 2;
+    white-space: nowrap;
+  }
+  .cob-table thead th:first-child { padding-left: 16px; }
+  .cob-table thead th:last-child { text-align: right; padding-right: 16px; }
+  .cob-table tbody tr { border-bottom: 1px solid #f1f3f4; transition: background .1s; }
+  .cob-table tbody tr:last-child { border-bottom: none; }
+  .cob-table tbody tr:hover { background: #f8f9fa; }
+  .cob-table td { padding: 8px 12px; vertical-align: middle; color: #3c4043; }
+  .cob-table td:first-child { padding-left: 16px; }
+  .cob-table td:last-child { text-align: right; padding-right: 16px; }
+  .cob-id { font-size: 11.5px; color: #80868b; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .cob-date { font-weight: 600; color: #202124; font-size: 12.5px; }
+  .cob-by { color: #5f6368; font-size: 12px; }
+
+  /* badges */
+  .cob-badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 2px 8px; border-radius: 10px;
+    font-size: 11px; font-weight: 500; white-space: nowrap;
+  }
+  .badge-completed { background: #e6f4ea; color: #137333; }
+  .badge-pending   { background: #fef7e0; color: #a07500; }
+
+  /* action buttons */
+  .act-btn {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 4px 10px; border-radius: 4px;
+    font-size: 11.5px; font-weight: 500; cursor: pointer;
+    text-decoration: none; transition: background .1s, box-shadow .1s;
+    font-family: inherit; border: none;
+  }
+  .act-primary {
+    background: #c2410c; color: #fff;
+  }
+  .act-primary:hover { background: #9a3412; color: #fff; }
+  .act-danger {
+    background: none; border: 1px solid #dadce0;
+    color: #c5221f;
+  }
+  .act-danger:hover { background: #fce8e6; border-color: #f5c6c5; }
+
+  /* empty state */
+  .cob-empty {
+    text-align: center; padding: 40px 20px; color: #80868b;
+  }
+  .cob-empty svg { opacity: .25; margin-bottom: 8px; }
+  .cob-empty p { font-size: 13px; font-weight: 500; margin: 0 0 4px; }
+  .cob-empty small { font-size: 12px; color: #9aa0a6; }
+
+  /* footer */
+  .cob-card-foot {
+    padding: 7px 16px; background: #f8f9fa;
+    border-top: 1px solid #e8eaed;
+    font-size: 11.5px; color: #80868b;
   }
 
-  /* Search suggestions styling */
-  .cob-suggestion-btn:hover {
-    background-color: #f3f4f6 !important;
+  /* delete modal */
+  .cob-modal-overlay {
+    display: none; position: fixed; inset: 0;
+    background: rgba(0,0,0,.35); z-index: 1000;
+    align-items: center; justify-content: center;
   }
-
-  .cob-suggestion-btn:active {
-    background-color: #e5e7eb !important;
+  .cob-modal-overlay.open { display: flex; }
+  .cob-modal {
+    background: #fff; border-radius: 10px;
+    box-shadow: 0 8px 32px rgba(0,0,0,.15);
+    width: 100%; max-width: 420px; margin: 16px;
+    padding: 20px;
+    animation: cobModalIn .2s ease;
   }
-
-  /* Header Styling */
-  .page-header {
-    background: linear-gradient(135deg, #ffffff 0%, #f9fafb 100%);
-    border-bottom: 2px solid #e5e7eb;
-    padding: 1.5rem 0;
-    margin-bottom: 2rem;
+  @keyframes cobModalIn { from { transform: scale(.96); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .cob-modal-icon {
+    width: 36px; height: 36px; border-radius: 50%;
+    background: #fce8e6; display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0; color: #c5221f;
   }
-
-  .page-title {
-    font-size: 1.75rem;
-    font-weight: 700;
-    color: #1f2937;
-    margin: 0;
+  .cob-modal h5 { font-size: 14px; font-weight: 600; margin: 0 0 4px; }
+  .cob-modal p  { font-size: 12.5px; color: #5f6368; margin: 0; line-height: 1.5; }
+  .cob-modal-btns { display: flex; gap: 8px; margin-top: 16px; }
+  .cob-modal-btns button {
+    flex: 1; padding: 7px; border-radius: 4px;
+    font-size: 12.5px; font-weight: 500; cursor: pointer;
+    font-family: inherit; border: 1px solid #dadce0;
+    transition: background .1s;
   }
+  .cob-modal-cancel { background: #fff; color: #3c4043; }
+  .cob-modal-cancel:hover { background: #f8f9fa; }
+  .cob-modal-confirm { background: #c5221f; color: #fff; border-color: #c5221f; }
+  .cob-modal-confirm:hover { background: #a50e0e; }
+  .cob-modal-confirm:disabled { opacity: .6; cursor: not-allowed; }
 
-  /* Animations */
-  @keyframes slideInUp {
-    from {
-      transform: translateY(20px);
-      opacity: 0;
-    }
-    to {
-      transform: translateY(0);
-      opacity: 1;
-    }
+  /* toast */
+  .__cob-toast {
+    position: fixed; bottom: 20px; right: 20px; z-index: 9999;
+    padding: 9px 16px; border-radius: 6px;
+    font-size: 12.5px; font-weight: 500;
+    box-shadow: 0 2px 10px rgba(0,0,0,.15);
+    display: flex; align-items: center; gap: 7px;
+    font-family: 'Google Sans Text', sans-serif;
+    animation: cobToastIn .2s ease;
   }
+  @keyframes cobToastIn { from { transform: translateY(10px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
 
-  @keyframes fadeIn {
-    from { opacity: 0; }
-    to { opacity: 1; }
-  }
+  /* search-active highlight */
+  tr.page-search-active td { background: #fef3ec !important; transition: background .4s; }
 
-  @media (max-width: 768px) {
-    #statsRow .stat-card .card-body {
-      padding: 1rem !important;
-    }
-    
-    .page-title {
-      font-size: 1.25rem;
-    }
+  @media (max-width: 700px) {
+    .hide-sm { display: none !important; }
   }
 </style>
-<!-- MAIN CONTENT -->
-<div class="container-fluid">
-  
-  <!-- Stats Grid -->
+
+<div class="cob-page" style="padding: 20px 16px;">
+
+  <!-- Stats -->
   <div id="cobStatsRegion" class="vfm-progressive-region">
     <div class="vfm-region-inner is-visible">
-  <div class="row g-3 mb-4" id="statsRow">
-    <div class="col-xl-3 col-md-6 col-sm-6">
-      <div class="card shadow-sm stat-card">
-        <div class="card-body">
-          <div class="d-flex justify-content-between align-items-start">
-            <div>
-              <p class="mb-1">TOTAL PROCESSES</p>
-              <h5 class="fw-bold mb-0">{{ total_processes }}</h5>
-            </div>
-            <div class="stat-icon-wrapper stat-total">
-              <i class="ti ti-clipboard-list"></i>
-            </div>
+      <div class="stats-row">
+        <div class="stat-tile">
+          <div class="stat-icon stat-icon-blue">
+            <i class="ti ti-clipboard-list"></i>
+          </div>
+          <div class="stat-body">
+            <div class="stat-label">Total</div>
+            <div class="stat-value">{{ total_processes }}</div>
           </div>
         </div>
-      </div>
-    </div>
-    
-    <div class="col-xl-3 col-md-6 col-sm-6">
-      <div class="card shadow-sm stat-card">
-        <div class="card-body">
-          <div class="d-flex justify-content-between align-items-start">
-            <div>
-              <p class="mb-1">PENDING</p>
-              <h5 class="fw-bold mb-2 text-warning">{{ pending_count }}</h5>
-              <small>In progress</small>
-            </div>
-            <div class="stat-icon-wrapper stat-pending">
-              <i class="ti ti-alert-circle"></i>
-            </div>
+        <div class="stat-tile">
+          <div class="stat-icon stat-icon-amber">
+            <i class="ti ti-alert-circle"></i>
+          </div>
+          <div class="stat-body">
+            <div class="stat-label">Pending</div>
+            <div class="stat-value">{{ pending_count }}</div>
+            <div class="stat-sub">In progress</div>
           </div>
         </div>
-      </div>
-    </div>
-    
-    <div class="col-xl-3 col-md-6 col-sm-6">
-      <div class="card shadow-sm stat-card">
-        <div class="card-body">
-          <div class="d-flex justify-content-between align-items-start">
-            <div>
-              <p class="mb-1">COMPLETED</p>
-              <h5 class="fw-bold mb-2 text-success">{{ completed_count }}</h5>
-              <small>Today & earlier</small>
-            </div>
-            <div class="stat-icon-wrapper stat-completed">
-              <i class="ti ti-check"></i>
-            </div>
+        <div class="stat-tile">
+          <div class="stat-icon stat-icon-green">
+            <i class="ti ti-check"></i>
+          </div>
+          <div class="stat-body">
+            <div class="stat-label">Completed</div>
+            <div class="stat-value">{{ completed_count }}</div>
+            <div class="stat-sub">Today &amp; earlier</div>
           </div>
         </div>
-      </div>
-    </div>
-    
-    <div class="col-xl-3 col-md-6 col-sm-6">
-      <div class="card shadow-sm stat-card">
-        <div class="card-body">
-          <div>
-            <p class="mb-1">BUSINESS DATE</p>
-            <h5 class="fw-bold mb-2">{{ today|date:"d M Y" }}</h5>
-            <small>{{ today|date:"l" }}</small>
-          </div>
-          <div class="stat-icon-wrapper stat-date position-absolute" style="bottom: 1rem; right: 1.5rem;">
+        <div class="stat-tile">
+          <div class="stat-icon stat-icon-purple">
             <i class="ti ti-calendar"></i>
           </div>
+          <div class="stat-body">
+            <div class="stat-label">Business Date</div>
+            <div class="stat-value" style="font-size:13px;">{{ today|date:"d M Y" }}</div>
+            <div class="stat-sub">{{ today|date:"l" }}</div>
+          </div>
         </div>
       </div>
     </div>
   </div>
-    </div>
-  </div>
 
-  <!-- Reports Table Card -->
-  <div class="row">
-    <div class="col-12">
-      <div class="card shadow-sm">
-        <div class="card-header bg-transparent border-bottom py-3 px-4">
-          <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
-            <h6 class="mb-0 fw-bold"><i class="ti ti-list-check me-2 text-primary"></i>Recent Reports</h6>
-            <div class="d-flex align-items-center gap-2 flex-wrap">
-              <select class="form-select form-select-sm" style="width: 140px;" data-cob-status-filter>
-                <option value="all" selected>All Statuses</option>
-                <option value="pending">Pending Only</option>
-                <option value="completed">Completed Only</option>
-              </select>
-              <div class="dropdown">
-                <button class="btn btn-outline-secondary btn-sm dropdown-toggle" data-bs-toggle="dropdown" title="More options">
-                  <i class="ti ti-dots-vertical"></i>
-                </button>
-                <ul class="dropdown-menu dropdown-menu-end shadow-lg" style="border: none; border-radius: 12px;">
-                  <li><a class="dropdown-item" href="#"><i class="ti ti-file-excel me-2 text-success"></i>Export as Excel</a></li>
-                  <li><a class="dropdown-item" href="#"><i class="ti ti-file-pdf me-2 text-danger"></i>Export as PDF</a></li>
-                  <li><hr class="dropdown-divider"></li>
-                  <li><a class="dropdown-item" href="{% url 'cob' %}?new=1"><i class="ti ti-plus me-2 text-primary"></i>Start New COB</a></li>
-                </ul>
-              </div>
+  <!-- Reports card -->
+  <div class="cob-card" id="cobTableRegion">
+    <div class="vfm-region-inner is-visible">
+
+      <!-- Card header -->
+      <div class="cob-card-head">
+        <span class="cob-card-title">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>
+          Recent Reports
+        </span>
+        <div class="cob-card-controls">
+          <select class="cob-select" data-cob-status-filter>
+            <option value="all">All Statuses</option>
+            <option value="pending">Pending</option>
+            <option value="completed">Completed</option>
+          </select>
+          <div class="cob-dropdown" id="cobMoreMenu">
+            <button class="icon-btn" id="cobMoreToggle" title="More options">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg>
+            </button>
+            <div class="cob-dropdown-menu">
+              <button class="cob-dropdown-item" onclick="cobExportExcel()">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#137333" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                Export as Excel
+              </button>
+              <button class="cob-dropdown-item" onclick="cobExportPdf()">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#c5221f" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                Export as PDF
+              </button>
+              <hr class="cob-dropdown-divider">
+              <a class="cob-dropdown-item" href="{% url 'cob' %}?new=1">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#c2410c" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                Start New COB
+              </a>
             </div>
           </div>
         </div>
-        <div class="card-body p-0 vfm-progressive-region" id="cobTableRegion">
-          <div class="vfm-region-inner is-visible">
-          <div class="table-responsive" style="max-height: 500px; overflow-y: auto; scrollbar-gutter: stable;">
-            <table class="table mb-0 align-middle">
-              <thead class="table-light">
-                <tr>
-                  <th class="ps-4">ID</th>
-                  <th>Business Date</th>
-                  <th>Submitted By</th>
-                  <th>Status</th>
-                  <th>Last Saved</th>
-                  <th>Completed At</th>
-                  <th class="text-end pe-4">Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {% for draft in drafts %}
-                    <tr data-cob-status="{% if draft.is_completed %}completed{% else %}pending{% endif %}"
-                      data-search="{{ draft.id|default:'' }} {{ draft.for_date|date:'d M Y' }} {{ draft.updated_at|date:'d M Y H:i' }} {{ draft.completed_at|date:'d M Y H:i' }} {{ draft.operator_name|default:'' }} {{ draft.branch_department|default:'' }} {{ draft.description|default:'' }} {{ draft.comments|default:'' }} {{ draft.current_step|default:'' }}">
-                    <td class="ps-4 fw-semibold"><small class="text-muted">{{ draft.id|truncatechars:13 }}</small></td>
-                    <td class="fw-semibold">{{ draft.for_date|date:"d M Y" }}</td>
-                    <td>
-                      <small class="text-secondary">{{ draft.user.get_full_name|default:draft.user.username }}</small>
-                    </td>
-                    <td>
-                      {% if draft.is_completed %}
-                        <span class="badge rotation-badge-next"><i class="ti ti-check me-1"></i>Completed</span>
-                      {% else %}
-                        <span class="badge rotation-badge-current"><i class="ti ti-clock me-1"></i>Pending</span>
-                      {% endif %}
-                    </td>
-                    <td>
-                      <small class="text-secondary">{{ draft.updated_at|date:"d M Y H:i" }}</small>
-                    </td>
-                    <td>
-                      <small class="text-secondary">
-                        {% if draft.is_completed %}
-                          {{ draft.completed_at|date:"d M Y H:i" }}
-                        {% else %}
-                          <span class="text-muted">—</span>
-                        {% endif %}
-                      </small>
-                    </td>
-                    <td class="text-end pe-4">
-                      {% if draft.is_completed %}
-                        <a href="{% url 'cob_review' draft.id %}" class="btn btn-sm py-1 px-3 cob-action-btn">Review</a>
-                      {% else %}
-                        <div class="d-inline-flex align-items-center gap-2">
-                          <a href="{% url 'cob_draft' draft.id %}" class="btn btn-sm py-1 px-3 cob-action-btn">Continue</a>
-                          <button type="button" class="btn btn-sm btn-outline-danger py-1 px-3 js-delete-draft" data-draft-id="{{ draft.id }}" data-draft-label="{{ draft.for_date|date:'d M Y' }}">
-                            <i class="ti ti-trash me-1"></i>Delete
-                          </button>
-                        </div>
-                      {% endif %}
-                    </td>
-                  </tr>
-                {% empty %}
-                  <tr>
-                    <td colspan="7" class="text-center py-5">
-                      <div class="text-secondary">
-                        <i class="ti ti-inbox me-2 d-block mb-3" style="font-size: 3rem; opacity: 0.2;"></i>
-                        <p class="mb-2 fw-semibold">No COB Reports Yet</p>
-                        <p class="small mb-0 text-muted">Click the menu button above to start your first COB process.</p>
-                      </div>
-                    </td>
-                  </tr>
-                {% endfor %}
-                <!-- Dynamic empty-state row for client-side filtering -->
-                <tr id="cob-empty-state" class="d-none">
-                  <td colspan="7" class="text-center py-4 text-secondary">
-                    <i class="ti ti-search me-2" style="opacity: 0.35;"></i>
-                    <span class="fw-semibold">No COB reports found</span>
-                    <div class="small text-muted">Try adjusting your search or filters.</div>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-          </div>
-        </div>
-        {% if total_processes > 0 %}
-        <div class="card-footer bg-light border-top py-2 px-4">
-          <small class="text-muted">{{ total_processes }} total process{{ total_processes|pluralize }} · {{ pending_count }} pending · {{ completed_count }} completed</small>
-        </div>
-        {% endif %}
       </div>
+
+      <!-- Table -->
+      <div class="cob-table-wrap">
+        <table class="cob-table">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Business Date</th>
+              <th>Submitted By</th>
+              <th>Status</th>
+              <th class="hide-sm">Last Saved</th>
+              <th class="hide-sm">Completed At</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="cobTbody">
+            {% for draft in drafts %}
+            <tr data-cob-status="{% if draft.is_completed %}completed{% else %}pending{% endif %}"
+                data-search="{{ draft.id|default:'' }} {{ draft.for_date|date:'d M Y' }} {{ draft.updated_at|date:'d M Y H:i' }} {{ draft.completed_at|date:'d M Y H:i' }} {{ draft.operator_name|default:'' }} {{ draft.branch_department|default:'' }} {{ draft.user.get_full_name|default:draft.user.username }}">
+              <td><span class="cob-id">{{ draft.id|truncatechars:13 }}</span></td>
+              <td><span class="cob-date">{{ draft.for_date|date:"d M Y" }}</span></td>
+              <td><span class="cob-by">{{ draft.user.get_full_name|default:draft.user.username }}</span></td>
+              <td>
+                {% if draft.is_completed %}
+                  <span class="cob-badge badge-completed">
+                    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
+                    Completed
+                  </span>
+                {% else %}
+                  <span class="cob-badge badge-pending">
+                    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                    Pending
+                  </span>
+                {% endif %}
+              </td>
+              <td class="hide-sm" style="color:#80868b;font-size:12px;">{{ draft.updated_at|date:"d M Y H:i" }}</td>
+              <td class="hide-sm" style="color:#80868b;font-size:12px;">
+                {% if draft.is_completed %}{{ draft.completed_at|date:"d M Y H:i" }}{% else %}<span style="color:#bdc1c6;">—</span>{% endif %}
+              </td>
+              <td>
+                {% if draft.is_completed %}
+                  <a href="{% url 'cob_review' draft.id %}" class="act-btn act-primary">Review</a>
+                {% else %}
+                  <span style="display:inline-flex;gap:6px;align-items:center;">
+                    <a href="{% url 'cob_draft' draft.id %}" class="act-btn act-primary">Continue</a>
+                    <button type="button" class="act-btn act-danger js-delete-draft"
+                            data-draft-id="{{ draft.id }}"
+                            data-draft-label="{{ draft.for_date|date:'d M Y' }}">
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></svg>
+                    </button>
+                  </span>
+                {% endif %}
+              </td>
+            </tr>
+            {% empty %}
+            <tr id="cob-empty-initial">
+              <td colspan="7">
+                <div class="cob-empty">
+                  <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+                  <p>No COB Reports Yet</p>
+                  <small>Use the menu above to start your first COB process.</small>
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+            <tr id="cob-empty-state" style="display:none;">
+              <td colspan="7">
+                <div class="cob-empty">
+                  <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                  <p>No reports found</p>
+                  <small>Try adjusting your search or filter.</small>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      {% if total_processes > 0 %}
+      <div class="cob-card-foot">
+        {{ total_processes }} process{{ total_processes|pluralize }} &middot; {{ pending_count }} pending &middot; {{ completed_count }} completed
+      </div>
+      {% endif %}
+
     </div>
   </div>
 
-</div>
+</div><!-- /cob-page -->
 
-<div class="modal fade" id="deleteDraftModal" tabindex="-1" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered" style="max-width: 460px;">
-    <div class="modal-content border-0 shadow">
-      <div class="modal-body p-4">
-        <div class="d-flex align-items-start gap-3">
-          <div class="bg-danger bg-opacity-10 rounded-circle d-flex align-items-center justify-content-center" style="width: 42px; height: 42px; flex: 0 0 auto;">
-            <i class="ti ti-trash text-danger"></i>
-          </div>
-          <div class="flex-grow-1">
-            <h5 class="fw-bold mb-2">Delete pending COB?</h5>
-            <p class="text-secondary small mb-0" id="deleteDraftText" style="line-height: 1.6;">This will remove the saved draft and its data.</p>
-          </div>
-        </div>
-
-        <div class="d-flex gap-2 mt-4">
-          <button type="button" class="btn btn-outline-secondary btn-sm flex-grow-1" data-bs-dismiss="modal">Cancel</button>
-          <button type="button" class="btn btn-danger btn-sm flex-grow-1" id="confirmDeleteDraftBtn">Delete</button>
-        </div>
+<!-- Delete modal -->
+<div class="cob-modal-overlay" id="cobDeleteOverlay">
+  <div class="cob-modal">
+    <div style="display:flex;align-items:flex-start;gap:12px;">
+      <div class="cob-modal-icon">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></svg>
       </div>
+      <div>
+        <h5>Delete pending COB?</h5>
+        <p id="cobDeleteText">This will permanently remove the draft and its data.</p>
+      </div>
+    </div>
+    <div class="cob-modal-btns">
+      <button class="cob-modal-cancel" id="cobDeleteCancel">Cancel</button>
+      <button class="cob-modal-confirm" id="cobDeleteConfirm">Delete</button>
     </div>
   </div>
 </div>
-
-<div id="cobReportsToastContainer" class="position-fixed top-0 end-0 m-3" style="z-index: 9999;"></div>
 
 <template id="cobTableSkeletonTemplate">{% include "vfmDigitalSystem/includes/skeletons/cob-table.html" %}</template>
 
 <script>
 document.addEventListener('DOMContentLoaded', function () {
-  const statusFilter = document.querySelector('[data-cob-status-filter]');
-  const rows = document.querySelectorAll('[data-cob-status]');
-  const deleteButtons = document.querySelectorAll('.js-delete-draft');
-  const deleteModalEl = document.getElementById('deleteDraftModal');
-  const deleteText = document.getElementById('deleteDraftText');
-  const confirmDeleteBtn = document.getElementById('confirmDeleteDraftBtn');
-  const toastContainer = document.getElementById('cobReportsToastContainer');
-  const skel = window.VfmSkeleton;
-  const statsRegion = document.getElementById('cobStatsRegion');
-  const tableRegion = document.getElementById('cobTableRegion');
-  const tableSkeletonTemplate = document.getElementById('cobTableSkeletonTemplate');
-  const tableSkeletonHtml = tableSkeletonTemplate ? tableSkeletonTemplate.innerHTML : '';
-  let pendingDeleteId = '';
-  let pendingDeleteRow = null;
-
-  // Use the generic topbar search UI for suggestions and highlighting.
-  let deleteModal = null;
-  let deleteModalBackdrop = null;
-
-  const showDeleteModal = () => {
-    if (!deleteModalEl) return;
-    if (window.bootstrap && bootstrap.Modal) {
-      if (!deleteModal) deleteModal = bootstrap.Modal.getOrCreateInstance(deleteModalEl);
-      deleteModal.show();
-      return;
-    }
-
-    deleteModalEl.style.display = 'block';
-    deleteModalEl.classList.add('show');
-    deleteModalEl.removeAttribute('aria-hidden');
-    document.body.classList.add('modal-open');
-    if (!deleteModalBackdrop) {
-      deleteModalBackdrop = document.createElement('div');
-      deleteModalBackdrop.className = 'modal-backdrop fade show';
-      document.body.appendChild(deleteModalBackdrop);
-    }
-  };
-
-  const hideDeleteModal = () => {
-    if (!deleteModalEl) return;
-    if (window.bootstrap && bootstrap.Modal && deleteModal) {
-      deleteModal.hide();
-      return;
-    }
-
-    deleteModalEl.style.display = 'none';
-    deleteModalEl.classList.remove('show');
-    deleteModalEl.setAttribute('aria-hidden', 'true');
-    document.body.classList.remove('modal-open');
-    if (deleteModalBackdrop) {
-      deleteModalBackdrop.remove();
-      deleteModalBackdrop = null;
-    }
-  };
-
-  const getCookie = (name) => {
-    const match = document.cookie.match(new RegExp('(?:^|; )' + name.replace(/([.$?*|{}()\[\]\\\/\+^])/g, '\\$1') + '=([^;]*)'));
-    return match ? decodeURIComponent(match[1]) : '';
-  };
-
-  const showToast = (message, isError = false) => {
-    if (!toastContainer) return;
-    const wrapper = document.createElement('div');
-    wrapper.innerHTML = `
-      <div class="toast align-items-center text-bg-${isError ? 'danger' : 'success'} border-0" role="alert" aria-live="assertive" aria-atomic="true">
-        <div class="d-flex">
-          <div class="toast-body">${message}</div>
-          <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
-        </div>
-      </div>
-    `;
-    const toastEl = wrapper.firstElementChild;
-    toastContainer.appendChild(toastEl);
-    const toast = bootstrap.Toast.getOrCreateInstance(toastEl, { delay: 3500 });
-    toastEl.addEventListener('hidden.bs.toast', () => {
-      try { toastEl.remove(); } catch (e) {}
-    });
-    toast.show();
-  };
-
-  const readQueuedToast = () => {
-    const queued = sessionStorage.getItem('cobReportsToast');
-    if (!queued) return;
-    sessionStorage.removeItem('cobReportsToast');
-    showToast(queued, false);
-  };
-
-  if (deleteModalEl && window.bootstrap && bootstrap.Modal) {
-    deleteModal = bootstrap.Modal.getOrCreateInstance(deleteModalEl);
+  /* ── helpers ── */
+  function toast(msg, ok) {
+    document.querySelectorAll('.__cob-toast').forEach(function(t){ t.remove(); });
+    var el = document.createElement('div');
+    el.className = '__cob-toast';
+    el.style.cssText = 'background:' + (ok ? '#1e8e3e' : '#d93025') + ';color:#fff;';
+    el.innerHTML = (ok ? '✓ ' : '✗ ') + msg;
+    document.body.appendChild(el);
+    setTimeout(function(){ el.style.transition='opacity .25s'; el.style.opacity='0'; setTimeout(function(){ el.remove(); }, 260); }, 2400);
   }
 
-  // Attach delete-button handlers for rows (will also be called after table updates)
-  const attachRowBindings = () => {
-    const newDeleteBtns = document.querySelectorAll('.js-delete-draft');
-    newDeleteBtns.forEach((btn) => {
-      if (btn.dataset.boundDelete === '1') return;
-      btn.dataset.boundDelete = '1';
-      btn.addEventListener('click', () => {
-        pendingDeleteId = btn.getAttribute('data-draft-id') || '';
-        pendingDeleteRow = btn.closest('tr');
-        const label = btn.getAttribute('data-draft-label') || 'this draft';
-        if (deleteText) {
-          deleteText.textContent = `This will permanently delete the pending COB draft for ${label}.`;
-        }
-        showDeleteModal();
-      });
-    });
-  };
-
-  attachRowBindings();
-
-  if (confirmDeleteBtn) {
-    confirmDeleteBtn.addEventListener('click', async () => {
-      if (!pendingDeleteId) return;
-
-      confirmDeleteBtn.disabled = true;
-      const originalHtml = confirmDeleteBtn.innerHTML;
-      confirmDeleteBtn.innerHTML = 'Deleting...';
-
-      try {
-        const response = await fetch("{% url 'api_cob_progress_delete' %}", {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-CSRFToken': getCookie('csrftoken'),
-            'Accept': 'application/json',
-          },
-          credentials: 'same-origin',
-          body: JSON.stringify({ draft_id: pendingDeleteId }),
-        });
-
-        const data = await response.json();
-        if (!response.ok || !data.success) {
-          throw new Error(data.error || 'Failed to delete draft');
-        }
-
-        sessionStorage.setItem('cobReportsToast', data.message || 'Pending COB draft deleted.');
-        hideDeleteModal();
-        window.location.reload();
-      } catch (error) {
-        hideDeleteModal();
-        showToast(error.message || 'Failed to delete draft', true);
-      } finally {
-        confirmDeleteBtn.disabled = false;
-        confirmDeleteBtn.innerHTML = originalHtml;
-        pendingDeleteId = '';
-        pendingDeleteRow = null;
-      }
-    });
+  function getCookie(name) {
+    var m = document.cookie.match(new RegExp('(?:^|; )' + name.replace(/([.$?*|{}()\[\]\\\/\+^])/g,'\\$1') + '=([^;]*)'));
+    return m ? decodeURIComponent(m[1]) : '';
   }
 
-  // If no status filter exists, just show toasts and exit
-  if (!statusFilter) {
-    readQueuedToast();
-    return;
+  /* ── dropdown toggle ── */
+  var moreMenu = document.getElementById('cobMoreMenu');
+  var moreToggle = document.getElementById('cobMoreToggle');
+  if (moreToggle && moreMenu) {
+    moreToggle.addEventListener('click', function(e){ e.stopPropagation(); moreMenu.classList.toggle('open'); });
+    document.addEventListener('click', function(){ moreMenu.classList.remove('open'); });
   }
 
-  const apiUrl = "{% url 'api_cob_reports_table' %}";
-  let tableFetchController = null;
-  let activeSearchQuery = '';
-  const MIN_SKELETON_MS = 180;
+  /* ── status filter (client-side) ── */
+  var statusFilter = document.querySelector('[data-cob-status-filter]');
+  var allRows = Array.from(document.querySelectorAll('[data-cob-status]'));
+  var emptyState = document.getElementById('cob-empty-state');
 
-  const wait = function(ms) {
-    return new Promise(function(resolve) { setTimeout(resolve, ms); });
-  };
-
-  const renderTableHtml = function(rowsHtml) {
-    return `<div class="table-responsive" style="max-height: 500px; overflow-y: auto; scrollbar-gutter: stable;">
-      <table class="table mb-0 align-middle">
-        <thead class="table-light">
-          <tr>
-            <th class="ps-4">ID</th>
-            <th>Business Date</th>
-            <th>Submitted By</th>
-            <th>Status</th>
-            <th>Last Saved</th>
-            <th>Completed At</th>
-            <th class="text-end pe-4">Action</th>
-          </tr>
-        </thead>
-        <tbody>${rowsHtml}</tbody>
-      </table>
-    </div>`;
-  };
-
-  const buildRowsHtml = (rowsData) => {
-    if (!rowsData || !rowsData.length) return '';
-    const escape = (s) => (s === null || s === undefined) ? '' : String(s).replace(/"/g, '&quot;').replace(/</g, '&lt;');
-    return rowsData.map(r => {
-      const id = r.id || '';
-      const idDisplay = id.substring(0, 12) + (id.length > 12 ? '...' : '');
-      const forDate = r.for_date_display || '';
-      const submittedBy = r.submitted_by || '';
-      const updatedAt = r.updated_at ? new Date(r.updated_at).toLocaleString() : '';
-      const completedAt = r.completed_at ? new Date(r.completed_at).toLocaleString() : '';
-      const statusBadge = r.is_completed
-        ? '<span class="badge rotation-badge-next"><i class="ti ti-check me-1"></i>Completed</span>'
-        : '<span class="badge rotation-badge-current"><i class="ti ti-clock me-1"></i>Pending</span>';
-      const actionHtml = r.is_completed
-        ? `<a href="${r.review_url || '#'}" class="btn btn-sm py-1 px-3 cob-action-btn">Review</a>`
-        : `<div class="d-inline-flex align-items-center gap-2"><a href="${r.detail_url}" class="btn btn-sm py-1 px-3 cob-action-btn">Continue</a><button type="button" class="btn btn-sm btn-outline-danger py-1 px-3 js-delete-draft" data-draft-id="${r.id}" data-draft-label="${forDate}"><i class="ti ti-trash me-1"></i>Delete</button></div>`;
-      const dataSearch = [id, forDate, updatedAt, completedAt, submittedBy, r.operator_name || '', r.branch_department || ''].join(' ');
-      return `<tr data-cob-status="${r.is_completed ? 'completed' : 'pending'}" data-search="${escape(dataSearch)}"><td class="ps-4 fw-semibold"><small class="text-muted">${idDisplay}</small></td><td class="fw-semibold">${forDate}</td><td><small class="text-secondary">${submittedBy}</small></td><td>${statusBadge}</td><td><small class="text-secondary">${updatedAt}</small></td><td><small class="text-secondary">${r.is_completed ? completedAt : '<span class="text-muted">—</span>'}</small></td><td class="text-end pe-4">${actionHtml}</td></tr>`;
-    }).join('');
-  };
-
-  const fetchCobTable = async (opts) => {
-    opts = opts || {};
-    const q = opts.q || activeSearchQuery || '';
-    const status = opts.status || (statusFilter ? statusFilter.value : 'all');
-    const page = opts.page || 1;
-
-    const tableBody = document.querySelector('#cobTableRegion .table-responsive table tbody');
-    if (!tableRegion && !tableBody) return;
-
-    if (tableFetchController) tableFetchController.abort();
-    tableFetchController = new AbortController();
-    const signal = tableFetchController.signal;
-
-    const skeletonStart = Date.now();
-    if (skel && tableRegion && tableSkeletonHtml.trim()) {
-      skel.applySkeleton(tableRegion, tableSkeletonHtml);
-    } else if (tableBody) {
-      tableBody.innerHTML = '<tr><td colspan="7" class="py-4"><div class="vfm-skel vfm-skel-line" style="width: 100%; height: 12px;"></div></td></tr>';
-    }
-
-    try {
-      const url = apiUrl + '?q=' + encodeURIComponent(q) + '&status=' + encodeURIComponent(status) + '&page=' + encodeURIComponent(page);
-      const r = await fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' }, signal: signal, cache: 'no-store' });
-      const data = await r.json();
-      if (!r.ok || !data.success) throw new Error(data.error || 'Failed to load COB reports');
-
-      const elapsed = Date.now() - skeletonStart;
-      if (elapsed < MIN_SKELETON_MS) {
-        await wait(MIN_SKELETON_MS - elapsed);
-      }
-
-      const html = buildRowsHtml(data.rows || []);
-      let tableHtml = '';
-      if (!html) {
-        tableHtml = renderTableHtml('<tr><td colspan="7" class="text-center py-4 text-secondary"><i class="ti ti-search me-2" style="opacity: 0.35;"></i><span class="fw-semibold">No COB reports found</span><div class="small text-muted">Try adjusting your search or filters.</div></td></tr>');
-      } else {
-        tableHtml = renderTableHtml(html);
-      }
-
-      if (skel && tableRegion) {
-        skel.setContent(tableRegion, tableHtml);
-        skel.finishSwap(tableRegion);
-      } else if (tableBody) {
-        tableBody.innerHTML = html;
-      }
-
-      attachRowBindings();
-    } catch (err) {
-      if (err && err.name === 'AbortError') return;
-      if (skel && tableRegion) {
-        skel.setError(tableRegion, err.message || 'Error loading results', function () {
-          fetchCobTable({ q: activeSearchQuery, status: statusFilter ? statusFilter.value : 'all', page: 1 });
-        });
-      } else if (tableBody) {
-        tableBody.innerHTML = '<tr><td colspan="7" class="text-center py-4 text-danger">Error loading results</td></tr>';
-      }
-    }
-  };
+  function applyFilter() {
+    var val = statusFilter ? statusFilter.value : 'all';
+    var q = (window._cobSearchQuery || '').toLowerCase().trim();
+    var visible = 0;
+    allRows.forEach(function(row) {
+      var matchStatus = val === 'all' || row.dataset.cobStatus === val;
+      var matchSearch = !q || (row.dataset.search || '').toLowerCase().includes(q);
+      var show = matchStatus && matchSearch;
+      row.style.display = show ? '' : 'none';
+      if (show) visible++;
+    });
+    if (emptyState) emptyState.style.display = visible === 0 ? '' : 'none';
+  }
 
   if (statusFilter) {
-    statusFilter.addEventListener('change', function() {
-      fetchCobTable({ q: activeSearchQuery, status: statusFilter.value || 'all', page: 1 });
+    statusFilter.addEventListener('change', function() { applyFilter(); fetchCobTable(); });
+  }
+
+  /* ── delete ── */
+  var overlay = document.getElementById('cobDeleteOverlay');
+  var deleteText = document.getElementById('cobDeleteText');
+  var cancelBtn = document.getElementById('cobDeleteCancel');
+  var confirmBtn = document.getElementById('cobDeleteConfirm');
+  var pendingDeleteId = '';
+
+  function attachDeleteHandlers() {
+    document.querySelectorAll('.js-delete-draft').forEach(function(btn) {
+      if (btn.dataset.boundDelete === '1') return;
+      btn.dataset.boundDelete = '1';
+      btn.addEventListener('click', function() {
+        pendingDeleteId = btn.dataset.draftId || '';
+        var label = btn.dataset.draftLabel || 'this draft';
+        if (deleteText) deleteText.textContent = 'This will permanently delete the pending COB draft for ' + label + '.';
+        if (overlay) overlay.classList.add('open');
+      });
+    });
+  }
+  attachDeleteHandlers();
+
+  if (cancelBtn) cancelBtn.addEventListener('click', function(){ overlay.classList.remove('open'); });
+  if (overlay) overlay.addEventListener('click', function(e){ if (e.target === overlay) overlay.classList.remove('open'); });
+
+  if (confirmBtn) {
+    confirmBtn.addEventListener('click', async function() {
+      if (!pendingDeleteId) return;
+      confirmBtn.disabled = true;
+      confirmBtn.textContent = 'Deleting…';
+      try {
+        var r = await fetch("{% url 'api_cob_progress_delete' %}", {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken'), 'Accept': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify({ draft_id: pendingDeleteId })
+        });
+        var data = await r.json();
+        if (!r.ok || !data.success) throw new Error(data.error || 'Failed to delete draft');
+        sessionStorage.setItem('cobReportsToast', data.message || 'Pending COB draft deleted.');
+        overlay.classList.remove('open');
+        window.location.reload();
+      } catch(err) {
+        overlay.classList.remove('open');
+        toast(err.message || 'Failed to delete draft', false);
+      } finally {
+        confirmBtn.disabled = false;
+        confirmBtn.textContent = 'Delete';
+        pendingDeleteId = '';
+      }
     });
   }
 
-  const applyCobSearch = async (query) => {
-    activeSearchQuery = (query || '').trim();
-    var topbarSpinner = document.getElementById('topbarPageSearchSpinner');
-    if (topbarSpinner) topbarSpinner.classList.remove('d-none');
-    
-    await fetchCobTable({ q: activeSearchQuery, status: statusFilter ? statusFilter.value : 'all', page: 1 });
-    
-    if (topbarSpinner) topbarSpinner.classList.add('d-none');
+  /* ── queued toast ── */
+  var queued = sessionStorage.getItem('cobReportsToast');
+  if (queued) { sessionStorage.removeItem('cobReportsToast'); toast(queued, true); }
+
+  /* ── AJAX fetch ── */
+  var skel = window.VfmSkeleton;
+  var tableRegion = document.getElementById('cobTableRegion');
+  var tableSkeletonTemplate = document.getElementById('cobTableSkeletonTemplate');
+  var tableSkeletonHtml = tableSkeletonTemplate ? tableSkeletonTemplate.innerHTML : '';
+  var apiUrl = "{% url 'api_cob_reports_table' %}";
+  var fetchController = null;
+  var MIN_SKEL = 180;
+
+  function buildRowsHtml(rowsData) {
+    if (!rowsData || !rowsData.length) return '';
+    var esc = function(s){ return (s===null||s===undefined)?'':String(s).replace(/"/g,'&quot;').replace(/</g,'&lt;'); };
+    return rowsData.map(function(r) {
+      var id = r.id || '';
+      var idDisplay = id.substring(0,12) + (id.length>12?'…':'');
+      var forDate = r.for_date_display || '';
+      var submittedBy = r.submitted_by || '';
+      var updatedAt = r.updated_at ? new Date(r.updated_at).toLocaleString() : '';
+      var completedAt = r.completed_at ? new Date(r.completed_at).toLocaleString() : '';
+      var statusBadge = r.is_completed
+        ? '<span class="cob-badge badge-completed"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg> Completed</span>'
+        : '<span class="cob-badge badge-pending"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> Pending</span>';
+      var actionHtml = r.is_completed
+        ? '<a href="' + (r.review_url||'#') + '" class="act-btn act-primary">Review</a>'
+        : '<span style="display:inline-flex;gap:6px;align-items:center;"><a href="' + r.detail_url + '" class="act-btn act-primary">Continue</a><button type="button" class="act-btn act-danger js-delete-draft" data-draft-id="' + esc(r.id) + '" data-draft-label="' + esc(forDate) + '"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></svg></button></span>';
+      var dataSearch = [id,forDate,updatedAt,completedAt,submittedBy,r.operator_name||'',r.branch_department||''].join(' ');
+      return '<tr data-cob-status="'+(r.is_completed?'completed':'pending')+'" data-search="'+esc(dataSearch)+'"><td><span class="cob-id">'+idDisplay+'</span></td><td><span class="cob-date">'+esc(forDate)+'</span></td><td><span class="cob-by">'+esc(submittedBy)+'</span></td><td>'+statusBadge+'</td><td class="hide-sm" style="color:#80868b;font-size:12px;">'+esc(updatedAt)+'</td><td class="hide-sm" style="color:#80868b;font-size:12px;">'+(r.is_completed?esc(completedAt):'<span style="color:#bdc1c6;">—</span>')+'</td><td>'+actionHtml+'</td></tr>';
+    }).join('');
+  }
+
+  function fetchCobTable(opts) {
+    opts = opts || {};
+    var q = opts.q !== undefined ? opts.q : (window._cobSearchQuery || '');
+    var status = opts.status || (statusFilter ? statusFilter.value : 'all');
+    if (fetchController) fetchController.abort();
+    fetchController = new AbortController();
+    var signal = fetchController.signal;
+    var skStart = Date.now();
+
+    if (skel && tableRegion && tableSkeletonHtml.trim()) {
+      skel.applySkeleton(tableRegion, tableSkeletonHtml);
+    }
+
+    var url = apiUrl + '?q=' + encodeURIComponent(q) + '&status=' + encodeURIComponent(status) + '&page=1';
+    fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' }, signal: signal, cache: 'no-store' })
+      .then(function(r){ return r.json(); })
+      .then(function(data) {
+        var elapsed = Date.now() - skStart;
+        var wait = elapsed < MIN_SKEL ? MIN_SKEL - elapsed : 0;
+        setTimeout(function() {
+          var rowsHtml = buildRowsHtml(data.rows || []);
+          var emptyRow = '<tr><td colspan="7"><div class="cob-empty"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><p>No reports found</p><small>Try adjusting your search or filter.</small></div></td></tr>';
+          var tableHtml = '<div class="cob-table-wrap"><table class="cob-table"><thead><tr><th>ID</th><th>Business Date</th><th>Submitted By</th><th>Status</th><th class="hide-sm">Last Saved</th><th class="hide-sm">Completed At</th><th>Action</th></tr></thead><tbody>' + (rowsHtml || emptyRow) + '</tbody></table></div>';
+          if (skel && tableRegion) {
+            skel.setContent(tableRegion, tableHtml);
+            skel.finishSwap(tableRegion);
+          }
+          attachDeleteHandlers();
+        }, wait);
+      })
+      .catch(function(err) {
+        if (err && err.name === 'AbortError') return;
+        if (skel && tableRegion) {
+          skel.setError(tableRegion, err.message || 'Error loading results', function(){ fetchCobTable(); });
+        }
+      });
+  }
+
+  /* ── page search integration ── */
+  window._cobSearchQuery = '';
+
+  var applyCobSearch = function(query) {
+    window._cobSearchQuery = (query || '').trim();
+    applyFilter();
+    fetchCobTable({ q: window._cobSearchQuery });
   };
 
-  const clearCobSearch = function(inputEl) {
-    activeSearchQuery = '';
+  var clearCobSearch = function(inputEl) {
+    window._cobSearchQuery = '';
     if (inputEl) inputEl.value = '';
-    applyCobSearch('');
+    applyFilter();
+    fetchCobTable({ q: '' });
   };
 
-  // Register a page-specific VfmPageSearch handler that builds suggestions from table rows
   if (window.VfmPageSearch) {
     window.VfmPageSearch.register(
-      function(path) { return /\/vfmDigitalSystem\/cob-reports\/?$/.test(path); },
+      function(path){ return /\/vfmDigitalSystem\/cob-reports\/?$/.test(path); },
       function(query, inputEl) {
-        const resultsEl = document.getElementById('topbarPageSearchResults');
+        var resultsEl = document.getElementById('topbarPageSearchResults');
         if (!resultsEl) return;
-        const q = (query || '').trim();
-        if (!q) {
-          resultsEl.classList.add('d-none');
-          clearCobSearch(inputEl);
-          return;
-        }
+        var q = (query || '').trim();
+        if (!q) { resultsEl.classList.add('d-none'); clearCobSearch(inputEl); return; }
 
-        const escapeHtml = function(value) {
-          return String(value || '')
-            .replace(/&/g, '&amp;')
-            .replace(/</g, '&lt;')
-            .replace(/>/g, '&gt;')
-            .replace(/"/g, '&quot;')
-            .replace(/'/g, '&#39;');
-        };
-
-        const rows = Array.from(document.querySelectorAll('tbody tr[data-search]'));
-        const entries = [];
-        rows.forEach((r) => {
-          const cols = r.querySelectorAll('td');
-          const idText = (cols[0] ? cols[0].textContent : '').trim();
-          const businessDateText = (cols[1] ? cols[1].textContent : '').trim();
-          const submittedByText = (cols[2] ? cols[2].textContent : '').trim();
-          const statusText = (cols[3] ? cols[3].textContent : '').trim();
-          const completedAtText = (cols[5] ? cols[5].textContent : '').trim();
-
-          const rowFields = [
-            { field: 'ID', value: idText },
-            { field: 'Business Date', value: businessDateText },
-            { field: 'Submitted By', value: submittedByText },
-            { field: 'Status', value: statusText },
-            { field: 'Completed At', value: completedAtText },
-          ];
-
-          rowFields.forEach((f) => {
-            if (!f.value || f.value === '—') return;
-            entries.push({ row: r, field: f.field, value: f.value });
+        var escHtml = function(v){ return String(v||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); };
+        var rows = Array.from(document.querySelectorAll('tbody tr[data-search]'));
+        var entries = []; var dedupe = new Set();
+        rows.forEach(function(r) {
+          var cols = r.querySelectorAll('td');
+          [['ID',0],['Business Date',1],['Submitted By',2],['Status',3],['Completed At',5]].forEach(function(pair){
+            var val = (cols[pair[1]] ? cols[pair[1]].textContent : '').trim();
+            var key = pair[0]+'|'+val;
+            if (!val || val==='—' || dedupe.has(key)) return;
+            if (val.toLowerCase().includes(q.toLowerCase())) { dedupe.add(key); entries.push({row:r,field:pair[0],value:val}); }
           });
         });
 
-        const queryLower = q.toLowerCase();
-        const dedupe = new Set();
-        const matches = entries.filter((entry) => {
-          const key = entry.field + '|' + entry.value;
-          if (dedupe.has(key)) return false;
-          const ok = entry.value.toLowerCase().includes(queryLower);
-          if (ok) dedupe.add(key);
-          return ok;
-        });
+        applyCobSearch(q);
 
-        if (!matches.length) {
-          // Keep table in sync with the typed query even when suggestions have no local matches.
-          try { applyCobSearch(q); } catch (e) { /* ignore */ }
-          resultsEl.innerHTML = '<div class="px-3 py-2 text-muted" style="font-size: 0.85rem;">No matches found</div>';
-          resultsEl.classList.remove('d-none');
-          return;
+        if (!entries.length) {
+          resultsEl.innerHTML = '<div class="px-3 py-2 text-muted" style="font-size:0.85rem;">No matches found</div>';
+          resultsEl.classList.remove('d-none'); return;
         }
-
-        const qEsc = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        const qRe = new RegExp(qEsc, 'gi');
-        const html = matches.slice(0, 12).map(m => {
-          const safeLabel = escapeHtml(`${m.field}: ${m.value}`);
-          const highlighted = safeLabel.replace(qRe, (match) => '<strong>' + match + '</strong>');
-          return `<button type="button" class="list-group-item list-group-item-action text-start border-0 p-2" style="font-size:0.85rem;width:100%;text-align:left;">${highlighted}</button>`;
+        var qRe = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'gi');
+        var html = entries.slice(0,12).map(function(m){
+          var label = escHtml(m.field+': '+m.value);
+          return '<button type="button" class="list-group-item list-group-item-action text-start border-0 p-2" style="font-size:0.85rem;width:100%;text-align:left;">'+label.replace(qRe,function(match){ return '<strong>'+match+'</strong>'; })+'</button>';
         }).join('');
-
-        resultsEl.innerHTML = `<div class="list-group list-group-flush">${html}</div>`;
+        resultsEl.innerHTML = '<div class="list-group list-group-flush">'+html+'</div>';
         resultsEl.classList.remove('d-none');
-
-        Array.from(resultsEl.querySelectorAll('button')).forEach((btn, idx) => {
-          btn.addEventListener('click', () => {
-            const selectedQuery = (matches[idx] && matches[idx].value) ? matches[idx].value : q;
-            const targetInput = inputEl || document.getElementById('topbarPageSearchInput');
-            if (targetInput) {
-              targetInput.value = selectedQuery;
-              targetInput.focus();
-            }
-            try { applyCobSearch(selectedQuery); } catch (e) { /* ignore */ }
-
-            const target = matches[idx].row;
-            if (target) {
-              target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-              target.classList.add('page-search-active');
-              setTimeout(() => target.classList.remove('page-search-active'), 1600);
-            }
+        Array.from(resultsEl.querySelectorAll('button')).forEach(function(btn,idx){
+          btn.addEventListener('click', function(){
+            var sel = entries[idx].value;
+            var ti = inputEl || document.getElementById('topbarPageSearchInput');
+            if (ti) { ti.value = sel; ti.focus(); }
+            applyCobSearch(sel);
+            var target = entries[idx].row;
+            if (target) { target.scrollIntoView({behavior:'smooth',block:'center'}); target.classList.add('page-search-active'); setTimeout(function(){ target.classList.remove('page-search-active'); },1600); }
             resultsEl.classList.add('d-none');
           });
         });
-
-        // Also apply the search to the table (AJAX fetch)
-        try { applyCobSearch(q); } catch (e) { /* ignore */ }
       },
-      {
-        placeholder: 'Search COB reports by ID, date, name, status…',
-        onClear: function(inputEl) { clearCobSearch(inputEl); }
-      }
+      { placeholder: 'Search COB reports by ID, date, name, status…', onClear: function(inputEl){ clearCobSearch(inputEl); } }
     );
-
-    // Ensure placeholder is applied to the topbar input and show results dropdown
-    try { window.VfmPageSearch.applyPlaceholder(document.getElementById('topbarPageSearchInput')); } catch (e) {}
-    try { document.body.classList.remove('topbar-search-mode-reports'); } catch (e) {}
+    try { window.VfmPageSearch.applyPlaceholder(document.getElementById('topbarPageSearchInput')); } catch(e){}
   }
 
-  if (skel) {
-    skel.progressiveReveal(document.body, '#cobStatsRegion, #cobTableRegion', 65);
-  }
+  if (skel) { skel.progressiveReveal(document.body, '#cobStatsRegion, #cobTableRegion', 65); }
+
+  /* ── export stubs ── */
+  window.cobExportExcel = function(){ toast('Excel export not yet implemented', false); };
+  window.cobExportPdf   = function(){ toast('PDF export not yet implemented', false); };
 });
 </script>
 {% endblock %}
