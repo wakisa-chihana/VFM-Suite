@@ -13,7 +13,7 @@ from decimal import Decimal, InvalidOperation
 from io import BytesIO
 import base64
 import os
-from .models import (Schedule, ScheduleMember, ScheduleOverride, ScheduleInstance, OverriddenInstance, COBReports, UnauthorisedAmount, COBConfig, IncidentReport)
+from .models import (Schedule, ScheduleMember, ScheduleOverride, ScheduleInstance, OverriddenInstance, COBReports, UnauthorisedAmount, COBConfig, IncidentReport, ScheduleSwap, ActivityLog)
 from .forms import ScheduleForm, ScheduleMemberForm, ScheduleOverrideForm, IncidentReportForm
 import json
 
@@ -648,7 +648,76 @@ def _create_cob_report_excel(draft, form_data):
     order=0,
 )
 def dashboard(request):
-    return render(request, 'vfmDigitalSystem/dashboard.html')
+    today = timezone.localdate()
+    trend_days = 7
+
+    active_schedules_qs = Schedule.objects.filter(is_active=True)
+    paused_schedules_qs = Schedule.objects.filter(is_active=False)
+    active_overrides_qs = ScheduleOverride.objects.filter(is_active=True)
+    pending_swaps_qs = ScheduleSwap.objects.filter(status=ScheduleSwap.STATUS_PENDING)
+    completed_swaps_qs = ScheduleSwap.objects.filter(status=ScheduleSwap.STATUS_COMPLETED)
+    cob_reports_qs = COBReports.objects.all()
+    incident_reports_qs = IncidentReport.objects.filter(is_trashed=False)
+    open_incidents_qs = incident_reports_qs.exclude(status=IncidentReport.STATUS_RESOLVED)
+    active_activity_qs = ActivityLog.objects.select_related('schedule', 'user').order_by('-created_at')
+
+    overview_labels = [
+        'Active schedules',
+        'Paused schedules',
+        'Active overrides',
+        'Pending swaps',
+        'Open incidents',
+    ]
+    overview_values = [
+        active_schedules_qs.count(),
+        paused_schedules_qs.count(),
+        active_overrides_qs.count(),
+        pending_swaps_qs.count(),
+        open_incidents_qs.count(),
+    ]
+
+    trend_labels = []
+    cob_trend_values = []
+    incident_trend_values = []
+    for offset in range(trend_days - 1, -1, -1):
+        day = today - timedelta(days=offset)
+        trend_labels.append(day.strftime('%d %b'))
+        cob_trend_values.append(cob_reports_qs.filter(created_at__date=day).count())
+        incident_trend_values.append(incident_reports_qs.filter(created_at__date=day).count())
+
+    dashboard_stats = {
+        'active_schedules': active_schedules_qs.count(),
+        'paused_schedules': paused_schedules_qs.count(),
+        'today_assignments': ScheduleInstance.objects.filter(start_date__lte=today, end_date__gte=today).count(),
+        'active_overrides': active_overrides_qs.count(),
+        'pending_swaps': pending_swaps_qs.count(),
+        'completed_swaps': completed_swaps_qs.count(),
+        'cob_pending': cob_reports_qs.filter(is_completed=False).count(),
+        'cob_completed': cob_reports_qs.filter(is_completed=True).count(),
+        'incident_open': open_incidents_qs.count(),
+        'incident_total': incident_reports_qs.count(),
+        'activity_today': active_activity_qs.filter(created_at__date=today).count(),
+    }
+
+    recent_activity = active_activity_qs[:6]
+    upcoming_overrides = active_overrides_qs.select_related(
+        'schedule', 'original_member', 'original_user', 'replacement_user'
+    ).order_by('start_date', 'end_date')[:5]
+    recent_schedules = Schedule.objects.select_related('eod_support_officer').order_by('-updated_at')[:5]
+    recent_incidents = incident_reports_qs.select_related('submitted_by').order_by('-created_at')[:5]
+
+    return render(request, 'vfmDigitalSystem/dashboard.html', {
+        'dashboard_stats': dashboard_stats,
+        'overview_labels': overview_labels,
+        'overview_values': overview_values,
+        'trend_labels': trend_labels,
+        'cob_trend_values': cob_trend_values,
+        'incident_trend_values': incident_trend_values,
+        'recent_activity': recent_activity,
+        'upcoming_overrides': upcoming_overrides,
+        'recent_schedules': recent_schedules,
+        'recent_incidents': recent_incidents,
+    })
 
 
 def _incident_report_status_filter(raw_status):
