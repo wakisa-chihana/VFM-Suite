@@ -9,7 +9,7 @@
   
   <!-- Status Stats -->
   <div class="row g-2 mb-3"><!-- Status Stats with Back Button -->
-  <div class="row g-2 mb-3">
+  <div class="row g-3 mb-3 cob-summary-strip">
     <!-- Back Button Row -->
     <div class="col-12 mb-1">
       <button type="button" 
@@ -21,37 +21,20 @@
       </button>
     </div>
     <div class="col-lg-3 col-md-6">
-      <div class="card border-0 shadow-sm h-100">
-        <div class="card-body py-2 px-3">
+      <div class="card border-0 shadow-sm h-100 cob-summary-card cob-summary-card-operator">
+        <div class="card-body py-3 px-3">
           <div class="d-flex justify-content-between align-items-start">
             
             <div>
-              <p class="text-secondary mb-0" style="font-size: 0.65rem; letter-spacing: 0.5px;">
+              <p class="cob-summary-label mb-1">
                 
                 OPERATOR{% if is_override %} <span class="badge bg-warning-subtle text-warning-emphasis" style="font-size: 0.5rem; padding: 2px 6px;">OVERRIDE</span>{% endif %}
               </p>
-              <h6 class="fw-bold mb-0" style="font-size: 0.85rem;">{% if scheduled_user %}{{ scheduled_user.first_name }} {{ scheduled_user.last_name }}{% else %}—{% endif %}</h6>
-              <small style="font-size: 0.58rem;" class="text-secondary">{% if is_override %}Covering via {{ override_reason|default:"override" }}{% elif is_on_behalf_of %}On behalf{% else %}Assigned{% endif %}</small>
+              <h6 class="cob-summary-value mb-1">{% if scheduled_user %}{{ scheduled_user.first_name }} {{ scheduled_user.last_name }}{% else %}—{% endif %}</h6>
+              <small class="cob-summary-note">{% if is_override %}Covering via {{ override_reason|default:"override" }}{% elif is_on_behalf_of %}On behalf{% else %}Assigned{% endif %}</small>
             </div>
-            <div class="bg-primary bg-opacity-10 rounded-2 d-flex align-items-center justify-content-center p-2">
-              <i class="ti {% if is_override %}ti-alert-circle{% else %}ti-user{% endif %} text-primary" style="font-size: 0.9rem;"></i>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-    
-    <div class="col-lg-3 col-md-6">
-      <div class="card border-0 shadow-sm h-100">
-        <div class="card-body py-2 px-3">
-          <div class="d-flex justify-content-between align-items-start">
-            <div>
-                <p class="text-secondary mb-0" style="font-size: 0.65rem; letter-spacing: 0.5px;">DATE</p>
-                <h6 class="fw-bold mb-0" id="cobDate" style="font-size: 0.85rem;">—</h6>
-                <small style="font-size: 0.58rem;" class="text-secondary">Today</small>
-            </div>
-            <div class="bg-info bg-opacity-10 rounded-2 d-flex align-items-center justify-content-center p-2">
-              <i class="ti ti-calendar text-info" style="font-size: 0.9rem;"></i>
+            <div class="cob-summary-icon cob-summary-icon-operator">
+              <i class="ti {% if is_override %}ti-alert-circle{% else %}ti-user{% endif %}"></i>
             </div>
           </div>
         </div>
@@ -59,16 +42,50 @@
     </div>
     
     <div class="col-lg-3 col-md-6">
-      <div class="card border-0 shadow-sm h-100">
-        <div class="card-body py-2 px-3">
+      <div class="card border-0 shadow-sm h-100 cob-summary-card cob-summary-card-date">
+        <div class="card-body py-3 px-3">
           <div class="d-flex justify-content-between align-items-start">
             <div>
-                <p class="text-secondary mb-0" style="font-size: 0.65rem; letter-spacing: 0.5px;">ACTUAL COB TIME</p>
-                <h6 class="fw-bold mb-0" id="actualCobTimeValue" style="font-size: 0.85rem;">{{ actual_cob_time_display }}</h6>
-                <small style="font-size: 0.58rem;" class="text-secondary">Uses configured COB time; shows delay time if entered</small>
+                <p class="cob-summary-label mb-1">DATE</p>
+                <h6 class="cob-summary-value mb-1" id="cobDate">—</h6>
+                <small class="cob-summary-note">Today</small>
             </div>
-            <div class="bg-success bg-opacity-10 rounded-2 d-flex align-items-center justify-content-center p-2">
-              <i class="ti ti-alarm text-success" style="font-size: 0.9rem;"></i>
+            <div class="cob-summary-icon cob-summary-icon-date">
+              <i class="ti ti-calendar"></i>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+    <div class="col-lg-3 col-md-6">
+      <div class="card border-0 shadow-sm h-100 cob-summary-card cob-summary-card-time">
+        <div class="card-body py-3 px-3">
+          <div class="d-flex justify-content-between align-items-start">
+            <div>
+                <p class="cob-summary-label mb-1">ACTUAL COB TIME</p>
+                <h6 class="cob-summary-value mb-1" id="actualCobTimeValue">{{ actual_cob_time_display }}</h6>
+                <small class="cob-summary-note">Uses configured COB time; shows delay time if entered</small>
+            </div>
+            <div class="cob-summary-icon cob-summary-icon-time">
+              <i class="ti ti-alarm"></i>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-3 col-md-6">
+      <div class="card border-0 shadow-sm h-100 cob-summary-card cob-summary-card-status">
+        <div class="card-body py-3 px-3">
+          <div class="d-flex justify-content-between align-items-start">
+            <div>
+                <p class="cob-summary-label mb-1">DRAFT STATUS</p>
+                <h6 class="cob-summary-value mb-1">{% if is_completed %}COMPLETED{% elif cob_draft %}AUTO-SAVED{% else %}READY{% endif %}</h6>
+                <small class="cob-summary-note">{% if is_completed %}This COB has been finalized{% elif cob_draft %}Changes sync to the server as you work{% else %}Start filling the COB to begin saving progress{% endif %}</small>
+            </div>
+            <div class="cob-summary-icon cob-summary-icon-status">
+              <i class="ti ti-cloud-check"></i>
             </div>
           </div>
         </div>
@@ -214,16 +231,127 @@
 }
 
 .cob-step-num {
-  width: 1.1rem;
-  height: 1.1rem;
+  width: 0.95rem;
+  height: 0.95rem;
   border-radius: 999px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.62rem;
+  font-size: 0.56rem;
   font-weight: 700;
   background-color: rgba(0, 0, 0, 0.08);
-  margin-right: 0.35rem;
+  margin-right: 0.25rem;
+}
+
+.cob-summary-strip {
+  padding: 0.05rem 0;
+}
+
+.cob-summary-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 1rem;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  background: linear-gradient(180deg, rgba(255,255,255,0.98), rgba(248,250,252,0.92));
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+  transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
+}
+
+.cob-summary-card::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 4px;
+  border-radius: 1rem 0 0 1rem;
+  background: linear-gradient(180deg, #0d6efd, #20c997);
+}
+
+.cob-summary-card-operator::before { background: linear-gradient(180deg, #0d6efd, #6610f2); }
+.cob-summary-card-date::before { background: linear-gradient(180deg, #0dcaf0, #0d6efd); }
+.cob-summary-card-time::before { background: linear-gradient(180deg, #198754, #20c997); }
+.cob-summary-card-status::before { background: linear-gradient(180deg, #8b5cf6, #ec4899); }
+
+.cob-summary-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 16px 36px rgba(15, 23, 42, 0.12);
+  border-color: rgba(15, 23, 42, 0.12);
+}
+
+.cob-summary-card .card-body {
+  padding-top: 0.72rem !important;
+  padding-bottom: 0.72rem !important;
+}
+
+.cob-summary-label {
+  font-size: 0.58rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #6c757d;
+  font-weight: 700;
+}
+
+.cob-summary-value {
+  font-size: 0.84rem;
+  font-weight: 700;
+  line-height: 1.1;
+  color: #111827;
+}
+
+.cob-summary-note {
+  display: block;
+  font-size: 0.62rem;
+  line-height: 1.35;
+  color: #6b7280;
+}
+
+.cob-summary-icon {
+  width: 1.95rem;
+  height: 1.95rem;
+  border-radius: 0.65rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  margin-left: 0.55rem;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.6);
+}
+
+.cob-summary-icon i {
+  font-size: 0.82rem;
+}
+
+.cob-summary-icon-operator { background: rgba(13, 110, 253, 0.12); color: #0d6efd; }
+.cob-summary-icon-date { background: rgba(13, 202, 240, 0.12); color: #0dcaf0; }
+.cob-summary-icon-time { background: rgba(25, 135, 84, 0.12); color: #198754; }
+.cob-summary-icon-status { background: rgba(139, 92, 246, 0.14); color: #8b5cf6; }
+
+@media (max-width: 767.98px) {
+  .cob-summary-card .card-body {
+    padding: 0.72rem 0.72rem !important;
+  }
+
+  .cob-summary-value {
+    font-size: 0.8rem;
+  }
+}
+
+.nav-tabs .nav-link {
+  padding: 0.35rem 0.7rem;
+  font-size: 0.82rem;
+}
+
+.nav-tabs .nav-link .cob-step-num {
+  width: 0.88rem;
+  height: 0.88rem;
+  font-size: 0.52rem;
+}
+
+.back-btn {
+  font-size: 0.8rem;
+}
+
+.back-btn .arrow-icon {
+  font-size: 0.8rem;
 }
 
 /* Match the blurred popup treatment used on the schedules page */
@@ -669,6 +797,61 @@
               field.value = value;
             }
           });
+        });
+
+        const screenshotPayload = Array.isArray(formData.screenshot_payload) ? formData.screenshot_payload : [];
+        if (screenshotPayload.length && typeof window.addScreenshotSlot === 'function') {
+          const container = document.getElementById('screenshotContainer');
+          while (container && container.querySelectorAll('.screenshot-slot').length < screenshotPayload.length) {
+            window.addScreenshotSlot();
+          }
+        }
+
+        const screenshotSlots = Array.from(document.querySelectorAll('.screenshot-slot'));
+        screenshotPayload.forEach((item, index) => {
+          const slot = screenshotSlots[index];
+          if (!slot) return;
+
+          const label = typeof item === 'string' ? '' : String(item.label || '').trim();
+          const data = typeof item === 'string' ? String(item || '').trim() : String(item.data || '').trim();
+          const labelSelect = slot.querySelector('.screenshot-label-select');
+          const labelCustom = slot.querySelector('.screenshot-label-custom');
+          const labelValue = slot.querySelector('.screenshot-label-value');
+          const dataInput = slot.querySelector('.screenshot-data');
+          const preview = slot.querySelector('.screenshot-preview');
+          const placeholder = slot.querySelector('.screenshot-placeholder');
+          const zone = slot.querySelector('.screenshot-zone');
+
+          if (labelSelect && labelValue) {
+            const fixedLabels = ['STARTED AUTO SERVICES', 'EODCHECK', 'SODCHECK'];
+            if (fixedLabels.includes(label)) {
+              labelSelect.value = label;
+              labelValue.value = label;
+              if (labelCustom) {
+                labelCustom.value = '';
+                labelCustom.classList.add('d-none');
+              }
+            } else {
+              labelSelect.value = '__custom__';
+              labelValue.value = label;
+              if (labelCustom) {
+                labelCustom.value = label;
+                labelCustom.classList.remove('d-none');
+              }
+            }
+          }
+
+          if (dataInput) dataInput.value = data;
+          if (preview) {
+            preview.src = data;
+            preview.classList.toggle('show', !!data);
+          }
+          if (placeholder) {
+            placeholder.style.display = data ? 'none' : '';
+          }
+          if (zone) {
+            zone.classList.toggle('has-image', !!data);
+          }
         });
       } finally {
         this.isHydrating = false;

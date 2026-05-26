@@ -896,6 +896,7 @@ def cob_review(request, draft_id):
         'cob_draft': form_data,
         'form_data': form_data,
         'eod_fields': eod_fields,
+        'holiday_table_months': HOLIDAY_TABLE_MONTHS,
         'unauthorised_rows': form_data.get('unauthorised', []) or [],
         'operator_display': operator_display,
         'is_completed': bool(draft.is_completed),
@@ -1626,6 +1627,11 @@ EOD_COLUMN_FIELDS = [
     'unallocated_status', 'eee_comments', 'include_large_file',
 ]
 
+HOLIDAY_TABLE_MONTHS = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+]
+
 
 def _coerce_eod_form_value(value):
     if isinstance(value, list):
@@ -1809,6 +1815,7 @@ def _submission_to_form_data(submission: COBReports):
         unauth_rows = []
 
     form = {
+        'id': str(submission.id),
         'current_step': submission.current_step or 1,
         'max_unlocked_step': submission.max_unlocked_step or 1,
         'active_step': submission.current_step or 1,
