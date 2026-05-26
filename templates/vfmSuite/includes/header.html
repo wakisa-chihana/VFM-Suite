@@ -20,7 +20,8 @@
         <!-- Search Bar (Professional touch) -->
         <div class="hidden md:flex items-center rounded-lg px-3 py-1.5 border transition-all" style="background-color: #f8f9fa; border-color: #dee2e6;">
           <i class="fas fa-search text-xs" style="color: #6c757d;"></i>
-          <input type="text" placeholder="Search..." class="bg-transparent border-none outline-none text-sm placeholder-gray-400 ml-2 w-48 focus:w-64 transition-all duration-300" style="color: #495057;">
+          <input id="topbarPageSearchInput" type="text" placeholder="Search..." aria-label="Search" class="bg-transparent border-none outline-none text-sm placeholder-gray-400 ml-2 w-48 focus:w-64 transition-all duration-300" style="color: #495057;">
+          <button id="topbarClearSearch" aria-label="Clear search" class="ml-2 text-gray-500 hover:text-gray-700 hidden" style="background:transparent;border:0;padding:2px;line-height:1;">✕</button>
           <span class="text-xs ml-2 px-1.5 py-0.5 rounded" style="color: #6c757d; background-color: #e9ecef;">⌘K</span>
         </div>
         
@@ -82,6 +83,20 @@
         </div>
         
         <script>
+          (function(){
+            var input = document.getElementById('topbarPageSearchInput');
+            var clearBtn = document.getElementById('topbarClearSearch');
+            function toggle(){
+              if(!input || !clearBtn) return;
+              clearBtn.style.display = input.value && input.value.trim() ? 'inline-block' : 'none';
+            }
+            if(input && clearBtn){
+              input.addEventListener('input', toggle);
+              clearBtn.addEventListener('click', function(e){ e.preventDefault(); input.value=''; input.dispatchEvent(new Event('input')); input.focus(); toggle(); });
+              // init
+              toggle();
+            }
+          })();
           const profileDropdown = document.getElementById('profileDropdown');
           const profileButton = document.getElementById('profileButton');
           const profileDropdownMenu = document.getElementById('profileDropdownMenu');
