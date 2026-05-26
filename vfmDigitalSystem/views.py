@@ -1156,6 +1156,18 @@ def schedules_export_excel(request):
         title_font = Font(name='Calibri', bold=True, size=14)
         body_font = Font(name='Calibri', size=11)
 
+        ws.sheet_view.zoomScale = 90
+        ws.sheet_view.showGridLines = False
+        ws.sheet_properties.pageSetUpPr.fitToPage = True
+        ws.page_setup.orientation = 'landscape'
+        ws.page_setup.fitToWidth = 1
+        ws.page_setup.fitToHeight = 0
+        ws.print_title_rows = '1:4'
+        ws.page_margins.left = 0.25
+        ws.page_margins.right = 0.25
+        ws.page_margins.top = 0.4
+        ws.page_margins.bottom = 0.4
+
         # title row
         ws.merge_cells('A1:F1')
         ws['A1'] = f"Weekly Roster: {schedule_title}"
@@ -1212,13 +1224,12 @@ def schedules_export_excel(request):
                     ws.cell(row=row, column=col).fill = white
 
         ws.column_dimensions['A'].width = 12
-        ws.column_dimensions['B'].width = 16
+        ws.column_dimensions['B'].width = 18
         ws.column_dimensions['C'].width = 14
-        ws.column_dimensions['D'].width = 20
-        ws.column_dimensions['E'].width = 20
-        ws.column_dimensions['F'].width = 24
+        ws.column_dimensions['D'].width = 19
+        ws.column_dimensions['E'].width = 19
+        ws.column_dimensions['F'].width = 22
         ws.freeze_panes = 'A5'
-        ws.sheet_view.showGridLines = False
 
         # Apply rotated month labels per contiguous month group.
         month_groups = []
