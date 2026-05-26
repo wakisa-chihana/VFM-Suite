@@ -1121,7 +1121,7 @@ class ScheduleManager {
 
         this.showActionConfirmation({
             title: 'Delete Schedule',
-            body: `Delete <strong>${name}</strong>? This action cannot be undone.`,
+            body: `Delete <strong>${name}</strong> schedule? This action cannot be undone.`,
             confirmText: 'Delete',
             confirmClass: 'btn-danger',
             onConfirm: async () => {
