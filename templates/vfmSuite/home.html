@@ -1,4 +1,5 @@
 {% extends "vfmSuite/includes/base.html" %}
+{% load static %}
 
 {% block title %}VFM Suite{% endblock %}
 
@@ -38,18 +39,35 @@
     
     <!-- Apps Grid - container with border and scrolling when many apps -->
     <div class="w-full mx-auto mt-8 px-4">
+      <div id="localAppSearchWrapper" class="mb-4 flex items-center gap-3" style="display:none;">
+        <div class="relative w-full max-w-lg">
+          <input id="appSearch" type="text" placeholder="Search apps..." class="w-full border rounded px-3 py-2 text-sm" />
+          <button id="clearAppSearch" class="absolute right-2 top-1/2 -translate-y-1/2 text-sm text-gray-500 hidden">✕</button>
+        </div>
+      </div>
       <div class="bg-gradient-to-b from-gray-50 to-white border border-gray-200 rounded-xl p-4 min-h-[400px] max-h-screen md:max-h-[80vh] overflow-y-auto">
         <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8 gap-3">
       
       <!-- Loop through accessible apps -->
       {% for app in apps %}
-      <a href="{% url app.url_name %}" target="_blank" rel="noopener noreferrer" class="group bg-gradient-to-br from-gray-50 to-white rounded-lg p-3 border border-gray-200 hover:border-orange-300 hover:from-orange-50 shadow transition-all duration-200 flex flex-col items-center text-center text-[11px]">
+      {% if app.slug == 'digital-system' %}
+      <a data-search="{{ app.name }} {{ app.description }}" href="{% url app.url_name %}" target="_blank" rel="noopener noreferrer" aria-label="DIGITAL-REPOTING SYSTEM" class="group bg-gradient-to-br from-gray-50 to-white rounded-lg p-3 border border-gray-200 hover:border-orange-300 hover:from-orange-50 shadow transition-all duration-200 flex flex-col items-center text-center text-[11px]">
+        <div class="mb-1">
+          <img src="{% static 'vfmDigitalSystem/assets/app-icon/Digital-Reporting-System.jpg' %}" alt="Digital Reporting" class="w-16 h-16 object-cover rounded-md">
+        </div>
+        <div class="mt-2 w-full self-start text-left">
+          <span class="text-[10px] text-gray-600 block truncate">Digital reporting system</span>
+        </div>
+      </a>
+      {% else %}
+      <a data-search="{{ app.name }} {{ app.description }}" href="{% url app.url_name %}" target="_blank" rel="noopener noreferrer" class="group bg-gradient-to-br from-gray-50 to-white rounded-lg p-3 border border-gray-200 hover:border-orange-300 hover:from-orange-50 shadow transition-all duration-200 flex flex-col items-center text-center text-[11px]">
         <div class="w-6 h-6 rounded-lg bg-gradient-to-br from-orange-500 to-orange-600 text-white flex items-center justify-center mb-2 group-hover:scale-110 transition-all duration-200">
           <i class="{{ app.icon }} text-[15px]"></i>
         </div>
         <h3 class="font-semibold text-gray-900 text-[12px] truncate group-hover:text-orange-600">{{ app.name }}</h3>
         <p class="text-[8px] text-gray-500 mt-1 leading-tight truncate group-hover:text-gray-600">{{ app.description }}</p>
       </a>
+      {% endif %}
       {% empty %}
       <div class="col-span-full flex min-h-[40vh] flex-col items-center justify-center text-center py-8">
         <div class="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-gray-100 text-gray-400">
@@ -63,5 +81,34 @@
     </div>
     
   </div>
+
+  <script>
+    (function(){
+      var headerInp = document.getElementById('topbarPageSearchInput');
+      var localWrapper = document.getElementById('localAppSearchWrapper');
+      var localInp = document.getElementById('appSearch');
+      var clearBtn = document.getElementById('clearAppSearch');
+      var inp = headerInp || localInp;
+      var tiles = Array.from(document.querySelectorAll('.grid a'));
+      function update(q){
+        q = (q||'').toLowerCase().trim();
+        tiles.forEach(function(a){
+          var s = (a.dataset.search||'').toLowerCase();
+          a.style.display = (!q || s.indexOf(q) !== -1) ? '' : 'none';
+        });
+        if(clearBtn) clearBtn.style.display = (localInp && inp===localInp && q) ? 'block' : 'none';
+      }
+      if(headerInp && localWrapper) {
+        localWrapper.style.display = 'none';
+      }
+      if(inp){
+        inp.addEventListener('input', function(e){ update(e.target.value); });
+        if(clearBtn && localInp){
+          clearBtn.addEventListener('click', function(){ localInp.value=''; localInp.dispatchEvent(new Event('input')); localInp.focus(); });
+        }
+        document.addEventListener('keydown', function(e){ if((e.ctrlKey||e.metaKey)&&e.key==='k'){ e.preventDefault(); inp.focus(); }});
+      }
+    })();
+  </script>
 
 {% endblock %}

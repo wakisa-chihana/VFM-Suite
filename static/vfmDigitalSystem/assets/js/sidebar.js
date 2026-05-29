@@ -1,4 +1,5 @@
-const sidebar = document.getElementById('sidebar');
+function initSidebar() {
+    const sidebar = document.getElementById('sidebar');
     const content = document.getElementById('content');
     const topbar = document.getElementById('topbar');
     const toggleBtn = document.getElementById('toggleBtn');
@@ -30,6 +31,10 @@ const sidebar = document.getElementById('sidebar');
       });
     }
 
+    updateActiveNavLink();
+}
+
+function updateActiveNavLink() {
     const normalizePath = (value) => {
       if (!value) return '/';
       let path = value;
@@ -42,7 +47,6 @@ const sidebar = document.getElementById('sidebar');
     };
 
     const currentPath = normalizePath(window.location.pathname);
-    const currentPage = window.location.pathname.split('/').pop() || '';
     const navLinks = document.querySelectorAll('.sidebar .nav-link');
 
     if (navLinks.length > 0) {
@@ -59,11 +63,20 @@ const sidebar = document.getElementById('sidebar');
           linkPath = normalizePath(rawHref);
         }
 
-        const isPathMatch = linkPath === currentPath;
-        const isLegacyFileMatch = !!currentPage && rawHref.toLowerCase().endsWith(currentPage.toLowerCase());
+        // Only mark as active if current path equals link path OR current path starts with link path AND link path is not root
+        const isExactMatch = linkPath === currentPath;
+        const isSubMatch = currentPath.startsWith(linkPath) && linkPath !== '/' && linkPath !== '/vfmDigitalSystem';
 
-        if (isPathMatch || isLegacyFileMatch) {
+        if (isExactMatch || isSubMatch) {
           link.classList.add('active');
         }
       });
     }
+}
+
+// Initialize on DOM ready
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initSidebar);
+} else {
+  initSidebar();
+}

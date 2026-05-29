@@ -4,712 +4,788 @@
 {% block title %}vfmDigitalSystem - Incident Reports{% endblock %}
 
 {% block extra_css %}
-<script src="https://cdn.tailwindcss.com"></script>
 <link rel="stylesheet" href="{% static 'vfmDigitalSystem/assets/css/vfm-skeleton.css' %}">
-<style>
-/* Custom styles for incident report form */
-@media (max-width: 768px) {
-  .incident-form .card-body {
-    padding: 1rem !important;
-  }
+{% endblock %}
 
-  .incident-form .table-responsive {
-    font-size: 0.75rem;
-  }
-
-  .incident-form .btn-group .btn {
-    padding: 0.25rem 0.5rem;
-    font-size: 0.75rem;
-  }
-}
-
-.incident-form .form-control:focus,
-.incident-form .form-select:focus {
-  border-color: #F97316;
-  box-shadow: 0 0 0 0.2rem rgba(249,115,22,0.25);
-}
-
-  .incident-form .section-header {
-    border-bottom: 1px solid #e9ecef;
-    padding-bottom: 0.35rem;
-    margin-bottom: 0.75rem;
-  }
-
-  .incident-form .form-label {
-    margin-bottom: 0.35rem;
-  }
-
-  .incident-form .row.g-3 > [class*=col-] {
-    margin-bottom: 0.75rem;
-  }
-
-  .reports-table-container {
-    max-height: 500px;
-    overflow-y: auto;
-  }
-
-  .status-badge {
-    font-size: 0.75rem;
-    padding: 0.35rem 0.65rem;
-  }
-
-  .modal-content {
-    animation: slideInUp 0.3s ease;
-    backdrop-filter: blur(0px);
-  }
-
-  .modal-backdrop {
-    backdrop-filter: blur(12px);
-    background-color: rgba(0, 0, 0, 0.4);
-  }
-
-  .modal-backdrop.show {
-    opacity: 1;
-    backdrop-filter: blur(12px);
-  }
-
-  body.modal-open {
-    overflow: hidden;
-  }
-
-  .modal.fade.show {
-    animation: fadeIn 0.3s ease;
-  }
-
-  .report-loading-dot {
-    width: 6px;
-    height: 6px;
-    border-radius: 999px;
-    background: #fff;
-    display: inline-block;
-    animation: reportDotPulse 1s infinite ease-in-out;
-  }
-
-  .report-loading-dot:nth-child(2) {
-    animation-delay: 0.15s;
-  }
-
-  .report-loading-dot:nth-child(3) {
-    animation-delay: 0.3s;
-  }
-
-  @keyframes slideInUp {
-    from {
-      transform: translateY(20px);
-      opacity: 0;
-    }
-    to {
-      transform: translateY(0);
-      opacity: 1;
-    }
-  }
-
-  @keyframes fadeIn {
-    from { opacity: 0; }
-    to { opacity: 1; }
-  }
-
-  @keyframes reportDotPulse {
-    0%,
-    80%,
-    100% {
-      transform: scale(0.7);
-      opacity: 0.45;
-    }
-
-    40% {
-      transform: scale(1);
-      opacity: 1;
-    }
-  }
-
-  @media (max-width: 768px) {
-    .incident-form .card-body {
-      padding: 1rem !important;
-    }
-
-    .incident-form .table-responsive {
-      font-size: 0.75rem;
-    }
-  }
-
-  /* Signature Styles */
-  .signature-container {
-    border: 2px dashed #e9ecef;
-    border-radius: 0.5rem;
-    padding: 2rem;
-    text-align: center;
-    background-color: #f8f9fa;
-    cursor: pointer;
-    transition: all 0.3s ease;
-    min-height: 150px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-direction: column;
-  }
-
-  .signature-container:hover {
-    border-color: #F97316;
-    background-color: #FFF7ED;
-  }
-
-  .signature-container.has-signature {
-    border-color: #28a745;
-    background-color: #f0fdf4;
-  }
-
-  .signature-display {
-    max-width: 100%;
-    max-height: 200px;
-    margin: 1rem 0;
-    padding: 1rem;
-    border: 1px solid #dee2e6;
-    border-radius: 0.375rem;
-    background-color: white;
-    display: none;
-  }
-
-  .signature-display.show {
-    display: block;
-  }
-
-  .signature-display img {
-    max-width: 100%;
-    max-height: 150px;
-    object-fit: contain;
-  }
-
-  #signatureCanvas {
-    border: 1px solid #dee2e6;
-    border-radius: 0.375rem;
-    background-color: white;
-    cursor: crosshair;
-    display: block;
-    margin: 1rem auto;
-  }
-
-  .signature-tab-icon {
-    font-size: 1rem;
-    line-height: 1;
-  }
-
-  #reportsChartRegion .vfm-region-inner {
-    min-height: 100px;
-    position: relative;
-  }
-
-  #reportsChartRegion .reports-chart-wrap {
-    height: 100px;
-    position: relative;
-  }
-
-  @media (max-width: 576px) {
-    #reportsChartRegion .reports-chart-wrap {
-      height: 88px;
-    }
-  }
-
-</style>
+{% block extra_js %}
+<script src="{% static 'vfmDigitalSystem/assets/js/vfm-skeleton.js' %}"></script>
 {% endblock %}
 
 {% block content %}
-<!-- MAIN CONTENT -->
-<div class="container-fluid">
 
-  
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600&family=Google+Sans+Text:wght@400;500&display=swap');
 
-  <!-- Tab Navigation -->
-  <div class="row mb-3">
-    <div class="col-12">
-      <ul class="nav nav-tabs" role="tablist">
-        <li class="nav-item" role="presentation">
-          <button class="nav-link active" id="reports-tab" data-bs-toggle="tab" data-bs-target="#reports-content" type="button" role="tab" aria-controls="reports-content" aria-selected="true">
-            <i class="ti ti-list me-2"></i>Incident Reports
-            {% if page_obj and page_obj.paginator.count %}
-              <span class="badge bg-primary ms-2">{{ page_obj.paginator.count }}</span>
-            {% endif %}
-          </button>
-        </li>
-        <li class="nav-item" role="presentation">
-          <button class="nav-link" id="create-tab" data-bs-toggle="tab" data-bs-target="#create-content" type="button" role="tab" aria-controls="create-content" aria-selected="false">
-            <i class="ti ti-plus me-2"></i>Create New Report
-          </button>
-        </li>
-      </ul>
-    </div>
+  .ir-page * { box-sizing: border-box; }
+  .ir-page {
+    font-family: 'Google Sans Text', 'Segoe UI', sans-serif;
+    background: #fff;
+    color: #202124;
+  }
+
+  /* ── Tabs ── */
+  .ir-tabs { display: flex; gap: 0; border-bottom: 1px solid #e8eaed; margin-bottom: 16px; }
+  .ir-tab {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 9px 16px; font-size: 13px; font-weight: 500;
+    color: #5f6368; border: none; background: none; cursor: pointer;
+    border-bottom: 2px solid transparent; margin-bottom: -1px;
+    transition: color .15s, border-color .15s;
+    font-family: inherit;
+  }
+  .ir-tab:hover { color: #202124; background: #f8f9fa; }
+  .ir-tab.active { color: #c2410c; border-bottom-color: #c2410c; }
+  .ir-tab-badge {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: 18px; height: 18px; padding: 0 5px;
+    border-radius: 9px; font-size: 10px; font-weight: 600;
+    background: #c2410c; color: #fff;
+  }
+
+  /* ── Tab panes ── */
+  .ir-pane { display: none; }
+  .ir-pane.active { display: block; }
+
+  /* ── Card ── */
+  .ir-card { border: 1px solid #e8eaed; border-radius: 8px; overflow: hidden; }
+  .ir-card-head {
+    display: flex; align-items: center; justify-content: space-between;
+    flex-wrap: wrap; gap: 8px; padding: 10px 16px;
+    border-bottom: 1px solid #e8eaed; background: #fff;
+  }
+  .ir-card-title {
+    font-size: 13px; font-weight: 600; color: #202124;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .ir-card-controls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+  /* ── Filter select ── */
+  .ir-select {
+    padding: 5px 10px; border: 1px solid #dadce0; border-radius: 4px;
+    font-size: 12px; color: #3c4043; background: #fff; outline: none;
+    font-family: inherit; cursor: pointer; transition: border-color .15s;
+  }
+  .ir-select:focus { border-color: #c2410c; }
+
+  /* ── Buttons ── */
+  .ir-btn {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 5px 12px; border-radius: 4px;
+    font-size: 12px; font-weight: 500; cursor: pointer;
+    font-family: inherit; border: 1px solid #dadce0;
+    background: #fff; color: #3c4043;
+    transition: background .1s;
+    text-decoration: none;
+  }
+  .ir-btn:hover { background: #f8f9fa; }
+  .ir-btn-primary { background: #c2410c; color: #fff; border-color: #c2410c; }
+  .ir-btn-primary:hover { background: #9a3412; color: #fff; border-color: #9a3412; }
+  .ir-btn-danger { background: none; border: 1px solid #dadce0; color: #c5221f; }
+  .ir-btn-danger:hover { background: #fce8e6; border-color: #f5c6c5; }
+  .ir-icon-btn {
+    background: none; border: 1px solid #dadce0; border-radius: 4px;
+    padding: 5px 7px; cursor: pointer; color: #5f6368;
+    display: inline-flex; align-items: center; transition: background .1s;
+  }
+  .ir-icon-btn:hover { background: #f8f9fa; }
+
+  /* ── Stats ── */
+  .ir-stats { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+  .ir-stat-chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 5px 10px; border: 1px solid #e8eaed; border-radius: 6px;
+    font-size: 12px; cursor: pointer; background: #fff;
+    text-decoration: none; color: #3c4043; transition: background .1s, border-color .1s;
+  }
+  .ir-stat-chip:hover { background: #f8f9fa; color: #202124; }
+  .ir-stat-chip.active { border-color: #c2410c; background: #fef3ec; color: #c2410c; }
+  .ir-stat-num { font-weight: 700; font-size: 13px; color: #202124; }
+  .ir-stat-chip.active .ir-stat-num { color: #c2410c; }
+
+  /* ── Chart ── */
+  .ir-chart-wrap { padding: 8px 16px 0; }
+  .ir-chart-inner { height: 90px; position: relative; }
+
+  /* ── Table ── */
+  .ir-table-wrap { overflow-x: auto; max-height: 480px; overflow-y: auto; }
+  .ir-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  .ir-table thead th {
+    padding: 8px 12px; text-align: left;
+    font-size: 11px; font-weight: 600; color: #5f6368;
+    text-transform: uppercase; letter-spacing: .5px;
+    background: #f8f9fa; border-bottom: 1px solid #e8eaed;
+    position: sticky; top: 0; z-index: 2; white-space: nowrap;
+  }
+  .ir-table thead th:first-child { padding-left: 16px; }
+  .ir-table thead th:last-child { text-align: center; padding-right: 16px; }
+  .ir-table tbody tr { border-bottom: 1px solid #f1f3f4; transition: background .1s; }
+  .ir-table tbody tr:last-child { border-bottom: none; }
+  .ir-table tbody tr:hover { background: #f8f9fa; }
+  .ir-table td { padding: 8px 12px; vertical-align: middle; color: #3c4043; }
+  .ir-table td:first-child { padding-left: 16px; font-weight: 600; font-size: 12px; color: #202124; }
+  .ir-table td:last-child { text-align: center; padding-right: 16px; }
+
+  /* ── Status badges ── */
+  .ir-badge {
+    display: inline-flex; align-items: center; gap: 3px;
+    padding: 2px 8px; border-radius: 10px;
+    font-size: 11px; font-weight: 500; white-space: nowrap;
+  }
+  .badge-submitted   { background: #e6f4ea; color: #137333; }
+  .badge-under_review{ background: #e8f0fe; color: #1967d2; }
+  .badge-resolved    { background: #f1f3f4; color: #5f6368; }
+  .badge-draft       { background: #fef7e0; color: #a07500; }
+  .badge-trashed     { background: #fce8e6; color: #c5221f; }
+
+  /* ── Pagination ── */
+  .ir-pag {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 8px 16px; border-top: 1px solid #e8eaed;
+    font-size: 11.5px; color: #80868b;
+  }
+  .ir-pag-btns { display: flex; gap: 4px; }
+  .ir-pag-btn {
+    padding: 4px 10px; border: 1px solid #dadce0; border-radius: 4px;
+    font-size: 12px; background: #fff; cursor: pointer; color: #3c4043;
+    font-family: inherit; transition: background .1s;
+  }
+  .ir-pag-btn:hover:not(:disabled) { background: #f8f9fa; }
+  .ir-pag-btn:disabled { opacity: .45; cursor: default; }
+
+  /* ── Empty state ── */
+  .ir-empty { text-align: center; padding: 40px 20px; color: #80868b; }
+  .ir-empty svg { opacity: .2; margin-bottom: 8px; }
+  .ir-empty p { font-size: 13px; font-weight: 500; margin: 0 0 4px; color: #5f6368; }
+  .ir-empty small { font-size: 12px; }
+
+  /* ── Card footer ── */
+  .ir-card-foot { padding: 7px 16px; background: #f8f9fa; border-top: 1px solid #e8eaed; font-size: 11.5px; color: #80868b; }
+
+  /* ── Form styles ── */
+  .ir-form-card { border: 1px solid #e8eaed; border-radius: 8px; overflow: hidden; }
+  .ir-form-head { padding: 12px 16px; border-bottom: 1px solid #e8eaed; background: #fff; }
+  .ir-form-head h5 { font-size: 13px; font-weight: 600; margin: 0 0 2px; color: #202124; }
+  .ir-form-head small { font-size: 11px; color: #80868b; }
+  .ir-form-body { padding: 20px 16px; }
+
+  .ir-section-label {
+    font-size: 10.5px; font-weight: 600; color: #5f6368;
+    text-transform: uppercase; letter-spacing: .6px;
+    padding-bottom: 8px; border-bottom: 1px solid #f1f3f4;
+    margin-bottom: 14px; display: flex; align-items: center; gap: 5px;
+  }
+
+  .ir-field { margin-bottom: 14px; }
+  .ir-label { font-size: 12px; font-weight: 500; color: #3c4043; display: block; margin-bottom: 5px; }
+  .ir-sublabel { font-size: 10.5px; color: #80868b; margin-bottom: 5px; display: block; }
+
+  /* Override Django form widget styles */
+  .ir-form-body input[type="text"],
+  .ir-form-body input[type="date"],
+  .ir-form-body input[type="number"],
+  .ir-form-body select,
+  .ir-form-body textarea {
+    width: 100%; padding: 7px 10px;
+    border: 1px solid #dadce0; border-radius: 4px;
+    font-size: 12.5px; color: #202124; font-family: inherit;
+    outline: none; background: #fff;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  .ir-form-body input:focus,
+  .ir-form-body select:focus,
+  .ir-form-body textarea:focus {
+    border-color: #c2410c;
+    box-shadow: 0 0 0 2px rgba(194,65,12,.12);
+  }
+  .ir-form-body textarea { resize: vertical; min-height: 80px; }
+
+  .ir-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 640px) { .ir-form-grid { grid-template-columns: 1fr; } }
+
+  .ir-form-divider { border: none; border-top: 1px solid #f1f3f4; margin: 18px 0; }
+
+  /* Financial table */
+  .ir-fin-table { width: 100%; border-collapse: collapse; font-size: 12px; border: 1px solid #e8eaed; border-radius: 6px; overflow: hidden; margin-bottom: 14px; }
+  .ir-fin-table thead th { background: #f8f9fa; padding: 7px 10px; font-size: 11px; font-weight: 600; color: #5f6368; text-transform: uppercase; letter-spacing: .4px; border-bottom: 1px solid #e8eaed; text-align: left; }
+  .ir-fin-table thead th:not(:first-child) { text-align: center; }
+  .ir-fin-table tbody td { padding: 7px 10px; border-bottom: 1px solid #f1f3f4; vertical-align: middle; }
+  .ir-fin-table tbody tr:last-child td { border-bottom: none; }
+  .ir-fin-table tbody td:first-child { font-weight: 500; font-size: 12px; color: #3c4043; }
+  .ir-fin-table tbody td:not(:first-child) { text-align: center; }
+  .ir-fin-table input { width: 100%; padding: 5px 8px; border: 1px solid #dadce0; border-radius: 4px; font-size: 12px; font-family: inherit; outline: none; text-align: center; }
+  .ir-fin-table input:focus { border-color: #c2410c; box-shadow: 0 0 0 2px rgba(194,65,12,.1); }
+
+  /* Alert ref */
+  .ir-ref-notice {
+    display: flex; align-items: center; gap: 8px;
+    padding: 8px 12px; background: #f8f9fa; border: 1px solid #e8eaed;
+    border-radius: 6px; font-size: 12px; color: #5f6368; margin-bottom: 14px;
+  }
+
+  /* Signature */
+  .ir-sig-area {
+    border: 2px dashed #e8eaed; border-radius: 6px;
+    padding: 24px; text-align: center; cursor: pointer;
+    background: #fafafa; transition: border-color .2s, background .2s;
+    min-height: 100px; display: flex; align-items: center; justify-content: center; flex-direction: column;
+  }
+  .ir-sig-area:hover { border-color: #c2410c; background: #fef3ec; }
+  .ir-sig-area.has-sig { border-color: #137333; background: #f0fdf4; border-style: solid; }
+  .ir-sig-display { display: none; margin-top: 10px; }
+  .ir-sig-display.show { display: block; }
+  .ir-sig-display img { max-width: 100%; max-height: 120px; border: 1px solid #e8eaed; border-radius: 4px; padding: 6px; background: #fff; }
+
+  /* Evidence paste */
+  .ir-paste-area {
+    border: 1px solid #dadce0; border-radius: 4px;
+    padding: 12px; background: #f8f9fa; font-size: 12px;
+    color: #80868b; cursor: text; min-height: 80px;
+    transition: border-color .15s;
+  }
+  .ir-paste-area:focus, .ir-paste-area.active { border-color: #c2410c; outline: none; background: #fff; }
+  .ir-paste-area.has-img { border-color: #137333; background: #f0fdf4; color: #137333; }
+
+  /* Important info box */
+  .ir-info-box {
+    padding: 12px 14px; background: #f8f9fa;
+    border: 1px solid #e8eaed; border-radius: 6px;
+    border-left: 3px solid #1a73e8;
+  }
+  .ir-info-box h6 { font-size: 11.5px; font-weight: 600; color: #1967d2; margin: 0 0 8px; display: flex; align-items: center; gap: 5px; }
+  .ir-info-box ul { margin: 0; padding: 0; list-style: none; }
+  .ir-info-box li { font-size: 12px; color: #5f6368; padding: 2px 0; }
+
+  /* Error inline */
+  .ir-field-error { font-size: 11px; color: #c5221f; margin-top: 4px; }
+
+  /* Form actions */
+  .ir-form-actions {
+    display: flex; gap: 8px; justify-content: flex-end;
+    padding-top: 14px; border-top: 1px solid #f1f3f4;
+  }
+
+  /* Loading dots */
+  .ir-dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; display: inline-block; animation: irDotPulse 1s infinite ease-in-out; }
+  .ir-dot:nth-child(2) { animation-delay: .15s; }
+  .ir-dot:nth-child(3) { animation-delay: .3s; }
+  @keyframes irDotPulse { 0%,80%,100% { transform: scale(.65); opacity: .4; } 40% { transform: scale(1); opacity: 1; } }
+
+  /* Modal */
+  .ir-modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.35); z-index: 1000; align-items: center; justify-content: center; }
+  .ir-modal-overlay.open { display: flex; }
+  .ir-modal { background: #fff; border-radius: 10px; box-shadow: 0 8px 32px rgba(0,0,0,.15); width: 100%; max-width: 440px; margin: 16px; padding: 20px; animation: irModalIn .2s ease; }
+  @keyframes irModalIn { from { transform: scale(.96); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .ir-modal-icon { width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .ir-modal h5 { font-size: 14px; font-weight: 600; margin: 0 0 4px; }
+  .ir-modal p { font-size: 12.5px; color: #5f6368; margin: 0; line-height: 1.5; }
+  .ir-modal-btns { display: flex; gap: 8px; margin-top: 16px; }
+  .ir-modal-btns button { flex: 1; padding: 7px; border-radius: 4px; font-size: 12.5px; font-weight: 500; cursor: pointer; font-family: inherit; border: 1px solid #dadce0; transition: background .1s; }
+  .ir-modal-cancel { background: #fff; color: #3c4043; }
+  .ir-modal-cancel:hover { background: #f8f9fa; }
+  .ir-modal-confirm-danger { background: #c5221f; color: #fff; border-color: #c5221f; }
+  .ir-modal-confirm-danger:hover { background: #a50e0e; }
+  .ir-modal-confirm-primary { background: #c2410c; color: #fff; border-color: #c2410c; }
+  .ir-modal-confirm-primary:hover { background: #9a3412; }
+  .ir-modal-confirm-primary:disabled,
+  .ir-modal-confirm-danger:disabled { opacity: .6; cursor: not-allowed; }
+  .ir-modal-warn { background: #fef7e0; border: 1px solid #fde293; border-radius: 5px; padding: 8px 10px; font-size: 11.5px; color: #a07500; margin-top: 10px; }
+
+  /* Sig modal specific */
+  .ir-sig-modal { max-width: 580px; }
+  .ir-sig-tabs { display: flex; gap: 0; border-bottom: 1px solid #e8eaed; margin-bottom: 14px; }
+  .ir-sig-tab { display: inline-flex; align-items: center; gap: 5px; padding: 7px 14px; font-size: 12.5px; font-weight: 500; color: #5f6368; border: none; background: none; cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; font-family: inherit; transition: color .12s; }
+  .ir-sig-tab.active { color: #c2410c; border-bottom-color: #c2410c; }
+  .ir-sig-pane { display: none; }
+  .ir-sig-pane.active { display: block; }
+  #irSignatureCanvas { border: 1px solid #e8eaed; border-radius: 4px; background: #fff; cursor: crosshair; display: block; width: 100%; }
+
+  /* Toast */
+  .__ir-toast { position: fixed; bottom: 20px; right: 20px; z-index: 9999; padding: 9px 16px; border-radius: 6px; font-size: 12.5px; font-weight: 500; box-shadow: 0 2px 10px rgba(0,0,0,.15); display: flex; align-items: center; gap: 7px; font-family: 'Google Sans Text', sans-serif; animation: irToastIn .2s ease; }
+  @keyframes irToastIn { from { transform: translateY(10px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+  /* Search active */
+  tr.page-search-active td { background: #fef3ec !important; transition: background .4s; }
+
+  @media (max-width: 700px) { .hide-sm { display: none !important; } }
+</style>
+
+<div class="ir-page" style="padding: 16px;">
+
+  <!-- Tab navigation -->
+  <div class="ir-tabs">
+    <button class="ir-tab active" id="irTabReports" onclick="irSwitchTab('reports')">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+      Incident Reports
+      {% if page_obj and page_obj.paginator.count %}
+        <span class="ir-tab-badge">{{ page_obj.paginator.count }}</span>
+      {% endif %}
+    </button>
+    <button class="ir-tab" id="irTabCreate" onclick="irSwitchTab('create')">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      Create New Report
+    </button>
   </div>
 
-  <!-- Tab Content -->
-  <div class="tab-content">
-    
-    <!-- Reports List Tab -->
-    <div class="tab-pane fade show active" id="reports-content" role="tabpanel" aria-labelledby="reports-tab">
-      <div class="row">
-        <div class="col-12" id="reportsDynamicContainer"
-             data-api-stats-url="{% url 'api_incident_reports_dashboard_stats' %}"
-             data-api-chart-url="{% url 'api_incident_reports_dashboard_chart' %}"
-             data-api-table-url="{% url 'api_incident_reports_dashboard_table' %}"
-             data-reports-base-url="{% url 'reports' %}">
-          {% if report_stats.total == 0 and report_stats.trashed == 0 %}
-            <div class="card border-0 shadow-sm">
-              <div class="card-body text-center py-5">
-                <div class="mb-3">
-                  <i class="ti ti-inbox display-1 text-muted"></i>
+  <!-- Reports pane -->
+  <div class="ir-pane active" id="irPaneReports">
+    <div id="reportsDynamicContainer"
+         data-api-stats-url="{% url 'api_incident_reports_dashboard_stats' %}"
+         data-api-chart-url="{% url 'api_incident_reports_dashboard_chart' %}"
+         data-api-table-url="{% url 'api_incident_reports_dashboard_table' %}"
+         data-reports-base-url="{% url 'reports' %}">
+
+      {% if report_stats.total == 0 and report_stats.trashed == 0 %}
+        <!-- Empty state -->
+        <div class="ir-card">
+          <div class="ir-empty">
+            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+            <p>No Incident Reports Yet</p>
+            <small>Create your first incident report to get started.</small>
+            <div style="margin-top:14px;">
+              <button class="ir-btn ir-btn-primary" id="goToCreateBtn">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                Create New Report
+              </button>
+            </div>
+          </div>
+        </div>
+      {% else %}
+        <div class="ir-card">
+          <!-- Card header -->
+          <div class="ir-card-head">
+            <span class="ir-card-title">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#c2410c" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+              Submitted Incident Reports
+            </span>
+            <div class="ir-card-controls">
+              <form method="get" id="reportFilterForm" action="{% url 'reports' %}" style="display:flex;gap:6px;align-items:center;">
+                <select id="reportStatusFilter" name="status" class="ir-select">
+                  <option value="all" {% if current_status == 'all' %}selected{% endif %}>All statuses</option>
+                  <option value="submitted" {% if current_status == 'submitted' %}selected{% endif %}>Submitted</option>
+                  <option value="under_review" {% if current_status == 'under_review' %}selected{% endif %}>Under Review</option>
+                  <option value="resolved" {% if current_status == 'resolved' %}selected{% endif %}>Resolved</option>
+                  <option value="draft" {% if current_status == 'draft' %}selected{% endif %}>Draft</option>
+                  <option value="trashed" {% if current_status == 'trashed' %}selected{% endif %}>Trashed</option>
+                </select>
+              </form>
+              <button type="button" id="exportCsvBtn" class="ir-btn">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                Export CSV
+              </button>
+            </div>
+          </div>
+
+          <!-- Stats chips -->
+          <div style="padding: 10px 16px 0;">
+            <div id="reportsStatsRegion" class="vfm-progressive-region is-swapping" aria-live="polite">
+              <div class="vfm-region-inner is-entering">
+                {% include "vfmDigitalSystem/includes/skeletons/stats-cards.html" %}
+              </div>
+            </div>
+          </div>
+
+          <!-- Chart -->
+          <div id="reportsChartRegion" class="vfm-progressive-region is-swapping" aria-live="polite">
+            <div class="vfm-region-inner is-entering">
+              {% include "vfmDigitalSystem/includes/skeletons/chart.html" %}
+            </div>
+          </div>
+
+          <!-- Table -->
+          <div class="vfm-progressive-region is-swapping" id="reportsTableRegion" aria-live="polite">
+            <div class="vfm-region-inner is-entering">
+              {% include "vfmDigitalSystem/includes/skeletons/table.html" %}
+            </div>
+          </div>
+        </div>
+      {% endif %}
+    </div>
+  </div><!-- /reports pane -->
+
+  <!-- Create Report pane -->
+  <div class="ir-pane" id="irPaneCreate">
+    <div class="ir-form-card incident-form">
+      <div class="ir-form-head">
+        <h5>
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#c2410c" stroke-width="2" style="margin-right:5px;"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
+          Create New Incident Report
+        </h5>
+        <small>Submit incident details for operational risk assessment</small>
+      </div>
+      <div class="ir-form-body">
+
+        {% if form.non_field_errors %}
+          <div style="background:#fce8e6;border:1px solid #f5c6c5;border-radius:5px;padding:10px 12px;font-size:12px;color:#c5221f;margin-bottom:14px;">
+            {% for error in form.non_field_errors %}<div>{{ error }}</div>{% endfor %}
+          </div>
+        {% endif %}
+
+        <form method="POST" id="incidentReportForm">
+          {% csrf_token %}
+
+          <!-- Section 1: Identification -->
+          <div class="vfm-progressive-region">
+            <div class="vfm-region-inner is-entering">
+              <div class="ir-section-label">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+                Report Identification
+              </div>
+
+              <div class="ir-ref-notice">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#1967d2" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12.01" y2="8"/><line x1="12" y1="12" x2="12" y2="16"/></svg>
+                <strong>IR REF NO:</strong>&nbsp;Automatically allocated by the system on submission
+              </div>
+
+              <div class="ir-form-grid">
+                <div class="ir-field">
+                  <label class="ir-label">Report Date</label>
+                  {% if form.report_date.errors %}<div class="ir-field-error">{{ form.report_date.errors }}</div>{% endif %}
+                  {{ form.report_date }}
                 </div>
-                <h5 class="text-muted mb-2">No Incident Reports Yet</h5>
-                <p class="text-secondary small mb-4">Create your first incident report to get started.</p>
-                <button type="button" class="btn btn-primary btn-sm" id="goToCreateBtn">
-                  <i class="ti ti-plus me-1"></i>Create New Report
+                <div class="ir-field">
+                  <label class="ir-label">Branch / Department</label>
+                  {% if form.branch_department.errors %}<div class="ir-field-error">{{ form.branch_department.errors }}</div>{% endif %}
+                  {{ form.branch_department }}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <hr class="ir-form-divider">
+
+          <!-- Section 2: Incident Details -->
+          <div class="vfm-progressive-region">
+            <div class="vfm-region-inner is-entering">
+              <div class="ir-section-label">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                Incident Details
+              </div>
+
+              <div class="ir-field">
+                <label class="ir-label">Description of Incident *</label>
+                <span class="ir-sublabel">Include date/time incident occurred or was discovered</span>
+                {% if form.incident_description.errors %}<div class="ir-field-error">{{ form.incident_description.errors }}</div>{% endif %}
+                {{ form.incident_description }}
+              </div>
+
+              <div class="ir-field">
+                <label class="ir-label">Corrective / Preventive Actions Taken</label>
+                <span class="ir-sublabel">Describe actions already taken to address the incident</span>
+                {% if form.corrective_actions.errors %}<div class="ir-field-error">{{ form.corrective_actions.errors }}</div>{% endif %}
+                {{ form.corrective_actions }}
+              </div>
+            </div>
+          </div>
+
+          <hr class="ir-form-divider">
+
+          <!-- Section 3: Financial & Reputational Impact -->
+          <div class="vfm-progressive-region">
+            <div class="vfm-region-inner is-entering">
+              <div class="ir-section-label">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><polyline points="12 16 12 16"/></svg>
+                Financial &amp; Reputational Impact
+              </div>
+
+              <table class="ir-fin-table">
+                <thead>
+                  <tr>
+                    <th>Financial Impact Category</th>
+                    <th>Local Currency</th>
+                    <th>Foreign Currency</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>Potential Loss</td>
+                    <td>{{ form.potential_loss_local }}</td>
+                    <td>{{ form.potential_loss_foreign }}</td>
+                  </tr>
+                  <tr>
+                    <td>Actual Loss</td>
+                    <td>{{ form.actual_loss_local }}</td>
+                    <td>{{ form.actual_loss_foreign }}</td>
+                  </tr>
+                  <tr>
+                    <td>Amount Recovered</td>
+                    <td>{{ form.amount_recovered_local }}</td>
+                    <td>{{ form.amount_recovered_foreign }}</td>
+                  </tr>
+                </tbody>
+              </table>
+
+              <div class="ir-form-grid">
+                <div class="ir-field">
+                  <label class="ir-label">Reputational Risk *</label>
+                  {% if form.reputational_risk_level.errors %}<div class="ir-field-error">{{ form.reputational_risk_level.errors }}</div>{% endif %}
+                  {{ form.reputational_risk_level }}
+                  <span class="ir-sublabel" style="margin-top:4px;">Select the reputational risk level</span>
+                </div>
+                <div class="ir-field">
+                  <label class="ir-label">Reputational Risk Description</label>
+                  {% if form.reputational_risk_description.errors %}<div class="ir-field-error">{{ form.reputational_risk_description.errors }}</div>{% endif %}
+                  {{ form.reputational_risk_description }}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <hr class="ir-form-divider">
+
+          <!-- Section 4: Signature -->
+          <div class="vfm-progressive-region">
+            <div class="vfm-region-inner is-entering">
+              <div class="ir-section-label">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 3a2.828 2.828 0 114 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg>
+                Signature Authorization
+              </div>
+
+              <div class="ir-sig-area" id="irSigContainer" role="button" tabindex="0" title="Click to add signature">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#bdc1c6" stroke-width="1.5" style="margin-bottom:6px;"><path d="M17 3a2.828 2.828 0 114 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg>
+                <p style="font-size:12.5px;color:#80868b;margin:0 0 2px;">Click to add your signature</p>
+                <span style="font-size:11px;color:#9aa0a6;">Draw or upload a photo of your signature</span>
+              </div>
+
+              <div class="ir-sig-display" id="irSigDisplay">
+                <img id="irSigImage" src="" alt="Signature" />
+              </div>
+
+              {{ form.signature_data }}
+              {% if form.signature_data.errors %}<div class="ir-field-error" style="margin-top:4px;">{{ form.signature_data.errors }}</div>{% endif %}
+
+              <div class="ir-field" style="margin-top:14px;">
+                <label class="ir-label">Notes</label>
+                {% if form.notes.errors %}<div class="ir-field-error">{{ form.notes.errors }}</div>{% endif %}
+                {{ form.notes }}
+              </div>
+
+              <div class="ir-field">
+                <label class="ir-label">Evidence Screenshot</label>
+                <span class="ir-sublabel">Paste from clipboard or upload a screenshot as evidence</span>
+                <div class="ir-paste-area" id="irEvidencePaste" tabindex="0">
+                  Click here, then paste your screenshot with Ctrl+V, or choose a file below.
+                </div>
+                <div style="display:flex;gap:8px;align-items:center;margin-top:8px;">
+                  <input type="file" id="irEvidenceUpload" accept="image/*" style="flex:1;padding:5px;border:1px solid #dadce0;border-radius:4px;font-size:12px;font-family:inherit;" />
+                  <button type="button" class="ir-btn" id="irEvidenceClear">Clear</button>
+                </div>
+                <div id="irEvidencePreview" style="display:none;margin-top:8px;">
+                  <img id="irEvidenceImg" src="" alt="Evidence preview" style="max-width:100%;max-height:180px;border:1px solid #e8eaed;border-radius:4px;padding:4px;background:#fff;" />
+                </div>
+                {{ form.evidence_image_data }}
+                {% if form.evidence_image_data.errors %}<div class="ir-field-error">{{ form.evidence_image_data.errors }}</div>{% endif %}
+              </div>
+
+              <span style="font-size:11px;color:#80868b;">*Your signature is required to submit this report</span>
+            </div>
+          </div>
+
+          <hr class="ir-form-divider">
+
+          <!-- Section 5: Important Notes -->
+          <div class="vfm-progressive-region">
+            <div class="vfm-region-inner is-entering">
+              <div class="ir-info-box">
+                <h6>
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+                  Important Instructions
+                </h6>
+                <ul>
+                  <li><strong>1.</strong> Report all incidents to Operational Risk within 24 hours by telephone</li>
+                  <li><strong>2.</strong> Submit signed copy to Operational Risk Manager and electronic copy to Head of Department</li>
+                  <li><strong>3.</strong> Report should be factual and brief. Attach supportive documents where applicable</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          <!-- Form actions -->
+          <div class="vfm-progressive-region">
+            <div class="vfm-region-inner is-entering">
+              <div class="ir-form-actions">
+                <button type="reset" class="ir-btn">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 102.13-9.36L1 10"/></svg>
+                  Reset
+                </button>
+                <button type="button" class="ir-btn ir-btn-primary" id="submitReportBtn">
+                  <span id="submitReportBtnText" style="display:inline-flex;align-items:center;gap:4px;">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+                    Submit Report
+                  </span>
                 </button>
               </div>
             </div>
-          {% else %}
-            <div class="card border-0 shadow-sm">
-              <div class="card-header bg-white border-bottom py-3 px-4">
-                <h5 class="mb-0 fw-bold"><i class="ti ti-alert-circle me-2 text-warning"></i>Submitted Incident Reports</h5>
-              </div>
-              <div class="card-body px-3 pt-3">
-                <form method="get" id="reportFilterForm" class="row g-2 mb-2 align-items-center" action="{% url 'reports' %}">
-                  <div class="col-md-6 col-lg-3 mb-2 mb-md-0">
-                    <select id="reportStatusFilter" name="status" class="form-select form-select-sm">
-                      <option value="all" {% if current_status == 'all' %}selected{% endif %}>All statuses</option>
-                      <option value="submitted" {% if current_status == 'submitted' %}selected{% endif %}>Submitted</option>
-                      <option value="under_review" {% if current_status == 'under_review' %}selected{% endif %}>Under Review</option>
-                      <option value="resolved" {% if current_status == 'resolved' %}selected{% endif %}>Resolved</option>
-                      <option value="draft" {% if current_status == 'draft' %}selected{% endif %}>Draft</option>
-                      <option value="trashed" {% if current_status == 'trashed' %}selected{% endif %}>Trashed</option>
-                    </select>
-                  </div>
-                  <div class="col-md-6 col-lg-5 ms-auto text-end">
-                    <button type="button" id="exportCsvBtn" class="btn btn-sm btn-outline-secondary"><i class="ti ti-file-export me-1"></i>Export CSV</button>
-                  </div>
-                </form>
-                <div id="reportsStatsRegion" class="vfm-progressive-region is-swapping" aria-live="polite">
-                  <div class="vfm-region-inner is-entering">
-                    {% include "vfmDigitalSystem/includes/skeletons/stats-cards.html" %}
-                  </div>
-                </div>
-                <div id="reportsChartRegion" class="vfm-progressive-region mb-3 is-swapping" aria-live="polite">
-                  <div class="vfm-region-inner is-entering">
-                    {% include "vfmDigitalSystem/includes/skeletons/chart.html" %}
-                  </div>
-                </div>
-              </div>
-              <div class="card-body p-0 vfm-progressive-region is-swapping" id="reportsTableRegion" aria-live="polite">
-                <div class="vfm-region-inner is-entering">
-                  {% include "vfmDigitalSystem/includes/skeletons/table.html" %}
-                </div>
-              </div>
-            </div>
-          {% endif %}
-        </div>
-      </div>
-    </div>
-
-    <!-- Create Report Tab -->
-    <div class="tab-pane fade" id="create-content" role="tabpanel" aria-labelledby="create-tab">
-      <div class="row">
-        <div class="col-12">
-          <div class="card border-0 shadow-sm incident-form">
-
-            <!-- Form Header -->
-            <div class="card-header bg-white border-bottom py-3 px-4">
-              <div class="d-flex justify-content-between align-items-start">
-                <div>
-                  <h5 class="mb-0 fw-bold"><i class="ti ti-alert-circle me-2 text-warning"></i>Create New Incident Report</h5>
-                  <small class="text-secondary" style="font-size: 0.75rem;">Submit incident details for operational risk assessment</small>
-                </div>
-              </div>
-            </div>
-
-            <!-- Form Body -->
-            <div class="card-body p-4">
-              {% if form.non_field_errors %}
-                <div class="alert alert-danger alert-dismissible fade show" role="alert">
-                  <strong>Form Error:</strong>
-                  {% for error in form.non_field_errors %}
-                    <div>{{ error }}</div>
-                  {% endfor %}
-                  <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                </div>
-              {% endif %}
-
-              <form method="POST" id="incidentReportForm">
-                {% csrf_token %}
-
-                <!-- Section 1: Report Identification -->
-                <div class="vfm-progressive-region mb-4">
-                  <div class="vfm-region-inner is-entering">
-                <div class="mb-0">
-                  <h6 class="small fw-semibold text-secondary text-uppercase mb-3 section-header" style="letter-spacing: 0.45px;">
-                    <i class="ti ti-info-circle me-1"></i>Report Identification
-                  </h6>
-
-                  <div class="alert alert-light border small py-2 px-3 mb-3">
-                    <strong>IR REF NO:</strong> Automatically allocated by the system on submission
-                  </div>
-
-                  <div class="row g-3">
-                    <div class="col-lg-6 col-md-12">
-                      <label class="form-label small fw-medium mb-2">Report Date</label>
-                      {% if form.report_date.errors %}
-                        <div class="alert alert-danger small py-1 px-2 mb-2">{{ form.report_date.errors }}</div>
-                      {% endif %}
-                      {{ form.report_date }}
-                    </div>
-
-                    <div class="col-lg-6 col-md-12">
-                      <label class="form-label small fw-medium mb-2">Branch / Department</label>
-                      {% if form.branch_department.errors %}
-                        <div class="alert alert-danger small py-1 px-2 mb-2">{{ form.branch_department.errors }}</div>
-                      {% endif %}
-                      {{ form.branch_department }}
-                    </div>
-                  </div>
-                </div>
-                  </div>
-                </div>
-
-                <hr class="my-4">
-
-                <!-- Section 2: Incident Details -->
-                <div class="vfm-progressive-region mb-4">
-                  <div class="vfm-region-inner is-entering">
-                <div class="mb-0">
-                  <h6 class="small fw-semibold text-secondary text-uppercase mb-3 section-header" style="letter-spacing: 0.45px;">
-                    <i class="ti ti-alert-triangle me-1"></i>Incident Details
-                  </h6>
-
-                  <div class="mb-3">
-                    <label class="form-label small fw-medium mb-2">Description of Incident *</label>
-                    <small class="text-secondary d-block mb-2" style="font-size: 0.65rem;">Include date/time incident occurred or was discovered</small>
-                    {% if form.incident_description.errors %}
-                      <div class="alert alert-danger small py-1 px-2 mb-2">{{ form.incident_description.errors }}</div>
-                    {% endif %}
-                    {{ form.incident_description }}
-                  </div>
-
-                  <div class="mb-3">
-                    <label class="form-label small fw-medium mb-2">Corrective / Preventive Actions Taken</label>
-                    <small class="text-secondary d-block mb-2" style="font-size: 0.65rem;">Describe actions already taken to address the incident</small>
-                    {% if form.corrective_actions.errors %}
-                      <div class="alert alert-danger small py-1 px-2 mb-2">{{ form.corrective_actions.errors }}</div>
-                    {% endif %}
-                    {{ form.corrective_actions }}
-                  </div>
-                </div>
-                  </div>
-                </div>
-
-                <hr class="my-4">
-
-                <!-- Section 3: Financial & Reputational Impact -->
-                <div class="vfm-progressive-region mb-4">
-                  <div class="vfm-region-inner is-entering">
-                <div class="mb-0">
-                  <h6 class="small fw-semibold text-secondary text-uppercase mb-3 section-header" style="letter-spacing: 0.45px;">
-                    <i class="ti ti-coin me-1"></i>Financial & Reputational Impact
-                  </h6>
-
-                  <!-- Financial Impact Table -->
-                  <div class="table-responsive mb-4">
-                    <table class="table table-sm table-bordered align-middle mb-0">
-                      <thead class="table-light">
-                        <tr>
-                          <th class="small fw-semibold" style="width: 35%; min-width: 120px;">Financial Impact Category</th>
-                          <th class="small fw-semibold text-center" style="width: 32%; min-width: 120px;">Local Currency</th>
-                          <th class="small fw-semibold text-center" style="width: 33%; min-width: 120px;">Foreign Currency</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        <tr>
-                          <td class="small fw-medium">Potential Loss</td>
-                          <td class="text-center">{{ form.potential_loss_local }}</td>
-                          <td class="text-center">{{ form.potential_loss_foreign }}</td>
-                        </tr>
-                        <tr>
-                          <td class="small fw-medium">Actual Loss</td>
-                          <td class="text-center">{{ form.actual_loss_local }}</td>
-                          <td class="text-center">{{ form.actual_loss_foreign }}</td>
-                        </tr>
-                        <tr>
-                          <td class="small fw-medium">Amount Recovered</td>
-                          <td class="text-center">{{ form.amount_recovered_local }}</td>
-                          <td class="text-center">{{ form.amount_recovered_foreign }}</td>
-                        </tr>
-                      </tbody>
-                    </table>
-                  </div>
-
-                  <!-- Reputational Risk -->
-                  <div class="row g-3 mb-3">
-                    <div class="col-lg-6">
-                      <label class="form-label small fw-medium mb-2">Reputational Risk *</label>
-                      {% if form.reputational_risk_level.errors %}
-                        <div class="alert alert-danger small py-1 px-2 mb-2">{{ form.reputational_risk_level.errors }}</div>
-                      {% endif %}
-                      {{ form.reputational_risk_level }}
-                      <small class="text-secondary d-block mt-2" style="font-size: 0.65rem;">Select the reputational risk level associated with this incident</small>
-                    </div>
-
-                    <div class="col-lg-6">
-                      <label class="form-label small fw-medium mb-2">Reputational Risk Description</label>
-                      {% if form.reputational_risk_description.errors %}
-                        <div class="alert alert-danger small py-1 px-2 mb-2">{{ form.reputational_risk_description.errors }}</div>
-                      {% endif %}
-                      {{ form.reputational_risk_description }}
-                    </div>
-                  </div>
-                </div>
-                  </div>
-                </div>
-
-                <hr class="my-4">
-
-                <!-- Section 4: Signature -->
-                <div class="vfm-progressive-region mb-4">
-                  <div class="vfm-region-inner is-entering">
-                <div class="mb-0">
-                  <h6 class="small fw-semibold text-secondary text-uppercase mb-3 section-header" style="letter-spacing: 0.45px;">
-                    <i class="ti ti-signature me-1"></i>Signature Authorization
-                  </h6>
-
-                  <div class="signature-container" id="signatureContainer" role="button" tabindex="0" title="Click to add signature">
-                    <div>
-                      <i class="ti ti-signature display-4 text-muted mb-2"></i>
-                      <p class="text-muted mb-0 small">Click here to add your signature</p>
-                      <small class="text-secondary d-block mt-1">Draw or upload a photo of your signature</small>
-                    </div>
-                  </div>
-
-                  <div class="signature-display" id="signatureDisplay">
-                    <img id="signatureImage" src="" alt="Signature" />
-                  </div>
-
-                  {{ form.signature_data }}
-                  {% if form.signature_data.errors %}
-                    <div class="alert alert-danger small py-1 px-2 mt-2 mb-0">{{ form.signature_data.errors }}</div>
-                  {% endif %}
-
-                  <div class="row g-3 mt-3">
-                    <div class="col-12">
-                      <label class="form-label small fw-medium mb-2">Notes</label>
-                      {% if form.notes.errors %}
-                        <div class="alert alert-danger small py-1 px-2 mb-2">{{ form.notes.errors }}</div>
-                      {% endif %}
-                      {{ form.notes }}
-                    </div>
-                  </div>
-
-                  <div class="mt-3">
-                    <label class="form-label small fw-medium mb-2">Evidence Screenshot</label>
-                    <small class="text-secondary d-block mb-2" style="font-size: 0.65rem;">Paste an image from your clipboard or upload a screenshot or photo as evidence.</small>
-                    <div id="evidencePasteArea" class="border rounded-2 p-3 bg-light text-secondary small" tabindex="0" style="min-height: 96px; cursor: text;">
-                      Click here, then paste your screenshot with Ctrl+V, or choose a file below.
-                    </div>
-                    <div class="d-flex gap-2 align-items-center mt-2">
-                      <input type="file" id="evidenceUploadInput" class="form-control form-control-sm" accept="image/*" />
-                      <button type="button" class="btn btn-outline-secondary btn-sm" id="evidenceClearBtn">Clear</button>
-                    </div>
-                    <div id="evidencePreview" class="mt-3" style="display: none;">
-                      <img id="evidencePreviewImage" src="" alt="Evidence screenshot preview" style="max-width: 100%; max-height: 220px; border: 1px solid #dee2e6; border-radius: 0.375rem; padding: 0.5rem; background: #fff;" />
-                    </div>
-                    {{ form.evidence_image_data }}
-                    {% if form.evidence_image_data.errors %}
-                      <div class="alert alert-danger small py-1 px-2 mt-2 mb-0">{{ form.evidence_image_data.errors }}</div>
-                    {% endif %}
-                  </div>
-
-                  <small class="text-secondary d-block mt-2" style="font-size: 0.65rem;">*Your signature is required to submit this report</small>
-                </div>
-                  </div>
-                </div>
-
-                <hr class="my-4">
-
-                <!-- Section 5: Important Notes -->
-                <div class="vfm-progressive-region mb-4">
-                  <div class="vfm-region-inner is-entering">
-                <div class="mb-0 p-3 bg-info bg-opacity-10 rounded-2 border border-info border-opacity-25">
-                  <h6 class="small fw-semibold text-info mb-2">
-                    <i class="ti ti-info-circle me-1"></i>Important Instructions
-                  </h6>
-                  <ul class="list-unstyled small text-secondary mb-0" style="font-size: 0.8rem;">
-                    <li class="mb-2"><strong>1.</strong> Report all incidents to Operational Risk within 24 hours by telephone</li>
-                    <li class="mb-2"><strong>2.</strong> Submit signed copy to Operational Risk Manager and electronic copy to Head of Department</li>
-                    <li><strong>3.</strong> Report should be factual and brief. Attach supportive documents where applicable</li>
-                  </ul>
-                </div>
-                  </div>
-                </div>
-
-                <!-- Form Actions -->
-                <div class="vfm-progressive-region">
-                  <div class="vfm-region-inner is-entering">
-                <div class="d-flex gap-2 justify-content-end pt-3 border-top">
-                  <button type="reset" class="btn btn-outline-secondary btn-sm small">
-                    <i class="ti ti-refresh me-1"></i>Reset
-                  </button>
-                  <button type="button" class="btn btn-primary btn-sm small" id="submitReportBtn">
-                    <span id="submitReportBtnText" class="d-inline-flex align-items-center gap-1">
-                      <i class="ti ti-check me-1"></i>Submit Report
-                    </span>
-                  </button>
-                </div>
-                  </div>
-                </div>
-
-              </form>
-            </div>
-
           </div>
-        </div>
+
+        </form>
       </div>
     </div>
+  </div><!-- /create pane -->
 
-  </div>
-
-</div>
+</div><!-- /ir-page -->
 
 <!-- Signature Modal -->
-<div class="modal fade" id="signatureModal" tabindex="-1" aria-labelledby="signatureModalLabel" aria-hidden="true">
-  <div class="modal-dialog modal-lg">
-    <div class="modal-content">
-      <div class="modal-header border-bottom">
-        <h5 class="modal-title" id="signatureModalLabel">
-          <i class="ti ti-signature me-2"></i>Add Your Signature
-        </h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-      </div>
-      <div class="modal-body">
-        <!-- Tabs for Draw/Upload -->
-        <ul class="nav nav-tabs mb-4" role="tablist">
-          <li class="nav-item" role="presentation">
-            <button class="nav-link active" id="draw-tab" data-bs-toggle="tab" data-bs-target="#draw-content" type="button" role="tab" aria-controls="draw-content" aria-selected="true">
-              <i class="ti ti-pencil signature-tab-icon me-2"></i>Draw Signature
-            </button>
-          </li>
-          <li class="nav-item" role="presentation">
-            <button class="nav-link" id="upload-tab" data-bs-toggle="tab" data-bs-target="#upload-content" type="button" role="tab" aria-controls="upload-content" aria-selected="false">
-              <i class="ti ti-upload signature-tab-icon me-2"></i>Upload Photo
-            </button>
-          </li>
-        </ul>
+<div class="ir-modal-overlay" id="irSigModalOverlay">
+  <div class="ir-modal ir-sig-modal">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+      <h5 style="font-size:14px;font-weight:600;margin:0;display:flex;align-items:center;gap:7px;">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#c2410c" stroke-width="2"><path d="M17 3a2.828 2.828 0 114 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg>
+        Add Your Signature
+      </h5>
+      <button onclick="irCloseSigModal()" style="background:none;border:none;cursor:pointer;color:#5f6368;padding:2px;line-height:0;">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
 
-        <!-- Draw Signature Tab -->
-        <div class="tab-content">
-          <div class="tab-pane fade show active" id="draw-content" role="tabpanel" aria-labelledby="draw-tab">
-            <div class="mb-3">
-              <label class="form-label small fw-semibold mb-3">Draw your signature below:</label>
-              <canvas id="signatureCanvas" width="500" height="200" style="border: 1px solid #dee2e6; border-radius: 0.375rem; background-color: white; cursor: crosshair; width: 100%; max-width: 100%; display: block; margin: 1rem auto;"></canvas>
-              <small class="text-secondary d-block mt-2">Use your mouse or touchpad to sign</small>
-            </div>
-            <div class="d-flex gap-2">
-              <button type="button" class="btn btn-outline-secondary btn-sm" id="clearSignatureBtn">
-                <i class="ti ti-eraser me-1"></i>Clear
-              </button>
-              <button type="button" class="btn btn-primary btn-sm ms-auto" id="confirmDrawBtn">
-                <i class="ti ti-check me-1"></i>Confirm Signature
-              </button>
-            </div>
-          </div>
+    <div class="ir-sig-tabs">
+      <button class="ir-sig-tab active" id="irSigTabDraw" onclick="irSigSwitchTab('draw')">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 3a2.828 2.828 0 114 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg>
+        Draw
+      </button>
+      <button class="ir-sig-tab" id="irSigTabUpload" onclick="irSigSwitchTab('upload')">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 16 12 12 8 16"/><line x1="12" y1="12" x2="12" y2="21"/><path d="M20.39 18.39A5 5 0 0018 9h-1.26A8 8 0 103 16.3"/></svg>
+        Upload Photo
+      </button>
+    </div>
 
-          <!-- Upload Photo Tab -->
-          <div class="tab-pane fade" id="upload-content" role="tabpanel" aria-labelledby="upload-tab">
-            <div class="mb-3">
-              <label class="form-label small fw-semibold">Select signature image:</label>
-              <div class="input-group">
-                <input type="file" id="signatureUploadInput" class="form-control" accept="image/*" />
-                <button class="btn btn-outline-secondary" type="button" id="uploadSignatureBtn">
-                  <i class="ti ti-upload me-1"></i>Upload
-                </button>
-              </div>
-              <small class="text-secondary d-block mt-2">Supported formats: JPG, PNG, GIF, WebP</small>
-            </div>
-            <div id="uploadPreview" class="mb-3" style="display: none;">
-              <img id="uploadPreviewImage" src="" alt="Preview" style="max-width: 100%; max-height: 200px; border: 1px solid #dee2e6; border-radius: 0.375rem; padding: 0.5rem;" />
-            </div>
-            <div class="d-flex gap-2 justify-content-end">
-              <button type="button" class="btn btn-primary btn-sm" id="confirmUploadBtn" style="display: none;">
-                <i class="ti ti-check me-1"></i>Use This Image
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-      <div class="modal-footer border-top">
-        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">
-          <i class="ti ti-x me-1"></i>Cancel
+    <div class="ir-sig-pane active" id="irSigPaneDraw">
+      <label style="font-size:12px;font-weight:500;display:block;margin-bottom:8px;">Draw your signature below:</label>
+      <canvas id="irSignatureCanvas" height="180"></canvas>
+      <p style="font-size:11px;color:#80868b;margin:6px 0 12px;">Use your mouse or touchpad to sign</p>
+      <div style="display:flex;gap:8px;">
+        <button type="button" class="ir-btn" id="irClearSigBtn">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/></svg>
+          Clear
+        </button>
+        <button type="button" class="ir-btn ir-btn-primary" id="irConfirmDrawBtn" style="margin-left:auto;">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+          Confirm Signature
         </button>
       </div>
+    </div>
+
+    <div class="ir-sig-pane" id="irSigPaneUpload">
+      <label style="font-size:12px;font-weight:500;display:block;margin-bottom:8px;">Select signature image:</label>
+      <div style="display:flex;gap:8px;margin-bottom:8px;">
+        <input type="file" id="irSigUploadInput" accept="image/*" style="flex:1;padding:5px;border:1px solid #dadce0;border-radius:4px;font-size:12px;font-family:inherit;" />
+        <button class="ir-btn" type="button" id="irUploadSigBtn">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 16 12 12 8 16"/><line x1="12" y1="12" x2="12" y2="21"/><path d="M20.39 18.39A5 5 0 0018 9h-1.26A8 8 0 103 16.3"/></svg>
+          Upload
+        </button>
+      </div>
+      <p style="font-size:11px;color:#80868b;margin:0 0 10px;">Supported: JPG, PNG, GIF, WebP</p>
+      <div id="irUploadPreview" style="display:none;margin-bottom:10px;">
+        <img id="irUploadPreviewImg" src="" alt="Preview" style="max-width:100%;max-height:160px;border:1px solid #e8eaed;border-radius:4px;padding:4px;" />
+      </div>
+      <div style="display:flex;justify-content:flex-end;">
+        <button type="button" class="ir-btn ir-btn-primary" id="irConfirmUploadBtn" style="display:none;">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+          Use This Image
+        </button>
+      </div>
+    </div>
+
+    <div style="display:flex;justify-content:flex-end;margin-top:12px;padding-top:10px;border-top:1px solid #f1f3f4;">
+      <button type="button" class="ir-btn" onclick="irCloseSigModal()">Cancel</button>
     </div>
   </div>
 </div>
 
 <!-- Delete Report Modal -->
-<div class="modal fade" id="deleteReportModal" tabindex="-1" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered" style="max-width: 460px;">
-    <div class="modal-content border-0 shadow">
-      <div class="modal-body p-4">
-        <div class="d-flex align-items-start gap-3">
-          <div class="bg-danger bg-opacity-10 rounded-circle d-flex align-items-center justify-content-center" style="width: 42px; height: 42px; flex: 0 0 auto;">
-            <i class="ti ti-trash text-danger"></i>
-          </div>
-          <div class="flex-grow-1">
-            <h5 class="fw-bold mb-2">Move incident report to trash?</h5>
-            <p class="text-secondary small mb-0" id="deleteReportText" style="line-height: 1.6;">This will move the selected report to trash so it can be restored later.</p>
-          </div>
-        </div>
-
-        <div class="d-flex gap-2 mt-4">
-          <button type="button" class="btn btn-outline-secondary btn-sm flex-grow-1" data-bs-dismiss="modal">Cancel</button>
-          <button type="button" class="btn btn-danger btn-sm flex-grow-1" id="confirmDeleteReportBtn">Move to Trash</button>
-        </div>
+<div class="ir-modal-overlay" id="irDeleteOverlay">
+  <div class="ir-modal">
+    <div style="display:flex;align-items:flex-start;gap:12px;">
+      <div class="ir-modal-icon" style="background:#fce8e6;color:#c5221f;">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></svg>
       </div>
+      <div>
+        <h5>Move report to trash?</h5>
+        <p id="irDeleteText">This will move the selected report to trash so it can be restored later.</p>
+      </div>
+    </div>
+    <div class="ir-modal-btns">
+      <button class="ir-modal-cancel" id="irDeleteCancel">Cancel</button>
+      <button class="ir-modal-confirm-danger" id="irDeleteConfirm">Move to Trash</button>
     </div>
   </div>
 </div>
 
-<!-- Submit Report Confirmation Modal -->
-<div class="modal fade" id="submitReportModal" tabindex="-1" aria-labelledby="submitReportModalLabel" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered" style="max-width: 520px;">
-    <div class="modal-content border-0 shadow">
-      <div class="modal-body p-4">
-        <div class="d-flex align-items-start gap-3">
-          <div class="bg-warning bg-opacity-10 rounded-circle d-flex align-items-center justify-content-center flex-shrink-0" style="width: 42px; height: 42px;">
-            <i class="ti ti-alert-circle text-warning"></i>
-          </div>
-          <div class="flex-grow-1">
-            <h5 class="fw-bold mb-2" id="submitReportModalLabel">Submit incident report?</h5>
-            <p class="text-secondary small mb-2">Please review the report before sending it for approval.</p>
-            <div id="missingEvidenceWarning" class="alert alert-warning small py-2 px-3 mb-0" style="display: none;">
-              No evidence screenshot has been attached. The report will be submitted without supporting evidence.
-            </div>
-          </div>
+<!-- Submit Confirmation Modal -->
+<div class="ir-modal-overlay" id="irSubmitOverlay">
+  <div class="ir-modal">
+    <div style="display:flex;align-items:flex-start;gap:12px;">
+      <div class="ir-modal-icon" style="background:#fef7e0;color:#a07500;">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      </div>
+      <div style="flex:1;">
+        <h5>Submit incident report?</h5>
+        <p>Please review the report before sending it for approval.</p>
+        <div id="irMissingEvidenceWarn" class="ir-modal-warn" style="display:none;">
+          No evidence screenshot has been attached. The report will be submitted without supporting evidence.
         </div>
       </div>
-      <div class="modal-footer border-top px-4 py-3">
-        <button type="button" class="btn btn-outline-secondary btn-sm" id="cancelSubmitReportBtn" data-bs-dismiss="modal">Cancel</button>
-        <button type="button" class="btn btn-primary btn-sm d-inline-flex align-items-center justify-content-center gap-2" id="confirmSubmitReportBtn">
-          <span id="confirmSubmitReportBtnText">Confirm Submit</span>
-        </button>
-      </div>
+    </div>
+    <div class="ir-modal-btns">
+      <button class="ir-modal-cancel" id="irSubmitCancel">Cancel</button>
+      <button class="ir-modal-confirm-primary" id="irSubmitConfirm">
+        <span id="irSubmitConfirmText">Confirm Submit</span>
+      </button>
     </div>
   </div>
 </div>
 
-{% endblock %}
-
-{% block extra_js %}
-<script src="{% static 'vfmDigitalSystem/assets/js/vfm-skeleton.js' %}"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.25/jspdf.plugin.autotable.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 {% endblock %}
 
 {% block content_js %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.25/jspdf.plugin.autotable.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
 <script>
+/* ── Tab switching ── */
+function irSwitchTab(tab) {
+  document.querySelectorAll('.ir-tab').forEach(function(t){ t.classList.remove('active'); });
+  document.querySelectorAll('.ir-pane').forEach(function(p){ p.classList.remove('active'); });
+  if (tab === 'reports') {
+    document.getElementById('irTabReports').classList.add('active');
+    document.getElementById('irPaneReports').classList.add('active');
+  } else {
+    document.getElementById('irTabCreate').classList.add('active');
+    document.getElementById('irPaneCreate').classList.add('active');
+    if (window.VfmSkeleton && !window.__irCreateRevealed) {
+      window.__irCreateRevealed = true;
+      window.VfmSkeleton.progressiveReveal(document.getElementById('irPaneCreate'), '.vfm-progressive-region', 75);
+    }
+  }
+}
+
+/* ── Sig modal ── */
+function irOpenSigModal() { document.getElementById('irSigModalOverlay').classList.add('open'); irInitCanvas(); }
+function irCloseSigModal() { document.getElementById('irSigModalOverlay').classList.remove('open'); }
+function irSigSwitchTab(tab) {
+  document.querySelectorAll('.ir-sig-tab').forEach(function(t){ t.classList.remove('active'); });
+  document.querySelectorAll('.ir-sig-pane').forEach(function(p){ p.classList.remove('active'); });
+  document.getElementById('irSigTab' + tab.charAt(0).toUpperCase() + tab.slice(1)).classList.add('active');
+  document.getElementById('irSigPane' + tab.charAt(0).toUpperCase() + tab.slice(1)).classList.add('active');
+}
+
+/* ── Toast ── */
+function irToast(msg, ok) {
+  document.querySelectorAll('.__ir-toast').forEach(function(t){ t.remove(); });
+  var el = document.createElement('div');
+  el.className = '__ir-toast';
+  el.style.cssText = 'background:' + (ok ? '#1e8e3e' : '#d93025') + ';color:#fff;';
+  el.textContent = (ok ? '✓ ' : '✗ ') + msg;
+  document.body.appendChild(el);
+  setTimeout(function(){ el.style.transition='opacity .25s'; el.style.opacity='0'; setTimeout(function(){ el.remove(); }, 260); }, 2500);
+}
+
+function getCookie(name) {
+  var m = document.cookie.match(new RegExp('(?:^|; )' + name.replace(/([.$?*|{}()\[\]\\\/\+^])/g,'\\$1') + '=([^;]*)'));
+  return m ? decodeURIComponent(m[1]) : '';
+}
+
+/* ═══════════════════════════════ MAIN MODULE ═══════════════════════════════ */
 (function initReportsDashboardModule() {
   if (window.__vfmReportsDashboardInit) return;
   window.__vfmReportsDashboardInit = true;
@@ -723,1152 +799,539 @@
       function(query, inputEl) {
         var resultsEl = document.getElementById('topbarPageSearchResults');
         var q = (query || '').trim();
-
-        if (!q) {
-          if (resultsEl) resultsEl.classList.add('d-none');
-          if (clearSearchRef) clearSearchRef(inputEl);
-          return;
-        }
-
-        var escapeHtml = function(value) {
-          return String(value || '')
-            .replace(/&/g, '&amp;')
-            .replace(/</g, '&lt;')
-            .replace(/>/g, '&gt;')
-            .replace(/"/g, '&quot;')
-            .replace(/'/g, '&#39;');
-        };
-
+        if (!q) { if (resultsEl) resultsEl.classList.add('d-none'); if (clearSearchRef) clearSearchRef(inputEl); return; }
+        var escH = function(v){ return String(v||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); };
         if (resultsEl) {
           var rows = Array.from(document.querySelectorAll('#reportsTableRegion table tbody tr'));
-          var entries = [];
-          rows.forEach(function(r) {
-            var cols = r.querySelectorAll('td');
-            if (!cols || cols.length < 5) return;
-            var fields = [
-              { field: 'Ref No.', value: (cols[0].textContent || '').trim() },
-              { field: 'Business Date', value: (cols[1].textContent || '').trim() },
-              { field: 'Department', value: (cols[2].textContent || '').trim() },
-              { field: 'Status', value: (cols[3].textContent || '').trim() },
-              { field: 'Submitted By', value: (cols[4].textContent || '').trim() }
-            ];
-            fields.forEach(function(f) {
-              if (!f.value || f.value === '—') return;
-              entries.push({ row: r, field: f.field, value: f.value });
+          var entries = []; var seen = new Set();
+          rows.forEach(function(r){
+            var cols = r.querySelectorAll('td'); if (!cols||cols.length<5) return;
+            [['Ref No.',0],['Business Date',1],['Department',2],['Status',3],['Submitted By',4]].forEach(function(f){
+              var val = (cols[f[1]].textContent||'').trim(); var key = f[0]+'|'+val;
+              if (!val||val==='—'||seen.has(key)) return;
+              if (val.toLowerCase().includes(q.toLowerCase())){ seen.add(key); entries.push({row:r,field:f[0],value:val}); }
             });
           });
-
-          var queryLower = q.toLowerCase();
-          var seen = new Set();
-          var matches = entries.filter(function(entry) {
-            var key = entry.field + '|' + entry.value;
-            if (seen.has(key)) return false;
-            var ok = entry.value.toLowerCase().includes(queryLower);
-            if (ok) seen.add(key);
-            return ok;
-          });
-
-          if (!matches.length) {
-            resultsEl.innerHTML = '<div class="px-3 py-2 text-muted" style="font-size: 0.85rem;">No matches found</div>';
+          if (!entries.length) {
+            resultsEl.innerHTML = '<div class="px-3 py-2 text-muted" style="font-size:0.85rem;">No matches found</div>';
             resultsEl.classList.remove('d-none');
           } else {
-            var qEsc = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-            var qRe = new RegExp(qEsc, 'gi');
-            var html = matches.slice(0, 12).map(function(m) {
-              var label = escapeHtml(m.field + ': ' + m.value);
-              return '<button type="button" class="list-group-item list-group-item-action text-start border-0 p-2" style="font-size:0.85rem;width:100%;text-align:left;">' + label.replace(qRe, function(hit) { return '<strong>' + hit + '</strong>'; }) + '</button>';
+            var qRe = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'gi');
+            var html = entries.slice(0,12).map(function(m){
+              return '<button type="button" class="list-group-item list-group-item-action text-start border-0 p-2" style="font-size:0.85rem;width:100%;text-align:left;">' + escH(m.field+': '+m.value).replace(qRe,function(h){return '<strong>'+h+'</strong>';}) + '</button>';
             }).join('');
-
-            resultsEl.innerHTML = '<div class="list-group list-group-flush">' + html + '</div>';
+            resultsEl.innerHTML = '<div class="list-group list-group-flush">'+html+'</div>';
             resultsEl.classList.remove('d-none');
-
-            Array.from(resultsEl.querySelectorAll('button')).forEach(function(btn, idx) {
-              btn.addEventListener('click', function() {
-                var selectedQuery = matches[idx] && matches[idx].value ? matches[idx].value : q;
-                var targetInput = inputEl || document.getElementById('topbarPageSearchInput');
-                if (targetInput) {
-                  targetInput.value = selectedQuery;
-                  targetInput.focus();
-                }
-                if (applySearchRef) applySearchRef(selectedQuery);
-                var targetRow = matches[idx].row;
-                if (targetRow) {
-                  targetRow.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                  targetRow.classList.add('page-search-active');
-                  setTimeout(function() { targetRow.classList.remove('page-search-active'); }, 1400);
-                }
+            Array.from(resultsEl.querySelectorAll('button')).forEach(function(btn,idx){
+              btn.addEventListener('click', function(){
+                var sel = entries[idx].value; var ti = inputEl||document.getElementById('topbarPageSearchInput');
+                if (ti){ ti.value=sel; ti.focus(); }
+                if (applySearchRef) applySearchRef(sel);
+                var tr = entries[idx].row;
+                if (tr){ tr.scrollIntoView({behavior:'smooth',block:'center'}); tr.classList.add('page-search-active'); setTimeout(function(){ tr.classList.remove('page-search-active'); },1400); }
                 resultsEl.classList.add('d-none');
               });
             });
           }
         }
-
         if (applySearchRef) applySearchRef(q);
       },
-      {
-        placeholder: 'Search reports by ref, department, status…',
-        onClear: function(inputEl) {
-          if (clearSearchRef) clearSearchRef(inputEl);
-        }
-      }
+      { placeholder: 'Search reports by ref, department, status…', onClear: function(inputEl){ if (clearSearchRef) clearSearchRef(inputEl); } }
     );
   }
 
-document.addEventListener('DOMContentLoaded', function() {
-  const deleteModalElement = document.getElementById('deleteReportModal');
-  const deleteReportText = document.getElementById('deleteReportText');
-  const confirmDeleteReportBtn = document.getElementById('confirmDeleteReportBtn');
-  const deleteReportModal = deleteModalElement ? bootstrap.Modal.getOrCreateInstance(deleteModalElement) : null;
-  let pendingDeleteReportId = '';
-  let reportsChartInstance = null;
-  let dashboardLoadToken = 0;
-  let lastDashboardUrl = window.location.href;
-  let lastDashboardState = null;
-  let cachedDashboardStats = null;
-  let createFormRevealed = false;
-  let activeSearchQuery = '';
-  let tableFetchController = null;
+  document.addEventListener('DOMContentLoaded', function() {
+    var pendingDeleteReportId = '';
+    var reportsChartInstance = null;
+    var dashboardLoadToken = 0;
+    var lastDashboardUrl = window.location.href;
+    var lastDashboardState = null;
+    var cachedDashboardStats = null;
+    var activeSearchQuery = '';
+    var tableFetchController = null;
+    var skel = window.VfmSkeleton;
+    var skelTpl = skel ? skel.templates : {};
 
-  const skel = window.VfmSkeleton;
-  const skelTpl = skel ? skel.templates : {};
+    var parseUrl = function(url) {
+      var u = new URL(url, window.location.origin);
+      return { status:(u.searchParams.get('status')||'all').toLowerCase(), page:u.searchParams.get('page')||'1', q:(u.searchParams.get('q')||'').trim(), href:u.pathname+u.search };
+    };
 
-  const parseReportsDashboardUrl = function(url) {
-    var u = new URL(url, window.location.origin);
-    var status = (u.searchParams.get('status') || 'all').toLowerCase();
-    var page = u.searchParams.get('page') || '1';
-    var q = (u.searchParams.get('q') || '').trim();
-    return { status: status, page: page, q: q, href: u.pathname + u.search };
-  };
+    var normalizeBase = function(raw) {
+      var s = String(raw||'/vfmDigitalSystem/incident-reports/');
+      return s.endsWith('/') ? s : s+'/';
+    };
 
-  const buildDashboardUrl = function(parsed) {
-    var container = document.getElementById('reportsDynamicContainer');
-    var root = normalizeReportsBase(container ? container.dataset.reportsBaseUrl : window.location.pathname);
-    var params = new URLSearchParams();
-    if (parsed.status && parsed.status !== 'all') params.set('status', parsed.status);
-    if (parsed.page && String(parsed.page) !== '1') params.set('page', String(parsed.page));
-    if (parsed.q) params.set('q', parsed.q);
-    var qs = params.toString();
-    return root + (qs ? '?' + qs : '');
-  };
-
-  const syncSearchInUrl = function(q, replace) {
-    var u = new URL(window.location.href);
-    if (q) {
-      u.searchParams.set('q', q);
-    } else {
-      u.searchParams.delete('q');
-    }
-    if (replace || !q) {
-      u.searchParams.delete('page');
-    }
-    var next = u.pathname + u.search;
-    if (replace) {
-      window.history.replaceState({ url: next }, '', next);
-    }
-    return next;
-  };
-
-  const ensureReportsListTabActive = function() {
-    var reportsTab = document.getElementById('reports-tab');
-    if (reportsTab && !reportsTab.classList.contains('active')) {
-      reportsTab.click();
-    }
-  };
-
-  const applyReportsSearch = function(query) {
-    activeSearchQuery = (query || '').trim();
-    ensureReportsListTabActive();
-
-    var parsed = parseReportsDashboardUrl(window.location.href);
-    parsed.q = activeSearchQuery;
-    parsed.page = '1';
-    var url = buildDashboardUrl(parsed);
-
-    // show header spinner if present
-    var topbarSpinner = document.getElementById('topbarPageSearchSpinner');
-    if (topbarSpinner) topbarSpinner.classList.remove('d-none');
-
-    // await dashboard load to avoid flicker and then hide spinner
-    loadReportsDashboard(url, false, null, { tableOnly: true }).then(function() {
-      if (topbarSpinner) topbarSpinner.classList.add('d-none');
-    }).catch(function() {
-      if (topbarSpinner) topbarSpinner.classList.add('d-none');
-    });
-    syncSearchInUrl(activeSearchQuery, true);
-  };
-
-  const clearReportsSearch = function(inputEl) {
-    activeSearchQuery = '';
-    if (inputEl) inputEl.value = '';
-    applyReportsSearch('');
-  };
-
-  applySearchRef = applyReportsSearch;
-  clearSearchRef = clearReportsSearch;
-
-  const normalizeReportsBase = function(raw) {
-    if (!raw) return '/vfmDigitalSystem/reports/';
-    var s = String(raw);
-    if (!s.endsWith('/')) s += '/';
-    return s;
-  };
-
-  const setRegionInnerHtml = function(regionEl, html) {
-    if (skel) skel.setContent(regionEl, html);
-  };
-
-  const setRegionError = function(regionEl, message, onRetry) {
-    if (skel) skel.setError(regionEl, message, onRetry);
-  };
-
-  const getLoadScope = function(parsed, retryRegion, options) {
-    options = options || {};
-    if (options.tableOnly) return { stats: false, chart: false, table: true };
-    if (retryRegion === 'stats') return { stats: true, chart: false, table: false };
-    if (retryRegion === 'chart') return { stats: false, chart: true, table: false };
-    if (retryRegion === 'table') return { stats: false, chart: false, table: true };
-    if (!lastDashboardState) return { stats: true, chart: true, table: true };
-    if (parsed.status !== lastDashboardState.status) return { stats: true, chart: true, table: true };
-    if (parsed.q !== lastDashboardState.q) return { stats: false, chart: false, table: true };
-    if (parsed.page !== lastDashboardState.page) return { stats: false, chart: false, table: true };
-    return { stats: true, chart: true, table: true };
-  };
-
-  const formatReportDateIso = function(iso) {
-    if (!iso) return '';
-    var d = new Date(iso + 'T12:00:00');
-    if (Number.isNaN(d.getTime())) return iso;
-    return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
-  };
-
-  const statusBadgeHtml = function(status) {
-    if (status === 'submitted') return '<span class="badge bg-success status-badge">Submitted</span>';
-    if (status === 'under_review') return '<span class="badge bg-info status-badge">Under Review</span>';
-    if (status === 'resolved') return '<span class="badge bg-secondary status-badge">Resolved</span>';
-    return '<span class="badge bg-warning status-badge">Draft</span>';
-  };
-
-  const buildStatsCardsHtml = function(stats, currentStatus, reportsBase) {
-    var root = normalizeReportsBase(reportsBase);
-    function hrefForStatus(s) {
-      if (!s || s === 'all') return root;
-      return root + '?status=' + encodeURIComponent(s);
-    }
-    function card(href, label, iconClass, value, activeWhen) {
-      var active = currentStatus === activeWhen ? ' bg-light' : '';
-      return '<div class="col-sm-6 col-lg-2"><a href="' + href + '" class="text-decoration-none ajax-reports-link">' +
-        '<div class="card border-0 shadow-sm h-100' + active + '"><div class="card-body text-center py-2">' +
-        '<div class="small text-secondary"><i class="' + iconClass + ' me-1"></i>' + label + '</div>' +
-        '<div class="h5 mb-0 text-dark">' + value + '</div></div></div></a></div>';
-    }
-    return '<div class="row g-2 mb-3">' +
-      card(hrefForStatus('all'), 'Total', 'ti ti-list-details', stats.total, 'all') +
-      card(hrefForStatus('submitted'), 'Submitted', 'ti ti-send', stats.submitted, 'submitted') +
-      card(hrefForStatus('under_review'), 'Review', 'ti ti-search', stats.under_review, 'under_review') +
-      card(hrefForStatus('resolved'), 'Resolved', 'ti ti-check', stats.resolved, 'resolved') +
-      card(hrefForStatus('draft'), 'Draft', 'ti ti-edit', stats.draft, 'draft') +
-      card(hrefForStatus('trashed'), 'Trashed', 'ti ti-trash', stats.trashed, 'trashed') +
-      '</div>';
-  };
-
-  const buildTableSectionHtml = function(payload, stats, reportsBase) {
-    var root = normalizeReportsBase(reportsBase);
-    var currentStatus = payload.current_status || 'all';
-    var searchQuery = payload.search_query || '';
-    var rows = payload.reports || [];
-    var page = payload.page || 1;
-    var numPages = payload.num_pages || 1;
-
-    function pageHref(p) {
+    var buildUrl = function(parsed) {
+      var container = document.getElementById('reportsDynamicContainer');
+      var root = normalizeBase(container ? container.dataset.reportsBaseUrl : window.location.pathname);
       var params = new URLSearchParams();
-      if (currentStatus && currentStatus !== 'all') params.set('status', currentStatus);
-      if (p && String(p) !== '1') params.set('page', String(p));
-      if (searchQuery) params.set('q', searchQuery);
+      if (parsed.status&&parsed.status!=='all') params.set('status',parsed.status);
+      if (parsed.page&&String(parsed.page)!=='1') params.set('page',String(parsed.page));
+      if (parsed.q) params.set('q',parsed.q);
       var qs = params.toString();
-      return root + (qs ? '?' + qs : '');
+      return root+(qs?'?'+qs:'');
+    };
+
+    var applyReportsSearch = function(query) {
+      activeSearchQuery = (query||'').trim();
+      irSwitchTab('reports');
+      var parsed = parseUrl(window.location.href); parsed.q=activeSearchQuery; parsed.page='1';
+      var spinner = document.getElementById('topbarPageSearchSpinner');
+      if (spinner) spinner.classList.remove('d-none');
+      loadDashboard(buildUrl(parsed),false,null,{tableOnly:true}).then(function(){ if(spinner) spinner.classList.add('d-none'); }).catch(function(){ if(spinner) spinner.classList.add('d-none'); });
+      var u=new URL(window.location.href); if(activeSearchQuery) u.searchParams.set('q',activeSearchQuery); else u.searchParams.delete('q'); u.searchParams.delete('page');
+      window.history.replaceState({url:u.pathname+u.search},'',u.pathname+u.search);
+    };
+
+    var clearReportsSearch = function(inputEl) { activeSearchQuery=''; if(inputEl) inputEl.value=''; applyReportsSearch(''); };
+    applySearchRef = applyReportsSearch; clearSearchRef = clearReportsSearch;
+
+    var getScope = function(parsed, retryRegion, opts) {
+      opts=opts||{};
+      if (opts.tableOnly) return {stats:false,chart:false,table:true};
+      if (retryRegion==='stats') return {stats:true,chart:false,table:false};
+      if (retryRegion==='chart') return {stats:false,chart:true,table:false};
+      if (retryRegion==='table') return {stats:false,chart:false,table:true};
+      if (!lastDashboardState) return {stats:true,chart:true,table:true};
+      if (parsed.status!==lastDashboardState.status) return {stats:true,chart:true,table:true};
+      if (parsed.q!==lastDashboardState.q||parsed.page!==lastDashboardState.page) return {stats:false,chart:false,table:true};
+      return {stats:true,chart:true,table:true};
+    };
+
+    var fmtDate = function(iso) {
+      if (!iso) return '';
+      var d = new Date(iso+'T12:00:00'); if(isNaN(d.getTime())) return iso;
+      return d.toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'});
+    };
+
+    var statusBadge = function(s) {
+      var map={submitted:'badge-submitted',under_review:'badge-under_review',resolved:'badge-resolved',draft:'badge-draft',trashed:'badge-trashed'};
+      var label={submitted:'Submitted',under_review:'Under Review',resolved:'Resolved',draft:'Draft',trashed:'Trashed'};
+      return '<span class="ir-badge '+(map[s]||'badge-draft')+'">'+(label[s]||s)+'</span>';
+    };
+
+    var buildStatsHtml = function(stats, currentStatus, reportsBase) {
+      var root = normalizeBase(reportsBase);
+      var hrefFor = function(s){ return (!s||s==='all')?root:root+'?status='+encodeURIComponent(s); };
+      var chip = function(href,label,val,key){
+        var active = currentStatus===key?' active':'';
+        return '<a href="'+href+'" class="ir-stat-chip'+active+' ajax-reports-link"><span>'+label+'</span><span class="ir-stat-num">'+val+'</span></a>';
+      };
+      return '<div class="ir-stats">'+
+        chip(hrefFor('all'),'All',stats.total,'all')+
+        chip(hrefFor('submitted'),'Submitted',stats.submitted,'submitted')+
+        chip(hrefFor('under_review'),'Under Review',stats.under_review,'under_review')+
+        chip(hrefFor('resolved'),'Resolved',stats.resolved,'resolved')+
+        chip(hrefFor('draft'),'Draft',stats.draft,'draft')+
+        chip(hrefFor('trashed'),'Trashed',stats.trashed,'trashed')+
+        '</div>';
+    };
+
+    var buildTableHtml = function(payload, stats, reportsBase) {
+      var root = normalizeBase(reportsBase);
+      var currentStatus = payload.current_status||'all';
+      var searchQuery = payload.search_query||'';
+      var rows = payload.reports||[];
+      var page = payload.page||1; var numPages = payload.num_pages||1;
+      var pageHref = function(p){
+        var params=new URLSearchParams();
+        if(currentStatus&&currentStatus!=='all') params.set('status',currentStatus);
+        if(p&&String(p)!=='1') params.set('page',String(p));
+        if(searchQuery) params.set('q',searchQuery);
+        var qs=params.toString(); return root+(qs?'?'+qs:'');
+      };
+
+      if (!rows.length) {
+        var title = searchQuery?'No Reports Match Your Search':'No Reports Match This Filter';
+        var desc = searchQuery?'Try different keywords or clear the search.':'Try adjusting the status filter.';
+        return '<div class="ir-empty"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg><p>'+title+'</p><small>'+desc+'</small>' +
+          ((!searchQuery&&(!stats||stats.total===0))?'<div style="margin-top:14px;"><button class="ir-btn ir-btn-primary" id="goToCreateBtn"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg> Create New Report</button></div>':'')+'</div>';
+      }
+
+      var esc = function(s){ return String(s||'').replace(/</g,'&lt;'); };
+      var body = rows.map(function(r){
+        var del = (currentStatus!=='trashed'&&r.can_be_trashed)
+          ? '<button type="button" class="ir-btn ir-btn-danger delete-report" data-report-id="'+r.id+'" data-report-ref="'+esc(r.ir_ref_no)+'" title="Move to Trash" style="padding:4px 8px;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/></svg></button>' : '';
+        return '<tr><td>'+esc(r.ir_ref_no)+'</td><td style="font-size:12px;color:#5f6368;">'+fmtDate(r.report_date)+'</td><td style="font-size:12px;color:#5f6368;">'+esc(r.branch_department||'')+'</td><td>'+statusBadge(r.status)+'</td><td style="font-size:12px;color:#5f6368;">'+esc(r.submitted_by_display||'')+'</td><td><div style="display:inline-flex;gap:5px;align-items:center;justify-content:center;"><a href="'+r.detail_url+'" class="ir-btn" style="padding:4px 8px;" title="View Details"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></a><a href="'+r.export_pdf_url+'" class="ir-btn" style="padding:4px 8px;" title="Export PDF"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></a>'+del+'</div></td></tr>';
+      }).join('');
+
+      var pag = '';
+      if (numPages>1) {
+        var prev = page>1?'<button class="ir-pag-btn ajax-reports-link" data-href="'+pageHref(page-1)+'">← Prev</button>':'<button class="ir-pag-btn" disabled>← Prev</button>';
+        var next = page<numPages?'<button class="ir-pag-btn ajax-reports-link" data-href="'+pageHref(page+1)+'">Next →</button>':'<button class="ir-pag-btn" disabled>Next →</button>';
+        pag = '<div class="ir-pag"><span>Page '+page+' of '+numPages+'</span><div class="ir-pag-btns">'+prev+next+'</div></div>';
+      }
+
+      return '<div class="ir-table-wrap"><table class="ir-table"><thead><tr><th>Ref No.</th><th>Date</th><th>Department</th><th>Status</th><th>Submitted By</th><th>Actions</th></tr></thead><tbody>'+body+'</tbody></table></div>'+pag;
+    };
+
+    var renderChart = function() {
+      var el = document.getElementById('reportsChart');
+      if (!el||typeof Chart==='undefined') return;
+      var labels=[],counts=[];
+      try{ if(el.dataset.labels&&el.dataset.counts){ labels=JSON.parse(el.dataset.labels); counts=JSON.parse(el.dataset.counts); } }catch(e){}
+      if (reportsChartInstance){ reportsChartInstance.destroy(); reportsChartInstance=null; }
+      reportsChartInstance = new Chart(el.getContext('2d'),{
+        type:'line',
+        data:{ labels:labels, datasets:[{ label:'Reports (last 7 days)', data:counts, backgroundColor:'rgba(194,65,12,.08)', borderColor:'rgba(194,65,12,.9)', pointBackgroundColor:'rgba(194,65,12,1)', fill:true, tension:.25 }] },
+        options:{ maintainAspectRatio:false, plugins:{ legend:{ display:false } }, scales:{ y:{ beginAtZero:true, precision:0 } } }
+      });
+    };
+
+    var loadDashboard = async function(url, pushHistory, retryRegion, opts) {
+      opts=opts||{};
+      var container = document.getElementById('reportsDynamicContainer');
+      if (!container||!container.dataset.apiStatsUrl){ window.location.href=url; return; }
+      var statsRegion = document.getElementById('reportsStatsRegion');
+      var chartRegion = document.getElementById('reportsChartRegion');
+      var tableRegion = document.getElementById('reportsTableRegion');
+      if (!statsRegion||!chartRegion||!tableRegion){ window.location.href=url; return; }
+
+      var parsed = parseUrl(url);
+      if (opts.preserveSearch!==false) parsed.q = activeSearchQuery||parsed.q;
+      activeSearchQuery = parsed.q||'';
+      var token = ++dashboardLoadToken;
+      var scope = getScope(parsed, retryRegion, opts);
+      if (!retryRegion&&!opts.tableOnly) lastDashboardUrl = buildUrl(parsed);
+
+      var statusSel = document.getElementById('reportStatusFilter');
+      if (statusSel&&!retryRegion&&!opts.tableOnly) statusSel.value = parsed.status;
+
+      var reportsBase = container.dataset.reportsBaseUrl||window.location.pathname;
+      var xh = {'X-Requested-With':'XMLHttpRequest'};
+
+      if (scope.stats&&skel&&skelTpl.statsCards) skel.applySkeleton(statsRegion, skelTpl.statsCards());
+      if (scope.chart) { if(reportsChartInstance){reportsChartInstance.destroy();reportsChartInstance=null;} if(skel&&skelTpl.chart) skel.applySkeleton(chartRegion, skelTpl.chart()); }
+      if (scope.table&&skel&&skelTpl.table) skel.applySkeleton(tableRegion, skelTpl.table());
+
+      var statsUrl = container.dataset.apiStatsUrl;
+      var chartUrl = container.dataset.apiChartUrl+'?status='+encodeURIComponent(parsed.status);
+      var tableUrl = container.dataset.apiTableUrl+'?status='+encodeURIComponent(parsed.status)+'&page='+encodeURIComponent(parsed.page)+(parsed.q?'&q='+encodeURIComponent(parsed.q):'');
+
+      var finSwap = function(r){ if(token!==dashboardLoadToken) return; if(skel) skel.finishSwap(r); };
+
+      if (scope.stats) {
+        fetch(statsUrl,{headers:xh,cache:'no-store'}).then(function(r){return r.json();}).then(function(data){
+          if(token!==dashboardLoadToken) return;
+          if(!data.success) throw new Error(data.error||'Failed to load stats');
+          cachedDashboardStats=data.stats;
+          if(skel) skel.setContent(statsRegion, buildStatsHtml(data.stats, parsed.status, reportsBase));
+          finSwap(statsRegion); bindInteractions();
+        }).catch(function(err){ if(token!==dashboardLoadToken) return; if(skel) skel.setError(statsRegion,err.message,function(){ loadDashboard(lastDashboardUrl,false,'stats'); }); finSwap(statsRegion); });
+      }
+
+      if (scope.chart) {
+        fetch(chartUrl,{headers:xh,cache:'no-store'}).then(function(r){return r.json();}).then(function(data){
+          if(token!==dashboardLoadToken) return;
+          if(!data.success) throw new Error(data.error||'Failed to load chart');
+          if(skel) skel.setContent(chartRegion,'<div class="ir-chart-wrap"><div class="ir-chart-inner"><canvas id="reportsChart"></canvas></div></div>');
+          var canvas=document.getElementById('reportsChart');
+          if(canvas){ canvas.dataset.labels=JSON.stringify(data.labels||[]); canvas.dataset.counts=JSON.stringify(data.counts||[]); }
+          window.requestAnimationFrame(renderChart);
+          finSwap(chartRegion);
+        }).catch(function(err){ if(token!==dashboardLoadToken) return; if(skel) skel.setError(chartRegion,err.message,function(){ loadDashboard(lastDashboardUrl,false,'chart'); }); finSwap(chartRegion); });
+      }
+
+      if (scope.table) {
+        if(tableFetchController) tableFetchController.abort();
+        tableFetchController = new AbortController();
+        fetch(tableUrl,{headers:xh,cache:'no-store',signal:tableFetchController.signal}).then(function(r){return r.json();}).then(function(data){
+          if(token!==dashboardLoadToken) return;
+          if(!data.success) throw new Error(data.error||'Failed to load reports');
+          var statsForTable = cachedDashboardStats;
+          if(skel) skel.setContent(tableRegion, buildTableHtml(data, statsForTable, reportsBase));
+          finSwap(tableRegion);
+          // update tab badge
+          var badge = document.querySelector('#irTabReports .ir-tab-badge');
+          var cnt = typeof data.total_count==='number' ? data.total_count : 0;
+          if(cnt>0){ if(badge) badge.textContent=String(cnt); else{ var b=document.createElement('span'); b.className='ir-tab-badge'; b.textContent=String(cnt); document.getElementById('irTabReports').appendChild(b); } }
+          else if(badge&&!parsed.q) badge.remove();
+          bindInteractions();
+        }).catch(function(err){
+          if(err&&err.name==='AbortError') return;
+          if(token!==dashboardLoadToken) return;
+          if(skel) skel.setError(tableRegion,err.message,function(){ loadDashboard(buildUrl(parsed),false,'table',opts); });
+          finSwap(tableRegion);
+        });
+      }
+
+      if(!retryRegion) lastDashboardState={status:parsed.status,page:parsed.page,q:parsed.q||''};
+      if(pushHistory&&!retryRegion&&!opts.tableOnly) window.history.pushState({url:buildUrl(parsed)},'',buildUrl(parsed));
+      return Promise.resolve();
+    };
+
+    var bindInteractions = function() {
+      // Go-to-create buttons
+      document.querySelectorAll('#goToCreateBtn').forEach(function(btn){
+        if(btn.dataset.bound==='1') return; btn.dataset.bound='1';
+        btn.addEventListener('click', function(){ irSwitchTab('create'); });
+      });
+      // Status filter
+      var statusSel = document.getElementById('reportStatusFilter');
+      if (statusSel&&statusSel.dataset.boundStatus!=='1') {
+        statusSel.dataset.boundStatus='1';
+        statusSel.addEventListener('change', function(){
+          activeSearchQuery=''; var si=document.getElementById('topbarPageSearchInput'); if(si) si.value='';
+          loadDashboard(buildUrl({status:statusSel.value||'all',page:'1',q:''}));
+        });
+      }
+      // Ajax links & pag buttons
+      document.querySelectorAll('#reportsDynamicContainer a.ajax-reports-link, #reportsDynamicContainer button.ajax-reports-link').forEach(function(el){
+        if(el.dataset.boundAjax==='1') return; el.dataset.boundAjax='1';
+        el.addEventListener('click', function(e){
+          e.preventDefault();
+          loadDashboard(el.href||el.dataset.href, true);
+        });
+      });
+      // Export CSV
+      var exportBtn = document.getElementById('exportCsvBtn');
+      if(exportBtn&&exportBtn.dataset.boundExport!=='1'){
+        exportBtn.dataset.boundExport='1';
+        exportBtn.addEventListener('click', function(){
+          var rows = Array.from(document.querySelectorAll('#reportsTableRegion table tbody tr'));
+          var csv = [['Ref No.','Date','Department','Status','Submitted By'].join(',')];
+          rows.forEach(function(r){ var cols=Array.from(r.querySelectorAll('td')).slice(0,5).map(function(td){ return '"'+(td.textContent||'').replace(/"/g,'""')+'"'; }); csv.push(cols.join(',')); });
+          var blob=new Blob([csv.join('\n')],{type:'text/csv;charset=utf-8;'});
+          var url=URL.createObjectURL(blob); var a=document.createElement('a'); a.href=url; a.download='incident-reports.csv'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+        });
+      }
+      // Delete buttons
+      document.querySelectorAll('.delete-report').forEach(function(btn){
+        if(btn.dataset.boundDelete==='1') return; btn.dataset.boundDelete='1';
+        btn.addEventListener('click', function(){
+          pendingDeleteReportId = btn.dataset.reportId||'';
+          var ref = btn.dataset.reportRef||'this report';
+          var t = document.getElementById('irDeleteText');
+          if(t) t.textContent='This will move incident report '+ref+' to trash.';
+          document.getElementById('irDeleteOverlay').classList.add('open');
+        });
+      });
+    };
+
+    // Delete confirm
+    var delCancel = document.getElementById('irDeleteCancel');
+    var delConfirm = document.getElementById('irDeleteConfirm');
+    var delOverlay = document.getElementById('irDeleteOverlay');
+    if(delCancel) delCancel.addEventListener('click', function(){ delOverlay.classList.remove('open'); });
+    if(delOverlay) delOverlay.addEventListener('click', function(e){ if(e.target===delOverlay) delOverlay.classList.remove('open'); });
+    if(delConfirm) {
+      delConfirm.addEventListener('click', async function(){
+        if(!pendingDeleteReportId) return;
+        delConfirm.disabled=true; delConfirm.textContent='Deleting…';
+        try {
+          var r=await fetch('/vfmDigitalSystem/api/incident-reports/'+pendingDeleteReportId+'/delete/',{method:'POST',headers:{'Content-Type':'application/json','X-CSRFToken':getCookie('csrftoken')}});
+          var data=await r.json();
+          if(!r.ok||!data.success) throw new Error(data.error||'Error moving report to trash');
+          delOverlay.classList.remove('open');
+          await loadDashboard(window.location.href,false);
+        } catch(err){
+          delOverlay.classList.remove('open');
+          irToast(err.message||'Error moving report to trash', false);
+        } finally {
+          delConfirm.disabled=false; delConfirm.textContent='Move to Trash'; pendingDeleteReportId='';
+        }
+      });
     }
 
-    if (!rows.length) {
-      var hasAny = stats && (stats.total > 0 || stats.trashed > 0);
-      var title;
-      var desc;
-      if (searchQuery) {
-        title = 'No Reports Match Your Search';
-        desc = 'Try different keywords or clear the search field to see all reports.';
-      } else if (hasAny) {
-        title = 'No Reports Match This Filter';
-        desc = 'Try adjusting your status filter.';
-      } else {
-        title = 'No Incident Reports Yet';
-        desc = 'Create your first incident report to get started.';
-      }
-      return '<div class="text-center py-5 px-3">' +
-        '<div class="mb-3"><i class="ti ti-inbox display-1 text-muted"></i></div>' +
-        '<h5 class="text-muted mb-2">' + title + '</h5>' +
-        '<p class="text-secondary small mb-4">' + desc + '</p>' +
-        '<button type="button" class="btn btn-primary btn-sm" id="goToCreateBtn">' +
-        '<i class="ti ti-plus me-1"></i>Create New Report</button></div>';
-    }
-
-    var body = '';
-    rows.forEach(function(report) {
-      var delBtn = '';
-      if (currentStatus !== 'trashed' && report.can_be_trashed) {
-        delBtn = '<button type="button" class="btn btn-sm btn-outline-danger delete-report" data-report-id="' + report.id + '" data-report-ref="' +
-          String(report.ir_ref_no).replace(/"/g, '&quot;') + '" title="Move to Trash"><i class="ti ti-trash"></i></button>';
-      }
-      body += '<tr>' +
-        '<td class="ps-4 small fw-medium">' + report.ir_ref_no + '</td>' +
-        '<td class="small">' + formatReportDateIso(report.report_date) + '</td>' +
-        '<td class="small">' + String(report.branch_department || '').replace(/</g, '&lt;') + '</td>' +
-        '<td>' + statusBadgeHtml(report.status) + '</td>' +
-        '<td class="small">' + String(report.submitted_by_display || '').replace(/</g, '&lt;') + '</td>' +
-        '<td class="text-center"><div class="btn-group" role="group">' +
-        '<a href="' + report.detail_url + '" class="btn btn-sm btn-outline-primary" title="View Details"><i class="ti ti-eye"></i></a>' +
-        '<a href="' + report.export_pdf_url + '" class="btn btn-sm btn-outline-secondary" title="Export as PDF" aria-label="Export as PDF">' +
-        '<i class="ti ti-file-pdf me-1"></i>PDF</a>' + delBtn + '</div></td></tr>';
+    window.addEventListener('popstate', function(){
+      var parsed=parseUrl(window.location.href); activeSearchQuery=parsed.q||'';
+      var si=document.getElementById('topbarPageSearchInput'); if(si) si.value=activeSearchQuery;
+      loadDashboard(window.location.href,false);
     });
 
-    var pag = '';
-    if (numPages > 1) {
-      var prev = page > 1
-        ? '<li class="page-item"><a class="page-link ajax-reports-link" href="' + pageHref(page - 1) + '">Previous</a></li>'
-        : '<li class="page-item disabled"><span class="page-link">Previous</span></li>';
-      var next = page < numPages
-        ? '<li class="page-item"><a class="page-link ajax-reports-link" href="' + pageHref(page + 1) + '">Next</a></li>'
-        : '<li class="page-item disabled"><span class="page-link">Next</span></li>';
-      pag = '<div class="d-flex justify-content-between align-items-center px-3 py-2 border-top">' +
-        '<small class="text-secondary">Page ' + page + ' of ' + numPages + '</small>' +
-        '<nav aria-label="Incident reports pages"><ul class="pagination pagination-sm mb-0">' + prev + next + '</ul></nav></div>';
+    if (window.VfmPageSearch) {
+      window.VfmPageSearch.applyPlaceholder(document.getElementById('topbarPageSearchInput'));
     }
 
-    return '<div class="table-responsive"><table class="table table-hover align-middle mb-0">' +
-      '<thead class="table-light"><tr><th class="ps-4 small fw-semibold">Ref No.</th><th class="small fw-semibold">Date</th>' +
-      '<th class="small fw-semibold">Department</th><th class="small fw-semibold">Status</th>' +
-      '<th class="small fw-semibold">Submitted By</th><th class="small fw-semibold text-center">Actions</th></tr></thead>' +
-      '<tbody>' + body + '</tbody></table></div>' + pag;
-  };
-
-  const renderReportsChart = function() {
-    var el = document.getElementById('reportsChart');
-    if (!el || typeof Chart === 'undefined') return;
-
-    var labels = [];
-    var counts = [];
-    try {
-      if (el.dataset.labels && el.dataset.counts) {
-        labels = JSON.parse(el.dataset.labels);
-        counts = JSON.parse(el.dataset.counts);
-      }
-    } catch (error) {
-      labels = [];
-      counts = [];
-    }
-
-    if (reportsChartInstance) {
-      reportsChartInstance.destroy();
-      reportsChartInstance = null;
-    }
-
-    reportsChartInstance = new Chart(el.getContext('2d'), {
-      type: 'line',
-      data: {
-        labels: labels,
-        datasets: [{
-          label: 'Reports (last 7 days)',
-          data: counts,
-          backgroundColor: 'rgba(249,115,22,0.08)',
-          borderColor: 'rgba(249,115,22,0.9)',
-          pointBackgroundColor: 'rgba(249,115,22,1)',
-          fill: true,
-          tension: 0.25,
-        }]
-      },
-      options: {
-        maintainAspectRatio: false,
-        plugins: { legend: { display: false } },
-        scales: { y: { beginAtZero: true, precision: 0 } }
-      }
-    });
-  };
-
-  const loadReportsDashboard = async function(url, pushHistory, retryRegion, options) {
-    options = options || {};
+    bindInteractions();
     var container = document.getElementById('reportsDynamicContainer');
-    if (!container || !container.dataset.apiStatsUrl) {
-      window.location.href = url;
-      return;
+    if(container&&container.dataset.apiStatsUrl&&document.getElementById('reportsStatsRegion')){
+      var ip=parseUrl(window.location.href); activeSearchQuery=ip.q||'';
+      var ts=document.getElementById('topbarPageSearchInput'); if(ts&&activeSearchQuery) ts.value=activeSearchQuery;
+      loadDashboard(window.location.href,false);
     }
-
-    var statsRegion = document.getElementById('reportsStatsRegion');
-    var chartRegion = document.getElementById('reportsChartRegion');
-    var tableRegion = document.getElementById('reportsTableRegion');
-    if (!statsRegion || !chartRegion || !tableRegion) {
-      window.location.href = url;
-      return;
-    }
-
-    var parsed = parseReportsDashboardUrl(url);
-    if (options.preserveSearch !== false) {
-      parsed.q = activeSearchQuery || parsed.q;
-    }
-    activeSearchQuery = parsed.q || '';
-    var token = ++dashboardLoadToken;
-    var scope = getLoadScope(parsed, retryRegion, options);
-    if (!retryRegion && !options.tableOnly) {
-      lastDashboardUrl = buildDashboardUrl(parsed);
-    }
-
-    var statusSelect = document.getElementById('reportStatusFilter');
-    if (statusSelect && !retryRegion && !options.tableOnly) {
-      statusSelect.value = parsed.status;
-    }
-
-    var reportsBase = container.dataset.reportsBaseUrl || window.location.pathname;
-
-    var applySkeleton = function(region, key, html) {
-      if (!scope[key]) return;
-      if (skel) skel.applySkeleton(region, html);
-    };
-
-    if (scope.stats) applySkeleton(statsRegion, 'stats', skelTpl.statsCards ? skelTpl.statsCards() : '');
-    if (scope.chart) {
-      if (reportsChartInstance) {
-        reportsChartInstance.destroy();
-        reportsChartInstance = null;
-      }
-      applySkeleton(chartRegion, 'chart', skelTpl.chart ? skelTpl.chart() : '');
-    }
-    if (scope.table) applySkeleton(tableRegion, 'table', skelTpl.table ? skelTpl.table() : '');
-
-    var statsUrl = container.dataset.apiStatsUrl;
-    var chartUrl = container.dataset.apiChartUrl + '?status=' + encodeURIComponent(parsed.status);
-    var tableUrl = container.dataset.apiTableUrl
-      + '?status=' + encodeURIComponent(parsed.status)
-      + '&page=' + encodeURIComponent(parsed.page);
-    if (parsed.q) {
-      tableUrl += '&q=' + encodeURIComponent(parsed.q);
-    }
-
-    var xhrHeaders = { 'X-Requested-With': 'XMLHttpRequest' };
-
-    var finishSwap = function(region) {
-      if (token !== dashboardLoadToken) return;
-      if (skel) skel.finishSwap(region);
-    };
-
-    var loadStats = async function() {
-      if (!scope.stats) return;
-      try {
-        var r = await fetch(statsUrl, { headers: xhrHeaders, cache: 'no-store' });
-        var data = await r.json();
-        if (token !== dashboardLoadToken) return;
-        if (!r.ok || !data.success) throw new Error(data.error || 'Failed to load statistics');
-        cachedDashboardStats = data.stats;
-        setRegionInnerHtml(statsRegion, buildStatsCardsHtml(data.stats, parsed.status, reportsBase));
-        finishSwap(statsRegion);
-        bindReportsAreaInteractions();
-      } catch (err) {
-        if (token !== dashboardLoadToken) return;
-        setRegionError(statsRegion, err.message, function() { loadReportsDashboard(lastDashboardUrl || window.location.href, false, 'stats'); });
-        finishSwap(statsRegion);
-      }
-    };
-
-    var loadChart = async function() {
-      if (!scope.chart) return;
-      try {
-        var r = await fetch(chartUrl, { headers: xhrHeaders, cache: 'no-store' });
-        var data = await r.json();
-        if (token !== dashboardLoadToken) return;
-        if (!r.ok || !data.success) throw new Error(data.error || 'Failed to load chart');
-        setRegionInnerHtml(chartRegion, '<div class="reports-chart-wrap"><canvas id="reportsChart"></canvas></div>');
-        var canvas = document.getElementById('reportsChart');
-        if (canvas) {
-          canvas.dataset.labels = JSON.stringify(data.labels || []);
-          canvas.dataset.counts = JSON.stringify(data.counts || []);
-        }
-        window.requestAnimationFrame(renderReportsChart);
-        finishSwap(chartRegion);
-      } catch (err) {
-        if (token !== dashboardLoadToken) return;
-        setRegionError(chartRegion, err.message, function() { loadReportsDashboard(lastDashboardUrl || window.location.href, false, 'chart'); });
-        finishSwap(chartRegion);
-      }
-    };
-
-    var loadTable = async function() {
-      if (!scope.table) return;
-      if (tableFetchController) {
-        tableFetchController.abort();
-      }
-      tableFetchController = new AbortController();
-      var signal = tableFetchController.signal;
-      try {
-        var r = await fetch(tableUrl, { headers: xhrHeaders, cache: 'no-store', signal: signal });
-        var data = await r.json();
-        if (token !== dashboardLoadToken) return;
-        if (!r.ok || !data.success) throw new Error(data.error || 'Failed to load reports list');
-        var statsForTable = cachedDashboardStats;
-        if (!statsForTable) {
-          try {
-            var rs = await fetch(statsUrl, { headers: xhrHeaders, cache: 'no-store' });
-            var sj = await rs.json();
-            if (rs.ok && sj.success) {
-              statsForTable = sj.stats;
-              cachedDashboardStats = sj.stats;
-            }
-          } catch (ignore) { /* empty-state fallback */ }
-        }
-        if (token !== dashboardLoadToken) return;
-        setRegionInnerHtml(tableRegion, buildTableSectionHtml(data, statsForTable, reportsBase));
-        finishSwap(tableRegion);
-        var tabBadge = document.querySelector('#reports-tab .badge');
-        var count = typeof data.total_count === 'number' ? data.total_count : 0;
-        if (count > 0) {
-          if (tabBadge) tabBadge.textContent = String(count);
-          else {
-            var reportsTab = document.getElementById('reports-tab');
-            if (reportsTab) {
-              var b = document.createElement('span');
-              b.className = 'badge bg-primary ms-2';
-              b.textContent = String(count);
-              reportsTab.appendChild(b);
-            }
-          }
-        } else if (tabBadge && !parsed.q) {
-          tabBadge.remove();
-        } else if (tabBadge && parsed.q) {
-          tabBadge.textContent = '0';
-        }
-        bindReportsAreaInteractions();
-      } catch (err) {
-        if (err && err.name === 'AbortError') return;
-        if (token !== dashboardLoadToken) return;
-        setRegionError(tableRegion, err.message, function() { loadReportsDashboard(buildDashboardUrl(parsed), false, 'table', options); });
-        finishSwap(tableRegion);
-      }
-    };
-
-    loadStats();
-    loadChart();
-    loadTable();
-
-    if (!retryRegion) {
-      lastDashboardState = { status: parsed.status, page: parsed.page, q: parsed.q || '' };
-    }
-
-    if (pushHistory && !retryRegion && !options.tableOnly) {
-      window.history.pushState({ url: buildDashboardUrl(parsed) }, '', buildDashboardUrl(parsed));
-    }
-  };
-
-  const ajaxReplaceReportsArea = loadReportsDashboard;
-
-  const bindDeleteButtons = function() {
-    const deleteButtons = document.querySelectorAll('.delete-report');
-    deleteButtons.forEach(btn => {
-      if (btn.dataset.boundDelete === '1') return;
-      btn.dataset.boundDelete = '1';
-      btn.addEventListener('click', function(e) {
-        e.preventDefault();
-        pendingDeleteReportId = this.dataset.reportId || '';
-        const reportRef = this.dataset.reportRef || 'this report';
-
-        if (deleteReportText) {
-          deleteReportText.textContent = `This will move incident report ${reportRef} to trash.`;
-        }
-
-        if (deleteReportModal) {
-          deleteReportModal.show();
-        }
-      });
-    });
-  };
-
-  const bindReportsAreaInteractions = function() {
-    const goToCreateBtn = document.getElementById('goToCreateBtn');
-    if (goToCreateBtn && goToCreateBtn.dataset.boundCreate !== '1') {
-      goToCreateBtn.dataset.boundCreate = '1';
-      goToCreateBtn.addEventListener('click', function() {
-        const createTab = document.getElementById('create-tab');
-        if (createTab) createTab.click();
-      });
-    }
-
-    const statusFilter = document.getElementById('reportStatusFilter');
-    const filterForm = document.getElementById('reportFilterForm');
-    if (statusFilter && filterForm && statusFilter.dataset.boundStatus !== '1') {
-      statusFilter.dataset.boundStatus = '1';
-      statusFilter.addEventListener('change', function() {
-        activeSearchQuery = '';
-        var searchInput = document.getElementById('topbarPageSearchInput');
-        if (searchInput) searchInput.value = '';
-        var parsed = { status: statusFilter.value || 'all', page: '1', q: '' };
-        ajaxReplaceReportsArea(buildDashboardUrl(parsed));
-      });
-    }
-
-    const ajaxLinks = document.querySelectorAll('#reportsDynamicContainer a.ajax-reports-link');
-    ajaxLinks.forEach(link => {
-      if (link.dataset.boundAjax === '1') return;
-      link.dataset.boundAjax = '1';
-      link.addEventListener('click', function(e) {
-        e.preventDefault();
-        ajaxReplaceReportsArea(this.href);
-      });
-    });
-
-    const exportBtn = document.getElementById('exportCsvBtn');
-    if (exportBtn && exportBtn.dataset.boundExport !== '1') {
-      exportBtn.dataset.boundExport = '1';
-      exportBtn.addEventListener('click', function() {
-        const rows = Array.from(document.querySelectorAll('#reports-content table tbody tr'));
-        const header = ['Ref No.', 'Date', 'Department', 'Status', 'Submitted By'];
-        const csvRows = [header.join(',')];
-        rows.forEach(row => {
-          const cols = Array.from(row.querySelectorAll('td')).slice(0, 5).map(td => '"' + (td.textContent || '').replace(/"/g, '""') + '"');
-          csvRows.push(cols.join(','));
-        });
-        const csvBlob = new Blob([csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
-        const blobUrl = URL.createObjectURL(csvBlob);
-        const a = document.createElement('a');
-        a.href = blobUrl;
-        a.download = 'incident-reports.csv';
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        URL.revokeObjectURL(blobUrl);
-      });
-    }
-
-    bindDeleteButtons();
-  };
-
-  if (confirmDeleteReportBtn) {
-    confirmDeleteReportBtn.addEventListener('click', async function() {
-      if (!pendingDeleteReportId) return;
-
-      const originalHtml = this.innerHTML;
-      this.disabled = true;
-      this.innerHTML = 'Deleting...';
-
-      try {
-        const response = await fetch(`/vfmDigitalSystem/api/incident-reports/${pendingDeleteReportId}/delete/`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-CSRFToken': getCookie('csrftoken')
-          }
-        });
-
-        const data = await response.json();
-        if (!response.ok || !data.success) {
-          throw new Error(data.error || 'Error moving report to trash');
-        }
-
-        if (deleteReportModal) {
-          deleteReportModal.hide();
-        }
-
-        await ajaxReplaceReportsArea(window.location.href, false);
-      } catch (error) {
-        if (deleteReportModal) {
-          deleteReportModal.hide();
-        }
-        alert(error.message || 'Error moving report to trash');
-      } finally {
-        this.disabled = false;
-        this.innerHTML = originalHtml;
-        pendingDeleteReportId = '';
-      }
-    });
-  }
-
-  window.addEventListener('popstate', function() {
-    var parsed = parseReportsDashboardUrl(window.location.href);
-    activeSearchQuery = parsed.q || '';
-    var searchInput = document.getElementById('topbarPageSearchInput');
-    if (searchInput) searchInput.value = activeSearchQuery;
-    ajaxReplaceReportsArea(window.location.href, false);
-  });
-
-  bindReportsAreaInteractions();
-
-  if (window.VfmPageSearch) {
-    window.VfmPageSearch.applyPlaceholder(document.getElementById('topbarPageSearchInput'));
-    document.body.classList.remove('topbar-search-mode-reports');
-  }
-
-  var dashboardContainer = document.getElementById('reportsDynamicContainer');
-  if (dashboardContainer && dashboardContainer.dataset.apiStatsUrl && document.getElementById('reportsStatsRegion')) {
-    var initialParsed = parseReportsDashboardUrl(window.location.href);
-    activeSearchQuery = initialParsed.q || '';
-    var topbarSearch = document.getElementById('topbarPageSearchInput');
-    if (topbarSearch && activeSearchQuery) {
-      topbarSearch.value = activeSearchQuery;
-    }
-    loadReportsDashboard(window.location.href, false);
-  }
-
-  var createTab = document.getElementById('create-tab');
-  var createContent = document.getElementById('create-content');
-  if (createTab && createContent && skel) {
-    createTab.addEventListener('shown.bs.tab', function() {
-      if (createFormRevealed) return;
-      createFormRevealed = true;
-      skel.progressiveReveal(createContent, '.vfm-progressive-region', 75);
-    });
-  }
-});
-
+  }); // DOMContentLoaded
 })();
 
-// Get CSRF token from cookie
-function getCookie(name) {
-  let cookieValue = null;
-  if (document.cookie && document.cookie !== '') {
-    const cookies = document.cookie.split(';');
-    for (let i = 0; i < cookies.length; i++) {
-      const cookie = cookies[i].trim();
-      if (cookie.substring(0, name.length + 1) === (name + '=')) {
-        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
-        break;
-      }
-    }
-  }
-  return cookieValue;
-}
-
-// Signature functionality (guarded IIFE — prevents duplicate declaration on re-execution)
-(function initReportsSignatureModule() {
+/* ═══════════════════════════════ SIGNATURE MODULE ═══════════════════════════════ */
+(function initSignatureModule() {
   if (window.__vfmReportsSignatureInit) return;
   window.__vfmReportsSignatureInit = true;
 
-  var signatureModal = null;
+  var canvasCtx = null;
+  var isDrawing = false;
+  var allowSubmit = false;
 
-  var initializeSignature = function() {
-  const signatureContainer = document.getElementById('signatureContainer');
-  const signatureCanvas = document.getElementById('signatureCanvas');
-  const signatureData = document.getElementById('signatureData');
-  const signatureDisplay = document.getElementById('signatureDisplay');
-  const signatureImage = document.getElementById('signatureImage');
-
-  let isDrawing = false;
-  let canvasContext = null;
-
-  // Initialize canvas context when modal is shown
-  const initCanvasWhenNeeded = function() {
-    if (signatureCanvas && !canvasContext) {
-      // Set canvas actual resolution
-      const container = signatureCanvas.parentElement;
-      if (container) {
-        const width = container.offsetWidth - 2; // Account for border
-        signatureCanvas.width = Math.max(width, 300);
-      } else {
-        signatureCanvas.width = 500;
-      }
-      signatureCanvas.height = 200;
-      
-      canvasContext = signatureCanvas.getContext('2d');
-      canvasContext.strokeStyle = '#000';
-      canvasContext.lineWidth = 2;
-      canvasContext.lineCap = 'round';
-      canvasContext.lineJoin = 'round';
+  function irInitCanvas() {
+    var canvas = document.getElementById('irSignatureCanvas');
+    if (!canvas) return;
+    var wrap = canvas.parentElement;
+    if (wrap) canvas.width = Math.max(wrap.offsetWidth - 4, 300);
+    else canvas.width = 520;
+    canvas.height = 180;
+    if (!canvasCtx) {
+      canvasCtx = canvas.getContext('2d');
+      canvasCtx.strokeStyle = '#000';
+      canvasCtx.lineWidth = 2;
+      canvasCtx.lineCap = 'round';
+      canvasCtx.lineJoin = 'round';
     }
-  };
-  
-  // Initialize canvas on modal shown
-  const modalElement = document.getElementById('signatureModal');
-  if (modalElement) {
-    modalElement.addEventListener('shown.bs.modal', initCanvasWhenNeeded);
   }
+  window.irInitCanvas = irInitCanvas;
 
-  const syncSignatureTabStyles = function() {
-    const tabButtons = [document.getElementById('draw-tab'), document.getElementById('upload-tab')].filter(Boolean);
-    const panes = [document.getElementById('draw-content'), document.getElementById('upload-content')].filter(Boolean);
+  document.addEventListener('DOMContentLoaded', function() {
+    var sigContainer = document.getElementById('irSigContainer');
+    var sigDisplay   = document.getElementById('irSigDisplay');
+    var sigImage     = document.getElementById('irSigImage');
+    var sigDataInput = document.getElementById('id_signature_data') || document.getElementById('signatureData');
+    var canvas       = document.getElementById('irSignatureCanvas');
 
-    tabButtons.forEach((button) => {
-      const isActive = button.getAttribute('aria-selected') === 'true' || button.classList.contains('active');
-      button.classList.toggle('active', isActive);
-      button.classList.toggle('bg-gray-200', isActive);
-      button.classList.toggle('bg-gray-100', !isActive);
-      button.classList.toggle('text-gray-700', isActive);
-      button.classList.toggle('text-gray-600', !isActive);
-    });
-
-    panes.forEach((pane) => {
-      const activeButton = tabButtons.find((button) => button.getAttribute('data-bs-target') === `#${pane.id}` && (button.getAttribute('aria-selected') === 'true' || button.classList.contains('active')));
-      pane.classList.toggle('show', Boolean(activeButton));
-      pane.classList.toggle('active', Boolean(activeButton));
-    });
-  };
-
-  document.addEventListener('shown.bs.tab', syncSignatureTabStyles);
-  document.addEventListener('click', function(event) {
-    const clickedTab = event.target.closest('#draw-tab, #upload-tab');
-    if (!clickedTab) return;
-
-    const tabButtons = [document.getElementById('draw-tab'), document.getElementById('upload-tab')].filter(Boolean);
-    tabButtons.forEach((button) => {
-      const shouldActivate = button === clickedTab;
-      button.classList.toggle('active', shouldActivate);
-      button.setAttribute('aria-selected', shouldActivate ? 'true' : 'false');
-      button.classList.toggle('bg-gray-200', shouldActivate);
-      button.classList.toggle('bg-gray-100', !shouldActivate);
-      button.classList.toggle('text-gray-700', shouldActivate);
-      button.classList.toggle('text-gray-600', !shouldActivate);
-    });
-
-    const drawPane = document.getElementById('draw-content');
-    const uploadPane = document.getElementById('upload-content');
-    if (drawPane && uploadPane) {
-      const showDraw = clickedTab.id === 'draw-tab';
-      drawPane.classList.toggle('show', showDraw);
-      drawPane.classList.toggle('active', showDraw);
-      uploadPane.classList.toggle('show', !showDraw);
-      uploadPane.classList.toggle('active', !showDraw);
-    }
-  });
-  if (modalElement) {
-    modalElement.addEventListener('shown.bs.modal', syncSignatureTabStyles);
-  }
-
-  syncSignatureTabStyles();
-
-  // Initialize Bootstrap modal only when needed
-  const getSignatureModal = function() {
-    if (!signatureModal && typeof bootstrap !== 'undefined') {
-      const modalElement = document.getElementById('signatureModal');
-      signatureModal = new bootstrap.Modal(modalElement);
-    }
-    return signatureModal;
-  };
-
-  // Open signature modal
-  if (signatureContainer) {
-    signatureContainer.addEventListener('click', function() {
-      const modal = getSignatureModal();
-      if (modal) modal.show();
-    });
-
-    signatureContainer.addEventListener('keypress', function(e) {
-      if (e.key === 'Enter' || e.key === ' ') {
-        const modal = getSignatureModal();
-        if (modal) modal.show();
-      }
-    });
-  }
-
-  // Drawing functionality
-  if (signatureCanvas) {
-    signatureCanvas.addEventListener('mousedown', (e) => {
-      isDrawing = true;
-      const rect = signatureCanvas.getBoundingClientRect();
-      const x = e.clientX - rect.left;
-      const y = e.clientY - rect.top;
-      canvasContext.beginPath();
-      canvasContext.moveTo(x, y);
-    });
-
-    signatureCanvas.addEventListener('mousemove', (e) => {
-      if (!isDrawing) return;
-      const rect = signatureCanvas.getBoundingClientRect();
-      const x = e.clientX - rect.left;
-      const y = e.clientY - rect.top;
-      canvasContext.lineTo(x, y);
-      canvasContext.stroke();
-    });
-
-    signatureCanvas.addEventListener('mouseup', () => {
-      isDrawing = false;
-    });
-
-    signatureCanvas.addEventListener('mouseout', () => {
-      isDrawing = false;
-    });
-
-    // Touch support for mobile
-    signatureCanvas.addEventListener('touchstart', (e) => {
-      isDrawing = true;
-      const rect = signatureCanvas.getBoundingClientRect();
-      const touch = e.touches[0];
-      const x = touch.clientX - rect.left;
-      const y = touch.clientY - rect.top;
-      canvasContext.beginPath();
-      canvasContext.moveTo(x, y);
-      e.preventDefault();
-    });
-
-    signatureCanvas.addEventListener('touchmove', (e) => {
-      if (!isDrawing) return;
-      const rect = signatureCanvas.getBoundingClientRect();
-      const touch = e.touches[0];
-      const x = touch.clientX - rect.left;
-      const y = touch.clientY - rect.top;
-      canvasContext.lineTo(x, y);
-      canvasContext.stroke();
-      e.preventDefault();
-    });
-
-    signatureCanvas.addEventListener('touchend', () => {
-      isDrawing = false;
-    });
-  }
-
-  // Clear button
-  const clearBtn = document.getElementById('clearSignatureBtn');
-  if (clearBtn) {
-    clearBtn.addEventListener('click', function() {
-      if (canvasContext) {
-        canvasContext.clearRect(0, 0, signatureCanvas.width, signatureCanvas.height);
-      }
-    });
-  }
-
-  // Confirm drawn signature
-  const confirmDrawBtn = document.getElementById('confirmDrawBtn');
-  if (confirmDrawBtn) {
-    confirmDrawBtn.addEventListener('click', function() {
-      const isEmpty = !canvasContext.getImageData(0, 0, signatureCanvas.width, signatureCanvas.height).data.some(channel => channel !== 0);
-      
-      if (isEmpty) {
-        alert('Please draw your signature first!');
-        return;
-      }
-
-      signatureData.value = signatureCanvas.toDataURL('image/png');
-      signatureImage.src = signatureData.value;
-      signatureDisplay.classList.add('show');
-      signatureContainer.classList.add('has-signature');
-      const modal = getSignatureModal();
-      if (modal) modal.hide();
-    });
-  }
-
-  // Upload functionality
-  const uploadInput = document.getElementById('signatureUploadInput');
-  const uploadBtn = document.getElementById('uploadSignatureBtn');
-  const uploadPreview = document.getElementById('uploadPreview');
-  const uploadPreviewImage = document.getElementById('uploadPreviewImage');
-const confirmUploadBtn = document.getElementById('confirmUploadBtn');
-  const evidencePasteArea = document.getElementById('evidencePasteArea');
-  const evidenceUploadInput = document.getElementById('evidenceUploadInput');
-  const evidencePreview = document.getElementById('evidencePreview');
-  const evidencePreviewImage = document.getElementById('evidencePreviewImage');
-  const evidenceClearBtn = document.getElementById('evidenceClearBtn');
-  const evidenceImageData = document.getElementById('evidenceImageData');
-
-  const setEvidenceImage = function(imageData) {
-    if (!evidenceImageData) return;
-    evidenceImageData.value = imageData;
-    if (evidencePreviewImage) evidencePreviewImage.src = imageData;
-    if (evidencePreview) evidencePreview.style.display = 'block';
-    if (evidencePasteArea) {
-      evidencePasteArea.textContent = 'Evidence screenshot attached.';
-      evidencePasteArea.classList.add('border-success', 'bg-white');
-    }
-  };
-
-  const clearEvidenceImage = function() {
-    if (evidenceImageData) evidenceImageData.value = '';
-    if (evidencePreviewImage) evidencePreviewImage.src = '';
-    if (evidencePreview) evidencePreview.style.display = 'none';
-    if (evidencePasteArea) {
-      evidencePasteArea.textContent = 'Click here, then paste your screenshot with Ctrl+V, or choose a file below.';
-      evidencePasteArea.classList.remove('border-success', 'bg-white');
-    }
-    if (evidenceUploadInput) evidenceUploadInput.value = '';
-  };
-
-  // Upload button triggers file input
-  if (uploadBtn) {
-    uploadBtn.addEventListener('click', function() {
-      uploadInput.click();
-    });
-  }
-
-  if (uploadInput) {
-    uploadInput.addEventListener('change', function(e) {
-      const file = e.target.files[0];
-      
-      if (!file) return;
-      
-      // Validate file type
-      if (!file.type.startsWith('image/')) {
-        alert('Please select an image file');
-        return;
-      }
-      
-      // Validate file size (max 5MB)
-      if (file.size > 5 * 1024 * 1024) {
-        alert('File size must be less than 5MB');
-        return;
-      }
-
-      const reader = new FileReader();
-      reader.onload = function(event) {
-        const imageData = event.target.result;
-        uploadPreviewImage.src = imageData;
-        uploadPreview.style.display = 'block';
-        confirmUploadBtn.style.display = 'block';
-      };
-      reader.readAsDataURL(file);
-    });
-  }
-
-  // Confirm upload
-  if (confirmUploadBtn) {
-    confirmUploadBtn.addEventListener('click', function() {
-      const imageData = uploadPreviewImage.src;
-      signatureData.value = imageData;
-      signatureImage.src = imageData;
-      signatureDisplay.classList.add('show');
-      signatureContainer.classList.add('has-signature');
-      const modal = getSignatureModal();
-      if (modal) modal.hide();
-      
-      // Reset upload form
-      uploadInput.value = '';
-      uploadPreview.style.display = 'none';
-      confirmUploadBtn.style.display = 'none';
-    });
-  }
-
-  if (evidencePasteArea) {
-    evidencePasteArea.addEventListener('paste', function(event) {
-      const clipboardItems = event.clipboardData && event.clipboardData.items ? event.clipboardData.items : [];
-      const imageItem = Array.from(clipboardItems).find((item) => item.type && item.type.indexOf('image') === 0);
-      if (!imageItem) {
-        return;
-      }
-
-      const file = imageItem.getAsFile();
-      if (!file) {
-        return;
-      }
-      const reader = new FileReader();
-      reader.onload = function(loadEvent) {
-        setEvidenceImage(loadEvent.target.result);
-      };
-      reader.readAsDataURL(file);
-    });
-  }
-
-  if (evidenceClearBtn) {
-    evidenceClearBtn.addEventListener('click', clearEvidenceImage);
-  }
-
-  // Form submission validation
-  const form = document.getElementById('incidentReportForm');
-  const submitReportBtn = document.getElementById('submitReportBtn');
-  const submitReportBtnText = document.getElementById('submitReportBtnText');
-  const submitReportModalElement = document.getElementById('submitReportModal');
-  const submitReportModal = submitReportModalElement && typeof bootstrap !== 'undefined'
-    ? bootstrap.Modal.getOrCreateInstance(submitReportModalElement)
-    : null;
-  const confirmSubmitReportBtn = document.getElementById('confirmSubmitReportBtn');
-  const confirmSubmitReportBtnText = document.getElementById('confirmSubmitReportBtnText');
-  const cancelSubmitReportBtn = document.getElementById('cancelSubmitReportBtn');
-  const missingEvidenceWarning = document.getElementById('missingEvidenceWarning');
-  let allowReportSubmit = false;
-
-  const setReportSubmitLoading = function() {
-    if (!submitReportBtn || !submitReportBtnText || submitReportBtn.disabled) return;
-
-    const fixedHeight = submitReportBtn.offsetHeight;
-    submitReportBtn.style.height = fixedHeight + 'px';
-    submitReportBtn.disabled = true;
-    submitReportBtnText.innerHTML =
-      '<span class="d-inline-flex align-items-center gap-1" aria-hidden="true">' +
-      '<span class="report-loading-dot"></span>' +
-      '<span class="report-loading-dot"></span>' +
-      '<span class="report-loading-dot"></span>' +
-      '</span>';
-  };
-
-  const openSubmitConfirmation = function() {
-    if (!submitReportModal) return;
-
-    if (missingEvidenceWarning) {
-      missingEvidenceWarning.style.display = evidenceImageData && evidenceImageData.value ? 'none' : 'block';
+    // Open modal
+    if (sigContainer) {
+      sigContainer.addEventListener('click', irOpenSigModal);
+      sigContainer.addEventListener('keypress', function(e){ if(e.key==='Enter'||e.key===' ') irOpenSigModal(); });
     }
 
-    if (confirmSubmitReportBtn) {
-      confirmSubmitReportBtn.disabled = false;
+    // Close overlay on backdrop click
+    var sigOverlay = document.getElementById('irSigModalOverlay');
+    if (sigOverlay) sigOverlay.addEventListener('click', function(e){ if(e.target===sigOverlay) irCloseSigModal(); });
+
+    // Drawing
+    if (canvas) {
+      canvas.addEventListener('mousedown', function(e){ isDrawing=true; var r=canvas.getBoundingClientRect(); canvasCtx.beginPath(); canvasCtx.moveTo(e.clientX-r.left,e.clientY-r.top); });
+      canvas.addEventListener('mousemove', function(e){ if(!isDrawing) return; var r=canvas.getBoundingClientRect(); canvasCtx.lineTo(e.clientX-r.left,e.clientY-r.top); canvasCtx.stroke(); });
+      canvas.addEventListener('mouseup', function(){ isDrawing=false; });
+      canvas.addEventListener('mouseout', function(){ isDrawing=false; });
+      canvas.addEventListener('touchstart', function(e){ isDrawing=true; var r=canvas.getBoundingClientRect(),t=e.touches[0]; canvasCtx.beginPath(); canvasCtx.moveTo(t.clientX-r.left,t.clientY-r.top); e.preventDefault(); },{passive:false});
+      canvas.addEventListener('touchmove', function(e){ if(!isDrawing) return; var r=canvas.getBoundingClientRect(),t=e.touches[0]; canvasCtx.lineTo(t.clientX-r.left,t.clientY-r.top); canvasCtx.stroke(); e.preventDefault(); },{passive:false});
+      canvas.addEventListener('touchend', function(){ isDrawing=false; });
     }
-    if (confirmSubmitReportBtnText) {
-      confirmSubmitReportBtnText.textContent = 'Confirm Submit';
+
+    // Clear
+    var clearBtn = document.getElementById('irClearSigBtn');
+    if (clearBtn&&canvas) clearBtn.addEventListener('click', function(){ if(canvasCtx) canvasCtx.clearRect(0,0,canvas.width,canvas.height); });
+
+    // Confirm draw
+    var confirmDraw = document.getElementById('irConfirmDrawBtn');
+    if (confirmDraw) {
+      confirmDraw.addEventListener('click', function(){
+        if (!canvasCtx||!canvas) return;
+        var empty = !canvasCtx.getImageData(0,0,canvas.width,canvas.height).data.some(function(c){return c!==0;});
+        if (empty) { irToast('Please draw your signature first', false); return; }
+        var data = canvas.toDataURL('image/png');
+        if (sigDataInput) sigDataInput.value = data;
+        if (sigImage) sigImage.src = data;
+        if (sigDisplay) sigDisplay.classList.add('show');
+        if (sigContainer) sigContainer.classList.add('has-sig');
+        irCloseSigModal();
+      });
     }
 
-    submitReportModal.show();
-  };
+    // Upload
+    var uploadInput = document.getElementById('irSigUploadInput');
+    var uploadBtn   = document.getElementById('irUploadSigBtn');
+    var uploadPrev  = document.getElementById('irUploadPreview');
+    var uploadPrevImg= document.getElementById('irUploadPreviewImg');
+    var confirmUpload= document.getElementById('irConfirmUploadBtn');
 
-  if (form) {
-    form.addEventListener('submit', function(e) {
-      if (!allowReportSubmit) {
-        e.preventDefault();
-        openSubmitConfirmation();
-        return;
-      }
+    if (uploadBtn&&uploadInput) uploadBtn.addEventListener('click', function(){ uploadInput.click(); });
+    if (uploadInput) {
+      uploadInput.addEventListener('change', function(e){
+        var file=e.target.files[0]; if(!file) return;
+        if(!file.type.startsWith('image/')){ irToast('Please select an image file', false); return; }
+        if(file.size>5*1024*1024){ irToast('File size must be less than 5MB', false); return; }
+        var reader=new FileReader(); reader.onload=function(ev){ uploadPrevImg.src=ev.target.result; uploadPrev.style.display='block'; confirmUpload.style.display='inline-flex'; }; reader.readAsDataURL(file);
+      });
+    }
+    if (confirmUpload) {
+      confirmUpload.addEventListener('click', function(){
+        var data = uploadPrevImg.src;
+        if(sigDataInput) sigDataInput.value=data;
+        if(sigImage) sigImage.src=data;
+        if(sigDisplay) sigDisplay.classList.add('show');
+        if(sigContainer) sigContainer.classList.add('has-sig');
+        irCloseSigModal();
+        uploadInput.value=''; uploadPrev.style.display='none'; confirmUpload.style.display='none';
+      });
+    }
 
-      if (!signatureData.value) {
-        e.preventDefault();
-        alert('Please add your signature before submitting the report');
-        if (signatureContainer) {
-          signatureContainer.scrollIntoView({ behavior: 'smooth' });
-        }
-      }
+    // Evidence paste
+    var pasteArea   = document.getElementById('irEvidencePaste');
+    var evidenceUp  = document.getElementById('irEvidenceUpload');
+    var evidencePrev= document.getElementById('irEvidencePreview');
+    var evidenceImg = document.getElementById('irEvidenceImg');
+    var evidenceClear= document.getElementById('irEvidenceClear');
+    var evidenceData= document.getElementById('id_evidence_image_data')||document.getElementById('evidenceImageData');
+
+    var setEvidence = function(data){
+      if(evidenceData) evidenceData.value=data;
+      if(evidenceImg) evidenceImg.src=data;
+      if(evidencePrev) evidencePrev.style.display='block';
+      if(pasteArea){ pasteArea.textContent='Evidence screenshot attached.'; pasteArea.classList.add('has-img'); }
+    };
+    var clearEvidence = function(){
+      if(evidenceData) evidenceData.value='';
+      if(evidenceImg) evidenceImg.src='';
+      if(evidencePrev) evidencePrev.style.display='none';
+      if(evidenceUp) evidenceUp.value='';
+      if(pasteArea){ pasteArea.textContent='Click here, then paste your screenshot with Ctrl+V, or choose a file below.'; pasteArea.classList.remove('has-img'); }
+    };
+
+    if(pasteArea) pasteArea.addEventListener('paste', function(e){
+      var items=e.clipboardData&&e.clipboardData.items?e.clipboardData.items:[];
+      var item=Array.from(items).find(function(i){ return i.type&&i.type.indexOf('image')===0; });
+      if(!item) return;
+      var file=item.getAsFile(); if(!file) return;
+      var reader=new FileReader(); reader.onload=function(ev){ setEvidence(ev.target.result); }; reader.readAsDataURL(file);
     });
-  }
-
-  if (submitReportBtn) {
-    submitReportBtn.addEventListener('click', function() {
-      if (!signatureData || !signatureData.value) {
-        alert('Please add your signature before submitting the report');
-        if (signatureContainer) {
-          signatureContainer.scrollIntoView({ behavior: 'smooth' });
-        }
-        return;
-      }
-
-      openSubmitConfirmation();
+    if(evidenceUp) evidenceUp.addEventListener('change', function(e){
+      var file=e.target.files[0]; if(!file||!file.type.startsWith('image/')) return;
+      var reader=new FileReader(); reader.onload=function(ev){ setEvidence(ev.target.result); }; reader.readAsDataURL(file);
     });
-  }
+    if(evidenceClear) evidenceClear.addEventListener('click', clearEvidence);
 
-  if (confirmSubmitReportBtn) {
-    confirmSubmitReportBtn.addEventListener('click', function() {
-      if (!form) return;
+    // Submit flow
+    var form         = document.getElementById('incidentReportForm');
+    var submitBtn    = document.getElementById('submitReportBtn');
+    var submitBtnTxt = document.getElementById('submitReportBtnText');
+    var subOverlay   = document.getElementById('irSubmitOverlay');
+    var subCancel    = document.getElementById('irSubmitCancel');
+    var subConfirm   = document.getElementById('irSubmitConfirm');
+    var subConfirmTxt= document.getElementById('irSubmitConfirmText');
+    var missingWarn  = document.getElementById('irMissingEvidenceWarn');
 
-      allowReportSubmit = true;
-      setReportSubmitLoading();
+    var openSubmitModal = function(){
+      if(missingWarn) missingWarn.style.display=(evidenceData&&evidenceData.value)?'none':'block';
+      if(subConfirm) subConfirm.disabled=false;
+      if(subConfirmTxt) subConfirmTxt.textContent='Confirm Submit';
+      if(subOverlay) subOverlay.classList.add('open');
+    };
 
-      if (confirmSubmitReportBtnText) {
-        confirmSubmitReportBtn.disabled = true;
-        confirmSubmitReportBtnText.innerHTML =
-          '<span class="d-inline-flex align-items-center gap-1" aria-hidden="true">' +
-          '<span class="report-loading-dot"></span>' +
-          '<span class="report-loading-dot"></span>' +
-          '<span class="report-loading-dot"></span>' +
-          '</span>';
-      }
+    if(subOverlay) subOverlay.addEventListener('click', function(e){ if(e.target===subOverlay) subOverlay.classList.remove('open'); });
+    if(subCancel) subCancel.addEventListener('click', function(){ allowSubmit=false; subOverlay.classList.remove('open'); });
 
-      if (submitReportModal) {
-        submitReportModal.hide();
-      }
-
-      form.requestSubmit();
+    if(submitBtn) submitBtn.addEventListener('click', function(){
+      if(!sigDataInput||!sigDataInput.value){ irToast('Please add your signature before submitting', false); if(sigContainer) sigContainer.scrollIntoView({behavior:'smooth'}); return; }
+      openSubmitModal();
     });
-  }
 
-  if (cancelSubmitReportBtn) {
-    cancelSubmitReportBtn.addEventListener('click', function() {
-      allowReportSubmit = false;
-    });
-  }
-  };
+    if(form) form.addEventListener('submit', function(e){ if(!allowSubmit){ e.preventDefault(); openSubmitModal(); } });
 
-  document.addEventListener('DOMContentLoaded', initializeSignature);
+    if(subConfirm) {
+      subConfirm.addEventListener('click', function(){
+        if(!form) return;
+        allowSubmit=true;
+        subConfirm.disabled=true;
+        if(subConfirmTxt) subConfirmTxt.innerHTML='<span style="display:inline-flex;gap:3px;"><span class="ir-dot"></span><span class="ir-dot"></span><span class="ir-dot"></span></span>';
+        subOverlay.classList.remove('open');
+        // loading state on submit button
+        if(submitBtn) submitBtn.disabled=true;
+        if(submitBtnTxt) submitBtnTxt.innerHTML='<span style="display:inline-flex;gap:3px;"><span class="ir-dot"></span><span class="ir-dot"></span><span class="ir-dot"></span></span>';
+        form.requestSubmit();
+      });
+    }
+  }); // DOMContentLoaded
 })();
 </script>
 {% endblock %}

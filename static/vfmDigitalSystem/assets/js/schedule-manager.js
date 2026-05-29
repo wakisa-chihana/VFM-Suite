@@ -395,21 +395,15 @@ class ScheduleManager {
         }
 
         // Active/Paused/All table filter dropdown
-        document.addEventListener('click', (e) => {
-            const filterButton = e.target.closest('[data-schedule-filter]');
-            if (!filterButton || filterButton.tagName !== 'SELECT') return;
-        });
-
-        document.addEventListener('change', (e) => {
-            const filterSelect = e.target.closest('select[data-schedule-filter]');
-            if (!filterSelect) return;
-
-            const filter = filterSelect.value;
-            if (!filter || this.scheduleFilter === filter) return;
-
-            this.scheduleFilter = filter;
-            this.renderSchedulesTable();
-        });
+        const statusFilter = document.getElementById('scheduleStatusFilter');
+        if (statusFilter) {
+            statusFilter.addEventListener('change', () => {
+                const filter = statusFilter.value || 'active';
+                this.scheduleFilter = filter;
+                this.scheduleDisplayLimit = 5;
+                this.renderSchedulesTable();
+            });
+        }
     }
 
     /**
@@ -1121,7 +1115,7 @@ class ScheduleManager {
 
         this.showActionConfirmation({
             title: 'Delete Schedule',
-            body: `Delete <strong>${name}</strong>? This action cannot be undone.`,
+            body: `Delete <strong>${name}</strong> schedule? This action cannot be undone.`,
             confirmText: 'Delete',
             confirmClass: 'btn-danger',
             onConfirm: async () => {
@@ -1166,7 +1160,8 @@ class ScheduleManager {
         if (modalBody) modalBody.innerHTML = body;
         if (modalButton) {
             modalButton.textContent = confirmText;
-            modalButton.className = `btn btn-sm px-3 ${confirmClass}`;
+            modalButton.className = `btn btn-sm px-3 py-1.5 ${confirmClass}`;
+            modalButton.style.minWidth = '120px';
         }
 
         this.pendingAction = onConfirm;
@@ -1908,9 +1903,22 @@ class ScheduleManager {
             const data = await response.json();
             
             if (data.success) {
+                const events = (data.events || []).map((event) => {
+                    if (event?.extendedProps?.type === 'Holiday') {
+                        event.classNames = event.classNames || [];
+                        if (!event.classNames.includes('fc-event-holiday')) {
+                            event.classNames.push('fc-event-holiday');
+                        }
+                        if (event.display === 'background') {
+                            delete event.display;
+                        }
+                    }
+                    return event;
+                });
+
                 // Remove old events and add new ones
                 calendarInstance.removeAllEvents();
-                calendarInstance.addEventSource(data.events);
+                calendarInstance.addEventSource(events);
             }
         } catch (error) {
             console.error('[ScheduleManager] Error loading calendar events:', error);
