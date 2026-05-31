@@ -22,6 +22,27 @@ class ScheduleManager {
         this.init();
     }
 
+    displayFormErrors(form, errors) {
+        // Clear previous inline errors
+        if (!form) return;
+        form.querySelectorAll('.field-error').forEach(el => el.remove());
+
+        for (const [field, msgs] of Object.entries(errors || {})) {
+            try {
+                const input = form.querySelector(`[name="${field}"]`);
+                const message = Array.isArray(msgs) ? msgs.join(', ') : String(msgs);
+                if (input) {
+                    const err = document.createElement('div');
+                    err.className = 'field-error text-danger small mt-1';
+                    err.textContent = message;
+                    input.insertAdjacentElement('afterend', err);
+                }
+            } catch (e) {
+                // ignore per-field rendering errors
+            }
+        }
+    }
+
     init() {
         console.log('[ScheduleManager] Initializing...');
         this.setupEventListeners();
@@ -65,8 +86,6 @@ class ScheduleManager {
 
     maybeAutoFillActivityContainer(container) {
         if (!container) return;
-        // If content is shorter than the viewport, keep loading until scrolling becomes possible
-        // or until there are no more pages.
         const hasOverflow = container.scrollHeight > container.clientHeight + 4;
         if (!hasOverflow && this.activityHasNext && !this.activityIsLoading) {
             setTimeout(() => this.loadActivities(false), 0);
@@ -75,16 +94,23 @@ class ScheduleManager {
 
     openOverrideModalFromQuery() {
         const url = new URL(window.location.href);
-        if (url.searchParams.get('open') !== 'override') return;
+        const overrideId = url.searchParams.get('override_id');
+        if (!overrideId) return;
 
         const modalEl = document.getElementById('overrideModal');
         if (!modalEl) return;
 
+        const form = document.getElementById('overrideForm');
+        if (form) {
+            form.reset();
+            form.querySelector('input[name="override_id"]').value = overrideId;
+            // Could fetch details here if desired
+        }
+
         const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
         modal.show();
 
-        // Remove the query parameter so refreshes don't keep reopening the modal.
-        url.searchParams.delete('open');
+        url.searchParams.delete('override_id');
         window.history.replaceState({}, '', url.pathname + url.search + url.hash);
     }
 
@@ -119,7 +145,6 @@ class ScheduleManager {
             });
         }
 
-        // Setup date input validation
         this.setupDateInputValidation();
 
         console.log('[ScheduleManager] Modal listener set up');
@@ -136,8 +161,6 @@ class ScheduleManager {
 
         const updateEndDateConstraint = () => {
             const startDate = startDateInput.value;
-            
-            // Set min attribute on end date to prevent selecting before start date
             if (startDate) {
                 endDateInput.min = startDate;
             } else {
@@ -150,6 +173,235 @@ class ScheduleManager {
             const endDateError = document.getElementById('endDateError');
             
             if (!startDateError || !endDateError) return;
+
+            const startDate = startDateInput.value;
+            const endDate = endDateInput.value;
+
+            startDateError.textContent = '';
+            endDateError.textContent = '';
+            startDateError.classList.add('d-none');
+            endDateError.classList.add('d-none');
+            startDateInput.classList.remove('is-invalid');
+            endDateInput.classList.remove('is-invalid');
+
+            if (startDate && endDate && endDate < startDate) {
+                endDateError.textContent = 'End date must be on or after the start date.';
+                endDateError.classList.remove('d-none');
+                endDateInput.classList.add('is-invalid');
+                return false;
+            }
+
+            return true;
+        };
+
+        startDateInput.addEventListener('change', () => {
+            updateEndDateConstraint();
+            validateDates();
+        });
+        startDateInput.addEventListener('blur', () => {
+            updateEndDateConstraint();
+            validateDates();
+        });
+
+        endDateInput.addEventListener('change', validateDates);
+        endDateInput.addEventListener('blur', validateDates);
+
+        updateEndDateConstraint();
+    }
+
+    setupEventListeners() {
+        const modalRotationType = document.getElementById('modalRotationType');
+        if (modalRotationType) {
+            modalRotationType.addEventListener('change', (e) => {
+                const customDaysDiv = document.getElementById('modalCustomDays');
+                const rotationType = e.target.value;
+                if (rotationType === 'custom') {
+                    if (customDaysDiv) customDaysDiv.style.display = 'block';
+                } else {
+                    if (customDaysDiv) customDaysDiv.style.display = 'none';
+                }
+                try {
+                    const defaultDays = this.getRotationDefaultDays(rotationType);
+                    this.applyDefaultDurations(defaultDays, true);
+                } catch (err) {
+                    console.error('[ScheduleManager] Error applying default durations:', err);
+                }
+            });
+        }
+
+        const customDaysInput = document.getElementById('customDaysInput');
+        if (customDaysInput) {
+            customDaysInput.addEventListener('input', (e) => {
+                const days = parseInt(e.target.value) || 7;
+                this.applyDefaultDurations(days, true);
+            });
+        }
+
+        const addMemberBtn = document.getElementById('addMember');
+        if (addMemberBtn) {
+            addMemberBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                this.addMemberRow();
+            });
+        }
+
+        document.addEventListener('click', (e) => {
+            if (e.target.classList && e.target.classList.contains('remove-member')) {
+                e.preventDefault();
+                const row = e.target.closest('.member-row');
+                if (row) row.remove();
+                this.updateMemberNumbers();
+            }
+        });
+
+        const createScheduleForm = document.getElementById('createScheduleForm');
+        if (createScheduleForm) {
+            createScheduleForm.addEventListener('submit', (e) => {
+                if (createScheduleForm.dataset._confirmed === 'true') {
+                    delete createScheduleForm.dataset._confirmed;
+                    e.preventDefault();
+                    this.submitCreateSchedule();
+                    return;
+                }
+                e.preventDefault();
+                this.showActionConfirmation({
+                    title: 'Create Schedule',
+                    body: 'Create this schedule now?',
+                    confirmText: 'Create Schedule',
+                    confirmClass: '',
+                    onConfirm: () => {
+                        createScheduleForm.dataset._confirmed = 'true';
+                        createScheduleForm.requestSubmit();
+                    }
+                });
+            });
+        }
+
+        document.addEventListener('click', (e) => {
+            const openCreateModalButton = e.target.closest && e.target.closest('[data-bs-target="#createScheduleModal"]');
+            if (openCreateModalButton && !e.target.closest('[data-action="edit-schedule"]')) {
+                this.resetScheduleFormToCreate();
+            }
+        });
+
+        const overrideForm = document.getElementById('overrideForm');
+        if (overrideForm) {
+            overrideForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                this.showActionConfirmation({
+                    title: 'Apply Override',
+                    body: 'Apply this override and replace the assignee for the selected dates?',
+                    confirmText: 'Apply Override',
+                    confirmClass: 'btn-warning',
+                    onConfirm: () => this.submitCreateOverride(),
+                });
+            });
+
+            const overrideModal = document.getElementById('overrideModal');
+            if (overrideModal) {
+                overrideModal.addEventListener('hidden.bs.modal', () => {
+                    overrideForm.reset();
+                    const overrideIdField = overrideForm.querySelector('input[name="override_id"]');
+                    if (overrideIdField) overrideIdField.value = '';
+                });
+            }
+
+            const overrideScheduleSelect = overrideForm.querySelector('select[name="schedule"]');
+            const overrideStartDate = overrideForm.querySelector('input[name="start_date"]');
+            const overrideEndDate = overrideForm.querySelector('input[name="end_date"]');
+
+            [overrideScheduleSelect, overrideStartDate, overrideEndDate].forEach((element) => {
+                if (!element) return;
+                element.addEventListener('change', () => this.refreshOverrideCoverage());
+                element.addEventListener('input', () => this.refreshOverrideCoverage());
+            });
+        }
+
+        const swapForm = document.getElementById('swapForm');
+        if (swapForm) {
+            const hasNewSwapFlow = Boolean(
+                swapForm.querySelector('select[name="user_a_id"]') ||
+                swapForm.querySelector('select[name="user_b_id"]') ||
+                document.getElementById('swapPreviewBtn')
+            );
+            if (!hasNewSwapFlow) {
+                swapForm.addEventListener('submit', (e) => {
+                    e.preventDefault();
+                    this.submitSwapRequest();
+                });
+            }
+        }
+
+        document.addEventListener('click', (e) => {
+            const actionButton = e.target.closest && e.target.closest('[data-action]');
+            if (!actionButton) return;
+            const row = actionButton.closest && actionButton.closest('[data-schedule-id]');
+            const scheduleId = row && row.dataset ? row.dataset.scheduleId : null;
+            if (!scheduleId) return;
+            const action = actionButton.dataset.action;
+            if (action === 'edit-schedule') { this.loadScheduleForEdit(scheduleId); return; }
+            if (action === 'pause-schedule') { this.pauseSchedule(scheduleId); return; }
+            if (action === 'resume-schedule') { this.resumeSchedule(scheduleId); return; }
+            if (action === 'delete-schedule') { this.deleteSchedule(scheduleId); return; }
+            if (action === 'export-schedule') {
+                const exportUrl = window.scheduleExportExcelUrl || '/schedules/export/excel/';
+                window.location.href = `${exportUrl}?schedule_id=${encodeURIComponent(scheduleId)}`;
+            }
+        });
+
+        const confirmActionButton = document.getElementById('scheduleActionConfirmBtn');
+        if (confirmActionButton) {
+            confirmActionButton.addEventListener('click', () => {
+                if (!this.pendingAction) return;
+                const action = this.pendingAction;
+                this.pendingAction = null;
+                const modal = bootstrap.Modal.getInstance(document.getElementById('scheduleActionConfirmModal'));
+                if (modal) modal.hide();
+                action();
+            });
+        }
+
+        const confirmModal = document.getElementById('scheduleActionConfirmModal');
+        if (confirmModal) {
+            confirmModal.addEventListener('hidden.bs.modal', () => { this.pendingAction = null; });
+        }
+
+        const statusFilter = document.getElementById('scheduleStatusFilter');
+        if (statusFilter) {
+            statusFilter.addEventListener('change', () => {
+                const filter = statusFilter.value || 'active';
+                this.scheduleFilter = filter;
+                this.scheduleDisplayLimit = 5;
+                this.renderSchedulesTable();
+            });
+        }
+    }
+
+    setupModalListener() {
+        const createModal = document.getElementById('createScheduleModal');
+        openOverrideModalFromQuery() {
+            // Only allow deep-linking for editing an existing override, never for new creation
+            const url = new URL(window.location.href);
+            const overrideId = url.searchParams.get('override_id');
+            if (!overrideId) return;
+
+            const modalEl = document.getElementById('overrideModal');
+            if (!modalEl) return;
+
+            const form = document.getElementById('overrideForm');
+            if (form) {
+                form.reset();
+                form.querySelector('input[name="override_id"]').value = overrideId;
+                // Optionally, fetch override details from backend and populate fields here if needed
+            }
+
+            const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+            modal.show();
+
+            // Remove the query parameter so refreshes don't keep reopening the modal.
+            url.searchParams.delete('override_id');
+            window.history.replaceState({}, '', url.pathname + url.search + url.hash);
+        }
 
             const startDate = startDateInput.value;
             const endDate = endDateInput.value;
@@ -1193,6 +1445,22 @@ class ScheduleManager {
             is_active: true,
         };
 
+        // Client-side validation: start <= end
+        try {
+            const s = new Date(overrideData.start_date);
+            const e = new Date(overrideData.end_date);
+            if (isNaN(s.getTime()) || isNaN(e.getTime()) || e < s) {
+                this.showError('End date must be on or after start date');
+                return;
+            }
+        } catch (e) {}
+
+        // Include optimistic-locking timestamp when updating
+        if (overrideId) {
+            const updatedAt = form.querySelector('input[name="updated_at"]')?.value;
+            if (updatedAt) overrideData.updated_at = updatedAt;
+        }
+
         if (!overrideData.replacement_user || !overrideData.start_date || !overrideData.end_date) {
             this.showError('Replacement user and dates are required');
             return;
@@ -1223,24 +1491,43 @@ class ScheduleManager {
                 const overrideIdField = form.querySelector('input[name="override_id"]');
                 if (overrideIdField) overrideIdField.value = '';
             } else {
-                // Prefer detailed form errors when provided, otherwise show generic server error
-                let errMsg = data.error || (overrideId ? 'Failed to update override' : 'Failed to create override');
-                if (data.errors) {
-                    try {
-                        // data.errors may be an object of field->list; format concise message
-                        const parts = [];
-                        for (const key of Object.keys(data.errors)) {
-                            const val = data.errors[key];
-                            if (Array.isArray(val)) parts.push(`${key}: ${val.join(', ')}`);
-                            else parts.push(`${key}: ${String(val)}`);
-                        }
-                        if (parts.length) errMsg = parts.join(' \u2022 ');
-                    } catch (e) {
-                        // fallback to raw
-                        errMsg = JSON.stringify(data.errors);
-                    }
+                // Map field errors to form when available
+                if (data.errors && typeof data.errors === 'object') {
+                    this.displayFormErrors(form, data.errors);
                 }
 
+                // Handle optimistic lock stale response
+                if (response.status === 409 || data.error === 'stale') {
+                    // Offer reload-and-reopen workflow
+                    const reloadAction = () => {
+                        // Build URL with query params to reopen the override after reload
+                        const params = new URLSearchParams();
+                        if (overrideId) params.set('override_id', overrideId);
+                        if (scheduleId) params.set('schedule', scheduleId);
+                        const s = form.querySelector('input[name="start_date"]')?.value;
+                        const e = form.querySelector('input[name="end_date"]')?.value;
+                        if (s) params.set('start_date', s);
+                        if (e) params.set('end_date', e);
+                        const ou = form.querySelector('select[name="original_user"]')?.value;
+                        const ru = form.querySelector('select[name="replacement_user"]')?.value;
+                        const reason = form.querySelector('select[name="reason"]')?.value;
+                        if (ou) params.set('original_user', ou);
+                        if (ru) params.set('replacement_user', ru);
+                        if (reason) params.set('reason', reason);
+                        window.location.href = `${window.location.pathname}?${params.toString()}`;
+                    };
+
+                    this.showActionConfirmation({
+                        title: 'Record Changed',
+                        body: data.message || 'This override has changed since you opened it. Reload the page and reopen the editor?',
+                        confirmText: 'Reload & Reopen',
+                        confirmClass: 'btn-primary',
+                        onConfirm: reloadAction,
+                    });
+                    return;
+                }
+
+                let errMsg = data.error || (overrideId ? 'Failed to update override' : 'Failed to create override');
                 this.showError(errMsg);
             }
         } catch (error) {

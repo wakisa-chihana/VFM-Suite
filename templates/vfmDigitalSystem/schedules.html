@@ -249,6 +249,13 @@
 </style>
 {% endblock %}
 
+<script>
+  // Expose current logged-in user id and display name for client-side shortcuts
+  window.currentUserId = '{{ current_user.id }}';
+  window.currentUserDisplayName = '{{ current_user.get_full_name|default:current_user.username|escapejs }}';
+  window.scheduleSelectedDate = null;
+</script>
+
 {% block content %}
 <div class="max-w-[1600px] mx-auto px-3 py-3">
   
@@ -543,6 +550,7 @@
 
         <form id="overrideForm" class="space-y-3">
           <input type="hidden" name="override_id" id="overrideIdField" value="">
+          <input type="hidden" name="updated_at" id="overrideUpdatedAtField" value="">
 
           <div>
             <label class="block text-xs font-medium text-text-primary mb-1">Schedule</label>
@@ -979,6 +987,15 @@ document.addEventListener('DOMContentLoaded', function() {
           e.stopPropagation();
           showOverrideActionMenu(e, info.event);
         });
+      } else {
+        // Allow right-click on regular schedule events to quickly create an override
+        info.el.style.cursor = 'context-menu';
+        info.el.title = 'Right-click to create override for this date';
+        info.el.addEventListener('contextmenu', function(e) {
+          e.preventDefault();
+          e.stopPropagation();
+          openOverrideForCreateFromEvent(info.event);
+        });
       }
     },
     eventClick: function(info) {
@@ -1011,8 +1028,29 @@ document.addEventListener('DOMContentLoaded', function() {
         } : null;
       }
       if (deleteBtn) {
-        deleteBtn.classList.toggle('hidden', !isOverride);
-        deleteBtn.onclick = isOverride ? () => deleteOverrideEvent(event) : null;
+        const inclusiveEnd = event.end ? new Date(event.end.getTime() - 86400000) : event.start;
+        const now = new Date();
+        const isPast = inclusiveEnd < new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+        if (!isOverride) {
+          // not an override -> hide
+          deleteBtn.classList.add('hidden');
+          deleteBtn.disabled = true;
+          deleteBtn.title = '';
+          deleteBtn.onclick = null;
+        } else if (isPast) {
+          // Past override: show disabled with tooltip explaining why
+          deleteBtn.classList.remove('hidden');
+          deleteBtn.disabled = true;
+          deleteBtn.title = 'Cannot delete past overrides — deactivate instead.';
+          deleteBtn.onclick = null;
+        } else {
+          // Active/future override: enabled
+          deleteBtn.classList.remove('hidden');
+          deleteBtn.disabled = false;
+          deleteBtn.title = '';
+          deleteBtn.onclick = () => deleteOverrideEvent(event);
+        }
       }
 
       showModal('eventDetailsModal');
@@ -1043,6 +1081,42 @@ document.addEventListener('DOMContentLoaded', function() {
   function hideOverrideMenu() {
     if (overrideMenu) overrideMenu.style.display = 'none';
     overrideMenuTarget = null;
+  }
+
+  function openOverrideForCreateFromEvent(calendarEvent) {
+    if (!calendarEvent) return;
+    const props = calendarEvent.extendedProps || {};
+    const form = document.getElementById('overrideForm');
+    if (!form) return;
+
+    const inclusiveEndDate = calendarEvent.end ? new Date(calendarEvent.end.getTime() - 86400000) : calendarEvent.start;
+
+    // Prefill schedule if available
+    try { if (props.schedule_id) form.querySelector('select[name="schedule"]').value = props.schedule_id; } catch (e) {}
+    // Clear original_user for proactive override by default
+    try { form.querySelector('select[name="original_user"]').value = props.original_user_id || ''; } catch (e) {}
+
+    // Set replacement user to current user (use full display name)
+    try {
+      const replacementSelect = form.querySelector('select[name="replacement_user"]');
+      if (replacementSelect && window.currentUserId) {
+        let opt = Array.from(replacementSelect.options).find(o => o.value === String(window.currentUserId));
+        if (!opt) {
+          opt = document.createElement('option');
+          opt.value = window.currentUserId;
+          opt.textContent = window.currentUserDisplayName || 'You';
+          replacementSelect.appendChild(opt);
+        }
+        replacementSelect.value = window.currentUserId;
+      }
+    } catch (e) {}
+
+    try { form.querySelector('input[name="start_date"]').value = calendarEvent.start.toISOString().split('T')[0]; } catch (e) {}
+    try { form.querySelector('input[name="end_date"]').value = inclusiveEndDate.toISOString().split('T')[0]; } catch (e) {}
+    try { form.querySelector('input[name="override_id"]').value = ''; } catch (e) {}
+    try { form.querySelector('input[name="updated_at"]').value = ''; } catch (e) {}
+
+    showModal('overrideModal');
   }
 
   function showOverrideActionMenu(e, calendarEvent) {
@@ -1096,6 +1170,8 @@ document.addEventListener('DOMContentLoaded', function() {
     form.querySelector('input[name="end_date"]').value = formatDateInputValue(inclusiveEndDate);
     if (props.reason) form.querySelector('select[name="reason"]').value = props.reason;
     form.querySelector('input[name="override_id"]').value = props.override_id || '';
+    // Set updated_at for optimistic locking if present on event
+    try { if (props.updated_at) form.querySelector('input[name="updated_at"]').value = props.updated_at; } catch (e) {}
 
     showModal('overrideModal');
   }
@@ -1192,6 +1268,8 @@ document.addEventListener('DOMContentLoaded', function() {
 <script>
   window.scheduleExportExcelUrl = "{% url 'schedules_export_excel' %}";
 </script>
+<!-- Bootstrap JS (needed for modals and some UI interactions) -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 <script src="{% static 'vfmDigitalSystem/assets/js/schedule-manager.js' %}?v=20260520-activity-lazy"></script>
 
 <script>

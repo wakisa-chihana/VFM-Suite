@@ -9,6 +9,7 @@ from django.core.paginator import Paginator
 from django.db import transaction
 from django.utils import timezone
 from datetime import datetime, timedelta, date
+from django.utils.dateparse import parse_datetime
 from decimal import Decimal, InvalidOperation
 from io import BytesIO
 import base64
@@ -2982,27 +2983,27 @@ def api_schedule_override_create(request, schedule_id):
         # model.clean() and overlap checks can reference it safely.
         form = ScheduleOverrideForm(data, instance=ScheduleOverride(schedule=schedule), schedule=schedule)
         if form.is_valid():
-            override = form.save(commit=False)
-            override.schedule = schedule
-            override.created_by = request.user
-            override.save()
-
-            # Link to any persisted ScheduleInstance rows that overlap
+            # Save and link instances atomically to avoid partial state
             try:
-                overlapping_instances = ScheduleInstance.objects.filter(
-                    schedule=schedule,
-                    start_date__lte=override.end_date,
-                    end_date__gte=override.start_date,
-                )
-                if overlapping_instances.exists():
-                    override.affected_instances.set(overlapping_instances)
+                with transaction.atomic():
+                    override = form.save(commit=False)
+                    override.schedule = schedule
+                    override.created_by = request.user
+                    override.save()
 
-                    # Create OverriddenInstance rows for the exact overlapping ranges
-                    for inst in overlapping_instances:
-                        seg_start = max(inst.start_date, override.start_date)
-                        seg_end = min(inst.end_date, override.end_date)
-                        if seg_start <= seg_end:
-                            try:
+                    overlapping_instances = ScheduleInstance.objects.filter(
+                        schedule=schedule,
+                        start_date__lte=override.end_date,
+                        end_date__gte=override.start_date,
+                    )
+                    if overlapping_instances.exists():
+                        override.affected_instances.set(overlapping_instances)
+
+                        # Create OverriddenInstance rows for the exact overlapping ranges
+                        for inst in overlapping_instances:
+                            seg_start = max(inst.start_date, override.start_date)
+                            seg_end = min(inst.end_date, override.end_date)
+                            if seg_start <= seg_end:
                                 OverriddenInstance.objects.create(
                                     schedule_instance=inst,
                                     override=override,
@@ -3010,12 +3011,20 @@ def api_schedule_override_create(request, schedule_id):
                                     start_date=seg_start,
                                     end_date=seg_end,
                                 )
-                            except Exception:
-                                # Non-fatal: continue
-                                pass
-            except Exception:
-                # Non-fatal: continue even if instance linkage fails
-                pass
+
+                    # Log activity
+                    try:
+                        from .models import ActivityLog
+                        ActivityLog.log_override_created(override, user=request.user)
+                    except Exception:
+                        pass
+
+            except Exception as exc:
+                import logging, traceback
+                logger = logging.getLogger(__name__)
+                logger.exception('[api_schedule_override_create] Failed to create override atomically')
+                tb = traceback.format_exc()
+                return JsonResponse({'success': False, 'error': 'Failed to create override', 'traceback': tb}, status=500)
 
             duration = override.duration_days
 
@@ -3088,6 +3097,19 @@ def api_schedule_override_update(request, schedule_id, override_id):
         data = json.loads(request.body)
         data['schedule'] = schedule.id
 
+        # Optimistic locking: ensure client has current record
+        client_updated_at = data.get('updated_at') or data.get('client_updated_at')
+        if client_updated_at:
+            try:
+                client_dt = parse_datetime(client_updated_at)
+                if client_dt is not None:
+                    if timezone.is_naive(client_dt):
+                        client_dt = timezone.make_aware(client_dt, timezone.get_current_timezone())
+                    if getattr(override, 'updated_at', None) and override.updated_at > client_dt:
+                        return JsonResponse({'success': False, 'error': 'stale', 'message': 'This override has changed since you opened it. Please reload and try again.'}, status=409)
+            except Exception:
+                pass
+
         if not data.get('original_user') and data.get('start_date') and data.get('end_date'):
             try:
                 start_date = datetime.fromisoformat(data['start_date']).date()
@@ -3101,28 +3123,28 @@ def api_schedule_override_update(request, schedule_id, override_id):
 
         form = ScheduleOverrideForm(data, instance=override, schedule=schedule)
         if form.is_valid():
-            override = form.save(commit=False)
-            override.schedule = schedule
-            override.created_by = request.user
-            override.save()
-
-            override.affected_instances.clear()
-            OverriddenInstance.objects.filter(override=override).delete()
-
             try:
-                overlapping_instances = ScheduleInstance.objects.filter(
-                    schedule=schedule,
-                    start_date__lte=override.end_date,
-                    end_date__gte=override.start_date,
-                )
-                if overlapping_instances.exists():
-                    override.affected_instances.set(overlapping_instances)
+                with transaction.atomic():
+                    override = form.save(commit=False)
+                    override.schedule = schedule
+                    override.updated_by = request.user
+                    override.save()
 
-                    for inst in overlapping_instances:
-                        seg_start = max(inst.start_date, override.start_date)
-                        seg_end = min(inst.end_date, override.end_date)
-                        if seg_start <= seg_end:
-                            try:
+                    # Rebuild affected instances and overridden segments atomically
+                    override.affected_instances.clear()
+                    OverriddenInstance.objects.filter(override=override).delete()
+
+                    overlapping_instances = ScheduleInstance.objects.filter(
+                        schedule=schedule,
+                        start_date__lte=override.end_date,
+                        end_date__gte=override.start_date,
+                    )
+                    if overlapping_instances.exists():
+                        override.affected_instances.set(overlapping_instances)
+                        for inst in overlapping_instances:
+                            seg_start = max(inst.start_date, override.start_date)
+                            seg_end = min(inst.end_date, override.end_date)
+                            if seg_start <= seg_end:
                                 OverriddenInstance.objects.create(
                                     schedule_instance=inst,
                                     override=override,
@@ -3130,10 +3152,26 @@ def api_schedule_override_update(request, schedule_id, override_id):
                                     start_date=seg_start,
                                     end_date=seg_end,
                                 )
-                            except Exception:
-                                pass
-            except Exception:
-                pass
+
+                    # Log update activity
+                    try:
+                        from .models import ActivityLog
+                        ActivityLog.objects.create(
+                            activity_type='schedule_updated',
+                            title='Override Updated',
+                            description=f'Override {override.id} updated',
+                            schedule=override.schedule,
+                            user=request.user,
+                            metadata={'override_id': str(override.id), 'replacement': override.replacement_user.get_full_name()},
+                        )
+                    except Exception:
+                        pass
+            except Exception as exc:
+                import logging, traceback
+                logger = logging.getLogger(__name__)
+                logger.exception('[api_schedule_override_update] Failed to update override atomically')
+                tb = traceback.format_exc()
+                return JsonResponse({'success': False, 'error': 'Failed to update override', 'traceback': tb}, status=500)
 
             duration = override.duration_days
             return JsonResponse({
@@ -3258,9 +3296,18 @@ def api_schedule_override_delete(request, schedule_id, override_id):
             }, status=400)
         override = get_object_or_404(ScheduleOverride, id=override_id, schedule=schedule)
 
+        # Prevent deletion of overrides that have already ended
+        from django.utils import timezone
+        today = timezone.now().date()
+        if override.end_date and override.end_date < today:
+            return JsonResponse({
+                'success': False,
+                'error': 'Cannot delete an override that has already ended. You may deactivate future overrides instead.'
+            }, status=400)
+
         # Delete or just mark as inactive
         action = request.GET.get('action', 'delete')  # 'delete' or 'deactivate'
-        
+
         if action == 'deactivate':
             override.is_active = False
             override.save()
@@ -3853,6 +3900,7 @@ def api_calendar_events(request):
                             'reason': segment.override.reason if segment.override else '',
                             'instance_id': str(instance.id),
                             'override_id': str(segment.override.id) if segment.override else None,
+                            'updated_at': (segment.override.updated_at.isoformat() if segment.override and getattr(segment.override, 'updated_at', None) else None),
                         }
                     })
 
@@ -3878,6 +3926,7 @@ def api_calendar_events(request):
                             'reason': segment.override.reason if segment.override else '',
                             'instance_id': str(instance.id),
                             'override_id': str(segment.override.id) if segment.override else None,
+                            'updated_at': (segment.override.updated_at.isoformat() if segment.override and getattr(segment.override, 'updated_at', None) else None),
                         }
                     })
 
