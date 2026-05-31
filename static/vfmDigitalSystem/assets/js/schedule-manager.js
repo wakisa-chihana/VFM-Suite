@@ -376,72 +376,7 @@ class ScheduleManager {
             });
         }
     }
-
-    setupModalListener() {
-        const createModal = document.getElementById('createScheduleModal');
-        openOverrideModalFromQuery() {
-            // Only allow deep-linking for editing an existing override, never for new creation
-            const url = new URL(window.location.href);
-            const overrideId = url.searchParams.get('override_id');
-            if (!overrideId) return;
-
-            const modalEl = document.getElementById('overrideModal');
-            if (!modalEl) return;
-
-            const form = document.getElementById('overrideForm');
-            if (form) {
-                form.reset();
-                form.querySelector('input[name="override_id"]').value = overrideId;
-                // Optionally, fetch override details from backend and populate fields here if needed
-            }
-
-            const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
-            modal.show();
-
-            // Remove the query parameter so refreshes don't keep reopening the modal.
-            url.searchParams.delete('override_id');
-            window.history.replaceState({}, '', url.pathname + url.search + url.hash);
-        }
-
-            const startDate = startDateInput.value;
-            const endDate = endDateInput.value;
-
-            // Clear previous errors
-            startDateError.textContent = '';
-            endDateError.textContent = '';
-            startDateError.classList.add('d-none');
-            endDateError.classList.add('d-none');
-            startDateInput.classList.remove('is-invalid');
-            endDateInput.classList.remove('is-invalid');
-
-            // Validate date order (should not happen with min constraint, but as safeguard)
-            if (startDate && endDate && endDate < startDate) {
-                endDateError.textContent = 'End date must be on or after the start date.';
-                endDateError.classList.remove('d-none');
-                endDateInput.classList.add('is-invalid');
-                return false;
-            }
-
-            return true;
-        };
-
-        // Update end date constraint when start date changes
-        startDateInput.addEventListener('change', () => {
-            updateEndDateConstraint();
-            validateDates();
-        });
-        startDateInput.addEventListener('blur', () => {
-            updateEndDateConstraint();
-            validateDates();
-        });
-
-        // Validate when end date changes
-        endDateInput.addEventListener('change', validateDates);
-        endDateInput.addEventListener('blur', validateDates);
-
-        // Initialize constraint on load
-        updateEndDateConstraint();
-    }
+    
 
     setupEventListeners() {
         // Create Schedule Modal - Rotation Type Change Handler
