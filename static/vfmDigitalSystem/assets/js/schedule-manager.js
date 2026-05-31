@@ -1223,7 +1223,25 @@ class ScheduleManager {
                 const overrideIdField = form.querySelector('input[name="override_id"]');
                 if (overrideIdField) overrideIdField.value = '';
             } else {
-                this.showError(data.error || (overrideId ? 'Failed to update override' : 'Failed to create override'));
+                // Prefer detailed form errors when provided, otherwise show generic server error
+                let errMsg = data.error || (overrideId ? 'Failed to update override' : 'Failed to create override');
+                if (data.errors) {
+                    try {
+                        // data.errors may be an object of field->list; format concise message
+                        const parts = [];
+                        for (const key of Object.keys(data.errors)) {
+                            const val = data.errors[key];
+                            if (Array.isArray(val)) parts.push(`${key}: ${val.join(', ')}`);
+                            else parts.push(`${key}: ${String(val)}`);
+                        }
+                        if (parts.length) errMsg = parts.join(' \u2022 ');
+                    } catch (e) {
+                        // fallback to raw
+                        errMsg = JSON.stringify(data.errors);
+                    }
+                }
+
+                this.showError(errMsg);
             }
         } catch (error) {
             console.error('Error creating override:', error);

@@ -3037,13 +3037,39 @@ def api_schedule_override_create(request, schedule_id):
                 }
             })
         else:
+            # Provide clearer debug information to frontend to aid troubleshooting
+            import logging
+            logger = logging.getLogger(__name__)
+            try:
+                payload_preview = json.dumps(data)
+            except Exception:
+                payload_preview = str(data)
+
+            logger.warning(f'[api_schedule_override_create] Validation failed for schedule {schedule_id}: %s', form.errors)
+            # Return errors and a concise message for the UI
+            first_err = None
+            try:
+                # Get first field error if present
+                for k, v in form.errors.items():
+                    if v:
+                        first_err = f"{k}: {', '.join(v)}"
+                        break
+            except Exception:
+                first_err = None
+
             return JsonResponse({
                 'success': False,
-                'errors': form.errors
+                'error': first_err or 'Validation failed',
+                'errors': form.errors,
+                'payload': payload_preview,
             }, status=400)
 
     except Exception as e:
-        return JsonResponse({'success': False, 'error': str(e)}, status=500)
+        import traceback, logging
+        logger = logging.getLogger(__name__)
+        logger.exception('[api_schedule_override_create] Exception creating override')
+        tb = traceback.format_exc()
+        return JsonResponse({'success': False, 'error': str(e), 'traceback': tb}, status=500)
 
 
 @login_required
@@ -3126,10 +3152,37 @@ def api_schedule_override_update(request, schedule_id, override_id):
                 }
             })
 
-        return JsonResponse({'success': False, 'error': form.errors}, status=400)
+        else:
+            import logging
+            logger = logging.getLogger(__name__)
+            try:
+                payload_preview = json.dumps(data)
+            except Exception:
+                payload_preview = str(data)
+
+            logger.warning(f'[api_schedule_override_update] Validation failed for override {override_id}: %s', form.errors)
+            first_err = None
+            try:
+                for k, v in form.errors.items():
+                    if v:
+                        first_err = f"{k}: {', '.join(v)}"
+                        break
+            except Exception:
+                first_err = None
+
+            return JsonResponse({
+                'success': False,
+                'error': first_err or 'Validation failed',
+                'errors': form.errors,
+                'payload': payload_preview,
+            }, status=400)
 
     except Exception as e:
-        return JsonResponse({'success': False, 'error': str(e)}, status=500)
+        import traceback, logging
+        logger = logging.getLogger(__name__)
+        logger.exception('[api_schedule_override_update] Exception updating override')
+        tb = traceback.format_exc()
+        return JsonResponse({'success': False, 'error': str(e), 'traceback': tb}, status=500)
 
 
 @login_required
