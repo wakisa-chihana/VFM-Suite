@@ -120,6 +120,7 @@
   .ir-table thead th:first-child { padding-left: 16px; }
   .ir-table thead th:last-child { text-align: center; padding-right: 16px; }
   .ir-table tbody tr { border-bottom: 1px solid #f1f3f4; transition: background .1s; }
+  .ir-table tbody tr.ir-report-row { cursor: pointer; }
   .ir-table tbody tr:last-child { border-bottom: none; }
   .ir-table tbody tr:hover { background: #f8f9fa; }
   .ir-table td { padding: 8px 12px; vertical-align: middle; color: #3c4043; }
@@ -1865,7 +1866,7 @@ function irSigSwitchTab(tab) {
           + '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>'
           + '</button>';
 
-        return '<tr>'
+        return '<tr class="ir-report-row" data-report-id="'+r.id+'" data-detail-url="'+esc(r.detail_url||'')+'">'
           + '<td>'+esc(r.ir_ref_no)+'</td>'
           + '<td style="font-size:12px;color:#5f6368;">'+fmtDate(r.report_date)+'</td>'
           + '<td style="font-size:12px;color:#5f6368;" class="hide-sm">'+esc(r.branch_department||'')+'</td>'
@@ -2035,6 +2036,18 @@ function irSigSwitchTab(tab) {
           var url=URL.createObjectURL(blob); var a=document.createElement('a'); a.href=url; a.download='incident-reports.csv'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
         });
       }
+
+      /* Make entire row clickable to open slide-over (but ignore inner buttons/links) */
+      document.querySelectorAll('.ir-report-row').forEach(function(tr){
+        if(tr.dataset.boundRow==='1') return; tr.dataset.boundRow='1';
+        tr.addEventListener('click', function(e){
+          // Ignore clicks on action controls inside the row
+          if (e.target.closest('button, a')) return;
+          var rid = tr.dataset.reportId;
+          var du  = tr.dataset.detailUrl;
+          if(window.__irOpenSlideover) window.__irOpenSlideover(rid, du);
+        });
+      });
 
       /* Delete buttons */
       document.querySelectorAll('.delete-report').forEach(function(btn){
