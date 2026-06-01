@@ -4278,7 +4278,51 @@ def api_schedules_swap_preview(request):
 @login_required
 def incident_report_detail(request, report_id):
     """Display details of a specific incident report."""
-    report = get_object_or_404(IncidentReport, id=report_id, is_trashed=False)
+    report = get_object_or_404(IncidentReport.objects.select_related('submitted_by'), id=report_id, is_trashed=False)
+
+    wants_json = (
+        request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+        or 'application/json' in (request.headers.get('Accept') or '')
+    )
+
+    if wants_json:
+        submitter = report.submitted_by
+        if submitter:
+            submitted_by_display = (submitter.get_full_name() or '').strip() or submitter.username
+        else:
+            submitted_by_display = 'N/A'
+
+        return JsonResponse({
+            'success': True,
+            'report': {
+                'id': str(report.id),
+                'ir_ref_no': report.ir_ref_no,
+                'report_date': report.report_date.isoformat() if report.report_date else '',
+                'branch_department': report.branch_department,
+                'incident_description': report.incident_description,
+                'corrective_actions': report.corrective_actions,
+                'signature_data': report.signature_data,
+                'evidence_image_data': report.evidence_image_data,
+                'signatory_name': report.signatory_name,
+                'notes': report.notes,
+                'potential_loss_local': str(report.potential_loss_local),
+                'potential_loss_foreign': str(report.potential_loss_foreign),
+                'actual_loss_local': str(report.actual_loss_local),
+                'actual_loss_foreign': str(report.actual_loss_foreign),
+                'amount_recovered_local': str(report.amount_recovered_local),
+                'amount_recovered_foreign': str(report.amount_recovered_foreign),
+                'reputational_risk_level': report.reputational_risk_level,
+                'reputational_risk_description': report.reputational_risk_description,
+                'status': report.status,
+                'status_display': report.get_status_display(),
+                'submitted_by_display': submitted_by_display,
+                'submitted_at': report.submitted_at.isoformat() if report.submitted_at else '',
+                'can_be_trashed': report.can_be_trashed(),
+                'detail_url': request.build_absolute_uri(reverse('incident_report_detail', args=[report.id])),
+                'export_pdf_url': request.build_absolute_uri(reverse('incident_report_export_pdf', args=[report.id])),
+            }
+        })
+
     context = {'report': report}
     return render(request, 'vfmDigitalSystem/incident-report-detail.html', context)
 

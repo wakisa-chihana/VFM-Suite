@@ -16,6 +16,7 @@
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600&family=Google+Sans+Text:wght@400;500&display=swap');
 
+  /* ── Reset ── */
   .ir-page * { box-sizing: border-box; }
   .ir-page {
     font-family: 'Google Sans Text', 'Segoe UI', sans-serif;
@@ -199,12 +200,42 @@
   }
   .ir-form-body textarea { resize: vertical; min-height: 80px; }
 
+  /* ── Inline validation states ── */
+  .ir-form-body input.field-error,
+  .ir-form-body select.field-error,
+  .ir-form-body textarea.field-error {
+    border-color: #c5221f !important;
+    box-shadow: 0 0 0 2px rgba(197,34,31,.1) !important;
+    background: #fff8f8;
+  }
+  .ir-form-body input.field-valid,
+  .ir-form-body select.field-valid,
+  .ir-form-body textarea.field-valid {
+    border-color: #1e8e3e !important;
+    box-shadow: none !important;
+  }
+  .ir-field-error-msg {
+    font-size: 11px; color: #c5221f; margin-top: 4px;
+    display: flex; align-items: center; gap: 4px;
+    animation: irErrorIn .15s ease;
+  }
+  @keyframes irErrorIn { from { opacity:0; transform:translateY(-3px); } to { opacity:1; transform:translateY(0); } }
+  .ir-field-valid-msg {
+    font-size: 11px; color: #1e8e3e; margin-top: 4px;
+    display: flex; align-items: center; gap: 4px;
+  }
+  .ir-char-counter {
+    font-size: 10.5px; color: #9aa0a6; float: right; margin-bottom: 4px;
+  }
+  .ir-char-counter.warn { color: #a07500; }
+  .ir-char-counter.danger { color: #c5221f; font-weight: 600; }
+
   .ir-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   @media (max-width: 640px) { .ir-form-grid { grid-template-columns: 1fr; } }
 
   .ir-form-divider { border: none; border-top: 1px solid #f1f3f4; margin: 18px 0; }
 
-  /* Financial table */
+  /* ── Financial table — desktop ── */
   .ir-fin-table { width: 100%; border-collapse: collapse; font-size: 12px; border: 1px solid #e8eaed; border-radius: 6px; overflow: hidden; margin-bottom: 14px; }
   .ir-fin-table thead th { background: #f8f9fa; padding: 7px 10px; font-size: 11px; font-weight: 600; color: #5f6368; text-transform: uppercase; letter-spacing: .4px; border-bottom: 1px solid #e8eaed; text-align: left; }
   .ir-fin-table thead th:not(:first-child) { text-align: center; }
@@ -212,8 +243,43 @@
   .ir-fin-table tbody tr:last-child td { border-bottom: none; }
   .ir-fin-table tbody td:first-child { font-weight: 500; font-size: 12px; color: #3c4043; }
   .ir-fin-table tbody td:not(:first-child) { text-align: center; }
-  .ir-fin-table input { width: 100%; padding: 5px 8px; border: 1px solid #dadce0; border-radius: 4px; font-size: 12px; font-family: inherit; outline: none; text-align: center; }
+  .ir-fin-table-wrap { overflow-x: auto; }
+  .ir-fin-table input {
+    width: 100%; padding: 5px 8px; border: 1px solid #dadce0; border-radius: 4px;
+    font-size: 12px; font-family: inherit; outline: none; text-align: right;
+    min-width: 90px;
+  }
   .ir-fin-table input:focus { border-color: #c2410c; box-shadow: 0 0 0 2px rgba(194,65,12,.1); }
+  .ir-fin-table input.field-error { border-color: #c5221f !important; background: #fff8f8; }
+
+  /* ── Financial table — mobile stacked layout ── */
+  @media (max-width: 600px) {
+    .ir-fin-table, .ir-fin-table thead, .ir-fin-table tbody,
+    .ir-fin-table th, .ir-fin-table td, .ir-fin-table tr { display: block; }
+    .ir-fin-table thead { display: none; }
+    .ir-fin-table tbody tr {
+      border: 1px solid #e8eaed; border-radius: 6px;
+      margin-bottom: 10px; padding: 10px;
+      background: #fff;
+    }
+    .ir-fin-table tbody td {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 6px 0; border-bottom: 1px solid #f1f3f4; text-align: left;
+    }
+    .ir-fin-table tbody td:last-child { border-bottom: none; }
+    .ir-fin-table tbody td:first-child {
+      font-weight: 700; font-size: 11px; color: #5f6368;
+      text-transform: uppercase; letter-spacing: .4px;
+      border-bottom: 1px solid #e8eaed; margin-bottom: 4px;
+      justify-content: flex-start;
+    }
+    .ir-fin-table tbody td::before {
+      content: attr(data-label);
+      font-size: 11px; font-weight: 600; color: #80868b; min-width: 110px;
+    }
+    .ir-fin-table tbody td:first-child::before { display: none; }
+    .ir-fin-table input { min-width: 120px; max-width: 160px; }
+  }
 
   /* Alert ref */
   .ir-ref-notice {
@@ -222,7 +288,27 @@
     border-radius: 6px; font-size: 12px; color: #5f6368; margin-bottom: 14px;
   }
 
-  /* Signature */
+  /* ── Autosave bar ── */
+  .ir-autosave-bar {
+    display: flex; align-items: center; gap: 8px;
+    padding: 8px 12px; border-radius: 6px; font-size: 11.5px;
+    margin-bottom: 14px; transition: background .3s, color .3s, border-color .3s;
+    border: 1px solid transparent;
+  }
+  .ir-autosave-bar.saved    { background: #e6f4ea; border-color: #c8e6c9; color: #1e7e34; }
+  .ir-autosave-bar.saving   { background: #fef7e0; border-color: #fde293; color: #a07500; }
+  .ir-autosave-bar.unsaved  { background: #f8f9fa; border-color: #e8eaed; color: #5f6368; }
+  .ir-autosave-bar.error    { background: #fce8e6; border-color: #f5c6c5; color: #c5221f; }
+  .ir-autosave-dot {
+    width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0;
+    transition: background .3s;
+  }
+  .saved  .ir-autosave-dot { background: #1e8e3e; }
+  .saving .ir-autosave-dot { background: #a07500; animation: irDotPulse .8s infinite; }
+  .unsaved .ir-autosave-dot { background: #80868b; }
+  .error  .ir-autosave-dot { background: #c5221f; }
+
+  /* ── Signature ── */
   .ir-sig-area {
     border: 2px dashed #e8eaed; border-radius: 6px;
     padding: 24px; text-align: center; cursor: pointer;
@@ -235,7 +321,7 @@
   .ir-sig-display.show { display: block; }
   .ir-sig-display img { max-width: 100%; max-height: 120px; border: 1px solid #e8eaed; border-radius: 4px; padding: 6px; background: #fff; }
 
-  /* Evidence paste */
+  /* ── Evidence paste ── */
   .ir-paste-area {
     border: 1px solid #dadce0; border-radius: 4px;
     padding: 12px; background: #f8f9fa; font-size: 12px;
@@ -245,7 +331,7 @@
   .ir-paste-area:focus, .ir-paste-area.active { border-color: #c2410c; outline: none; background: #fff; }
   .ir-paste-area.has-img { border-color: #137333; background: #f0fdf4; color: #137333; }
 
-  /* Important info box */
+  /* ── Important info box ── */
   .ir-info-box {
     padding: 12px 14px; background: #f8f9fa;
     border: 1px solid #e8eaed; border-radius: 6px;
@@ -255,23 +341,23 @@
   .ir-info-box ul { margin: 0; padding: 0; list-style: none; }
   .ir-info-box li { font-size: 12px; color: #5f6368; padding: 2px 0; }
 
-  /* Error inline */
+  /* ── Error inline from Django ── */
   .ir-field-error { font-size: 11px; color: #c5221f; margin-top: 4px; }
 
-  /* Form actions */
+  /* ── Form actions ── */
   .ir-form-actions {
-    display: flex; gap: 8px; justify-content: flex-end;
+    display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap;
     padding-top: 14px; border-top: 1px solid #f1f3f4;
   }
 
-  /* Loading dots */
+  /* ── Loading dots ── */
   .ir-dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; display: inline-block; animation: irDotPulse 1s infinite ease-in-out; }
   .ir-dot:nth-child(2) { animation-delay: .15s; }
   .ir-dot:nth-child(3) { animation-delay: .3s; }
   @keyframes irDotPulse { 0%,80%,100% { transform: scale(.65); opacity: .4; } 40% { transform: scale(1); opacity: 1; } }
 
-  /* Modal */
-  .ir-modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.35); z-index: 1000; align-items: center; justify-content: center; }
+  /* ── Modal ── */
+  .ir-modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.35); z-index: 100000; align-items: center; justify-content: center; }
   .ir-modal-overlay.open { display: flex; }
   .ir-modal { background: #fff; border-radius: 10px; box-shadow: 0 8px 32px rgba(0,0,0,.15); width: 100%; max-width: 440px; margin: 16px; padding: 20px; animation: irModalIn .2s ease; }
   @keyframes irModalIn { from { transform: scale(.96); opacity: 0; } to { transform: scale(1); opacity: 1; } }
@@ -290,23 +376,124 @@
   .ir-modal-confirm-danger:disabled { opacity: .6; cursor: not-allowed; }
   .ir-modal-warn { background: #fef7e0; border: 1px solid #fde293; border-radius: 5px; padding: 8px 10px; font-size: 11.5px; color: #a07500; margin-top: 10px; }
 
-  /* Sig modal specific */
+  /* ── Sig modal ── */
   .ir-sig-modal { max-width: 580px; }
   .ir-sig-tabs { display: flex; gap: 0; border-bottom: 1px solid #e8eaed; margin-bottom: 14px; }
   .ir-sig-tab { display: inline-flex; align-items: center; gap: 5px; padding: 7px 14px; font-size: 12.5px; font-weight: 500; color: #5f6368; border: none; background: none; cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; font-family: inherit; transition: color .12s; }
   .ir-sig-tab.active { color: #c2410c; border-bottom-color: #c2410c; }
   .ir-sig-pane { display: none; }
   .ir-sig-pane.active { display: block; }
-  #irSignatureCanvas { border: 1px solid #e8eaed; border-radius: 4px; background: #fff; cursor: crosshair; display: block; width: 100%; }
+  #irSignatureCanvas { border: 1px solid #e8eaed; border-radius: 4px; background: #fff; cursor: crosshair; display: block; width: 100%; touch-action: none; }
 
-  /* Toast */
+  /* ── Toast ── */
   .__ir-toast { position: fixed; bottom: 20px; right: 20px; z-index: 9999; padding: 9px 16px; border-radius: 6px; font-size: 12.5px; font-weight: 500; box-shadow: 0 2px 10px rgba(0,0,0,.15); display: flex; align-items: center; gap: 7px; font-family: 'Google Sans Text', sans-serif; animation: irToastIn .2s ease; }
   @keyframes irToastIn { from { transform: translateY(10px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
 
   /* Search active */
   tr.page-search-active td { background: #fef3ec !important; transition: background .4s; }
 
-  @media (max-width: 700px) { .hide-sm { display: none !important; } }
+  /* ══════════════════════════════════════════
+     SLIDE-OVER PANEL
+  ══════════════════════════════════════════ */
+  .ir-slideover-backdrop {
+    display: none; position: fixed; inset: 0;
+    background: rgba(0,0,0,.25); z-index: 2147483000;
+    transition: opacity .25s;
+  }
+  .ir-slideover-backdrop.open { display: block; }
+
+  .ir-slideover {
+    position: fixed; top: 0; right: 0; bottom: 0;
+    width: 460px; max-width: 100vw;
+    background: #fff; z-index: 900;
+    box-shadow: -4px 0 24px rgba(0,0,0,.12);
+    transform: translateX(100%);
+    transition: transform .28s cubic-bezier(.4,0,.2,1);
+    display: flex; flex-direction: column;
+    overflow: hidden;
+    z-index: 2147483001;
+  }
+  .ir-slideover.open { transform: translateX(0); }
+
+  @media (max-width: 520px) { .ir-slideover { width: 100vw; } }
+
+  .ir-slideover-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 16px; border-bottom: 1px solid #e8eaed;
+    background: #fff; flex-shrink: 0;
+  }
+  .ir-slideover-title { font-size: 13px; font-weight: 600; color: #202124; display: flex; align-items: center; gap: 7px; }
+  .ir-slideover-close {
+    background: none; border: 1px solid #dadce0; border-radius: 4px;
+    padding: 5px 7px; cursor: pointer; color: #5f6368;
+    display: inline-flex; align-items: center; transition: background .1s;
+  }
+  .ir-slideover-close:hover { background: #f8f9fa; }
+
+  .ir-slideover-body { flex: 1; overflow-y: auto; padding: 16px; }
+
+  .ir-slideover-toolbar {
+    padding: 10px 16px; border-top: 1px solid #e8eaed;
+    background: #f8f9fa; display: flex; gap: 8px; flex-shrink: 0;
+    flex-wrap: wrap;
+  }
+
+  /* Detail sections inside slide-over */
+  .ir-detail-section { margin-bottom: 18px; }
+  .ir-detail-section-title {
+    font-size: 10.5px; font-weight: 600; color: #5f6368;
+    text-transform: uppercase; letter-spacing: .6px;
+    border-bottom: 1px solid #f1f3f4; padding-bottom: 7px; margin-bottom: 10px;
+  }
+  .ir-detail-row {
+    display: flex; justify-content: space-between; align-items: flex-start;
+    padding: 5px 0; border-bottom: 1px solid #f9f9f9; gap: 12px;
+  }
+  .ir-detail-row:last-child { border-bottom: none; }
+  .ir-detail-key { font-size: 12px; color: #80868b; flex-shrink: 0; min-width: 120px; }
+  .ir-detail-val { font-size: 12px; color: #202124; font-weight: 500; text-align: right; word-break: break-word; }
+  .ir-detail-text { font-size: 12px; color: #3c4043; line-height: 1.6; background: #f8f9fa; border-radius: 4px; padding: 10px 12px; }
+
+  .ir-slideover-loading { text-align: center; padding: 40px 20px; color: #80868b; }
+  .ir-slideover-error { text-align: center; padding: 30px 20px; }
+  .ir-slideover-error p { font-size: 13px; color: #c5221f; margin-bottom: 10px; }
+
+  /* ══════════════════════════════════════════
+     MOBILE IMPROVEMENTS
+  ══════════════════════════════════════════ */
+  @media (max-width: 700px) {
+    .hide-sm { display: none !important; }
+    .ir-page { padding: 10px !important; }
+    .ir-form-body { padding: 14px 12px; }
+    .ir-card-head { flex-direction: column; align-items: flex-start; gap: 8px; }
+    .ir-card-controls { width: 100%; }
+    .ir-select { width: 100%; }
+    /* Make stat chips scroll horizontally on mobile */
+    .ir-stats { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
+    .ir-stats::-webkit-scrollbar { height: 3px; }
+    .ir-stats::-webkit-scrollbar-thumb { background: #dadce0; border-radius: 2px; }
+    .ir-stat-chip { flex-shrink: 0; }
+  }
+
+  /* ── Signature canvas mobile fix ── */
+  #irSignatureCanvas {
+    width: 100%;
+    display: block;
+    max-height: 200px;
+  }
+  @media (max-width: 480px) {
+    .ir-sig-modal { margin: 8px; }
+    #irSignatureCanvas { height: 140px !important; }
+  }
+
+  /* ── Unsaved changes warning bar ── */
+  .ir-unsaved-banner {
+    display: none; position: sticky; top: 0; z-index: 50;
+    padding: 8px 14px; background: #fef7e0; border: 1px solid #fde293;
+    border-radius: 6px; font-size: 12px; color: #a07500;
+    margin-bottom: 12px; align-items: center; gap: 8px;
+  }
+  .ir-unsaved-banner.visible { display: flex; }
 </style>
 
 <div class="ir-page" style="padding: 16px;">
@@ -326,7 +513,7 @@
     </button>
   </div>
 
-  <!-- Reports pane -->
+  <!-- ═══════════════════════════ REPORTS PANE ═══════════════════════════ -->
   <div class="ir-pane active" id="irPaneReports">
     <div id="reportsDynamicContainer"
          data-api-stats-url="{% url 'api_incident_reports_dashboard_stats' %}"
@@ -335,7 +522,6 @@
          data-reports-base-url="{% url 'reports' %}">
 
       {% if report_stats.total == 0 and report_stats.trashed == 0 %}
-        <!-- Empty state -->
         <div class="ir-card">
           <div class="ir-empty">
             <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
@@ -351,7 +537,6 @@
         </div>
       {% else %}
         <div class="ir-card">
-          <!-- Card header -->
           <div class="ir-card-head">
             <span class="ir-card-title">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#c2410c" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
@@ -375,7 +560,6 @@
             </div>
           </div>
 
-          <!-- Stats chips -->
           <div style="padding: 10px 16px 0;">
             <div id="reportsStatsRegion" class="vfm-progressive-region is-swapping" aria-live="polite">
               <div class="vfm-region-inner is-entering">
@@ -384,14 +568,12 @@
             </div>
           </div>
 
-          <!-- Chart -->
           <div id="reportsChartRegion" class="vfm-progressive-region is-swapping" aria-live="polite">
             <div class="vfm-region-inner is-entering">
               {% include "vfmDigitalSystem/includes/skeletons/chart.html" %}
             </div>
           </div>
 
-          <!-- Table -->
           <div class="vfm-progressive-region is-swapping" id="reportsTableRegion" aria-live="polite">
             <div class="vfm-region-inner is-entering">
               {% include "vfmDigitalSystem/includes/skeletons/table.html" %}
@@ -402,7 +584,7 @@
     </div>
   </div><!-- /reports pane -->
 
-  <!-- Create Report pane -->
+  <!-- ═══════════════════════════ CREATE PANE ═══════════════════════════ -->
   <div class="ir-pane" id="irPaneCreate">
     <div class="ir-form-card incident-form">
       <div class="ir-form-head">
@@ -414,207 +596,220 @@
       </div>
       <div class="ir-form-body">
 
+        <!-- Unsaved changes banner -->
+        <div class="ir-unsaved-banner" id="irUnsavedBanner">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          <span>You have unsaved changes</span>
+          <button type="button" class="ir-btn" style="margin-left:auto;font-size:11px;padding:3px 8px;" id="irDiscardDraftBtn">Discard</button>
+        </div>
+
+        <!-- Autosave status bar -->
+        <div class="ir-autosave-bar unsaved" id="irAutosaveBar">
+          <span class="ir-autosave-dot"></span>
+          <span id="irAutosaveText">Start filling the form — your draft will save automatically</span>
+        </div>
+
         {% if form.non_field_errors %}
           <div style="background:#fce8e6;border:1px solid #f5c6c5;border-radius:5px;padding:10px 12px;font-size:12px;color:#c5221f;margin-bottom:14px;">
             {% for error in form.non_field_errors %}<div>{{ error }}</div>{% endfor %}
           </div>
         {% endif %}
 
-        <form method="POST" id="incidentReportForm">
+        <form method="POST" id="incidentReportForm" novalidate>
           {% csrf_token %}
 
           <!-- Section 1: Identification -->
-          <div class="vfm-progressive-region">
-            <div class="vfm-region-inner is-entering">
-              <div class="ir-section-label">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
-                Report Identification
-              </div>
+          <div class="ir-section-label">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+            Report Identification
+          </div>
 
-              <div class="ir-ref-notice">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#1967d2" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12.01" y2="8"/><line x1="12" y1="12" x2="12" y2="16"/></svg>
-                <strong>IR REF NO:</strong>&nbsp;Automatically allocated by the system on submission
-              </div>
+          <div class="ir-ref-notice">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#1967d2" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12.01" y2="8"/><line x1="12" y1="12" x2="12" y2="16"/></svg>
+            <strong>IR REF NO:</strong>&nbsp;Automatically allocated by the system on submission
+          </div>
 
-              <div class="ir-form-grid">
-                <div class="ir-field">
-                  <label class="ir-label">Report Date</label>
-                  {% if form.report_date.errors %}<div class="ir-field-error">{{ form.report_date.errors }}</div>{% endif %}
-                  {{ form.report_date }}
-                </div>
-                <div class="ir-field">
-                  <label class="ir-label">Branch / Department</label>
-                  {% if form.branch_department.errors %}<div class="ir-field-error">{{ form.branch_department.errors }}</div>{% endif %}
-                  {{ form.branch_department }}
-                </div>
-              </div>
+          <div class="ir-form-grid">
+            <div class="ir-field">
+              <label class="ir-label" for="{{ form.report_date.id_for_label }}">Report Date *</label>
+              {% if form.report_date.errors %}<div class="ir-field-error">{{ form.report_date.errors }}</div>{% endif %}
+              {{ form.report_date }}
+              <div class="ir-field-error-msg" id="err_report_date" style="display:none;"></div>
+            </div>
+            <div class="ir-field">
+              <label class="ir-label" for="{{ form.branch_department.id_for_label }}">Branch / Department *</label>
+              {% if form.branch_department.errors %}<div class="ir-field-error">{{ form.branch_department.errors }}</div>{% endif %}
+              {{ form.branch_department }}
+              <div class="ir-field-error-msg" id="err_branch_department" style="display:none;"></div>
             </div>
           </div>
 
           <hr class="ir-form-divider">
 
           <!-- Section 2: Incident Details -->
-          <div class="vfm-progressive-region">
-            <div class="vfm-region-inner is-entering">
-              <div class="ir-section-label">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-                Incident Details
-              </div>
+          <div class="ir-section-label">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            Incident Details
+          </div>
 
-              <div class="ir-field">
-                <label class="ir-label">Description of Incident *</label>
-                <span class="ir-sublabel">Include date/time incident occurred or was discovered</span>
-                {% if form.incident_description.errors %}<div class="ir-field-error">{{ form.incident_description.errors }}</div>{% endif %}
-                {{ form.incident_description }}
-              </div>
+          <div class="ir-field">
+            <label class="ir-label" for="{{ form.incident_description.id_for_label }}">
+              Description of Incident *
+              <span class="ir-char-counter" id="counter_incident_description">0 / 2000</span>
+            </label>
+            <span class="ir-sublabel">Include date/time incident occurred or was discovered</span>
+            {% if form.incident_description.errors %}<div class="ir-field-error">{{ form.incident_description.errors }}</div>{% endif %}
+            {{ form.incident_description }}
+            <div class="ir-field-error-msg" id="err_incident_description" style="display:none;"></div>
+          </div>
 
-              <div class="ir-field">
-                <label class="ir-label">Corrective / Preventive Actions Taken</label>
-                <span class="ir-sublabel">Describe actions already taken to address the incident</span>
-                {% if form.corrective_actions.errors %}<div class="ir-field-error">{{ form.corrective_actions.errors }}</div>{% endif %}
-                {{ form.corrective_actions }}
-              </div>
-            </div>
+          <div class="ir-field">
+            <label class="ir-label" for="{{ form.corrective_actions.id_for_label }}">
+              Corrective / Preventive Actions Taken
+              <span class="ir-char-counter" id="counter_corrective_actions">0 / 2000</span>
+            </label>
+            <span class="ir-sublabel">Describe actions already taken to address the incident</span>
+            {% if form.corrective_actions.errors %}<div class="ir-field-error">{{ form.corrective_actions.errors }}</div>{% endif %}
+            {{ form.corrective_actions }}
           </div>
 
           <hr class="ir-form-divider">
 
           <!-- Section 3: Financial & Reputational Impact -->
-          <div class="vfm-progressive-region">
-            <div class="vfm-region-inner is-entering">
-              <div class="ir-section-label">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><polyline points="12 16 12 16"/></svg>
-                Financial &amp; Reputational Impact
-              </div>
+          <div class="ir-section-label">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><polyline points="12 16 12 16"/></svg>
+            Financial &amp; Reputational Impact
+          </div>
 
-              <table class="ir-fin-table">
-                <thead>
-                  <tr>
-                    <th>Financial Impact Category</th>
-                    <th>Local Currency</th>
-                    <th>Foreign Currency</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td>Potential Loss</td>
-                    <td>{{ form.potential_loss_local }}</td>
-                    <td>{{ form.potential_loss_foreign }}</td>
-                  </tr>
-                  <tr>
-                    <td>Actual Loss</td>
-                    <td>{{ form.actual_loss_local }}</td>
-                    <td>{{ form.actual_loss_foreign }}</td>
-                  </tr>
-                  <tr>
-                    <td>Amount Recovered</td>
-                    <td>{{ form.amount_recovered_local }}</td>
-                    <td>{{ form.amount_recovered_foreign }}</td>
-                  </tr>
-                </tbody>
-              </table>
+          <!-- Financial table — mobile data-labels injected via JS -->
+          <div class="ir-fin-table-wrap">
+            <table class="ir-fin-table" id="irFinTable">
+              <thead>
+                <tr>
+                  <th>Financial Impact Category</th>
+                  <th>Local Currency (MWK)</th>
+                  <th>Foreign Currency (USD)</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td data-label="">Potential Loss</td>
+                  <td data-label="Local Currency (MWK)">{{ form.potential_loss_local }}</td>
+                  <td data-label="Foreign Currency (USD)">{{ form.potential_loss_foreign }}</td>
+                </tr>
+                <tr>
+                  <td data-label="">Actual Loss</td>
+                  <td data-label="Local Currency (MWK)">{{ form.actual_loss_local }}</td>
+                  <td data-label="Foreign Currency (USD)">{{ form.actual_loss_foreign }}</td>
+                </tr>
+                <tr>
+                  <td data-label="">Amount Recovered</td>
+                  <td data-label="Local Currency (MWK)">{{ form.amount_recovered_local }}</td>
+                  <td data-label="Foreign Currency (USD)">{{ form.amount_recovered_foreign }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
 
-              <div class="ir-form-grid">
-                <div class="ir-field">
-                  <label class="ir-label">Reputational Risk *</label>
-                  {% if form.reputational_risk_level.errors %}<div class="ir-field-error">{{ form.reputational_risk_level.errors }}</div>{% endif %}
-                  {{ form.reputational_risk_level }}
-                  <span class="ir-sublabel" style="margin-top:4px;">Select the reputational risk level</span>
-                </div>
-                <div class="ir-field">
-                  <label class="ir-label">Reputational Risk Description</label>
-                  {% if form.reputational_risk_description.errors %}<div class="ir-field-error">{{ form.reputational_risk_description.errors }}</div>{% endif %}
-                  {{ form.reputational_risk_description }}
-                </div>
-              </div>
+          <div class="ir-form-grid">
+            <div class="ir-field">
+              <label class="ir-label" for="{{ form.reputational_risk_level.id_for_label }}">Reputational Risk *</label>
+              {% if form.reputational_risk_level.errors %}<div class="ir-field-error">{{ form.reputational_risk_level.errors }}</div>{% endif %}
+              {{ form.reputational_risk_level }}
+              <span class="ir-sublabel" style="margin-top:4px;">Select the reputational risk level</span>
+              <div class="ir-field-error-msg" id="err_reputational_risk_level" style="display:none;"></div>
+            </div>
+            <div class="ir-field">
+              <label class="ir-label" for="{{ form.reputational_risk_description.id_for_label }}">Reputational Risk Description</label>
+              {% if form.reputational_risk_description.errors %}<div class="ir-field-error">{{ form.reputational_risk_description.errors }}</div>{% endif %}
+              {{ form.reputational_risk_description }}
             </div>
           </div>
 
           <hr class="ir-form-divider">
 
           <!-- Section 4: Signature -->
-          <div class="vfm-progressive-region">
-            <div class="vfm-region-inner is-entering">
-              <div class="ir-section-label">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 3a2.828 2.828 0 114 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg>
-                Signature Authorization
-              </div>
+          <div class="ir-section-label">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 3a2.828 2.828 0 114 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg>
+            Signature Authorization
+          </div>
 
-              <div class="ir-sig-area" id="irSigContainer" role="button" tabindex="0" title="Click to add signature">
-                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#bdc1c6" stroke-width="1.5" style="margin-bottom:6px;"><path d="M17 3a2.828 2.828 0 114 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg>
-                <p style="font-size:12.5px;color:#80868b;margin:0 0 2px;">Click to add your signature</p>
-                <span style="font-size:11px;color:#9aa0a6;">Draw or upload a photo of your signature</span>
-              </div>
+          <div class="ir-sig-area" id="irSigContainer" role="button" tabindex="0" title="Click to add signature" aria-label="Click to add your signature">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#bdc1c6" stroke-width="1.5" style="margin-bottom:6px;"><path d="M17 3a2.828 2.828 0 114 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg>
+            <p style="font-size:12.5px;color:#80868b;margin:0 0 2px;">Click to add your signature</p>
+            <span style="font-size:11px;color:#9aa0a6;">Draw or upload a photo of your signature</span>
+          </div>
 
-              <div class="ir-sig-display" id="irSigDisplay">
-                <img id="irSigImage" src="" alt="Signature" />
-              </div>
-
-              {{ form.signature_data }}
-              {% if form.signature_data.errors %}<div class="ir-field-error" style="margin-top:4px;">{{ form.signature_data.errors }}</div>{% endif %}
-
-              <div class="ir-field" style="margin-top:14px;">
-                <label class="ir-label">Notes</label>
-                {% if form.notes.errors %}<div class="ir-field-error">{{ form.notes.errors }}</div>{% endif %}
-                {{ form.notes }}
-              </div>
-
-              <div class="ir-field">
-                <label class="ir-label">Evidence Screenshot</label>
-                <span class="ir-sublabel">Paste from clipboard or upload a screenshot as evidence</span>
-                <div class="ir-paste-area" id="irEvidencePaste" tabindex="0">
-                  Click here, then paste your screenshot with Ctrl+V, or choose a file below.
-                </div>
-                <div style="display:flex;gap:8px;align-items:center;margin-top:8px;">
-                  <input type="file" id="irEvidenceUpload" accept="image/*" style="flex:1;padding:5px;border:1px solid #dadce0;border-radius:4px;font-size:12px;font-family:inherit;" />
-                  <button type="button" class="ir-btn" id="irEvidenceClear">Clear</button>
-                </div>
-                <div id="irEvidencePreview" style="display:none;margin-top:8px;">
-                  <img id="irEvidenceImg" src="" alt="Evidence preview" style="max-width:100%;max-height:180px;border:1px solid #e8eaed;border-radius:4px;padding:4px;background:#fff;" />
-                </div>
-                {{ form.evidence_image_data }}
-                {% if form.evidence_image_data.errors %}<div class="ir-field-error">{{ form.evidence_image_data.errors }}</div>{% endif %}
-              </div>
-
-              <span style="font-size:11px;color:#80868b;">*Your signature is required to submit this report</span>
+          <div class="ir-sig-display" id="irSigDisplay">
+            <img id="irSigImage" src="" alt="Your signature" />
+            <div style="margin-top:6px;">
+              <button type="button" class="ir-btn" style="font-size:11px;padding:3px 10px;" id="irChangeSigBtn">Change Signature</button>
             </div>
           </div>
+
+          {{ form.signature_data }}
+          {% if form.signature_data.errors %}<div class="ir-field-error" style="margin-top:4px;">{{ form.signature_data.errors }}</div>{% endif %}
+          <div class="ir-field-error-msg" id="err_signature_data" style="display:none;"></div>
+
+          <div class="ir-field" style="margin-top:14px;">
+            <label class="ir-label" for="{{ form.notes.id_for_label }}">
+              Notes
+              <span class="ir-char-counter" id="counter_notes">0 / 500</span>
+            </label>
+            {% if form.notes.errors %}<div class="ir-field-error">{{ form.notes.errors }}</div>{% endif %}
+            {{ form.notes }}
+          </div>
+
+          <div class="ir-field">
+            <label class="ir-label">Evidence Screenshot</label>
+            <span class="ir-sublabel">Paste from clipboard or upload a screenshot as evidence</span>
+            <div class="ir-paste-area" id="irEvidencePaste" tabindex="0" role="button" aria-label="Click here then paste evidence screenshot">
+              Click here, then paste your screenshot with Ctrl+V / Cmd+V, or choose a file below.
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap;">
+              <input type="file" id="irEvidenceUpload" accept="image/*" style="flex:1;min-width:0;padding:5px;border:1px solid #dadce0;border-radius:4px;font-size:12px;font-family:inherit;" />
+              <button type="button" class="ir-btn" id="irEvidenceClear">Clear</button>
+            </div>
+            <div id="irEvidencePreview" style="display:none;margin-top:8px;">
+              <img id="irEvidenceImg" src="" alt="Evidence preview" style="max-width:100%;max-height:180px;border:1px solid #e8eaed;border-radius:4px;padding:4px;background:#fff;" />
+            </div>
+            {{ form.evidence_image_data }}
+            {% if form.evidence_image_data.errors %}<div class="ir-field-error">{{ form.evidence_image_data.errors }}</div>{% endif %}
+          </div>
+
+          <span style="font-size:11px;color:#80868b;">* Your signature is required to submit this report</span>
 
           <hr class="ir-form-divider">
 
           <!-- Section 5: Important Notes -->
-          <div class="vfm-progressive-region">
-            <div class="vfm-region-inner is-entering">
-              <div class="ir-info-box">
-                <h6>
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
-                  Important Instructions
-                </h6>
-                <ul>
-                  <li><strong>1.</strong> Report all incidents to Operational Risk within 24 hours by telephone</li>
-                  <li><strong>2.</strong> Submit signed copy to Operational Risk Manager and electronic copy to Head of Department</li>
-                  <li><strong>3.</strong> Report should be factual and brief. Attach supportive documents where applicable</li>
-                </ul>
-              </div>
-            </div>
+          <div class="ir-info-box">
+            <h6>
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+              Important Instructions
+            </h6>
+            <ul>
+              <li><strong>1.</strong> Report all incidents to Operational Risk within 24 hours by telephone</li>
+              <li><strong>2.</strong> Submit signed copy to Operational Risk Manager and electronic copy to Head of Department</li>
+              <li><strong>3.</strong> Report should be factual and brief. Attach supportive documents where applicable</li>
+            </ul>
           </div>
 
           <!-- Form actions -->
-          <div class="vfm-progressive-region">
-            <div class="vfm-region-inner is-entering">
-              <div class="ir-form-actions">
-                <button type="reset" class="ir-btn">
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 102.13-9.36L1 10"/></svg>
-                  Reset
-                </button>
-                <button type="button" class="ir-btn ir-btn-primary" id="submitReportBtn">
-                  <span id="submitReportBtnText" style="display:inline-flex;align-items:center;gap:4px;">
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
-                    Submit Report
-                  </span>
-                </button>
-              </div>
-            </div>
+          <div class="ir-form-actions">
+            <button type="button" class="ir-btn" id="irSaveDraftBtn">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+              Save Draft
+            </button>
+            <button type="reset" class="ir-btn" id="irResetBtn">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 102.13-9.36L1 10"/></svg>
+              Reset
+            </button>
+            <button type="button" class="ir-btn ir-btn-primary" id="submitReportBtn">
+              <span id="submitReportBtnText" style="display:inline-flex;align-items:center;gap:4px;">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+                Submit Report
+              </span>
+            </button>
           </div>
 
         </form>
@@ -624,7 +819,48 @@
 
 </div><!-- /ir-page -->
 
-<!-- Signature Modal -->
+<!-- ═══════════════════════════ SLIDE-OVER PANEL ═══════════════════════════ -->
+<div class="ir-slideover-backdrop" id="irSlideoverBackdrop"></div>
+<div class="ir-slideover" id="irSlideover" role="dialog" aria-modal="true" aria-label="Incident Report Details">
+  <div class="ir-slideover-head">
+    <span class="ir-slideover-title">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#c2410c" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+      <span id="irSlideoverTitleText">Incident Report</span>
+    </span>
+    <button class="ir-slideover-close" id="irSlideoverClose" aria-label="Close panel">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </button>
+  </div>
+  <div class="ir-slideover-body" id="irSlideoverBody">
+    <div class="ir-slideover-loading" id="irSlideoverLoading">
+      <div style="display:inline-flex;gap:4px;margin-bottom:10px;">
+        <span class="ir-dot"></span><span class="ir-dot"></span><span class="ir-dot"></span>
+      </div>
+      <p style="font-size:12px;color:#80868b;">Loading report details…</p>
+    </div>
+    <div id="irSlideoverContent" style="display:none;"></div>
+    <div id="irSlideoverError" class="ir-slideover-error" style="display:none;">
+      <p id="irSlideoverErrorMsg">Failed to load report.</p>
+      <button class="ir-btn" id="irSlideoverRetry">Retry</button>
+    </div>
+  </div>
+  <div class="ir-slideover-toolbar" id="irSlideoverToolbar" style="display:none;">
+    <a href="#" id="irSlideoverFullView" class="ir-btn">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+      Full View
+    </a>
+    <a href="#" id="irSlideoverExportPdf" class="ir-btn">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+      Export PDF
+    </a>
+    <button type="button" class="ir-btn ir-btn-danger" id="irSlideoverDeleteBtn" style="margin-left:auto;">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/></svg>
+      Trash
+    </button>
+  </div>
+</div>
+
+<!-- ═══════════════════════════ SIGNATURE MODAL ═══════════════════════════ -->
 <div class="ir-modal-overlay" id="irSigModalOverlay">
   <div class="ir-modal ir-sig-modal">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
@@ -632,7 +868,7 @@
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#c2410c" stroke-width="2"><path d="M17 3a2.828 2.828 0 114 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg>
         Add Your Signature
       </h5>
-      <button onclick="irCloseSigModal()" style="background:none;border:none;cursor:pointer;color:#5f6368;padding:2px;line-height:0;">
+      <button onclick="irCloseSigModal()" style="background:none;border:none;cursor:pointer;color:#5f6368;padding:2px;line-height:0;" aria-label="Close signature modal">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
       </button>
     </div>
@@ -651,7 +887,7 @@
     <div class="ir-sig-pane active" id="irSigPaneDraw">
       <label style="font-size:12px;font-weight:500;display:block;margin-bottom:8px;">Draw your signature below:</label>
       <canvas id="irSignatureCanvas" height="180"></canvas>
-      <p style="font-size:11px;color:#80868b;margin:6px 0 12px;">Use your mouse or touchpad to sign</p>
+      <p style="font-size:11px;color:#80868b;margin:6px 0 12px;">Use your mouse or finger to sign</p>
       <div style="display:flex;gap:8px;">
         <button type="button" class="ir-btn" id="irClearSigBtn">
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/></svg>
@@ -666,8 +902,8 @@
 
     <div class="ir-sig-pane" id="irSigPaneUpload">
       <label style="font-size:12px;font-weight:500;display:block;margin-bottom:8px;">Select signature image:</label>
-      <div style="display:flex;gap:8px;margin-bottom:8px;">
-        <input type="file" id="irSigUploadInput" accept="image/*" style="flex:1;padding:5px;border:1px solid #dadce0;border-radius:4px;font-size:12px;font-family:inherit;" />
+      <div style="display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
+        <input type="file" id="irSigUploadInput" accept="image/*" style="flex:1;min-width:0;padding:5px;border:1px solid #dadce0;border-radius:4px;font-size:12px;font-family:inherit;" />
         <button class="ir-btn" type="button" id="irUploadSigBtn">
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 16 12 12 8 16"/><line x1="12" y1="12" x2="12" y2="21"/><path d="M20.39 18.39A5 5 0 0018 9h-1.26A8 8 0 103 16.3"/></svg>
           Upload
@@ -691,7 +927,7 @@
   </div>
 </div>
 
-<!-- Delete Report Modal -->
+<!-- ═══════════════════════════ DELETE REPORT MODAL ═══════════════════════════ -->
 <div class="ir-modal-overlay" id="irDeleteOverlay">
   <div class="ir-modal">
     <div style="display:flex;align-items:flex-start;gap:12px;">
@@ -710,7 +946,26 @@
   </div>
 </div>
 
-<!-- Submit Confirmation Modal -->
+<!-- ═══════════════════════════ RESET CONFIRM MODAL ═══════════════════════════ -->
+<div class="ir-modal-overlay" id="irResetOverlay">
+  <div class="ir-modal">
+    <div style="display:flex;align-items:flex-start;gap:12px;">
+      <div class="ir-modal-icon" style="background:#fef7e0;color:#a07500;">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 102.13-9.36L1 10"/></svg>
+      </div>
+      <div>
+        <h5>Clear all fields?</h5>
+        <p>This will reset the entire form and discard your saved draft. This cannot be undone.</p>
+      </div>
+    </div>
+    <div class="ir-modal-btns">
+      <button class="ir-modal-cancel" id="irResetCancel">Keep editing</button>
+      <button class="ir-modal-confirm-danger" id="irResetConfirm">Clear form</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════ SUBMIT CONFIRMATION MODAL ═══════════════════════════ -->
 <div class="ir-modal-overlay" id="irSubmitOverlay">
   <div class="ir-modal">
     <div style="display:flex;align-items:flex-start;gap:12px;">
@@ -742,7 +997,25 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
 <script>
-/* ── Tab switching ── */
+/* ═══════════════════════════════════════════════════════
+   UTILITIES
+═══════════════════════════════════════════════════════ */
+function getCookie(name) {
+  var m = document.cookie.match(new RegExp('(?:^|; )' + name.replace(/([.$?*|{}()\[\]\\\/\+^])/g,'\\$1') + '=([^;]*)'));
+  return m ? decodeURIComponent(m[1]) : '';
+}
+
+function irToast(msg, ok) {
+  document.querySelectorAll('.__ir-toast').forEach(function(t){ t.remove(); });
+  var el = document.createElement('div');
+  el.className = '__ir-toast';
+  el.style.cssText = 'background:' + (ok ? '#1e8e3e' : '#d93025') + ';color:#fff;';
+  el.setAttribute('role', 'status');
+  el.textContent = (ok ? '✓ ' : '✗ ') + msg;
+  document.body.appendChild(el);
+  setTimeout(function(){ el.style.transition='opacity .25s'; el.style.opacity='0'; setTimeout(function(){ el.remove(); }, 260); }, 2500);
+}
+
 function irSwitchTab(tab) {
   document.querySelectorAll('.ir-tab').forEach(function(t){ t.classList.remove('active'); });
   document.querySelectorAll('.ir-pane').forEach(function(p){ p.classList.remove('active'); });
@@ -759,7 +1032,6 @@ function irSwitchTab(tab) {
   }
 }
 
-/* ── Sig modal ── */
 function irOpenSigModal() { document.getElementById('irSigModalOverlay').classList.add('open'); irInitCanvas(); }
 function irCloseSigModal() { document.getElementById('irSigModalOverlay').classList.remove('open'); }
 function irSigSwitchTab(tab) {
@@ -769,23 +1041,654 @@ function irSigSwitchTab(tab) {
   document.getElementById('irSigPane' + tab.charAt(0).toUpperCase() + tab.slice(1)).classList.add('active');
 }
 
-/* ── Toast ── */
-function irToast(msg, ok) {
-  document.querySelectorAll('.__ir-toast').forEach(function(t){ t.remove(); });
-  var el = document.createElement('div');
-  el.className = '__ir-toast';
-  el.style.cssText = 'background:' + (ok ? '#1e8e3e' : '#d93025') + ';color:#fff;';
-  el.textContent = (ok ? '✓ ' : '✗ ') + msg;
-  document.body.appendChild(el);
-  setTimeout(function(){ el.style.transition='opacity .25s'; el.style.opacity='0'; setTimeout(function(){ el.remove(); }, 260); }, 2500);
-}
+/* ═══════════════════════════════════════════════════════
+   AUTOSAVE MODULE
+   - Saves form data to localStorage every 30s and on field change
+   - Restores draft on page load
+   - Shows autosave status bar
+═══════════════════════════════════════════════════════ */
+(function initAutosaveModule() {
+  if (window.__irAutosaveInit) return;
+  window.__irAutosaveInit = true;
 
-function getCookie(name) {
-  var m = document.cookie.match(new RegExp('(?:^|; )' + name.replace(/([.$?*|{}()\[\]\\\/\+^])/g,'\\$1') + '=([^;]*)'));
-  return m ? decodeURIComponent(m[1]) : '';
-}
+  var DRAFT_KEY   = 'ir_draft_v1';
+  var DRAFT_TS_KEY = 'ir_draft_ts_v1';
+  var autosaveBar  = null;
+  var autosaveText = null;
+  var unsavedBanner = null;
+  var saveTimer    = null;
+  var isDirty      = false;
+  var isSaving     = false;
 
-/* ═══════════════════════════════ MAIN MODULE ═══════════════════════════════ */
+  /* Fields to save — add more names as needed */
+  var SAVEABLE_FIELDS = [
+    'report_date', 'branch_department',
+    'incident_description', 'corrective_actions',
+    'potential_loss_local', 'potential_loss_foreign',
+    'actual_loss_local', 'actual_loss_foreign',
+    'amount_recovered_local', 'amount_recovered_foreign',
+    'reputational_risk_level', 'reputational_risk_description',
+    'notes'
+  ];
+
+  function getFieldEl(name) {
+    return document.querySelector('[name="' + name + '"]') ||
+           document.getElementById('id_' + name);
+  }
+
+  function collectFormData() {
+    var data = {};
+    SAVEABLE_FIELDS.forEach(function(name) {
+      var el = getFieldEl(name);
+      if (el) data[name] = el.value;
+    });
+    /* Save signature & evidence separately (large base64) */
+    var sigEl = document.getElementById('id_signature_data') || document.getElementById('signatureData');
+    if (sigEl && sigEl.value) data['__signature_data'] = sigEl.value;
+    var evEl = document.getElementById('id_evidence_image_data') || document.getElementById('evidenceImageData');
+    if (evEl && evEl.value) data['__evidence_image_data'] = evEl.value;
+    return data;
+  }
+
+  function restoreFormData(data) {
+    SAVEABLE_FIELDS.forEach(function(name) {
+      if (data[name] === undefined) return;
+      var el = getFieldEl(name);
+      if (!el) return;
+      el.value = data[name];
+      /* Trigger char counters */
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    /* Restore signature */
+    if (data['__signature_data']) {
+      var sigDataInput = document.getElementById('id_signature_data') || document.getElementById('signatureData');
+      if (sigDataInput) sigDataInput.value = data['__signature_data'];
+      var sigImage = document.getElementById('irSigImage');
+      if (sigImage) sigImage.src = data['__signature_data'];
+      var sigDisplay = document.getElementById('irSigDisplay');
+      if (sigDisplay) sigDisplay.classList.add('show');
+      var sigContainer = document.getElementById('irSigContainer');
+      if (sigContainer) sigContainer.classList.add('has-sig');
+    }
+    /* Restore evidence */
+    if (data['__evidence_image_data']) {
+      var evDataInput = document.getElementById('id_evidence_image_data') || document.getElementById('evidenceImageData');
+      if (evDataInput) evDataInput.value = data['__evidence_image_data'];
+      var evImg = document.getElementById('irEvidenceImg');
+      if (evImg) evImg.src = data['__evidence_image_data'];
+      var evPrev = document.getElementById('irEvidencePreview');
+      if (evPrev) evPrev.style.display = 'block';
+      var pasteArea = document.getElementById('irEvidencePaste');
+      if (pasteArea) { pasteArea.textContent = 'Evidence screenshot attached.'; pasteArea.classList.add('has-img'); }
+    }
+  }
+
+  function setAutosaveStatus(status, msg) {
+    if (!autosaveBar) return;
+    autosaveBar.className = 'ir-autosave-bar ' + status;
+    autosaveText.textContent = msg;
+  }
+
+  function saveDraft() {
+    if (!isDirty) return;
+    isSaving = true;
+    setAutosaveStatus('saving', 'Saving draft…');
+    try {
+      var data = collectFormData();
+      /* Check if there's anything worth saving */
+      var hasContent = SAVEABLE_FIELDS.some(function(n){ return data[n] && data[n].trim() !== ''; });
+      if (!hasContent) {
+        setAutosaveStatus('unsaved', 'Start filling the form — your draft will save automatically');
+        isSaving = false; isDirty = false;
+        return;
+      }
+      localStorage.setItem(DRAFT_KEY, JSON.stringify(data));
+      localStorage.setItem(DRAFT_TS_KEY, String(Date.now()));
+      isDirty = false; isSaving = false;
+      var now = new Date();
+      var ts = now.toLocaleTimeString([], { hour:'2-digit', minute:'2-digit' });
+      setAutosaveStatus('saved', 'Draft saved automatically at ' + ts);
+      if (unsavedBanner) unsavedBanner.classList.remove('visible');
+    } catch(e) {
+      isSaving = false;
+      setAutosaveStatus('error', 'Could not save draft — storage may be full');
+    }
+  }
+
+  function scheduleSave() {
+    isDirty = true;
+    setAutosaveStatus('unsaved', 'Unsaved changes…');
+    if (unsavedBanner) unsavedBanner.classList.add('visible');
+    if (saveTimer) clearTimeout(saveTimer);
+    saveTimer = setTimeout(saveDraft, 30000); /* 30-second autosave */
+  }
+
+  function clearDraft() {
+    try {
+      localStorage.removeItem(DRAFT_KEY);
+      localStorage.removeItem(DRAFT_TS_KEY);
+    } catch(e) {}
+    isDirty = false;
+    if (saveTimer) clearTimeout(saveTimer);
+    setAutosaveStatus('unsaved', 'Start filling the form — your draft will save automatically');
+    if (unsavedBanner) unsavedBanner.classList.remove('visible');
+  }
+
+  function checkExistingDraft() {
+    try {
+      var raw = localStorage.getItem(DRAFT_KEY);
+      var ts  = localStorage.getItem(DRAFT_TS_KEY);
+      if (!raw) return;
+      var data = JSON.parse(raw);
+      var hasContent = SAVEABLE_FIELDS.some(function(n){ return data[n] && data[n].trim() !== ''; });
+      if (!hasContent) return;
+      var ago = ts ? Math.round((Date.now() - parseInt(ts, 10)) / 60000) : null;
+      var agoStr = ago !== null ? (ago < 1 ? 'just now' : ago + ' minute' + (ago !== 1 ? 's' : '') + ' ago') : '';
+      restoreFormData(data);
+      isDirty = false;
+      setAutosaveStatus('saved', 'Draft restored' + (agoStr ? ' (saved ' + agoStr + ')' : ''));
+      if (unsavedBanner) unsavedBanner.classList.add('visible');
+    } catch(e) {}
+  }
+
+  document.addEventListener('DOMContentLoaded', function() {
+    autosaveBar  = document.getElementById('irAutosaveBar');
+    autosaveText = document.getElementById('irAutosaveText');
+    unsavedBanner = document.getElementById('irUnsavedBanner');
+
+    var form = document.getElementById('incidentReportForm');
+    if (!form) return;
+
+    /* Attach change listeners to all saveable fields */
+    SAVEABLE_FIELDS.forEach(function(name) {
+      var el = getFieldEl(name);
+      if (!el) return;
+      el.addEventListener('input',  scheduleSave);
+      el.addEventListener('change', scheduleSave);
+    });
+
+    /* Manual save draft button */
+    var saveDraftBtn = document.getElementById('irSaveDraftBtn');
+    if (saveDraftBtn) {
+      saveDraftBtn.addEventListener('click', function() {
+        if (saveTimer) clearTimeout(saveTimer);
+        saveDraft();
+        irToast('Draft saved', true);
+      });
+    }
+
+    /* Discard draft button */
+    var discardBtn = document.getElementById('irDiscardDraftBtn');
+    if (discardBtn) {
+      discardBtn.addEventListener('click', function() {
+        clearDraft();
+        form.reset();
+        /* Reset signature & evidence UI */
+        var sigDisplay = document.getElementById('irSigDisplay');
+        if (sigDisplay) sigDisplay.classList.remove('show');
+        var sigContainer = document.getElementById('irSigContainer');
+        if (sigContainer) sigContainer.classList.remove('has-sig');
+        var sigDataInput = document.getElementById('id_signature_data');
+        if (sigDataInput) sigDataInput.value = '';
+        var evDataInput = document.getElementById('id_evidence_image_data');
+        if (evDataInput) evDataInput.value = '';
+        var evPrev = document.getElementById('irEvidencePreview');
+        if (evPrev) evPrev.style.display = 'none';
+        var pasteArea = document.getElementById('irEvidencePaste');
+        if (pasteArea) { pasteArea.textContent = 'Click here, then paste your screenshot with Ctrl+V / Cmd+V, or choose a file below.'; pasteArea.classList.remove('has-img'); }
+        irToast('Draft discarded', true);
+      });
+    }
+
+    /* Clear draft on successful submit */
+    form.addEventListener('irFormSubmitted', function() { clearDraft(); });
+
+    /* Warn before leaving page with unsaved changes */
+    window.addEventListener('beforeunload', function(e) {
+      if (isDirty) {
+        e.preventDefault();
+        e.returnValue = 'You have unsaved changes. Are you sure you want to leave?';
+        return e.returnValue;
+      }
+    });
+
+    /* Check for existing draft when create tab opens */
+    document.getElementById('irTabCreate').addEventListener('click', function() {
+      setTimeout(checkExistingDraft, 80);
+    });
+    /* Also check immediately if create pane is active */
+    if (document.getElementById('irPaneCreate').classList.contains('active')) {
+      setTimeout(checkExistingDraft, 150);
+    }
+
+    /* Expose clearDraft globally for submit flow */
+    window.__irClearDraft = clearDraft;
+    window.__irMarkDirty  = scheduleSave;
+  });
+})();
+
+/* ═══════════════════════════════════════════════════════
+   INLINE VALIDATION MODULE
+   - onBlur field validation with error messages
+   - Character counters on textareas
+   - Validates required fields before submit
+═══════════════════════════════════════════════════════ */
+(function initValidationModule() {
+  if (window.__irValidationInit) return;
+  window.__irValidationInit = true;
+
+  /* Validation rules: { fieldName: { required, minLength, maxLength, type } } */
+  var RULES = {
+    report_date:                 { required: true, label: 'Report date' },
+    branch_department:           { required: true, label: 'Branch / Department' },
+    incident_description:        { required: true, minLength: 10, maxLength: 2000, label: 'Incident description' },
+    corrective_actions:          { maxLength: 2000, label: 'Corrective actions' },
+    reputational_risk_level:     { required: true, label: 'Reputational risk level' },
+    reputational_risk_description:{ maxLength: 1000, label: 'Risk description' },
+    notes:                       { maxLength: 500, label: 'Notes' },
+    potential_loss_local:        { type: 'number', label: 'Potential loss (local)' },
+    potential_loss_foreign:      { type: 'number', label: 'Potential loss (foreign)' },
+    actual_loss_local:           { type: 'number', label: 'Actual loss (local)' },
+    actual_loss_foreign:         { type: 'number', label: 'Actual loss (foreign)' },
+    amount_recovered_local:      { type: 'number', label: 'Amount recovered (local)' },
+    amount_recovered_foreign:    { type: 'number', label: 'Amount recovered (foreign)' },
+  };
+
+  /* Character counter config */
+  var COUNTERS = {
+    incident_description:  { max: 2000, id: 'counter_incident_description' },
+    corrective_actions:    { max: 2000, id: 'counter_corrective_actions' },
+    notes:                 { max: 500,  id: 'counter_notes' },
+  };
+
+  function getFieldEl(name) {
+    return document.querySelector('[name="' + name + '"]') ||
+           document.getElementById('id_' + name);
+  }
+
+  function getErrEl(name) {
+    return document.getElementById('err_' + name);
+  }
+
+  function showError(name, msg) {
+    var el  = getFieldEl(name);
+    var err = getErrEl(name);
+    if (el)  { el.classList.add('field-error'); el.classList.remove('field-valid'); }
+    if (err) {
+      err.innerHTML = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg> ' + msg;
+      err.style.display = 'flex';
+    }
+  }
+
+  function clearError(name) {
+    var el  = getFieldEl(name);
+    var err = getErrEl(name);
+    if (el)  { el.classList.remove('field-error'); }
+    if (err) { err.style.display = 'none'; err.textContent = ''; }
+  }
+
+  function showValid(name) {
+    var el = getFieldEl(name);
+    if (el) { el.classList.remove('field-error'); el.classList.add('field-valid'); }
+  }
+
+  function validateField(name) {
+    var rule = RULES[name]; if (!rule) return true;
+    var el   = getFieldEl(name); if (!el) return true;
+    var val  = (el.value || '').trim();
+
+    if (rule.required && !val) {
+      showError(name, rule.label + ' is required.');
+      return false;
+    }
+    if (val && rule.type === 'number') {
+      var num = parseFloat(val);
+      if (isNaN(num) || num < 0) {
+        showError(name, 'Please enter a valid positive number.');
+        return false;
+      }
+    }
+    if (val && rule.minLength && val.length < rule.minLength) {
+      showError(name, rule.label + ' must be at least ' + rule.minLength + ' characters.');
+      return false;
+    }
+    if (val && rule.maxLength && val.length > rule.maxLength) {
+      showError(name, rule.label + ' must not exceed ' + rule.maxLength + ' characters.');
+      return false;
+    }
+    clearError(name);
+    if (val) showValid(name);
+    return true;
+  }
+
+  function validateAll() {
+    var valid = true;
+    Object.keys(RULES).forEach(function(name) {
+      if (!validateField(name)) valid = false;
+    });
+    /* Signature check */
+    var sigDataInput = document.getElementById('id_signature_data') || document.getElementById('signatureData');
+    if (!sigDataInput || !sigDataInput.value) {
+      var errEl = document.getElementById('err_signature_data');
+      if (errEl) {
+        errEl.innerHTML = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg> Signature is required before submitting.';
+        errEl.style.display = 'flex';
+      }
+      valid = false;
+    } else {
+      var errEl2 = document.getElementById('err_signature_data');
+      if (errEl2) errEl2.style.display = 'none';
+    }
+    return valid;
+  }
+
+  function updateCounter(name) {
+    var cfg = COUNTERS[name]; if (!cfg) return;
+    var el  = getFieldEl(name); if (!el) return;
+    var ctr = document.getElementById(cfg.id); if (!ctr) return;
+    var len = (el.value || '').length;
+    ctr.textContent = len + ' / ' + cfg.max;
+    ctr.className = 'ir-char-counter';
+    if (len > cfg.max * 0.9) ctr.classList.add('warn');
+    if (len > cfg.max)       { ctr.classList.remove('warn'); ctr.classList.add('danger'); }
+  }
+
+  document.addEventListener('DOMContentLoaded', function() {
+    /* Bind onBlur validation + input listeners */
+    Object.keys(RULES).forEach(function(name) {
+      var el = getFieldEl(name); if (!el) return;
+      el.addEventListener('blur', function() { validateField(name); });
+      el.addEventListener('input', function() {
+        updateCounter(name);
+        /* Clear error on typing */
+        clearError(name);
+        el.classList.remove('field-error');
+      });
+    });
+    /* Initialize char counters */
+    Object.keys(COUNTERS).forEach(updateCounter);
+
+    /* Expose validateAll globally for submit flow */
+    window.__irValidateAll = validateAll;
+  });
+})();
+
+/* ═══════════════════════════════════════════════════════
+   SLIDE-OVER PANEL MODULE
+═══════════════════════════════════════════════════════ */
+(function initSlideoverModule() {
+  if (window.__irSlideoverInit) return;
+  window.__irSlideoverInit = true;
+
+  var slideover      = null;
+  var backdrop       = null;
+  var loading        = null;
+  var content        = null;
+  var errorBox       = null;
+  var errorMsg       = null;
+  var toolbar        = null;
+  var titleText      = null;
+  var fullViewLink   = null;
+  var exportPdfLink  = null;
+  var deleteBtn      = null;
+  var retryBtn       = null;
+  var currentReportId= null;
+  var currentDetailUrl = null;
+  var focusTrapEls   = null;
+  var lastFocus      = null;
+
+  function escHtml(s) {
+    return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+  }
+
+  function fmtDate(iso) {
+    if (!iso) return '—';
+    var d = new Date(iso+'T12:00:00');
+    if (isNaN(d.getTime())) return iso;
+    return d.toLocaleDateString('en-GB', { day:'2-digit', month:'short', year:'numeric' });
+  }
+
+  function fmtCurrency(val, symbol) {
+    if (val === null || val === undefined || val === '') return '—';
+    var n = parseFloat(val);
+    if (isNaN(n)) return '—';
+    return (symbol||'') + n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  var STATUS_LABELS = { submitted:'Submitted', under_review:'Under Review', resolved:'Resolved', draft:'Draft', trashed:'Trashed' };
+  var STATUS_BADGE  = { submitted:'badge-submitted', under_review:'badge-under_review', resolved:'badge-resolved', draft:'badge-draft', trashed:'badge-trashed' };
+
+  function buildDetailHtml(r) {
+    var html = '';
+
+    /* Identification section */
+    html += '<div class="ir-detail-section">';
+    html += '<div class="ir-detail-section-title">Report Identification</div>';
+    html += detailRow('Ref No.',      escHtml(r.ir_ref_no));
+    html += detailRow('Report Date',  fmtDate(r.report_date));
+    html += detailRow('Department',   escHtml(r.branch_department||'—'));
+    html += detailRow('Status',       '<span class="ir-badge '+(STATUS_BADGE[r.status]||'badge-draft')+'">'+(STATUS_LABELS[r.status]||r.status)+'</span>');
+    html += detailRow('Submitted By', escHtml(r.submitted_by_display||'—'));
+    html += '</div>';
+
+    /* Incident details */
+    html += '<div class="ir-detail-section">';
+    html += '<div class="ir-detail-section-title">Incident Details</div>';
+    html += '<div style="margin-bottom:8px;"><div style="font-size:11px;color:#80868b;margin-bottom:4px;">Description</div>';
+    html += '<div class="ir-detail-text">' + escHtml(r.incident_description||'—') + '</div></div>';
+    if (r.corrective_actions) {
+      html += '<div><div style="font-size:11px;color:#80868b;margin-bottom:4px;">Corrective Actions</div>';
+      html += '<div class="ir-detail-text">' + escHtml(r.corrective_actions) + '</div></div>';
+    }
+    html += '</div>';
+
+    /* Financial impact */
+    html += '<div class="ir-detail-section">';
+    html += '<div class="ir-detail-section-title">Financial Impact</div>';
+    html += detailRow('Potential Loss (MWK)', fmtCurrency(r.potential_loss_local, 'MWK '));
+    html += detailRow('Potential Loss (USD)', fmtCurrency(r.potential_loss_foreign, 'USD '));
+    html += detailRow('Actual Loss (MWK)',    fmtCurrency(r.actual_loss_local, 'MWK '));
+    html += detailRow('Actual Loss (USD)',    fmtCurrency(r.actual_loss_foreign, 'USD '));
+    html += detailRow('Recovered (MWK)',      fmtCurrency(r.amount_recovered_local, 'MWK '));
+    html += detailRow('Recovered (USD)',      fmtCurrency(r.amount_recovered_foreign, 'USD '));
+    html += '</div>';
+
+    /* Reputational risk */
+    html += '<div class="ir-detail-section">';
+    html += '<div class="ir-detail-section-title">Reputational Risk</div>';
+    html += detailRow('Risk Level', escHtml(r.reputational_risk_level||'—'));
+    if (r.reputational_risk_description) {
+      html += '<div style="margin-top:6px;"><div style="font-size:11px;color:#80868b;margin-bottom:4px;">Risk Description</div>';
+      html += '<div class="ir-detail-text">' + escHtml(r.reputational_risk_description) + '</div></div>';
+    }
+    html += '</div>';
+
+    /* Signature & evidence */
+    if (r.signature_data || r.evidence_image_data) {
+      html += '<div class="ir-detail-section">';
+      html += '<div class="ir-detail-section-title">Supporting Materials</div>';
+      if (r.signature_data) {
+        html += '<div style="margin-bottom:10px;"><div style="font-size:11px;color:#80868b;margin-bottom:4px;">Signature</div>';
+        html += '<img src="' + escHtml(r.signature_data) + '" alt="Signature" style="max-width:100%;max-height:100px;border:1px solid #e8eaed;border-radius:4px;padding:4px;background:#fff;" /></div>';
+      }
+      if (r.evidence_image_data) {
+        html += '<div><div style="font-size:11px;color:#80868b;margin-bottom:4px;">Evidence Screenshot</div>';
+        html += '<img src="' + escHtml(r.evidence_image_data) + '" alt="Evidence" style="max-width:100%;border:1px solid #e8eaed;border-radius:4px;padding:4px;background:#fff;" /></div>';
+      }
+      html += '</div>';
+    }
+
+    /* Notes */
+    if (r.notes) {
+      html += '<div class="ir-detail-section">';
+      html += '<div class="ir-detail-section-title">Notes</div>';
+      html += '<div class="ir-detail-text">' + escHtml(r.notes) + '</div>';
+      html += '</div>';
+    }
+
+    return html;
+  }
+
+  function detailRow(key, val) {
+    return '<div class="ir-detail-row"><span class="ir-detail-key">' + key + '</span><span class="ir-detail-val">' + val + '</span></div>';
+  }
+
+  /* ── Focus trap ── */
+  function trapFocus(e) {
+    if (!slideover || !slideover.classList.contains('open')) return;
+    var focusable = Array.from(slideover.querySelectorAll(
+      'button:not([disabled]), a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+    )).filter(function(el){ return !el.closest('[style*="display:none"]'); });
+    if (!focusable.length) return;
+    var first = focusable[0], last = focusable[focusable.length - 1];
+    if (e.key === 'Tab') {
+      if (e.shiftKey) { if (document.activeElement === first) { last.focus(); e.preventDefault(); } }
+      else            { if (document.activeElement === last)  { first.focus(); e.preventDefault(); } }
+    }
+    if (e.key === 'Escape') closeSlideOver();
+  }
+
+  function openSlideover() {
+    if (!slideover) return;
+    lastFocus = document.activeElement;
+    slideover.classList.add('open');
+    backdrop.classList.add('open');
+    document.body.style.overflow = 'hidden';
+    document.addEventListener('keydown', trapFocus);
+    setTimeout(function(){
+      var closeBtn = document.getElementById('irSlideoverClose');
+      if (closeBtn) closeBtn.focus();
+    }, 280);
+  }
+
+  function closeSlideOver() {
+    if (!slideover) return;
+    slideover.classList.remove('open');
+    backdrop.classList.remove('open');
+    document.body.style.overflow = '';
+    document.removeEventListener('keydown', trapFocus);
+    if (lastFocus) lastFocus.focus();
+    currentReportId = null;
+  }
+
+  function showLoading() {
+    if (loading) loading.style.display = 'block';
+    if (content) content.style.display = 'none';
+    if (errorBox) errorBox.style.display = 'none';
+    if (toolbar)  toolbar.style.display = 'none';
+  }
+
+  function showContent(html, report) {
+    if (loading) loading.style.display = 'none';
+    if (errorBox) errorBox.style.display = 'none';
+    if (content) { content.innerHTML = html; content.style.display = 'block'; }
+    if (toolbar)  toolbar.style.display = 'flex';
+    if (report && fullViewLink)  fullViewLink.href  = report.detail_url  || '#';
+    if (report && exportPdfLink) exportPdfLink.href = report.export_pdf_url || '#';
+    if (report && deleteBtn) {
+      deleteBtn.style.display = (report.can_be_trashed && report.status !== 'trashed') ? 'inline-flex' : 'none';
+    }
+    if (report && titleText) titleText.textContent = report.ir_ref_no || 'Incident Report';
+  }
+
+  function showError(msg) {
+    if (loading) loading.style.display = 'none';
+    if (content) content.style.display = 'none';
+    if (toolbar)  toolbar.style.display = 'none';
+    if (errorBox) { errorBox.style.display = 'block'; }
+    if (errorMsg) errorMsg.textContent = msg || 'Failed to load report details.';
+  }
+
+  /* ── Fetch report detail from the existing detail URL ── */
+  function loadReport(reportId, detailUrl) {
+    if (!reportId || !detailUrl) return;
+    currentReportId  = reportId;
+    currentDetailUrl = detailUrl;
+    showLoading();
+    openSlideover();
+    if (titleText) titleText.textContent = 'Loading…';
+
+    fetch(detailUrl, {
+      headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+      cache: 'no-store'
+    })
+    .then(function(r) {
+      if (!r.ok) throw new Error('Server returned ' + r.status);
+      var ct = r.headers.get('content-type') || '';
+      if (ct.indexOf('application/json') !== -1) return r.json();
+      /* If the view returns HTML (non-AJAX), parse key fields from the page */
+      return r.text().then(function(html) {
+        /* Fallback: we can't parse arbitrary HTML, so show a link */
+        return { __html_fallback: true, detail_url: detailUrl, ir_ref_no: 'Report #' + reportId };
+      });
+    })
+    .then(function(data) {
+      if (data.__html_fallback) {
+        /* The view doesn't support JSON — show a friendly fallback */
+        showContent(
+          '<div style="text-align:center;padding:30px 20px;">' +
+          '<p style="font-size:13px;color:#5f6368;margin-bottom:12px;">This report can be viewed in full detail mode.</p>' +
+          '<a href="' + escHtml(data.detail_url) + '" class="ir-btn ir-btn-primary" style="display:inline-flex;align-items:center;gap:6px;">Open Full View <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg></a>' +
+          '</div>',
+          data
+        );
+        return;
+      }
+      if (!data.success && data.error) throw new Error(data.error);
+      var report = data.report || data;
+      showContent(buildDetailHtml(report), report);
+    })
+    .catch(function(err) {
+      showError(err.message || 'Failed to load report details.');
+    });
+  }
+
+  /* ── Expose open function globally so table click handlers can call it ── */
+  window.__irOpenSlideover   = loadReport;
+  window.__irCloseSlideover  = closeSlideOver;
+
+  document.addEventListener('DOMContentLoaded', function() {
+    slideover    = document.getElementById('irSlideover');
+    backdrop     = document.getElementById('irSlideoverBackdrop');
+    loading      = document.getElementById('irSlideoverLoading');
+    content      = document.getElementById('irSlideoverContent');
+    errorBox     = document.getElementById('irSlideoverError');
+    errorMsg     = document.getElementById('irSlideoverErrorMsg');
+    toolbar      = document.getElementById('irSlideoverToolbar');
+    titleText    = document.getElementById('irSlideoverTitleText');
+    fullViewLink = document.getElementById('irSlideoverFullView');
+    exportPdfLink= document.getElementById('irSlideoverExportPdf');
+    deleteBtn    = document.getElementById('irSlideoverDeleteBtn');
+    retryBtn     = document.getElementById('irSlideoverRetry');
+
+    if (!slideover) return;
+
+    var closeBtn = document.getElementById('irSlideoverClose');
+    if (closeBtn)  closeBtn.addEventListener('click',  closeSlideOver);
+    if (backdrop)  backdrop.addEventListener('click',  closeSlideOver);
+
+    if (retryBtn) {
+      retryBtn.addEventListener('click', function() {
+        if (currentReportId && currentDetailUrl) loadReport(currentReportId, currentDetailUrl);
+      });
+    }
+
+    /* Slide-over delete triggers the main delete modal */
+    if (deleteBtn) {
+      deleteBtn.addEventListener('click', function() {
+        closeSlideOver();
+        /* Trigger existing delete flow */
+        setTimeout(function() {
+          if (window.__irTriggerDelete) window.__irTriggerDelete(currentReportId, '');
+        }, 300);
+      });
+    }
+  });
+})();
+
+/* ═══════════════════════════════════════════════════════
+   REPORTS DASHBOARD MODULE
+═══════════════════════════════════════════════════════ */
 (function initReportsDashboardModule() {
   if (window.__vfmReportsDashboardInit) return;
   window.__vfmReportsDashboardInit = true;
@@ -850,7 +1753,6 @@ function getCookie(name) {
     var activeSearchQuery = '';
     var tableFetchController = null;
     var skel = window.VfmSkeleton;
-    var skelTpl = skel ? skel.templates : {};
 
     var parseUrl = function(url) {
       var u = new URL(url, window.location.origin);
@@ -934,6 +1836,7 @@ function getCookie(name) {
       var searchQuery = payload.search_query||'';
       var rows = payload.reports||[];
       var page = payload.page||1; var numPages = payload.num_pages||1;
+
       var pageHref = function(p){
         var params=new URLSearchParams();
         if(currentStatus&&currentStatus!=='all') params.set('status',currentStatus);
@@ -950,10 +1853,30 @@ function getCookie(name) {
       }
 
       var esc = function(s){ return String(s||'').replace(/</g,'&lt;'); };
+
       var body = rows.map(function(r){
         var del = (currentStatus!=='trashed'&&r.can_be_trashed)
           ? '<button type="button" class="ir-btn ir-btn-danger delete-report" data-report-id="'+r.id+'" data-report-ref="'+esc(r.ir_ref_no)+'" title="Move to Trash" style="padding:4px 8px;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/></svg></button>' : '';
-        return '<tr><td>'+esc(r.ir_ref_no)+'</td><td style="font-size:12px;color:#5f6368;">'+fmtDate(r.report_date)+'</td><td style="font-size:12px;color:#5f6368;">'+esc(r.branch_department||'')+'</td><td>'+statusBadge(r.status)+'</td><td style="font-size:12px;color:#5f6368;">'+esc(r.submitted_by_display||'')+'</td><td><div style="display:inline-flex;gap:5px;align-items:center;justify-content:center;"><a href="'+r.detail_url+'" class="ir-btn" style="padding:4px 8px;" title="View Details"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></a><a href="'+r.export_pdf_url+'" class="ir-btn" style="padding:4px 8px;" title="Export PDF"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></a>'+del+'</div></td></tr>';
+
+        /* ── View button now opens slide-over ── */
+        var viewBtn = '<button type="button" class="ir-btn ir-slideover-view-btn" '
+          + 'data-report-id="'+r.id+'" data-detail-url="'+esc(r.detail_url||'')+'" '
+          + 'title="Quick View" style="padding:4px 8px;">'
+          + '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>'
+          + '</button>';
+
+        return '<tr>'
+          + '<td>'+esc(r.ir_ref_no)+'</td>'
+          + '<td style="font-size:12px;color:#5f6368;">'+fmtDate(r.report_date)+'</td>'
+          + '<td style="font-size:12px;color:#5f6368;" class="hide-sm">'+esc(r.branch_department||'')+'</td>'
+          + '<td>'+statusBadge(r.status)+'</td>'
+          + '<td style="font-size:12px;color:#5f6368;" class="hide-sm">'+esc(r.submitted_by_display||'')+'</td>'
+          + '<td><div style="display:inline-flex;gap:5px;align-items:center;justify-content:center;">'
+          + viewBtn
+          + '<a href="'+r.export_pdf_url+'" class="ir-btn" style="padding:4px 8px;" title="Export PDF"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></a>'
+          + del
+          + '</div></td>'
+          + '</tr>';
       }).join('');
 
       var pag = '';
@@ -963,7 +1886,9 @@ function getCookie(name) {
         pag = '<div class="ir-pag"><span>Page '+page+' of '+numPages+'</span><div class="ir-pag-btns">'+prev+next+'</div></div>';
       }
 
-      return '<div class="ir-table-wrap"><table class="ir-table"><thead><tr><th>Ref No.</th><th>Date</th><th>Department</th><th>Status</th><th>Submitted By</th><th>Actions</th></tr></thead><tbody>'+body+'</tbody></table></div>'+pag;
+      return '<div class="ir-table-wrap"><table class="ir-table"><thead><tr>'
+        + '<th>Ref No.</th><th>Date</th><th class="hide-sm">Department</th><th>Status</th><th class="hide-sm">Submitted By</th><th>Actions</th>'
+        + '</tr></thead><tbody>'+body+'</tbody></table></div>'+pag;
     };
 
     var renderChart = function() {
@@ -1000,14 +1925,15 @@ function getCookie(name) {
 
       var reportsBase = container.dataset.reportsBaseUrl||window.location.pathname;
       var xh = {'X-Requested-With':'XMLHttpRequest'};
+      var skelTpl = skel ? skel.templates : {};
 
       if (scope.stats&&skel&&skelTpl.statsCards) skel.applySkeleton(statsRegion, skelTpl.statsCards());
       if (scope.chart) { if(reportsChartInstance){reportsChartInstance.destroy();reportsChartInstance=null;} if(skel&&skelTpl.chart) skel.applySkeleton(chartRegion, skelTpl.chart()); }
       if (scope.table&&skel&&skelTpl.table) skel.applySkeleton(tableRegion, skelTpl.table());
 
-      var statsUrl = container.dataset.apiStatsUrl;
-      var chartUrl = container.dataset.apiChartUrl+'?status='+encodeURIComponent(parsed.status);
-      var tableUrl = container.dataset.apiTableUrl+'?status='+encodeURIComponent(parsed.status)+'&page='+encodeURIComponent(parsed.page)+(parsed.q?'&q='+encodeURIComponent(parsed.q):'');
+      var statsUrl  = container.dataset.apiStatsUrl;
+      var chartUrl  = container.dataset.apiChartUrl+'?status='+encodeURIComponent(parsed.status);
+      var tableUrl  = container.dataset.apiTableUrl+'?status='+encodeURIComponent(parsed.status)+'&page='+encodeURIComponent(parsed.page)+(parsed.q?'&q='+encodeURIComponent(parsed.q):'');
 
       var finSwap = function(r){ if(token!==dashboardLoadToken) return; if(skel) skel.finishSwap(r); };
 
@@ -1039,10 +1965,8 @@ function getCookie(name) {
         fetch(tableUrl,{headers:xh,cache:'no-store',signal:tableFetchController.signal}).then(function(r){return r.json();}).then(function(data){
           if(token!==dashboardLoadToken) return;
           if(!data.success) throw new Error(data.error||'Failed to load reports');
-          var statsForTable = cachedDashboardStats;
-          if(skel) skel.setContent(tableRegion, buildTableHtml(data, statsForTable, reportsBase));
+          if(skel) skel.setContent(tableRegion, buildTableHtml(data, cachedDashboardStats, reportsBase));
           finSwap(tableRegion);
-          // update tab badge
           var badge = document.querySelector('#irTabReports .ir-tab-badge');
           var cnt = typeof data.total_count==='number' ? data.total_count : 0;
           if(cnt>0){ if(badge) badge.textContent=String(cnt); else{ var b=document.createElement('span'); b.className='ir-tab-badge'; b.textContent=String(cnt); document.getElementById('irTabReports').appendChild(b); } }
@@ -1062,12 +1986,13 @@ function getCookie(name) {
     };
 
     var bindInteractions = function() {
-      // Go-to-create buttons
+      /* Go-to-create buttons */
       document.querySelectorAll('#goToCreateBtn').forEach(function(btn){
         if(btn.dataset.bound==='1') return; btn.dataset.bound='1';
         btn.addEventListener('click', function(){ irSwitchTab('create'); });
       });
-      // Status filter
+
+      /* Status filter */
       var statusSel = document.getElementById('reportStatusFilter');
       if (statusSel&&statusSel.dataset.boundStatus!=='1') {
         statusSel.dataset.boundStatus='1';
@@ -1076,7 +2001,8 @@ function getCookie(name) {
           loadDashboard(buildUrl({status:statusSel.value||'all',page:'1',q:''}));
         });
       }
-      // Ajax links & pag buttons
+
+      /* Ajax links & pagination */
       document.querySelectorAll('#reportsDynamicContainer a.ajax-reports-link, #reportsDynamicContainer button.ajax-reports-link').forEach(function(el){
         if(el.dataset.boundAjax==='1') return; el.dataset.boundAjax='1';
         el.addEventListener('click', function(e){
@@ -1084,7 +2010,20 @@ function getCookie(name) {
           loadDashboard(el.href||el.dataset.href, true);
         });
       });
-      // Export CSV
+
+      /* ── Slide-over view buttons ── */
+      document.querySelectorAll('.ir-slideover-view-btn').forEach(function(btn){
+        if(btn.dataset.boundSo==='1') return; btn.dataset.boundSo='1';
+        btn.addEventListener('click', function(e){
+          e.preventDefault();
+          e.stopPropagation();
+          var rid = btn.dataset.reportId;
+          var du  = btn.dataset.detailUrl;
+          if(window.__irOpenSlideover) window.__irOpenSlideover(rid, du);
+        });
+      });
+
+      /* Export CSV */
       var exportBtn = document.getElementById('exportCsvBtn');
       if(exportBtn&&exportBtn.dataset.boundExport!=='1'){
         exportBtn.dataset.boundExport='1';
@@ -1096,24 +2035,29 @@ function getCookie(name) {
           var url=URL.createObjectURL(blob); var a=document.createElement('a'); a.href=url; a.download='incident-reports.csv'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
         });
       }
-      // Delete buttons
+
+      /* Delete buttons */
       document.querySelectorAll('.delete-report').forEach(function(btn){
         if(btn.dataset.boundDelete==='1') return; btn.dataset.boundDelete='1';
         btn.addEventListener('click', function(){
-          pendingDeleteReportId = btn.dataset.reportId||'';
-          var ref = btn.dataset.reportRef||'this report';
-          var t = document.getElementById('irDeleteText');
-          if(t) t.textContent='This will move incident report '+ref+' to trash.';
-          document.getElementById('irDeleteOverlay').classList.add('open');
+          if(window.__irTriggerDelete) window.__irTriggerDelete(btn.dataset.reportId||'', btn.dataset.reportRef||'');
         });
       });
     };
 
-    // Delete confirm
-    var delCancel = document.getElementById('irDeleteCancel');
+    /* ── Expose trigger-delete globally so slide-over can use it ── */
+    window.__irTriggerDelete = function(reportId, reportRef) {
+      pendingDeleteReportId = reportId;
+      var t = document.getElementById('irDeleteText');
+      if(t) t.textContent = 'This will move incident report '+(reportRef||reportId)+' to trash.';
+      document.getElementById('irDeleteOverlay').classList.add('open');
+    };
+
+    /* Delete modal */
+    var delCancel  = document.getElementById('irDeleteCancel');
     var delConfirm = document.getElementById('irDeleteConfirm');
     var delOverlay = document.getElementById('irDeleteOverlay');
-    if(delCancel) delCancel.addEventListener('click', function(){ delOverlay.classList.remove('open'); });
+    if(delCancel)  delCancel.addEventListener('click', function(){ delOverlay.classList.remove('open'); });
     if(delOverlay) delOverlay.addEventListener('click', function(e){ if(e.target===delOverlay) delOverlay.classList.remove('open'); });
     if(delConfirm) {
       delConfirm.addEventListener('click', async function(){
@@ -1124,7 +2068,9 @@ function getCookie(name) {
           var data=await r.json();
           if(!r.ok||!data.success) throw new Error(data.error||'Error moving report to trash');
           delOverlay.classList.remove('open');
+          if(window.__irCloseSlideover) window.__irCloseSlideover();
           await loadDashboard(window.location.href,false);
+          irToast('Report moved to trash', true);
         } catch(err){
           delOverlay.classList.remove('open');
           irToast(err.message||'Error moving report to trash', false);
@@ -1133,6 +2079,25 @@ function getCookie(name) {
         }
       });
     }
+
+    /* Modal focus traps */
+    [
+      { overlayId: 'irDeleteOverlay', cancelId: 'irDeleteCancel', confirmId: 'irDeleteConfirm' },
+      { overlayId: 'irSubmitOverlay', cancelId: 'irSubmitCancel', confirmId: 'irSubmitConfirm' },
+      { overlayId: 'irResetOverlay',  cancelId: 'irResetCancel',  confirmId: 'irResetConfirm' },
+    ].forEach(function(cfg) {
+      var overlay = document.getElementById(cfg.overlayId);
+      if (!overlay) return;
+      overlay.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') overlay.classList.remove('open');
+        if (e.key !== 'Tab') return;
+        var focusable = Array.from(overlay.querySelectorAll('button:not([disabled])'));
+        if (!focusable.length) return;
+        var first = focusable[0], last = focusable[focusable.length-1];
+        if (e.shiftKey) { if (document.activeElement===first) { last.focus(); e.preventDefault(); } }
+        else            { if (document.activeElement===last)  { first.focus(); e.preventDefault(); } }
+      });
+    });
 
     window.addEventListener('popstate', function(){
       var parsed=parseUrl(window.location.href); activeSearchQuery=parsed.q||'';
@@ -1151,10 +2116,12 @@ function getCookie(name) {
       var ts=document.getElementById('topbarPageSearchInput'); if(ts&&activeSearchQuery) ts.value=activeSearchQuery;
       loadDashboard(window.location.href,false);
     }
-  }); // DOMContentLoaded
+  });
 })();
 
-/* ═══════════════════════════════ SIGNATURE MODULE ═══════════════════════════════ */
+/* ═══════════════════════════════════════════════════════
+   SIGNATURE MODULE
+═══════════════════════════════════════════════════════ */
 (function initSignatureModule() {
   if (window.__vfmReportsSignatureInit) return;
   window.__vfmReportsSignatureInit = true;
@@ -1167,16 +2134,16 @@ function getCookie(name) {
     var canvas = document.getElementById('irSignatureCanvas');
     if (!canvas) return;
     var wrap = canvas.parentElement;
-    if (wrap) canvas.width = Math.max(wrap.offsetWidth - 4, 300);
-    else canvas.width = 520;
-    canvas.height = 180;
+    var w = wrap ? Math.max(wrap.offsetWidth - 4, 260) : 480;
+    canvas.width  = w;
+    canvas.height = window.innerWidth < 480 ? 140 : 180;
     if (!canvasCtx) {
       canvasCtx = canvas.getContext('2d');
-      canvasCtx.strokeStyle = '#000';
-      canvasCtx.lineWidth = 2;
-      canvasCtx.lineCap = 'round';
-      canvasCtx.lineJoin = 'round';
     }
+    canvasCtx.strokeStyle = '#000';
+    canvasCtx.lineWidth   = 2.2;
+    canvasCtx.lineCap     = 'round';
+    canvasCtx.lineJoin    = 'round';
   }
   window.irInitCanvas = irInitCanvas;
 
@@ -1186,33 +2153,45 @@ function getCookie(name) {
     var sigImage     = document.getElementById('irSigImage');
     var sigDataInput = document.getElementById('id_signature_data') || document.getElementById('signatureData');
     var canvas       = document.getElementById('irSignatureCanvas');
+    var changeSigBtn = document.getElementById('irChangeSigBtn');
 
-    // Open modal
     if (sigContainer) {
       sigContainer.addEventListener('click', irOpenSigModal);
       sigContainer.addEventListener('keypress', function(e){ if(e.key==='Enter'||e.key===' ') irOpenSigModal(); });
     }
-
-    // Close overlay on backdrop click
-    var sigOverlay = document.getElementById('irSigModalOverlay');
-    if (sigOverlay) sigOverlay.addEventListener('click', function(e){ if(e.target===sigOverlay) irCloseSigModal(); });
-
-    // Drawing
-    if (canvas) {
-      canvas.addEventListener('mousedown', function(e){ isDrawing=true; var r=canvas.getBoundingClientRect(); canvasCtx.beginPath(); canvasCtx.moveTo(e.clientX-r.left,e.clientY-r.top); });
-      canvas.addEventListener('mousemove', function(e){ if(!isDrawing) return; var r=canvas.getBoundingClientRect(); canvasCtx.lineTo(e.clientX-r.left,e.clientY-r.top); canvasCtx.stroke(); });
-      canvas.addEventListener('mouseup', function(){ isDrawing=false; });
-      canvas.addEventListener('mouseout', function(){ isDrawing=false; });
-      canvas.addEventListener('touchstart', function(e){ isDrawing=true; var r=canvas.getBoundingClientRect(),t=e.touches[0]; canvasCtx.beginPath(); canvasCtx.moveTo(t.clientX-r.left,t.clientY-r.top); e.preventDefault(); },{passive:false});
-      canvas.addEventListener('touchmove', function(e){ if(!isDrawing) return; var r=canvas.getBoundingClientRect(),t=e.touches[0]; canvasCtx.lineTo(t.clientX-r.left,t.clientY-r.top); canvasCtx.stroke(); e.preventDefault(); },{passive:false});
-      canvas.addEventListener('touchend', function(){ isDrawing=false; });
+    if (changeSigBtn) {
+      changeSigBtn.addEventListener('click', irOpenSigModal);
     }
 
-    // Clear
+    var sigOverlay = document.getElementById('irSigModalOverlay');
+    if (sigOverlay) {
+      sigOverlay.addEventListener('click', function(e){ if(e.target===sigOverlay) irCloseSigModal(); });
+      sigOverlay.addEventListener('keydown', function(e){
+        if (e.key === 'Escape') irCloseSigModal();
+        if (e.key !== 'Tab') return;
+        var focusable = Array.from(sigOverlay.querySelectorAll('button:not([disabled]), input, canvas[tabindex]'));
+        if (!focusable.length) return;
+        var first = focusable[0], last = focusable[focusable.length-1];
+        if (e.shiftKey) { if(document.activeElement===first) { last.focus(); e.preventDefault(); } }
+        else            { if(document.activeElement===last)  { first.focus(); e.preventDefault(); } }
+      });
+    }
+
+    if (canvas) {
+      /* Mouse events */
+      canvas.addEventListener('mousedown', function(e){ isDrawing=true; var r=canvas.getBoundingClientRect(); canvasCtx.beginPath(); canvasCtx.moveTo(e.clientX-r.left,e.clientY-r.top); e.preventDefault(); });
+      canvas.addEventListener('mousemove', function(e){ if(!isDrawing) return; var r=canvas.getBoundingClientRect(); canvasCtx.lineTo(e.clientX-r.left,e.clientY-r.top); canvasCtx.stroke(); });
+      canvas.addEventListener('mouseup',   function(){ isDrawing=false; });
+      canvas.addEventListener('mouseleave',function(){ isDrawing=false; });
+      /* Touch events — prevents page scroll while drawing */
+      canvas.addEventListener('touchstart', function(e){ isDrawing=true; var r=canvas.getBoundingClientRect(),t=e.touches[0]; canvasCtx.beginPath(); canvasCtx.moveTo(t.clientX-r.left,t.clientY-r.top); e.preventDefault(); },{passive:false});
+      canvas.addEventListener('touchmove',  function(e){ if(!isDrawing) return; var r=canvas.getBoundingClientRect(),t=e.touches[0]; canvasCtx.lineTo(t.clientX-r.left,t.clientY-r.top); canvasCtx.stroke(); e.preventDefault(); },{passive:false});
+      canvas.addEventListener('touchend',   function(){ isDrawing=false; });
+    }
+
     var clearBtn = document.getElementById('irClearSigBtn');
     if (clearBtn&&canvas) clearBtn.addEventListener('click', function(){ if(canvasCtx) canvasCtx.clearRect(0,0,canvas.width,canvas.height); });
 
-    // Confirm draw
     var confirmDraw = document.getElementById('irConfirmDrawBtn');
     if (confirmDraw) {
       confirmDraw.addEventListener('click', function(){
@@ -1220,20 +2199,21 @@ function getCookie(name) {
         var empty = !canvasCtx.getImageData(0,0,canvas.width,canvas.height).data.some(function(c){return c!==0;});
         if (empty) { irToast('Please draw your signature first', false); return; }
         var data = canvas.toDataURL('image/png');
-        if (sigDataInput) sigDataInput.value = data;
-        if (sigImage) sigImage.src = data;
-        if (sigDisplay) sigDisplay.classList.add('show');
-        if (sigContainer) sigContainer.classList.add('has-sig');
+        if (sigDataInput) { sigDataInput.value = data; if(window.__irMarkDirty) window.__irMarkDirty(); }
+        if (sigImage)     sigImage.src = data;
+        if (sigDisplay)   sigDisplay.classList.add('show');
+        if (sigContainer) { sigContainer.style.display='none'; }
+        var errEl = document.getElementById('err_signature_data');
+        if (errEl) errEl.style.display = 'none';
         irCloseSigModal();
       });
     }
 
-    // Upload
-    var uploadInput = document.getElementById('irSigUploadInput');
-    var uploadBtn   = document.getElementById('irUploadSigBtn');
-    var uploadPrev  = document.getElementById('irUploadPreview');
-    var uploadPrevImg= document.getElementById('irUploadPreviewImg');
-    var confirmUpload= document.getElementById('irConfirmUploadBtn');
+    var uploadInput   = document.getElementById('irSigUploadInput');
+    var uploadBtn     = document.getElementById('irUploadSigBtn');
+    var uploadPrev    = document.getElementById('irUploadPreview');
+    var uploadPrevImg = document.getElementById('irUploadPreviewImg');
+    var confirmUpload = document.getElementById('irConfirmUploadBtn');
 
     if (uploadBtn&&uploadInput) uploadBtn.addEventListener('click', function(){ uploadInput.click(); });
     if (uploadInput) {
@@ -1247,42 +2227,44 @@ function getCookie(name) {
     if (confirmUpload) {
       confirmUpload.addEventListener('click', function(){
         var data = uploadPrevImg.src;
-        if(sigDataInput) sigDataInput.value=data;
-        if(sigImage) sigImage.src=data;
-        if(sigDisplay) sigDisplay.classList.add('show');
-        if(sigContainer) sigContainer.classList.add('has-sig');
+        if(sigDataInput) { sigDataInput.value=data; if(window.__irMarkDirty) window.__irMarkDirty(); }
+        if(sigImage)     sigImage.src=data;
+        if(sigDisplay)   sigDisplay.classList.add('show');
+        if(sigContainer) sigContainer.style.display='none';
+        var errEl = document.getElementById('err_signature_data');
+        if (errEl) errEl.style.display = 'none';
         irCloseSigModal();
         uploadInput.value=''; uploadPrev.style.display='none'; confirmUpload.style.display='none';
       });
     }
 
-    // Evidence paste
-    var pasteArea   = document.getElementById('irEvidencePaste');
-    var evidenceUp  = document.getElementById('irEvidenceUpload');
-    var evidencePrev= document.getElementById('irEvidencePreview');
-    var evidenceImg = document.getElementById('irEvidenceImg');
+    /* Evidence */
+    var pasteArea    = document.getElementById('irEvidencePaste');
+    var evidenceUp   = document.getElementById('irEvidenceUpload');
+    var evidencePrev = document.getElementById('irEvidencePreview');
+    var evidenceImg  = document.getElementById('irEvidenceImg');
     var evidenceClear= document.getElementById('irEvidenceClear');
-    var evidenceData= document.getElementById('id_evidence_image_data')||document.getElementById('evidenceImageData');
+    var evidenceData = document.getElementById('id_evidence_image_data')||document.getElementById('evidenceImageData');
 
     var setEvidence = function(data){
-      if(evidenceData) evidenceData.value=data;
-      if(evidenceImg) evidenceImg.src=data;
+      if(evidenceData) { evidenceData.value=data; if(window.__irMarkDirty) window.__irMarkDirty(); }
+      if(evidenceImg)  evidenceImg.src=data;
       if(evidencePrev) evidencePrev.style.display='block';
-      if(pasteArea){ pasteArea.textContent='Evidence screenshot attached.'; pasteArea.classList.add('has-img'); }
+      if(pasteArea)  { pasteArea.textContent='Evidence screenshot attached.'; pasteArea.classList.add('has-img'); }
     };
     var clearEvidence = function(){
       if(evidenceData) evidenceData.value='';
-      if(evidenceImg) evidenceImg.src='';
+      if(evidenceImg)  evidenceImg.src='';
       if(evidencePrev) evidencePrev.style.display='none';
-      if(evidenceUp) evidenceUp.value='';
-      if(pasteArea){ pasteArea.textContent='Click here, then paste your screenshot with Ctrl+V, or choose a file below.'; pasteArea.classList.remove('has-img'); }
+      if(evidenceUp)   evidenceUp.value='';
+      if(pasteArea)  { pasteArea.textContent='Click here, then paste your screenshot with Ctrl+V / Cmd+V, or choose a file below.'; pasteArea.classList.remove('has-img'); }
     };
 
     if(pasteArea) pasteArea.addEventListener('paste', function(e){
-      var items=e.clipboardData&&e.clipboardData.items?e.clipboardData.items:[];
-      var item=Array.from(items).find(function(i){ return i.type&&i.type.indexOf('image')===0; });
+      var items = e.clipboardData&&e.clipboardData.items ? e.clipboardData.items : [];
+      var item  = Array.from(items).find(function(i){ return i.type&&i.type.indexOf('image')===0; });
       if(!item) return;
-      var file=item.getAsFile(); if(!file) return;
+      var file = item.getAsFile(); if(!file) return;
       var reader=new FileReader(); reader.onload=function(ev){ setEvidence(ev.target.result); }; reader.readAsDataURL(file);
     });
     if(evidenceUp) evidenceUp.addEventListener('change', function(e){
@@ -1291,7 +2273,7 @@ function getCookie(name) {
     });
     if(evidenceClear) evidenceClear.addEventListener('click', clearEvidence);
 
-    // Submit flow
+    /* ── Submit flow ── */
     var form         = document.getElementById('incidentReportForm');
     var submitBtn    = document.getElementById('submitReportBtn');
     var submitBtnTxt = document.getElementById('submitReportBtnText');
@@ -1303,16 +2285,24 @@ function getCookie(name) {
 
     var openSubmitModal = function(){
       if(missingWarn) missingWarn.style.display=(evidenceData&&evidenceData.value)?'none':'block';
-      if(subConfirm) subConfirm.disabled=false;
+      if(subConfirm)    subConfirm.disabled=false;
       if(subConfirmTxt) subConfirmTxt.textContent='Confirm Submit';
-      if(subOverlay) subOverlay.classList.add('open');
+      if(subOverlay)    subOverlay.classList.add('open');
+      setTimeout(function(){ if(subConfirm) subConfirm.focus(); }, 50);
     };
 
     if(subOverlay) subOverlay.addEventListener('click', function(e){ if(e.target===subOverlay) subOverlay.classList.remove('open'); });
-    if(subCancel) subCancel.addEventListener('click', function(){ allowSubmit=false; subOverlay.classList.remove('open'); });
+    if(subCancel)  subCancel.addEventListener('click',  function(){ allowSubmit=false; subOverlay.classList.remove('open'); });
 
     if(submitBtn) submitBtn.addEventListener('click', function(){
-      if(!sigDataInput||!sigDataInput.value){ irToast('Please add your signature before submitting', false); if(sigContainer) sigContainer.scrollIntoView({behavior:'smooth'}); return; }
+      /* Run inline validation first */
+      if(window.__irValidateAll && !window.__irValidateAll()) {
+        /* Scroll to first error */
+        var firstErr = document.querySelector('.ir-field-error-msg[style*="flex"]');
+        if(firstErr) firstErr.scrollIntoView({ behavior:'smooth', block:'center' });
+        irToast('Please fix the errors before submitting', false);
+        return;
+      }
       openSubmitModal();
     });
 
@@ -1325,13 +2315,49 @@ function getCookie(name) {
         subConfirm.disabled=true;
         if(subConfirmTxt) subConfirmTxt.innerHTML='<span style="display:inline-flex;gap:3px;"><span class="ir-dot"></span><span class="ir-dot"></span><span class="ir-dot"></span></span>';
         subOverlay.classList.remove('open');
-        // loading state on submit button
         if(submitBtn) submitBtn.disabled=true;
         if(submitBtnTxt) submitBtnTxt.innerHTML='<span style="display:inline-flex;gap:3px;"><span class="ir-dot"></span><span class="ir-dot"></span><span class="ir-dot"></span></span>';
+        /* Clear draft on submit */
+        if(window.__irClearDraft) window.__irClearDraft();
+        form.dispatchEvent(new Event('irFormSubmitted'));
         form.requestSubmit();
       });
     }
-  }); // DOMContentLoaded
+
+    /* ── Reset flow — now requires confirmation ── */
+    var resetBtn      = document.getElementById('irResetBtn');
+    var resetOverlay  = document.getElementById('irResetOverlay');
+    var resetCancel   = document.getElementById('irResetCancel');
+    var resetConfirm  = document.getElementById('irResetConfirm');
+
+    if (resetBtn && resetOverlay) {
+      resetBtn.addEventListener('click', function(){ resetOverlay.classList.add('open'); setTimeout(function(){ if(resetCancel) resetCancel.focus(); },50); });
+      if(resetCancel)  resetCancel.addEventListener('click',  function(){ resetOverlay.classList.remove('open'); });
+      if(resetOverlay) resetOverlay.addEventListener('click', function(e){ if(e.target===resetOverlay) resetOverlay.classList.remove('open'); });
+      if(resetConfirm) {
+        resetConfirm.addEventListener('click', function(){
+          resetOverlay.classList.remove('open');
+          if(form) form.reset();
+          if(sigDataInput) sigDataInput.value='';
+          if(sigImage) sigImage.src='';
+          if(sigDisplay) sigDisplay.classList.remove('show');
+          if(sigContainer) { sigContainer.style.display=''; sigContainer.classList.remove('has-sig'); }
+          clearEvidence();
+          if(window.__irClearDraft) window.__irClearDraft();
+          /* Reset validation states */
+          document.querySelectorAll('#incidentReportForm .field-error, #incidentReportForm .field-valid').forEach(function(el){ el.classList.remove('field-error','field-valid'); });
+          document.querySelectorAll('.ir-field-error-msg, .ir-field-valid-msg').forEach(function(el){ el.style.display='none'; el.textContent=''; });
+          /* Reset char counters */
+          ['counter_incident_description','counter_corrective_actions','counter_notes'].forEach(function(id){
+            var el = document.getElementById(id);
+            if(el) { el.textContent = '0 / '+el.textContent.split('/')[1].trim(); el.className='ir-char-counter'; }
+          });
+          irToast('Form cleared', true);
+        });
+      }
+    }
+
+  });
 })();
 </script>
 {% endblock %}
