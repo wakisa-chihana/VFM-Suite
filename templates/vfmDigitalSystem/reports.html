@@ -1882,9 +1882,37 @@ function irSigSwitchTab(tab) {
 
       var pag = '';
       if (numPages>1) {
-        var prev = page>1?'<button class="ir-pag-btn ajax-reports-link" data-href="'+pageHref(page-1)+'">← Prev</button>':'<button class="ir-pag-btn" disabled>← Prev</button>';
-        var next = page<numPages?'<button class="ir-pag-btn ajax-reports-link" data-href="'+pageHref(page+1)+'">Next →</button>':'<button class="ir-pag-btn" disabled>Next →</button>';
-        pag = '<div class="ir-pag"><span>Page '+page+' of '+numPages+'</span><div class="ir-pag-btns">'+prev+next+'</div></div>';
+        var current = parseInt(page,10)||1;
+        var total = parseInt(numPages,10)||1;
+
+        function ph(n){ return pageHref(n); }
+
+        // Prev button
+        var prev = current>1 ? '<button class="ir-pag-btn ajax-reports-link" data-href="'+ph(current-1)+'">← Prev</button>' : '<button class="ir-pag-btn" disabled>← Prev</button>';
+
+        // Window of up to 3 pages centered on current (current ±1), shift when near edges
+        var start = current - 1;
+        var end = current + 1;
+        if (start < 2) { start = 2; end = Math.min(3, total - 1); }
+        if (end > total - 1) { end = total - 1; start = Math.max(2, end - 2); }
+
+        var parts = [];
+        parts.push(1);
+        if (start > 2) parts.push('gap');
+        for (var i = start; i <= end; i++) parts.push(i);
+        if (end < total - 1) parts.push('gap');
+        if (total > 1) parts.push(total);
+
+        var pagesHtml = parts.map(function(p){
+          if (p === 'gap') return '<button class="ir-pag-btn" disabled>&hellip;</button>';
+          if (p === current) return '<button class="ir-pag-btn" disabled aria-current="page">'+p+'</button>';
+          return '<button class="ir-pag-btn ajax-reports-link" data-href="'+ph(p)+'">'+p+'</button>';
+        }).join('');
+
+        // Next button
+        var next = current<total ? '<button class="ir-pag-btn ajax-reports-link" data-href="'+ph(current+1)+'">Next →</button>' : '<button class="ir-pag-btn" disabled>Next →</button>';
+
+        pag = '<div class="ir-pag"><span>Page '+current+' of '+total+'</span><div class="ir-pag-btns">'+prev+pagesHtml+next+'</div></div>';
       }
 
       return '<div class="ir-table-wrap"><table class="ir-table"><thead><tr>'
@@ -2015,12 +2043,27 @@ function irSigSwitchTab(tab) {
       /* ── Slide-over view buttons ── */
       document.querySelectorAll('.ir-slideover-view-btn').forEach(function(btn){
         if(btn.dataset.boundSo==='1') return; btn.dataset.boundSo='1';
+        var btnClickTimer = null;
         btn.addEventListener('click', function(e){
           e.preventDefault();
           e.stopPropagation();
-          var rid = btn.dataset.reportId;
-          var du  = btn.dataset.detailUrl;
-          if(window.__irOpenSlideover) window.__irOpenSlideover(rid, du);
+          if (btnClickTimer) clearTimeout(btnClickTimer);
+          btnClickTimer = setTimeout(function(){
+            var rid = btn.dataset.reportId;
+            var du  = btn.dataset.detailUrl;
+            if(window.__irOpenSlideover) window.__irOpenSlideover(rid, du);
+            btnClickTimer = null;
+          }, 220);
+        });
+        btn.addEventListener('dblclick', function(e){
+          if (btnClickTimer) { clearTimeout(btnClickTimer); btnClickTimer = null; }
+          e.preventDefault();
+          e.stopPropagation();
+          var du = btn.dataset.detailUrl;
+          if (du) {
+            var sep = du.indexOf('?') === -1 ? '?' : '&';
+            window.location.href = du + sep + 'from_url=' + encodeURIComponent(window.location.href);
+          }
         });
       });
 
@@ -2040,12 +2083,27 @@ function irSigSwitchTab(tab) {
       /* Make entire row clickable to open slide-over (but ignore inner buttons/links) */
       document.querySelectorAll('.ir-report-row').forEach(function(tr){
         if(tr.dataset.boundRow==='1') return; tr.dataset.boundRow='1';
+        var rowClickTimer = null;
         tr.addEventListener('click', function(e){
           // Ignore clicks on action controls inside the row
           if (e.target.closest('button, a')) return;
-          var rid = tr.dataset.reportId;
-          var du  = tr.dataset.detailUrl;
-          if(window.__irOpenSlideover) window.__irOpenSlideover(rid, du);
+          if (rowClickTimer) clearTimeout(rowClickTimer);
+          rowClickTimer = setTimeout(function(){
+            var rid = tr.dataset.reportId;
+            var du  = tr.dataset.detailUrl;
+            if(window.__irOpenSlideover) window.__irOpenSlideover(rid, du);
+            rowClickTimer = null;
+          }, 220);
+        });
+        tr.addEventListener('dblclick', function(e){
+          // Ignore dblclicks that originated on action controls
+          if (e.target.closest('button, a')) return;
+          if (rowClickTimer) { clearTimeout(rowClickTimer); rowClickTimer = null; }
+          var du = tr.dataset.detailUrl;
+          if (du) {
+            var sep = du.indexOf('?') === -1 ? '?' : '&';
+            window.location.href = du + sep + 'from_url=' + encodeURIComponent(window.location.href);
+          }
         });
       });
 

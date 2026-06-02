@@ -3328,18 +3328,17 @@ def api_schedule_override_delete(request, schedule_id, override_id):
 @login_required
 @require_http_methods(["GET"])
 def api_active_overrides_count(request):
-    """Get count of currently active schedule overrides."""
+    """Get count of all overrides (not filtered by schedule status)."""
     try:
         from django.utils import timezone
-        from datetime import timedelta
         
         today = timezone.now().date()
         
-        # Count overrides that are active today
-        active_overrides = ScheduleOverride.objects.filter(
+        # Count all OverriddenInstance records that are active today
+        # No filtering by schedule active status
+        active_overrides = OverriddenInstance.objects.filter(
             start_date__lte=today,
-            end_date__gte=today,
-            is_active=True
+            end_date__gte=today
         ).count()
         
         return JsonResponse({

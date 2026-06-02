@@ -591,6 +591,17 @@ class ScheduleManager {
                 this.renderSchedulesTable();
             });
         }
+
+        document.addEventListener('schedule-data-changed', (event) => {
+            if (event && event.detail && event.detail.source === 'schedule-manager') return;
+            console.log('[ScheduleManager] External schedule-data-changed received, reloading schedules.');
+            this.loadSchedules();
+        });
+
+        document.addEventListener('schedule-reload-stats', () => {
+            console.log('[ScheduleManager] schedule-reload-stats received, reloading schedules.');
+            this.loadSchedules();
+        });
     }
 
     /**
@@ -603,20 +614,26 @@ class ScheduleManager {
             const data = await response.json();
 
             if (data.success) {
-                this.schedules = data.schedules;
+                this.schedules = Array.isArray(data.schedules) ? data.schedules : [];
                 this.scheduleDisplayLimit = 15;
                 this.renderSchedulesTable();
                 this.populateScheduleSelects();
                 this.loadRotationSequence();
                 this.updateStats();
                 // Notify other UI components (e.g. FullCalendar) to refresh their data.
-                document.dispatchEvent(new CustomEvent('schedule-data-changed'));
+                document.dispatchEvent(new CustomEvent('schedule-data-changed', { detail: { source: 'schedule-manager' } }));
                 console.log('[ScheduleManager] Schedules loaded:', this.schedules.length);
             } else {
                 console.warn('[ScheduleManager] Failed to load schedules:', data.error);
+                this.schedules = [];
+                this.renderSchedulesTable();
+                this.updateStats();
             }
         } catch (error) {
             console.error('[ScheduleManager] Error loading schedules:', error);
+            this.schedules = [];
+            this.renderSchedulesTable();
+            this.updateStats();
         }
         
         // Always populate member selects
@@ -2078,44 +2095,80 @@ class ScheduleManager {
         if (oldFooter) oldFooter.remove();
         
         const iconMap = {
-            'schedule_created': { symbol: '+', color: 'primary' },
-            'schedule_updated': { symbol: '✎', color: 'info' },
-            'schedule_deleted': { symbol: '🗑', color: 'danger' },
-            'schedule_rotated': { symbol: '↻', color: 'primary' },
-            'member_added': { symbol: '＋', color: 'success' },
-            'member_removed': { symbol: '−', color: 'secondary' },
-            'override_created': { symbol: '✓', color: 'warning' },
-            'override_ended': { symbol: '×', color: 'secondary' },
-            'swap_approved': { symbol: '⇄', color: 'info' },
-            'swap_requested': { symbol: '⇄', color: 'secondary' },
-            'schedule_paused': { symbol: '⏸', color: 'warning' },
-            'schedule_resumed': { symbol: '▶', color: 'success' },
+            'schedule_created': { symbol: '+', color: '#137333' },
+            'schedule_updated': { symbol: '✎', color: '#1A73E8' },
+            'schedule_deleted': { symbol: '🗑', color: '#C5221F' },
+            'schedule_rotated': { symbol: '↻', color: '#C2410C' },
+            'member_added': { symbol: '＋', color: '#137333' },
+            'member_removed': { symbol: '−', color: '#5F6368' },
+            'override_created': { symbol: '✓', color: '#A07500' },
+            'override_ended': { symbol: '×', color: '#5F6368' },
+            'swap_approved': { symbol: '⇄', color: '#1A73E8' },
+            'swap_requested': { symbol: '⇄', color: '#5F6368' },
+            'schedule_paused': { symbol: '⏸', color: '#A07500' },
+            'schedule_resumed': { symbol: '▶', color: '#137333' },
         };
         
         let html = '';
         activities.forEach(activity => {
-            const typeInfo = iconMap[activity.activity_type] || { icon: 'activity', color: 'secondary' };
-            const bgColor = `bg-${typeInfo.color} bg-opacity-10`;
-            const badgeSymbol = typeInfo.symbol || '•';
+            const typeInfo = iconMap[activity.activity_type] || { symbol: '•', color: '#5F6368' };
+            const rgb = this.hexToRgb(typeInfo.color);
             
             html += `
-                <div class="list-group-item border-0 px-3 py-2" data-activity-item="1">
-                    <div class="d-flex gap-2">
-                        <div class="${bgColor} rounded-circle d-flex align-items-center justify-content-center" style="width: 28px; height: 28px;">
-                            <span class="text-${typeInfo.color} fw-bold" style="font-size: 0.74rem; line-height: 1;">${badgeSymbol}</span>
+                <div style="
+                    padding: 6px 8px;
+                    border-bottom: 1px solid #E8EAED;
+                    display: flex;
+                    gap: 6px;
+                    align-items: flex-start;
+                    font-size: 0.6875rem;
+                " data-activity-item="1">
+                    <div style="
+                        width: 24px;
+                        height: 24px;
+                        border-radius: 50%;
+                        display: flex;
+                        align-items: center;
+                        justify-content: center;
+                        flex-shrink: 0;
+                        background-color: rgba(${rgb}, 0.12);
+                        margin-top: 2px;
+                    ">
+                        <span style="
+                            color: ${typeInfo.color};
+                            font-weight: 700;
+                            font-size: 0.65rem;
+                            line-height: 1;
+                        ">${typeInfo.symbol}</span>
+                    </div>
+                    <div style="flex-grow: 1; min-width: 0;">
+                        <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; margin-bottom: 2px;">
+                            <strong style="
+                                font-size: 0.68rem;
+                                color: #202124;
+                                line-height: 1.3;
+                                word-break: break-word;
+                            ">${this.esc(activity.title)}</strong>
+                            <span style="
+                                color: #80868B;
+                                font-size: 0.6rem;
+                                flex-shrink: 0;
+                                white-space: nowrap;
+                                margin-left: 4px;
+                            ">${this.esc(activity.created_at_relative)}</span>
                         </div>
-                        <div class="flex-grow-1">
-                            <div class="d-flex justify-content-between">
-                                <strong style="font-size: 0.7rem;">${activity.title}</strong>
-                                <small class="text-secondary" style="font-size: 0.6rem;">${activity.created_at_relative}</small>
-                            </div>
-                            <small class="text-secondary" style="font-size: 0.6rem;">${activity.description}</small>
-                            <div class="mt-1">
-                                <small class="text-secondary" style="font-size: 0.58rem;">
-                                    By ${activity.user?.full_name || 'System'}
-                                </small>
-                            </div>
-                        </div>
+                        <div style="
+                            color: #5F6368;
+                            font-size: 0.6rem;
+                            line-height: 1.35;
+                            word-break: break-word;
+                            margin-bottom: 2px;
+                        ">${this.esc(activity.description)}</div>
+                        <div style="
+                            color: #80868B;
+                            font-size: 0.58rem;
+                            line-height: 1.2;
+                        ">By ${this.esc(activity.user?.full_name || 'System')}</div>
                     </div>
                 </div>
             `;
@@ -2126,6 +2179,23 @@ class ScheduleManager {
         } else {
             container.innerHTML = html;
         }
+    }
+
+    /**
+     * Helper: Convert hex color to RGB tuple for rgba
+     */
+    hexToRgb(hex) {
+        const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+        return result ? `${parseInt(result[1], 16)}, ${parseInt(result[2], 16)}, ${parseInt(result[3], 16)}` : '0, 0, 0';
+    }
+
+    /**
+     * Helper: HTML escape (used in activity rendering)
+     */
+    esc(v) {
+        return String(v || '').replace(/[&<>"']/g, ch => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[ch] || ch));
     }
     
     /**
@@ -2169,6 +2239,28 @@ class ScheduleManager {
      * Update the stats row with schedule data
      */
     updateStats() {
+        // Ensure stat cards are marked loaded and skeletons hidden
+        document.querySelectorAll('.stat-card').forEach(function(card) {
+            card.classList.remove('is-loading','is-error');
+            card.classList.add('is-loaded');
+        });
+
+        const SKEL_IDS = ['skel_currentMemberName','skel_currentMemberStatus','skel_currentMemberCount',
+                           'skel_nextMemberName','skel_nextMemberStatus','skel_nextMemberCount',
+                           'skel_cycleProgressPercent','skel_cycleProgressLabel'];
+        const STAT_ELS = ['currentMemberName','currentMemberStatus','currentMemberCount',
+                          'nextMemberName','nextMemberStatus','nextMemberCount',
+                          'cycleProgressPercent','cycleProgressLabel','activeCount','overrideCount'];
+        
+        SKEL_IDS.forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.style.display = 'none';
+        });
+        STAT_ELS.forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.classList.remove('hidden');
+        });
+        
         if (this.schedules.length === 0) {
             document.getElementById('currentMemberName').textContent = '—';
             document.getElementById('currentMemberStatus').textContent = 'No active schedules';
@@ -2183,6 +2275,7 @@ class ScheduleManager {
             document.getElementById('cycleEnd').textContent = '—';
             document.getElementById('activeCount').textContent = '0';
             document.getElementById('overrideCount').textContent = '0';
+            this.loadOverrideCount();
             return;
         }
 
@@ -2240,7 +2333,7 @@ class ScheduleManager {
         }
 
         // System status
-        document.getElementById('activeCount').textContent = activeSchedules.length;
+        document.getElementById('activeCount').textContent = this.schedules.length;
     }
     
     /**
@@ -2248,11 +2341,21 @@ class ScheduleManager {
      */
     async loadOverrideCount() {
         try {
-            const response = await fetch(`${this.baseUrl}/schedule-overrides/active/`);
+            const response = await fetch(`${this.baseUrl}/schedule-overrides/active/`, {
+                credentials: 'same-origin',
+                headers: { 'Accept': 'application/json' }
+            });
+
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+            }
+
             const data = await response.json();
             
             if (data.success) {
-                document.getElementById('overrideCount').textContent = data.count || '0';
+                document.getElementById('overrideCount').textContent = data.count ?? '0';
+            } else {
+                throw new Error(data.error || 'Failed to load override count');
             }
         } catch (error) {
             console.error('[ScheduleManager] Error loading override count:', error);
