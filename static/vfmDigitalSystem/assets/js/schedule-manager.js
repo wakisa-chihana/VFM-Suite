@@ -10,6 +10,11 @@ class ScheduleManager {
         this.schedules = [];
         this.users = [];
         this.scheduleFilter = 'active';
+        this.scheduleSearchQuery = '';
+        this.scheduleSortColumn = null;
+        this.scheduleSortDirection = 'ascending';
+        this.schedulePage = 1;
+        this.schedulePageSize = 15;
         this.pendingAction = null;
         this.scheduleDisplayLimit = 15;
         this.scheduleDisplayStep = 10;
@@ -22,10 +27,30 @@ class ScheduleManager {
         this.init();
     }
 
+    displayFormErrors(form, errors) {
+        // Clear previous inline errors
+        if (!form) return;
+        form.querySelectorAll('.field-error').forEach(el => el.remove());
+
+        for (const [field, msgs] of Object.entries(errors || {})) {
+            try {
+                const input = form.querySelector(`[name="${field}"]`);
+                const message = Array.isArray(msgs) ? msgs.join(', ') : String(msgs);
+                if (input) {
+                    const err = document.createElement('div');
+                    err.className = 'field-error text-danger small mt-1';
+                    err.textContent = message;
+                    input.insertAdjacentElement('afterend', err);
+                }
+            } catch (e) {
+                // ignore per-field rendering errors
+            }
+        }
+    }
+
     init() {
         console.log('[ScheduleManager] Initializing...');
         this.setupEventListeners();
-        this.setupScheduleLazyLoading();
         this.setupActivityLazyLoading();
         this.loadSchedules();
         this.loadUsers();
@@ -65,8 +90,6 @@ class ScheduleManager {
 
     maybeAutoFillActivityContainer(container) {
         if (!container) return;
-        // If content is shorter than the viewport, keep loading until scrolling becomes possible
-        // or until there are no more pages.
         const hasOverflow = container.scrollHeight > container.clientHeight + 4;
         if (!hasOverflow && this.activityHasNext && !this.activityIsLoading) {
             setTimeout(() => this.loadActivities(false), 0);
@@ -75,16 +98,23 @@ class ScheduleManager {
 
     openOverrideModalFromQuery() {
         const url = new URL(window.location.href);
-        if (url.searchParams.get('open') !== 'override') return;
+        const overrideId = url.searchParams.get('override_id');
+        if (!overrideId) return;
 
         const modalEl = document.getElementById('overrideModal');
         if (!modalEl) return;
 
+        const form = document.getElementById('overrideForm');
+        if (form) {
+            form.reset();
+            form.querySelector('input[name="override_id"]').value = overrideId;
+            // Could fetch details here if desired
+        }
+
         const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
         modal.show();
 
-        // Remove the query parameter so refreshes don't keep reopening the modal.
-        url.searchParams.delete('open');
+        url.searchParams.delete('override_id');
         window.history.replaceState({}, '', url.pathname + url.search + url.hash);
     }
 
@@ -119,7 +149,6 @@ class ScheduleManager {
             });
         }
 
-        // Setup date input validation
         this.setupDateInputValidation();
 
         console.log('[ScheduleManager] Modal listener set up');
@@ -136,8 +165,6 @@ class ScheduleManager {
 
         const updateEndDateConstraint = () => {
             const startDate = startDateInput.value;
-            
-            // Set min attribute on end date to prevent selecting before start date
             if (startDate) {
                 endDateInput.min = startDate;
             } else {
@@ -154,7 +181,6 @@ class ScheduleManager {
             const startDate = startDateInput.value;
             const endDate = endDateInput.value;
 
-            // Clear previous errors
             startDateError.textContent = '';
             endDateError.textContent = '';
             startDateError.classList.add('d-none');
@@ -162,7 +188,6 @@ class ScheduleManager {
             startDateInput.classList.remove('is-invalid');
             endDateInput.classList.remove('is-invalid');
 
-            // Validate date order (should not happen with min constraint, but as safeguard)
             if (startDate && endDate && endDate < startDate) {
                 endDateError.textContent = 'End date must be on or after the start date.';
                 endDateError.classList.remove('d-none');
@@ -173,7 +198,6 @@ class ScheduleManager {
             return true;
         };
 
-        // Update end date constraint when start date changes
         startDateInput.addEventListener('change', () => {
             updateEndDateConstraint();
             validateDates();
@@ -183,55 +207,40 @@ class ScheduleManager {
             validateDates();
         });
 
-        // Validate when end date changes
         endDateInput.addEventListener('change', validateDates);
         endDateInput.addEventListener('blur', validateDates);
 
-        // Initialize constraint on load
         updateEndDateConstraint();
     }
 
     setupEventListeners() {
-        // Create Schedule Modal - Rotation Type Change Handler
         const modalRotationType = document.getElementById('modalRotationType');
         if (modalRotationType) {
             modalRotationType.addEventListener('change', (e) => {
                 const customDaysDiv = document.getElementById('modalCustomDays');
                 const rotationType = e.target.value;
-                
-                console.log('[ScheduleManager] Rotation type changed to:', rotationType);
-                
-                // Show/hide custom days input
                 if (rotationType === 'custom') {
                     if (customDaysDiv) customDaysDiv.style.display = 'block';
                 } else {
                     if (customDaysDiv) customDaysDiv.style.display = 'none';
                 }
-                
-                // Apply default durations to all member rows based on rotation type
                 try {
                     const defaultDays = this.getRotationDefaultDays(rotationType);
-                    console.log('[ScheduleManager] Applying default days:', defaultDays, 'for type:', rotationType);
-                    // Force update all duration inputs when rotation type changes
                     this.applyDefaultDurations(defaultDays, true);
                 } catch (err) {
                     console.error('[ScheduleManager] Error applying default durations:', err);
                 }
             });
         }
-        
-        // Set initial duration when custom days input changes
+
         const customDaysInput = document.getElementById('customDaysInput');
         if (customDaysInput) {
             customDaysInput.addEventListener('input', (e) => {
                 const days = parseInt(e.target.value) || 7;
-                console.log('[ScheduleManager] Custom days changed to:', days);
-                // Force update all duration inputs when custom days changes
                 this.applyDefaultDurations(days, true);
             });
         }
 
-        // Add Member button
         const addMemberBtn = document.getElementById('addMember');
         if (addMemberBtn) {
             addMemberBtn.addEventListener('click', (e) => {
@@ -240,29 +249,24 @@ class ScheduleManager {
             });
         }
 
-        // Remove member buttons (delegated)
         document.addEventListener('click', (e) => {
-            if (e.target.classList.contains('remove-member')) {
+            if (e.target.classList && e.target.classList.contains('remove-member')) {
                 e.preventDefault();
-                e.target.closest('.member-row').remove();
+                const row = e.target.closest('.member-row');
+                if (row) row.remove();
                 this.updateMemberNumbers();
             }
         });
 
-        // Create Schedule form submission
         const createScheduleForm = document.getElementById('createScheduleForm');
         if (createScheduleForm) {
             createScheduleForm.addEventListener('submit', (e) => {
-                // If another handler has already confirmed the action, allow submission flow
                 if (createScheduleForm.dataset._confirmed === 'true') {
-                    // remove flag and proceed with our submit handler
                     delete createScheduleForm.dataset._confirmed;
                     e.preventDefault();
                     this.submitCreateSchedule();
                     return;
                 }
-
-                // Show a confirmation modal before creating the schedule to avoid immediate create
                 e.preventDefault();
                 this.showActionConfirmation({
                     title: 'Create Schedule',
@@ -270,7 +274,6 @@ class ScheduleManager {
                     confirmText: 'Create Schedule',
                     confirmClass: '',
                     onConfirm: () => {
-                        // mark as confirmed and re-submit so any other listeners can observe
                         createScheduleForm.dataset._confirmed = 'true';
                         createScheduleForm.requestSubmit();
                     }
@@ -278,15 +281,13 @@ class ScheduleManager {
             });
         }
 
-        // Ensure explicit "New Schedule" actions always open in create mode.
         document.addEventListener('click', (e) => {
-            const openCreateModalButton = e.target.closest('[data-bs-target="#createScheduleModal"]');
+            const openCreateModalButton = e.target.closest && e.target.closest('[data-bs-target="#createScheduleModal"]');
             if (openCreateModalButton && !e.target.closest('[data-action="edit-schedule"]')) {
                 this.resetScheduleFormToCreate();
             }
         });
 
-        // Override form submission
         const overrideForm = document.getElementById('overrideForm');
         if (overrideForm) {
             overrideForm.addEventListener('submit', (e) => {
@@ -320,7 +321,6 @@ class ScheduleManager {
             });
         }
 
-        // Swap form submission
         const swapForm = document.getElementById('swapForm');
         if (swapForm) {
             const hasNewSwapFlow = Boolean(
@@ -328,8 +328,6 @@ class ScheduleManager {
                 swapForm.querySelector('select[name="user_b_id"]') ||
                 document.getElementById('swapPreviewBtn')
             );
-
-            // Skip legacy submit binding when the newer swap flow is active.
             if (!hasNewSwapFlow) {
                 swapForm.addEventListener('submit', (e) => {
                     e.preventDefault();
@@ -338,36 +336,17 @@ class ScheduleManager {
             }
         }
 
-        // Row action buttons
         document.addEventListener('click', (e) => {
-            const actionButton = e.target.closest('[data-action]');
+            const actionButton = e.target.closest && e.target.closest('[data-action]');
             if (!actionButton) return;
-
-            const row = actionButton.closest('[data-schedule-id]');
-            const scheduleId = row?.dataset.scheduleId;
+            const row = actionButton.closest && actionButton.closest('[data-schedule-id]');
+            const scheduleId = row && row.dataset ? row.dataset.scheduleId : null;
             if (!scheduleId) return;
-
             const action = actionButton.dataset.action;
-            if (action === 'edit-schedule') {
-                this.loadScheduleForEdit(scheduleId);
-                return;
-            }
-
-            if (action === 'pause-schedule') {
-                this.pauseSchedule(scheduleId);
-                return;
-            }
-
-            if (action === 'resume-schedule') {
-                this.resumeSchedule(scheduleId);
-                return;
-            }
-
-            if (action === 'delete-schedule') {
-                this.deleteSchedule(scheduleId);
-                return;
-            }
-
+            if (action === 'edit-schedule') { this.loadScheduleForEdit(scheduleId); return; }
+            if (action === 'pause-schedule') { this.pauseSchedule(scheduleId); return; }
+            if (action === 'resume-schedule') { this.resumeSchedule(scheduleId); return; }
+            if (action === 'delete-schedule') { this.deleteSchedule(scheduleId); return; }
             if (action === 'export-schedule') {
                 const exportUrl = window.scheduleExportExcelUrl || '/schedules/export/excel/';
                 window.location.href = `${exportUrl}?schedule_id=${encodeURIComponent(scheduleId)}`;
@@ -378,7 +357,6 @@ class ScheduleManager {
         if (confirmActionButton) {
             confirmActionButton.addEventListener('click', () => {
                 if (!this.pendingAction) return;
-
                 const action = this.pendingAction;
                 this.pendingAction = null;
                 const modal = bootstrap.Modal.getInstance(document.getElementById('scheduleActionConfirmModal'));
@@ -389,23 +367,58 @@ class ScheduleManager {
 
         const confirmModal = document.getElementById('scheduleActionConfirmModal');
         if (confirmModal) {
-            confirmModal.addEventListener('hidden.bs.modal', () => {
-                this.pendingAction = null;
-            });
+            confirmModal.addEventListener('hidden.bs.modal', () => { this.pendingAction = null; });
         }
 
-        // Active/Paused/All table filter dropdown
         const statusFilter = document.getElementById('scheduleStatusFilter');
         if (statusFilter) {
             statusFilter.addEventListener('change', () => {
                 const filter = statusFilter.value || 'active';
                 this.scheduleFilter = filter;
-                this.scheduleDisplayLimit = 5;
+                this.schedulePage = 1;
                 this.renderSchedulesTable();
             });
         }
-    }
 
+        document.addEventListener('schedule-filter-change', (event) => {
+            const detail = event.detail || {};
+            this.scheduleFilter = detail.status || 'active';
+            this.scheduleSearchQuery = detail.query || '';
+            this.schedulePage = 1;
+            this.renderSchedulesTable();
+        });
+
+        document.addEventListener('schedule-sort-change', (event) => {
+            const detail = event.detail || {};
+            this.scheduleSortColumn = detail.col || null;
+            this.scheduleSortDirection = detail.dir || 'ascending';
+            this.schedulePage = 1;
+            this.renderSchedulesTable();
+        });
+
+        document.addEventListener('click', (e) => {
+            const paginationButton = e.target.closest && e.target.closest('[data-schedule-page]');
+            if (!paginationButton) return;
+            const requestedPage = Number(paginationButton.dataset.schedulePage);
+            if (!Number.isInteger(requestedPage)) return;
+            e.preventDefault();
+            this.goToSchedulePage(requestedPage);
+        });
+
+        document.addEventListener('schedule-data-changed', (event) => {
+            if (event && event.detail && event.detail.source === 'schedule-manager') return;
+            console.log('[ScheduleManager] External schedule-data-changed received, reloading schedules.');
+            this.loadSchedules();
+        });
+
+        document.addEventListener('schedule-reload-stats', () => {
+            console.log('[ScheduleManager] schedule-reload-stats received, reloading schedules.');
+            this.loadSchedules();
+        });
+    }
+    
+
+        
     /**
      * Load all active schedules
      */
@@ -416,20 +429,28 @@ class ScheduleManager {
             const data = await response.json();
 
             if (data.success) {
-                this.schedules = data.schedules;
+                this.schedules = Array.isArray(data.schedules) ? data.schedules : [];
                 this.scheduleDisplayLimit = 15;
+                this.schedulePage = 1;
                 this.renderSchedulesTable();
                 this.populateScheduleSelects();
                 this.loadRotationSequence();
                 this.updateStats();
+                this.schedulePage = 1;
                 // Notify other UI components (e.g. FullCalendar) to refresh their data.
-                document.dispatchEvent(new CustomEvent('schedule-data-changed'));
+                document.dispatchEvent(new CustomEvent('schedule-data-changed', { detail: { source: 'schedule-manager' } }));
                 console.log('[ScheduleManager] Schedules loaded:', this.schedules.length);
             } else {
                 console.warn('[ScheduleManager] Failed to load schedules:', data.error);
+                this.schedules = [];
+                this.renderSchedulesTable();
+                this.updateStats();
             }
         } catch (error) {
             console.error('[ScheduleManager] Error loading schedules:', error);
+            this.schedules = [];
+            this.renderSchedulesTable();
+            this.updateStats();
         }
         
         // Always populate member selects
@@ -477,13 +498,59 @@ class ScheduleManager {
         const tbody = document.getElementById('schedulesTableBody');
         if (!tbody) return;
 
-        const filteredSchedules = this.schedules.filter((schedule) => {
-            if (this.scheduleFilter === 'active') return !!schedule.is_active;
-            if (this.scheduleFilter === 'paused') return !schedule.is_active;
+        const query = (this.scheduleSearchQuery || '').trim().toLowerCase();
+        let filteredSchedules = this.schedules.filter((schedule) => {
+            if (this.scheduleFilter === 'active' && !schedule.is_active) return false;
+            if (this.scheduleFilter === 'paused' && schedule.is_active) return false;
+
+            if (query) {
+                const haystack = [
+                    schedule.name,
+                    schedule.description,
+                    schedule.current_member?.user?.full_name,
+                    schedule.next_member?.user?.full_name,
+                    schedule.rotation_type
+                ].filter(Boolean).join(' ').toLowerCase();
+
+                if (!haystack.includes(query)) {
+                    return false;
+                }
+            }
+
             return true;
         });
 
-        const visibleSchedules = filteredSchedules.slice(0, this.scheduleDisplayLimit);
+        if (this.scheduleSortColumn) {
+            const dir = this.scheduleSortDirection === 'descending' ? -1 : 1;
+            filteredSchedules.sort((a, b) => {
+                const sortValue = (schedule) => {
+                    if (this.scheduleSortColumn === 'duration') {
+                        return schedule.current_member?.duration_days ?? 0;
+                    }
+                    if (this.scheduleSortColumn === 'status') {
+                        return schedule.is_completed ? 2 : schedule.is_active ? 0 : 1;
+                    }
+                    return (schedule.name || '').toLowerCase();
+                };
+
+                const aValue = sortValue(a);
+                const bValue = sortValue(b);
+
+                if (typeof aValue === 'string' && typeof bValue === 'string') {
+                    return aValue.localeCompare(bValue) * dir;
+                }
+
+                return (aValue - bValue) * dir;
+            });
+        }
+
+        const totalPages = Math.max(1, Math.ceil(filteredSchedules.length / this.schedulePageSize));
+        if (this.schedulePage > totalPages) {
+            this.schedulePage = totalPages;
+        }
+
+        const startIndex = (this.schedulePage - 1) * this.schedulePageSize;
+        const visibleSchedules = filteredSchedules.slice(startIndex, startIndex + this.schedulePageSize);
 
         if (filteredSchedules.length === 0) {
             const emptyLabel = this.scheduleFilter === 'paused' ? 'paused schedules' : 'active schedules';
@@ -494,7 +561,7 @@ class ScheduleManager {
                     </td>
                 </tr>
             `;
-            this.updateScheduleSummary(filteredSchedules.length);
+            this.updateScheduleSummary(0, 0, 0, 1);
             return;
         }
 
@@ -565,20 +632,107 @@ class ScheduleManager {
             </tr>
         `).join('');
 
-        this.updateScheduleSummary(filteredSchedules.length);
-        this.setupScheduleLazyLoading();
+        this.updateScheduleSummary(filteredSchedules.length, startIndex + 1, startIndex + visibleSchedules.length, totalPages);
     }
 
     /**
      * Update the schedules footer count to match the current filter.
      */
-    updateScheduleSummary(filteredCount) {
+    updateScheduleSummary(filteredCount, startIndex, endIndex, totalPages) {
         const summary = document.getElementById('scheduleSummaryText');
         if (!summary) return;
 
-        const visibleCount = Math.min(filteredCount, this.scheduleDisplayLimit);
-        summary.textContent = `${visibleCount} of ${filteredCount} schedules`;
-        this.updateLoadMoreButton(filteredCount);
+        if (filteredCount === 0) {
+            summary.textContent = '0 of 0 schedules';
+        } else {
+            summary.textContent = `${startIndex}–${endIndex} of ${filteredCount} schedules`;
+        }
+
+        this.renderSchedulePagination(totalPages);
+    }
+
+    renderSchedulePagination(totalPages) {
+        const container = document.getElementById('schedulePaginationContainer');
+        if (!container) return;
+
+        if (totalPages <= 1) {
+            container.innerHTML = '';
+            return;
+        }
+
+        const current = Math.min(Math.max(this.schedulePage, 1), totalPages);
+        const pageButtons = [];
+
+        const addPageButton = (page) => {
+            const isActive = page === current;
+            pageButtons.push(`
+                <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2 ${isActive ? 'active' : ''}" data-schedule-page="${page}" ${isActive ? 'disabled' : ''}>
+                    ${page}
+                </button>
+            `);
+        };
+
+        const shouldShowEllipsisBefore = current > 3;
+        const shouldShowEllipsisAfter = current < totalPages - 2;
+
+        if (current > 1) {
+            pageButtons.push(`<button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-schedule-page="${current - 1}">← Prev</button>`);
+        } else {
+            pageButtons.push(`<button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" disabled>← Prev</button>`);
+        }
+
+        addPageButton(1);
+        if (shouldShowEllipsisBefore) {
+            pageButtons.push('<span class="text-2xs text-text-muted px-1">…</span>');
+        }
+
+        const startPage = Math.max(2, current - 1);
+        const endPage = Math.min(totalPages - 1, current + 1);
+        for (let page = startPage; page <= endPage; page += 1) {
+            addPageButton(page);
+        }
+
+        if (shouldShowEllipsisAfter) {
+            pageButtons.push('<span class="text-2xs text-text-muted px-1">…</span>');
+        }
+
+        if (totalPages > 1) {
+            addPageButton(totalPages);
+        }
+
+        if (current < totalPages) {
+            pageButtons.push(`<button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-schedule-page="${current + 1}">Next →</button>`);
+        } else {
+            pageButtons.push(`<button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" disabled>Next →</button>`);
+        }
+
+        container.innerHTML = pageButtons.join('');
+    }
+
+    goToSchedulePage(page) {
+        const totalPages = Math.max(1, Math.ceil((this.schedules || []).filter((schedule) => {
+            if (this.scheduleFilter === 'active' && !schedule.is_active) return false;
+            if (this.scheduleFilter === 'paused' && schedule.is_active) return false;
+
+            const query = (this.scheduleSearchQuery || '').trim().toLowerCase();
+            if (!query) return true;
+
+            const haystack = [
+                schedule.name,
+                schedule.description,
+                schedule.current_member?.user?.full_name,
+                schedule.next_member?.user?.full_name,
+                schedule.rotation_type
+            ].filter(Boolean).join(' ').toLowerCase();
+
+            return haystack.includes(query);
+        }).length / this.schedulePageSize));
+
+        if (page < 1) page = 1;
+        if (page > totalPages) page = totalPages;
+        if (page === this.schedulePage) return;
+        this.schedulePage = page;
+        this.renderSchedulesTable();
     }
 
     /**
@@ -1193,6 +1347,22 @@ class ScheduleManager {
             is_active: true,
         };
 
+        // Client-side validation: start <= end
+        try {
+            const s = new Date(overrideData.start_date);
+            const e = new Date(overrideData.end_date);
+            if (isNaN(s.getTime()) || isNaN(e.getTime()) || e < s) {
+                this.showError('End date must be on or after start date');
+                return;
+            }
+        } catch (e) {}
+
+        // Include optimistic-locking timestamp when updating
+        if (overrideId) {
+            const updatedAt = form.querySelector('input[name="updated_at"]')?.value;
+            if (updatedAt) overrideData.updated_at = updatedAt;
+        }
+
         if (!overrideData.replacement_user || !overrideData.start_date || !overrideData.end_date) {
             this.showError('Replacement user and dates are required');
             return;
@@ -1223,7 +1393,44 @@ class ScheduleManager {
                 const overrideIdField = form.querySelector('input[name="override_id"]');
                 if (overrideIdField) overrideIdField.value = '';
             } else {
-                this.showError(data.error || (overrideId ? 'Failed to update override' : 'Failed to create override'));
+                // Map field errors to form when available
+                if (data.errors && typeof data.errors === 'object') {
+                    this.displayFormErrors(form, data.errors);
+                }
+
+                // Handle optimistic lock stale response
+                if (response.status === 409 || data.error === 'stale') {
+                    // Offer reload-and-reopen workflow
+                    const reloadAction = () => {
+                        // Build URL with query params to reopen the override after reload
+                        const params = new URLSearchParams();
+                        if (overrideId) params.set('override_id', overrideId);
+                        if (scheduleId) params.set('schedule', scheduleId);
+                        const s = form.querySelector('input[name="start_date"]')?.value;
+                        const e = form.querySelector('input[name="end_date"]')?.value;
+                        if (s) params.set('start_date', s);
+                        if (e) params.set('end_date', e);
+                        const ou = form.querySelector('select[name="original_user"]')?.value;
+                        const ru = form.querySelector('select[name="replacement_user"]')?.value;
+                        const reason = form.querySelector('select[name="reason"]')?.value;
+                        if (ou) params.set('original_user', ou);
+                        if (ru) params.set('replacement_user', ru);
+                        if (reason) params.set('reason', reason);
+                        window.location.href = `${window.location.pathname}?${params.toString()}`;
+                    };
+
+                    this.showActionConfirmation({
+                        title: 'Record Changed',
+                        body: data.message || 'This override has changed since you opened it. Reload the page and reopen the editor?',
+                        confirmText: 'Reload & Reopen',
+                        confirmClass: 'btn-primary',
+                        onConfirm: reloadAction,
+                    });
+                    return;
+                }
+
+                let errMsg = data.error || (overrideId ? 'Failed to update override' : 'Failed to create override');
+                this.showError(errMsg);
             }
         } catch (error) {
             console.error('Error creating override:', error);
@@ -1838,44 +2045,80 @@ class ScheduleManager {
         if (oldFooter) oldFooter.remove();
         
         const iconMap = {
-            'schedule_created': { symbol: '+', color: 'primary' },
-            'schedule_updated': { symbol: '✎', color: 'info' },
-            'schedule_deleted': { symbol: '🗑', color: 'danger' },
-            'schedule_rotated': { symbol: '↻', color: 'primary' },
-            'member_added': { symbol: '＋', color: 'success' },
-            'member_removed': { symbol: '−', color: 'secondary' },
-            'override_created': { symbol: '✓', color: 'warning' },
-            'override_ended': { symbol: '×', color: 'secondary' },
-            'swap_approved': { symbol: '⇄', color: 'info' },
-            'swap_requested': { symbol: '⇄', color: 'secondary' },
-            'schedule_paused': { symbol: '⏸', color: 'warning' },
-            'schedule_resumed': { symbol: '▶', color: 'success' },
+            'schedule_created': { symbol: '+', color: '#137333' },
+            'schedule_updated': { symbol: '✎', color: '#1A73E8' },
+            'schedule_deleted': { symbol: '🗑', color: '#C5221F' },
+            'schedule_rotated': { symbol: '↻', color: '#C2410C' },
+            'member_added': { symbol: '＋', color: '#137333' },
+            'member_removed': { symbol: '−', color: '#5F6368' },
+            'override_created': { symbol: '✓', color: '#A07500' },
+            'override_ended': { symbol: '×', color: '#5F6368' },
+            'swap_approved': { symbol: '⇄', color: '#1A73E8' },
+            'swap_requested': { symbol: '⇄', color: '#5F6368' },
+            'schedule_paused': { symbol: '⏸', color: '#A07500' },
+            'schedule_resumed': { symbol: '▶', color: '#137333' },
         };
         
         let html = '';
         activities.forEach(activity => {
-            const typeInfo = iconMap[activity.activity_type] || { icon: 'activity', color: 'secondary' };
-            const bgColor = `bg-${typeInfo.color} bg-opacity-10`;
-            const badgeSymbol = typeInfo.symbol || '•';
+            const typeInfo = iconMap[activity.activity_type] || { symbol: '•', color: '#5F6368' };
+            const rgb = this.hexToRgb(typeInfo.color);
             
             html += `
-                <div class="list-group-item border-0 px-3 py-2" data-activity-item="1">
-                    <div class="d-flex gap-2">
-                        <div class="${bgColor} rounded-circle d-flex align-items-center justify-content-center" style="width: 28px; height: 28px;">
-                            <span class="text-${typeInfo.color} fw-bold" style="font-size: 0.74rem; line-height: 1;">${badgeSymbol}</span>
+                <div style="
+                    padding: 6px 8px;
+                    border-bottom: 1px solid #E8EAED;
+                    display: flex;
+                    gap: 6px;
+                    align-items: flex-start;
+                    font-size: 0.6875rem;
+                " data-activity-item="1">
+                    <div style="
+                        width: 24px;
+                        height: 24px;
+                        border-radius: 50%;
+                        display: flex;
+                        align-items: center;
+                        justify-content: center;
+                        flex-shrink: 0;
+                        background-color: rgba(${rgb}, 0.12);
+                        margin-top: 2px;
+                    ">
+                        <span style="
+                            color: ${typeInfo.color};
+                            font-weight: 700;
+                            font-size: 0.65rem;
+                            line-height: 1;
+                        ">${typeInfo.symbol}</span>
+                    </div>
+                    <div style="flex-grow: 1; min-width: 0;">
+                        <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; margin-bottom: 2px;">
+                            <strong style="
+                                font-size: 0.68rem;
+                                color: #202124;
+                                line-height: 1.3;
+                                word-break: break-word;
+                            ">${this.esc(activity.title)}</strong>
+                            <span style="
+                                color: #80868B;
+                                font-size: 0.6rem;
+                                flex-shrink: 0;
+                                white-space: nowrap;
+                                margin-left: 4px;
+                            ">${this.esc(activity.created_at_relative)}</span>
                         </div>
-                        <div class="flex-grow-1">
-                            <div class="d-flex justify-content-between">
-                                <strong style="font-size: 0.7rem;">${activity.title}</strong>
-                                <small class="text-secondary" style="font-size: 0.6rem;">${activity.created_at_relative}</small>
-                            </div>
-                            <small class="text-secondary" style="font-size: 0.6rem;">${activity.description}</small>
-                            <div class="mt-1">
-                                <small class="text-secondary" style="font-size: 0.58rem;">
-                                    By ${activity.user?.full_name || 'System'}
-                                </small>
-                            </div>
-                        </div>
+                        <div style="
+                            color: #5F6368;
+                            font-size: 0.6rem;
+                            line-height: 1.35;
+                            word-break: break-word;
+                            margin-bottom: 2px;
+                        ">${this.esc(activity.description)}</div>
+                        <div style="
+                            color: #80868B;
+                            font-size: 0.58rem;
+                            line-height: 1.2;
+                        ">By ${this.esc(activity.user?.full_name || 'System')}</div>
                     </div>
                 </div>
             `;
@@ -1886,6 +2129,23 @@ class ScheduleManager {
         } else {
             container.innerHTML = html;
         }
+    }
+
+    /**
+     * Helper: Convert hex color to RGB tuple for rgba
+     */
+    hexToRgb(hex) {
+        const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+        return result ? `${parseInt(result[1], 16)}, ${parseInt(result[2], 16)}, ${parseInt(result[3], 16)}` : '0, 0, 0';
+    }
+
+    /**
+     * Helper: HTML escape (used in activity rendering)
+     */
+    esc(v) {
+        return String(v || '').replace(/[&<>"']/g, ch => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[ch] || ch));
     }
     
     /**
@@ -1929,6 +2189,28 @@ class ScheduleManager {
      * Update the stats row with schedule data
      */
     updateStats() {
+        // Ensure stat cards are marked loaded and skeletons hidden
+        document.querySelectorAll('.stat-card').forEach(function(card) {
+            card.classList.remove('is-loading','is-error');
+            card.classList.add('is-loaded');
+        });
+
+        const SKEL_IDS = ['skel_currentMemberName','skel_currentMemberStatus','skel_currentMemberCount',
+                           'skel_nextMemberName','skel_nextMemberStatus','skel_nextMemberCount',
+                           'skel_cycleProgressPercent','skel_cycleProgressLabel'];
+        const STAT_ELS = ['currentMemberName','currentMemberStatus','currentMemberCount',
+                          'nextMemberName','nextMemberStatus','nextMemberCount',
+                          'cycleProgressPercent','cycleProgressLabel','activeCount','overrideCount'];
+        
+        SKEL_IDS.forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.style.display = 'none';
+        });
+        STAT_ELS.forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.classList.remove('hidden');
+        });
+        
         if (this.schedules.length === 0) {
             document.getElementById('currentMemberName').textContent = '—';
             document.getElementById('currentMemberStatus').textContent = 'No active schedules';
@@ -1943,6 +2225,7 @@ class ScheduleManager {
             document.getElementById('cycleEnd').textContent = '—';
             document.getElementById('activeCount').textContent = '0';
             document.getElementById('overrideCount').textContent = '0';
+            this.loadOverrideCount();
             return;
         }
 
@@ -2000,7 +2283,7 @@ class ScheduleManager {
         }
 
         // System status
-        document.getElementById('activeCount').textContent = activeSchedules.length;
+        document.getElementById('activeCount').textContent = this.schedules.length;
     }
     
     /**
@@ -2008,11 +2291,21 @@ class ScheduleManager {
      */
     async loadOverrideCount() {
         try {
-            const response = await fetch(`${this.baseUrl}/schedule-overrides/active/`);
+            const response = await fetch(`${this.baseUrl}/schedule-overrides/active/`, {
+                credentials: 'same-origin',
+                headers: { 'Accept': 'application/json' }
+            });
+
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+            }
+
             const data = await response.json();
             
             if (data.success) {
-                document.getElementById('overrideCount').textContent = data.count || '0';
+                document.getElementById('overrideCount').textContent = data.count ?? '0';
+            } else {
+                throw new Error(data.error || 'Failed to load override count');
             }
         } catch (error) {
             console.error('[ScheduleManager] Error loading override count:', error);

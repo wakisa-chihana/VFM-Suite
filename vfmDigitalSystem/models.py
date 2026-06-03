@@ -923,6 +923,16 @@ class ScheduleOverride(models.Model):
         default=True,
         help_text='Disable to deactivate without deleting'
     )
+    # Soft-delete fields
+    deleted_at = models.DateTimeField(null=True, blank=True, help_text='When this override was soft-deleted')
+    deleted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='overrides_deleted',
+        help_text='User who soft-deleted this override'
+    )
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,

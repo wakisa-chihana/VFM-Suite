@@ -9,6 +9,7 @@ from django.core.paginator import Paginator
 from django.db import transaction
 from django.utils import timezone
 from datetime import datetime, timedelta, date
+from django.utils.dateparse import parse_datetime
 from decimal import Decimal, InvalidOperation
 from io import BytesIO
 import base64
@@ -2982,27 +2983,27 @@ def api_schedule_override_create(request, schedule_id):
         # model.clean() and overlap checks can reference it safely.
         form = ScheduleOverrideForm(data, instance=ScheduleOverride(schedule=schedule), schedule=schedule)
         if form.is_valid():
-            override = form.save(commit=False)
-            override.schedule = schedule
-            override.created_by = request.user
-            override.save()
-
-            # Link to any persisted ScheduleInstance rows that overlap
+            # Save and link instances atomically to avoid partial state
             try:
-                overlapping_instances = ScheduleInstance.objects.filter(
-                    schedule=schedule,
-                    start_date__lte=override.end_date,
-                    end_date__gte=override.start_date,
-                )
-                if overlapping_instances.exists():
-                    override.affected_instances.set(overlapping_instances)
+                with transaction.atomic():
+                    override = form.save(commit=False)
+                    override.schedule = schedule
+                    override.created_by = request.user
+                    override.save()
 
-                    # Create OverriddenInstance rows for the exact overlapping ranges
-                    for inst in overlapping_instances:
-                        seg_start = max(inst.start_date, override.start_date)
-                        seg_end = min(inst.end_date, override.end_date)
-                        if seg_start <= seg_end:
-                            try:
+                    overlapping_instances = ScheduleInstance.objects.filter(
+                        schedule=schedule,
+                        start_date__lte=override.end_date,
+                        end_date__gte=override.start_date,
+                    )
+                    if overlapping_instances.exists():
+                        override.affected_instances.set(overlapping_instances)
+
+                        # Create OverriddenInstance rows for the exact overlapping ranges
+                        for inst in overlapping_instances:
+                            seg_start = max(inst.start_date, override.start_date)
+                            seg_end = min(inst.end_date, override.end_date)
+                            if seg_start <= seg_end:
                                 OverriddenInstance.objects.create(
                                     schedule_instance=inst,
                                     override=override,
@@ -3010,12 +3011,20 @@ def api_schedule_override_create(request, schedule_id):
                                     start_date=seg_start,
                                     end_date=seg_end,
                                 )
-                            except Exception:
-                                # Non-fatal: continue
-                                pass
-            except Exception:
-                # Non-fatal: continue even if instance linkage fails
-                pass
+
+                    # Log activity
+                    try:
+                        from .models import ActivityLog
+                        ActivityLog.log_override_created(override, user=request.user)
+                    except Exception:
+                        pass
+
+            except Exception as exc:
+                import logging, traceback
+                logger = logging.getLogger(__name__)
+                logger.exception('[api_schedule_override_create] Failed to create override atomically')
+                tb = traceback.format_exc()
+                return JsonResponse({'success': False, 'error': 'Failed to create override', 'traceback': tb}, status=500)
 
             duration = override.duration_days
 
@@ -3037,13 +3046,39 @@ def api_schedule_override_create(request, schedule_id):
                 }
             })
         else:
+            # Provide clearer debug information to frontend to aid troubleshooting
+            import logging
+            logger = logging.getLogger(__name__)
+            try:
+                payload_preview = json.dumps(data)
+            except Exception:
+                payload_preview = str(data)
+
+            logger.warning(f'[api_schedule_override_create] Validation failed for schedule {schedule_id}: %s', form.errors)
+            # Return errors and a concise message for the UI
+            first_err = None
+            try:
+                # Get first field error if present
+                for k, v in form.errors.items():
+                    if v:
+                        first_err = f"{k}: {', '.join(v)}"
+                        break
+            except Exception:
+                first_err = None
+
             return JsonResponse({
                 'success': False,
-                'errors': form.errors
+                'error': first_err or 'Validation failed',
+                'errors': form.errors,
+                'payload': payload_preview,
             }, status=400)
 
     except Exception as e:
-        return JsonResponse({'success': False, 'error': str(e)}, status=500)
+        import traceback, logging
+        logger = logging.getLogger(__name__)
+        logger.exception('[api_schedule_override_create] Exception creating override')
+        tb = traceback.format_exc()
+        return JsonResponse({'success': False, 'error': str(e), 'traceback': tb}, status=500)
 
 
 @login_required
@@ -3062,6 +3097,19 @@ def api_schedule_override_update(request, schedule_id, override_id):
         data = json.loads(request.body)
         data['schedule'] = schedule.id
 
+        # Optimistic locking: ensure client has current record
+        client_updated_at = data.get('updated_at') or data.get('client_updated_at')
+        if client_updated_at:
+            try:
+                client_dt = parse_datetime(client_updated_at)
+                if client_dt is not None:
+                    if timezone.is_naive(client_dt):
+                        client_dt = timezone.make_aware(client_dt, timezone.get_current_timezone())
+                    if getattr(override, 'updated_at', None) and override.updated_at > client_dt:
+                        return JsonResponse({'success': False, 'error': 'stale', 'message': 'This override has changed since you opened it. Please reload and try again.'}, status=409)
+            except Exception:
+                pass
+
         if not data.get('original_user') and data.get('start_date') and data.get('end_date'):
             try:
                 start_date = datetime.fromisoformat(data['start_date']).date()
@@ -3075,28 +3123,28 @@ def api_schedule_override_update(request, schedule_id, override_id):
 
         form = ScheduleOverrideForm(data, instance=override, schedule=schedule)
         if form.is_valid():
-            override = form.save(commit=False)
-            override.schedule = schedule
-            override.created_by = request.user
-            override.save()
-
-            override.affected_instances.clear()
-            OverriddenInstance.objects.filter(override=override).delete()
-
             try:
-                overlapping_instances = ScheduleInstance.objects.filter(
-                    schedule=schedule,
-                    start_date__lte=override.end_date,
-                    end_date__gte=override.start_date,
-                )
-                if overlapping_instances.exists():
-                    override.affected_instances.set(overlapping_instances)
+                with transaction.atomic():
+                    override = form.save(commit=False)
+                    override.schedule = schedule
+                    override.updated_by = request.user
+                    override.save()
 
-                    for inst in overlapping_instances:
-                        seg_start = max(inst.start_date, override.start_date)
-                        seg_end = min(inst.end_date, override.end_date)
-                        if seg_start <= seg_end:
-                            try:
+                    # Rebuild affected instances and overridden segments atomically
+                    override.affected_instances.clear()
+                    OverriddenInstance.objects.filter(override=override).delete()
+
+                    overlapping_instances = ScheduleInstance.objects.filter(
+                        schedule=schedule,
+                        start_date__lte=override.end_date,
+                        end_date__gte=override.start_date,
+                    )
+                    if overlapping_instances.exists():
+                        override.affected_instances.set(overlapping_instances)
+                        for inst in overlapping_instances:
+                            seg_start = max(inst.start_date, override.start_date)
+                            seg_end = min(inst.end_date, override.end_date)
+                            if seg_start <= seg_end:
                                 OverriddenInstance.objects.create(
                                     schedule_instance=inst,
                                     override=override,
@@ -3104,10 +3152,26 @@ def api_schedule_override_update(request, schedule_id, override_id):
                                     start_date=seg_start,
                                     end_date=seg_end,
                                 )
-                            except Exception:
-                                pass
-            except Exception:
-                pass
+
+                    # Log update activity
+                    try:
+                        from .models import ActivityLog
+                        ActivityLog.objects.create(
+                            activity_type='schedule_updated',
+                            title='Override Updated',
+                            description=f'Override {override.id} updated',
+                            schedule=override.schedule,
+                            user=request.user,
+                            metadata={'override_id': str(override.id), 'replacement': override.replacement_user.get_full_name()},
+                        )
+                    except Exception:
+                        pass
+            except Exception as exc:
+                import logging, traceback
+                logger = logging.getLogger(__name__)
+                logger.exception('[api_schedule_override_update] Failed to update override atomically')
+                tb = traceback.format_exc()
+                return JsonResponse({'success': False, 'error': 'Failed to update override', 'traceback': tb}, status=500)
 
             duration = override.duration_days
             return JsonResponse({
@@ -3126,10 +3190,37 @@ def api_schedule_override_update(request, schedule_id, override_id):
                 }
             })
 
-        return JsonResponse({'success': False, 'error': form.errors}, status=400)
+        else:
+            import logging
+            logger = logging.getLogger(__name__)
+            try:
+                payload_preview = json.dumps(data)
+            except Exception:
+                payload_preview = str(data)
+
+            logger.warning(f'[api_schedule_override_update] Validation failed for override {override_id}: %s', form.errors)
+            first_err = None
+            try:
+                for k, v in form.errors.items():
+                    if v:
+                        first_err = f"{k}: {', '.join(v)}"
+                        break
+            except Exception:
+                first_err = None
+
+            return JsonResponse({
+                'success': False,
+                'error': first_err or 'Validation failed',
+                'errors': form.errors,
+                'payload': payload_preview,
+            }, status=400)
 
     except Exception as e:
-        return JsonResponse({'success': False, 'error': str(e)}, status=500)
+        import traceback, logging
+        logger = logging.getLogger(__name__)
+        logger.exception('[api_schedule_override_update] Exception updating override')
+        tb = traceback.format_exc()
+        return JsonResponse({'success': False, 'error': str(e), 'traceback': tb}, status=500)
 
 
 @login_required
@@ -3205,9 +3296,18 @@ def api_schedule_override_delete(request, schedule_id, override_id):
             }, status=400)
         override = get_object_or_404(ScheduleOverride, id=override_id, schedule=schedule)
 
+        # Prevent deletion of overrides that have already ended
+        from django.utils import timezone
+        today = timezone.now().date()
+        if override.end_date and override.end_date < today:
+            return JsonResponse({
+                'success': False,
+                'error': 'Cannot delete an override that has already ended. You may deactivate future overrides instead.'
+            }, status=400)
+
         # Delete or just mark as inactive
         action = request.GET.get('action', 'delete')  # 'delete' or 'deactivate'
-        
+
         if action == 'deactivate':
             override.is_active = False
             override.save()
@@ -3228,25 +3328,13 @@ def api_schedule_override_delete(request, schedule_id, override_id):
 @login_required
 @require_http_methods(["GET"])
 def api_active_overrides_count(request):
-    """Get count of currently active schedule overrides."""
+    """Get count of all overridden instances."""
     try:
-        from django.utils import timezone
-        from datetime import timedelta
-        
-        today = timezone.now().date()
-        
-        # Count overrides that are active today
-        active_overrides = ScheduleOverride.objects.filter(
-            start_date__lte=today,
-            end_date__gte=today,
-            is_active=True
-        ).count()
-        
+        total_overrides = OverriddenInstance.objects.count()
         return JsonResponse({
             'success': True,
-            'count': active_overrides
+            'count': total_overrides
         })
-    
     except Exception as e:
         return JsonResponse({'success': False, 'error': str(e)}, status=500)
 
@@ -3800,6 +3888,7 @@ def api_calendar_events(request):
                             'reason': segment.override.reason if segment.override else '',
                             'instance_id': str(instance.id),
                             'override_id': str(segment.override.id) if segment.override else None,
+                            'updated_at': (segment.override.updated_at.isoformat() if segment.override and getattr(segment.override, 'updated_at', None) else None),
                         }
                     })
 
@@ -3825,6 +3914,7 @@ def api_calendar_events(request):
                             'reason': segment.override.reason if segment.override else '',
                             'instance_id': str(instance.id),
                             'override_id': str(segment.override.id) if segment.override else None,
+                            'updated_at': (segment.override.updated_at.isoformat() if segment.override and getattr(segment.override, 'updated_at', None) else None),
                         }
                     })
 
@@ -4176,7 +4266,51 @@ def api_schedules_swap_preview(request):
 @login_required
 def incident_report_detail(request, report_id):
     """Display details of a specific incident report."""
-    report = get_object_or_404(IncidentReport, id=report_id, is_trashed=False)
+    report = get_object_or_404(IncidentReport.objects.select_related('submitted_by'), id=report_id, is_trashed=False)
+
+    wants_json = (
+        request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+        or 'application/json' in (request.headers.get('Accept') or '')
+    )
+
+    if wants_json:
+        submitter = report.submitted_by
+        if submitter:
+            submitted_by_display = (submitter.get_full_name() or '').strip() or submitter.username
+        else:
+            submitted_by_display = 'N/A'
+
+        return JsonResponse({
+            'success': True,
+            'report': {
+                'id': str(report.id),
+                'ir_ref_no': report.ir_ref_no,
+                'report_date': report.report_date.isoformat() if report.report_date else '',
+                'branch_department': report.branch_department,
+                'incident_description': report.incident_description,
+                'corrective_actions': report.corrective_actions,
+                'signature_data': report.signature_data,
+                'evidence_image_data': report.evidence_image_data,
+                'signatory_name': report.signatory_name,
+                'notes': report.notes,
+                'potential_loss_local': str(report.potential_loss_local),
+                'potential_loss_foreign': str(report.potential_loss_foreign),
+                'actual_loss_local': str(report.actual_loss_local),
+                'actual_loss_foreign': str(report.actual_loss_foreign),
+                'amount_recovered_local': str(report.amount_recovered_local),
+                'amount_recovered_foreign': str(report.amount_recovered_foreign),
+                'reputational_risk_level': report.reputational_risk_level,
+                'reputational_risk_description': report.reputational_risk_description,
+                'status': report.status,
+                'status_display': report.get_status_display(),
+                'submitted_by_display': submitted_by_display,
+                'submitted_at': report.submitted_at.isoformat() if report.submitted_at else '',
+                'can_be_trashed': report.can_be_trashed(),
+                'detail_url': request.build_absolute_uri(reverse('incident_report_detail', args=[report.id])),
+                'export_pdf_url': request.build_absolute_uri(reverse('incident_report_export_pdf', args=[report.id])),
+            }
+        })
+
     context = {'report': report}
     return render(request, 'vfmDigitalSystem/incident-report-detail.html', context)
 

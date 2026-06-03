@@ -1,364 +1,781 @@
-<!-- PANEL 1 - Pre-COB Checklist -->
-<div class="tab-panel active" id="panel-1" role="tabpanel">
-  <div class="card-header bg-white border-bottom py-2 px-3 d-flex justify-content-between align-items-center">
-    <h6 class="mb-0 small fw-semibold"><i class="ti ti-checklist me-1 text-primary"></i>IT Pre-COB Tasks</h6>
-    <span class="badge bg-light text-secondary border" style="font-size:0.62rem;">8 items</span>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pre-COB Checklist</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600&family=Google+Sans+Text:wght@400;500&family=Roboto:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/tabler-icons/2.44.0/iconfont/tabler-icons.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/tailwindcss/2.2.19/tailwind.min.js"></script>
+<style>
+  :root {
+    --gblue: #1a73e8;
+    --gblue-light: #e8f0fe;
+    --gblue-hover: #1557b0;
+    --ggreen: #1e8e3e;
+    --ggreen-light: #e6f4ea;
+    --gred: #d93025;
+    --gred-light: #fce8e6;
+    --gyellow: #f9ab00;
+    --gyellow-light: #fef7e0;
+    --gtext: #202124;
+    --gtext-sec: #5f6368;
+    --gtext-hint: #80868b;
+    --gborder: #e0e0e0;
+    --gsurface: #f8f9fa;
+    --gwhite: #ffffff;
+    --gorange: #f59e0b;
+    --gorange-light: #fff4e6;
+    --shadow-sm: 0 1px 2px rgba(60,64,67,0.1), 0 1px 3px 1px rgba(60,64,67,0.05);
+    --shadow-md: 0 1px 3px rgba(60,64,67,0.15), 0 4px 8px 3px rgba(60,64,67,0.1);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Roboto', 'Google Sans Text', sans-serif;
+    background: #fff;
+    color: var(--gtext);
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Panel wrapper */
+  .gdrive-panel {
+    background: #fff;
+    border-radius: 8px;
+    border: 1px solid var(--gborder);
+    box-shadow: var(--shadow-sm);
+    overflow: hidden;
+  }
+
+  /* Panel header */
+  .panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--gborder);
+    background: #fff;
+  }
+  .panel-header-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-family: 'Google Sans', sans-serif;
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--gtext);
+  }
+  .panel-header-title i {
+    color: var(--gblue);
+    font-size: 18px;
+  }
+  .item-count-chip {
+    background: var(--gsurface);
+    border: 1px solid var(--gborder);
+    border-radius: 16px;
+    padding: 2px 10px;
+    font-size: 11px;
+    color: var(--gtext-sec);
+    font-family: 'Roboto', sans-serif;
+  }
+
+  /* Checklist items */
+  .checklist-body {
+    max-height: 640px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: #dadce0 transparent;
+  }
+  .checklist-body::-webkit-scrollbar { width: 6px; }
+  .checklist-body::-webkit-scrollbar-thumb { background: #dadce0; border-radius: 3px; }
+
+  .task-item {
+    border-bottom: 1px solid var(--gborder);
+    transition: background 0.12s;
+  }
+  .task-item:last-child { border-bottom: none; }
+  .task-item:hover { background: #fafafa; }
+
+  .task-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 16px 20px 0;
+  }
+  .task-title-btn {
+    background: none;
+    border: none;
+    padding: 0;
+    font-family: 'Google Sans', sans-serif;
+    font-size: 13.5px;
+    font-weight: 500;
+    color: var(--gtext);
+    cursor: pointer;
+    text-align: left;
+    transition: color 0.12s;
+  }
+  .task-title-btn:hover { color: var(--gblue); }
+
+  .status-chip {
+    flex-shrink: 0;
+    border-radius: 16px;
+    padding: 2px 10px;
+    font-size: 11px;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .chip-pending {
+    background: var(--gsurface);
+    border: 1px solid var(--gborder);
+    color: var(--gtext-sec);
+  }
+  .chip-done {
+    background: var(--ggreen-light);
+    border: 1px solid #a8d5b5;
+    color: #137333;
+  }
+  .chip-found {
+    background: var(--gyellow-light);
+    border: 1px solid #f8d680;
+    color: #b05e00;
+  }
+  .chip-issue {
+    background: var(--gred-light);
+    border: 1px solid #f5c6c2;
+    color: #c5221f;
+  }
+
+  .task-desc {
+    padding: 4px 20px 0;
+    font-size: 12.5px;
+    color: var(--gtext-sec);
+    line-height: 1.55;
+  }
+
+  /* Task body / expanded content */
+  .task-body {
+    padding: 12px 20px 16px;
+    border-top: 1px solid var(--gborder);
+    margin-top: 12px;
+    background: #fafbfc;
+  }
+
+  /* Code block */
+  .cmd-block {
+    background: #f1f3f4;
+    border: 1px solid var(--gborder);
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 12px;
+    margin-bottom: 12px;
+  }
+  .cmd-block strong {
+    font-family: 'Google Sans', sans-serif;
+    font-size: 11.5px;
+    color: var(--gtext-sec);
+    display: block;
+    margin-bottom: 6px;
+    font-weight: 500;
+  }
+  .cmd-block code {
+    font-family: 'Roboto Mono', 'Courier New', monospace;
+    background: #fff;
+    border: 1px solid #dadce0;
+    border-radius: 4px;
+    padding: 2px 7px;
+    font-size: 12px;
+    color: var(--gblue-hover);
+    margin-right: 4px;
+  }
+
+  /* Form elements */
+  .gdrive-label {
+    display: block;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--gtext-sec);
+    margin-bottom: 5px;
+    font-family: 'Google Sans', sans-serif;
+  }
+  .gdrive-select {
+    width: 100%;
+    max-width: 260px;
+    height: 36px;
+    border: 1px solid var(--gborder);
+    border-radius: 4px;
+    padding: 0 10px;
+    font-size: 13px;
+    color: var(--gtext);
+    background: #fff;
+    outline: none;
+    cursor: pointer;
+    transition: border-color 0.15s, box-shadow 0.15s;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%235f6368' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 8px center;
+    padding-right: 30px;
+  }
+  .gdrive-select:hover { border-color: #bdc1c6; }
+  .gdrive-select:focus {
+    border-color: var(--gblue);
+    box-shadow: 0 0 0 2px rgba(26,115,232,0.15);
+  }
+
+  .gdrive-input {
+    width: 100%;
+    height: 36px;
+    border: 1px solid var(--gborder);
+    border-radius: 4px;
+    padding: 0 12px;
+    font-size: 13px;
+    color: var(--gtext);
+    background: #fff;
+    outline: none;
+    transition: border-color 0.15s, box-shadow 0.15s;
+    font-family: 'Roboto', sans-serif;
+  }
+  .gdrive-input:hover { border-color: #bdc1c6; }
+  .gdrive-input:focus {
+    border-color: var(--gblue);
+    box-shadow: 0 0 0 2px rgba(26,115,232,0.15);
+  }
+  .gdrive-input.readonly-field {
+    background: var(--gsurface);
+    color: var(--gtext-sec);
+    cursor: default;
+  }
+
+  input[type="date"].gdrive-input,
+  input[type="time"].gdrive-input {
+    font-family: 'Roboto', sans-serif;
+  }
+
+  /* Btn styles */
+  .gdrive-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 36px;
+    padding: 0 16px;
+    border-radius: 4px;
+    font-size: 13px;
+    font-family: 'Google Sans', sans-serif;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.12s, box-shadow 0.12s;
+    border: none;
+    outline: none;
+    white-space: nowrap;
+  }
+  .gdrive-btn-primary {
+    background: var(--gblue);
+    color: #fff;
+  }
+  .gdrive-btn-primary:hover { background: var(--gblue-hover); box-shadow: var(--shadow-sm); }
+  .gdrive-btn-primary:disabled {
+    background: #f1f3f4;
+    color: #bdc1c6;
+    cursor: not-allowed;
+    box-shadow: none;
+  }
+  .gdrive-btn-outlined {
+    background: #fff;
+    border: 1px solid var(--gborder);
+    color: var(--gblue);
+  }
+  .gdrive-btn-outlined:hover { background: var(--gblue-light); border-color: var(--gblue); }
+  .gdrive-btn-danger-outlined {
+    background: #fff;
+    border: 1px solid var(--gborder);
+    color: var(--gred);
+    font-size: 12px;
+    height: 30px;
+    padding: 0 12px;
+  }
+  .gdrive-btn-danger-outlined:hover { background: var(--gred-light); border-color: var(--gred); }
+
+  /* Select answer color states */
+  .select-yes {
+    border-color: #34a853 !important;
+    background-color: #e6f4ea !important;
+    color: #137333 !important;
+  }
+  .select-no {
+    border-color: #ea4335 !important;
+    background-color: #fce8e6 !important;
+    color: #c5221f !important;
+  }
+
+  /* Unauth rows */
+  .unauth-row {
+    display: grid;
+    grid-template-columns: 160px 1fr 80px;
+    gap: 8px;
+    align-items: end;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--gborder);
+  }
+  .unauth-row:first-child { border-top: 1px solid var(--gborder); }
+
+  /* Date grid */
+  .date-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+
+  /* Changes grid */
+  .changes-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+
+  /* Footer */
+  .panel-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 20px;
+    border-top: 1px solid var(--gborder);
+    background: #fff;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .validation-msg {
+    display: none;
+    align-items: flex-start;
+    gap: 6px;
+    color: var(--gred);
+    font-size: 12.5px;
+    max-width: 420px;
+  }
+  .validation-msg.visible { display: flex; }
+  .validation-list {
+    margin: 4px 0 0 0;
+    padding-left: 16px;
+    font-size: 12px;
+  }
+
+  /* Small hint text */
+  .hint-text {
+    font-size: 11.5px;
+    color: var(--gtext-hint);
+    line-height: 1.45;
+    margin-top: 4px;
+  }
+
+  .form-group { margin-bottom: 10px; }
+
+  /* Orange primary button */
+  .gdrive-btn-orange {
+    background: var(--gorange);
+    color: #fff;
+  }
+  .gdrive-btn-orange:hover { background: #d97706; box-shadow: var(--shadow-sm); }
+  .gdrive-btn-orange:disabled { background: var(--gorange-light); color: #f3a83a; cursor: not-allowed; box-shadow: none; }
+
+  @media (max-width: 600px) {
+    .date-grid { grid-template-columns: 1fr; }
+    .changes-grid { grid-template-columns: 1fr; }
+    .unauth-row { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ════════════════════════════════════════════════
+     PANEL 1 — Pre-COB Checklist  (Google Drive style)
+════════════════════════════════════════════════ -->
+<div class="tab-panel gdrive-panel active" id="panel-1" role="tabpanel">
+
+  <!-- Header -->
+  <div class="panel-header">
+    <div class="panel-header-title">
+      <i class="ti ti-checklist" aria-hidden="true"></i>
+      IT Pre-COB Tasks
+    </div>
+    <span class="item-count-chip">8 items</span>
   </div>
 
-  <div class="card-body p-0">
-    <div class="list-group list-group-flush" style="max-height: 620px; overflow-y: auto;">
+  <!-- Checklist items -->
+  <div class="checklist-body">
 
-      <div class="list-group-item border-0 px-3 py-3" id="tc-delay">
-        <div class="d-flex align-items-start gap-2">
-          <div class="flex-grow-1">
-            <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
-              <button type="button" class="btn btn-link p-0 text-start text-decoration-none fw-semibold small text-dark" onclick="toggleTask('delay')">Delay assessment</button>
-              <span class="badge bg-light text-secondary border" id="pill-delay" style="font-size:0.62rem;">Pending</span>
-            </div>
-            <p class="text-secondary mb-2" style="font-size:0.72rem;">Will there be a delay in handing over the system to the IT Team? If yes, log a Help Desk ticket before proceeding.</p>
-            <div id="tb-delay" class="pt-2 border-top">
-              <label class="form-label small mb-2">Is there a delay?</label>
-              <div class="mb-2" style="max-width: 240px;">
-                <select class="form-select form-select-sm" id="choice-delay" onchange="selectYN('delay', this.value, this)">
-                  <option value="">Choose answer</option>
-                  <option value="no">No proceed</option>
-                  <option value="yes">Yes delayed</option>
-                </select>
-              </div>
-              <div id="delay-ticket-wrap" style="display:none;">
-                <label class="form-label small">Ticket number</label>
-                <input type="text" class="form-control form-control-sm" id="delay-ticket" placeholder="Ticket #">
-              </div>
-              <div id="delay-actual-wrap" style="display:none;" class="mt-2">
-                <label class="form-label small">Actual delay time</label>
-                <input type="time" class="form-control form-control-sm" id="delay-actual-time">
-                <small class="text-secondary d-block mt-1" style="font-size:0.62rem; line-height:1.3;">
-                  Enter the actual time the COB process should use. If there is no delay, the handover time will be used automatically.
-                </small>
-              </div>
-            </div>
-          </div>
+    <!-- ── Task 1: Delay assessment ── -->
+    <div class="task-item" id="tc-delay">
+      <div class="task-header">
+        <button class="task-title-btn" onclick="toggleTask('delay')">
+          Delay assessment
+        </button>
+        <span class="status-chip chip-pending" id="pill-delay">Pending</span>
+      </div>
+      <p class="task-desc">
+        Will there be a delay in handing over the system to the IT Team? If yes, log a Help Desk ticket before proceeding.
+      </p>
+      <div class="task-body" id="tb-delay">
+        <div class="form-group">
+          <label class="gdrive-label" for="choice-delay">Is there a delay?</label>
+          <select class="gdrive-select" id="choice-delay" onchange="selectYN('delay', this.value, this)">
+            <option value="">Choose answer</option>
+            <option value="no">No — proceed</option>
+            <option value="yes">Yes — delayed</option>
+          </select>
+        </div>
+        <div id="delay-ticket-wrap" style="display:none;" class="form-group">
+          <label class="gdrive-label" for="delay-ticket">Ticket number</label>
+          <input type="text" class="gdrive-input" id="delay-ticket" placeholder="Ticket #" style="max-width:260px;">
+        </div>
+        <div id="delay-actual-wrap" style="display:none;" class="form-group">
+          <label class="gdrive-label" for="delay-actual-time">Actual delay time</label>
+          <input type="time" class="gdrive-input" id="delay-actual-time" style="max-width:160px;">
+          <p class="hint-text">Enter the actual time the COB process should use. If there is no delay, the handover time will be used automatically.</p>
         </div>
       </div>
+    </div>
 
-      <div class="list-group-item border-0 px-3 py-3" id="tc-unauth">
-        <div class="d-flex align-items-start gap-2">
-          <div class="flex-grow-1">
-            <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
-              <button type="button" class="btn btn-link p-0 text-start text-decoration-none fw-semibold small text-dark" onclick="toggleTask('unauth')">Check for unauthorized transactions</button>
-              <span class="badge bg-light text-secondary border" id="pill-unauth" style="font-size:0.62rem;">Pending</span>
-            </div>
-            <p class="text-secondary mb-2" style="font-size:0.72rem;">Managed by Head Teller or Branch Manager before closing tills. Add only the transaction types that are actually present and enter the amount found for each one.</p>
-            <div id="tb-unauth" class="pt-2 border-top">
-              <div class="bg-light rounded-2 p-2 mb-2 border" style="font-size:0.7rem;">
-                <strong>From the T24 prompt execute these commands:</strong>
-                <div class="mb-0 mt-1" style="font-size:0.75rem;">
-                  &bull;&nbsp;<code>AC E</code>&nbsp;&nbsp;&nbsp;&bull;&nbsp;<code>FT E</code>&nbsp;&nbsp;&nbsp;&bull;&nbsp;<code>LD E</code>&nbsp;&nbsp;&nbsp;&bull;&nbsp;<code>CU E</code>
-                </div>
-              </div>
-              <label class="form-label small mb-1">Have you found unauthorized transactions?</label>
-              <div class="mb-2" style="max-width: 240px;">
-                <select class="form-select form-select-sm" id="choice-unauth" onchange="showUnauth(this.value, this)">
-                  <option value="">Choose answer</option>
-                  <option value="no">No</option>
-                  <option value="yes">Yes</option>
-                </select>
-              </div>
-              <div id="unauth-content" style="display:none;">
-                <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
-                  <label class="form-label small mb-0">Amounts found - add only what exists</label>
-                  <button type="button" class="btn btn-outline-primary btn-sm small" id="add-unauth-row" style="border-color: var(--primary); color: var(--primary);">
-                    <i class="ti ti-plus me-1"></i>Add row
-                  </button>
-                </div>
-                <div id="unauth-rows" class="vstack gap-2"></div>
-              </div>
-              <template id="unauth-row-template">
-                <div class="row g-2 align-items-end unauth-row">
-                  <div class="col-md-4">
-                    <label class="form-label small mb-1">Transaction type</label>
-                    <select class="form-select form-select-sm unauth-code" name="ua_code[]">
-                      <option value="">Select code</option>
-                      <option value="AC">AC</option>
-                      <option value="FT">FT</option>
-                      <option value="LD">LD</option>
-                      <option value="CU">CU</option>
-                      <option value="OTHER">Other</option>
-                    </select>
-                  </div>
-                  <div class="col-md-4 unauth-other-wrap" style="display:none;">
-                    <label class="form-label small mb-1">Custom code</label>
-                    <input type="text" class="form-control form-control-sm unauth-other" placeholder="Enter code">
-                  </div>
-                  <div class="col-md-6 unauth-amount-col">
-                    <label class="form-label small mb-1">Enter amount found</label>
-                    <input type="text" class="form-control form-control-sm unauth-amount" name="ua_amount[]" placeholder="0">
-                  </div>
-                  <div class="col-md-2 d-flex">
-                    <button type="button" class="btn btn-outline-danger btn-sm small w-100 unauth-remove">Remove</button>
-                  </div>
-                </div>
-              </template>
-            </div>
+    <!-- ── Task 2: Unauthorized transactions ── -->
+    <div class="task-item" id="tc-unauth">
+      <div class="task-header">
+        <button class="task-title-btn" onclick="toggleTask('unauth')">
+          Check for unauthorized transactions
+        </button>
+        <span class="status-chip chip-pending" id="pill-unauth">Pending</span>
+      </div>
+      <p class="task-desc">
+        Managed by Head Teller or Branch Manager before closing tills. Add only the transaction types that are actually present.
+      </p>
+      <div class="task-body" id="tb-unauth">
+        <div class="cmd-block">
+          <strong>From the T24 prompt execute these commands:</strong>
+          <div>
+            <code>AC E</code>
+            <code>FT E</code>
+            <code>LD E</code>
+            <code>CU E</code>
           </div>
         </div>
-      </div>
-
-      <div class="list-group-item border-0 px-3 py-3" id="tc-sysdate">
-        <div class="d-flex align-items-start gap-2">
-          
-          <div class="flex-grow-1">
-            <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
-              <button type="button" class="btn btn-link p-0 text-start text-decoration-none fw-semibold small text-dark" onclick="toggleTask('sysdate')">Verify system date in T24</button>
-              <span class="badge bg-light text-secondary border" id="pill-sysdate" style="font-size:0.62rem;">Pending</span>
+        <div class="form-group">
+          <label class="gdrive-label" for="choice-unauth">Have you found unauthorized transactions?</label>
+          <select class="gdrive-select" id="choice-unauth" onchange="showUnauth(this.value, this)">
+            <option value="">Choose answer</option>
+            <option value="no">No</option>
+            <option value="yes">Yes</option>
+          </select>
+        </div>
+        <div id="unauth-content" style="display:none;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+            <span class="gdrive-label" style="margin:0;">Amounts found — add only what exists</span>
+            <button type="button" class="gdrive-btn gdrive-btn-outlined" id="add-unauth-row" style="height:30px; padding:0 12px; font-size:12px;">
+              <i class="ti ti-plus" style="font-size:13px;"></i> Add row
+            </button>
+          </div>
+          <div id="unauth-rows"></div>
+        </div>
+        <template id="unauth-row-template">
+          <div class="unauth-row">
+            <div>
+              <label class="gdrive-label">Transaction type</label>
+              <select class="gdrive-select" name="ua_code[]" style="max-width:100%;">
+                <option value="">Select code</option>
+                <option value="AC">AC</option>
+                <option value="FT">FT</option>
+                <option value="LD">LD</option>
+                <option value="CU">CU</option>
+                <option value="OTHER">Other</option>
+              </select>
+              <div class="unauth-other-wrap" style="display:none; margin-top:6px;">
+                <input type="text" class="gdrive-input unauth-other" placeholder="Custom code">
+              </div>
             </div>
-            <p class="text-secondary mb-2" style="font-size:0.72rem;">Confirm Today, Next Working Day, and Last Working Day are correct.</p>
-            <div id="tb-sysdate" class="pt-2 border-top">
-              <div class="bg-light rounded-2 p-2 mb-2 border" style="font-size:0.7rem;"><strong>Execute:</strong> <code>DATE</code></div>
-              <div class="row g-2 mb-2">
-                <div class="col-md-4"><label class="form-label small">Today</label><input type="date" class="form-control form-control-sm" id="sd-today"></div>
-                <div class="col-md-4"><label class="form-label small">Last working day</label><input type="date" class="form-control form-control-sm" id="sd-last"></div>
-                <div class="col-md-4"><label class="form-label small">Next working day</label><input type="date" class="form-control form-control-sm" id="sd-next"></div>
-              </div>
-              <small class="text-secondary d-block mb-2" style="font-size:0.62rem; line-height:1.3;">These dates are filled automatically and can be edited if they are wrong.</small>
-              <label class="form-label small mb-2">Are the dates correct?</label>
-              <div class="mb-2" style="max-width: 240px;">
-                <select class="form-select form-select-sm" id="choice-sysdate" onchange="selectYN('sysdate', this.value, this)">
-                  <option value="">Choose answer</option>
-                  <option value="yes">Yes</option>
-                  <option value="no">No escalating</option>
-                </select>
-              </div>
+            <div>
+              <label class="gdrive-label">Amount found</label>
+              <input type="text" class="gdrive-input unauth-amount" name="ua_amount[]" placeholder="0">
+            </div>
+            <div style="display:flex; align-items:flex-end;">
+              <button type="button" class="gdrive-btn gdrive-btn-danger-outlined unauth-remove">Remove</button>
             </div>
           </div>
+        </template>
+      </div>
+    </div>
+
+    <!-- ── Task 3: Verify system date ── -->
+    <div class="task-item" id="tc-sysdate">
+      <div class="task-header">
+        <button class="task-title-btn" onclick="toggleTask('sysdate')">
+          Verify system date in T24
+        </button>
+        <span class="status-chip chip-pending" id="pill-sysdate">Pending</span>
+      </div>
+      <p class="task-desc">
+        Confirm Today, Next Working Day, and Last Working Day are correct.
+      </p>
+      <div class="task-body" id="tb-sysdate">
+        <div class="cmd-block">
+          <strong>Execute command:</strong>
+          <code>DATE</code>
+        </div>
+        <div class="date-grid">
+          <div class="form-group" style="margin:0;">
+            <label class="gdrive-label" for="sd-today">Today</label>
+            <input type="date" class="gdrive-input" id="sd-today">
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="gdrive-label" for="sd-last">Last working day</label>
+            <input type="date" class="gdrive-input" id="sd-last">
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="gdrive-label" for="sd-next">Next working day</label>
+            <input type="date" class="gdrive-input" id="sd-next">
+          </div>
+        </div>
+        <p class="hint-text" style="margin-bottom:10px;">These dates are filled automatically and can be edited if they are incorrect.</p>
+        <div class="form-group">
+          <label class="gdrive-label" for="choice-sysdate">Are the dates correct?</label>
+          <select class="gdrive-select" id="choice-sysdate" onchange="selectYN('sysdate', this.value, this)">
+            <option value="">Choose answer</option>
+            <option value="yes">Yes</option>
+            <option value="no">No — escalating</option>
+          </select>
         </div>
       </div>
+    </div>
 
-      <div class="list-group-item border-0 px-3 py-3" id="tc-changes">
-        <div class="d-flex align-items-start gap-2">
-          
-          <div class="flex-grow-1">
-            <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
-              <button type="button" class="btn btn-link p-0 text-start text-decoration-none fw-semibold small text-dark" onclick="toggleTask('changes')">Changes to the COB process</button>
-              <span class="badge bg-light text-secondary border" id="pill-changes" style="font-size:0.62rem;">Pending</span>
-            </div>
-            <p class="text-secondary mb-2" style="font-size:0.72rem;">Confirm whether operational changes may affect today's COB run.</p>
-            <div id="tb-changes" class="pt-2 border-top">
-              <div class="row g-2">
-                <div class="col-md-6"><label class="form-label small mb-1">New reports added to COB batch?</label><div style="max-width: 240px;"><select class="form-select form-select-sm" id="choice-rpts" onchange="selectYN('rpts', this.value, this)"><option value="">Choose answer</option><option value="yes">Yes</option><option value="no">No</option></select></div></div>
-                <div class="col-md-6"><label class="form-label small mb-1">Changes in automatic services?</label><div style="max-width: 240px;"><select class="form-select form-select-sm" id="choice-svc" onchange="selectYN('svc', this.value, this)"><option value="">Choose answer</option><option value="yes">Yes</option><option value="no">No</option></select></div></div>
-                <div class="col-md-6"><label class="form-label small mb-1">Changes in the holiday table?</label><div style="max-width: 240px;"><select class="form-select form-select-sm" id="choice-hol" onchange="selectYN('hol', this.value, this)"><option value="">Choose answer</option><option value="yes">Yes</option><option value="no">No</option></select></div></div>
-                <div class="col-md-6"><label class="form-label small mb-1">User errors reported today?</label><div style="max-width: 240px;"><select class="form-select form-select-sm" id="choice-err" onchange="selectYN('err', this.value, this)"><option value="">Choose answer</option><option value="yes">Yes</option><option value="no">No</option></select></div></div>
-              </div>
-            </div>
+    <!-- ── Task 4: COB process changes ── -->
+    <div class="task-item" id="tc-changes">
+      <div class="task-header">
+        <button class="task-title-btn" onclick="toggleTask('changes')">
+          Changes to the COB process
+        </button>
+        <span class="status-chip chip-pending" id="pill-changes">Pending</span>
+      </div>
+      <p class="task-desc">
+        Confirm whether operational changes may affect today's COB run.
+      </p>
+      <div class="task-body" id="tb-changes">
+        <div class="changes-grid">
+          <div class="form-group" style="margin:0;">
+            <label class="gdrive-label" for="choice-rpts">New reports added to COB batch?</label>
+            <select class="gdrive-select" id="choice-rpts" onchange="selectYN('rpts', this.value, this)" style="max-width:100%;">
+              <option value="">Choose answer</option>
+              <option value="yes">Yes</option>
+              <option value="no">No</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="gdrive-label" for="choice-svc">Changes in automatic services?</label>
+            <select class="gdrive-select" id="choice-svc" onchange="selectYN('svc', this.value, this)" style="max-width:100%;">
+              <option value="">Choose answer</option>
+              <option value="yes">Yes</option>
+              <option value="no">No</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="gdrive-label" for="choice-hol">Changes in the holiday table?</label>
+            <select class="gdrive-select" id="choice-hol" onchange="selectYN('hol', this.value, this)" style="max-width:100%;">
+              <option value="">Choose answer</option>
+              <option value="yes">Yes</option>
+              <option value="no">No</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="gdrive-label" for="choice-err">User errors reported today?</label>
+            <select class="gdrive-select" id="choice-err" onchange="selectYN('err', this.value, this)" style="max-width:100%;">
+              <option value="">Choose answer</option>
+              <option value="yes">Yes</option>
+              <option value="no">No</option>
+            </select>
           </div>
         </div>
       </div>
     </div>
-  </div>
 
-  <div class="card-footer bg-white border-top py-2 px-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
-    <div id="precob-validation-msg" class="text-danger small" style="display:none; max-width: 420px;">
-      <i class="ti ti-alert-circle me-1"></i>
-      <strong>Complete all items before continuing:</strong>
-      <ul id="precob-validation-list" class="mb-0 mt-1 ps-3" style="font-size:0.72rem;"></ul>
+  </div><!-- /.checklist-body -->
+
+  <!-- Footer -->
+  <div class="panel-footer">
+    <div style="max-width:520px;">
+      <div class="next-step-text" style="font-weight:600; color:var(--gtext-sec);">EOD Processing (Steps)</div>
+      <p class="text-secondary small" style="margin:6px 0 0;">This will move you to the next stage. You can still go back and edit the current stage if needed, and your answers will remain saved until all stages are finished.</p>
     </div>
-    <div class="ms-auto d-flex align-items-center gap-2">
-        <button type="button" class="btn btn-primary btn-sm" id="btn-submit-1" onclick="submitStage1()" disabled>
-        <i class="ti ti-device-floppy me-1"></i>Save &amp; Next
-        <i class="ti ti-arrow-right ms-1"></i>
+    <div style="margin-left:auto;">
+      <button type="button" class="btn btn-primary btn-sm" id="btn-submit-1" onclick="submitStage1()" disabled style="background-color: var(--primary); border-color: var(--primary); color: #fff;">
+        <i class="ti ti-device-floppy" style="font-size:15px;"></i>
+        Save &amp; Next
+        <i class="ti ti-arrow-right" style="font-size:15px;"></i>
       </button>
     </div>
   </div>
 
-</div>
+</div><!-- /.gdrive-panel -->
+
 <script>
-  (function() {
-    function initUnauthRows() {
-      const rowsHost = document.getElementById('unauth-rows');
-      const template = document.getElementById('unauth-row-template');
-      const addBtn = document.getElementById('add-unauth-row');
+(function() {
 
-      if (!rowsHost || !template || !addBtn) {
-        return;
-      }
+  /* ── Unauth rows ── */
+  function initUnauthRows() {
+    const rowsHost = document.getElementById('unauth-rows');
+    const template = document.getElementById('unauth-row-template');
+    const addBtn = document.getElementById('add-unauth-row');
+    if (!rowsHost || !template || !addBtn) return;
 
-      function updateRemoveButtons() {
-        const rows = rowsHost.querySelectorAll('.unauth-row');
-        rows.forEach(function(row) {
-          const removeBtn = row.querySelector('.unauth-remove');
-          if (removeBtn) {
-            removeBtn.disabled = rows.length === 1;
-          }
+    function updateRemoveButtons() {
+      const rows = rowsHost.querySelectorAll('.unauth-row');
+      rows.forEach(function(row) {
+        const btn = row.querySelector('.unauth-remove');
+        if (btn) btn.disabled = rows.length === 1;
+      });
+    }
+
+    function toggleOtherField(row) {
+      const sel = row.querySelector('[name="ua_code[]"]');
+      const wrap = row.querySelector('.unauth-other-wrap');
+      if (!sel || !wrap) return;
+      wrap.style.display = sel.value === 'OTHER' ? '' : 'none';
+    }
+
+    function wireRow(row) {
+      const sel = row.querySelector('[name="ua_code[]"]');
+      const removeBtn = row.querySelector('.unauth-remove');
+      if (sel) sel.addEventListener('change', () => toggleOtherField(row));
+      if (removeBtn) removeBtn.addEventListener('click', function() {
+        row.remove();
+        updateRemoveButtons();
+      });
+      toggleOtherField(row);
+      updateRemoveButtons();
+    }
+
+    function addRow() {
+      const frag = template.content.cloneNode(true);
+      const row = frag.querySelector('.unauth-row');
+      rowsHost.appendChild(frag);
+      wireRow(row);
+      return row;
+    }
+
+    addBtn.addEventListener('click', addRow);
+
+    window.preCobUnauthRowsApi = {
+      setRows: function(rows) {
+        rowsHost.innerHTML = '';
+        if (!Array.isArray(rows) || rows.length === 0) { addRow(); return; }
+        rows.forEach(function(item) {
+          const row = addRow();
+          const s = row.querySelector('[name="ua_code[]"]');
+          const a = row.querySelector('[name="ua_amount[]"]');
+          const o = row.querySelector('.unauth-other');
+          if (s) s.value = item && item.code ? item.code : '';
+          toggleOtherField(row);
+          if (o) o.value = item && item.other ? item.other : '';
+          if (a) a.value = item && item.amount != null ? String(item.amount) : '';
         });
-      }
-
-      function toggleOtherField(row) {
-        const codeSelect = row.querySelector('.unauth-code');
-        const otherWrap = row.querySelector('.unauth-other-wrap');
-        const otherInput = row.querySelector('.unauth-other');
-        const amountCol = row.querySelector('.unauth-amount-col');
-
-        if (!codeSelect || !otherWrap || !otherInput || !amountCol) {
-          return;
-        }
-
-        const showOther = codeSelect.value === 'OTHER';
-        otherWrap.style.display = showOther ? '' : 'none';
-        amountCol.classList.remove('col-md-6', 'col-md-2');
-        amountCol.classList.add(showOther ? 'col-md-2' : 'col-md-6');
-        if (!showOther) {
-          otherInput.value = '';
-        }
-      }
-
-      function wireRow(row) {
-        const codeSelect = row.querySelector('.unauth-code');
-        const otherInput = row.querySelector('.unauth-other');
-        const amountInput = row.querySelector('.unauth-amount');
-        const removeBtn = row.querySelector('.unauth-remove');
-
-        if (codeSelect) {
-          codeSelect.addEventListener('change', function() {
-            toggleOtherField(row);
-          });
-        }
-
-        if (removeBtn) {
-          removeBtn.addEventListener('click', function() {
-            row.remove();
-            updateRemoveButtons();
-            if (window.COB && window.COB.queueDraftSave) {
-              window.COB.queueDraftSave();
-            }
-          });
-        }
-
-        if (otherInput) {
-          otherInput.addEventListener('input', function() {
-            if (window.COB && window.COB.queueDraftSave) {
-              window.COB.queueDraftSave();
-            }
-          });
-        }
-
-        if (amountInput) {
-          amountInput.addEventListener('input', function() {
-            if (window.COB && window.COB.queueDraftSave) {
-              window.COB.queueDraftSave();
-            }
-          });
-        }
-
-        toggleOtherField(row);
         updateRemoveButtons();
       }
+    };
 
-      function addRow() {
-        const fragment = template.content.cloneNode(true);
-        const row = fragment.querySelector('.unauth-row');
-        rowsHost.appendChild(fragment);
-        wireRow(row);
-        return row;
-      }
+    rowsHost.innerHTML = '';
+    addRow();
+  }
 
-      addBtn.addEventListener('click', function() {
-        addRow();
-        if (window.COB && window.COB.queueDraftSave) {
-          window.COB.queueDraftSave();
-        }
-      });
+  window.showUnauth = function(answer, el) {
+    const host = document.getElementById('unauth-content');
+    const pill = document.getElementById('pill-unauth');
+    const addBtn = document.getElementById('add-unauth-row');
+    if (!host) return;
+    const a = answer === 'yes' || answer === 'no' ? answer : '';
 
-      window.preCobUnauthRowsApi = {
-        setRows: function(rows) {
-          rowsHost.innerHTML = '';
-          if (!Array.isArray(rows) || rows.length === 0) {
-            addRow();
-            updateRemoveButtons();
-            return;
-          }
-
-          rows.forEach(function(item) {
-            const row = addRow();
-            const codeSelect = row.querySelector('.unauth-code');
-            const otherInput = row.querySelector('.unauth-other');
-            const amountInput = row.querySelector('.unauth-amount');
-
-            if (codeSelect) codeSelect.value = item && item.code ? item.code : '';
-            toggleOtherField(row);
-            if (otherInput) otherInput.value = item && item.other ? item.other : '';
-            if (amountInput) amountInput.value = item && item.amount !== undefined && item.amount !== null ? String(item.amount) : '';
-          });
-          updateRemoveButtons();
-        }
-      };
-
-      // create a blank starter row for fresh COB sessions
-      rowsHost.innerHTML = '';
-      addRow();
+    if (a === 'yes') {
+      host.style.display = '';
+      if (pill) { pill.textContent = 'Found'; pill.className = 'status-chip chip-found'; }
+      const rh = document.getElementById('unauth-rows');
+      if (rh && rh.children.length === 0) initUnauthRows();
+      if (addBtn) addBtn.disabled = false;
+    } else if (a === 'no') {
+      host.style.display = 'none';
+      if (pill) { pill.textContent = 'No issues'; pill.className = 'status-chip chip-done'; }
+      if (addBtn) addBtn.disabled = true;
+    } else {
+      host.style.display = 'none';
+      if (pill) { pill.textContent = 'Pending'; pill.className = 'status-chip chip-pending'; }
+      if (addBtn) addBtn.disabled = true;
     }
 
-    function showUnauth(answer, controlEl) {
-      const host = document.getElementById('unauth-content');
-      const pill = document.getElementById('pill-unauth');
-      const addBtn = document.getElementById('add-unauth-row');
-      if (!host) return;
-      const normalizedAnswer = answer === 'yes' || answer === 'no' ? answer : '';
-
-      if (normalizedAnswer === 'yes') {
-        host.style.display = '';
-        if (pill) pill.textContent = 'Found';
-        // ensure rows initialised
-        const rowsHost = document.getElementById('unauth-rows');
-        if (rowsHost && rowsHost.children.length === 0) {
-          initUnauthRows();
-        }
-        if (addBtn) addBtn.disabled = false;
-      } else if (normalizedAnswer === 'no') {
-        host.style.display = 'none';
-        if (pill) pill.textContent = 'No issues';
-        if (addBtn) addBtn.disabled = true;
-      } else {
-        host.style.display = 'none';
-        if (pill) {
-          pill.textContent = 'Pending';
-          pill.classList.add('bg-light');
-        }
-        if (addBtn) addBtn.disabled = true;
-      }
-
-      // reflect select choice visually and inform global model if present
-      try {
-        if (controlEl) {
-          controlEl.style.backgroundColor = '';
-          controlEl.style.borderColor = '';
-          controlEl.style.color = '';
-          if (normalizedAnswer === 'yes') {
-            controlEl.style.backgroundColor = 'rgba(25, 135, 84, 0.12)';
-            controlEl.style.borderColor = '#198754';
-            controlEl.style.color = '#198754';
-          } else if (normalizedAnswer === 'no') {
-            controlEl.style.backgroundColor = 'rgba(220, 53, 69, 0.12)';
-            controlEl.style.borderColor = '#dc3545';
-            controlEl.style.color = '#dc3545';
-          }
-        }
-      } catch(e) {}
-
-      if (window.COB && window.COB.queueDraftSave) {
-        window.COB.queueDraftSave();
-      }
+    if (el) {
+      el.classList.remove('select-yes', 'select-no');
+      if (a === 'yes') el.classList.add('select-yes');
+      else if (a === 'no') el.classList.add('select-no');
     }
+  };
 
-    // expose to global scope for inline onclick handler
-    window.showUnauth = showUnauth;
+  window.selectYN = function(key, value, el) {
+    const pill = document.getElementById('pill-' + key);
+    const chipClass = value === 'yes' ? 'chip-found' :
+                      value === 'no' ? 'chip-done' : 'chip-pending';
+    const chipText = value === 'yes' ? 'Yes' :
+                     value === 'no' ? 'No' : 'Pending';
+    if (pill) {
+      pill.textContent = chipText === 'No' ? 'Done' : chipText;
+      pill.className = 'status-chip ' + chipClass;
+    }
+    if (key === 'delay') {
+      const ticketWrap = document.getElementById('delay-ticket-wrap');
+      const actualWrap = document.getElementById('delay-actual-wrap');
+      if (ticketWrap) ticketWrap.style.display = value === 'yes' ? '' : 'none';
+      if (actualWrap) actualWrap.style.display = value === 'yes' ? '' : 'none';
+    }
+    if (el) {
+      el.classList.remove('select-yes', 'select-no');
+      if (value === 'yes') el.classList.add('select-yes');
+      else if (value === 'no') el.classList.add('select-no');
+    }
+    checkAllComplete();
+  };
 
-    document.addEventListener('DOMContentLoaded', function() {
-      initUnauthRows();
-      // default to hidden until user confirms
-      showUnauth('', document.getElementById('choice-unauth'));
+  window.toggleTask = function(key) {
+    /* tasks are always visible — this is a no-op placeholder matching original API */
+  };
+
+  function checkAllComplete() {
+    const required = ['choice-delay', 'choice-unauth', 'choice-sysdate',
+                      'choice-rpts', 'choice-svc', 'choice-hol', 'choice-err'];
+    const allDone = required.every(id => {
+      const el = document.getElementById(id);
+      return el && el.value !== '';
     });
-  })();
+    const btn = document.getElementById('btn-submit-1');
+    if (btn) btn.disabled = !allDone;
+  }
 
-  
+  window.submitStage1 = function() {
+    if (window.COB && window.COB.submitStage1) window.COB.submitStage1();
+  };
+
+  document.addEventListener('DOMContentLoaded', function() {
+    initUnauthRows();
+    showUnauth('', document.getElementById('choice-unauth'));
+
+    /* auto-fill today's date */
+    const today = new Date();
+    const pad = n => String(n).padStart(2, '0');
+    const iso = `${today.getFullYear()}-${pad(today.getMonth()+1)}-${pad(today.getDate())}`;
+    const sdToday = document.getElementById('sd-today');
+    if (sdToday && !sdToday.value) sdToday.value = iso;
+
+    /* listen for any change to re-check completion */
+    document.querySelectorAll('.gdrive-select').forEach(sel => {
+      sel.addEventListener('change', checkAllComplete);
+    });
+    checkAllComplete();
+  });
+
+})();
 </script>
+</body>
+</html>

@@ -288,6 +288,20 @@ class ScheduleOverrideForm(forms.ModelForm):
             if instance_pk:
                 overlapping = overlapping.exclude(pk=instance_pk)
 
+            if overlapping.exists():
+                raise ValidationError(
+                    {
+                        '__all__': (
+                            f"Overlapping active override exists for {original_user}. "
+                            f"Please adjust the dates or deactivate the existing override."
+                        )
+                    }
+                )
+
+        # Return the cleaned data for further processing
+        return cleaned_data
+        
+
 
 class IncidentReportForm(forms.ModelForm):
     """Form for creating and editing incident reports."""
