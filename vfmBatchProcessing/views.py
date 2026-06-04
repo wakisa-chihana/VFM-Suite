@@ -39,3 +39,5 @@ def dashboard(request):
 #========================================================================================================
 def batch_transactions(request):
     return render(request, 'vfmBatchProcessing/normalUser/transactions/batchTransactions.html')
+def create_batch_transaction(request):
+    return render(request, 'vfmBatchProcessing/normalUser/transactions/components/createBatchTransaction.html')
