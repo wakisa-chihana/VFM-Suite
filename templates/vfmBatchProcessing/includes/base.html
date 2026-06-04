@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en" class="theme-root">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1"/>
+  <meta name="csrf-token" content="{{ csrf_token }}"/>
+
+  <title>{% block title %}PayChangu{% endblock %}</title>
+
+  <!-- Fonts (same as PayChangu) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com/"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com/" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
+
+  <!-- Tailwind -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter','system-ui','sans-serif'] },
+          colors: {
+            accent: { DEFAULT: '#18181b', foreground: '#ffffff' }
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Phosphor Icons (same icon set as PayChangu) -->
+  <script src="https://unpkg.com/@phosphor-icons/web@2.1.1/src/index.js"></script>
+
+  <style>
+    /* ── accent colour (teal-ish, matches PayChangu toggle) ── */
+    :root { --color-accent: #18181b; --color-accent-content: #18181b; }
+
+    /* ── scrollbar ── */
+    ::-webkit-scrollbar{width:4px;height:4px}
+    ::-webkit-scrollbar-track{background:#f4f4f5}
+    ::-webkit-scrollbar-thumb{background:#d4d4d8;border-radius:4px}
+
+    /* ── sidebar nav active state (white card with border, exactly like source) ── */
+    [data-current]{
+      background:white;
+      border:1px solid #e4e4e7;
+      border-radius:.5rem;
+      color:#18181b;
+    }
+    .dark [data-current]{
+      background:rgba(255,255,255,.07);
+      border-color:transparent;
+    }
+
+    /* ── disclosure animation ── */
+    .disclosure-panel{display:none}
+    .disclosure-panel.open{display:block}
+
+    /* ── live toggle switch ── */
+    .switch-track{
+      display:inline-flex;align-items:center;
+      width:2rem;height:1.25rem;border-radius:9999px;
+      background:#d4d4d8;transition:background .2s;
+      position:relative;cursor:pointer;
+    }
+    .switch-track[data-checked]{background:#18181b}
+    .dark .switch-track[data-checked]{background:#18181b;border:1px solid rgba(255,255,255,.2)}
+    .switch-thumb{
+      width:.875rem;height:.875rem;border-radius:9999px;
+      background:white;position:absolute;left:3px;
+      transition:transform .2s;
+    }
+    .switch-track[data-checked] .switch-thumb{transform:translateX(12px)}
+
+    /* ── status badges (exact colours from source) ── */
+    .badge-red   {color:#b91c1c;background:rgba(248,113,113,.2);border-radius:.375rem;padding:2px 8px;font-size:.75rem;font-weight:500;display:inline-flex;white-space:nowrap}
+    .badge-green {color:#166534;background:rgba(74,222,128,.2);border-radius:.375rem;padding:2px 8px;font-size:.75rem;font-weight:500;display:inline-flex;white-space:nowrap}
+    .badge-amber {color:#92400e;background:rgba(251,191,36,.25);border-radius:.375rem;padding:2px 8px;font-size:.75rem;font-weight:500;display:inline-flex;white-space:nowrap}
+    .badge-zinc  {color:#3f3f46;background:rgba(161,161,170,.15);border-radius:.375rem;padding:2px 8px;font-size:.75rem;font-weight:500;display:inline-flex;white-space:nowrap}
+
+    /* ── callout (levy notice) ── */
+    .callout-fuchsia{
+      --callout-border:#f0abfc;
+      --callout-bg:#fdf4ff;
+      --callout-heading:#a21caf;
+      --callout-text:#a21caf;
+      --callout-icon:#c026d3;
+      border:1px solid var(--callout-border);
+      background:var(--callout-bg);
+      border-radius:.75rem;
+      padding:.5rem;
+      display:flex;
+    }
+
+    /* ── KPI card colour ── */
+    .kpi-card{background:#ebedf3;border-radius:.5rem;padding:1rem 1.5rem;position:relative;flex:1}
+    .dark .kpi-card{background:#3f3f46}
+
+    /* ── right panel card ── */
+    .panel-card{background:#ebedf3;border-radius:1rem;padding:1rem;margin-bottom:.75rem}
+    .dark .panel-card{background:#27272a}
+
+    /* ── chart container ── */
+    .chart-wrap{border:2px solid #f3f6f9;border-radius:1.5rem;overflow:hidden}
+    .dark .chart-wrap{border-color:rgba(63,63,70,.75)}
+  </style>
+
+  {% block extra_head %}{% endblock %}
+</head>
+
+<body class="font-sans text-gray-900 antialiased bg-white dark:bg-zinc-900">
+
+<div id="app" class="flex w-full h-screen overflow-hidden">
+
+  <!-- ═══════════════════ SIDEBAR ═══════════════════ -->
+  {% include "vfmBatchprocessing/includes/sidebar.html" %}
+
+  <!-- ═══════════════════ RIGHT SIDE ═══════════════════ -->
+  <div class="flex flex-col flex-1 min-w-0 overflow-hidden">
+
+    <!-- ════════════ HEADER ════════════ -->
+    {% include "vfmBatchprocessing/includes/header.html" %}
+
+    <!-- ════════════ PAGE CONTENT ════════════ -->
+    <main class="flex-1 overflow-y-auto px-6 py-5 bg-white dark:bg-zinc-900">
+      {% block content %}{% endblock %}
+    </main>
+
+  </div>
+</div>
+
+<script>
+  /* dark mode: read cookie */
+  if(document.cookie.includes('app_dark_mode=1')){
+    document.documentElement.classList.add('dark');
+  }
+
+  /* disclosure toggle (Balances, Transactions, Payment links sub-menus) */
+  function toggleDisclosure(btnId, panelId){
+    const panel = document.getElementById(panelId);
+    const btn   = document.getElementById(btnId);
+    if(!panel) return;
+    panel.classList.toggle('open');
+    btn && btn.setAttribute('aria-expanded', panel.classList.contains('open'));
+    /* caret swap */
+    const caretDown = btn && btn.querySelector('.caret-down');
+    const caretRight = btn && btn.querySelector('.caret-right');
+    if(caretDown && caretRight){
+      caretDown.classList.toggle('hidden');
+      caretRight.classList.toggle('hidden');
+    }
+  }
+
+  /* live mode toggle */
+  function toggleLive(el){
+    el.toggleAttribute('data-checked');
+  }
+
+  /* user avatar dropdown */
+  function toggleUserMenu(){
+    document.getElementById('userMenuDropdown').classList.toggle('hidden');
+  }
+  document.addEventListener('click', function(e){
+    const dd = document.getElementById('userMenuDropdown');
+    if(dd && !dd.closest('[data-user-menu]') && !e.target.closest('[data-user-menu]')) dd.classList.add('hidden');
+  });
+</script>
+
+{% block extra_scripts %}{% endblock %}
+</body>
+</html>

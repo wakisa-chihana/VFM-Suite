@@ -1,0 +1,420 @@
+{% extends "vfmBatchProcessing/includes/base.html" %}
+
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="flex gap-6">
+
+  <!-- =========================================================
+       LEFT / MAIN COLUMN
+  ========================================================== -->
+  <div class="flex-1 min-w-0 space-y-5">
+
+    <!-- Greeting -->
+    <div>
+      <h1 class="text-3xl font-bold text-slate-900">
+        Hi, {{ user.get_full_name|default:"Wakisa Chihana" }}
+      </h1>
+      <p class="text-slate-500 mt-1">What would you like to do today?</p>
+    </div>
+
+    <!-- Levy fee notice -->
+    {% if levy_notice %}
+    <div id="levyNotice"
+         class="flex items-start gap-3 bg-purple-50 border border-purple-100 rounded-xl px-4 py-3.5">
+      <span class="text-lg mt-0.5">🔔</span>
+      <div class="flex-1 min-w-0">
+        <p class="font-semibold text-slate-800 text-sm">Levy fee</p>
+        <p class="text-purple-700 text-sm mt-0.5">
+          Please be informed that, with immediate effect, a 0.05% MRA levy will be applied
+          to all payouts made via bank transactions exceeding K100,000.
+        </p>
+      </div>
+      <button onclick="document.getElementById('levyNotice').remove()"
+              class="text-slate-400 hover:text-slate-600 flex-shrink-0 mt-0.5">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+        </svg>
+      </button>
+    </div>
+    {% endif %}
+
+    <!-- Stat cards row 1 -->
+    <div class="grid grid-cols-2 gap-4">
+
+      <!-- Transactions -->
+      <div class="bg-white rounded-xl border border-slate-200 p-5 flex flex-col gap-2
+                  hover:shadow-sm transition-shadow">
+        <div class="flex items-center justify-between">
+          <span class="text-sm text-slate-500">Transactions</span>
+          <svg class="w-5 h-5 text-slate-300" fill="none" stroke="currentColor"
+               stroke-width="1.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round"
+                  d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1
+                     0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/>
+          </svg>
+        </div>
+        <p class="text-3xl font-semibold text-slate-900">{{ stats.transactions|default:"17" }}</p>
+      </div>
+
+      <!-- Invoices -->
+      <div class="bg-white rounded-xl border border-slate-200 p-5 flex flex-col gap-2
+                  hover:shadow-sm transition-shadow">
+        <div class="flex items-center justify-between">
+          <span class="text-sm text-slate-500">Invoices</span>
+          <svg class="w-5 h-5 text-slate-300" fill="none" stroke="currentColor"
+               stroke-width="1.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round"
+                  d="M4 6h16M4 10h16M4 14h16M4 18h16"/>
+          </svg>
+        </div>
+        <p class="text-3xl font-semibold text-slate-900">{{ stats.invoices|default:"0" }}</p>
+      </div>
+
+    </div>
+
+    <!-- Stat cards row 2 -->
+    <div class="grid grid-cols-2 gap-4">
+
+      <!-- Payment links -->
+      <div class="bg-white rounded-xl border border-slate-200 p-5 flex flex-col gap-2
+                  hover:shadow-sm transition-shadow">
+        <div class="flex items-center justify-between">
+          <span class="text-sm text-slate-500">Payment links</span>
+          <svg class="w-5 h-5 text-slate-300" fill="none" stroke="currentColor"
+               stroke-width="1.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round"
+                  d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101
+                     m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/>
+          </svg>
+        </div>
+        <p class="text-3xl font-semibold text-slate-900">{{ stats.payment_links|default:"0" }}</p>
+      </div>
+
+      <!-- Products -->
+      <div class="bg-white rounded-xl border border-slate-200 p-5 flex flex-col gap-2
+                  hover:shadow-sm transition-shadow">
+        <div class="flex items-center justify-between">
+          <span class="text-sm text-slate-500">Products</span>
+          <svg class="w-5 h-5 text-slate-300" fill="none" stroke="currentColor"
+               stroke-width="1.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round"
+                  d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/>
+          </svg>
+        </div>
+        <p class="text-3xl font-semibold text-slate-900">{{ stats.products|default:"0" }}</p>
+      </div>
+
+    </div>
+
+    <!-- Charts row -->
+    <div class="grid grid-cols-2 gap-4">
+
+      <!-- Transactions chart -->
+      <div class="bg-white rounded-xl border border-slate-200 p-5">
+        <div class="flex items-center gap-2 mb-4">
+          <svg class="w-5 h-5 text-slate-700" fill="none" stroke="currentColor"
+               stroke-width="1.7" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round"
+                  d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0
+                     002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0
+                     002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
+          </svg>
+          <span class="font-semibold text-slate-800">Transactions</span>
+        </div>
+        <canvas id="transactionsChart" height="140"></canvas>
+      </div>
+
+      <!-- Settlements chart -->
+      <div class="bg-white rounded-xl border border-slate-200 p-5">
+        <div class="flex items-center gap-2 mb-4">
+          <svg class="w-5 h-5 text-slate-700" fill="none" stroke="currentColor"
+               stroke-width="1.7" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round"
+                  d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10
+                     a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5
+                     a2 2 0 11-4 0 2 2 0 014 0z"/>
+          </svg>
+          <span class="font-semibold text-slate-800">Settlements</span>
+        </div>
+        <canvas id="settlementsChart" height="140"></canvas>
+      </div>
+
+    </div>
+
+    <!-- Recent Transactions table -->
+    <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 class="font-semibold text-slate-800">Recent Transactions</h3>
+        <a href=""
+           class="text-sm text-blue-600 hover:underline font-medium">View all</a>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead>
+            <tr class="bg-slate-50 border-b border-slate-100">
+              <th class="text-left px-5 py-3 text-slate-500 font-medium">Customer</th>
+              <th class="text-left px-5 py-3 text-slate-500 font-medium">Date</th>
+              <th class="text-left px-5 py-3 text-slate-500 font-medium">Status</th>
+              <th class="text-right px-5 py-3 text-slate-500 font-medium">Amount</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-50">
+            {% for tx in recent_transactions %}
+            <tr class="hover:bg-slate-50 transition-colors">
+              <td class="px-5 py-3.5">
+                <div class="flex items-center gap-3">
+                  <div class="w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center
+                              text-white text-xs font-semibold flex-shrink-0">
+                    {{ tx.customer_initials|default:"WC" }}
+                  </div>
+                  <span class="text-slate-700">{{ tx.customer_email }}</span>
+                </div>
+              </td>
+              <td class="px-5 py-3.5 text-slate-500">{{ tx.created_at|date:"M d, Y - h:i A" }}</td>
+              <td class="px-5 py-3.5">
+                {% if tx.status == 'success' %}
+                  <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs
+                               font-medium bg-emerald-50 text-emerald-700">Success</span>
+                {% elif tx.status == 'failed' %}
+                  <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs
+                               font-medium bg-red-50 text-red-600">Failed</span>
+                {% elif tx.status == 'pending' %}
+                  <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs
+                               font-medium bg-amber-50 text-amber-700">Pending</span>
+                {% else %}
+                  <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs
+                               font-medium bg-slate-100 text-slate-600">{{ tx.status|title }}</span>
+                {% endif %}
+              </td>
+              <td class="px-5 py-3.5 text-right font-medium text-slate-800">
+                MK{{ tx.amount|floatformat:2 }}
+              </td>
+            </tr>
+            {% empty %}
+            <!-- Fallback demo rows (remove when real data is wired up) -->
+            {% for row in demo_transactions %}
+            <tr class="hover:bg-slate-50 transition-colors">
+              <td class="px-5 py-3.5">
+                <div class="flex items-center gap-3">
+                  <div class="w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center
+                              text-white text-xs font-semibold flex-shrink-0">WC</div>
+                  <span class="text-slate-700">{{ row.email }}</span>
+                </div>
+              </td>
+              <td class="px-5 py-3.5 text-slate-500">{{ row.date }}</td>
+              <td class="px-5 py-3.5">
+                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs
+                             font-medium bg-red-50 text-red-600">Failed</span>
+              </td>
+              <td class="px-5 py-3.5 text-right font-medium text-slate-800">{{ row.amount }}</td>
+            </tr>
+            {% endfor %}
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </div><!-- /main column -->
+
+
+  <!-- =========================================================
+       RIGHT SIDEBAR COLUMN
+  ========================================================== -->
+  <div class="w-72 flex-shrink-0 space-y-4">
+
+    <!-- Quick Actions -->
+    <div class="bg-white rounded-xl border border-slate-200 p-4">
+      <h3 class="font-semibold text-slate-800 mb-3">Quick Actions</h3>
+      <div class="space-y-1">
+
+        <a href="#"
+           class="flex items-center justify-between px-3 py-2.5 rounded-lg
+                  hover:bg-slate-50 transition-colors group">
+          <div class="flex items-center gap-3">
+            <div class="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center">
+              <svg class="w-4 h-4 text-slate-600" fill="none" stroke="currentColor"
+                   stroke-width="1.7" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round"
+                      d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656
+                         l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/>
+              </svg>
+            </div>
+            <span class="text-sm font-medium text-slate-700">Payment Links</span>
+          </div>
+          <svg class="w-4 h-4 text-slate-400 group-hover:text-slate-600 transition-colors"
+               fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
+          </svg>
+        </a>
+
+        <a href="#"
+           class="flex items-center justify-between px-3 py-2.5 rounded-lg
+                  hover:bg-slate-50 transition-colors group">
+          <div class="flex items-center gap-3">
+            <div class="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center">
+              <svg class="w-4 h-4 text-slate-600" fill="none" stroke="currentColor"
+                   stroke-width="1.7" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round"
+                      d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/>
+              </svg>
+            </div>
+            <span class="text-sm font-medium text-slate-700">Chargebacks</span>
+          </div>
+          <svg class="w-4 h-4 text-slate-400 group-hover:text-slate-600 transition-colors"
+               fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
+          </svg>
+        </a>
+
+        <a href="#"
+           class="flex items-center justify-between px-3 py-2.5 rounded-lg
+                  hover:bg-slate-50 transition-colors group">
+          <div class="flex items-center gap-3">
+            <div class="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center">
+              <svg class="w-4 h-4 text-slate-600" fill="none" stroke="currentColor"
+                   stroke-width="1.7" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round"
+                      d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581
+                         m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+              </svg>
+            </div>
+            <span class="text-sm font-medium text-slate-700">Recharge</span>
+          </div>
+          <svg class="w-4 h-4 text-slate-400 group-hover:text-slate-600 transition-colors"
+               fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
+          </svg>
+        </a>
+
+      </div>
+    </div>
+
+    <!-- Business members -->
+    <div class="bg-white rounded-xl border border-slate-200 p-4">
+      <div class="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center mb-3">
+        <svg class="w-5 h-5 text-slate-500" fill="none" stroke="currentColor"
+             stroke-width="1.7" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round"
+                d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857
+                   M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857
+                   m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/>
+        </svg>
+      </div>
+      <h3 class="font-semibold text-slate-800 mb-1">Business members</h3>
+      {% if business_members %}
+        <ul class="space-y-2">
+          {% for member in business_members %}
+          <li class="flex items-center gap-2 text-sm text-slate-600">
+            <div class="w-7 h-7 rounded-full bg-blue-100 flex items-center justify-center
+                        text-blue-700 text-xs font-semibold">
+              {{ member.initials }}
+            </div>
+            {{ member.name }}
+          </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="text-sm text-slate-400">No other business members.</p>
+      {% endif %}
+    </div>
+
+    <!-- Review rating widget -->
+    <div class="bg-slate-50 rounded-xl border border-slate-200 p-4">
+      <div class="w-10 h-10 rounded-full bg-white border border-slate-200
+                  flex items-center justify-center mb-3">
+        <svg class="w-5 h-5 text-slate-500" fill="none" stroke="currentColor"
+             stroke-width="1.7" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round"
+                d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13
+                   21l-2.286-6.857L5 12l5.714-2.143L13 3z"/>
+        </svg>
+      </div>
+      <p class="text-xs text-slate-500 uppercase tracking-wide font-medium mb-1">Review rating</p>
+      <p class="font-semibold text-slate-800 text-sm mb-3">
+        How is your business management going?
+      </p>
+      <div class="flex items-center gap-2 text-xl">
+        <button class="hover:scale-110 transition-transform" title="Very bad">😞</button>
+        <button class="hover:scale-110 transition-transform" title="Bad">😐</button>
+        <button class="hover:scale-110 transition-transform" title="Okay">🙂</button>
+        <button class="hover:scale-110 transition-transform" title="Good">😄</button>
+        <button class="hover:scale-110 transition-transform" title="Excellent">😂</button>
+      </div>
+    </div>
+
+  </div><!-- /right column -->
+
+</div><!-- /flex -->
+{% endblock %}
+
+
+{% block extra_scripts %}
+<!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+  /* ── Transactions chart ── */
+  const txCtx = document.getElementById('transactionsChart');
+  if (txCtx) {
+    new Chart(txCtx, {
+      type: 'line',
+      data: {
+        labels: {{ chart_labels|default:"['Jan','Feb','Mar','Apr','May','Jun']"|safe }},
+        datasets: [{
+          data: {{ chart_tx_data|default:"[0,0,51.5,0,0,0]"|safe }},
+          borderColor: '#a855f7',
+          backgroundColor: 'rgba(168,85,247,0.08)',
+          borderWidth: 2,
+          pointBackgroundColor: '#a855f7',
+          pointRadius: 4,
+          pointHoverRadius: 6,
+          fill: true,
+          tension: 0.4,
+        }]
+      },
+      options: {
+        responsive: true,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: ctx => ` Amount:  ${ctx.parsed.y}`
+            }
+          }
+        },
+        scales: {
+          x: { grid: { display: false }, ticks: { color:'#94a3b8', font:{ size:11 } } },
+          y: { grid: { color:'#f1f5f9' }, ticks: { color:'#94a3b8', font:{ size:11 } }, beginAtZero: true }
+        }
+      }
+    });
+  }
+
+  /* ── Settlements chart ── */
+  const stCtx = document.getElementById('settlementsChart');
+  if (stCtx) {
+    new Chart(stCtx, {
+      type: 'bar',
+      data: {
+        labels: {{ chart_labels|default:"['Jan','Feb','Mar','Apr','May','Jun']"|safe }},
+        datasets: [{
+          data: {{ chart_st_data|default:"[0,0,0,103,0,0]"|safe }},
+          backgroundColor: 'rgba(239,68,68,0.7)',
+          borderRadius: 4,
+          borderSkipped: false,
+        }]
+      },
+      options: {
+        responsive: true,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { grid: { display: false }, ticks: { color:'#94a3b8', font:{ size:11 } } },
+          y: { grid: { color:'#f1f5f9' }, ticks: { color:'#94a3b8', font:{ size:11 } }, beginAtZero: true }
+        }
+      }
+    });
+  }
+</script>
+{% endblock %}

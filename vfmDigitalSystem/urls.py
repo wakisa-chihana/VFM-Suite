@@ -1,6 +1,8 @@
 from django.urls import path
 from . import views
 
+app_name = 'vfmDigitalSystem'
+
 urlpatterns = [
     # Pages
     path('', views.dashboard, name='dashboard'),

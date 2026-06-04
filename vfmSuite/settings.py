@@ -62,6 +62,7 @@ INSTALLED_APPS = [
     "theme",
     "userManagement",
     "vfmDigitalSystem",
+    "vfmBatchProcessing",
 ]
 
 MIDDLEWARE = [

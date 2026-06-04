@@ -643,7 +643,7 @@ def _create_cob_report_excel(draft, form_data):
     app_name='Digital System',
     app_description='COB operations and workflows',
     icon='fas fa-chart-line',
-    url_name='dashboard',
+    url_name='vfmDigitalSystem:dashboard',
     color_from='from-orange-500',
     color_to='to-orange-600',
     order=0,

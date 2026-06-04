@@ -1,0 +1,153 @@
+<header class="bg-white border-b border-slate-200 h-14 flex items-center justify-between px-6 flex-shrink-0">
+
+  <!-- Left: Page title (optional slot) -->
+  <div class="flex items-center gap-3">
+    {% block header_left %}{% endblock %}
+  </div>
+
+  <!-- Right: Actions -->
+  <div class="flex items-center gap-3 ml-auto">
+
+    <!-- Start guide -->
+    <a href="#"
+       class="text-sm text-slate-600 hover:text-slate-800 font-medium hidden sm:block">
+      Start guide
+    </a>
+
+    <!-- Live Mode toggle -->
+    <div class="flex items-center gap-2 border border-slate-200 rounded-lg px-3 py-1.5">
+      <span class="text-sm text-slate-600 font-medium">Live Mode</span>
+      <button id="liveToggle" onclick="toggleLive()"
+              class="relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full
+                     border-2 border-transparent transition-colors duration-200 ease-in-out
+                     focus:outline-none bg-slate-800"
+              role="switch" aria-checked="true">
+        <span id="liveThumb"
+              class="pointer-events-none inline-block h-4 w-4 translate-x-4 transform rounded-full
+                     bg-white shadow ring-0 transition duration-200 ease-in-out"></span>
+      </button>
+    </div>
+
+    <!-- Docs -->
+    <a href="https://developer.paychangu.com/docs" target="_blank"
+       class="text-sm text-slate-600 hover:text-slate-800 font-medium hidden sm:block">
+      Docs
+    </a>
+
+    <!-- Notifications -->
+    <button class="relative p-1.5 rounded-lg hover:bg-slate-100 text-slate-500">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round"
+              d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0
+                 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159
+                 c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
+      </svg>
+      <!-- notification dot -->
+      <span class="absolute top-1 right-1 block h-2 w-2 rounded-full bg-orange-400 ring-1 ring-white"></span>
+    </button>
+
+    <!-- Theme toggle (sun icon) -->
+    <button onclick="toggleTheme()"
+            class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500">
+      <svg id="themeIcon" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round"
+              d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364-6.364l-.707.707
+                 M6.343 17.657l-.707.707m12.728 0l-.707-.707M6.343 6.343l-.707-.707
+                 M16 12a4 4 0 11-8 0 4 4 0 018 0z"/>
+      </svg>
+    </button>
+
+    <!-- Live status dot -->
+    <span class="h-2 w-2 rounded-full bg-emerald-400 inline-block"></span>
+
+    <!-- User avatar -->
+    <div class="relative">
+      <button onclick="toggleDropdown()"
+              class="w-9 h-9 rounded-full bg-blue-600 flex items-center justify-center
+                     text-white text-sm font-semibold hover:ring-2 hover:ring-blue-300 transition-all">
+        {{ user.first_name|first|default:"W" }}{{ user.last_name|first|default:"C" }}
+      </button>
+
+      <!-- Dropdown -->
+      <div id="userDropdown"
+           class="hidden absolute right-0 mt-2 w-52 bg-white rounded-xl shadow-lg border border-slate-100
+                  py-1 z-50 text-sm">
+        <div class="px-4 py-2 border-b border-slate-100">
+          <p class="font-semibold text-slate-800">
+            {{ user.get_full_name|default:"Wakisa Chihana" }}
+          </p>
+          <p class="text-slate-500 text-xs truncate">
+            {{ user.email|default:"wakisachihana422@gmail.com" }}
+          </p>
+        </div>
+        <a href="#" class="flex items-center gap-2 px-4 py-2 hover:bg-slate-50 text-slate-600">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round"
+                  d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
+          </svg>
+          Profile
+        </a>
+        <a href=""
+           class="flex items-center gap-2 px-4 py-2 hover:bg-slate-50 text-slate-600">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round"
+                  d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066
+                     c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35
+                     a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0
+                     00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066
+                     c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924
+                     0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608
+                     2.296.07 2.572-1.065z"/>
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+          </svg>
+          Settings
+        </a>
+        <div class="border-t border-slate-100 mt-1">
+          <a href="{% url 'logout' %}"
+             class="flex items-center gap-2 px-4 py-2 hover:bg-red-50 text-red-500">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round"
+                    d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6
+                       a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
+            </svg>
+            Log out
+          </a>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</header>
+
+<script>
+  /* User dropdown */
+  function toggleDropdown() {
+    document.getElementById('userDropdown').classList.toggle('hidden');
+  }
+  document.addEventListener('click', function(e) {
+    const dd = document.getElementById('userDropdown');
+    if (dd && !dd.contains(e.target) && !e.target.closest('[onclick="toggleDropdown()"]')) {
+      dd.classList.add('hidden');
+    }
+  });
+
+  /* Live mode toggle */
+  function toggleLive() {
+    const btn   = document.getElementById('liveToggle');
+    const thumb = document.getElementById('liveThumb');
+    const isOn  = btn.getAttribute('aria-checked') === 'true';
+    btn.setAttribute('aria-checked', String(!isOn));
+    if (isOn) {
+      btn.classList.replace('bg-slate-800','bg-slate-300');
+      thumb.classList.replace('translate-x-4','translate-x-0');
+    } else {
+      btn.classList.replace('bg-slate-300','bg-slate-800');
+      thumb.classList.replace('translate-x-0','translate-x-4');
+    }
+  }
+
+  /* Theme stub (wire up to your theme logic) */
+  function toggleTheme() {
+    document.documentElement.classList.toggle('dark');
+  }
+</script>
