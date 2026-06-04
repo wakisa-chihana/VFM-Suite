@@ -820,8 +820,8 @@ def api_incident_reports_dashboard_table(request):
                 'status': report.status,
                 'submitted_by_display': submitted_display,
                 'can_be_trashed': report.can_be_trashed(),
-                'detail_url': reverse('incident_report_detail', args=[report.id]),
-                'export_pdf_url': reverse('incident_report_export_pdf', args=[report.id]),
+                'detail_url': reverse('vfmDigitalSystem:incident_report_detail', args=[report.id]),
+                'export_pdf_url': reverse('vfmDigitalSystem:incident_report_export_pdf', args=[report.id]),
             })
         return JsonResponse({
             'success': True,
@@ -1017,8 +1017,8 @@ def api_cob_reports_table(request):
                 'is_completed': bool(draft.is_completed),
                 'updated_at': draft.updated_at.isoformat() if draft.updated_at else '',
                 'completed_at': draft.completed_at.isoformat() if draft.completed_at else '',
-                'detail_url': reverse('cob_draft', args=[draft.id]) if draft.id else '',
-                'review_url': reverse('cob_review', kwargs={'draft_id': draft.id}) if draft.id else '',
+                'detail_url': reverse('vfmDigitalSystem:cob_draft', args=[draft.id]) if draft.id else '',
+                'review_url': reverse('vfmDigitalSystem:cob_review', kwargs={'draft_id': draft.id}) if draft.id else '',
                 'submitted_by': draft.user.get_full_name() or draft.user.username,
             })
 
@@ -4306,8 +4306,8 @@ def incident_report_detail(request, report_id):
                 'submitted_by_display': submitted_by_display,
                 'submitted_at': report.submitted_at.isoformat() if report.submitted_at else '',
                 'can_be_trashed': report.can_be_trashed(),
-                'detail_url': request.build_absolute_uri(reverse('incident_report_detail', args=[report.id])),
-                'export_pdf_url': request.build_absolute_uri(reverse('incident_report_export_pdf', args=[report.id])),
+                'detail_url': request.build_absolute_uri(reverse('vfmDigitalSystem:incident_report_detail', args=[report.id])),
+                'export_pdf_url': request.build_absolute_uri(reverse('vfmDigitalSystem:incident_report_export_pdf', args=[report.id])),
             }
         })
 

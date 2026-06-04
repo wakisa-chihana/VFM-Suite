@@ -315,7 +315,7 @@
                 Export as PDF
               </button>
               <hr class="cob-dropdown-divider">
-              <a class="cob-dropdown-item" href="{% url 'cob' %}?new=1">
+              <a class="cob-dropdown-item" href="{% url 'vfmDigitalSystem:cob' %}?new=1">
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#c2410c" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
                 Start New COB
               </a>
@@ -364,10 +364,10 @@
               </td>
               <td>
                 {% if draft.is_completed %}
-                  <a href="{% url 'cob_review' draft.id %}" class="act-btn act-primary">Review</a>
+                  <a href="{% url 'vfmDigitalSystem:cob_review' draft.id %}" class="act-btn act-primary">Review</a>
                 {% else %}
                   <span style="display:inline-flex;gap:6px;align-items:center;">
-                    <a href="{% url 'cob_draft' draft.id %}" class="act-btn act-primary">Continue</a>
+                    <a href="{% url 'vfmDigitalSystem:cob_draft' draft.id %}" class="act-btn act-primary">Continue</a>
                     <button type="button" class="act-btn act-danger js-delete-draft"
                             data-draft-id="{{ draft.id }}"
                             data-draft-label="{{ draft.for_date|date:'d M Y' }}">
@@ -512,7 +512,7 @@ document.addEventListener('DOMContentLoaded', function () {
       confirmBtn.disabled = true;
       confirmBtn.textContent = 'Deleting…';
       try {
-        var r = await fetch("{% url 'api_cob_progress_delete' %}", {
+        var r = await fetch("{% url 'vfmDigitalSystem:api_cob_progress_delete' %}", {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken'), 'Accept': 'application/json' },
           credentials: 'same-origin',
@@ -543,7 +543,7 @@ document.addEventListener('DOMContentLoaded', function () {
   var tableRegion = document.getElementById('cobTableRegion');
   var tableSkeletonTemplate = document.getElementById('cobTableSkeletonTemplate');
   var tableSkeletonHtml = tableSkeletonTemplate ? tableSkeletonTemplate.innerHTML : '';
-  var apiUrl = "{% url 'api_cob_reports_table' %}";
+  var apiUrl = "{% url 'vfmDigitalSystem:api_cob_reports_table' %}";
   var fetchController = null;
   var MIN_SKEL = 180;
 

@@ -37,7 +37,7 @@ class IncidentReportTrashTests(TestCase):
 	def test_recent_report_moves_to_trash(self):
 		report = self.create_report()
 
-		response = self.client.post(reverse('api_incident_report_delete', args=[report.id]))
+		response = self.client.post(reverse('vfmDigitalSystem:api_incident_report_delete', args=[report.id]))
 
 		self.assertEqual(response.status_code, 200)
 		report.refresh_from_db()
@@ -48,7 +48,7 @@ class IncidentReportTrashTests(TestCase):
 		report = self.create_report(ir_ref_no='IR-OLD-001')
 		IncidentReport.objects.filter(pk=report.pk).update(created_at=timezone.now() - timedelta(days=2))
 
-		response = self.client.post(reverse('api_incident_report_delete', args=[report.id]))
+		response = self.client.post(reverse('vfmDigitalSystem:api_incident_report_delete', args=[report.id]))
 
 		self.assertEqual(response.status_code, 400)
 		report.refresh_from_db()
@@ -61,7 +61,7 @@ class IncidentReportTrashTests(TestCase):
 		trashed_report.trashed_at = timezone.now()
 		trashed_report.save()
 
-		response = self.client.get(reverse('api_incident_reports_list'))
+		response = self.client.get(reverse('vfmDigitalSystem:api_incident_reports_list'))
 		payload = response.json()
 
 		self.assertEqual(response.status_code, 200)
@@ -70,7 +70,7 @@ class IncidentReportTrashTests(TestCase):
 
 	def test_dashboard_stats_api(self):
 		self.create_report(ir_ref_no='IR-STAT-001')
-		response = self.client.get(reverse('api_incident_reports_dashboard_stats'))
+		response = self.client.get(reverse('vfmDigitalSystem:api_incident_reports_dashboard_stats'))
 		payload = response.json()
 		self.assertEqual(response.status_code, 200)
 		self.assertTrue(payload['success'])
@@ -78,7 +78,7 @@ class IncidentReportTrashTests(TestCase):
 
 	def test_dashboard_chart_api(self):
 		self.create_report(ir_ref_no='IR-CHART-001')
-		response = self.client.get(reverse('api_incident_reports_dashboard_chart'))
+		response = self.client.get(reverse('vfmDigitalSystem:api_incident_reports_dashboard_chart'))
 		payload = response.json()
 		self.assertEqual(response.status_code, 200)
 		self.assertTrue(payload['success'])
@@ -87,7 +87,7 @@ class IncidentReportTrashTests(TestCase):
 
 	def test_dashboard_table_api(self):
 		report = self.create_report(ir_ref_no='IR-TABLE-001')
-		response = self.client.get(reverse('api_incident_reports_dashboard_table'))
+		response = self.client.get(reverse('vfmDigitalSystem:api_incident_reports_dashboard_table'))
 		payload = response.json()
 		self.assertEqual(response.status_code, 200)
 		self.assertTrue(payload['success'])
@@ -99,7 +99,7 @@ class IncidentReportTrashTests(TestCase):
 		self.create_report(ir_ref_no='IR-SEARCH-001', branch_department='Finance Operations')
 		self.create_report(ir_ref_no='IR-OTHER-002', branch_department='Human Resources')
 
-		response = self.client.get(reverse('api_incident_reports_dashboard_table'), {'q': 'Finance'})
+		response = self.client.get(reverse('vfmDigitalSystem:api_incident_reports_dashboard_table'), {'q': 'Finance'})
 		payload = response.json()
 
 		self.assertEqual(response.status_code, 200)
@@ -111,7 +111,7 @@ class IncidentReportTrashTests(TestCase):
 	def test_dashboard_table_api_search_clear(self):
 		self.create_report(ir_ref_no='IR-CLEAR-001')
 
-		response = self.client.get(reverse('api_incident_reports_dashboard_table'))
+		response = self.client.get(reverse('vfmDigitalSystem:api_incident_reports_dashboard_table'))
 		payload = response.json()
 
 		self.assertEqual(response.status_code, 200)
