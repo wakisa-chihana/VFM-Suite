@@ -1,0 +1,294 @@
+{% extends "vfmBatchProcessing/normalUser/includes/base.html" %}
+
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+
+  <!-- Greeting (scrolls with header + content inside white panel) -->
+  <header class="mb-4 mt-2">
+    <div class="flex items-center justify-between mt-3">
+      <h1 class="text-[2.2rem] leading-10 m-0 font-bold text-black dark:text-white">
+        Hi, {{ user.get_full_name|default:"User!" }}
+      </h1>
+    </div>
+    <h5 class="mt-2 text-[1rem] leading-7 text-black dark:text-white font-normal">
+      What would you like to do today?
+    </h5>
+  </header>
+
+  <div class="lg:flex p-0 justify-between gap-6 mt-4 lg:mt-7">
+
+    <!-- Left column -->
+    <div class="flex flex-col flex-grow gap-6 min-w-0 max-w-[754px]">
+
+      <!-- Levy notice -->
+      {% if levy_notice %}
+      <div id="levyNotice" class="flex flex-col gap-2">
+        <div class="callout-fuchsia items-start gap-2">
+          <div class="pl-2 py-2 flex items-baseline shrink-0">
+            <svg class="w-5 h-5 text-fuchsia-500" fill="currentColor" viewBox="0 0 20 20">
+              <path fill-rule="evenodd" d="M10 2a6 6 0 0 0-6 6c0 1.887-.454 3.665-1.257 5.234a.75.75 0 0 0 .515 1.076 32.91 32.91 0 0 0 3.256.508 3.5 3.5 0 0 0 6.972 0 32.903 32.903 0 0 0 3.256-.508.75.75 0 0 0 .515-1.076A11.448 11.448 0 0 1 16 8a6 6 0 0 0-6-6ZM8.05 14.943a33.54 33.54 0 0 0 3.9 0 2 2 0 0 1-3.9 0Z" clip-rule="evenodd"/>
+            </svg>
+          </div>
+          <div class="flex-1 py-2 pr-2">
+            <div class="text-sm font-medium text-fuchsia-700">Levy fee</div>
+            <p class="text-sm text-fuchsia-700 mt-1">
+              Please be informed that, with immediate effect, a 0.05% MRA levy will be applied
+              to all payouts made via bank transactions exceeding K100,000.
+            </p>
+          </div>
+          <button type="button" onclick="document.getElementById('levyNotice').remove()"
+                  class="shrink-0 p-2 rounded-lg hover:bg-fuchsia-100 text-fuchsia-600">
+            <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+              <path d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+      {% endif %}
+
+      <!-- KPI cards -->
+      <div class="grid grid-cols-2 gap-6" id="dashKpis">
+        <div class="relative flex-1 rounded-lg px-6 py-4 bg-[#ebedf3] dark:bg-zinc-700">
+          <div class="text-sm text-zinc-500 dark:text-white/70">Transactions</div>
+          <div class="font-medium text-zinc-800 dark:text-white text-2xl mt-1 mb-2">{{ stats.transactions|default:"17" }}</div>
+          <div class="absolute top-0 right-0 pr-2 pt-2">
+            <button type="button" class="h-8 w-8 inline-flex items-center justify-center rounded-md hover:bg-zinc-800/5 text-zinc-500">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M10.125 2.25h-4.5c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125v-9M10.125 2.25h.375a9 9 0 0 1 9 9v.375M10.125 2.25A3.375 3.375 0 0 1 13.5 5.625v1.5c0 .621.504 1.125 1.125 1.125h1.5a3.375 3.375 0 0 1 3.375 3.375M9 15l2.25 2.25L15 12"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+        <div class="relative flex-1 rounded-lg px-6 py-4 bg-[#ebedf3] dark:bg-zinc-700">
+          <div class="text-sm text-zinc-500 dark:text-white/70">Invoices</div>
+          <div class="font-medium text-zinc-800 dark:text-white text-2xl mt-1 mb-2">{{ stats.invoices|default:"0" }}</div>
+          <div class="absolute top-0 right-0 pr-2 pt-2">
+            <button type="button" class="h-8 w-8 inline-flex items-center justify-center rounded-md hover:bg-zinc-800/5 text-zinc-500">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 12h16.5m-16.5 3.75h16.5M3.75 19.5h16.5M5.625 4.5h12.75a1.875 1.875 0 0 1 0 3.75H5.625a1.875 1.875 0 0 1 0-3.75Z"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+        <div class="relative flex-1 rounded-lg px-6 py-4 bg-[#ebedf3] dark:bg-zinc-700">
+          <div class="text-sm text-zinc-500 dark:text-white/70">Payment links</div>
+          <div class="font-medium text-zinc-800 dark:text-white text-2xl mt-1 mb-2">{{ stats.payment_links|default:"0" }}</div>
+          <div class="absolute top-0 right-0 pr-2 pt-2">
+            <button type="button" class="h-8 w-8 inline-flex items-center justify-center rounded-md hover:bg-zinc-800/5 text-zinc-500">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13.19 8.688a4.5 4.5 0 0 1 1.242 7.244l-4.5 4.5a4.5 4.5 0 0 1-6.364-6.364l1.757-1.757m13.35-.622 1.757-1.757a4.5 4.5 0 0 0-6.364-6.364l-4.5 4.5a4.5 4.5 0 0 0 1.242 7.244"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+        <div class="relative flex-1 rounded-lg px-6 py-4 bg-[#ebedf3] dark:bg-zinc-700">
+          <div class="text-sm text-zinc-500 dark:text-white/70">Products</div>
+          <div class="font-medium text-zinc-800 dark:text-white text-2xl mt-1 mb-2">{{ stats.products|default:"0" }}</div>
+          <div class="absolute top-0 right-0 pr-2 pt-2">
+            <button type="button" class="h-8 w-8 inline-flex items-center justify-center rounded-md hover:bg-zinc-800/5 text-zinc-500">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 10.5V6a3.75 3.75 0 1 0-7.5 0v4.5m11.356-1.993 1.263 12c.07.665-.45 1.243-1.119 1.243H4.25a1.125 1.125 0 0 1-1.12-1.243l1.264-12A1.125 1.125 0 0 1 5.513 7.5h12.974c.576 0 1.059.435 1.119 1.007ZM8.625 10.5a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm7.5 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Z"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Charts -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="border-2 border-solid border-[#f3f6f9] dark:border-zinc-700/75 rounded-3xl w-full overflow-hidden">
+          <div class="p-4 pb-0">
+            <canvas id="transactionsChart" height="200"></canvas>
+          </div>
+          <div class="p-4 flex items-center gap-3 border-t-2 border-solid border-[#f3f6f9] dark:border-zinc-700/75 mt-2">
+            <svg class="w-8 h-8 text-zinc-800 dark:text-white shrink-0" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M7.5 13.25h9M12 7.25v6M15 9.25v4M9 10.25v3M16 17l-1-4M8 17l1-4M18.925 17h-13.85a2.075 2.075 0 0 1-2.076-2.075v-9.85a2.075 2.075 0 0 1 2.075-2.075h13.85a2.076 2.076 0 0 1 2.076 2.076v9.85a2.076 2.076 0 0 1-2.074 2.076Z"/>
+            </svg>
+            <div class="text-zinc-800 font-bold text-xl dark:text-white">Transactions</div>
+          </div>
+        </div>
+        <div class="border-2 border-solid border-[#f3f6f9] dark:border-zinc-700/75 rounded-3xl w-full overflow-hidden">
+          <div class="p-4 pb-0">
+            <canvas id="settlementsChart" height="190"></canvas>
+          </div>
+          <div class="p-4 flex items-center gap-3 border-t-2 border-solid border-[#f3f6f9] dark:border-zinc-700/75 mt-2">
+            <svg class="w-8 h-8 text-zinc-800 dark:text-white shrink-0" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/>
+            </svg>
+            <div class="text-zinc-800 font-bold text-xl dark:text-white">Settlements</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Recent transactions -->
+      <div class="rounded-3xl border-2 border-zinc-200 dark:border-zinc-800 overflow-hidden bg-white dark:bg-zinc-800">
+        <div class="p-3 border-b border-zinc-100 dark:border-zinc-700 flex items-center justify-between">
+          <h3 class="font-semibold text-zinc-800 dark:text-white">Recent Transactions</h3>
+          <a href="#" class="text-sm text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 font-medium">View all</a>
+        </div>
+        <div class="divide-y divide-zinc-100 dark:divide-zinc-700/75">
+          {% for tx in recent_transactions %}
+          <div class="flex items-center gap-3 p-3 hover:bg-zinc-50 dark:hover:bg-zinc-700/50">
+            <div class="h-8 w-8 rounded-md bg-blue-600 text-white text-xs font-semibold flex items-center justify-center shrink-0">
+              {{ tx.customer_initials|default:"WC" }}
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="text-sm text-zinc-800 dark:text-white truncate">{{ tx.customer_email }}</div>
+              <div class="text-xs text-zinc-500">{{ tx.created_at|date:"M d, Y - h:i A" }}</div>
+            </div>
+            <div class="text-right shrink-0">
+              {% if tx.status == 'success' %}
+                <span class="badge-green">Success</span>
+              {% elif tx.status == 'failed' %}
+                <span class="badge-red">Failed</span>
+              {% else %}
+                <span class="text-xs text-zinc-500">{{ tx.status|title }}</span>
+              {% endif %}
+              <div class="text-sm font-medium text-zinc-800 dark:text-white mt-1">MK{{ tx.amount|floatformat:2 }}</div>
+            </div>
+          </div>
+          {% empty %}
+          {% for row in demo_transactions %}
+          <div class="flex items-center gap-3 p-3 hover:bg-zinc-50 dark:hover:bg-zinc-700/50">
+            <div class="h-8 w-8 rounded-md bg-blue-600 text-white text-xs font-semibold flex items-center justify-center shrink-0">WC</div>
+            <div class="flex-1 min-w-0">
+              <div class="text-sm text-zinc-800 dark:text-white truncate">{{ row.email }}</div>
+              <div class="text-xs text-zinc-500">{{ row.date }}</div>
+            </div>
+            <div class="text-right shrink-0">
+              <span class="badge-red">Failed</span>
+              <div class="text-sm font-medium text-zinc-800 dark:text-white mt-1">{{ row.amount }}</div>
+            </div>
+          </div>
+          {% endfor %}
+          {% endfor %}
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Right column -->
+    <div class="min-w-[280px] w-full md:max-w-[350px] mt-6 lg:mt-0 space-y-4 shrink-0">
+
+      <div class="rounded-2xl bg-zinc-100 dark:bg-zinc-800 p-4">
+        <h3 class="font-semibold text-zinc-800 dark:text-white mb-3">Quick Actions</h3>
+        <div class="rounded-xl overflow-hidden divide-y divide-zinc-200 dark:divide-zinc-700/75 bg-white dark:bg-zinc-700/75">
+          <a href="#" class="flex items-center justify-between p-3 hover:bg-zinc-50 dark:hover:bg-zinc-600/50 group">
+            <div class="flex items-center gap-3">
+              <div class="h-8 w-8 rounded-md bg-zinc-100 dark:bg-zinc-600 flex items-center justify-center">
+                <i class="ph ph-link text-zinc-600 dark:text-zinc-300"></i>
+              </div>
+              <span class="text-sm font-medium text-zinc-700 dark:text-white">Payment Links</span>
+            </div>
+            <i class="ph ph-caret-right text-zinc-400 group-hover:text-zinc-600"></i>
+          </a>
+          <a href="#" class="flex items-center justify-between p-3 hover:bg-zinc-50 dark:hover:bg-zinc-600/50 group">
+            <div class="flex items-center gap-3">
+              <div class="h-8 w-8 rounded-md bg-zinc-100 dark:bg-zinc-600 flex items-center justify-center">
+                <i class="ph ph-arrow-counter-clockwise text-zinc-600 dark:text-zinc-300"></i>
+              </div>
+              <span class="text-sm font-medium text-zinc-700 dark:text-white">Chargebacks</span>
+            </div>
+            <i class="ph ph-caret-right text-zinc-400 group-hover:text-zinc-600"></i>
+          </a>
+          <a href="#" class="flex items-center justify-between p-3 hover:bg-zinc-50 dark:hover:bg-zinc-600/50 group">
+            <div class="flex items-center gap-3">
+              <div class="h-8 w-8 rounded-md bg-zinc-100 dark:bg-zinc-600 flex items-center justify-center">
+                <i class="ph ph-arrows-clockwise text-zinc-600 dark:text-zinc-300"></i>
+              </div>
+              <span class="text-sm font-medium text-zinc-700 dark:text-white">Recharge</span>
+            </div>
+            <i class="ph ph-caret-right text-zinc-400 group-hover:text-zinc-600"></i>
+          </a>
+        </div>
+      </div>
+
+      <div class="rounded-2xl bg-zinc-100 dark:bg-zinc-800 p-4">
+        <div class="h-10 w-10 rounded-full bg-zinc-200 dark:bg-zinc-600 flex items-center justify-center mb-3">
+          <i class="ph ph-users text-zinc-500 text-lg"></i>
+        </div>
+        <h3 class="font-semibold text-zinc-800 dark:text-white mb-1">Business members</h3>
+        <p class="text-sm text-zinc-500 dark:text-zinc-400">No other business members.</p>
+      </div>
+
+      <div class="rounded-2xl bg-zinc-100 dark:bg-zinc-800 p-4">
+        <div class="h-10 w-10 rounded-full bg-white dark:bg-zinc-700 border border-zinc-200 dark:border-zinc-600 flex items-center justify-center mb-3">
+          <i class="ph ph-sparkle text-zinc-500 text-lg"></i>
+        </div>
+        <p class="text-xs text-zinc-500 uppercase tracking-wide font-medium mb-1">Review rating</p>
+        <p class="font-semibold text-zinc-800 dark:text-white text-sm mb-3">How is your business management going?</p>
+        <div class="flex items-center gap-2 text-xl">
+          <button type="button" class="hover:scale-110 transition-transform" title="Very bad">😞</button>
+          <button type="button" class="hover:scale-110 transition-transform" title="Bad">😐</button>
+          <button type="button" class="hover:scale-110 transition-transform" title="Okay">🙂</button>
+          <button type="button" class="hover:scale-110 transition-transform" title="Good">😄</button>
+          <button type="button" class="hover:scale-110 transition-transform" title="Excellent">😂</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+{% endblock %}
+
+
+{% block extra_scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+  const chartLabels = {{ chart_labels|default:"['Jan','Feb','Mar','Apr','May','Jun']"|safe }};
+  const txCtx = document.getElementById('transactionsChart');
+  if (txCtx) {
+    new Chart(txCtx, {
+      type: 'line',
+      data: {
+        labels: chartLabels,
+        datasets: [{
+          data: {{ chart_tx_data|default:"[0,0,51.5,0,0,0]"|safe }},
+          borderColor: '#6C5DD3',
+          backgroundColor: 'rgba(108,93,211,0.12)',
+          borderWidth: 3,
+          pointBackgroundColor: '#6C5DD3',
+          pointRadius: 4,
+          fill: true,
+          tension: 0.4,
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { grid: { display: false }, ticks: { color: '#a1a1aa', font: { size: 11 } } },
+          y: { display: false, beginAtZero: true }
+        }
+      }
+    });
+  }
+
+  const stCtx = document.getElementById('settlementsChart');
+  if (stCtx) {
+    new Chart(stCtx, {
+      type: 'bar',
+      data: {
+        labels: chartLabels,
+        datasets: [{
+          data: {{ chart_st_data|default:"[0,0,0,103,0,0]"|safe }},
+          backgroundColor: 'rgba(255,87,51,0.85)',
+          borderRadius: 4,
+          borderSkipped: false,
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { grid: { display: false }, ticks: { color: '#a1a1aa', font: { size: 11 } } },
+          y: { display: false, beginAtZero: true }
+        }
+      }
+    });
+  }
+</script>
+{% endblock %}

@@ -32,4 +32,5 @@ urlpatterns = [
         name="vfmSuite_home",
     ),
     path("vfmDigitalSystem/", include("vfmDigitalSystem.urls")),
+    path("vfmBatchProcessing/", include("vfmBatchProcessing.urls")),
 ]
