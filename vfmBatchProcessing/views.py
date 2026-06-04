@@ -33,3 +33,9 @@ def dashboard(request):
         'business_name': 'My-investment',
     }
     return render(request, 'vfmBatchProcessing/normalUser/dashboard.html', context)
+
+#========================================================================================================
+#TRANSATCIONS
+#========================================================================================================
+def batch_transactions(request):
+    return render(request, 'vfmBatchProcessing/normalUser/transactions/batchTransactions.html')
