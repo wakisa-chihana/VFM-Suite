@@ -1,0 +1,707 @@
+  {% load static %}
+  <div class="z-20 flex flex-col gap-4 w-64 p-4 min-h-screen shrink-0 sticky top-0 self-start max-h-screen overflow-y-auto">
+
+<!-- Brand with hover animation -->
+<a href="{% url 'vfmBatchProcessing:dashboard' %}" 
+  class="h-8 flex items-center mr-4 gap-1.5 px-2 group/brand transition-all duration-300 ease-out hover:scale-[1.02]">
+  <div class="flex flex-col items-center shrink-0">
+    <img class="sidebar-logo h-5 w-auto transition-transform duration-500 ease-out" 
+         src="{% static 'vfmDigitalSystem/assets/images/logo-icon.svg' %}" 
+         alt="VFM Logo">
+    <p class="fw-bold sidebar-country mb-0 text-[0.4rem] font-bold text-orange-600 dark:text-zinc-400 
+              tracking-wider uppercase leading-none mt-0.5
+              transition-colors duration-200 ml-[4.5rem]">
+      MALAWI
+    </p>
+  </div>
+</a>
+
+    <!-- ─── Navigation with smooth transitions ─── -->
+    <nav class="flex-1 flex flex-col gap-0.5">
+
+      <!-- Dashboard with active state animation -->
+      <a href="{% url 'vfmBatchProcessing:dashboard' %}"
+        {% if request.resolver_match.url_name == 'dashboard' %}data-current{% endif %}
+        class="h-8 relative group flex items-center gap-3 rounded-lg py-0 px-3 my-px
+                transition-all duration-200 ease-out
+                text-zinc-500 dark:text-white/80 
+                hover:text-zinc-800 dark:hover:text-white
+                hover:bg-zinc-800/5 dark:hover:bg-white/[7%] 
+                border border-transparent
+                hover:border-zinc-200 dark:hover:border-zinc-700/50
+                data-[current]:bg-teal-50 dark:data-[current]:bg-teal-950/30
+                data-[current]:text-orange-700 dark:data-[current]:text-orange-400
+                data-[current]:border-orange-200 dark:data-[current]:border-orange-800/50
+                data-[current]:font-medium">
+        <div class="relative transition-transform duration-200 group-hover:scale-110
+                    data-[current]:text-orange-600 dark:data-[current]:text-orange-400">
+          <svg xmlns="http://www.w3.org/2000/svg" class="size-4 transition-colors duration-200" data-name="Layer 3" viewBox="0 0 24 24">
+            <rect fill="none" height="24" width="24"></rect>
+            <rect fill="none" height="7" rx="1" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" width="7" x="3" y="3"></rect>
+            <rect fill="none" height="7" rx="1" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" width="7" x="14" y="3"></rect>
+            <rect fill="none" height="7" rx="1" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" width="7" x="14" y="14"></rect>
+            <rect fill="none" height="7" rx="1" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" width="7" x="3" y="14"></rect>
+          </svg>
+        </div>
+        <span class="text-sm font-medium leading-none whitespace-nowrap">Dashboard</span>
+        
+        <!-- Active indicator dot -->
+        <span class="absolute right-2 w-1.5 h-1.5 rounded-full bg-teal-500 
+                    opacity-0 scale-0 transition-all duration-300 ease-out
+                    data-[current]:opacity-100 data-[current]:scale-100"></span>
+      </a>
+
+      <!-- Transactions (collapsible with animation) -->
+      <div class="group/disclosure grid">
+        <button id="btn-transactions" onclick="toggleDisclosure('btn-transactions','panel-transactions')"
+                aria-expanded="false"
+                class="w-full h-8 flex items-center group/disclosure-button mb-[2px] rounded-lg
+                      transition-all duration-200 ease-out
+                      hover:bg-zinc-800/5 dark:hover:bg-white/[7%]
+                      text-zinc-500 hover:text-zinc-800 dark:text-white/80 dark:hover:text-white">
+          <div class="pl-3 pr-3 transition-transform duration-200 group-hover/disclosure-button:scale-110">
+            <svg xmlns="http://www.w3.org/2000/svg" class="size-4 transition-colors duration-200" data-name="Layer 3" viewBox="0 0 24 24">
+              <rect fill="none" height="24" width="24"></rect>
+              <path d="M7,16V4" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path>
+              <path d="M3,8l4-4,4,4" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path>
+              <path d="M17,8V20" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path>
+              <path d="M21,16l-4,4-4-4" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path>
+            </svg>
+          </div>
+          <span class="text-sm font-medium leading-none transition-colors duration-200">Transactions</span>
+          <i class="ph ph-caret-right caret-right font-bold ml-auto mr-2 text-sm 
+                    transition-all duration-300 ease-out
+                    group-aria-expanded/disclosure-button:rotate-90"></i>
+          <i class="ph ph-caret-down caret-down font-bold hidden ml-auto mr-2 text-sm
+                    transition-all duration-300 ease-out"></i>
+        </button>
+        <div id="panel-transactions" 
+            class="disclosure-panel relative space-y-[2px] pl-7
+                    grid transition-all duration-300 ease-out">
+          <div class="overflow-hidden">
+            <div class="absolute inset-y-[3px] w-px bg-zinc-200 dark:bg-white/30 left-0 ml-4
+                        transition-colors duration-200"></div>
+            <a href=""
+              {% if request.resolver_match.url_name == 'transactions' %}data-current{% endif %}
+              class="h-8 relative flex items-center gap-3 rounded-lg py-0 px-3 my-px
+                      transition-all duration-200 ease-out
+                      text-zinc-500 dark:text-white/80 
+                      hover:text-zinc-800 dark:hover:text-white
+                      hover:bg-zinc-800/5 dark:hover:bg-white/[7%] 
+                      hover:translate-x-1
+                      border border-transparent
+                      data-[current]:bg-orange-50 dark:data-[current]:bg-orange-950/30
+                      data-[current]:text-orange-700 dark:data-[current]:text-orange-400">
+              <span class="text-sm font-medium leading-none whitespace-nowrap">Bulk Transactions</span>
+            </a>
+            <a href=""
+              {% if request.resolver_match.url_name == 'refunds' %}data-current{% endif %}
+              class="h-8 relative flex items-center gap-3 rounded-lg py-0 px-3 my-px
+                      transition-all duration-200 ease-out
+                      text-zinc-500 dark:text-white/80 
+                      hover:text-zinc-800 dark:hover:text-white
+                      hover:bg-zinc-800/5 dark:hover:bg-white/[7%] 
+                      hover:translate-x-1
+                      border border-transparent
+                      data-[current]:bg-teal-50 dark:data-[current]:bg-teal-950/30
+                      data-[current]:text-teal-700 dark:data-[current]:text-teal-400">
+              <span class="text-sm font-medium leading-none whitespace-nowrap">Refunds</span>
+            </a>
+            <a href=""
+              {% if request.resolver_match.url_name == 'chargebacks' %}data-current{% endif %}
+              class="h-8 relative flex items-center gap-3 rounded-lg py-0 px-3 my-px
+                      transition-all duration-200 ease-out
+                      text-zinc-500 dark:text-white/80 
+                      hover:text-zinc-800 dark:hover:text-white
+                      hover:bg-zinc-800/5 dark:hover:bg-white/[7%] 
+                      hover:translate-x-1
+                      border border-transparent
+                      data-[current]:bg-teal-50 dark:data-[current]:bg-teal-950/30
+                      data-[current]:text-teal-700 dark:data-[current]:text-teal-400">
+              <span class="text-sm font-medium leading-none whitespace-nowrap">Chargebacks</span>
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <!-- Customers with hover animation -->
+      <a href=""
+        {% if request.resolver_match.url_name == 'customers' %}data-current{% endif %}
+        class="h-8 relative group flex items-center gap-3 rounded-lg py-0 px-3 my-px
+                transition-all duration-200 ease-out
+                text-zinc-500 dark:text-white/80 
+                hover:text-zinc-800 dark:hover:text-white
+                hover:bg-zinc-800/5 dark:hover:bg-white/[7%] 
+                border border-transparent
+                hover:border-zinc-200 dark:hover:border-zinc-700/50
+                hover:translate-x-1
+                data-[current]:bg-teal-50 dark:data-[current]:bg-teal-950/30
+                data-[current]:text-teal-700 dark:data-[current]:text-teal-400
+                data-[current]:border-teal-200 dark:data-[current]:border-teal-800/50">
+        <div class="relative transition-transform duration-200 group-hover:scale-110">
+          <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="size-4 transition-colors duration-200" version="1.1" viewBox="0 0 24 24">
+            <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5">
+              <path d="M20.7925,9.52352c0.790031,0.790031 0.790031,2.07092 0,2.86095c-0.790031,0.790031 -2.07092,0.790031 -2.86095,1.77636e-15c-0.790031,-0.790031 -0.790031,-2.07092 0,-2.86095c0.790031,-0.790031 2.07092,-0.790031 2.86095,-1.77636e-15"></path>
+              <path d="M14.2026,5.91236c1.21648,1.21648 1.21648,3.18879 0,4.40528c-1.21648,1.21648 -3.18879,1.21648 -4.40528,0c-1.21648,-1.21648 -1.21648,-3.18879 0,-4.40528c1.21648,-1.21648 3.18879,-1.21648 4.40528,0"></path>
+              <path d="M6.06848,9.52352c0.790031,0.790031 0.790031,2.07092 0,2.86095c-0.790031,0.790031 -2.07092,0.790031 -2.86095,1.77636e-15c-0.790031,-0.790031 -0.790031,-2.07092 0,-2.86095c0.790031,-0.790031 2.07092,-0.790031 2.86095,-1.77636e-15"></path>
+              <path d="M23,19v-1.096c0,-1.381 -1.119,-2.5 -2.5,-2.5h-0.801"></path>
+              <path d="M1,19v-1.096c0,-1.381 1.119,-2.5 2.5,-2.5h0.801"></path>
+              <path d="M17.339,19v-1.601c0,-1.933 -1.567,-3.5 -3.5,-3.5h-3.679c-1.933,0 -3.5,1.567 -3.5,3.5v1.601"></path>
+            </g>
+            <path d="M0,0h24v24h-24Z" fill="none"></path>
+          </svg>
+        </div>
+        <span class="text-sm font-medium leading-none whitespace-nowrap">Customers</span>
+        
+        <!-- Active indicator -->
+        <span class="absolute right-2 w-1.5 h-1.5 rounded-full bg-teal-500 
+                    opacity-0 scale-0 transition-all duration-300 ease-out
+                    data-[current]:opacity-100 data-[current]:scale-100"></span>
+      </a>
+
+      <!-- Balances (collapsible with animation) -->
+      <div class="group/disclosure grid">
+        <button id="btn-balances" onclick="toggleDisclosure('btn-balances','panel-balances')"
+                aria-expanded="false"
+                class="w-full h-8 flex items-center group/disclosure-button mb-[2px] rounded-lg
+                      transition-all duration-200 ease-out
+                      hover:bg-zinc-800/5 dark:hover:bg-white/[7%]
+                      text-zinc-500 hover:text-zinc-800 dark:text-white/80 dark:hover:text-white">
+          <div class="pl-3 pr-3 transition-transform duration-200 group-hover/disclosure-button:scale-110">
+            <svg xmlns="http://www.w3.org/2000/svg" class="size-4 transition-colors duration-200" data-name="Layer 3" viewBox="0 0 24 24">
+              <path d="M0,0H24V24H0Z" fill="none"></path>
+              <path d="M5.74935,14.75A.25.25,0,1,0,6,15a.25053.25053,0,0,0-.25066-.25" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path>
+              <path d="M10,13.5A1.5,1.5,0,1,1,8.5,15,1.5,1.5,0,0,1,10,13.5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path>
+              <path d="M17,12v6a2.00009,2.00009,0,0,1-2,2H4.9989A1.99944,1.99944,0,0,1,3,18V11.9989A1.99944,1.99944,0,0,1,5,10H15.0011A1.99944,1.99944,0,0,1,17,12Z" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path>
+              <path d="M14.25065,15.25A.25.25,0,1,0,14,15a.25053.25053,0,0,0,.25066.25" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path>
+              <path d="M6.19794,10,7.40826,5.483l.00031-.001a1.99946,1.99946,0,0,1,2.44922-1.4132L19.517,6.65692l.001.00031a1.99938,1.99938,0,0,1,1.41314,2.44922L19.3783,14.902A1.99628,1.99628,0,0,1,17,16.32782" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path>
+            </svg>
+          </div>
+          <span class="text-sm font-medium leading-none transition-colors duration-200">Balances</span>
+          <i class="ph ph-caret-right caret-right font-bold ml-auto mr-2 text-sm 
+                    transition-all duration-300 ease-out
+                    group-aria-expanded/disclosure-button:rotate-90"></i>
+          <i class="ph ph-caret-down caret-down font-bold hidden ml-auto mr-2 text-sm
+                    transition-all duration-300 ease-out"></i>
+        </button>
+        <div id="panel-balances" 
+            class="disclosure-panel relative space-y-[2px] pl-7
+                    grid transition-all duration-300 ease-out">
+          <div class="overflow-hidden">
+            <div class="absolute inset-y-[3px] w-px bg-zinc-200 dark:bg-white/30 left-0 ml-4
+                        transition-colors duration-200"></div>
+            <a href="" class="h-8 relative flex items-center gap-3 rounded-lg py-0 px-3 my-px 
+                            transition-all duration-200 ease-out
+                            text-zinc-500 dark:text-white/80 
+                            hover:text-zinc-800 dark:hover:text-white 
+                            hover:bg-zinc-800/5 hover:translate-x-1
+                            border border-transparent">
+              <span class="text-sm font-medium leading-none whitespace-nowrap">My Balance</span>
+            </a>
+            <a href="" class="h-8 relative flex items-center gap-3 rounded-lg py-0 px-3 my-px 
+                            transition-all duration-200 ease-out
+                            text-zinc-500 dark:text-white/80 
+                            hover:text-zinc-800 dark:hover:text-white 
+                            hover:bg-zinc-800/5 hover:translate-x-1
+                            border border-transparent">
+              <span class="text-sm font-medium leading-none whitespace-nowrap">Statistics</span>
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <!-- Payment links (collapsible with animation) -->
+      <div class="group/disclosure grid">
+        <button id="btn-paylinks" onclick="toggleDisclosure('btn-paylinks','panel-paylinks')"
+                aria-expanded="false"
+                class="w-full h-8 flex items-center group/disclosure-button mb-[2px] rounded-lg
+                      transition-all duration-200 ease-out
+                      hover:bg-zinc-800/5 dark:hover:bg-white/[7%]
+                      text-zinc-500 hover:text-zinc-800 dark:text-white/80 dark:hover:text-white">
+          <div class="pl-3 pr-3 transition-transform duration-200 group-hover/disclosure-button:scale-110">
+            <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="size-4 transition-colors duration-200" version="1.1" viewBox="0 0 24 24">
+              <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5">
+                <path d="M10 13l.953.953c1.56214 1.56214 4.09472 1.5622 5.65685.000145693l3.031-3.031c1.81218-1.81238 1.81218-4.75062 0-6.563l0 0c-1.81238-1.81218-4.75062-1.81218-6.563 0l-.887.888"></path>
+                <path d="M14 10l-.953-.953c-1.56206-1.56214-4.09472-1.5622-5.65685-.000145873l-3.031 3.031c-1.81218 1.81238-1.81218 4.75062 0 6.563l0 0c1.81238 1.81218 4.75062 1.81218 6.563 0l.887-.888"></path>
+              </g>
+              <rect fill="none" height="24" width="24"></rect>
+            </svg>
+          </div>
+          <span class="text-sm font-medium leading-none transition-colors duration-200">Payment links</span>
+          <i class="ph ph-caret-right caret-right font-bold ml-auto mr-2 text-sm 
+                    transition-all duration-300 ease-out
+                    group-aria-expanded/disclosure-button:rotate-90"></i>
+          <i class="ph ph-caret-down caret-down font-bold hidden ml-auto mr-2 text-sm
+                    transition-all duration-300 ease-out"></i>
+        </button>
+        <div id="panel-paylinks" 
+            class="disclosure-panel relative space-y-[2px] pl-7
+                    grid transition-all duration-300 ease-out">
+          <div class="overflow-hidden">
+            <div class="absolute inset-y-[3px] w-px bg-zinc-200 dark:bg-white/30 left-0 ml-4
+                        transition-colors duration-200"></div>
+            <a href="" class="h-8 relative flex items-center gap-3 rounded-lg py-0 px-3 my-px 
+                            transition-all duration-200 ease-out
+                            text-zinc-500 dark:text-white/80 
+                            hover:text-zinc-800 dark:hover:text-white 
+                            hover:bg-zinc-800/5 hover:translate-x-1
+                            border border-transparent">
+              <span class="text-sm font-medium leading-none whitespace-nowrap">All Payment Links</span>
+            </a>
+            <a href="" class="h-8 relative flex items-center gap-3 rounded-lg py-0 px-3 my-px 
+                            transition-all duration-200 ease-out
+                            text-zinc-500 dark:text-white/80 
+                            hover:text-zinc-800 dark:hover:text-white 
+                            hover:bg-zinc-800/5 hover:translate-x-1
+                            border border-transparent">
+              <span class="text-sm font-medium leading-none whitespace-nowrap">Donations</span>
+            </a>
+            <a href="" class="h-8 relative flex items-center gap-3 rounded-lg py-0 px-3 my-px 
+                            transition-all duration-200 ease-out
+                            text-zinc-500 dark:text-white/80 
+                            hover:text-zinc-800 dark:hover:text-white 
+                            hover:bg-zinc-800/5 hover:translate-x-1
+                            border border-transparent">
+              <span class="text-sm font-medium leading-none whitespace-nowrap">Events</span>
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <!-- Projects with hover animation -->
+      <a href=""
+        {% if request.resolver_match.url_name == 'projects' %}data-current{% endif %}
+        class="h-8 relative group flex items-center gap-3 rounded-lg py-0 px-3 my-px
+                transition-all duration-200 ease-out
+                text-zinc-500 dark:text-white/80 
+                hover:text-zinc-800 dark:hover:text-white
+                hover:bg-zinc-800/5 dark:hover:bg-white/[7%] 
+                border border-transparent
+                hover:border-zinc-200 dark:hover:border-zinc-700/50
+                hover:translate-x-1
+                data-[current]:bg-orange-50 dark:data-[current]:bg-orange-950/30
+                data-[current]:text-orange-700 dark:data-[current]:text-orange-400
+                data-[current]:border-orange-200 dark:data-[current]:border-orange-800/50">
+        <div class="relative transition-transform duration-200 group-hover:scale-110">
+          <svg xmlns="http://www.w3.org/2000/svg" class="size-4 transition-colors duration-200" data-name="Layer 3" viewBox="0 0 24 24">
+            <rect fill="none" height="24" width="24"></rect>
+            <rect fill="none" height="4" rx="1" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" width="8" x="5" y="3"></rect>
+            <path d="M13,5h1.5A1.5,1.5,0,0,1,16,6.5v13A1.5,1.5,0,0,1,14.5,21H3.5A1.5,1.5,0,0,1,2,19.5V6.5A1.5,1.5,0,0,1,3.5,5H5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path>
+            <path d="M22,18.1459V5.5A1.5,1.5,0,0,0,20.5,4h0A1.5,1.5,0,0,0,19,5.5V18.1459a2,2,0,0,0,.21115.89443l.84164,1.68328a.5.5,0,0,0,.89442,0l.84164-1.68328A2,2,0,0,0,22,18.1459Z" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path>
+          </svg>
+        </div>
+        <span class="text-sm font-medium leading-none whitespace-nowrap">Projects</span>
+        
+        <!-- Active indicator -->
+        <span class="absolute right-2 w-1.5 h-1.5 rounded-full bg-orange-500 
+                    opacity-0 scale-0 transition-all duration-300 ease-out
+                    data-[current]:opacity-100 data-[current]:scale-100"></span>
+      </a>
+
+      <!-- Transfers with hover animation -->
+      <a href=""
+        {% if request.resolver_match.url_name == 'transfers' %}data-current{% endif %}
+        class="h-8 relative group flex items-center gap-3 rounded-lg py-0 px-3 my-px
+                transition-all duration-200 ease-out
+                text-zinc-500 dark:text-white/80 
+                hover:text-zinc-800 dark:hover:text-white
+                hover:bg-zinc-800/5 dark:hover:bg-white/[7%] 
+                border border-transparent
+                hover:border-zinc-200 dark:hover:border-zinc-700/50
+                hover:translate-x-1
+                data-[current]:bg-orange-50 dark:data-[current]:bg-orange-950/30
+                data-[current]:text-orange-700 dark:data-[current]:text-orange-400
+                data-[current]:border-orange-200 dark:data-[current]:border-orange-800/50">
+        <div class="relative transition-transform duration-200 group-hover:scale-110">
+          <svg xmlns="http://www.w3.org/2000/svg" class="size-4 transition-colors duration-200" data-name="Layer 3" viewBox="0 0 24 24">
+            <path d="M4,21V16.5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path>
+            <path d="M7,21V16.5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path>
+            <path d="M10,21V16.5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path>
+            <path d="M3,21h8" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path>
+            <polygon fill="none" points="3 14.65 3 16.5 11 16.5 11 14.65 7 13 3 14.65" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></polygon>
+            <path d="M19.2,3H13.8A1.8,1.8,0,0,0,12,4.8V8.4a1.8,1.8,0,0,0,1.8,1.8h5.4A1.8,1.8,0,0,0,21,8.4V4.8A1.8,1.8,0,0,0,19.2,3Z" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path>
+            <path d="M21,6.15,12,6.15" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path>
+            <path d="M3,7.5,4.5,9,6,7.5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path>
+            <path d="M21,15.5,19.5,14,18,15.5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path>
+            <path d="M19.5,14v4a2,2,0,0,1-2,2H15" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path>
+            <path d="M4.5,9V6a2,2,0,0,1,2-2H8" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path>
+            <rect fill="none" height="24" width="24"></rect>
+          </svg>
+        </div>
+        <span class="text-sm font-medium leading-none whitespace-nowrap">Transfers</span>
+        
+        <!-- Active indicator -->
+        <span class="absolute right-2 w-1.5 h-1.5 rounded-full bg-orange-500 
+                    opacity-0 scale-0 transition-all duration-300 ease-out
+                    data-[current]:opacity-100 data-[current]:scale-100"></span>
+      </a>
+
+      <!-- Virtual Card with hover animation -->
+      <a href=""
+        {% if request.resolver_match.url_name == 'virtual_card' %}data-current{% endif %}
+        class="h-8 relative group flex items-center gap-3 rounded-lg py-0 px-3 my-px
+                transition-all duration-200 ease-out
+                text-zinc-500 dark:text-white/80 
+                hover:text-zinc-800 dark:hover:text-white
+                hover:bg-zinc-800/5 dark:hover:bg-white/[7%] 
+                border border-transparent
+                hover:border-zinc-200 dark:hover:border-zinc-700/50
+                hover:translate-x-1
+                data-[current]:bg-orange-50 dark:data-[current]:bg-orange-950/30
+                data-[current]:text-orange-700 dark:data-[current]:text-orange-400
+                data-[current]:border-orange-200 dark:data-[current]:border-orange-800/50">
+        <div class="relative transition-transform duration-200 group-hover:scale-110">
+          <svg xmlns="http://www.w3.org/2000/svg" class="size-4 transition-colors duration-200" viewBox="0 0 24 24">
+            <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5">
+              <path d="M17 18v-6c0-1.11-.9-2-2-2h-10c-1.11 0-2 .89-2 2v6c0 1.1.89 2 1.99 2h9.99c1.1 0 2-.9 2-2Z"></path>
+              <path d="M3 14.08l14 0"></path>
+              <path d="M6.2 10l1.21-4.52c.28-1.07 1.37-1.7 2.44-1.42l9.66 2.59c1.06.28 1.69 1.37 1.41 2.44l-1.56 5.79c-.28 1.04-1.34 1.67-2.38 1.43"></path>
+            </g>
+            <path d="M0 0h24v24H0Z" fill="none"></path>
+          </svg>
+        </div>
+        <span class="text-sm font-medium leading-none whitespace-nowrap">Virtual Card</span>
+        
+        <!-- Active indicator -->
+        <span class="absolute right-2 w-1.5 h-1.5 rounded-full bg-teal-500 
+                    opacity-0 scale-0 transition-all duration-300 ease-out
+                    data-[current]:opacity-100 data-[current]:scale-100"></span>
+      </a>
+
+      <!-- Pay Bill with hover animation -->
+      <a href=""
+        {% if request.resolver_match.url_name == 'pay_bill' %}data-current{% endif %}
+        class="h-8 relative group flex items-center gap-3 rounded-lg py-0 px-3 my-px
+                transition-all duration-200 ease-out
+                text-zinc-500 dark:text-white/80 
+                hover:text-zinc-800 dark:hover:text-white
+                hover:bg-zinc-800/5 dark:hover:bg-white/[7%] 
+                border border-transparent
+                hover:border-zinc-200 dark:hover:border-zinc-700/50
+                hover:translate-x-1
+                data-[current]:bg-orange-50 dark:data-[current]:bg-orange-950/30
+                data-[current]:text-orange-700 dark:data-[current]:text-orange-400
+                data-[current]:border-orange-200 dark:data-[current]:border-orange-800/50">
+        <div class="relative transition-transform duration-200 group-hover:scale-110">
+          <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="size-4 transition-colors duration-200" version="1.1" viewBox="0 0 24 24">
+            <g fill="none">
+              <path d="M0,24v-24h24v24h-24Z"></path>
+              <path d="M7.5,3h9.004c2.483,0 4.496,2.013 4.496,4.496v9.009c0,2.482 -2.013,4.495 -4.496,4.495h-9.008c-2.483,0 -4.496,-2.013 -4.496,-4.496v-9.004c0,-2.485 2.015,-4.5 4.5,-4.5Z" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path>
+              <path d="M9.651,14.346c2.183,2.184 4.949,3.576 6.594,1.938l0.399,-0.399c0.532,-0.531 0.458,-1.411 -0.16,-1.84c-0.389,-0.271 -0.807,-0.562 -1.269,-0.887c-0.478,-0.336 -1.133,-0.283 -1.548,0.128l-0.451,0.448c-0.559,-0.354 -1.112,-0.809 -1.626,-1.322l-0.002,-0.002c-0.513,-0.513 -0.968,-1.067 -1.322,-1.626l0.448,-0.451c0.412,-0.414 0.463,-1.07 0.128,-1.548c-0.326,-0.462 -0.617,-0.88 -0.887,-1.269c-0.429,-0.617 -1.309,-0.691 -1.84,-0.16l-0.399,0.399c-1.637,1.645 -0.246,4.409 1.937,6.594" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path>
+            </g>
+          </svg>
+        </div>
+        <span class="text-sm font-medium leading-none whitespace-nowrap">Pay Bill</span>
+        
+        <!-- Active indicator -->
+        <span class="absolute right-2 w-1.5 h-1.5 rounded-full bg-orange-500 
+                    opacity-0 scale-0 transition-all duration-300 ease-out
+                    data-[current]:opacity-100 data-[current]:scale-100"></span>
+      </a>
+
+      <!-- Invoice with hover animation -->
+      <a href=""
+        {% if request.resolver_match.url_name == 'invoice' %}data-current{% endif %}
+        class="h-8 relative group flex items-center gap-3 rounded-lg py-0 px-3 my-px
+                transition-all duration-200 ease-out
+                text-zinc-500 dark:text-white/80 
+                hover:text-zinc-800 dark:hover:text-white
+                hover:bg-zinc-800/5 dark:hover:bg-white/[7%] 
+                border border-transparent
+                hover:border-zinc-200 dark:hover:border-zinc-700/50
+                hover:translate-x-1
+                data-[current]:bg-orange-50 dark:data-[current]:bg-orange-950/30
+                data-[current]:text-orange-700 dark:data-[current]:text-orange-400
+                data-[current]:border-orange-200 dark:data-[current]:border-orange-800/50">
+        <div class="relative transition-transform duration-200 group-hover:scale-110">
+          <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="size-4 transition-colors duration-200" version="1.1" viewBox="0 0 24 24">
+            <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5">
+              <path d="M17.5,21h-11c-1.105,0 -2,-0.895 -2,-2v-14c0,-1.105 0.895,-2 2,-2h11c1.105,0 2,0.895 2,2v14c0,1.105 -0.895,2 -2,2Z"></path>
+              <path d="M14,7.5h2"></path>
+              <path d="M14,10.5h2"></path>
+              <path d="M8,15h8"></path>
+              <path d="M8,18h8"></path>
+              <path d="M9.5,6.75v-0.75"></path>
+              <path d="M9.5,11.25v0.75"></path>
+              <path d="M8.198,10.714c0.194,0.318 0.526,0.538 0.927,0.538h0.375h0.447c0.582,0 1.053,-0.472 1.053,-1.053c0,-0.483 -0.329,-0.904 -0.797,-1.022l-1.406,-0.352c-0.468,-0.118 -0.797,-0.539 -0.797,-1.022c0,-0.581 0.472,-1.053 1.053,-1.053h0.447h0.375c0.4,0 0.731,0.219 0.925,0.536"></path>
+            </g>
+            <path d="M0,0h24v24h-24Z" fill="none"></path>
+          </svg>
+        </div>
+        <span class="text-sm font-medium leading-none whitespace-nowrap">Invoice</span>
+        
+        <!-- Active indicator -->
+        <span class="absolute right-2 w-1.5 h-1.5 rounded-full bg-orange-500 
+                    opacity-0 scale-0 transition-all duration-300 ease-out
+                    data-[current]:opacity-100 data-[current]:scale-100"></span>
+      </a>
+
+      <!-- Loan with hover animation -->
+      <a href=""
+        {% if request.resolver_match.url_name == 'loan' %}data-current{% endif %}
+        class="h-8 relative group flex items-center gap-3 rounded-lg py-0 px-3 my-px
+                transition-all duration-200 ease-out
+                text-zinc-500 dark:text-white/80 
+                hover:text-zinc-800 dark:hover:text-white
+                hover:bg-zinc-800/5 dark:hover:bg-white/[7%] 
+                border border-transparent
+                hover:border-zinc-200 dark:hover:border-zinc-700/50
+                hover:translate-x-1
+                data-[current]:bg-teal-50 dark:data-[current]:bg-teal-950/30
+                data-[current]:text-orange-700 dark:data-[current]:text-orange-400
+                data-[current]:border-orange-200 dark:data-[current]:border-orange-800/50">
+        <div class="relative transition-transform duration-200 group-hover:scale-110">
+          <svg xmlns="http://www.w3.org/2000/svg" class="size-4 transition-colors duration-200" data-name="Layer 3" viewBox="0 0 24 24">
+            <path d="M24,24H0V0H24Z" fill="none"></path>
+            <path d="M9.357,17V8.934" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path>
+            <path d="M5,8.934V17" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path>
+            <path d="M11,17H4L3,19v1h8" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path>
+            <polygon fill="none" points="21 5.928 12 2 3 5.928 3 8.934 21 8.934 21 5.928" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></polygon>
+            <path d="M20.999,19.5l.001-6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path>
+            <path d="M14,13.5v6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path>
+            <path d="M21,13.5c0-.82929-1.568-1.5-3.5-1.5s-3.499.67179-3.5,1.5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path>
+            <path d="M14,19.5c0,.82929,1.568,1.5,3.5,1.5s3.499-.67179,3.5-1.5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path>
+            <path d="M14,13.5c0,.82929,1.568,1.5,3.5,1.5s3.499-.67179,3.5-1.5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path>
+            <path d="M14,16.5c0,.82929,1.568,1.5,3.5,1.5s3.499-.67179,3.5-1.5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path>
+          </svg>
+        </div>
+        <span class="text-sm font-medium leading-none whitespace-nowrap">Loan</span>
+        
+        <!-- Active indicator -->
+        <span class="absolute right-2 w-1.5 h-1.5 rounded-full bg-orange-500 
+                    opacity-0 scale-0 transition-all duration-300 ease-out
+                    data-[current]:opacity-100 data-[current]:scale-100"></span>
+      </a>
+
+    </nav>
+
+    <!-- ─── Spacer ─── -->
+    <div class="flex-1"></div>
+
+    <!-- ─── Settings with hover animation ─── -->
+    <a href=""
+      {% if request.resolver_match.url_name == 'settings' %}data-current{% endif %}
+      class="h-8 relative group flex items-center gap-3 rounded-lg py-0 px-3 my-px
+              transition-all duration-200 ease-out
+              text-zinc-500 dark:text-white/80 
+              hover:text-zinc-800 dark:hover:text-white
+              hover:bg-zinc-800/5 dark:hover:bg-white/[7%] 
+              border border-transparent
+              hover:border-zinc-200 dark:hover:border-zinc-700/50
+              hover:translate-x-1
+              data-[current]:bg-orange-50 dark:data-[current]:bg-orange-950/30
+              data-[current]:text-orange-700 dark:data-[current]:text-orange-400
+              data-[current]:border-orange-200 dark:data-[current]:border-orange-800/50">
+      <div class="relative transition-transform duration-200 group-hover:scale-110">
+        <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="size-4 transition-colors duration-200" version="1.1" viewBox="0 0 24 24">
+          <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5">
+            <path d="M12.8 3l-6.76098e-09-9.87654e-13c.421912 6.16442e-05.798394.264919.941.662l.508 1.415c.080637.222514.237144.409473.442.528l1.507.87c.204642.118073.444479.159876.677.118l1.48-.267c.415595-.0755685.833851.11815 1.045.484l.8 1.38c.211713.364856.171707.823327-.1 1.146l-.971 1.148c-.152931.180518-.236906.409411-.237.646v1.74c8.17135e-05.236589.0840443.465487.236966.646013l.971 1.148c.271707.322673.311713.781144.1 1.146l-.8 1.38c-.211015.365458-.628736.559114-1.044.484l-1.48-.267c-.23252-.0418761-.472358-7.27929e-05-.677.118l-1.507.87c-.204856.118528-.361363.305486-.442.528l-.508 1.415c-.142712.39743-.519689.66238-.941966.662041h-1.6c-.421912-6.16308e-05-.798394-.264919-.941-.662l-.508-1.415c-.0806098-.222226-.236687-.409094-.441-.528l-1.508-.87c-.204642-.118073-.444479-.159876-.677-.118l-1.48.267c-.415595.0755684-.833851-.11815-1.045-.484l-.8-1.38c-.211713-.364856-.171707-.823327.1-1.146l.971-1.148c.152931-.180518.236906-.409411.237-.646v-1.74c-8.16865e-05-.236589-.0840442-.465487-.236966-.646013l-.961035-1.14804c-.271707-.322673-.311713-.781144-.1-1.146l.8-1.38c.211015-.365458.628736-.559114 1.044-.484l1.48.267c.23252.0418761.472358 7.28342e-05.677-.118l1.508-.87c.204313-.118906.36039-.305774.441-.528l.508-1.415c.141478-.393993.513393-.658165.932-.662Z"></path>
+            <circle cx="12" cy="12" r="2.75"></circle>
+          </g>
+          <rect fill="none" height="24" width="24"></rect>
+        </svg>
+      </div>
+      <span class="text-sm font-medium leading-none whitespace-nowrap">Settings</span>
+      
+      <!-- Active indicator -->
+      <span class="absolute right-2 w-1.5 h-1.5 rounded-full bg-orange-500 
+                  opacity-0 scale-0 transition-all duration-300 ease-out
+                  data-[current]:opacity-100 data-[current]:scale-100"></span>
+    </a>
+
+    <!-- ─── User / Business switcher with animations ─── -->
+    <div class="relative" data-user-menu>
+      <button onclick="toggleUserMenu()"
+              class="group flex items-center rounded-lg w-full p-1 
+                    transition-all duration-200 ease-out
+                    hover:bg-zinc-800/5 dark:hover:bg-white/10
+                    hover:shadow-sm">
+        <img src="https://api.dicebear.com/8.x/initials/svg?seed={{ user.get_full_name|default:'Wakisa Chihana' }}"
+            alt="{{ user.get_full_name|default:'WC' }}"
+            class="w-7 h-7 rounded-full shrink-0 object-cover
+                    transition-all duration-300 ease-out
+                    group-hover:ring-2 group-hover:ring-orange-500/50
+                    group-hover:scale-105"/>
+        <div class="ml-2 flex-1 min-w-0 text-left">
+          <p class="text-sm font-medium text-zinc-800 dark:text-white truncate leading-none
+                    transition-colors duration-200">
+            {{ user.get_full_name|default:"User!" }}
+          </p>
+        </div>
+        <i class="ph ph-caret-down text-zinc-400 text-xs ml-1 
+                  transition-all duration-300 ease-out
+                  group-hover:text-zinc-600 dark:group-hover:text-zinc-300"></i>
+      </button>
+
+      <div id="userMenuDropdown"
+          class="hidden absolute bottom-full left-0 mb-1 w-52 
+                  bg-white dark:bg-zinc-800
+                  rounded-xl shadow-lg border border-zinc-200 dark:border-zinc-700 
+                  py-1 z-50 text-sm
+                  animate-in fade-in slide-in-from-bottom-2 
+                  duration-200 ease-out
+                  origin-bottom-left">
+        <div class="px-3 py-2 border-b border-zinc-100 dark:border-zinc-700">
+          <p class="font-semibold text-zinc-800 dark:text-white text-sm">
+            {{ user.get_full_name|default:"User!" }}
+          </p>
+          <p class="text-zinc-500 dark:text-zinc-400 text-xs truncate">
+            ID: {{ user.id|default:"Null" }}
+          </p>
+        </div>
+        <a href="" 
+          class="flex items-center px-3 py-2 text-zinc-700 dark:text-white 
+                  transition-all duration-150 ease-out
+                  hover:bg-zinc-50 dark:hover:bg-zinc-700
+                  hover:translate-x-1">
+          Settings
+        </a>
+        <div class="border-t border-zinc-100 dark:border-zinc-700 mt-1">
+          <a href="{% url 'signout' %}" 
+            class="flex items-center px-3 py-2 text-zinc-700 dark:text-white 
+                    transition-all duration-150 ease-out
+                    hover:bg-red-50 dark:hover:bg-red-900/20
+                    hover:text-red-600 dark:hover:text-red-400
+                    hover:translate-x-1">
+            Logout
+          </a>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    // Enhanced toggle function with smooth animations
+    function toggleDisclosure(buttonId, panelId) {
+      const button = document.getElementById(buttonId);
+      const panel = document.getElementById(panelId);
+      const isExpanded = button.getAttribute('aria-expanded') === 'true';
+      
+      // Toggle aria-expanded
+      button.setAttribute('aria-expanded', !isExpanded);
+      
+      // Toggle panel visibility with animation
+      if (isExpanded) {
+        panel.classList.remove('open');
+      } else {
+        panel.classList.add('open');
+      }
+      
+      // Toggle caret icons
+      const caretRight = button.querySelector('.caret-right');
+      const caretDown = button.querySelector('.caret-down');
+      if (caretRight && caretDown) {
+        caretRight.classList.toggle('hidden');
+        caretDown.classList.toggle('hidden');
+        caretRight.classList.toggle('rotate-90');
+      }
+    }
+    
+    // Enhanced user menu toggle with animation
+    function toggleUserMenu() {
+      const dropdown = document.getElementById('userMenuDropdown');
+      const isHidden = dropdown.classList.contains('hidden');
+      
+      if (isHidden) {
+        dropdown.classList.remove('hidden');
+        // Trigger animation
+        requestAnimationFrame(() => {
+          dropdown.classList.add('animate-in', 'fade-in', 'slide-in-from-bottom-2');
+        });
+      } else {
+        dropdown.classList.add('hidden');
+        dropdown.classList.remove('animate-in', 'fade-in', 'slide-in-from-bottom-2');
+      }
+    }
+    
+    // Close user menu when clicking outside
+    document.addEventListener('click', function(event) {
+      const userMenu = document.querySelector('[data-user-menu]');
+      const dropdown = document.getElementById('userMenuDropdown');
+      
+      if (userMenu && !userMenu.contains(event.target)) {
+        dropdown.classList.add('hidden');
+        dropdown.classList.remove('animate-in', 'fade-in', 'slide-in-from-bottom-2');
+      }
+    });
+  </script>
+
+  <style>
+    /* Custom animations */
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(-10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    
+    @keyframes slideInFromBottom {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    
+    .animate-in {
+      animation: fadeIn 0.2s ease-out;
+    }
+    
+    .slide-in-from-bottom-2 {
+      animation: slideInFromBottom 0.2s ease-out;
+    }
+    
+    /* Disclosure panel animations - FIXED */
+    .disclosure-panel {
+      grid-template-rows: 0fr;
+      opacity: 0;
+      transition: grid-template-rows 0.3s ease-out, opacity 0.3s ease-out;
+    }
+    
+    .disclosure-panel.open {
+      grid-template-rows: 1fr;
+      opacity: 1;
+    }
+    
+    /* Smooth scrollbar */
+    .overflow-y-auto {
+      scrollbar-width: thin;
+      scrollbar-color: rgba(156, 163, 175, 0.3) transparent;
+    }
+    
+    .overflow-y-auto::-webkit-scrollbar {
+      width: 4px;
+    }
+    
+    .overflow-y-auto::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    
+    .overflow-y-auto::-webkit-scrollbar-thumb {
+      background-color: rgba(156, 163, 175, 0.3);
+      border-radius: 20px;
+    }
+    
+    .overflow-y-auto::-webkit-scrollbar-thumb:hover {
+      background-color: rgba(156, 163, 175, 0.5);
+    }
+    
+    /* Active state enhancement */
+    [data-current] {
+      position: relative;
+    }
+    
+    [data-current]::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 3px;
+      height: 60%;
+      background: linear-gradient(to bottom, #ff7051, #ea580c);
+      border-radius: 0 4px 4px 0;
+      opacity: 0;
+      transition: opacity 0.3s ease-out;
+    }
+    
+    [data-current]:hover::before {
+      opacity: 1;
+    }
+  </style>

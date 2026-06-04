@@ -32,4 +32,4 @@ def dashboard(request):
         ],
         'business_name': 'My-investment',
     }
-    return render(request, 'vfmBatchProcessing/dashboard.html', context)
+    return render(request, 'vfmBatchProcessing/normalUser/dashboard.html', context)
