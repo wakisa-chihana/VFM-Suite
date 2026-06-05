@@ -40,8 +40,6 @@
   .skel-circle{border-radius:50%;}
   .dark .skel-line,.dark .skel-block,.dark .skel-circle{background:linear-gradient(90deg,#3f3f46 25%,#52525b 50%,#3f3f46 75%);background-size:200% 100%;}
 
-  tr.page-search-active td { background: #fff7ed !important; transition: background 0.4s; }
-
   #cobTableScroll::-webkit-scrollbar{width:5px;height:5px;}
   #cobTableScroll::-webkit-scrollbar-track{background:transparent;}
   #cobTableScroll::-webkit-scrollbar-thumb{background:#d1d5db;border-radius:3px;}
@@ -50,9 +48,6 @@
 
 <div class="w-full select-none">
 
-  <!-- ═══════════════════════════════════════════════ -->
-  <!--  HEADER PANEL                                  -->
-  <!-- ═══════════════════════════════════════════════ -->
   <div class="animate-panel-run relative overflow-hidden rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200/90 dark:border-zinc-800/90 p-4 mb-4
               shadow-[0_1px_3px_rgba(0,0,0,0.04),0_4px_12px_-4px_rgba(0,0,0,0.03),inset_0_1px_0_rgba(255,255,255,0.9)]
               dark:shadow-[0_1px_3px_rgba(0,0,0,0.2),0_4px_12px_-4px_rgba(0,0,0,0.3),inset_0_1px_0_rgba(255,255,255,0.04)]">
@@ -83,11 +78,14 @@
         </div>
         
         <div class="animate-element-run [animation-delay:300ms] flex items-center gap-2">
-          <select id="cobStatusFilter" class="relative h-7 px-2.5 text-[11px] bg-white dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-600/20 transition-all cursor-pointer appearance-none pr-6">
-            <option value="all">All Statuses</option>
-            <option value="pending">Pending</option>
-            <option value="completed">Completed</option>
-          </select>
+          <div class="relative">
+            <select id="cobStatusFilter" class="relative h-7 pl-2.5 pr-7 text-[11px] bg-white dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-600/20 transition-all cursor-pointer appearance-none">
+              <option value="all">All Statuses</option>
+              <option value="pending">Pending</option>
+              <option value="completed">Completed</option>
+            </select>
+            <svg class="absolute right-2 top-1/2 -translate-y-1/2 w-3 h-3 text-zinc-400 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5"/></svg>
+          </div>
           <button onclick="cobExportExcel()" class="inline-flex items-center gap-1.5 px-3 h-7 bg-gradient-to-b from-white to-zinc-50 dark:from-zinc-800 dark:to-zinc-850 text-zinc-700 dark:text-zinc-200 text-[11px] font-medium rounded-md border border-zinc-300 dark:border-zinc-700 shadow-[0_1.5px_2px_rgba(0,0,0,0.06),0_1px_0_rgba(0,0,0,0.02),inset_0_1px_0_rgba(255,255,255,0.8)] dark:shadow-[0_1.5px_2px_rgba(0,0,0,0.3),inset_0_1px_0_rgba(255,255,255,0.05)] transition-all duration-75 hover:from-white hover:to-zinc-100 dark:hover:from-zinc-750 dark:hover:to-zinc-800 hover:border-zinc-400/80 dark:hover:border-zinc-600 hover:-translate-y-[0.5px] active:translate-y-[1.5px] active:shadow-[inset_0_1.5px_3px_rgba(0,0,0,0.05)] dark:active:shadow-[inset_0_1.5px_3px_rgba(0,0,0,0.4)] cursor-pointer select-none">
             <svg class="w-3 h-3 text-zinc-500 dark:text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
             Export Excel
@@ -99,7 +97,6 @@
         </div>
       </div>
 
-      <!-- Stats Row -->
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
         <div class="animate-element-run [animation-delay:400ms] flex items-center gap-2 p-2 rounded-lg bg-zinc-50/80 dark:bg-zinc-850/50 border border-zinc-200/40 dark:border-zinc-800/50 shadow-[0_1px_2px_rgba(0,0,0,0.02),inset_0_1px_0_rgba(255,255,255,0.5)] dark:shadow-none hover:bg-zinc-100/80 dark:hover:bg-zinc-800/80 hover:-translate-y-[0.5px] transition-all duration-200">
           <div class="w-6 h-6 rounded-md bg-zinc-200/80 dark:bg-zinc-700 flex items-center justify-center flex-shrink-0 shadow-[inset_0_1px_1px_rgba(0,0,0,0.05)] dark:shadow-none">
@@ -132,76 +129,96 @@
     </div>
   </div>
 
-  <!-- ═══════════════════════════════════════════════ -->
-  <!--  REPORTS TABLE                                 -->
-  <!-- ═══════════════════════════════════════════════ -->
-  <div class="animate-element-run [animation-delay:700ms] bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg overflow-hidden">
+  <div class="animate-element-run [animation-delay:700ms] bg-white dark:bg-zinc-900 border border-zinc-200/90 dark:border-zinc-800/90 rounded-xl overflow-hidden shadow-[0_1px_3px_rgba(0,0,0,0.02)]">
     <div class="overflow-auto w-full" style="max-height:520px;" id="cobTableScroll">
       <table class="w-full text-left border-collapse whitespace-nowrap">
-        <thead class="sticky top-0 z-10 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-sm">
-          <tr class="border-b border-zinc-200 dark:border-zinc-800">
-            <th class="py-2 px-3 first:pl-4 cursor-pointer select-none hover:text-zinc-500 transition-colors">
-              <div class="flex items-center gap-0.5 text-[10px] font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">ID<svg class="w-3 h-3 text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m19 9-7 7-7-7"/></svg></div>
+        <thead>
+          <tr class="border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-850/40">
+            <th class="py-2.5 px-3 text-[10px] font-bold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider cursor-pointer select-none hover:text-zinc-700 dark:hover:text-zinc-200 transition-colors">
+              <div class="flex items-center gap-1">ID <svg class="w-3 h-3 text-zinc-400" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m19 9-7 7-7-7"/></svg></div>
             </th>
-            <th class="py-2 px-3 first:pl-4 cursor-pointer select-none hover:text-zinc-500 transition-colors">
-              <div class="flex items-center gap-0.5 text-[10px] font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">Business Date<svg class="w-3 h-3 text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m19 9-7 7-7-7"/></svg></div>
+            <th class="py-2.5 px-3 text-[10px] font-bold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider cursor-pointer select-none hover:text-zinc-700 dark:hover:text-zinc-200 transition-colors">
+              <div class="flex items-center gap-1">Business Date <svg class="w-3 h-3 text-zinc-400" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m19 9-7 7-7-7"/></svg></div>
             </th>
-            <th class="py-2 px-3 first:pl-4 text-[10px] font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">Submitted By</th>
-            <th class="py-2 px-3 first:pl-4 cursor-pointer select-none hover:text-zinc-500 transition-colors">
-              <div class="flex items-center gap-0.5 text-[10px] font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">Status<svg class="w-3 h-3 text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m19 9-7 7-7-7"/></svg></div>
+            <th class="py-2.5 px-3 text-[10px] font-bold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">Submitted By</th>
+            <th class="py-2.5 px-3 text-[10px] font-bold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider cursor-pointer select-none hover:text-zinc-700 dark:hover:text-zinc-200 transition-colors">
+              <div class="flex items-center gap-1">Status <svg class="w-3 h-3 text-zinc-400" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m19 9-7 7-7-7"/></svg></div>
             </th>
-            <th class="py-2 px-3 first:pl-4 text-[10px] font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider hidden sm:table-cell">Last Saved</th>
-            <th class="py-2 px-3 first:pl-4 text-[10px] font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider hidden sm:table-cell">Completed At</th>
-            <th class="py-2 px-3 first:pl-4 last:pr-4 text-[10px] font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider text-right">Action</th>
+            <th class="py-2.5 px-3 text-[10px] font-bold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider hidden sm:table-cell">Last Saved</th>
+            <th class="py-2.5 px-3 text-[10px] font-bold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider hidden sm:table-cell">Completed At</th>
+            <th class="py-2.5 px-3 text-[10px] font-bold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider text-right pr-4">Action</th>
           </tr>
         </thead>
-        <tbody class="divide-y divide-zinc-200 dark:divide-zinc-800" id="cobTbody">
+        <tbody class="divide-y divide-zinc-200 dark:divide-zinc-800/80" id="cobTbody">
           {% for draft in drafts %}
           <tr data-cob-status="{% if draft.is_completed %}completed{% else %}pending{% endif %}"
               data-search="{{ draft.id|default:'' }} {{ draft.for_date|date:'d M Y' }} {{ draft.updated_at|date:'d M Y H:i' }} {{ draft.completed_at|date:'d M Y H:i' }} {{ draft.operator_name|default:'' }} {{ draft.branch_department|default:'' }} {{ draft.user.get_full_name|default:draft.user.username }}"
-              class="hover:bg-zinc-50 dark:hover:bg-white/5 transition-colors duration-150 cursor-pointer group">
-            <td class="py-2 px-3 first:pl-4"><span class="text-[10px] font-mono text-zinc-500 dark:text-zinc-400">{{ draft.id|truncatechars:13 }}</span></td>
-            <td class="py-2 px-3 first:pl-4"><span class="text-[11px] font-semibold text-zinc-900 dark:text-white">{{ draft.for_date|date:"d M Y" }}</span></td>
-            <td class="py-2 px-3 first:pl-4"><span class="text-[11px] text-zinc-600 dark:text-zinc-400">{{ draft.user.get_full_name|default:draft.user.username }}</span></td>
-            <td class="py-2 px-3 first:pl-4">
+              class="hover:bg-zinc-50/80 dark:hover:bg-zinc-850/40 transition-colors duration-100 group">
+            
+            <td class="py-2.5 px-3">
+              <span class="text-[11px] font-mono font-medium text-zinc-500 dark:text-zinc-400">{{ draft.id|truncatechars:13 }}</span>
+            </td>
+            
+            <td class="py-2.5 px-3">
+              <span class="text-[11px] font-semibold text-zinc-900 dark:text-zinc-100 tracking-tight">{{ draft.for_date|date:"d M Y" }}</span>
+            </td>
+            
+            <td class="py-2.5 px-3">
+              <span class="text-[11px] font-medium text-zinc-600 dark:text-zinc-300">{{ draft.user.get_full_name|default:draft.user.username }}</span>
+            </td>
+            
+            <td class="py-2.5 px-3">
               {% if draft.is_completed %}
-                <span class="inline-flex items-center gap-1 px-2 py-0.5 text-[9px] font-medium rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400">
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 text-[9px] font-bold rounded-md bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200/30 dark:border-emerald-800/20">
                   <svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg>
                   Completed
                 </span>
               {% else %}
-                <span class="inline-flex items-center gap-1 px-2 py-0.5 text-[9px] font-medium rounded-full bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-400 animate-pulse">
-                  <svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6l4 2"/></svg>
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 text-[9px] font-bold rounded-md bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border border-amber-200/30 dark:border-amber-800/20 animate-pulse">
+                  <svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6l4 2"/></svg>
                   Pending
                 </span>
               {% endif %}
             </td>
-            <td class="py-2 px-3 first:pl-4 hidden sm:table-cell"><span class="text-[10px] text-zinc-500 dark:text-zinc-400">{{ draft.updated_at|date:"d M Y H:i" }}</span></td>
-            <td class="py-2 px-3 first:pl-4 hidden sm:table-cell">
-              {% if draft.is_completed %}<span class="text-[10px] text-zinc-500 dark:text-zinc-400">{{ draft.completed_at|date:"d M Y H:i" }}</span>{% else %}<span class="text-[10px] text-zinc-300 dark:text-zinc-600">—</span>{% endif %}
+            
+            <td class="py-2.5 px-3 hidden sm:table-cell">
+              <span class="text-[11px] text-zinc-500 dark:text-zinc-400">{{ draft.updated_at|date:"d M Y H:i" }}</span>
             </td>
-            <td class="py-2 px-3 first:pl-4 last:pr-4 text-right">
+            
+            <td class="py-2.5 px-3 hidden sm:table-cell">
               {% if draft.is_completed %}
-                <a href="{% url 'vfmDigitalSystem:cob_review' draft.id %}" class="inline-flex items-center gap-1 px-2.5 h-6.5 text-[10px] font-semibold rounded bg-gradient-to-b from-orange-500 via-orange-550 to-orange-600 text-white shadow-[0_2px_4px_rgba(234,88,12,0.2),inset_0_1px_0_rgba(255,255,255,0.25)] hover:from-orange-450 hover:to-orange-550 hover:-translate-y-[0.5px] active:translate-y-[1.5px] transition-all duration-75 no-underline">Review</a>
+                <span class="text-[11px] text-zinc-500 dark:text-zinc-400">{{ draft.completed_at|date:"d M Y H:i" }}</span>
               {% else %}
-                <span class="inline-flex items-center gap-1.5">
-                  <a href="{% url 'vfmDigitalSystem:cob_draft' draft.id %}" class="inline-flex items-center gap-1 px-2.5 h-6.5 text-[10px] font-semibold rounded bg-gradient-to-b from-orange-500 via-orange-550 to-orange-600 text-white shadow-[0_2px_4px_rgba(234,88,12,0.2),inset_0_1px_0_rgba(255,255,255,0.25)] hover:from-orange-450 hover:to-orange-550 hover:-translate-y-[0.5px] active:translate-y-[1.5px] transition-all duration-75 no-underline">Continue</a>
-                  <button type="button" class="size-6.5 inline-flex items-center justify-center rounded border border-zinc-200 dark:border-zinc-700 text-zinc-400 hover:text-red-600 hover:border-red-200 hover:bg-red-50 dark:hover:bg-red-950/20 transition-all duration-150 js-delete-draft"
+                <span class="text-[11px] text-zinc-300 dark:text-zinc-700 font-medium">—</span>
+              {% endif %}
+            </td>
+            
+            <td class="py-2.5 px-3 pr-4 text-right">
+              {% if draft.is_completed %}
+                <a href="{% url 'vfmDigitalSystem:cob_review' draft.id %}" class="inline-flex items-center justify-center px-2.5 h-6 text-[10px] font-semibold rounded bg-gradient-to-b from-white to-zinc-50 dark:from-zinc-800 dark:to-zinc-850 text-zinc-700 dark:text-zinc-200 border border-zinc-300 dark:border-zinc-700 shadow-[0_1px_1.5px_rgba(0,0,0,0.05)] dark:shadow-none hover:bg-zinc-100 dark:hover:bg-zinc-750 transition-all no-underline">
+                  Review
+                </a>
+              {% else %}
+                <div class="inline-flex items-center gap-1.5 justify-end">
+                  <a href="{% url 'vfmDigitalSystem:cob_draft' draft.id %}" class="inline-flex items-center justify-center px-2.5 h-6 text-[10px] font-semibold rounded bg-gradient-to-b from-orange-500 via-orange-550 to-orange-600 dark:from-orange-600 dark:via-orange-650 dark:to-orange-700 text-white shadow-[0_1.5px_3px_rgba(234,88,12,0.15)] hover:brightness-[1.03] transition-all no-underline border border-transparent">
+                    Continue
+                  </a>
+                  <button type="button" class="w-6 h-6 inline-flex items-center justify-center rounded border border-zinc-200 dark:border-zinc-800 text-zinc-400 hover:text-red-600 dark:hover:text-red-400 hover:border-red-200 dark:hover:border-red-950/50 hover:bg-red-50 dark:hover:bg-red-950/20 transition-all duration-100 js-delete-draft cursor-pointer"
                           data-draft-id="{{ draft.id }}"
                           data-draft-label="{{ draft.for_date|date:'d M Y' }}">
-                    <svg class="size-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.34 9m-4.72 0-.34-9m9.96-3.2s-1-.38-2.67-.34a48.474 48.474 0 0 0-5.54 0C7.1 2.924 6.1 4 6.1 5.39v1.07l-1.19.03a.75.75 0 0 0-.01 1.5l1.01-.03 1.15 13.07c.105 1.196 1.002 2.131 2.207 2.131h6.01c1.205 0 2.102-.935 2.207-2.131l1.15-13.07 1.01.03a.75.75 0 1 0 .01-1.5l-1.19-.03V5.39c0-1.39-1.01-2.466-2.41-2.625ZM10.5 8.25h3v11.25h-3V8.25Z"/></svg>
+                    <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.34 9m-4.72 0-.34-9m9.96-3.2s-1-.38-2.67-.34a48.474 48.474 0 0 0-5.54 0C7.1 2.924 6.1 4 6.1 5.39v1.07l-1.19.03a.75.75 0 0 0-.01 1.5l1.01-.03 1.15 13.07c.105 1.196 1.002 2.131 2.207 2.131h6.01c1.205 0 2.102-.935 2.207-2.131l1.15-13.07 1.01.03a.75.75 0 1 0 .01-1.5l-1.19-.03V5.39c0-1.39-1.01-2.466-2.41-2.625ZM10.5 8.25h3v11.25h-3V8.25Z"/></svg>
                   </button>
-                </span>
+                </div>
               {% endif %}
             </td>
           </tr>
           {% empty %}
           <tr>
             <td colspan="7">
-              <div class="text-center py-12 text-zinc-400">
-                <svg class="size-10 mx-auto mb-2.5 opacity-25" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path stroke-linecap="round" stroke-linejoin="round" d="M8 21h8M12 17v4"/></svg>
-                <p class="text-[13px] font-semibold mb-1">No COB Reports Yet</p>
-                <p class="text-[11px]">Click "New COB" above to start your first process.</p>
+              <div class="text-center py-12 text-zinc-400 dark:text-zinc-600">
+                <svg class="w-10 h-10 mx-auto mb-2.5 opacity-30" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path stroke-linecap="round" stroke-linejoin="round" d="M8 21h8M12 17v4"/></svg>
+                <p class="text-[13px] font-semibold text-zinc-700 dark:text-zinc-300 mb-0.5">No COB Reports Yet</p>
+                <p class="text-[11px] text-zinc-400 dark:text-zinc-500">Click "New COB" above to start your first process.</p>
               </div>
             </td>
           </tr>
@@ -211,7 +228,7 @@
     </div>
 
     {% if total_processes > 0 %}
-    <div class="px-4 py-2 bg-zinc-50/50 dark:bg-zinc-800/30 border-t border-zinc-200 dark:border-zinc-800 text-[10px] text-zinc-500 dark:text-zinc-400">
+    <div class="px-4 py-2 bg-zinc-50/70 dark:bg-zinc-850/30 border-t border-zinc-200 dark:border-zinc-800 text-[10px] font-medium text-zinc-500 dark:text-zinc-400 tracking-wide">
       {{ total_processes }} process{{ total_processes|pluralize }} &middot; {{ pending_count }} pending &middot; {{ completed_count }} completed
     </div>
     {% endif %}
@@ -219,14 +236,11 @@
 
 </div>
 
-<!-- ═══════════════════════════════════════════════ -->
-<!--  DELETE MODAL                                  -->
-<!-- ═══════════════════════════════════════════════ -->
 <div class="fixed inset-0 z-[99999] hidden items-center justify-center bg-black/40 backdrop-blur-sm" id="cobDeleteOverlay">
   <div class="bg-white dark:bg-zinc-900 rounded-xl shadow-2xl w-full max-w-[400px] mx-4 p-5 animate-modal-in border border-zinc-200 dark:border-zinc-800">
     <div class="flex items-start gap-3">
-      <div class="size-9 rounded-full bg-red-50 dark:bg-red-950/40 flex items-center justify-center shrink-0">
-        <svg class="size-4 text-red-600 dark:text-red-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.34 9m-4.72 0-.34-9m9.96-3.2s-1-.38-2.67-.34a48.474 48.474 0 0 0-5.54 0C7.1 2.924 6.1 4 6.1 5.39v1.07l-1.19.03a.75.75 0 0 0-.01 1.5l1.01-.03 1.15 13.07c.105 1.196 1.002 2.131 2.207 2.131h6.01c1.205 0 2.102-.935 2.207-2.131l1.15-13.07 1.01.03a.75.75 0 1 0 .01-1.5l-1.19-.03V5.39c0-1.39-1.01-2.466-2.41-2.625ZM10.5 8.25h3v11.25h-3V8.25Z"/></svg>
+      <div class="w-9 h-9 rounded-full bg-red-50 dark:bg-red-950/40 flex items-center justify-center shrink-0">
+        <svg class="w-4 h-4 text-red-600 dark:text-red-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.34 9m-4.72 0-.34-9m9.96-3.2s-1-.38-2.67-.34a48.474 48.474 0 0 0-5.54 0C7.1 2.924 6.1 4 6.1 5.39v1.07l-1.19.03a.75.75 0 0 0-.01 1.5l1.01-.03 1.15 13.07c.105 1.196 1.002 2.131 2.207 2.131h6.01c1.205 0 2.102-.935 2.207-2.131l1.15-13.07 1.01.03a.75.75 0 1 0 .01-1.5l-1.19-.03V5.39c0-1.39-1.01-2.466-2.41-2.625ZM10.5 8.25h3v11.25h-3V8.25Z"/></svg>
       </div>
       <div>
         <h5 class="text-sm font-semibold text-zinc-900 dark:text-white mb-1">Delete pending COB?</h5>

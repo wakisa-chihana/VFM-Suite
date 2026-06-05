@@ -1,468 +1,379 @@
 {% extends "vfmDigitalSystem/includes/base.html" %}
 {% load static %}
-
 {% block title %}VFM Digital - COB Schedule Management{% endblock %}
-
 {% block extra_head %}
 <meta name="csrf-token" content="{{ csrf_token }}">
-
 <style>
-  /* ═══════════════════════════════════════════════════
-     PREMIUM ANIMATIONS & STYLES
-     ═══════════════════════════════════════════════════ */
-  
+  /* ─── Z-INDEX STACK (clean, modal-safe) ─────────────────────────────────────
+     100   top bar / page chrome
+     200   inline dropdowns (Quick Actions)
+    1050   Bootstrap modal backdrop
+    1060   Bootstrap modals
+    1070   context menus (overrideActionMenu)
+    1080   custom overlay (overrideConfirmOverlay)
+    1090   toasts
+  ──────────────────────────────────────────────────────────────────────────── */
+
   @keyframes highEndPanelEntrance {
-    0%   { opacity: 0; transform: translateY(24px) scale(0.985); filter: blur(6px); }
+    0% { opacity: 0; transform: translateY(24px) scale(0.985); filter: blur(6px); }
     100% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
   }
   @keyframes complexElementReveal {
-    0%   { opacity: 0; transform: translateY(10px); }
+    0% { opacity: 0; transform: translateY(10px); }
     100% { opacity: 1; transform: translateY(0); }
   }
   @keyframes ambientBlurGlaze {
-    0%   { opacity: 0; transform: scale(0.8) rotate(-5deg); }
+    0% { opacity: 0; transform: scale(0.8) rotate(-5deg); }
     100% { opacity: 1; transform: scale(1) rotate(0deg); }
   }
   @keyframes slideInFromRight {
-    0%   { opacity: 0; transform: translateX(30px); }
+    0% { opacity: 0; transform: translateX(30px); }
     100% { opacity: 1; transform: translateX(0); }
   }
   @keyframes slideInFromLeft {
-    0%   { opacity: 0; transform: translateX(-30px); }
+    0% { opacity: 0; transform: translateX(-30px); }
     100% { opacity: 1; transform: translateX(0); }
   }
   @keyframes scaleIn {
-    0%   { opacity: 0; transform: scale(0.9); }
+    0% { opacity: 0; transform: scale(0.9); }
     100% { opacity: 1; transform: scale(1); }
   }
   @keyframes calendarReveal {
-    0%   { opacity: 0; transform: translateY(20px) scale(0.97); }
-    60%  { opacity: 1; }
+    0% { opacity: 0; transform: translateY(20px) scale(0.97); }
+    60% { opacity: 1; }
     100% { opacity: 1; transform: translateY(0) scale(1); }
   }
-  @keyframes toastUp { 
-    from { opacity: 0; transform: translateY(12px) scale(0.96); } 
-    to   { opacity: 1; transform: translateY(0) scale(1); } 
+  @keyframes toastUp {
+    from { opacity: 0; transform: translateY(12px) scale(0.96); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
   }
-  @keyframes fadeIn { 
-    from { opacity: 0; transform: translateY(-4px); } 
-    to   { opacity: 1; transform: translateY(0); } 
+  @keyframes toastOut {
+    from { opacity: 1; transform: translateY(0) scale(1); }
+    to { opacity: 0; transform: translateY(-8px) scale(0.96); }
+  }
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(-4px); }
+    to { opacity: 1; transform: translateY(0); }
   }
   @keyframes shimmer {
-    0%   { background-position: -600px 0; }
+    0% { background-position: -600px 0; }
     100% { background-position: 600px 0; }
   }
   @keyframes cardFadeIn {
     from { opacity: 0; transform: translateY(4px); }
-    to   { opacity: 1; transform: translateY(0); }
+    to { opacity: 1; transform: translateY(0); }
   }
   @keyframes spin { to { transform: rotate(360deg); } }
   @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
   @keyframes calendarGlow {
     0%, 100% { box-shadow: 0 0 20px rgba(24,24,27,0.04), 0 0 0 1px rgba(24,24,27,0.02); }
-    50%      { box-shadow: 0 0 30px rgba(24,24,27,0.08), 0 0 0 1px rgba(24,24,27,0.04); }
+    50% { box-shadow: 0 0 30px rgba(24,24,27,0.08), 0 0 0 1px rgba(24,24,27,0.04); }
+  }
+  @keyframes modalSlideIn {
+    from { transform: translateY(8px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+  }
+  @keyframes errorShake {
+    0%,100% { transform: translateX(0); }
+    20%,60% { transform: translateX(-4px); }
+    40%,80% { transform: translateX(4px); }
   }
 
-  .animate-panel-run     { animation: highEndPanelEntrance 2000ms cubic-bezier(0.16, 1, 0.3, 1) both; }
-  .animate-element-run   { animation: complexElementReveal 1400ms cubic-bezier(0.16, 1, 0.3, 1) both; }
-  .animate-glaze-run     { animation: ambientBlurGlaze 2000ms cubic-bezier(0.16, 1, 0.3, 1) both; }
-  .animate-slide-right   { animation: slideInFromRight 1600ms cubic-bezier(0.16, 1, 0.3, 1) both; }
-  .animate-slide-left    { animation: slideInFromLeft 1600ms cubic-bezier(0.16, 1, 0.3, 1) both; }
-  .animate-scale-in      { animation: scaleIn 1200ms cubic-bezier(0.16, 1, 0.3, 1) both; }
-  .animate-calendar-reveal { animation: calendarReveal 1800ms cubic-bezier(0.16, 1, 0.3, 1) both; }
-  .animate-fadeIn        { animation: fadeIn 0.2s ease-out forwards; }
+  .animate-panel-run    { animation: highEndPanelEntrance 2000ms cubic-bezier(0.16,1,0.3,1) both; }
+  .animate-element-run  { animation: complexElementReveal 1400ms cubic-bezier(0.16,1,0.3,1) both; }
+  .animate-glaze-run    { animation: ambientBlurGlaze 2000ms cubic-bezier(0.16,1,0.3,1) both; }
+  .animate-slide-right  { animation: slideInFromRight 1600ms cubic-bezier(0.16,1,0.3,1) both; }
+  .animate-slide-left   { animation: slideInFromLeft 1600ms cubic-bezier(0.16,1,0.3,1) both; }
+  .animate-scale-in     { animation: scaleIn 1200ms cubic-bezier(0.16,1,0.3,1) both; }
+  .animate-calendar-reveal { animation: calendarReveal 1800ms cubic-bezier(0.16,1,0.3,1) both; }
+  .animate-fadeIn       { animation: fadeIn 0.2s ease-out forwards; }
 
-  /* ── FullCalendar Premium Overrides ── */
-  .fc {
-    font-family: 'Inter', system-ui, -apple-system, sans-serif !important;
-    background: transparent !important;
-  }
-  .fc .fc-toolbar-title {
-    font-size: 0.875rem !important;
-    font-weight: 600 !important;
-    color: #18181b !important;
-  }
-  .fc .fc-button {
-    font-size: 0.6875rem !important;
-    padding: 0.3125rem 0.625rem !important;
-    border-radius: 0.5rem !important;
-    font-weight: 500 !important;
-    text-transform: none !important;
-    transition: all 0.15s ease !important;
-  }
-  .fc .fc-button-primary {
-    background-color: #ffffff !important;
-    border-color: #e4e4e7 !important;
-    color: #52525b !important;
-    box-shadow: 0 1px 2px rgba(0,0,0,0.04) !important;
-  }
-  .fc .fc-button-primary:hover {
-    background-color: #fafafa !important;
-    border-color: #d4d4d8 !important;
-    color: #18181b !important;
-    box-shadow: 0 2px 4px rgba(0,0,0,0.06) !important;
-  }
+  /* ─── FullCalendar overrides ─────────────────────────────────────────────── */
+  .fc { font-family: 'Inter', system-ui, -apple-system, sans-serif !important; background: transparent !important; }
+  .fc .fc-toolbar-title { font-size: 0.875rem !important; font-weight: 600 !important; color: #18181b !important; }
+  .dark .fc .fc-toolbar-title { color: #f4f4f5 !important; }
+  .fc .fc-button { font-size: 0.6875rem !important; padding: 0.3125rem 0.625rem !important; border-radius: 0.5rem !important; font-weight: 500 !important; text-transform: none !important; transition: all 0.15s ease !important; }
+  .fc .fc-button-primary { background-color: #ffffff !important; border-color: #e4e4e7 !important; color: #52525b !important; box-shadow: 0 1px 2px rgba(0,0,0,0.04) !important; }
+  .dark .fc .fc-button-primary { background-color: #27272a !important; border-color: #3f3f46 !important; color: #a1a1aa !important; }
+  .fc .fc-button-primary:hover { background-color: #fafafa !important; border-color: #d4d4d8 !important; color: #18181b !important; box-shadow: 0 2px 4px rgba(0,0,0,0.06) !important; }
+  .dark .fc .fc-button-primary:hover { background-color: #3f3f46 !important; color: #f4f4f5 !important; }
   .fc .fc-button-primary:not(:disabled).fc-button-active,
-  .fc .fc-button-primary:not(:disabled):active {
-    background-color: #18181b !important;
-    border-color: #18181b !important;
-    color: #ffffff !important;
-    box-shadow: 0 2px 8px rgba(0,0,0,0.15) !important;
-  }
-  
-  /* Premium header cells */
-  .fc .fc-col-header-cell {
-    padding: 10px 0 !important;
-    font-size: 0.6rem !important;
-    font-weight: 700 !important;
-    color: #a1a1aa !important;
-    text-transform: uppercase !important;
-    letter-spacing: 0.08em !important;
-    background: linear-gradient(to bottom, #fafafa, #f4f4f5) !important;
-    border-bottom: 2px solid #e4e4e7 !important;
-  }
-  .dark .fc .fc-col-header-cell {
-    background: linear-gradient(to bottom, #27272a, #18181b) !important;
-    border-bottom-color: #3f3f46 !important;
-    color: #71717a !important;
-  }
-  
-  /* Premium day cells */
-  .fc .fc-daygrid-day {
-    min-height: 90px !important;
-    transition: background-color 0.2s ease !important;
-  }
-  .fc .fc-daygrid-day:hover {
-    background-color: rgba(24,24,27,0.015) !important;
-  }
-  .dark .fc .fc-daygrid-day:hover {
-    background-color: rgba(255,255,255,0.02) !important;
-  }
-  .fc .fc-daygrid-day-frame {
-    padding: 4px !important;
-    position: relative !important;
-  }
-  
-  /* Premium day numbers */
-  .fc .fc-daygrid-day-number {
-    font-size: 0.75rem !important;
-    font-weight: 600 !important;
-    padding: 4px 6px !important;
-    color: #52525b !important;
-    transition: all 0.2s ease !important;
-  }
-  
-  /* Today highlight */
-  .fc .fc-day-today {
-    background: linear-gradient(135deg, rgba(234,88,12,0.04) 0%, rgba(234,88,12,0.01) 100%) !important;
-    position: relative !important;
-  }
-  .fc .fc-day-today::before {
-    content: '' !important;
-    position: absolute !important;
-    top: 0 !important;
-    left: 0 !important;
-    right: 0 !important;
-    height: 3px !important;
-    background: linear-gradient(to right, #f97316, #ea580c) !important;
-    border-radius: 3px 3px 0 0 !important;
-  }
-  .fc .fc-day-today .fc-daygrid-day-number {
-    background: linear-gradient(135deg, #f97316, #ea580c) !important;
-    color: #ffffff !important;
-    border-radius: 9999px !important;
-    width: 26px !important;
-    height: 26px !important;
-    display: inline-flex !important;
-    align-items: center !important;
-    justify-content: center !important;
-    padding: 0 !important;
-    font-weight: 700 !important;
-    box-shadow: 0 2px 8px rgba(234,88,12,0.3) !important;
-  }
-  
-  .fc .fc-day-other .fc-daygrid-day-number {
-    color: #d4d4d8 !important;
-    font-weight: 400 !important;
-  }
-  
-  /* Premium events */
-  .fc .fc-event {
-    border-radius: 6px !important;
-    padding: 2px 6px !important;
-    font-size: 0.65rem !important;
-    font-weight: 600 !important;
-    border: none !important;
-    margin: 1.5px 2px !important;
-    cursor: pointer !important;
-    transition: all 0.15s ease !important;
-    box-shadow: 0 1px 3px rgba(0,0,0,0.08) !important;
-  }
-  .fc .fc-event:hover {
-    transform: translateY(-1px) !important;
-    box-shadow: 0 3px 8px rgba(0,0,0,0.12) !important;
-  }
-  
-  /* Holiday events */
-  .fc-event-holiday {
-    background: linear-gradient(135deg, #fef3c7, #fde68a) !important;
-    color: #92400e !important;
-    border: 1px solid #fcd34d !important;
-    border-left: 3px solid #f59e0b !important;
-    font-weight: 700 !important;
-  }
-  .fc-event-holiday .fc-event-title {
-    color: #92400e !important;
-    font-weight: 700 !important;
-    font-size: 0.6rem !important;
-  }
-  .dark .fc-event-holiday {
-    background: linear-gradient(135deg, #451a03, #78350f) !important;
-    color: #fde68a !important;
-    border-color: #92400e !important;
-    border-left-color: #f59e0b !important;
-  }
-  .dark .fc-event-holiday .fc-event-title {
-    color: #fde68a !important;
-  }
-  
-  /* Override events */
-  .fc-event-override {
-    border-left: 3px solid #facc15 !important;
-    background: linear-gradient(135deg, #fefce8, #fef9c3) !important;
-  }
-  .dark .fc-event-override {
-    background: linear-gradient(135deg, #422006, #713f12) !important;
-  }
-  
-  /* Schedule events */
-  .fc-event-schedule {
-    background: linear-gradient(135deg, #f0f9ff, #e0f2fe) !important;
-    color: #0c4a6e !important;
-    border: 1px solid #bae6fd !important;
-  }
-  .dark .fc-event-schedule {
-    background: linear-gradient(135deg, #0c1929, #172554) !important;
-    color: #bae6fd !important;
-    border-color: #1e3a5f !important;
-  }
+  .fc .fc-button-primary:not(:disabled):active { background-color: #18181b !important; border-color: #18181b !important; color: #ffffff !important; box-shadow: 0 2px 8px rgba(0,0,0,0.15) !important; }
+  .dark .fc .fc-button-primary:not(:disabled).fc-button-active,
+  .dark .fc .fc-button-primary:not(:disabled):active { background-color: #ea580c !important; border-color: #ea580c !important; }
+  .fc .fc-col-header-cell { padding: 10px 0 !important; font-size: 0.6rem !important; font-weight: 700 !important; color: #a1a1aa !important; text-transform: uppercase !important; letter-spacing: 0.08em !important; background: linear-gradient(to bottom, #fafafa, #f4f4f5) !important; border-bottom: 2px solid #e4e4e7 !important; }
+  .dark .fc .fc-col-header-cell { background: linear-gradient(to bottom, #27272a, #18181b) !important; border-bottom-color: #3f3f46 !important; color: #71717a !important; }
+  .fc .fc-daygrid-day { min-height: 90px !important; transition: background-color 0.2s ease !important; }
+  .fc .fc-daygrid-day:hover { background-color: rgba(24,24,27,0.015) !important; }
+  .dark .fc .fc-daygrid-day:hover { background-color: rgba(255,255,255,0.02) !important; }
+  .fc .fc-daygrid-day-frame { padding: 4px !important; position: relative !important; }
+  .fc .fc-daygrid-day-number { font-size: 0.75rem !important; font-weight: 600 !important; padding: 4px 6px !important; color: #52525b !important; transition: all 0.2s ease !important; }
+  .dark .fc .fc-daygrid-day-number { color: #a1a1aa !important; }
+  .fc .fc-day-today { background: linear-gradient(135deg, rgba(234,88,12,0.04) 0%, rgba(234,88,12,0.01) 100%) !important; position: relative !important; }
+  .fc .fc-day-today::before { content: '' !important; position: absolute !important; top: 0 !important; left: 0 !important; right: 0 !important; height: 3px !important; background: linear-gradient(to right, #f97316, #ea580c) !important; border-radius: 3px 3px 0 0 !important; }
+  .fc .fc-day-today .fc-daygrid-day-number { background: linear-gradient(135deg, #f97316, #ea580c) !important; color: #ffffff !important; border-radius: 9999px !important; width: 26px !important; height: 26px !important; display: inline-flex !important; align-items: center !important; justify-content: center !important; padding: 0 !important; font-weight: 700 !important; box-shadow: 0 2px 8px rgba(234,88,12,0.3) !important; }
+  .fc .fc-day-other .fc-daygrid-day-number { color: #d4d4d8 !important; font-weight: 400 !important; }
+  .dark .fc .fc-day-other .fc-daygrid-day-number { color: #52525b !important; }
+  .fc .fc-event { border-radius: 6px !important; padding: 2px 6px !important; font-size: 0.65rem !important; font-weight: 600 !important; border: none !important; margin: 1.5px 2px !important; cursor: pointer !important; transition: all 0.15s ease !important; box-shadow: 0 1px 3px rgba(0,0,0,0.08) !important; }
+  .fc .fc-event:hover { transform: translateY(-1px) !important; box-shadow: 0 3px 8px rgba(0,0,0,0.12) !important; }
+  .fc-event-holiday { background: linear-gradient(135deg, #fef3c7, #fde68a) !important; color: #92400e !important; border: 1px solid #fcd34d !important; border-left: 3px solid #f59e0b !important; font-weight: 700 !important; }
+  .fc-event-holiday .fc-event-title { color: #92400e !important; font-weight: 700 !important; font-size: 0.6rem !important; }
+  .dark .fc-event-holiday { background: linear-gradient(135deg, #451a03, #78350f) !important; color: #fde68a !important; border-color: #92400e !important; border-left-color: #f59e0b !important; }
+  .dark .fc-event-holiday .fc-event-title { color: #fde68a !important; }
+  .fc-event-override { border-left: 3px solid #facc15 !important; background: linear-gradient(135deg, #fefce8, #fef9c3) !important; }
+  .dark .fc-event-override { background: linear-gradient(135deg, #422006, #713f12) !important; }
+  .fc-event-schedule { background: linear-gradient(135deg, #f0f9ff, #e0f2fe) !important; color: #0c4a6e !important; border: 1px solid #bae6fd !important; }
+  .dark .fc-event-schedule { background: linear-gradient(135deg, #0c1929, #172554) !important; color: #bae6fd !important; border-color: #1e3a5f !important; }
 
-  /* ── Calendar Container Premium ── */
-  #calendarWrapper {
-    position: relative;
-    min-height: 420px;
-  }
-  #calendar {
-    min-height: 420px;
-    opacity: 0;
-    transition: opacity 0.5s ease;
-  }
-  #calendar.fc-loaded {
-    opacity: 1;
-  }
+  /* ─── Calendar skeleton ──────────────────────────────────────────────────── */
+  #calendarWrapper { position: relative; min-height: 420px; }
+  #calendar { min-height: 420px; opacity: 0; transition: opacity 0.5s ease; }
+  #calendar.fc-loaded { opacity: 1; }
+  #calendarSkeleton { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 2px; padding: 8px; z-index: 2; background: #fff; border-radius: 12px; }
+  .dark #calendarSkeleton { background: #18181b; }
+  #calendarSkeleton.hidden { display: none; }
 
-  /* ── Calendar Skeleton Premium ── */
-  #calendarSkeleton {
-    position: absolute;
-    inset: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    padding: 8px;
-    z-index: 2;
-    background: #fff;
-    border-radius: 12px;
-  }
-  .dark #calendarSkeleton {
-    background: #18181b;
-  }
-  #calendarSkeleton.hidden {
-    display: none;
-  }
-
-  /* ── Custom Scrollbar ── */
+  /* ─── Scrollbars ─────────────────────────────────────────────────────────── */
   .schedule-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
   .schedule-scroll::-webkit-scrollbar-track { background: transparent; }
   .schedule-scroll::-webkit-scrollbar-thumb { background: #d4d4d8; border-radius: 3px; }
   .schedule-scroll::-webkit-scrollbar-thumb:hover { background: #a1a1aa; }
+  .dark .schedule-scroll::-webkit-scrollbar-thumb { background: #3f3f46; }
+  .dark .schedule-scroll::-webkit-scrollbar-thumb:hover { background: #52525b; }
 
-  /* ── Skeleton Shimmer ── */
-  .skel {
-    background: linear-gradient(90deg, #f4f4f5 25%, #e4e4e7 37%, #f4f4f5 63%);
-    background-size: 1200px 100%;
-    animation: shimmer 1.5s infinite linear;
-    border-radius: 4px;
-  }
-  .dark .skel {
-    background: linear-gradient(90deg, #27272a 25%, #3f3f46 37%, #27272a 63%);
-    background-size: 1200px 100%;
-  }
+  /* ─── Skeleton shimmer ───────────────────────────────────────────────────── */
+  .skel { background: linear-gradient(90deg, #f4f4f5 25%, #e4e4e7 37%, #f4f4f5 63%); background-size: 1200px 100%; animation: shimmer 1.5s infinite linear; border-radius: 4px; }
+  .dark .skel { background: linear-gradient(90deg, #27272a 25%, #3f3f46 37%, #27272a 63%); background-size: 1200px 100%; }
 
-  /* ── Stat Card States ── */
+  /* ─── Stat cards ─────────────────────────────────────────────────────────── */
   .stat-card.is-loading .card-skeleton { display: flex !important; flex-direction: column; gap: 6px; }
-  .stat-card.is-loading .card-content  { display: none !important; }
-  .stat-card.is-loading .card-footer   { display: none !important; }
-  .stat-card.is-error   .card-skeleton { display: none !important; }
-  .stat-card.is-error   .card-content  { display: none !important; }
-  .stat-card.is-error   .card-footer   { display: none !important; }
-  .stat-card.is-error   .card-error    { display: flex !important; }
-  .stat-card.is-loaded  .card-skeleton { display: none !important; }
-  .stat-card.is-loaded  .card-content  { display: flex !important; }
-  .stat-card.is-loaded  .card-footer   { display: flex !important; }
+  .stat-card.is-loading .card-content { display: none !important; }
+  .stat-card.is-loading .card-footer { display: none !important; }
+  .stat-card.is-error .card-skeleton { display: none !important; }
+  .stat-card.is-error .card-content { display: none !important; }
+  .stat-card.is-error .card-footer { display: none !important; }
+  .stat-card.is-error .card-error { display: flex !important; }
+  .stat-card.is-loaded .card-skeleton { display: none !important; }
+  .stat-card.is-loaded .card-content { display: flex !important; }
+  .stat-card.is-loaded .card-footer { display: flex !important; }
   .card-skeleton { display: none; }
-  .card-content  { display: none; }
-  .card-footer   { display: none; }
-  .card-error    { display: none; }
+  .card-content { display: none; }
+  .card-footer { display: none; }
+  .card-error { display: none; }
   .stat-card.is-loaded .card-content,
   .stat-card.is-loaded .card-footer { animation: cardFadeIn 0.3s ease forwards; }
 
+  /* ─── Override banner ────────────────────────────────────────────────────── */
   #overrideBanner { display: none; }
   #overrideBanner.visible { display: block; animation: cardFadeIn 0.3s ease forwards; }
 
+  /* ─── Override confirm overlay ───────────────────────────────────────────── */
   .override-confirm-overlay {
     display: none; position: fixed; inset: 0; align-items: center; justify-content: center;
     background: rgba(0,0,0,0.5); backdrop-filter: blur(14px) saturate(130%);
-    -webkit-backdrop-filter: blur(14px) saturate(130%); z-index: 1080;
+    -webkit-backdrop-filter: blur(14px) saturate(130%);
+    z-index: 1080; /* above modals (1060), below toasts (1090) */
   }
   .override-confirm-overlay.open { display: flex; }
-  .override-confirm-modal {
-    background: #fff; border-radius: 12px; padding: 24px; width: 100%; max-width: 520px;
-    box-shadow: 0 18px 60px rgba(0,0,0,.28); animation: cardFadeIn 0.2s ease;
-  }
+  .override-confirm-modal { background: #fff; border-radius: 12px; padding: 24px; width: 100%; max-width: 520px; box-shadow: 0 18px 60px rgba(0,0,0,.28); animation: modalSlideIn 0.2s ease; }
+  .override-confirm-icon { width: 36px; height: 36px; border-radius: 50%; background: #fff4ec; display: flex; align-items: center; justify-content: center; color: #c2410c; flex-shrink: 0; }
+  .dark .override-confirm-icon { background: rgba(194,65,12,0.2); color: #fb923c; }
+  .override-confirm-btns { display: flex; gap: 10px; margin-top: 16px; }
+  .override-confirm-btns .btn { flex: 1; }
 
+  /* ─── Toast ──────────────────────────────────────────────────────────────── */
   .__schedule-toast {
-    z-index: 1090 !important; max-width: 360px; word-break: break-word; pointer-events: auto;
-    animation: toastUp 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    z-index: 1090 !important; /* top of stack */
+    max-width: 380px; word-break: break-word; pointer-events: auto;
+    animation: toastUp 0.3s cubic-bezier(0.16,1,0.3,1) forwards;
+    display: flex; align-items: flex-start; gap: 10px;
+    padding: 12px 14px !important; border-radius: 10px !important;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.18), 0 1px 4px rgba(0,0,0,0.08) !important;
   }
+  .__schedule-toast.toast-success { background: #18181b; color: #fff; border-left: 3px solid #22c55e; }
+  .__schedule-toast.toast-error   { background: #1a0a0a; color: #fca5a5; border-left: 3px solid #ef4444; }
+  .__schedule-toast.toast-warn    { background: #1a1200; color: #fde68a; border-left: 3px solid #f59e0b; }
+  .__schedule-toast .toast-icon   { flex-shrink: 0; margin-top: 1px; }
+  .__schedule-toast .toast-body   { flex: 1; font-size: 0.8125rem; line-height: 1.45; }
+  .__schedule-toast .toast-title  { font-weight: 600; font-size: 0.8125rem; margin-bottom: 2px; }
+  .__schedule-toast .toast-msg    { font-size: 0.75rem; opacity: 0.85; }
+  .__schedule-toast .toast-close  { flex-shrink: 0; cursor: pointer; opacity: 0.5; background: none; border: none; color: inherit; padding: 0; line-height: 1; font-size: 14px; transition: opacity .15s; }
+  .__schedule-toast .toast-close:hover { opacity: 1; }
 
-  select.form-select-tailwind {
-    appearance: none;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2371717a' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
-    background-repeat: no-repeat; background-position: right 8px center; padding-right: 28px !important;
-  }
+  /* ─── Form selects ───────────────────────────────────────────────────────── */
+  select.form-select-tailwind { appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2371717a' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 8px center; padding-right: 28px !important; }
+  select[data-loading="true"] { color: #a1a1aa; background-color: #f4f4f5; pointer-events: none; }
+  .dark select[data-loading="true"] { background-color: #27272a; color: #71717a; }
 
-  .swap-mode-btn {
-    flex: 1; text-align: center; font-size: 0.75rem; padding: 6px 4px; cursor: pointer;
-    border: none; background: transparent; color: #71717a; font-family: inherit;
-    transition: background 0.15s, color 0.15s;
-  }
-  .swap-mode-btn.active { background: #f4f4f5; color: #18181b; font-weight: 600; }
+  /* ─── Swap mode buttons ──────────────────────────────────────────────────── */
+  .swap-mode-btn { flex: 1; text-align: center; font-size: 0.75rem; padding: 6px 4px; cursor: pointer; border: none; background: transparent; color: #71717a; font-family: inherit; transition: background 0.15s, color 0.15s; }
+  .swap-mode-btn.active { background: rgba(234,88,12,0.1); color: #ea580c; font-weight: 600; }
+  .dark .swap-mode-btn { color: #a1a1aa; }
+  .dark .swap-mode-btn.active { background: rgba(234,88,12,0.2); color: #fb923c; }
 
+  /* ─── Table sort ─────────────────────────────────────────────────────────── */
   th[data-sortable] { cursor: pointer; user-select: none; }
   th[data-sortable]:hover { color: #18181b; }
-  th[data-sortable] .sort-icon {
-    display: inline-block; margin-left: 3px; opacity: 0.4; transition: opacity 0.15s; font-size: 0.625rem;
-  }
+  .dark th[data-sortable]:hover { color: #f4f4f5; }
+  th[data-sortable] .sort-icon { display: inline-block; margin-left: 3px; opacity: 0.4; transition: opacity 0.15s; font-size: 0.625rem; }
   th[data-sortable]:hover .sort-icon,
   th[aria-sort="ascending"] .sort-icon,
   th[aria-sort="descending"] .sort-icon { opacity: 1; }
-  th[aria-sort="ascending"]  .sort-icon::after { content: '↑'; }
+  th[aria-sort="ascending"] .sort-icon::after { content: '↑'; }
   th[aria-sort="descending"] .sort-icon::after { content: '↓'; }
-  th[aria-sort="none"]       .sort-icon::after { content: '↕'; }
+  th[aria-sort="none"] .sort-icon::after { content: '↕'; }
 
-  .pulse-dot { animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+  .pulse-dot { animation: pulse 2s cubic-bezier(0.4,0,0.6,1) infinite; }
 
-  kbd.shortcut {
-    display: inline-block; padding: 1px 4px; font-size: 0.625rem; font-family: monospace;
-    background: #f4f4f5; border: 1px solid #e4e4e7; border-radius: 4px; color: #71717a;
-    line-height: 1.4; vertical-align: middle; margin-left: 4px;
+  kbd.shortcut { display: inline-block; padding: 1px 4px; font-size: 0.625rem; font-family: monospace; background: #f4f4f5; border: 1px solid #e4e4e7; border-radius: 4px; color: #71717a; line-height: 1.4; vertical-align: middle; margin-left: 4px; }
+  .dark kbd.shortcut { background: #27272a; border-color: #3f3f46; color: #a1a1aa; }
+
+  @media print {
+    .no-print { display: none !important; }
+    body { background: #fff; }
   }
 
-  @media print { .no-print { display: none !important; } body { background: #fff; } }
-
+  /* ─── Bootstrap modal overrides ─────────────────────────────────────────── */
   .modal-backdrop.show {
     background: rgba(0,0,0,0.45) !important;
     backdrop-filter: blur(12px) saturate(130%);
     -webkit-backdrop-filter: blur(12px) saturate(130%);
-    z-index: 1050 !important; opacity: 1;
+    z-index: 1050 !important; /* standard Bootstrap backdrop z-index */
+    opacity: 1;
   }
-  .modal { z-index: 1060 !important; }
-  .modal-content { animation: cardFadeIn 0.2s ease-out; border-radius: 0.75rem !important; }
+  .modal { z-index: 1060 !important; } /* standard Bootstrap modal z-index */
+  .modal-content { animation: modalSlideIn 0.2s ease-out; border-radius: 0.75rem !important; }
 
-  .rotation-skel-row {
-    display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid #f4f4f5;
-  }
+  /* ─── Rotation skeleton ──────────────────────────────────────────────────── */
+  .rotation-skel-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid #f4f4f5; }
+  .dark .rotation-skel-row { border-bottom-color: #27272a; }
 
+  /* ─── Responsive table ───────────────────────────────────────────────────── */
   @media (max-width: 640px) {
-    .schedules-table-wrap table, .schedules-table-wrap thead, .schedules-table-wrap tbody,
-    .schedules-table-wrap th, .schedules-table-wrap td, .schedules-table-wrap tr { display: block; }
+    .schedules-table-wrap table,
+    .schedules-table-wrap thead,
+    .schedules-table-wrap tbody,
+    .schedules-table-wrap th,
+    .schedules-table-wrap td,
+    .schedules-table-wrap tr { display: block; }
     .schedules-table-wrap thead { display: none; }
-    .schedules-table-wrap tbody tr {
-      border: 1px solid #e4e4e7; border-radius: 8px; margin: 0 12px 8px; padding: 10px;
-    }
-    .schedules-table-wrap tbody td {
-      display: flex; align-items: center; justify-content: space-between;
-      padding: 4px 0; border-bottom: 1px solid #f4f4f5; font-size: 0.75rem;
-    }
+    .schedules-table-wrap tbody tr { border: 1px solid #e4e4e7; border-radius: 8px; margin: 0 12px 8px; padding: 10px; }
+    .dark .schedules-table-wrap tbody tr { border-color: #3f3f46; }
+    .schedules-table-wrap tbody td { display: flex; align-items: center; justify-content: space-between; padding: 4px 0; border-bottom: 1px solid #f4f4f5; font-size: 0.75rem; }
+    .dark .schedules-table-wrap tbody td { border-bottom-color: #27272a; }
     .schedules-table-wrap tbody td:last-child { border-bottom: none; }
-    .schedules-table-wrap tbody td[data-label]::before {
-      content: attr(data-label); font-size: 0.625rem; font-weight: 600; color: #a1a1aa;
-      text-transform: uppercase; letter-spacing: 0.4px; min-width: 90px;
-    }
+    .schedules-table-wrap tbody td[data-label]::before { content: attr(data-label); font-size: 0.625rem; font-weight: 600; color: #a1a1aa; text-transform: uppercase; letter-spacing: 0.4px; min-width: 90px; }
   }
 
+  /* ─── Button states ──────────────────────────────────────────────────────── */
   .btn-submitting { pointer-events: none; opacity: 0.7; }
-  .btn-spinner {
-    display: inline-block; width: 12px; height: 12px;
-    border: 2px solid rgba(255,255,255,0.4); border-top-color: #fff;
-    border-radius: 50%; animation: spin 0.6s linear infinite;
-    margin-right: 5px; vertical-align: middle;
-  }
+  .btn-spinner { display: inline-block; width: 12px; height: 12px; border: 2px solid rgba(255,255,255,0.4); border-top-color: #fff; border-radius: 50%; animation: spin 0.6s linear infinite; margin-right: 5px; vertical-align: middle; }
 
-  /* ── Calendar navigation buttons premium ── */
-  .cal-nav-btn {
-    transition: all 0.15s ease;
+  /* ─── Quick Actions dropdown ─────────────────────────────────────────────── */
+  /* FIX: was 99999 — now 200 so Bootstrap modals (1050+) correctly cover it   */
+  #quickActionsMenu {
+    z-index: 200 !important;
+    position: absolute !important;
   }
-  .cal-nav-btn:hover {
-    background: #f4f4f5;
+  #quickActionsMenu [role="menuitem"]:focus { background: #f4f4f5; outline: 2px solid #ea580c; outline-offset: -2px; }
+  .dark #quickActionsMenu [role="menuitem"]:focus { background: #27272a; outline-color: #fb923c; }
+
+  /* ─── Override action context menu ──────────────────────────────────────── */
+  /* Sits above modals (1060) so it can be triggered from within a modal       */
+  #overrideActionMenu { z-index: 1070 !important; }
+
+  /* ─── Inline form error helpers ──────────────────────────────────────────── */
+  .field-error-msg {
+    display: none; align-items: center; gap: 5px;
+    font-size: 0.6875rem; color: #dc2626; margin-top: 4px;
+    animation: errorShake 0.35s ease;
   }
-  .cal-nav-btn:active {
-    transform: scale(0.95);
-  }
+  .field-error-msg.visible { display: flex; }
+  .field-error-msg svg { flex-shrink: 0; }
+  input.field-invalid,
+  select.field-invalid { border-color: #ef4444 !important; box-shadow: 0 0 0 2px rgba(239,68,68,0.15) !important; }
+
+  /* ─── 3-D buttons ────────────────────────────────────────────────────────── */
+  .btn-3d { display: inline-flex; align-items: center; justify-content: center; gap: 0.375rem; height: 1.75rem; padding: 0 0.75rem; font-size: 0.6875rem; font-weight: 500; border-radius: 0.375rem; border-width: 1px; cursor: pointer; user-select: none; transition: all 75ms ease; text-decoration: none; }
+  .btn-3d-primary { background: linear-gradient(to bottom, #f97316, #ea580c, #c2410c); border-color: #c2410c; border-top-color: rgba(251,146,60,0.3); color: #ffffff; box-shadow: 0 2px 4px rgba(234,88,12,0.2), 0 1px 0 rgba(0,0,0,0.05), inset 0 1px 0 rgba(255,255,255,0.25); }
+  .btn-3d-primary:hover { background: linear-gradient(to bottom, #fb923c, #f97316); filter: brightness(1.02); transform: translateY(-0.5px); }
+  .btn-3d-primary:active { transform: translateY(1.5px); box-shadow: inset 0 1.5px 3px rgba(0,0,0,0.25); }
+  .btn-3d-secondary { background: linear-gradient(to bottom, #ffffff, #fafafa); border-color: #d4d4d8; border-top-color: rgba(255,255,255,0.8); color: #3f3f46; box-shadow: 0 1.5px 2px rgba(0,0,0,0.06), 0 1px 0 rgba(0,0,0,0.02), inset 0 1px 0 rgba(255,255,255,0.8); }
+  .dark .btn-3d-secondary { background: linear-gradient(to bottom, #27272a, #18181b); border-color: #3f3f46; border-top-color: rgba(255,255,255,0.05); color: #e4e4e7; box-shadow: 0 1.5px 2px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.05); }
+  .btn-3d-secondary:hover { background: linear-gradient(to bottom, #fafafa, #f4f4f5); transform: translateY(-0.5px); }
+  .dark .btn-3d-secondary:hover { background: linear-gradient(to bottom, #3f3f46, #27272a); }
+  .btn-3d-secondary:active { transform: translateY(1.5px); box-shadow: inset 0 1.5px 3px rgba(0,0,0,0.1); }
+  .dark .btn-3d-secondary:active { box-shadow: inset 0 1.5px 3px rgba(0,0,0,0.4); }
+  .btn-3d-danger { background: linear-gradient(to bottom, #ef4444, #dc2626); border-color: #b91c1c; border-top-color: rgba(252,165,165,0.3); color: #ffffff; box-shadow: 0 1.5px 3px rgba(239,68,68,0.2), inset 0 1px 0 rgba(255,255,255,0.2); }
+  .btn-3d-danger:hover { background: linear-gradient(to bottom, #f87171, #ef4444); filter: brightness(1.02); transform: translateY(-0.5px); }
+  .btn-3d-danger:active { transform: translateY(1.5px); box-shadow: inset 0 1.5px 3px rgba(0,0,0,0.25); }
+  .btn-3d-amber { background: linear-gradient(to bottom, #fbbf24, #f59e0b, #d97706); border-color: #b45309; border-top-color: rgba(253,230,138,0.4); color: #ffffff; box-shadow: 0 1.5px 3px rgba(245,158,11,0.2), inset 0 1px 0 rgba(255,255,255,0.3); }
+  .btn-3d-amber:hover { background: linear-gradient(to bottom, #fcd34d, #fbbf24); filter: brightness(1.02); transform: translateY(-0.5px); }
+  .btn-3d-amber:active { transform: translateY(1.5px); box-shadow: inset 0 1.5px 3px rgba(0,0,0,0.25); }
 </style>
 {% endblock %}
 
 {% block content %}
 <div class="max-w-[1600px] mx-auto px-3 py-3">
 
-  {# ── Top Action Bar ── #}
-  <div class="animate-element-run [animation-delay:350ms] flex items-center justify-between flex-wrap gap-2 mb-3 no-print">
+  <!-- TOP BAR
+       FIX: z-index dropped from 99999 → 100 (page chrome, below modals at 1050+) -->
+  <div class="animate-element-run [animation-delay:350ms] flex items-center justify-between flex-wrap gap-2 mb-3 no-print"
+       style="position: relative; z-index: 100;">
     <div class="ml-auto flex items-center gap-2 justify-end flex-wrap">
 
-      <div class="relative" id="quickActionsDropdown">
-        <button type="button" id="quickActionsToggle" aria-haspopup="true" aria-expanded="false" aria-controls="quickActionsMenu"
-                class="inline-flex items-center gap-1.5 px-3 h-7 bg-gradient-to-b from-white to-zinc-50 dark:from-zinc-800 dark:to-zinc-850 text-zinc-700 dark:text-zinc-200 text-[11px] font-medium rounded-md border border-zinc-300 dark:border-zinc-700 shadow-[0_1.5px_2px_rgba(0,0,0,0.06),0_1px_0_rgba(0,0,0,0.02),inset_0_1px_0_rgba(255,255,255,0.8)] dark:shadow-[0_1.5px_2px_rgba(0,0,0,0.3),inset_0_1px_0_rgba(255,255,255,0.05)] transition-all duration-75 hover:from-white hover:to-zinc-100 dark:hover:from-zinc-750 dark:hover:to-zinc-800 hover:border-zinc-400/80 dark:hover:border-zinc-600 hover:-translate-y-[0.5px] active:translate-y-[1.5px] active:shadow-[inset_0_1.5px_3px_rgba(0,0,0,0.05)] dark:active:shadow-[inset_0_1.5px_3px_rgba(0,0,0,0.4)] cursor-pointer select-none">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-zinc-500 dark:text-zinc-400"><polyline points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+      <!-- Quick Actions dropdown
+           FIX: z-index dropped from 999999 → 200 (dropdown, below modals at 1050+) -->
+      <div style="position: relative; z-index: 200;" id="quickActionsDropdown">
+        <button type="button" id="quickActionsToggle" aria-haspopup="true" aria-expanded="false"
+          aria-controls="quickActionsMenu" class="btn-3d btn-3d-secondary">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-zinc-500 dark:text-zinc-400">
+            <polyline points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
+          </svg>
           Quick Actions
           <kbd class="shortcut">Q</kbd>
         </button>
+        <!-- FIX: inline z-index dropped from 999999 → 200 -->
         <div id="quickActionsMenu" role="menu" hidden
-             class="absolute right-0 top-full mt-2 w-60 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 rounded-xl shadow-xl py-1 overflow-hidden z-[1040] animate-fadeIn">
+          class="absolute right-0 top-full mt-2 w-60 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 rounded-xl shadow-xl py-1 overflow-hidden animate-fadeIn"
+          style="z-index: 200;">
           <a href="{% url 'vfmDigitalSystem:schedules_export_excel' %}" role="menuitem" tabindex="-1"
-             class="flex items-center gap-2 px-3.5 py-2 text-xs text-zinc-600 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors">
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#166534" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+            class="flex items-center gap-2 px-3.5 py-2 text-xs text-zinc-600 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#166534" stroke-width="2">
+              <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/>
+              <polyline points="14 2 14 8 20 8"/>
+            </svg>
             Export All Schedules
           </a>
           <button type="button" role="menuitem" tabindex="-1" data-modal-action="overrideModal"
-                  class="w-full flex items-center justify-between gap-2 px-3.5 py-2 text-xs text-zinc-600 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors text-left">
+            class="w-full flex items-center justify-between gap-2 px-3.5 py-2 text-xs text-zinc-600 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors text-left">
             <span class="flex items-center gap-2">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/>
+                <circle cx="12" cy="7" r="4"/>
+              </svg>
               Create Override
             </span>
             <kbd class="shortcut">O</kbd>
           </button>
           <button type="button" role="menuitem" tabindex="-1" data-modal-action="swapModal"
-                  class="w-full flex items-center justify-between gap-2 px-3.5 py-2 text-xs text-zinc-600 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors text-left">
+            class="w-full flex items-center justify-between gap-2 px-3.5 py-2 text-xs text-zinc-600 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors text-left">
             <span class="flex items-center gap-2">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 3h5v5M8 3H3v5M21 16v5h-5M3 16v5h5"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M16 3h5v5M8 3H3v5M21 16v5h-5M3 16v5h5"/>
+                <line x1="21" y1="3" x2="14" y2="10"/>
+                <line x1="3" y1="21" x2="10" y2="14"/>
+              </svg>
               Swap Shifts
             </span>
             <kbd class="shortcut">S</kbd>
           </button>
           <button type="button" role="menuitem" tabindex="-1" data-modal-action="forceRotationModal"
-                  class="w-full flex items-center justify-between gap-2 px-3.5 py-2 text-xs text-zinc-600 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors text-left">
+            class="w-full flex items-center justify-between gap-2 px-3.5 py-2 text-xs text-zinc-600 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors text-left">
             <span class="flex items-center gap-2">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polygon points="5 3 19 12 5 21 5 3"/>
+              </svg>
               Force Rotation
             </span>
             <kbd class="shortcut">R</kbd>
@@ -471,23 +382,30 @@
         </div>
       </div>
 
-      <button type="button" data-bs-toggle="modal" data-bs-target="#createScheduleModal"
-              class="inline-flex items-center gap-1.5 px-4 h-7 bg-gradient-to-b from-orange-500 via-orange-550 to-orange-600 dark:from-orange-600 dark:via-orange-650 dark:to-orange-700 text-white text-[11px] font-medium rounded-md border border-orange-600 dark:border-orange-700 border-t-orange-400/30 dark:border-t-orange-500/40 shadow-[0_2px_4px_rgba(234,88,12,0.2),0_1px_0_rgba(0,0,0,0.05),inset_0_1px_0_rgba(255,255,255,0.25)] transition-all duration-75 hover:from-orange-450 hover:to-orange-550 hover:brightness-[1.02] hover:-translate-y-[0.5px] active:translate-y-[1.5px] active:shadow-[inset_0_1.5px_3px_rgba(0,0,0,0.25)] cursor-pointer select-none">
-        <svg class="size-3 text-orange-50" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      <button type="button" data-bs-toggle="modal" data-bs-target="#createScheduleModal" class="btn-3d btn-3d-primary">
+        <svg class="size-3 text-orange-50" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+          <line x1="12" y1="5" x2="12" y2="19"/>
+          <line x1="5" y1="12" x2="19" y2="12"/>
+        </svg>
         New Schedule
         <kbd class="shortcut" style="background:rgba(255,255,255,0.15);border-color:rgba(255,255,255,0.2);color:#fff;">N</kbd>
       </button>
     </div>
   </div>
 
-  {# ── Stats Row ── #}
+  <!-- ─── Stat cards ──────────────────────────────────────────────────────── -->
   <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-3" id="statsRow">
 
+    <!-- Active Now -->
     <div class="animate-scale-in [animation-delay:400ms] stat-card is-loading bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3.5 hover:shadow-md transition-all duration-200"
-         id="statCard_activeNow" role="region" aria-label="Active now: loading">
+      id="statCard_activeNow" role="region" aria-label="Active now: loading">
       <div class="card-skeleton">
         <div class="flex items-start justify-between gap-2">
-          <div class="flex-1 space-y-1.5"><div class="skel h-2.5 w-16 rounded"></div><div class="skel h-3.5 w-28 rounded"></div><div class="skel h-2.5 w-20 rounded"></div></div>
+          <div class="flex-1 space-y-1.5">
+            <div class="skel h-2.5 w-16 rounded"></div>
+            <div class="skel h-3.5 w-28 rounded"></div>
+            <div class="skel h-2.5 w-20 rounded"></div>
+          </div>
           <div class="skel w-8 h-8 rounded-lg flex-shrink-0"></div>
         </div>
         <div class="skel h-px w-full mt-3 rounded"></div>
@@ -514,16 +432,22 @@
       <div class="card-error flex-col gap-1">
         <p class="text-[0.625rem] font-semibold text-zinc-500 uppercase tracking-widest mb-1">Active Now</p>
         <button type="button" class="flex items-center gap-1.5 text-[0.625rem] text-red-600" onclick="window.__reloadStatCards&&window.__reloadStatCards()">
-          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 102.13-9.36L1 10"/></svg>Failed · Retry
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 102.13-9.36L1 10"/></svg>
+          Failed to load · Retry
         </button>
       </div>
     </div>
 
+    <!-- Next Operator -->
     <div class="animate-scale-in [animation-delay:500ms] stat-card is-loading bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3.5 hover:shadow-md transition-all duration-200"
-         id="statCard_nextOp" role="region" aria-label="Next operator: loading">
+      id="statCard_nextOp" role="region" aria-label="Next operator: loading">
       <div class="card-skeleton">
         <div class="flex items-start justify-between gap-2">
-          <div class="flex-1 space-y-1.5"><div class="skel h-2.5 w-20 rounded"></div><div class="skel h-3.5 w-32 rounded"></div><div class="skel h-2.5 w-24 rounded"></div></div>
+          <div class="flex-1 space-y-1.5">
+            <div class="skel h-2.5 w-20 rounded"></div>
+            <div class="skel h-3.5 w-32 rounded"></div>
+            <div class="skel h-2.5 w-24 rounded"></div>
+          </div>
           <div class="skel w-8 h-8 rounded-lg flex-shrink-0"></div>
         </div>
         <div class="skel h-px w-full mt-3 rounded"></div>
@@ -550,18 +474,23 @@
       <div class="card-error flex-col gap-1">
         <p class="text-[0.625rem] font-semibold text-zinc-500 uppercase tracking-widest mb-1">Next Operator</p>
         <button type="button" class="flex items-center gap-1.5 text-[0.625rem] text-red-600" onclick="window.__reloadStatCards&&window.__reloadStatCards()">
-          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 102.13-9.36L1 10"/></svg>Failed · Retry
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 102.13-9.36L1 10"/></svg>
+          Failed to load · Retry
         </button>
       </div>
     </div>
 
+    <!-- Cycle Progress -->
     <div class="animate-scale-in [animation-delay:600ms] stat-card is-loading bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3.5 hover:shadow-md transition-all duration-200"
-         id="statCard_cycle" role="region" aria-label="Cycle progress: loading">
+      id="statCard_cycle" role="region" aria-label="Cycle progress: loading">
       <div class="card-skeleton">
         <div class="skel h-2.5 w-20 rounded mb-2"></div>
         <div class="skel h-6 w-14 rounded mb-2"></div>
         <div class="skel h-1.5 w-full rounded-full mb-1.5"></div>
-        <div class="flex justify-between gap-2"><div class="skel h-2.5 w-16 rounded"></div><div class="skel h-2.5 w-16 rounded"></div></div>
+        <div class="flex justify-between gap-2">
+          <div class="skel h-2.5 w-16 rounded"></div>
+          <div class="skel h-2.5 w-16 rounded"></div>
+        </div>
       </div>
       <div class="card-content flex-col gap-0">
         <p class="text-[0.625rem] font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-widest mb-1.5 leading-none">Cycle Progress</p>
@@ -579,16 +508,21 @@
       <div class="card-error flex-col gap-1">
         <p class="text-[0.625rem] font-semibold text-zinc-500 uppercase tracking-widest mb-1">Cycle Progress</p>
         <button type="button" class="flex items-center gap-1.5 text-[0.625rem] text-red-600" onclick="window.__reloadStatCards&&window.__reloadStatCards()">
-          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 102.13-9.36L1 10"/></svg>Failed · Retry
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 102.13-9.36L1 10"/></svg>
+          Failed to load · Retry
         </button>
       </div>
     </div>
 
+    <!-- System Status -->
     <div class="animate-scale-in [animation-delay:700ms] stat-card is-loading bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3.5 hover:shadow-md transition-all duration-200"
-         id="statCard_system" role="region" aria-label="System status: loading">
+      id="statCard_system" role="region" aria-label="System status: loading">
       <div class="card-skeleton">
         <div class="skel h-2.5 w-20 rounded mb-2.5"></div>
-        <div class="grid grid-cols-2 gap-2"><div class="skel h-12 rounded-lg"></div><div class="skel h-12 rounded-lg"></div></div>
+        <div class="grid grid-cols-2 gap-2">
+          <div class="skel h-12 rounded-lg"></div>
+          <div class="skel h-12 rounded-lg"></div>
+        </div>
         <div class="skel h-2.5 w-32 rounded mt-2.5"></div>
       </div>
       <div class="card-content flex-col gap-0">
@@ -611,82 +545,65 @@
       <div class="card-error flex-col gap-1">
         <p class="text-[0.625rem] font-semibold text-zinc-500 uppercase tracking-widest mb-1">System Status</p>
         <button type="button" class="flex items-center gap-1.5 text-[0.625rem] text-red-600 mx-auto" onclick="window.__reloadStatCards&&window.__reloadStatCards()">
-          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 102.13-9.36L1 10"/></svg>Failed · Retry
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 102.13-9.36L1 10"/></svg>
+          Failed to load · Retry
         </button>
       </div>
     </div>
   </div>
 
-  {# ── Override Banner ── #}
+  <!-- ─── Override banner ──────────────────────────────────────────────────── -->
   <div class="animate-element-run [animation-delay:750ms] mb-3" id="overrideBanner" role="alert" aria-live="polite">
     <div class="bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800 rounded-lg px-3 py-2 flex items-center justify-between gap-3">
       <div class="flex items-center gap-2 min-w-0">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="#a16207" stroke="none"><path d="M12 2L2 22h20L12 2zm0 3.99L19.53 20H4.47L12 5.99zM11 16h2v2h-2zm0-6h2v4h-2z"/></svg>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="#a16207" stroke="none">
+          <path d="M12 2L2 22h20L12 2zm0 3.99L19.53 20H4.47L12 5.99zM11 16h2v2h-2zm0-6h2v4h-2z"/>
+        </svg>
         <div class="min-w-0">
           <span class="text-xs font-medium text-zinc-800 dark:text-white" id="overrideBannerText"></span>
           <span class="text-[0.625rem] text-zinc-500 dark:text-zinc-400 ml-1" id="overrideBannerDates"></span>
         </div>
       </div>
       <div class="flex items-center gap-1 flex-shrink-0">
-        <button type="button" id="overrideBannerEditBtn"
-                class="inline-flex items-center px-2 h-6 bg-gradient-to-b from-white to-zinc-50 dark:from-zinc-800 dark:to-zinc-850 text-amber-700 dark:text-amber-400 text-[10px] font-medium rounded border border-amber-300 dark:border-amber-700 shadow-[0_1px_2px_rgba(0,0,0,0.04),inset_0_1px_0_rgba(255,255,255,0.8)] dark:shadow-[0_1px_2px_rgba(0,0,0,0.2),inset_0_1px_0_rgba(255,255,255,0.04)] transition-all duration-75 hover:-translate-y-[0.5px] active:translate-y-[1px] cursor-pointer select-none">Edit</button>
-        <button type="button" id="overrideBannerEndBtn"
-                class="inline-flex items-center px-2 h-6 bg-gradient-to-b from-red-500 to-red-600 text-white text-[10px] font-medium rounded border border-red-600 border-t-red-400/30 shadow-[0_1.5px_3px_rgba(239,68,68,0.2),inset_0_1px_0_rgba(255,255,255,0.2)] transition-all duration-75 hover:brightness-[1.02] hover:-translate-y-[0.5px] active:translate-y-[1px] cursor-pointer select-none">End Now</button>
+        <button type="button" id="overrideBannerEditBtn" class="btn-3d btn-3d-amber">Edit</button>
+        <button type="button" id="overrideBannerEndBtn" class="btn-3d btn-3d-danger">End Now</button>
       </div>
     </div>
   </div>
 
-  {# ═══════════════════════════════════════════════════
-     ENHANCED CALENDAR PANEL — PREMIUM DESIGN
-     ═══════════════════════════════════════════════════ #}
+  <!-- ─── Calendar ────────────────────────────────────────────────────────── -->
   <div class="animate-calendar-reveal bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl overflow-hidden mb-3 shadow-sm hover:shadow-md transition-shadow duration-300"
-       style="animation: calendarGlow 4s ease-in-out infinite;">
-    
-    {# Calendar Header with gradient accent #}
+    style="animation: calendarGlow 4s ease-in-out infinite;">
     <div class="relative flex items-center justify-between px-5 py-3 border-b border-zinc-100 dark:border-zinc-800 bg-gradient-to-r from-zinc-50/80 via-white to-zinc-50/80 dark:from-zinc-900 dark:via-zinc-900 dark:to-zinc-800/50">
-      {# Left: Month/Year title + legend #}
       <div class="flex items-center gap-4">
         <h5 class="text-base font-bold text-zinc-800 dark:text-white tracking-tight" id="monthYearTitle">
           <span class="inline-block w-24 h-5 skel rounded align-middle"></span>
         </h5>
         <div class="hidden sm:flex items-center gap-3 ml-2">
-          <span class="flex items-center gap-1.5 text-[0.6rem] font-medium text-zinc-500">
+          <span class="flex items-center gap-1.5 text-[0.6rem] font-medium text-zinc-500 dark:text-zinc-400">
             <span class="w-2 h-2 rounded-full bg-gradient-to-br from-blue-400 to-blue-600"></span> Schedule
           </span>
-          <span class="flex items-center gap-1.5 text-[0.6rem] font-medium text-zinc-500">
+          <span class="flex items-center gap-1.5 text-[0.6rem] font-medium text-zinc-500 dark:text-zinc-400">
             <span class="w-2 h-2 rounded-full bg-gradient-to-br from-amber-400 to-amber-600"></span> Holiday
           </span>
-          <span class="flex items-center gap-1.5 text-[0.6rem] font-medium text-zinc-500">
+          <span class="flex items-center gap-1.5 text-[0.6rem] font-medium text-zinc-500 dark:text-zinc-400">
             <span class="w-2 h-2 rounded-full bg-gradient-to-br from-yellow-300 to-yellow-500"></span> Override
           </span>
         </div>
       </div>
-      
-      {# Right: Navigation buttons #}
       <div class="flex items-center gap-1.5 no-print">
-        <button id="calendarPrev" aria-label="Previous month"
-                class="cal-nav-btn w-8 h-8 flex items-center justify-center text-zinc-500 hover:text-zinc-800 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-lg transition-all">
+        <button id="calendarPrev" aria-label="Previous month" class="btn-3d btn-3d-secondary w-8 h-8 p-0">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
         </button>
-        
-        <button id="calendarToday"
-                class="inline-flex items-center px-3 h-7 bg-gradient-to-b from-white to-zinc-50 dark:from-zinc-800 dark:to-zinc-850 text-zinc-700 dark:text-zinc-200 text-[11px] font-semibold rounded-md border border-zinc-300 dark:border-zinc-700 shadow-[0_1px_2px_rgba(0,0,0,0.04),inset_0_1px_0_rgba(255,255,255,0.8)] dark:shadow-[0_1px_2px_rgba(0,0,0,0.2),inset_0_1px_0_rgba(255,255,255,0.04)] transition-all duration-75 hover:-translate-y-[0.5px] active:translate-y-[1px] cursor-pointer select-none">
-          Today
-        </button>
-        
-        <button id="calendarNext" aria-label="Next month"
-                class="cal-nav-btn w-8 h-8 flex items-center justify-center text-zinc-500 hover:text-zinc-800 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-lg transition-all">
+        <button id="calendarToday" class="btn-3d btn-3d-secondary">Today</button>
+        <button id="calendarNext" aria-label="Next month" class="btn-3d btn-3d-secondary w-8 h-8 p-0">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
         </button>
       </div>
     </div>
-
-    {# Calendar Body #}
     <div class="p-4">
       <div id="calendarWrapper" class="relative">
-        {# Premium Skeleton Loader #}
         <div id="calendarSkeleton" aria-hidden="true">
-          {# Day headers #}
           <div class="grid grid-cols-7 gap-1 mb-2 px-1">
             <div class="text-center text-[0.55rem] font-bold text-zinc-400 uppercase tracking-widest py-2">Sun</div>
             <div class="text-center text-[0.55rem] font-bold text-zinc-400 uppercase tracking-widest py-2">Mon</div>
@@ -696,70 +613,84 @@
             <div class="text-center text-[0.55rem] font-bold text-zinc-400 uppercase tracking-widest py-2">Fri</div>
             <div class="text-center text-[0.55rem] font-bold text-zinc-400 uppercase tracking-widest py-2">Sat</div>
           </div>
-          {# Skeleton rows #}
           <div class="space-y-1">
-            <div class="grid grid-cols-7 gap-1"><div class="skel rounded-lg m-0.5" style="height:72px;"></div><div class="skel rounded-lg m-0.5" style="height:72px;"></div><div class="skel rounded-lg m-0.5" style="height:72px;"></div><div class="skel rounded-lg m-0.5" style="height:72px;"></div><div class="skel rounded-lg m-0.5" style="height:72px;"></div><div class="skel rounded-lg m-0.5" style="height:72px;"></div><div class="skel rounded-lg m-0.5" style="height:72px;"></div></div>
-            <div class="grid grid-cols-7 gap-1"><div class="skel rounded-lg m-0.5" style="height:72px;"></div><div class="skel rounded-lg m-0.5" style="height:72px;"></div><div class="skel rounded-lg m-0.5" style="height:72px;"></div><div class="skel rounded-lg m-0.5" style="height:72px;"></div><div class="skel rounded-lg m-0.5" style="height:72px;"></div><div class="skel rounded-lg m-0.5" style="height:72px;"></div><div class="skel rounded-lg m-0.5" style="height:72px;"></div></div>
-            <div class="grid grid-cols-7 gap-1"><div class="skel rounded-lg m-0.5" style="height:72px;"></div><div class="skel rounded-lg m-0.5" style="height:72px;"></div><div class="skel rounded-lg m-0.5" style="height:72px;"></div><div class="skel rounded-lg m-0.5" style="height:72px;"></div><div class="skel rounded-lg m-0.5" style="height:72px;"></div><div class="skel rounded-lg m-0.5" style="height:72px;"></div><div class="skel rounded-lg m-0.5" style="height:72px;"></div></div>
-            <div class="grid grid-cols-7 gap-1"><div class="skel rounded-lg m-0.5" style="height:72px;"></div><div class="skel rounded-lg m-0.5" style="height:72px;"></div><div class="skel rounded-lg m-0.5" style="height:72px;"></div><div class="skel rounded-lg m-0.5" style="height:72px;"></div><div class="skel rounded-lg m-0.5" style="height:72px;"></div><div class="skel rounded-lg m-0.5" style="height:72px;"></div><div class="skel rounded-lg m-0.5" style="height:72px;"></div></div>
-            <div class="grid grid-cols-7 gap-1"><div class="skel rounded-lg m-0.5" style="height:72px;"></div><div class="skel rounded-lg m-0.5" style="height:72px;"></div><div class="skel rounded-lg m-0.5" style="height:72px;"></div><div class="skel rounded-lg m-0.5" style="height:72px;"></div><div class="skel rounded-lg m-0.5" style="height:72px;"></div><div class="skel rounded-lg m-0.5" style="height:72px;"></div><div class="skel rounded-lg m-0.5" style="height:72px;"></div></div>
+            {% for row in "12345" %}
+            <div class="grid grid-cols-7 gap-1">
+              {% for cell in "1234567" %}
+              <div class="skel rounded-lg m-0.5" style="height:72px;"></div>
+              {% endfor %}
+            </div>
+            {% endfor %}
           </div>
-          {# Loading pulse indicator #}
           <div class="flex items-center justify-center gap-2 mt-3 text-zinc-400">
             <div class="w-1.5 h-1.5 rounded-full bg-orange-400 animate-pulse"></div>
             <span class="text-[0.6rem] font-medium">Loading calendar events…</span>
           </div>
         </div>
-        {# FullCalendar mounts here #}
         <div id="calendar"></div>
       </div>
     </div>
   </div>
 
-  {# ── Rotation Sequence + Recent Activity ── #}
+  <!-- ─── Rotation + Activity ──────────────────────────────────────────────── -->
   <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 mb-3">
     <div class="animate-slide-left [animation-delay:900ms] bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl overflow-hidden hover:shadow-sm transition-shadow">
       <div class="px-3 py-2 border-b border-zinc-100 dark:border-zinc-800">
         <h6 class="text-xs font-semibold text-zinc-800 dark:text-white flex items-center gap-1.5">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#18181b" stroke-width="2" class="dark:stroke-zinc-300"><line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 01-9 9"/></svg>
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#18181b" stroke-width="2" class="dark:stroke-zinc-300">
+            <line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/>
+            <path d="M18 9a9 9 0 01-9 9"/>
+          </svg>
           Rotation Sequence
         </h6>
       </div>
       <div class="schedule-scroll overflow-y-auto" style="max-height:280px;" id="rotationSequenceList">
         <div id="rotationSkeleton">
-          <div class="rotation-skel-row"><div class="skel w-6 h-6 rounded-full flex-shrink-0"></div><div class="flex-1 space-y-1.5"><div class="skel h-2.5 rounded w-32"></div><div class="skel h-2 rounded w-20"></div></div><div class="skel h-5 w-14 rounded-full flex-shrink-0"></div></div>
-          <div class="rotation-skel-row"><div class="skel w-6 h-6 rounded-full flex-shrink-0"></div><div class="flex-1 space-y-1.5"><div class="skel h-2.5 rounded w-32"></div><div class="skel h-2 rounded w-20"></div></div><div class="skel h-5 w-14 rounded-full flex-shrink-0"></div></div>
-          <div class="rotation-skel-row"><div class="skel w-6 h-6 rounded-full flex-shrink-0"></div><div class="flex-1 space-y-1.5"><div class="skel h-2.5 rounded w-32"></div><div class="skel h-2 rounded w-20"></div></div><div class="skel h-5 w-14 rounded-full flex-shrink-0"></div></div>
-          <div class="rotation-skel-row"><div class="skel w-6 h-6 rounded-full flex-shrink-0"></div><div class="flex-1 space-y-1.5"><div class="skel h-2.5 rounded w-32"></div><div class="skel h-2 rounded w-20"></div></div><div class="skel h-5 w-14 rounded-full flex-shrink-0"></div></div>
-          <div class="rotation-skel-row" style="border-bottom:none;"><div class="skel w-6 h-6 rounded-full flex-shrink-0"></div><div class="flex-1 space-y-1.5"><div class="skel h-2.5 rounded w-32"></div><div class="skel h-2 rounded w-20"></div></div><div class="skel h-5 w-14 rounded-full flex-shrink-0"></div></div>
+          {% for i in "12345" %}
+          <div class="rotation-skel-row" {% if forloop.last %}style="border-bottom:none;"{% endif %}>
+            <div class="skel w-6 h-6 rounded-full flex-shrink-0"></div>
+            <div class="flex-1 space-y-1.5">
+              <div class="skel h-2.5 rounded w-32"></div>
+              <div class="skel h-2 rounded w-20"></div>
+            </div>
+            <div class="skel h-5 w-14 rounded-full flex-shrink-0"></div>
+          </div>
+          {% endfor %}
         </div>
       </div>
     </div>
     <div class="animate-slide-right [animation-delay:900ms] bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl overflow-hidden hover:shadow-sm transition-shadow">
       <div class="px-3 py-2 border-b border-zinc-100 dark:border-zinc-800 flex items-center justify-between">
         <h6 class="text-xs font-semibold text-zinc-800 dark:text-white flex items-center gap-1.5">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#71717a" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#71717a" stroke-width="2">
+            <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+          </svg>
           Recent Activity
         </h6>
         <a href="#" class="text-xs text-zinc-600 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-white font-medium transition-colors">Full Log →</a>
       </div>
       <div class="schedule-scroll overflow-y-auto" style="max-height:280px;" id="recentActivityList">
-        <div class="px-3 py-4 text-center text-zinc-500 dark:text-zinc-400"><p class="text-xs">Loading activity…</p></div>
+        <div class="px-3 py-4 text-center text-zinc-500 dark:text-zinc-400">
+          <p class="text-xs">Loading activity…</p>
+        </div>
       </div>
     </div>
   </div>
 
-  {# ── Schedules Table ── #}
+  <!-- ─── Schedules table ──────────────────────────────────────────────────── -->
   <div class="animate-element-run [animation-delay:1000ms] bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl overflow-hidden">
     <div class="flex items-center justify-between flex-wrap gap-2 px-3 py-2 border-b border-zinc-100 dark:border-zinc-800">
       <div class="flex items-center gap-2 flex-wrap">
         <h6 class="text-xs font-semibold text-zinc-800 dark:text-white flex items-center gap-1.5">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#18181b" stroke-width="2" class="dark:stroke-zinc-300"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#18181b" stroke-width="2" class="dark:stroke-zinc-300">
+            <polyline points="9 11 12 14 22 4"/>
+            <path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/>
+          </svg>
           Schedules
         </h6>
         <select id="scheduleStatusFilter" data-schedule-filter
-                class="text-xs border border-zinc-200 dark:border-zinc-700 rounded-lg px-2 py-1 bg-white dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 focus:outline-none focus:border-zinc-400 dark:focus:border-zinc-500 form-select-tailwind"
-                style="width:120px;" aria-label="Filter schedules by status">
+          class="text-xs border border-zinc-200 dark:border-zinc-700 rounded-lg px-2 py-1 bg-white dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 focus:outline-none focus:border-zinc-400 dark:focus:border-zinc-500 form-select-tailwind"
+          style="width:120px;" aria-label="Filter schedules by status">
           <option value="active" selected>Active</option>
           <option value="paused">Paused</option>
           <option value="all">All</option>
@@ -767,13 +698,16 @@
       </div>
       <div class="flex items-center gap-1.5">
         <div class="relative">
-          <svg class="absolute left-2 top-1/2 -translate-y-1/2 text-zinc-400" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <svg class="absolute left-2 top-1/2 -translate-y-1/2 text-zinc-400" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+          </svg>
           <input type="text" id="scheduleSearchInput" placeholder="Search… (/)"
-                 class="text-xs border border-zinc-200 dark:border-zinc-700 rounded-lg pl-7 pr-2 py-1 bg-white dark:bg-zinc-800 w-40 focus:outline-none focus:border-zinc-400 dark:focus:border-zinc-500">
+            class="text-xs border border-zinc-200 dark:border-zinc-700 rounded-lg pl-7 pr-2 py-1 bg-white dark:bg-zinc-800 w-40 focus:outline-none focus:border-zinc-400 dark:focus:border-zinc-500">
         </div>
-        <button aria-label="Filter schedules"
-                class="w-7 h-7 flex items-center justify-center text-zinc-500 border border-zinc-200 dark:border-zinc-700 rounded-lg hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+        <button aria-label="Filter schedules" class="btn-3d btn-3d-secondary w-7 h-7 p-0">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>
+          </svg>
         </button>
       </div>
     </div>
@@ -791,7 +725,11 @@
           </tr>
         </thead>
         <tbody id="schedulesTableBody" class="divide-y divide-zinc-100 dark:divide-zinc-800">
-          <tr><td colspan="7" class="px-3 py-6 text-center text-zinc-500"><p class="text-xs">Loading schedules…</p></td></tr>
+          <tr>
+            <td colspan="7" class="px-3 py-6 text-center text-zinc-500">
+              <p class="text-xs">Loading schedules…</p>
+            </td>
+          </tr>
         </tbody>
       </table>
     </div>
@@ -800,452 +738,1239 @@
       <div id="schedulePaginationContainer" class="flex items-center gap-1"></div>
     </div>
   </div>
-
 </div>
 
 {% include "vfmDigitalSystem/components/createSchedule.html" %}
 
-{# ── All Modals (Override, Swap, Confirm, Event Details, Context Menu) ── #}
-{# ... [modals remain the same as your existing code] ... #}
+<!-- ─── Override Modal ─────────────────────────────────────────────────────── -->
+<div class="modal fade" id="overrideModal" tabindex="-1" aria-labelledby="overrideModalTitle" aria-hidden="true"
+  data-bs-backdrop="static" data-bs-keyboard="false">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable" style="max-width:620px;">
+    <div class="modal-content border-0 shadow bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-200">
+      <div class="modal-body p-4">
+        <div class="d-flex align-items-start gap-3 mb-3">
+          <div class="bg-amber-100 dark:bg-amber-900/30 rounded-circle d-flex align-items-center justify-content-center" style="width:42px;height:42px;flex:0 0 auto;">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#d97706" stroke-width="2">
+              <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
+              <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+            </svg>
+          </div>
+          <div class="flex-grow-1">
+            <h5 id="overrideModalTitle" class="fw-bold mb-2 text-zinc-800 dark:text-white">Temporary Override</h5>
+            <p class="text-zinc-500 dark:text-zinc-400 small mb-0" style="line-height:1.6;">Replace current assignee for specified dates</p>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close" style="font-size:0.7rem;"></button>
+        </div>
+        <form id="overrideForm" class="space-y-3" novalidate>
+          <input type="hidden" name="override_id" id="overrideIdField" value="">
+          <input type="hidden" name="updated_at" id="overrideUpdatedAtField" value="">
+          <div>
+            <label class="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1" for="overrideScheduleSelect">Schedule</label>
+            <select id="overrideScheduleSelect" name="schedule" data-loading="true"
+              class="w-full text-xs border border-zinc-200 dark:border-zinc-700 rounded-md px-2.5 py-1.5 bg-white dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500/20">
+              <option value="">Loading schedules…</option>
+            </select>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1" for="overrideStartDate">From Date</label>
+              <input type="date" id="overrideStartDate" name="start_date"
+                class="w-full text-xs border border-zinc-200 dark:border-zinc-700 rounded-md px-2.5 py-1.5 bg-white dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500/20" required>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1" for="overrideEndDate">To Date</label>
+              <input type="date" id="overrideEndDate" name="end_date"
+                class="w-full text-xs border border-zinc-200 dark:border-zinc-700 rounded-md px-2.5 py-1.5 bg-white dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500/20" required>
+            </div>
+          </div>
+          <!-- Improved date error with icon -->
+          <div id="overrideDateError" class="field-error-msg" role="alert">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+            <span>End date must be on or after the start date.</span>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1" for="overrideOriginalUser">Original User <span class="text-zinc-400 font-normal">(if applicable)</span></label>
+            <select id="overrideOriginalUser" name="original_user" data-loading="true"
+              class="w-full text-xs border border-zinc-200 dark:border-zinc-700 rounded-md px-2.5 py-1.5 bg-white dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500/20">
+              <option value="">Loading users…</option>
+            </select>
+            <p class="text-[0.625rem] text-zinc-500 dark:text-zinc-400 mt-1" id="overrideCoverageHint">Select a schedule and date range to identify covered user(s).</p>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1" for="overrideReplacementUser">Replacement User</label>
+            <select id="overrideReplacementUser" name="replacement_user" data-loading="true"
+              class="w-full text-xs border border-zinc-200 dark:border-zinc-700 rounded-md px-2.5 py-1.5 bg-white dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500/20" required>
+              <option value="">Loading users…</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1" for="overrideReason">Reason</label>
+            <select id="overrideReason" name="reason"
+              class="w-full text-xs border border-zinc-200 dark:border-zinc-700 rounded-md px-2.5 py-1.5 bg-white dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500/20">
+              <option value="Sick Leave">Sick Leave</option>
+              <option value="Vacation">Vacation</option>
+              <option value="Emergency">Emergency</option>
+              <option value="Training">Training</option>
+            </select>
+          </div>
+          <div class="bg-zinc-50 dark:bg-zinc-800 rounded-lg p-2.5 flex items-start gap-2">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="2" class="mt-0.5 flex-shrink-0">
+              <circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>
+            </svg>
+            <p class="text-[0.625rem] text-zinc-600 dark:text-zinc-400">Override will automatically revert at the end date</p>
+          </div>
+          <!-- Improved form error with icon -->
+          <div id="overrideFormError" class="hidden" role="alert">
+            <div class="flex items-start gap-2 text-[0.6875rem] text-red-700 dark:text-red-400 px-3 py-2.5 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="flex-shrink-0 mt-0.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+              <span id="overrideFormErrorText">Something went wrong. Please try again.</span>
+            </div>
+          </div>
+          <div class="d-flex gap-2 mt-4">
+            <button type="button" class="btn-3d btn-3d-secondary flex-grow-1" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" form="overrideForm" id="overrideSubmitBtn" class="btn-3d btn-3d-primary flex-grow-1">Apply Override</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ─── Override confirm overlay (z-index: 1080) ─────────────────────────── -->
+<div class="override-confirm-overlay" id="overrideConfirmOverlay" role="dialog" aria-modal="true"
+  aria-labelledby="overrideConfirmTitle" aria-hidden="true">
+  <div class="override-confirm-modal bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-200">
+    <div style="display:flex;align-items:flex-start;gap:12px;">
+      <div class="override-confirm-icon" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
+          <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+        </svg>
+      </div>
+      <div style="flex:1;">
+        <h5 id="overrideConfirmTitle" style="margin:0 0 6px;font-weight:700;" class="text-zinc-800 dark:text-white">Apply Override</h5>
+        <p id="overrideConfirmBody" style="margin:0;font-size:0.85rem;line-height:1.5;" class="text-zinc-500 dark:text-zinc-400">
+          Apply this override and replace the assignee for the selected dates?
+        </p>
+      </div>
+    </div>
+    <div class="override-confirm-btns">
+      <button type="button" class="btn-3d btn-3d-secondary" id="overrideConfirmCancel">Cancel</button>
+      <button type="button" class="btn-3d btn-3d-primary" id="overrideConfirmOk">Apply Override</button>
+    </div>
+  </div>
+</div>
+
+<!-- ─── Swap Modal ────────────────────────────────────────────────────────── -->
+<div class="modal fade" id="swapModal" tabindex="-1" aria-labelledby="swapModalTitle" aria-hidden="true"
+  data-bs-backdrop="static" data-bs-keyboard="false">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable" style="max-width:760px;">
+    <div class="modal-content border-0 shadow bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-200">
+      <div class="modal-body p-4">
+        <div class="d-flex align-items-start justify-content-between gap-3 mb-3">
+          <div>
+            <h5 id="swapModalTitle" class="fw-bold mb-2 text-zinc-800 dark:text-white">Swap Schedule Coverage</h5>
+            <p class="text-zinc-500 dark:text-zinc-400 small mb-0" style="line-height:1.6;">Choose a mode, preview the result, then execute the swap.</p>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close" style="font-size:0.7rem;"></button>
+        </div>
+        <form id="swapForm" class="space-y-3" novalidate>
+          <div>
+            <label class="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1" for="swapScheduleSelect">Schedule</label>
+            <select id="swapScheduleSelect" name="schedule" data-loading="true"
+              class="w-full text-xs border border-zinc-200 dark:border-zinc-700 rounded-md px-2.5 py-1.5 bg-white dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500/20" required>
+              <option value="">Loading schedules…</option>
+            </select>
+            <p class="text-[0.625rem] text-zinc-500 dark:text-zinc-400 mt-1" id="swapScheduleHint">Select a schedule to load the available users.</p>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">Swap Mode</label>
+            <div class="flex rounded-md overflow-hidden border border-zinc-200 dark:border-zinc-700" role="group" aria-label="Swap mode">
+              <button type="button" role="radio" aria-checked="true" class="swap-mode-btn active" id="swapModeBtnFull" data-swap-mode="full">Full swap</button>
+              <button type="button" role="radio" aria-checked="false" class="swap-mode-btn" id="swapModeBtnSingle" data-swap-mode="single">Single shift</button>
+            </div>
+            <input type="hidden" name="swap_mode" id="swapModeInput" value="full">
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1" for="swapUserA">First User</label>
+              <select id="swapUserA" name="user_a_id" data-loading="true"
+                class="w-full text-xs border border-zinc-200 dark:border-zinc-700 rounded-md px-2.5 py-1.5 bg-white dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500/20" required disabled>
+                <option value="">Select schedule first</option>
+              </select>
+              <p class="text-[0.625rem] text-zinc-500 dark:text-zinc-400 mt-1" id="swapUserAInfo">—</p>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1" for="swapUserB">Second User</label>
+              <select id="swapUserB" name="user_b_id" data-loading="true"
+                class="w-full text-xs border border-zinc-200 dark:border-zinc-700 rounded-md px-2.5 py-1.5 bg-white dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500/20" required disabled>
+                <option value="">Select schedule first</option>
+              </select>
+              <p class="text-[0.625rem] text-zinc-500 dark:text-zinc-400 mt-1" id="swapUserBInfo">—</p>
+            </div>
+          </div>
+          <div id="swapModeFullSection">
+            <div class="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg px-3 py-2">
+              <p class="text-[0.625rem] text-zinc-600 dark:text-zinc-400">This will exchange every generated instance assigned to the selected users for the chosen schedule.</p>
+            </div>
+          </div>
+          <div id="swapModeSingleSection" style="display:none;">
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1" for="swapInstanceA">First User Rotation</label>
+                <select id="swapInstanceA" name="instance_a_id"
+                  class="w-full text-xs border border-zinc-200 dark:border-zinc-700 rounded-md px-2.5 py-1.5 bg-white dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500/20" disabled>
+                  <option value="">Select schedule &amp; user first</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1" for="swapInstanceB">Second User Rotation</label>
+                <select id="swapInstanceB" name="instance_b_id"
+                  class="w-full text-xs border border-zinc-200 dark:border-zinc-700 rounded-md px-2.5 py-1.5 bg-white dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500/20" disabled>
+                  <option value="">Select schedule &amp; user first</option>
+                </select>
+              </div>
+            </div>
+            <p class="text-[0.625rem] text-zinc-500 dark:text-zinc-400 mt-1.5">Pick one rotation instance from each user to swap.</p>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1" for="swapReason">Reason <span class="text-zinc-400 font-normal">(Optional)</span></label>
+            <textarea id="swapReason" name="reason" rows="2" placeholder="e.g., Trade, Coverage, Emergency…"
+              class="w-full text-xs border border-zinc-200 dark:border-zinc-700 rounded-md px-2.5 py-1.5 bg-white dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500/20 resize-none"></textarea>
+          </div>
+          <div class="border border-zinc-200 dark:border-zinc-700 rounded-lg p-3 bg-zinc-50 dark:bg-zinc-800" id="swapPreviewPanel">
+            <div class="flex items-center justify-between gap-2 mb-1.5">
+              <strong class="text-xs text-zinc-700 dark:text-zinc-300">Preview</strong>
+              <span class="text-[0.625rem] text-zinc-500 dark:text-zinc-400" id="swapPreviewStatus">Configure the swap and preview it.</span>
+            </div>
+            <div id="swapPreviewBody" class="text-xs text-zinc-600 dark:text-zinc-400">
+              Select options above and click Preview Swap to see the impact.
+            </div>
+          </div>
+        </form>
+        <div class="d-flex flex-wrap gap-2 justify-content-end mt-4">
+          <button type="button" class="btn-3d btn-3d-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="button" id="swapPreviewBtn" class="btn-3d btn-3d-secondary">Preview Swap</button>
+          <button type="submit" form="swapForm" id="swapExecuteBtn" disabled title="Run a successful preview first" class="btn-3d btn-3d-primary">Execute Swap</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ─── Schedule action confirm modal ────────────────────────────────────── -->
+<div class="modal fade" id="scheduleActionConfirmModal" tabindex="-1" aria-labelledby="scheduleActionConfirmTitle"
+  aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false">
+  <div class="modal-dialog modal-dialog-centered" style="max-width:460px;">
+    <div class="modal-content border-0 shadow bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-200">
+      <div class="modal-body p-4">
+        <div class="d-flex align-items-start gap-3">
+          <div class="bg-amber-100 dark:bg-amber-900/30 rounded-circle d-flex align-items-center justify-content-center" style="width:42px;height:42px;flex:0 0 auto;">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#d97706" stroke-width="2">
+              <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
+              <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+            </svg>
+          </div>
+          <div class="flex-grow-1">
+            <h5 class="fw-bold mb-2 text-zinc-800 dark:text-white" id="scheduleActionConfirmTitle">Confirm Action</h5>
+            <p class="text-zinc-500 dark:text-zinc-400 small mb-0" id="scheduleActionConfirmBody" style="line-height:1.6;">Are you sure?</p>
+          </div>
+        </div>
+        <div class="d-flex gap-2 mt-4">
+          <button type="button" class="btn-3d btn-3d-secondary flex-grow-1" data-bs-dismiss="modal">Cancel</button>
+          <button type="button" class="btn-3d btn-3d-primary flex-grow-1" id="scheduleActionConfirmBtn">Confirm &amp; Continue</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ─── Event details modal ───────────────────────────────────────────────── -->
+<div class="modal fade" id="eventDetailsModal" tabindex="-1" aria-labelledby="eventDetailsTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered" style="max-width:420px;">
+    <div class="modal-content border-0 shadow bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-200">
+      <div class="modal-body p-4">
+        <div class="d-flex align-items-start justify-content-between gap-3 mb-3">
+          <div>
+            <h5 class="fw-bold mb-2 text-zinc-800 dark:text-white" id="eventDetailsTitle">Event Details</h5>
+            <p class="text-zinc-500 dark:text-zinc-400 small mb-0" id="eventDetailsSubtitle" style="line-height:1.6;">Schedule information</p>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close" style="font-size:0.7rem;"></button>
+        </div>
+        <div class="space-y-3">
+          <div>
+            <span class="text-[0.625rem] text-zinc-500 dark:text-zinc-400 block" id="eventDetailsNameLabel">Operator</span>
+            <strong class="text-sm text-zinc-800 dark:text-white" id="eventDetailsNameValue"></strong>
+          </div>
+          <div>
+            <span class="text-[0.625rem] text-zinc-500 dark:text-zinc-400 block" id="eventDetailsRoleLabel">Role</span>
+            <strong class="text-sm text-zinc-800 dark:text-white" id="eventDetailsRole"></strong>
+          </div>
+          <div>
+            <span class="text-[0.625rem] text-zinc-500 dark:text-zinc-400 block">Type</span>
+            <span class="inline-block px-2 py-0.5 text-[0.625rem] font-medium bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 rounded-full mt-0.5" id="eventDetailsType"></span>
+          </div>
+          <div>
+            <span class="text-[0.625rem] text-zinc-500 dark:text-zinc-400 block">Period</span>
+            <strong class="text-sm text-zinc-800 dark:text-white" id="eventDetailsPeriod"></strong>
+          </div>
+          <div class="bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-lg px-3 py-2">
+            <p class="text-xs text-zinc-600 dark:text-zinc-400" id="eventDetailsNote"></p>
+          </div>
+        </div>
+        <div class="d-flex gap-2 mt-4">
+          <button id="eventDetailsModifyBtn" class="hidden btn-3d btn-3d-amber flex-grow-1">Modify Override</button>
+          <button id="eventDetailsDeleteBtn" class="hidden btn-3d btn-3d-danger flex-grow-1">Delete Override</button>
+          <button type="button" class="btn-3d btn-3d-secondary flex-grow-1" data-bs-dismiss="modal">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ─── Override context menu (z-index: 1070) ────────────────────────────── -->
+<div id="overrideActionMenu" role="menu" aria-label="Override actions"
+  class="fixed hidden bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-lg shadow-lg py-1 min-w-[160px]"
+  style="display:none; z-index:1070;">
+  <button id="overrideMenuModifyBtn" role="menuitem"
+    class="w-full text-left px-3 py-1.5 text-xs text-zinc-600 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-700 transition-colors flex items-center gap-2">
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/>
+      <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/>
+    </svg>
+    Modify Override
+  </button>
+  <button id="overrideMenuDeleteBtn" role="menuitem"
+    class="w-full text-left px-3 py-1.5 text-xs text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors flex items-center gap-2">
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <polyline points="3 6 5 6 21 6"/>
+      <path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/>
+      <path d="M10 11v6M14 11v6M9 6V4h6v2"/>
+    </svg>
+    Delete Override
+  </button>
+</div>
 
 {% endblock %}
 
 {% block extra_scripts %}
-{# ── CRITICAL: FullCalendar must load BEFORE our init code ── #}
 <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.14/index.global.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-
 <script>
-window.currentUserId          = '{{ request.user.id }}';
-window.currentUserDisplayName = '{{ request.user.get_full_name|default:request.user.username|escapejs }}';
-window.scheduleSelectedDate   = null;
-window.__schedulePageCache    = window.__schedulePageCache || { schedules:null, users:null, loadPromise:null };
+  window.currentUserId = '{{ request.user.id }}';
+  window.currentUserDisplayName = '{{ request.user.get_full_name|default:request.user.username|escapejs }}';
+  window.scheduleSelectedDate = null;
+  window.__schedulePageCache = window.__schedulePageCache || { schedules: null, users: null, loadPromise: null };
 
-(function () {
-  'use strict';
+  (function () {
+    'use strict';
 
-  function getCsrfToken() {
-    var meta = document.querySelector('meta[name="csrf-token"]');
-    if (meta) return meta.getAttribute('content');
-    var m = document.cookie.match(/(?:^|; )csrftoken=([^;]*)/);
-    return m ? decodeURIComponent(m[1]) : '';
-  }
-
-  function showToast(message, isError) {
-    document.querySelectorAll('.__schedule-toast').forEach(function(t){ t.remove(); });
-    var el = document.createElement('div');
-    el.className = '__schedule-toast fixed top-4 right-4 px-4 py-2.5 rounded-lg shadow-lg text-sm font-medium '
-                 + (isError ? 'bg-red-600 text-white' : 'bg-zinc-800 text-white');
-    el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite');
-    el.textContent = message;
-    var timer;
-    function dismiss() {
-      el.style.opacity = '0'; el.style.transform = 'translateY(-8px)';
-      el.style.transition = 'opacity .3s,transform .3s';
-      setTimeout(function(){ el.remove(); }, 310);
-    }
-    el.addEventListener('mouseenter', function(){ clearTimeout(timer); });
-    el.addEventListener('mouseleave', function(){ timer = setTimeout(dismiss, 2000); });
-    document.body.appendChild(el);
-    timer = setTimeout(dismiss, 6000);
-  }
-  window.showScheduleToast = showToast;
-
-  function getBootstrapModal(id) {
-    var el = document.getElementById(id);
-    if (!el || !window.bootstrap || !bootstrap.Modal) return null;
-    return bootstrap.Modal.getOrCreateInstance(el);
-  }
-  function showModal(id) { var m = getBootstrapModal(id); if (m) m.show(); }
-  function hideModal(id) {
-    var active = document.activeElement;
-    var modalEl = document.getElementById(id);
-    if (active && modalEl && modalEl.contains(active) && typeof active.blur === 'function') active.blur();
-    var m = getBootstrapModal(id); if (m) m.hide();
-  }
-  window.showScheduleModal = showModal;
-  window.hideScheduleModal = hideModal;
-
-  function confirmAction(title, body) {
-    return new Promise(function (resolve) {
-      var modalEl = document.getElementById('scheduleActionConfirmModal');
-      var titleEl = document.getElementById('scheduleActionConfirmTitle');
-      var bodyEl  = document.getElementById('scheduleActionConfirmBody');
-      var confirmBtn = document.getElementById('scheduleActionConfirmBtn');
-      if (!modalEl || !confirmBtn) return resolve(confirm(body || 'Are you sure?'));
-      titleEl.textContent = title || 'Confirm Action';
-      bodyEl.textContent  = body  || 'Are you sure?';
-      var settled = false;
-      var cleanup = function() {
-        confirmBtn.removeEventListener('click', onConfirm);
-        modalEl.removeEventListener('hidden.bs.modal', onDismiss);
-      };
-      var onConfirm = function() { if (settled) return; settled=true; cleanup(); hideModal('scheduleActionConfirmModal'); resolve(true); };
-      var onDismiss = function() { if (settled) return; settled=true; cleanup(); resolve(false); };
-      confirmBtn.addEventListener('click', onConfirm, { once:true });
-      modalEl.addEventListener('hidden.bs.modal', onDismiss, { once:true });
-      showModal('scheduleActionConfirmModal');
-    });
-  }
-  window.scheduleConfirmAction = confirmAction;
-
-  var STAT_CARD_IDS = ['statCard_activeNow','statCard_nextOp','statCard_cycle','statCard_system'];
-  function setCardState(cardId, state) {
-    var el = document.getElementById(cardId);
-    if (!el) return;
-    el.classList.remove('is-loading','is-loaded','is-error');
-    el.classList.add(state);
-  }
-  function showStatSkeletons() {
-    STAT_CARD_IDS.forEach(function(id){ setCardState(id,'is-loading'); });
-  }
-  window.updateStatCard = function(cardKey, value, sub) {
-    var el    = document.getElementById(cardKey);
-    var subEl = document.getElementById(cardKey + 'Status') || document.getElementById(cardKey + 'Label');
-    if (el)    el.textContent = value != null ? value : '—';
-    if (subEl && sub != null) subEl.textContent = sub;
-    var card = el && el.closest('.stat-card');
-    if (card) {
-      setCardState(card.id, 'is-loaded');
-      var label = card.querySelector('.uppercase');
-      card.setAttribute('aria-label', (label ? label.textContent.trim() + ': ' : '') + (value || '—') + (sub ? ', ' + sub : ''));
-    }
-  };
-  window.__reloadStatCards = function() {
-    showStatSkeletons();
-    document.dispatchEvent(new CustomEvent('schedule-reload-stats'));
-  };
-
-  window.showOverrideBanner = function(data) {
-    var banner  = document.getElementById('overrideBanner');
-    var textEl  = document.getElementById('overrideBannerText');
-    var datesEl = document.getElementById('overrideBannerDates');
-    var editBtn = document.getElementById('overrideBannerEditBtn');
-    var endBtn  = document.getElementById('overrideBannerEndBtn');
-    if (!banner) return;
-    if (!data)   { banner.classList.remove('visible'); return; }
-    if (textEl)  textEl.textContent  = data.text  || '';
-    if (datesEl) datesEl.textContent = data.dates ? '· ' + data.dates : '';
-    if (editBtn) editBtn.onclick = data.onEdit || null;
-    if (endBtn)  endBtn.onclick  = data.onEnd  || null;
-    banner.classList.add('visible');
-  };
-  window.hideOverrideBanner = function() {
-    var b = document.getElementById('overrideBanner');
-    if (b) b.classList.remove('visible');
-  };
-
-  var cache = window.__schedulePageCache;
-  function fetchSchedulesAndUsers() {
-    if (cache.loadPromise) return cache.loadPromise;
-    cache.loadPromise = Promise.all([
-      fetch('/vfmDigitalSystem/api/schedules/?page_size=200', {
-        credentials:'same-origin',
-        headers:{ 'Accept':'application/json', 'X-CSRFToken': getCsrfToken() }
-      }).then(function(r){ return r.json(); }),
-      fetch('/vfmDigitalSystem/api/users/?page_size=200', {
-        credentials:'same-origin',
-        headers:{ 'Accept':'application/json', 'X-CSRFToken': getCsrfToken() }
-      }).then(function(r){ return r.json(); })
-    ]).then(function(results) {
-      cache.schedules = results[0].schedules || results[0].results || [];
-      cache.users     = results[1].users     || results[1].results || [];
-      hydrateAllSelects();
-      return cache;
-    }).catch(function(err) {
-      console.error('[SchedulePage] Failed to load cache:', err);
-      cache.loadPromise = null;
-      return cache;
-    });
-    return cache.loadPromise;
-  }
-
-  function esc(v) {
-    return String(v || '').replace(/[&<>"']/g, function(ch){
-      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch] || ch;
-    });
-  }
-
-  function buildScheduleOptions(schedules, selectedId) {
-    var opts = '<option value="">Select schedule…</option>';
-    (schedules || []).forEach(function(s) {
-      opts += '<option value="' + esc(s.id) + '"' + (String(s.id) === String(selectedId) ? ' selected' : '') + '>' + esc(s.name || s.title || s.id) + '</option>';
-    });
-    return opts;
-  }
-
-  function buildUserOptions(users, selectedId, emptyLabel) {
-    var opts = '<option value="">' + esc(emptyLabel || 'Select user…') + '</option>';
-    (users || []).forEach(function(u) {
-      var name = u.full_name || u.get_full_name || u.username || u.name || ('User #' + u.id);
-      opts += '<option value="' + esc(u.id) + '"' + (String(u.id) === String(selectedId) ? ' selected' : '') + '>' + esc(name) + '</option>';
-    });
-    return opts;
-  }
-
-  function hydrateAllSelects() {
-    var schedules = cache.schedules || [];
-    var users     = cache.users     || [];
-    var oSched = document.getElementById('overrideScheduleSelect');
-    var oOrig  = document.getElementById('overrideOriginalUser');
-    var oRepl  = document.getElementById('overrideReplacementUser');
-    if (oSched) { oSched.innerHTML = buildScheduleOptions(schedules); oSched.removeAttribute('data-loading'); }
-    if (oOrig)  { oOrig.innerHTML  = buildUserOptions(users, null, 'None (proactive override)'); oOrig.removeAttribute('data-loading'); }
-    if (oRepl)  { oRepl.innerHTML  = buildUserOptions(users, window.currentUserId); oRepl.removeAttribute('data-loading'); }
-    var sSched = document.getElementById('swapScheduleSelect');
-    if (sSched) { sSched.innerHTML = buildScheduleOptions(schedules); sSched.removeAttribute('data-loading'); }
-  }
-  window.__hydrateFormSelects = hydrateAllSelects;
-
-  window.__hydrateSwapUsers = function(scheduleId) {
-    var schedules = cache.schedules || [];
-    var sched     = schedules.find(function(s){ return String(s.id) === String(scheduleId); });
-    var users     = sched && sched.members ? sched.members : (cache.users || []);
-    var uA = document.getElementById('swapUserA');
-    var uB = document.getElementById('swapUserB');
-    if (uA) { uA.innerHTML = buildUserOptions(users); uA.disabled = false; uA.removeAttribute('data-loading'); }
-    if (uB) { uB.innerHTML = buildUserOptions(users); uB.disabled = false; uB.removeAttribute('data-loading'); }
-    var iA = document.getElementById('swapInstanceA');
-    var iB = document.getElementById('swapInstanceB');
-    if (iA) iA.disabled = true;
-    if (iB) iB.disabled = true;
-  };
-
-  /* ═══════════════════════════════════════════
-     CALENDAR INITIALIZATION — FIXED VERSION
-     ═══════════════════════════════════════════ */
-  var calendarDebounceTimer = null;
-
-  function initCalendar() {
-    var calendarEl = document.getElementById('calendar');
-    var skeletonEl = document.getElementById('calendarSkeleton');
-    
-    if (!calendarEl) {
-      console.error('[Calendar] #calendar element not found');
-      return;
-    }
-    
-    if (!window.FullCalendar) {
-      console.warn('[Calendar] FullCalendar not loaded yet, retrying in 100ms...');
-      setTimeout(initCalendar, 100);
-      return;
+    function getCsrfToken() {
+      var meta = document.querySelector('meta[name="csrf-token"]');
+      if (meta) return meta.getAttribute('content');
+      var m = document.cookie.match(/(?:^|; )csrftoken=([^;]*)/);
+      return m ? decodeURIComponent(m[1]) : '';
     }
 
-    console.log('[Calendar] Initializing FullCalendar...');
+    /* ─── IMPROVED USER-FRIENDLY TOAST ─────────────────────────────────────
+       Types: 'success' | 'error' | 'warn'
+       showToast(message, isError)         — backward-compatible
+       showToast(message, type, title)     — new extended API
+    ──────────────────────────────────────────────────────────────────────── */
+    var TOAST_ICONS = {
+      success: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4ade80" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>',
+      error:   '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#f87171" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>',
+      warn:    '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>'
+    };
+    var TOAST_DEFAULTS = {
+      success: { title: 'Done',    duration: 5000 },
+      error:   { title: 'Error',   duration: 9000 },
+      warn:    { title: 'Warning', duration: 7000 }
+    };
 
-    function fetchCalendarEvents(info, successCallback, failureCallback) {
-      var start = info.startStr.split('T')[0];
-      var end   = info.endStr.split('T')[0];
-      console.log('[Calendar] Fetching events:', start, 'to', end);
-      
-      fetch('/vfmDigitalSystem/api/calendar-events/?start=' + start + '&end=' + end + '&include_holidays=true&holiday_country=MW', {
-        headers:{ 'X-CSRFToken': getCsrfToken(), 'Accept':'application/json' },
-        credentials:'same-origin',
-      })
-      .then(function(r){ 
-        if (!r.ok) throw new Error('HTTP ' + r.status);
-        return r.json(); 
-      })
-      .then(function(data) {
-        if (data.success) {
-          var events = (data.events || []).map(function(ev) {
-            if (ev.extendedProps && ev.extendedProps.type === 'Holiday') {
-              ev.classNames = ev.classNames || [];
-              if (!ev.classNames.includes('fc-event-holiday')) ev.classNames.push('fc-event-holiday');
+    function showToast(message, typeOrBool, titleOverride) {
+      /* Normalise legacy boolean second arg */
+      var type = typeOrBool === true ? 'error' : (typeOrBool === false ? 'success' : (typeOrBool || 'success'));
+      if (!TOAST_ICONS[type]) type = 'success';
+      var cfg = TOAST_DEFAULTS[type];
+      var title = titleOverride || cfg.title;
+
+      document.querySelectorAll('.__schedule-toast').forEach(function (t) { t.remove(); });
+
+      var el = document.createElement('div');
+      el.className = '__schedule-toast toast-' + type;
+      el.setAttribute('role', 'status');
+      el.setAttribute('aria-live', type === 'error' ? 'assertive' : 'polite');
+      el.innerHTML =
+        '<span class="toast-icon">' + TOAST_ICONS[type] + '</span>'
+        + '<div class="toast-body">'
+        + '<div class="toast-title">' + title + '</div>'
+        + '<div class="toast-msg">' + message + '</div>'
+        + '</div>'
+        + '<button class="toast-close" aria-label="Dismiss">✕</button>';
+
+      var timer;
+      function dismiss() {
+        el.style.animation = 'toastOut 0.3s ease forwards';
+        setTimeout(function () { el.remove(); }, 310);
+      }
+      el.querySelector('.toast-close').addEventListener('click', function () { clearTimeout(timer); dismiss(); });
+      el.addEventListener('mouseenter', function () { clearTimeout(timer); });
+      el.addEventListener('mouseleave', function () { timer = setTimeout(dismiss, 2000); });
+      document.body.appendChild(el);
+      timer = setTimeout(dismiss, cfg.duration);
+    }
+    window.showScheduleToast = showToast;
+
+    /* ─── Shorthand helpers ─────────────────────────────────────────────── */
+    window.showSuccessToast = function (msg, title) { showToast(msg, 'success', title); };
+    window.showErrorToast   = function (msg, title) { showToast(msg, 'error',   title); };
+    window.showWarnToast    = function (msg, title) { showToast(msg, 'warn',    title); };
+
+    /* ─── Friendly form-error helper ────────────────────────────────────── */
+    function showFormError(errElId, message) {
+      var wrap = document.getElementById(errElId);
+      if (!wrap) return;
+      var textEl = document.getElementById(errElId + 'Text') || wrap;
+      textEl.textContent = message || 'Something went wrong. Please try again.';
+      wrap.classList.remove('hidden');
+    }
+    function hideFormError(errElId) {
+      var el = document.getElementById(errElId);
+      if (el) el.classList.add('hidden');
+    }
+    window.showFormError = showFormError;
+    window.hideFormError = hideFormError;
+
+    function getBootstrapModal(id) {
+      var el = document.getElementById(id);
+      if (!el || !window.bootstrap || !bootstrap.Modal) return null;
+      return bootstrap.Modal.getOrCreateInstance(el);
+    }
+    function showModal(id) { var m = getBootstrapModal(id); if (m) m.show(); }
+    function hideModal(id) {
+      var active = document.activeElement;
+      var modalEl = document.getElementById(id);
+      if (active && modalEl && modalEl.contains(active) && typeof active.blur === 'function') active.blur();
+      var m = getBootstrapModal(id); if (m) m.hide();
+    }
+    window.showScheduleModal = showModal;
+    window.hideScheduleModal = hideModal;
+
+    function confirmAction(title, body) {
+      return new Promise(function (resolve) {
+        var modalEl = document.getElementById('scheduleActionConfirmModal');
+        var titleEl = document.getElementById('scheduleActionConfirmTitle');
+        var bodyEl  = document.getElementById('scheduleActionConfirmBody');
+        var confirmBtn = document.getElementById('scheduleActionConfirmBtn');
+        if (!modalEl || !confirmBtn) return resolve(confirm(body || 'Are you sure?'));
+        titleEl.textContent = title || 'Confirm Action';
+        bodyEl.textContent  = body  || 'Are you sure?';
+        var settled = false;
+        var cleanup = function () {
+          confirmBtn.removeEventListener('click', onConfirm);
+          modalEl.removeEventListener('hidden.bs.modal', onDismiss);
+        };
+        var onConfirm = function () { if (settled) return; settled = true; cleanup(); hideModal('scheduleActionConfirmModal'); resolve(true); };
+        var onDismiss = function () { if (settled) return; settled = true; cleanup(); resolve(false); };
+        confirmBtn.addEventListener('click', onConfirm, { once: true });
+        modalEl.addEventListener('hidden.bs.modal', onDismiss, { once: true });
+        showModal('scheduleActionConfirmModal');
+      });
+    }
+    window.scheduleConfirmAction = confirmAction;
+
+    var STAT_CARD_IDS = ['statCard_activeNow', 'statCard_nextOp', 'statCard_cycle', 'statCard_system'];
+    function setCardState(cardId, state) {
+      var el = document.getElementById(cardId);
+      if (!el) return;
+      el.classList.remove('is-loading', 'is-loaded', 'is-error');
+      el.classList.add(state);
+    }
+    function showStatSkeletons() { STAT_CARD_IDS.forEach(function (id) { setCardState(id, 'is-loading'); }); }
+    window.updateStatCard = function (cardKey, value, sub) {
+      var el = document.getElementById(cardKey);
+      var subEl = document.getElementById(cardKey + 'Status') || document.getElementById(cardKey + 'Label');
+      if (el) el.textContent = value != null ? value : '—';
+      if (subEl && sub != null) subEl.textContent = sub;
+      var card = el && el.closest('.stat-card');
+      if (card) {
+        setCardState(card.id, 'is-loaded');
+        var label = card.querySelector('.uppercase');
+        card.setAttribute('aria-label', (label ? label.textContent.trim() + ': ' : '') + (value || '—') + (sub ? ', ' + sub : ''));
+      }
+    };
+    window.__reloadStatCards = function () {
+      showStatSkeletons();
+      document.dispatchEvent(new CustomEvent('schedule-reload-stats'));
+    };
+
+    window.showOverrideBanner = function (data) {
+      var banner = document.getElementById('overrideBanner');
+      var textEl  = document.getElementById('overrideBannerText');
+      var datesEl = document.getElementById('overrideBannerDates');
+      var editBtn = document.getElementById('overrideBannerEditBtn');
+      var endBtn  = document.getElementById('overrideBannerEndBtn');
+      if (!banner) return;
+      if (!data) { banner.classList.remove('visible'); return; }
+      if (textEl) textEl.textContent = data.text || '';
+      if (datesEl) datesEl.textContent = data.dates ? '· ' + data.dates : '';
+      if (editBtn) editBtn.onclick = data.onEdit || null;
+      if (endBtn)  endBtn.onclick  = data.onEnd  || null;
+      banner.classList.add('visible');
+    };
+    window.hideOverrideBanner = function () {
+      var b = document.getElementById('overrideBanner');
+      if (b) b.classList.remove('visible');
+    };
+
+    var cache = window.__schedulePageCache;
+    function fetchSchedulesAndUsers() {
+      if (cache.loadPromise) return cache.loadPromise;
+      cache.loadPromise = Promise.all([
+        fetch('/vfmDigitalSystem/api/schedules/?page_size=200', {
+          credentials: 'same-origin',
+          headers: { 'Accept': 'application/json', 'X-CSRFToken': getCsrfToken() }
+        }).then(function (r) { return r.json(); }),
+        fetch('/vfmDigitalSystem/api/users/?page_size=200', {
+          credentials: 'same-origin',
+          headers: { 'Accept': 'application/json', 'X-CSRFToken': getCsrfToken() }
+        }).then(function (r) { return r.json(); })
+      ]).then(function (results) {
+        cache.schedules = results[0].schedules || results[0].results || [];
+        cache.users     = results[1].users     || results[1].results || [];
+        hydrateAllSelects();
+        return cache;
+      }).catch(function (err) {
+        console.error('[SchedulePage] Failed to load cache:', err);
+        cache.loadPromise = null;
+        showToast('Could not load schedules or users. Please refresh the page.', 'error', 'Connection Error');
+        return cache;
+      });
+      return cache.loadPromise;
+    }
+
+    function esc(v) {
+      return String(v || '').replace(/[&<>"']/g, function (ch) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch] || ch;
+      });
+    }
+    function buildScheduleOptions(schedules, selectedId) {
+      var opts = '<option value="">Select schedule…</option>';
+      (schedules || []).forEach(function (s) {
+        opts += '<option value="' + esc(s.id) + '"' + (String(s.id) === String(selectedId) ? ' selected' : '') + '>' + esc(s.name || s.title || s.id) + '</option>';
+      });
+      return opts;
+    }
+    function buildUserOptions(users, selectedId, emptyLabel) {
+      var opts = '<option value="">' + esc(emptyLabel || 'Select user…') + '</option>';
+      (users || []).forEach(function (u) {
+        var name = u.full_name || u.get_full_name || u.username || u.name || ('User #' + u.id);
+        opts += '<option value="' + esc(u.id) + '"' + (String(u.id) === String(selectedId) ? ' selected' : '') + '>' + esc(name) + '</option>';
+      });
+      return opts;
+    }
+    function hydrateAllSelects() {
+      var schedules = cache.schedules || [];
+      var users     = cache.users     || [];
+      var oSched = document.getElementById('overrideScheduleSelect');
+      var oOrig  = document.getElementById('overrideOriginalUser');
+      var oRepl  = document.getElementById('overrideReplacementUser');
+      if (oSched) { oSched.innerHTML = buildScheduleOptions(schedules); oSched.removeAttribute('data-loading'); }
+      if (oOrig)  { oOrig.innerHTML  = buildUserOptions(users, null, 'None (proactive override)'); oOrig.removeAttribute('data-loading'); }
+      if (oRepl)  { oRepl.innerHTML  = buildUserOptions(users, window.currentUserId); oRepl.removeAttribute('data-loading'); }
+      var sSched = document.getElementById('swapScheduleSelect');
+      if (sSched) { sSched.innerHTML = buildScheduleOptions(schedules); sSched.removeAttribute('data-loading'); }
+    }
+    window.__hydrateFormSelects = hydrateAllSelects;
+    window.__hydrateSwapUsers = function (scheduleId) {
+      var schedules = cache.schedules || [];
+      var sched = schedules.find(function (s) { return String(s.id) === String(scheduleId); });
+      var users = sched && sched.members ? sched.members : (cache.users || []);
+      var uA = document.getElementById('swapUserA');
+      var uB = document.getElementById('swapUserB');
+      if (uA) { uA.innerHTML = buildUserOptions(users); uA.disabled = false; uA.removeAttribute('data-loading'); }
+      if (uB) { uB.innerHTML = buildUserOptions(users); uB.disabled = false; uB.removeAttribute('data-loading'); }
+      var iA = document.getElementById('swapInstanceA');
+      var iB = document.getElementById('swapInstanceB');
+      if (iA) iA.disabled = true;
+      if (iB) iB.disabled = true;
+    };
+
+    /* ─── Calendar ──────────────────────────────────────────────────────── */
+    var calendarDebounceTimer = null;
+    function initCalendar() {
+      var calendarEl = document.getElementById('calendar');
+      var skeletonEl = document.getElementById('calendarSkeleton');
+      if (!calendarEl) { console.error('[Calendar] #calendar element not found'); return; }
+      if (!window.FullCalendar) {
+        console.warn('[Calendar] FullCalendar not loaded yet, retrying…');
+        setTimeout(initCalendar, 100);
+        return;
+      }
+
+      function fetchCalendarEvents(info, successCallback, failureCallback) {
+        var start = info.startStr.split('T')[0];
+        var end   = info.endStr.split('T')[0];
+        fetch('/vfmDigitalSystem/api/calendar-events/?start=' + start + '&end=' + end + '&include_holidays=true&holiday_country=MW', {
+          headers: { 'X-CSRFToken': getCsrfToken(), 'Accept': 'application/json' },
+          credentials: 'same-origin',
+        })
+          .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+          .then(function (data) {
+            if (data.success) {
+              var events = (data.events || []).map(function (ev) {
+                if (ev.extendedProps && ev.extendedProps.type === 'Holiday') {
+                  ev.classNames = ev.classNames || [];
+                  if (!ev.classNames.includes('fc-event-holiday')) ev.classNames.push('fc-event-holiday');
+                }
+                if (ev.extendedProps && ev.extendedProps.type === 'Schedule') {
+                  ev.classNames = ev.classNames || [];
+                  if (!ev.classNames.includes('fc-event-schedule')) ev.classNames.push('fc-event-schedule');
+                }
+                if (ev.display === 'background') delete ev.display;
+                return ev;
+              });
+              successCallback(events);
+            } else {
+              successCallback([]);
             }
-            if (ev.extendedProps && ev.extendedProps.type === 'Schedule') {
-              ev.classNames = ev.classNames || [];
-              if (!ev.classNames.includes('fc-event-schedule')) ev.classNames.push('fc-event-schedule');
-            }
-            if (ev.display === 'background') delete ev.display;
-            return ev;
+          })
+          .catch(function (err) {
+            console.error('[Calendar] Events fetch error:', err);
+            failureCallback(err);
           });
-          console.log('[Calendar] Loaded', events.length, 'events');
-          successCallback(events);
-        } else {
-          console.warn('[Calendar] API returned success:false');
-          successCallback([]);
+      }
+
+      try {
+        var calendar = new FullCalendar.Calendar(calendarEl, {
+          initialView: 'dayGridMonth',
+          headerToolbar: false,
+          height: 'auto',
+          contentHeight: 'auto',
+          dayMaxEvents: 3,
+          events: fetchCalendarEvents,
+          eventContent: function (arg) {
+            var props = arg.event.extendedProps || {};
+            if (props.type === 'Holiday') {
+              return { html: '<div class="flex items-center gap-1 px-1 py-0.5 text-[0.6rem] font-bold"><span class="text-amber-700 dark:text-amber-300">🏴</span><span class="truncate text-amber-800 dark:text-amber-200">' + esc(arg.event.title) + '</span></div>' };
+            }
+            if (props.type === 'Schedule') {
+              return { html: '<div class="flex items-center gap-1 px-1 py-0.5 text-[0.6rem] font-semibold"><span class="w-1.5 h-1.5 rounded-full bg-blue-500 flex-shrink-0"></span><span class="truncate text-blue-800 dark:text-blue-200">' + esc(arg.event.title) + '</span></div>' };
+            }
+            return { html: '<div class="text-[0.6rem] px-1 font-medium truncate">' + esc(arg.event.title) + '</div>' };
+          },
+          eventDidMount: function (info) {
+            var props = info.event.extendedProps || {};
+            if (props.type === 'Holiday') {
+              info.el.classList.add('fc-event-holiday');
+              info.el.style.cursor = 'default';
+            }
+            if (props.type === 'Schedule') info.el.classList.add('fc-event-schedule');
+            if (props.override_id) {
+              info.el.classList.add('fc-event-override');
+              info.el.style.cursor = 'context-menu';
+              info.el.title = 'Right-click for override actions';
+              info.el.addEventListener('contextmenu', function (e) { e.preventDefault(); e.stopPropagation(); showOverrideActionMenu(e, info.event); });
+            } else if (props.type !== 'Holiday') {
+              info.el.style.cursor = 'context-menu';
+              info.el.title = 'Right-click to create override for this date';
+              info.el.addEventListener('contextmenu', function (e) { e.preventDefault(); e.stopPropagation(); openOverrideForCreate(info.event); });
+            }
+          },
+          eventClick: function (info) {
+            var event = info.event;
+            var props = event.extendedProps || {};
+            var isHoliday  = props.type === 'Holiday';
+            var isOverride = !!props.override_id;
+            var periodEnd  = event.end ? new Date(event.end.getTime() - 86400000) : event.start;
+
+            document.getElementById('eventDetailsTitle').textContent    = isHoliday ? 'Holiday Details' : 'Event Details';
+            document.getElementById('eventDetailsSubtitle').textContent = isHoliday ? 'Public holiday information' : 'Schedule information';
+            document.getElementById('eventDetailsNameLabel').textContent = isHoliday ? 'Holiday' : 'Operator';
+            document.getElementById('eventDetailsRoleLabel').textContent = isHoliday ? 'Category' : 'Role';
+            document.getElementById('eventDetailsNameValue').textContent = isHoliday ? (props.description || event.title) : (props.operator || event.title);
+            document.getElementById('eventDetailsRole').textContent      = props.role || (isHoliday ? 'Public holiday' : 'N/A');
+            document.getElementById('eventDetailsType').textContent      = props.type || 'Schedule';
+            document.getElementById('eventDetailsPeriod').textContent    = event.start ? (event.start.toDateString() + ' – ' + periodEnd.toDateString()) : '—';
+            document.getElementById('eventDetailsNote').textContent      = isHoliday ? (props.description || 'Public holiday') : ('Status: ' + (props.status || 'Scheduled'));
+
+            var modifyBtn = document.getElementById('eventDetailsModifyBtn');
+            var deleteBtn = document.getElementById('eventDetailsDeleteBtn');
+            if (modifyBtn) {
+              modifyBtn.classList.toggle('hidden', !isOverride);
+              modifyBtn.onclick = isOverride ? function () { hideModal('eventDetailsModal'); openOverrideForEdit(event); } : null;
+            }
+            if (deleteBtn) {
+              var now    = new Date();
+              var isPast = periodEnd < new Date(now.getFullYear(), now.getMonth(), now.getDate());
+              if (!isOverride) { deleteBtn.classList.add('hidden'); deleteBtn.disabled = true; }
+              else if (isPast) { deleteBtn.classList.remove('hidden'); deleteBtn.disabled = true; deleteBtn.title = 'Past overrides cannot be deleted.'; }
+              else { deleteBtn.classList.remove('hidden'); deleteBtn.disabled = false; deleteBtn.title = ''; deleteBtn.onclick = function () { deleteOverrideEvent(event); }; }
+            }
+            showModal('eventDetailsModal');
+          },
+          datesSet: function (info) {
+            var titleEl = document.getElementById('monthYearTitle');
+            if (titleEl) titleEl.textContent = info.view.title;
+            if (skeletonEl) skeletonEl.classList.add('hidden');
+            calendarEl.classList.add('fc-loaded');
+          },
+        });
+        calendar.render();
+        window.vfmCalendar = calendar;
+
+        document.getElementById('calendarPrev').addEventListener('click', function () { calendar.prev(); });
+        document.getElementById('calendarNext').addEventListener('click', function () { calendar.next(); });
+        document.getElementById('calendarToday').addEventListener('click', function () { calendar.today(); });
+
+        document.addEventListener('schedule-data-changed', function () {
+          clearTimeout(calendarDebounceTimer);
+          calendarDebounceTimer = setTimeout(function () { calendar.refetchEvents(); }, 500);
+        });
+      } catch (err) {
+        console.error('[Calendar] Initialization error:', err);
+        if (skeletonEl) {
+          skeletonEl.innerHTML = '<div class="flex items-center justify-center h-40 gap-2 text-red-500 text-sm"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>Failed to load calendar — please refresh.</div>';
         }
-      })
-      .catch(function(err) { 
-        console.error('[Calendar] Events fetch error:', err); 
-        failureCallback(err); 
-      });
-    }
-
-    try {
-      var calendar = new FullCalendar.Calendar(calendarEl, {
-        initialView: 'dayGridMonth',
-        headerToolbar: false,
-        height: 'auto',
-        contentHeight: 'auto',
-        dayMaxEvents: 3,
-        events: fetchCalendarEvents,
-        eventContent: function(arg) {
-          var props = arg.event.extendedProps || {};
-          if (props.type === 'Holiday') {
-            return { 
-              html: '<div class="flex items-center gap-1 px-1 py-0.5 text-[0.6rem] font-bold">'
-                  + '<span class="text-amber-700 dark:text-amber-300">🏴</span>'
-                  + '<span class="truncate text-amber-800 dark:text-amber-200">' + esc(arg.event.title) + '</span>'
-                  + '</div>' 
-            };
-          }
-          if (props.type === 'Schedule') {
-            return { 
-              html: '<div class="flex items-center gap-1 px-1 py-0.5 text-[0.6rem] font-semibold">'
-                  + '<span class="w-1.5 h-1.5 rounded-full bg-blue-500 flex-shrink-0"></span>'
-                  + '<span class="truncate text-blue-800 dark:text-blue-200">' + esc(arg.event.title) + '</span>'
-                  + '</div>' 
-            };
-          }
-          return { 
-            html: '<div class="text-[0.6rem] px-1 font-medium truncate">' + esc(arg.event.title) + '</div>' 
-          };
-        },
-        eventDidMount: function(info) {
-          var props = info.event.extendedProps || {};
-          if (props.type === 'Holiday') {
-            info.el.classList.add('fc-event-holiday');
-            info.el.style.cursor = 'default';
-          }
-          if (props.type === 'Schedule') {
-            info.el.classList.add('fc-event-schedule');
-          }
-          if (props.override_id) {
-            info.el.classList.add('fc-event-override');
-            info.el.style.cursor = 'context-menu';
-            info.el.title = 'Right-click for override actions';
-            info.el.addEventListener('contextmenu', function(e){ 
-              e.preventDefault(); e.stopPropagation(); 
-              showOverrideActionMenu(e, info.event); 
-            });
-          } else if (props.type !== 'Holiday') {
-            info.el.style.cursor = 'context-menu';
-            info.el.title = 'Right-click to create override for this date';
-            info.el.addEventListener('contextmenu', function(e){ 
-              e.preventDefault(); e.stopPropagation(); 
-              openOverrideForCreate(info.event); 
-            });
-          }
-        },
-        eventClick: function(info) {
-          var event = info.event;
-          var props = event.extendedProps || {};
-          var isHoliday  = props.type === 'Holiday';
-          var isOverride = !!props.override_id;
-          var periodEnd  = event.end ? new Date(event.end.getTime() - 86400000) : event.start;
-
-          var titleEl = document.getElementById('eventDetailsTitle');
-          var subEl = document.getElementById('eventDetailsSubtitle');
-          var nameLabel = document.getElementById('eventDetailsNameLabel');
-          var roleLabel = document.getElementById('eventDetailsRoleLabel');
-          var nameVal = document.getElementById('eventDetailsNameValue');
-          var roleVal = document.getElementById('eventDetailsRole');
-          var typeEl = document.getElementById('eventDetailsType');
-          var periodEl = document.getElementById('eventDetailsPeriod');
-          var noteEl = document.getElementById('eventDetailsNote');
-
-          if (titleEl) titleEl.textContent = isHoliday ? 'Holiday Details' : 'Event Details';
-          if (subEl) subEl.textContent = isHoliday ? 'Public holiday information' : 'Schedule information';
-          if (nameLabel) nameLabel.textContent = isHoliday ? 'Holiday' : 'Operator';
-          if (roleLabel) roleLabel.textContent = isHoliday ? 'Category' : 'Role';
-          if (nameVal) nameVal.textContent = isHoliday ? (props.description || event.title) : (props.operator || event.title);
-          if (roleVal) roleVal.textContent = props.role || (isHoliday ? 'Public holiday' : 'N/A');
-          if (typeEl) typeEl.textContent = props.type || 'Schedule';
-          if (periodEl) periodEl.textContent = event.start ? (event.start.toDateString() + ' – ' + periodEnd.toDateString()) : '—';
-          if (noteEl) noteEl.textContent = isHoliday ? (props.description || 'Public holiday') : ('Status: ' + (props.status || 'Scheduled'));
-
-          var modifyBtn = document.getElementById('eventDetailsModifyBtn');
-          var deleteBtn = document.getElementById('eventDetailsDeleteBtn');
-          if (modifyBtn) {
-            modifyBtn.classList.toggle('hidden', !isOverride);
-            modifyBtn.onclick = isOverride ? function(){ hideModal('eventDetailsModal'); openOverrideForEdit(event); } : null;
-          }
-          if (deleteBtn) {
-            var now = new Date();
-            var isPast = periodEnd < new Date(now.getFullYear(), now.getMonth(), now.getDate());
-            if (!isOverride) { deleteBtn.classList.add('hidden'); deleteBtn.disabled = true; }
-            else if (isPast)  { deleteBtn.classList.remove('hidden'); deleteBtn.disabled = true; deleteBtn.title = 'Cannot delete past overrides.'; }
-            else              { deleteBtn.classList.remove('hidden'); deleteBtn.disabled = false; deleteBtn.title = ''; deleteBtn.onclick = function(){ deleteOverrideEvent(event); }; }
-          }
-          showModal('eventDetailsModal');
-        },
-        datesSet: function(info) {
-          var titleEl = document.getElementById('monthYearTitle');
-          if (titleEl) titleEl.textContent = info.view.title;
-          if (skeletonEl) {
-            skeletonEl.classList.add('hidden');
-          }
-          calendarEl.classList.add('fc-loaded');
-          console.log('[Calendar] Rendered:', info.view.title);
-        },
-        loading: function(isLoading) {
-          if (!isLoading && skeletonEl) {
-            // Skeleton hidden by datesSet
-          }
-        }
-      });
-
-      calendar.render();
-      window.vfmCalendar = calendar;
-      console.log('[Calendar] Successfully rendered');
-
-      // Navigation buttons
-      document.getElementById('calendarPrev').addEventListener('click', function(){ calendar.prev(); });
-      document.getElementById('calendarNext').addEventListener('click', function(){ calendar.next(); });
-      document.getElementById('calendarToday').addEventListener('click', function(){ calendar.today(); });
-
-      // Refetch on data change
-      document.addEventListener('schedule-data-changed', function() {
-        clearTimeout(calendarDebounceTimer);
-        calendarDebounceTimer = setTimeout(function(){ 
-          console.log('[Calendar] Refetching events due to data change');
-          calendar.refetchEvents(); 
-        }, 500);
-      });
-
-    } catch(err) {
-      console.error('[Calendar] Initialization error:', err);
-      if (skeletonEl) {
-        skeletonEl.innerHTML = '<div class="flex items-center justify-center h-full text-red-500 text-sm">Failed to load calendar. Please refresh.</div>';
       }
     }
-  }
 
-  /* ── Context Menu, Override Form, Swap Mode, etc. ── */
-  // ... [rest of your JS functions remain exactly the same] ...
+    /* ─── Coverage hint ─────────────────────────────────────────────────── */
+    function updateCoverageHint() {
+      var scheduleId = (document.getElementById('overrideScheduleSelect') || {}).value;
+      var startDate  = (document.getElementById('overrideStartDate')      || {}).value;
+      var endDate    = (document.getElementById('overrideEndDate')        || {}).value;
+      var hint = document.getElementById('overrideCoverageHint');
+      if (!hint) return;
+      if (!scheduleId || !startDate || !endDate) {
+        hint.textContent = 'Select a schedule and date range to identify covered user(s).';
+        return;
+      }
+      hint.textContent = 'Checking who is scheduled for this period…';
+      fetch('/vfmDigitalSystem/api/schedules/' + scheduleId + '/coverage/?start=' + startDate + '&end=' + endDate, {
+        credentials: 'same-origin',
+        headers: { 'Accept': 'application/json', 'X-CSRFToken': getCsrfToken() }
+      }).then(function (r) { return r.json(); })
+        .then(function (data) {
+          if (data.covered_users && data.covered_users.length) {
+            hint.textContent = 'Currently scheduled: ' + data.covered_users.map(function (u) { return u.full_name || u.username; }).join(', ');
+          } else {
+            hint.textContent = 'No one is scheduled for this period — this will be a proactive override.';
+          }
+        })
+        .catch(function () { hint.textContent = 'Could not check coverage. You can still proceed.'; });
+    }
 
-  /* ═══════════════════════════════════════════
-     DOMContentLoaded — START EVERYTHING
-     ═══════════════════════════════════════════ */
-  document.addEventListener('DOMContentLoaded', function() {
-    console.log('[SchedulePage] DOM ready, initializing...');
-    
-    // Initialize all modules
-    initConfirmOverlay();
-    initOverrideMenu();
-    initSwapMode();
-    initSwapScheduleChange();
-    initQuickActions();
-    initKeyboardShortcuts();
-    initTableFilters();
-    initTableSort();
-    initOverrideForm();
-    
-    // Initialize calendar (FullCalendar is loaded sync above)
-    initCalendar();
-    
-    // Load data
-    fetchSchedulesAndUsers();
-    
-    // Activity feed
-    setTimeout(initActivityFallback, 900);
-  });
+    /* ─── Date validation ───────────────────────────────────────────────── */
+    function validateOverrideDates() {
+      var sDate = document.getElementById('overrideStartDate');
+      var eDate = document.getElementById('overrideEndDate');
+      var errEl = document.getElementById('overrideDateError');
+      if (!sDate || !eDate || !errEl) return true;
+      var ok = !sDate.value || !eDate.value || eDate.value >= sDate.value;
+      errEl.classList.toggle('visible', !ok);
+      eDate.classList.toggle('field-invalid', !ok);
+      return ok;
+    }
 
-})();
+    /* ─── Submit loading state ──────────────────────────────────────────── */
+    function setSubmitLoading(btnId, loading, label) {
+      var btn = document.getElementById(btnId);
+      if (!btn) return;
+      if (loading) {
+        btn.dataset.originalText = btn.innerHTML;
+        btn.innerHTML = '<span class="btn-spinner" aria-hidden="true"></span>' + (label || 'Saving…');
+        btn.classList.add('btn-submitting');
+        btn.disabled = true;
+      } else {
+        btn.innerHTML = btn.dataset.originalText || label || 'Submit';
+        btn.classList.remove('btn-submitting');
+        btn.disabled = false;
+      }
+    }
+    window.setSubmitLoading = setSubmitLoading;
+
+    /* ─── Override confirm overlay ──────────────────────────────────────── */
+    var overrideConfirmResolve = null;
+    function openOverrideConfirm(bodyText) {
+      return new Promise(function (resolve) {
+        overrideConfirmResolve = resolve;
+        var bodyEl  = document.getElementById('overrideConfirmBody');
+        if (bodyEl && bodyText) bodyEl.textContent = bodyText;
+        var overlay = document.getElementById('overrideConfirmOverlay');
+        if (overlay) {
+          overlay.classList.add('open');
+          overlay.setAttribute('aria-hidden', 'false');
+          var okBtn = document.getElementById('overrideConfirmOk');
+          setTimeout(function () { if (okBtn) okBtn.focus(); }, 50);
+        }
+      });
+    }
+    function closeOverrideConfirm() {
+      var overlay = document.getElementById('overrideConfirmOverlay');
+      if (overlay) { overlay.classList.remove('open'); overlay.setAttribute('aria-hidden', 'true'); }
+    }
+    window.openOverrideConfirm  = openOverrideConfirm;
+    window.closeOverrideConfirm = closeOverrideConfirm;
+
+    /* ─── Swap mode ─────────────────────────────────────────────────────── */
+    function initSwapMode() {
+      var btnFull   = document.getElementById('swapModeBtnFull');
+      var btnSingle = document.getElementById('swapModeBtnSingle');
+      var inputMode = document.getElementById('swapModeInput');
+      var secFull   = document.getElementById('swapModeFullSection');
+      var secSingle = document.getElementById('swapModeSingleSection');
+      function setSwapMode(mode) {
+        if (!inputMode) return;
+        inputMode.value = mode;
+        if (btnFull)   { btnFull.classList.toggle('active', mode === 'full');   btnFull.setAttribute('aria-checked', String(mode === 'full')); }
+        if (btnSingle) { btnSingle.classList.toggle('active', mode === 'single'); btnSingle.setAttribute('aria-checked', String(mode === 'single')); }
+        if (secFull)   secFull.style.display   = mode === 'full'   ? 'block' : 'none';
+        if (secSingle) secSingle.style.display = mode === 'single' ? 'block' : 'none';
+      }
+      if (btnFull)   btnFull.addEventListener('click', function () { setSwapMode('full'); });
+      if (btnSingle) btnSingle.addEventListener('click', function () { setSwapMode('single'); });
+      setSwapMode('full');
+      var execBtn = document.getElementById('swapExecuteBtn');
+      window.__setSwapPreviewSuccess = function (success, errorMsg) {
+        if (!execBtn) return;
+        var statusEl = document.getElementById('swapPreviewStatus');
+        var panel    = document.getElementById('swapPreviewPanel');
+        if (success) {
+          execBtn.disabled = false; execBtn.style.opacity = '1'; execBtn.title = '';
+          if (panel)    panel.style.borderColor = '#137333';
+          if (statusEl) statusEl.textContent    = 'Preview looks good — review above and execute.';
+        } else {
+          execBtn.disabled = true; execBtn.style.opacity = '0.5'; execBtn.title = 'Fix preview errors first';
+          if (panel)    panel.style.borderColor = '#C5221F';
+          if (statusEl) statusEl.textContent    = errorMsg || 'Preview failed — check your selections above.';
+        }
+      };
+    }
+
+    /* ─── Table filters & sort ──────────────────────────────────────────── */
+    function initTableFilters() {
+      var statusFilter  = document.getElementById('scheduleStatusFilter');
+      var searchInput   = document.getElementById('scheduleSearchInput');
+      var searchTimer;
+      function triggerFilter() {
+        var status = statusFilter ? statusFilter.value : 'active';
+        var query  = searchInput  ? searchInput.value.trim() : '';
+        document.dispatchEvent(new CustomEvent('schedule-filter-change', { detail: { status: status, query: query } }));
+      }
+      if (statusFilter) statusFilter.addEventListener('change', triggerFilter);
+      if (searchInput) {
+        searchInput.addEventListener('input', function () { clearTimeout(searchTimer); searchTimer = setTimeout(triggerFilter, 300); });
+      }
+    }
+    function initTableSort() {
+      var table = document.getElementById('schedulesTable');
+      if (!table) return;
+      table.querySelectorAll('th[data-sortable]').forEach(function (th) {
+        th.addEventListener('click', function () {
+          var col     = th.getAttribute('data-col');
+          var current = th.getAttribute('aria-sort') || 'none';
+          var next    = current === 'ascending' ? 'descending' : 'ascending';
+          table.querySelectorAll('th[data-sortable]').forEach(function (t) { t.setAttribute('aria-sort', 'none'); });
+          th.setAttribute('aria-sort', next);
+          document.dispatchEvent(new CustomEvent('schedule-sort-change', { detail: { col: col, dir: next } }));
+        });
+      });
+    }
+
+    /* ─── Override context menu ─────────────────────────────────────────── */
+    var overrideMenu = document.getElementById('overrideActionMenu');
+    var overrideMenuTarget = null;
+    function hideOverrideMenu() { if (overrideMenu) overrideMenu.style.display = 'none'; overrideMenuTarget = null; }
+    function showOverrideActionMenu(e, calEvent) {
+      if (!overrideMenu) return;
+      var x = Math.min(e.clientX, window.innerWidth  - 170);
+      var y = Math.min(e.clientY, window.innerHeight - 100);
+      overrideMenu.style.left = Math.max(8, x) + 'px';
+      overrideMenu.style.top  = Math.max(8, y) + 'px';
+      overrideMenu.style.display = 'block';
+      overrideMenuTarget = calEvent;
+    }
+    document.addEventListener('click', hideOverrideMenu);
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') hideOverrideMenu(); });
+
+    /* ─── Override open helpers ─────────────────────────────────────────── */
+    function fmt(date) { return date ? date.toISOString().split('T')[0] : ''; }
+    function openOverrideForCreate(calEvent) {
+      fetchSchedulesAndUsers().then(function () {
+        var props = calEvent.extendedProps || {};
+        var inclusiveEnd = calEvent.end ? new Date(calEvent.end.getTime() - 86400000) : calEvent.start;
+        var sSel = document.getElementById('overrideScheduleSelect');
+        if (sSel && props.schedule_id) sSel.value = String(props.schedule_id);
+        var oSel = document.getElementById('overrideOriginalUser');
+        if (oSel && props.original_user_id) oSel.value = String(props.original_user_id);
+        var rSel = document.getElementById('overrideReplacementUser');
+        if (rSel && window.currentUserId) {
+          var opt = Array.from(rSel.options).find(function (o) { return o.value === String(window.currentUserId); });
+          if (opt) rSel.value = window.currentUserId;
+        }
+        var sDate = document.getElementById('overrideStartDate');
+        var eDate = document.getElementById('overrideEndDate');
+        if (sDate) sDate.value = fmt(calEvent.start);
+        if (eDate) eDate.value = fmt(inclusiveEnd);
+        document.getElementById('overrideIdField').value        = '';
+        document.getElementById('overrideUpdatedAtField').value = '';
+        hideFormError('overrideFormError');
+        updateCoverageHint();
+        showModal('overrideModal');
+      });
+    }
+    function openOverrideForEdit(calEvent) {
+      fetchSchedulesAndUsers().then(function () {
+        var props = calEvent.extendedProps || {};
+        var inclusiveEnd = calEvent.end ? new Date(calEvent.end.getTime() - 86400000) : calEvent.start;
+        var sSel  = document.getElementById('overrideScheduleSelect');
+        var oSel  = document.getElementById('overrideOriginalUser');
+        var rSel  = document.getElementById('overrideReplacementUser');
+        var rSel2 = document.getElementById('overrideReason');
+        if (sSel)  sSel.value  = String(props.schedule_id            || '');
+        if (oSel)  oSel.value  = String(props.original_user_id       || props.user_id             || '');
+        if (rSel)  rSel.value  = String(props.replacement_user_id    || props.covered_by_user_id  || '');
+        if (rSel2 && props.reason) rSel2.value = props.reason;
+        var sDate = document.getElementById('overrideStartDate');
+        var eDate = document.getElementById('overrideEndDate');
+        if (sDate) sDate.value = fmt(calEvent.start);
+        if (eDate) eDate.value = fmt(inclusiveEnd);
+        document.getElementById('overrideIdField').value        = props.override_id || '';
+        document.getElementById('overrideUpdatedAtField').value = props.updated_at  || '';
+        hideFormError('overrideFormError');
+        updateCoverageHint();
+        showModal('overrideModal');
+      });
+    }
+
+    /* ─── Delete override ───────────────────────────────────────────────── */
+    async function deleteOverrideEvent(event) {
+      var props      = event.extendedProps || {};
+      var scheduleId = props.schedule_id;
+      var overrideId = props.override_id;
+      if (!scheduleId || !overrideId) { showToast('No override data found for this event.', 'error'); return; }
+      var confirmed = await confirmAction('Delete Override', 'Remove the override for "' + event.title + '"? This cannot be undone.');
+      if (!confirmed) return;
+      try {
+        var r    = await fetch('/vfmDigitalSystem/api/schedules/' + scheduleId + '/overrides/' + overrideId + '/delete/?action=delete', {
+          method: 'DELETE', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCsrfToken(), 'Accept': 'application/json' }
+        });
+        var data = await r.json();
+        if (data.success) {
+          showToast(data.message || 'Override removed successfully.', 'success', 'Override Deleted');
+          hideModal('eventDetailsModal');
+          document.dispatchEvent(new CustomEvent('schedule-data-changed'));
+        } else {
+          showToast(data.error || 'Could not delete the override. Please try again.', 'error', 'Delete Failed');
+        }
+      } catch (err) {
+        console.error('[SchedulePage] Delete override error:', err);
+        showToast('Network error — could not delete override. Check your connection and try again.', 'error', 'Network Error');
+      }
+    }
+
+    /* ─── Override form wiring ──────────────────────────────────────────── */
+    function initOverrideForm() {
+      var sDate = document.getElementById('overrideStartDate');
+      var eDate = document.getElementById('overrideEndDate');
+      var sSel  = document.getElementById('overrideScheduleSelect');
+      var form  = document.getElementById('overrideForm');
+      var today = new Date().toISOString().split('T')[0];
+      if (sDate) {
+        sDate.min = today;
+        sDate.addEventListener('change', function () {
+          if (eDate && eDate.value && eDate.value < sDate.value) eDate.value = sDate.value;
+          if (eDate) eDate.min = sDate.value || today;
+          validateOverrideDates();
+          updateCoverageHint();
+        });
+      }
+      if (eDate) {
+        eDate.min = today;
+        eDate.addEventListener('change', function () { validateOverrideDates(); updateCoverageHint(); });
+      }
+      if (sSel) sSel.addEventListener('change', function () { updateCoverageHint(); });
+      if (form) {
+        form.addEventListener('submit', function (e) {
+          if (!validateOverrideDates()) { e.preventDefault(); return; }
+          setSubmitLoading('overrideSubmitBtn', true, 'Applying…');
+        });
+      }
+      var modalEl = document.getElementById('overrideModal');
+      if (modalEl) {
+        modalEl.addEventListener('hidden.bs.modal', function () {
+          setSubmitLoading('overrideSubmitBtn', false, 'Apply Override');
+          hideFormError('overrideFormError');
+          var dateErrEl = document.getElementById('overrideDateError');
+          if (dateErrEl) dateErrEl.classList.remove('visible');
+          var eDate2 = document.getElementById('overrideEndDate');
+          if (eDate2) eDate2.classList.remove('field-invalid');
+        });
+      }
+    }
+
+    /* ─── Quick Actions ─────────────────────────────────────────────────── */
+    function initQuickActions() {
+      var toggle   = document.getElementById('quickActionsToggle');
+      var menu     = document.getElementById('quickActionsMenu');
+      var dropdown = document.getElementById('quickActionsDropdown');
+      function getMenuItems() { return Array.from(menu.querySelectorAll('[role="menuitem"]')); }
+      function openMenu()  { menu.hidden = false; toggle.setAttribute('aria-expanded', 'true'); }
+      function closeMenu() { menu.hidden = true;  toggle.setAttribute('aria-expanded', 'false'); }
+      if (toggle && menu) {
+        toggle.addEventListener('click', function (e) { e.stopPropagation(); menu.hidden ? openMenu() : closeMenu(); });
+        menu.addEventListener('click', function (e) {
+          var btn = e.target.closest('[data-modal-action]');
+          if (!btn) return;
+          var modalId = btn.getAttribute('data-modal-action');
+          closeMenu();
+          if (modalId === 'forceRotationModal') {
+            confirmAction('Force Rotation', 'Advance the rotation to the next scheduled operator right now?').then(function (ok) {
+              if (ok) document.dispatchEvent(new CustomEvent('schedule-force-rotation'));
+            });
+            return;
+          }
+          showModal(modalId);
+        });
+        toggle.addEventListener('keydown', function (e) {
+          if (e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault(); openMenu();
+            var items = getMenuItems();
+            if (items.length) items[0].focus();
+          }
+        });
+        menu.addEventListener('keydown', function (e) {
+          var items = getMenuItems();
+          var idx   = items.indexOf(document.activeElement);
+          if (e.key === 'ArrowDown') { e.preventDefault(); items[(idx + 1) % items.length].focus(); }
+          if (e.key === 'ArrowUp')   { e.preventDefault(); items[(idx - 1 + items.length) % items.length].focus(); }
+          if (e.key === 'Escape')    { closeMenu(); toggle.focus(); }
+          if (e.key === 'Tab')       { closeMenu(); }
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); document.activeElement.click(); }
+        });
+        document.addEventListener('click', function (e) { if (dropdown && !dropdown.contains(e.target)) closeMenu(); });
+      }
+      if (menu) menu.querySelectorAll('[data-modal-action]').forEach(function (btn) { btn.setAttribute('tabindex', '-1'); });
+    }
+
+    /* ─── Keyboard shortcuts ────────────────────────────────────────────── */
+    function initKeyboardShortcuts() {
+      document.addEventListener('keydown', function (e) {
+        var tag = (document.activeElement || {}).tagName || '';
+        if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tag) && e.key !== 'Escape') return;
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        switch (e.key) {
+          case 'n': case 'N': e.preventDefault(); showModal('createScheduleModal'); break;
+          case 'o': case 'O': e.preventDefault(); fetchSchedulesAndUsers().then(function () { showModal('overrideModal'); }); break;
+          case 's': case 'S': e.preventDefault(); fetchSchedulesAndUsers().then(function () { showModal('swapModal'); }); break;
+          case 'r': case 'R':
+            e.preventDefault();
+            confirmAction('Force Rotation', 'Advance the rotation to the next scheduled operator right now?').then(function (ok) {
+              if (ok) document.dispatchEvent(new CustomEvent('schedule-force-rotation'));
+            });
+            break;
+          case 'q': case 'Q': e.preventDefault(); var t = document.getElementById('quickActionsToggle'); if (t) t.click(); break;
+          case 'p': case 'P': e.preventDefault(); window.print(); break;
+          case '/':           e.preventDefault(); var s = document.getElementById('scheduleSearchInput'); if (s) s.focus(); break;
+        }
+      });
+    }
+
+    /* ─── Activity feed ─────────────────────────────────────────────────── */
+    function relativeTime(isoStr) {
+      if (!isoStr) return '';
+      var diff = Date.now() - new Date(isoStr).getTime();
+      var mins = Math.floor(diff / 60000);
+      if (mins < 1)  return 'just now';
+      if (mins < 60) return mins + 'm ago';
+      var hrs = Math.floor(mins / 60);
+      if (hrs < 24)  return hrs + 'h ago';
+      return Math.floor(hrs / 24) + 'd ago';
+    }
+    function initActivityFallback() {
+      var container = document.getElementById('recentActivityList');
+      if (!container) return;
+      if (container.getAttribute('data-activity-loaded') === 'true') return;
+      var page = 1, pageSize = 25, hasNext = true, isLoading = false;
+      function setFooter(msg) {
+        var ex = container.querySelector('.activity-footer');
+        if (ex) ex.remove();
+        var f = document.createElement('div');
+        f.className = 'activity-footer px-3 py-2 text-center';
+        f.innerHTML = '<span class="text-[0.625rem] text-zinc-500">' + esc(msg) + '</span>';
+        container.appendChild(f);
+      }
+      function renderRows(rows, append) {
+        var html = rows.map(function (a) {
+          var ts = a.created_at || a.timestamp || '';
+          return '<div class="px-3 py-2 border-b border-zinc-50 dark:border-zinc-800 last:border-0 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors" data-activity-row="1" data-ts="' + esc(ts) + '">'
+            + '<div class="flex items-center justify-between gap-2">'
+            + '<strong class="text-xs text-zinc-800 dark:text-zinc-200 truncate">' + esc(a.title || 'Activity') + '</strong>'
+            + '<span class="text-[0.625rem] text-zinc-500 dark:text-zinc-400 flex-shrink-0 ts-relative">' + esc(relativeTime(ts)) + '</span>'
+            + '</div>'
+            + '<p class="text-[0.625rem] text-zinc-600 dark:text-zinc-400 mt-0.5 truncate">' + esc(a.description || '') + '</p>'
+            + '<span class="text-[0.625rem] text-zinc-500 dark:text-zinc-400">By ' + esc((a.user && a.user.full_name) || 'System') + '</span>'
+            + '</div>';
+        }).join('');
+        if (append) container.insertAdjacentHTML('beforeend', html);
+        else container.innerHTML = html;
+      }
+      async function loadNext(reset) {
+        if (isLoading || (!hasNext && !reset)) return;
+        if (reset) { page = 1; hasNext = true; container.innerHTML = '<div class="px-3 py-4 text-center text-zinc-500"><p class="text-xs">Loading activity…</p></div>'; }
+        isLoading = true;
+        var footer = container.querySelector('.activity-footer');
+        if (footer) footer.remove();
+        try {
+          var res  = await fetch('/vfmDigitalSystem/api/activity/?page=' + page + '&page_size=' + pageSize, {
+            credentials: 'same-origin', headers: { 'Accept': 'application/json' }, cache: 'no-store'
+          });
+          var data = await res.json();
+          var rows = Array.isArray(data.activities) ? data.activities : [];
+          if (rows.length === 0 && page === 1) {
+            container.innerHTML = '<div class="px-3 py-6 text-center text-zinc-500"><svg class="mx-auto mb-2 opacity-30" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg><p class="text-xs">No recent activity yet</p></div>';
+            hasNext = false; return;
+          }
+          if (rows.length > 0) {
+            renderRows(rows, page > 1);
+            hasNext = !!(data.pagination && data.pagination.has_next);
+            page++;
+            if (hasNext) setFooter('Scroll for more…');
+            if (container.scrollHeight <= container.clientHeight + 4 && hasNext) setTimeout(function () { loadNext(false); }, 100);
+          } else { hasNext = false; }
+        } catch (e) {
+          if (page === 1) container.innerHTML = '<div class="px-3 py-4 text-center text-zinc-500"><p class="text-xs">Unable to load activity — please refresh.</p></div>';
+          hasNext = false;
+        } finally { isLoading = false; }
+      }
+      container.addEventListener('scroll', function () {
+        if (container.scrollTop + container.clientHeight >= container.scrollHeight - 50 && hasNext && !isLoading) loadNext(false);
+      });
+      var txt = (container.textContent || '').toLowerCase();
+      if (txt.indexOf('loading') !== -1 || txt.indexOf('no recent') !== -1) loadNext(true);
+      setInterval(function () {
+        container.querySelectorAll('[data-ts]').forEach(function (row) {
+          var ts = row.getAttribute('data-ts');
+          var el = row.querySelector('.ts-relative');
+          if (el && ts) el.textContent = relativeTime(ts);
+        });
+      }, 60000);
+    }
+
+    window.__renderSchedulesEmpty = function (filterActive) {
+      var tbody = document.getElementById('schedulesTableBody');
+      if (!tbody) return;
+      var msg = filterActive ? 'No schedules match your search or filter.' : 'No schedules yet.';
+      tbody.innerHTML = '<tr><td colspan="7" class="px-3 py-10 text-center">'
+        + '<svg class="mx-auto mb-2 opacity-30" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#5F6368" stroke-width="1.5"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>'
+        + '<p class="text-xs text-zinc-500 mb-2">' + esc(msg) + '</p>'
+        + (!filterActive ? '<button type="button" onclick="document.querySelector(\'[data-bs-target=\\\"#createScheduleModal\\\"]\').click()" class="text-xs text-orange-600 hover:text-orange-800 font-medium underline">Create your first schedule</button>' : '')
+        + '</td></tr>';
+      document.getElementById('scheduleSummaryText').textContent = '0 of 0 schedules';
+    };
+
+    /* ─── Force rotation ────────────────────────────────────────────────── */
+    document.addEventListener('schedule-force-rotation', function () {
+      fetch('/vfmDigitalSystem/api/schedules/force-rotation/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCsrfToken(), 'Accept': 'application/json' },
+        credentials: 'same-origin'
+      })
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+          if (data.success) {
+            showToast(data.message || 'Rotation advanced to the next operator.', 'success', 'Rotation Forced');
+            document.dispatchEvent(new CustomEvent('schedule-data-changed'));
+            window.__reloadStatCards && window.__reloadStatCards();
+          } else {
+            showToast(data.error || 'Could not force rotation. Please try again.', 'error', 'Rotation Failed');
+          }
+        })
+        .catch(function (err) {
+          console.error('[SchedulePage] Force rotation error:', err);
+          showToast('Network error — could not force rotation. Check your connection.', 'error', 'Network Error');
+        });
+    });
+
+    /* ─── Confirm overlay wiring ────────────────────────────────────────── */
+    function initConfirmOverlay() {
+      var okBtn     = document.getElementById('overrideConfirmOk');
+      var cancelBtn = document.getElementById('overrideConfirmCancel');
+      var overlay   = document.getElementById('overrideConfirmOverlay');
+      if (okBtn) {
+        okBtn.addEventListener('click', function () {
+          closeOverrideConfirm();
+          if (overrideConfirmResolve) { overrideConfirmResolve(true); overrideConfirmResolve = null; }
+        });
+      }
+      if (cancelBtn) {
+        cancelBtn.addEventListener('click', function () {
+          closeOverrideConfirm();
+          if (overrideConfirmResolve) { overrideConfirmResolve(false); overrideConfirmResolve = null; }
+        });
+      }
+      if (overlay) {
+        overlay.addEventListener('keydown', function (e) {
+          if (e.key === 'Escape') { closeOverrideConfirm(); if (overrideConfirmResolve) { overrideConfirmResolve(false); overrideConfirmResolve = null; } }
+          if (e.key === 'Tab') {
+            var focusable = Array.from(overlay.querySelectorAll('button:not([disabled])'));
+            if (!focusable.length) return;
+            var first = focusable[0], last = focusable[focusable.length - 1];
+            if (e.shiftKey) { if (document.activeElement === first) { last.focus(); e.preventDefault(); } }
+            else { if (document.activeElement === last) { first.focus(); e.preventDefault(); } }
+          }
+        });
+      }
+    }
+
+    /* ─── Override context menu wiring ─────────────────────────────────── */
+    function initOverrideMenu() {
+      var modBtn = document.getElementById('overrideMenuModifyBtn');
+      var delBtn = document.getElementById('overrideMenuDeleteBtn');
+      if (modBtn) modBtn.addEventListener('click', function () { if (overrideMenuTarget) { var t = overrideMenuTarget; hideOverrideMenu(); openOverrideForEdit(t); } });
+      if (delBtn) delBtn.addEventListener('click', function () { if (overrideMenuTarget) { var t = overrideMenuTarget; hideOverrideMenu(); deleteOverrideEvent(t); } });
+    }
+
+    /* ─── Swap schedule change ──────────────────────────────────────────── */
+    function initSwapScheduleChange() {
+      var swapSched = document.getElementById('swapScheduleSelect');
+      if (!swapSched) return;
+      swapSched.addEventListener('change', function () {
+        var id     = this.value;
+        var hintEl = document.getElementById('swapScheduleHint');
+        if (!id) return;
+        if (hintEl) hintEl.textContent = 'Loading users for this schedule…';
+        if (cache.schedules) {
+          window.__hydrateSwapUsers(id);
+          if (hintEl) hintEl.textContent = 'Users loaded — select two to swap.';
+        } else {
+          fetchSchedulesAndUsers().then(function () {
+            window.__hydrateSwapUsers(id);
+            if (hintEl) hintEl.textContent = 'Users loaded — select two to swap.';
+          });
+        }
+      });
+    }
+
+    /* ─── Boot ──────────────────────────────────────────────────────────── */
+    document.addEventListener('DOMContentLoaded', function () {
+      initConfirmOverlay();
+      initOverrideMenu();
+      initSwapMode();
+      initSwapScheduleChange();
+      initQuickActions();
+      initKeyboardShortcuts();
+      initTableFilters();
+      initTableSort();
+      initOverrideForm();
+      initCalendar();
+      fetchSchedulesAndUsers();
+      setTimeout(initActivityFallback, 900);
+    });
+  })();
 </script>
-
 <script>window.scheduleExportExcelUrl = "{% url 'vfmDigitalSystem:schedules_export_excel' %}";</script>
 <script src="{% static 'vfmDigitalSystem/assets/js/schedule-manager.js' %}?v=20260601-all-fixes"></script>
 {% endblock %}
