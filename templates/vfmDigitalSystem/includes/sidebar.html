@@ -1,46 +1,503 @@
 {% load static %}
-<!-- SIDEBAR -->
-<aside id="sidebar" class="sidebar">
-  <div class="logo-area">
-   <a class="d-flex flex-column align-items-center sidebar-brand">
-      <img class="sidebar-logo" src="{% static 'vfmDigitalSystem/assets/images/logo-icon.svg' %}" alt="VFM Logo">
-      <p class="fw-bold sidebar-country mb-0" style="margin-left: 40px; font-size: 0.5rem;">
-          MALAWI
-      </p>
-    </a>
+<div class="z-20 flex flex-col gap-4 w-64 p-4 min-h-screen shrink-0 sticky top-0 self-start max-h-screen overflow-y-auto">
+
+<!-- Brand with hover animation -->
+<a href="{% url 'vfmDigitalSystem:dashboard' %}" 
+  class="h-9 flex items-center mr-4 gap-1.5 px-2 group/brand transition-all duration-300 ease-out hover:scale-[1.02]">
+  <div class="flex flex-col items-center shrink-0">
+    <img class="sidebar-logo h-5 w-auto transition-transform duration-500 ease-out" 
+         src="{% static 'vfmDigitalSystem/assets/images/logo-icon.svg' %}" 
+         alt="VFM Logo">
+    <p class="fw-bold sidebar-country mb-0 text-[0.45rem] font-bold text-orange-600 dark:text-zinc-400 
+              tracking-wider uppercase leading-none mt-0.5
+              transition-colors duration-200 ml-[4.5rem]">
+      MALAWI
+    </p>
   </div>
-  <ul class="nav flex-column">
-    <li class="px-4 py-2"><small class="nav-text">Main</small></li>
-        <li>
-          <a class="nav-link {% if 'dashboard' in request.path %}active{% endif %}" href="{% url 'vfmDigitalSystem:dashboard' %}">
-            <i class="ti ti-home"></i>
-            <span class="nav-text">Dashboard</span>
+</a>
+
+     <!-- ─── Search / Quick Jump ─── -->
+    <div class="relative">
+      <button onclick="openQuickNav()"
+              class="w-full flex items-center gap-2 px-3 py-2 text-xs text-zinc-500 dark:text-zinc-400 
+                     backdrop-blur-sm rounded-lg 
+                     hover:bg-zinc-200/50 dark:hover:bg-zinc-700/50 
+                     transition-all duration-200 group">
+        <svg class="size-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="11" cy="11" r="8"/>
+          <path d="M21 21l-4.35-4.35"/>
+        </svg>
+        <span class="flex-1 text-left">Search pages...</span>
+        <kbd class="hidden sm:inline-flex items-center text-[0.65rem] px-1.5 py-0.5 rounded 
+                   bg-white/50 dark:bg-zinc-700/50 backdrop-blur-sm border border-zinc-300/50 dark:border-zinc-600/50 
+                   font-sans text-zinc-500 dark:text-zinc-400">⌘K</kbd>
+      </button>
+    </div>
+
+    <!-- ─── Quick Nav Overlay ─── -->
+    <div id="quickNavOverlay" 
+         class="hidden fixed inset-0 z-50 backdrop-blur-md transition-all duration-300"
+         onclick="closeQuickNav(event)">
+      <div class="fixed top-[20%] left-1/2 -translate-x-1/2 w-full max-w-md 
+                  bg-transparent backdrop-blur-xl rounded-xl shadow-2xl 
+                  border border-zinc-200/20 dark:border-zinc-700/20 overflow-hidden">
+        <div class="flex items-center gap-3 px-4 py-3 border-b border-zinc-200/20 dark:border-zinc-700/20">
+          <svg class="size-4 text-zinc-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8"/>
+            <path d="M21 21l-4.35-4.35"/>
+          </svg>
+          <input type="text" id="quickNavInput" 
+                 class="flex-1 bg-transparent border-none outline-none text-sm text-zinc-900 dark:text-white placeholder-zinc-400"
+                 placeholder="Search pages..."
+                 oninput="filterQuickNav(this.value)">
+          <kbd class="text-xs px-1.5 py-0.5 rounded bg-zinc-100/50 dark:bg-zinc-800/50 backdrop-blur-sm text-zinc-500">esc</kbd>
+        </div>
+        <div id="quickNavResults" class="max-h-64 overflow-y-auto p-2"></div>
+      </div>
+    </div>
+
+    <!-- ─── Navigation with smooth transitions ─── -->
+    <nav class="flex-1 flex flex-col gap-0.5">
+
+      <!-- Section label -->
+      <p class="px-3 mb-1 mt-2 text-[9px] font-semibold uppercase tracking-widest text-zinc-400 dark:text-zinc-500 select-none">Main</p>
+
+      <!-- Dashboard with active state animation -->
+      <a href="{% url 'vfmDigitalSystem:dashboard' %}"
+        data-url-name="dashboard"
+        class="h-8 relative group flex items-center gap-3 rounded-lg py-0 px-3 my-px
+                transition-all duration-200 ease-out
+                text-zinc-500 dark:text-white/80 
+                hover:text-zinc-800 dark:hover:text-white
+                hover:bg-zinc-800/5 dark:hover:bg-white/[7%] 
+                border border-transparent
+                hover:border-zinc-200 dark:hover:border-zinc-700/50
+                data-[current]:bg-teal-50 dark:data-[current]:bg-teal-950/30
+                data-[current]:text-orange-700 dark:data-[current]:text-orange-400
+                data-[current]:border-orange-200 dark:data-[current]:border-orange-800/50
+                data-[current]:font-medium">
+        <div class="relative transition-transform duration-200 group-hover:scale-110
+                    data-[current]:text-orange-600 dark:data-[current]:text-orange-400">
+          <i class="ti ti-home text-base leading-none"></i>
+        </div>
+        <span class="text-sm font-medium leading-none whitespace-nowrap">Dashboard</span>
+        
+        <!-- Active indicator dot -->
+        <span class="absolute right-2 w-1.5 h-1.5 rounded-full bg-teal-500 
+                    opacity-0 scale-0 transition-all duration-300 ease-out
+                    data-[current]:opacity-100 data-[current]:scale-100"></span>
+      </a>
+
+      <!-- Schedules -->
+      <a href="{% url 'vfmDigitalSystem:schedules' %}"
+        data-url-name="schedules"
+        class="h-8 relative group flex items-center gap-3 rounded-lg py-0 px-3 my-px
+                transition-all duration-200 ease-out
+                text-zinc-500 dark:text-white/80 
+                hover:text-zinc-800 dark:hover:text-white
+                hover:bg-zinc-800/5 dark:hover:bg-white/[7%] 
+                border border-transparent
+                hover:border-zinc-200 dark:hover:border-zinc-700/50
+                hover:translate-x-1
+                data-[current]:bg-teal-50 dark:data-[current]:bg-teal-950/30
+                data-[current]:text-orange-700 dark:data-[current]:text-orange-400
+                data-[current]:border-orange-200 dark:data-[current]:border-orange-800/50
+                data-[current]:font-medium">
+        <div class="relative transition-transform duration-200 group-hover:scale-110">
+          <i class="ti ti-calendar text-base leading-none"></i>
+        </div>
+        <span class="text-sm font-medium leading-none whitespace-nowrap">Schedules</span>
+        
+        <span class="absolute right-2 w-1.5 h-1.5 rounded-full bg-teal-500 
+                    opacity-0 scale-0 transition-all duration-300 ease-out
+                    data-[current]:opacity-100 data-[current]:scale-100"></span>
+      </a>
+
+      <!-- Close of Business -->
+      <a href="{% url 'vfmDigitalSystem:cob_reports' %}"
+        data-url-name="cob_reports"
+        class="h-8 relative group flex items-center gap-3 rounded-lg py-0 px-3 my-px
+                transition-all duration-200 ease-out
+                text-zinc-500 dark:text-white/80 
+                hover:text-zinc-800 dark:hover:text-white
+                hover:bg-zinc-800/5 dark:hover:bg-white/[7%] 
+                border border-transparent
+                hover:border-zinc-200 dark:hover:border-zinc-700/50
+                hover:translate-x-1
+                data-[current]:bg-teal-50 dark:data-[current]:bg-teal-950/30
+                data-[current]:text-orange-700 dark:data-[current]:text-orange-400
+                data-[current]:border-orange-200 dark:data-[current]:border-orange-800/50
+                data-[current]:font-medium">
+        <div class="relative transition-transform duration-200 group-hover:scale-110">
+          <i class="ti ti-clipboard-check text-base leading-none"></i>
+        </div>
+        <span class="text-sm font-medium leading-none whitespace-nowrap">Close of Business</span>
+        
+        <span class="absolute right-2 w-1.5 h-1.5 rounded-full bg-orange-500 
+                    opacity-0 scale-0 transition-all duration-300 ease-out
+                    data-[current]:opacity-100 data-[current]:scale-100"></span>
+      </a>
+
+      <!-- Reports -->
+      <a href="{% url 'vfmDigitalSystem:reports' %}"
+        data-url-name="reports"
+        class="h-8 relative group flex items-center gap-3 rounded-lg py-0 px-3 my-px
+                transition-all duration-200 ease-out
+                text-zinc-500 dark:text-white/80 
+                hover:text-zinc-800 dark:hover:text-white
+                hover:bg-zinc-800/5 dark:hover:bg-white/[7%] 
+                border border-transparent
+                hover:border-zinc-200 dark:hover:border-zinc-700/50
+                hover:translate-x-1
+                data-[current]:bg-teal-50 dark:data-[current]:bg-teal-950/30
+                data-[current]:text-orange-700 dark:data-[current]:text-orange-400
+                data-[current]:border-orange-200 dark:data-[current]:border-orange-800/50
+                data-[current]:font-medium">
+        <div class="relative transition-transform duration-200 group-hover:scale-110">
+          <i class="ti ti-receipt text-base leading-none"></i>
+        </div>
+        <span class="text-sm font-medium leading-none whitespace-nowrap">Reports</span>
+        
+        <span class="absolute right-2 w-1.5 h-1.5 rounded-full bg-orange-500 
+                    opacity-0 scale-0 transition-all duration-300 ease-out
+                    data-[current]:opacity-100 data-[current]:scale-100"></span>
+      </a>
+
+      <!-- Help Contacts -->
+      <a href="{% url 'vfmDigitalSystem:help_contacts' %}"
+        data-url-name="help_contacts"
+        class="h-8 relative group flex items-center gap-3 rounded-lg py-0 px-3 my-px
+                transition-all duration-200 ease-out
+                text-zinc-500 dark:text-white/80 
+                hover:text-zinc-800 dark:hover:text-white
+                hover:bg-zinc-800/5 dark:hover:bg-white/[7%] 
+                border border-transparent
+                hover:border-zinc-200 dark:hover:border-zinc-700/50
+                hover:translate-x-1
+                data-[current]:bg-teal-50 dark:data-[current]:bg-teal-950/30
+                data-[current]:text-orange-700 dark:data-[current]:text-orange-400
+                data-[current]:border-orange-200 dark:data-[current]:border-orange-800/50
+                data-[current]:font-medium">
+        <div class="relative transition-transform duration-200 group-hover:scale-110">
+          <i class="ti ti-address-book text-base leading-none"></i>
+        </div>
+        <span class="text-sm font-medium leading-none whitespace-nowrap">Help Contacts</span>
+        
+        <span class="absolute right-2 w-1.5 h-1.5 rounded-full bg-teal-500 
+                    opacity-0 scale-0 transition-all duration-300 ease-out
+                    data-[current]:opacity-100 data-[current]:scale-100"></span>
+      </a>
+
+    </nav>
+
+    <!-- ─── Spacer ─── -->
+    <div class="flex-1"></div>
+
+    <!-- ─── Settings with hover animation ─── -->
+    <a href=""
+      data-url-name="settings"
+      class="h-8 relative group flex items-center gap-3 rounded-lg py-0 px-3 my-px
+              transition-all duration-200 ease-out
+              text-zinc-500 dark:text-white/80 
+              hover:text-zinc-800 dark:hover:text-white
+              hover:bg-zinc-800/5 dark:hover:bg-white/[7%] 
+              border border-transparent
+              hover:border-zinc-200 dark:hover:border-zinc-700/50
+              hover:translate-x-1
+              data-[current]:bg-orange-50 dark:data-[current]:bg-orange-950/30
+              data-[current]:text-orange-700 dark:data-[current]:text-orange-400
+              data-[current]:border-orange-200 dark:data-[current]:border-orange-800/50">
+      <div class="relative transition-transform duration-200 group-hover:scale-110">
+        <i class="ti ti-settings text-base leading-none"></i>
+      </div>
+      <span class="text-sm font-medium leading-none whitespace-nowrap">Settings</span>
+      
+      <!-- Active indicator -->
+      <span class="absolute right-2 w-1.5 h-1.5 rounded-full bg-orange-500 
+                  opacity-0 scale-0 transition-all duration-300 ease-out
+                  data-[current]:opacity-100 data-[current]:scale-100"></span>
+    </a>
+
+    <!-- ─── User / Business switcher with animations ─── -->
+    <div class="relative" data-user-menu>
+      <button onclick="toggleUserMenu()"
+              class="group flex items-center rounded-lg w-full p-1 
+                    transition-all duration-200 ease-out
+                    hover:bg-zinc-800/5 dark:hover:bg-white/10
+                    hover:shadow-sm">
+        <img src="https://api.dicebear.com/8.x/initials/svg?seed={{ user.get_full_name|default:'VFM User' }}"
+            alt="{{ user.get_full_name|default:'VFM User' }}"
+            class="w-7 h-7 rounded-full shrink-0 object-cover
+                    transition-all duration-300 ease-out
+                    group-hover:ring-2 group-hover:ring-orange-500/50
+                    group-hover:scale-105"/>
+        <div class="ml-2 flex-1 min-w-0 text-left">
+          <p class="text-sm font-medium text-zinc-800 dark:text-white truncate leading-none
+                    transition-colors duration-200">
+            {{ user.get_full_name|default:"VFM User" }}
+          </p>
+          <p class="text-[10px] text-zinc-400 dark:text-zinc-500 truncate mt-0.5 leading-none">
+            {{ user.email|default:"" }}
+          </p>
+        </div>
+        <i class="ph ph-caret-down text-zinc-400 text-xs ml-1 
+                  transition-all duration-300 ease-out
+                  group-hover:text-zinc-600 dark:group-hover:text-zinc-300"></i>
+      </button>
+
+      <div id="userMenuDropdown"
+          class="hidden absolute bottom-full left-0 mb-1 w-52 
+                  bg-white dark:bg-zinc-800
+                  rounded-xl shadow-lg border border-zinc-200 dark:border-zinc-700 
+                  py-1 z-50 text-sm
+                  animate-in fade-in slide-in-from-bottom-2 
+                  duration-200 ease-out
+                  origin-bottom-left">
+        <div class="px-3 py-2 border-b border-zinc-100 dark:border-zinc-700">
+          <p class="font-semibold text-zinc-800 dark:text-white text-sm">
+            {{ user.get_full_name|default:"VFM User" }}
+          </p>
+          <p class="text-zinc-500 dark:text-zinc-400 text-xs truncate">
+            {{ user.email|default:"" }}
+          </p>
+        </div>
+        <a href="" 
+          class="flex items-center px-3 py-2 text-zinc-700 dark:text-white 
+                  transition-all duration-150 ease-out
+                  hover:bg-zinc-50 dark:hover:bg-zinc-700
+                  hover:translate-x-1">
+          Settings
+        </a>
+        <div class="border-t border-zinc-100 dark:border-zinc-700 mt-1">
+          <a href="{% url 'signout' %}" 
+            class="flex items-center px-3 py-2 text-zinc-700 dark:text-white 
+                    transition-all duration-150 ease-out
+                    hover:bg-red-50 dark:hover:bg-red-900/20
+                    hover:text-red-600 dark:hover:text-red-400
+                    hover:translate-x-1">
+            Logout
           </a>
-        </li>
-        <li>
-          <a class="nav-link {% if 'schedules' in request.path %}active{% endif %}" href="{% url 'vfmDigitalSystem:schedules' %}">
-            <i class="ti ti-calendar"></i>
-            <span class="nav-text">Schedules</span>
-          </a>
-        </li>
-        <li>
-          <a class="nav-link {% if 'cob-reports' in request.path %}active{% endif %}" href="{% url 'vfmDigitalSystem:cob_reports' %}">
-            <i class="ti ti-clipboard-check"></i>
-            <span class="nav-text">Close of Business</span>
-          </a>
-        </li>
-        <li>
-          <a class="nav-link {% if 'reports' in request.path %}active{% endif %}" href="{% url 'vfmDigitalSystem:reports' %}">
-            <i class="ti ti-receipt"></i>
-            <span class="nav-text">Reports</span>
-          </a>
-        </li>
-        <li>
-          <a class="nav-link {% if 'help-contacts' in request.path %}active{% endif %}" href="{% url 'vfmDigitalSystem:help_contacts' %}">
-            <i class="ti ti-address-book"></i>
-            <span class="nav-text">Help Contacts</span>
-          </a>
-        </li>
-    </li>
-  </ul>
-</aside>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    // ─── Auto-detect active nav item by matching current URL path to link hrefs ───
+    (function () {
+      const currentPath = window.location.pathname;
+
+      // Gather all nav links that have an href (skip empty ones)
+      const navLinks = document.querySelectorAll('nav a[href], a[data-url-name]');
+
+      let bestMatch = null;
+      let bestLength = 0;
+
+      navLinks.forEach(function (link) {
+        const href = link.getAttribute('href');
+        if (!href || href === '' || href === '#') return;
+
+        // Longest matching prefix wins (so /reports beats /)
+        if (currentPath.startsWith(href) && href.length > bestLength) {
+          bestLength = href.length;
+          bestMatch = link;
+        }
+      });
+
+      if (bestMatch) {
+        bestMatch.setAttribute('data-current', '');
+
+        // If inside a disclosure panel, auto-open it AND mark the parent button active
+        const panel = bestMatch.closest('.disclosure-panel');
+        if (panel) {
+          panel.classList.add('open');
+          const btn = document.querySelector('[aria-controls="' + panel.id + '"]');
+          if (btn) {
+            btn.setAttribute('aria-expanded', 'true');
+            btn.setAttribute('data-current', '');
+            const caretRight = btn.querySelector('.caret-right');
+            const caretDown  = btn.querySelector('.caret-down');
+            if (caretRight) caretRight.classList.add('hidden');
+            if (caretDown)  caretDown.classList.remove('hidden');
+          }
+        }
+      }
+    })();
+
+    // Enhanced toggle function with smooth animations
+    function toggleDisclosure(buttonId, panelId) {
+      const button = document.getElementById(buttonId);
+      const panel  = document.getElementById(panelId);
+      const isExpanded = button.getAttribute('aria-expanded') === 'true';
+
+      button.setAttribute('aria-expanded', !isExpanded);
+
+      if (isExpanded) {
+        panel.classList.remove('open');
+      } else {
+        panel.classList.add('open');
+      }
+
+      const caretRight = button.querySelector('.caret-right');
+      const caretDown  = button.querySelector('.caret-down');
+      if (caretRight && caretDown) {
+        caretRight.classList.toggle('hidden');
+        caretDown.classList.toggle('hidden');
+        caretRight.classList.toggle('rotate-90');
+      }
+    }
+
+    // Enhanced user menu toggle with animation
+    function toggleUserMenu() {
+      const dropdown = document.getElementById('userMenuDropdown');
+      const isHidden = dropdown.classList.contains('hidden');
+
+      if (isHidden) {
+        dropdown.classList.remove('hidden');
+        requestAnimationFrame(() => {
+          dropdown.classList.add('animate-in', 'fade-in', 'slide-in-from-bottom-2');
+        });
+      } else {
+        dropdown.classList.add('hidden');
+        dropdown.classList.remove('animate-in', 'fade-in', 'slide-in-from-bottom-2');
+      }
+    }
+
+    // Close user menu when clicking outside
+    document.addEventListener('click', function (event) {
+      const userMenu = document.querySelector('[data-user-menu]');
+      const dropdown = document.getElementById('userMenuDropdown');
+
+      if (userMenu && !userMenu.contains(event.target)) {
+        dropdown.classList.add('hidden');
+        dropdown.classList.remove('animate-in', 'fade-in', 'slide-in-from-bottom-2');
+      }
+    });
+
+    // ─── Quick Nav / Search Functions ───
+    function openQuickNav() {
+      const overlay = document.getElementById('quickNavOverlay');
+      const input = document.getElementById('quickNavInput');
+      overlay.classList.remove('hidden');
+      setTimeout(() => {
+        input.focus();
+      }, 100);
+      input.value = '';
+      filterQuickNav('');
+    }
+
+    function closeQuickNav(event) {
+      if (!event || event.target === event.currentTarget || event.type === 'keydown') {
+        document.getElementById('quickNavOverlay').classList.add('hidden');
+      }
+    }
+
+    function filterQuickNav(query) {
+      const allNavItems = document.querySelectorAll('nav a[href], a[data-url-name]');
+      const results = [];
+      
+      allNavItems.forEach(item => {
+        const label = item.querySelector('span.text-sm')?.textContent.trim() || item.textContent.trim();
+        const urlName = item.getAttribute('data-url-name') || '';
+        const href = item.getAttribute('href') || '';
+        
+        if (!href || href === '' || href === '#') return;
+        
+        if (!query || label.toLowerCase().includes(query.toLowerCase()) || 
+            urlName.toLowerCase().includes(query.toLowerCase())) {
+          results.push({ label, urlName, href });
+        }
+      });
+      
+      const resultsContainer = document.getElementById('quickNavResults');
+      resultsContainer.innerHTML = results.length ? results.map(r => `
+        <a href="${r.href}" 
+           class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors duration-150"
+           onclick="document.getElementById('quickNavOverlay').classList.add('hidden')">
+          <span class="flex-1">${r.label}</span>
+          <span class="text-xs text-zinc-400">${r.urlName}</span>
+        </a>
+      `).join('') : '<div class="px-3 py-4 text-sm text-zinc-400 text-center">No results found</div>';
+    }
+
+    // Keyboard shortcuts
+    document.addEventListener('keydown', function(e) {
+      // Cmd+K / Ctrl+K to open quick nav
+      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+        e.preventDefault();
+        openQuickNav();
+      }
+      
+      // Escape to close
+      if (e.key === 'Escape') {
+        const overlay = document.getElementById('quickNavOverlay');
+        if (!overlay.classList.contains('hidden')) {
+          overlay.classList.add('hidden');
+        }
+      }
+    });
+  </script>
+
+  <style>
+    /* Custom animations */
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(-10px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes slideInFromBottom {
+      from { opacity: 0; transform: translateY(10px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .animate-in              { animation: fadeIn 0.2s ease-out; }
+    .slide-in-from-bottom-2  { animation: slideInFromBottom 0.2s ease-out; }
+
+    /* Disclosure panel animations */
+    .disclosure-panel {
+      grid-template-rows: 0fr;
+      opacity: 0;
+      transition: grid-template-rows 0.3s ease-out, opacity 0.3s ease-out;
+    }
+
+    .disclosure-panel.open {
+      grid-template-rows: 1fr;
+      opacity: 1;
+    }
+
+    /* Smooth scrollbar */
+    .overflow-y-auto {
+      scrollbar-width: thin;
+      scrollbar-color: rgba(156, 163, 175, 0.3) transparent;
+    }
+
+    .overflow-y-auto::-webkit-scrollbar       { width: 4px; }
+    .overflow-y-auto::-webkit-scrollbar-track { background: transparent; }
+    .overflow-y-auto::-webkit-scrollbar-thumb {
+      background-color: rgba(156, 163, 175, 0.3);
+      border-radius: 20px;
+    }
+    .overflow-y-auto::-webkit-scrollbar-thumb:hover {
+      background-color: rgba(156, 163, 175, 0.5);
+    }
+
+    /* Active state left-bar indicator */
+    [data-current] { position: relative; }
+
+    [data-current]::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 3px;
+      height: 60%;
+      background: linear-gradient(to bottom, #ff7051, #ea580c);
+      border-radius: 0 4px 4px 0;
+      opacity: 0;
+      transition: opacity 0.3s ease-out;
+    }
+
+    [data-current]:hover::before { opacity: 1; }
+  </style>

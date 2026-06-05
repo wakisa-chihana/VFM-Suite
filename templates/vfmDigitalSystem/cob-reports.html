@@ -3,447 +3,257 @@
 
 {% block title %}vfmDigitalSystem - COB Reports{% endblock %}
 
-{% block extra_css %}
-<link rel="stylesheet" href="{% static 'vfmDigitalSystem/assets/css/vfm-skeleton.css' %}">
-{% endblock %}
-
-{% block extra_js %}
-<script src="{% static 'vfmDigitalSystem/assets/js/vfm-skeleton.js' %}"></script>
-{% endblock %}
-
 {% block content %}
 
+<div class="px-4 py-4 max-w-7xl mx-auto">
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600&family=Google+Sans+Text:wght@400;500&display=swap');
+  @keyframes highEndPanelEntrance {
+    0% { opacity: 0; transform: translateY(24px) scale(0.985); filter: blur(6px); }
+    100% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+  }
+  @keyframes complexElementReveal {
+    0% { opacity: 0; transform: translateY(10px); }
+    100% { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes ambientBlurGlaze {
+    0% { opacity: 0; transform: scale(0.8) rotate(-5deg); }
+    100% { opacity: 1; transform: scale(1) rotate(0deg); }
+  }
+  @keyframes shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
+  @keyframes rowIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  @keyframes toastIn { from { transform: translateY(10px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+  @keyframes modalIn { from { transform: scale(0.95); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.65}}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  
+  .animate-panel-run { animation: highEndPanelEntrance 2000ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+  .animate-element-run { animation: complexElementReveal 1400ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+  .animate-glaze-run { animation: ambientBlurGlaze 2000ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+  .animate-toast-in { animation: toastIn 0.25s ease; }
+  .animate-modal-in { animation: modalIn 0.2s cubic-bezier(0.16, 1, 0.3, 1); }
+  .animate-pulse { animation: pulse 2s cubic-bezier(.4,0,.6,1) infinite; }
+  .animate-spin { animation: spin .9s linear infinite; }
+  .row-visible { animation: rowIn 0.35s ease-out both; }
 
-  .cob-page * { box-sizing: border-box; }
-  .cob-page {
-    font-family: 'Google Sans Text', 'Segoe UI', sans-serif;
-    background: #fff;
-    color: #202124;
-  }
+  .skel-line,.skel-block,.skel-circle{background:linear-gradient(90deg,#e4e4e7 25%,#f4f4f5 50%,#e4e4e7 75%);background-size:200% 100%;animation:shimmer 1.8s ease-in-out infinite;border-radius:3px;}
+  .skel-line{height:10px;}
+  .skel-circle{border-radius:50%;}
+  .dark .skel-line,.dark .skel-block,.dark .skel-circle{background:linear-gradient(90deg,#3f3f46 25%,#52525b 50%,#3f3f46 75%);background-size:200% 100%;}
 
-  /* ── Stats row ── */
-  .stats-row {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 8px;
-    margin-bottom: 20px;
-  }
-  @media (max-width: 900px) { .stats-row { grid-template-columns: repeat(2, 1fr); } }
-  @media (max-width: 500px) { .stats-row { grid-template-columns: 1fr 1fr; } }
+  tr.page-search-active td { background: #fff7ed !important; transition: background 0.4s; }
 
-  .stat-tile {
-    border: 1px solid #e8eaed;
-    border-radius: 8px;
-    padding: 11px 14px;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    background: #fff;
-    transition: box-shadow .15s;
-  }
-  .stat-tile:hover { box-shadow: 0 1px 6px rgba(0,0,0,.08); }
-  .stat-icon {
-    width: 32px; height: 32px; border-radius: 7px;
-    display: flex; align-items: center; justify-content: center;
-    flex-shrink: 0; font-size: 14px;
-  }
-  .stat-icon-blue  { background: #fef3ec; color: #c2410c; }
-  .stat-icon-amber { background: #fef7e0; color: #a07500; }
-  .stat-icon-green { background: #e6f4ea; color: #137333; }
-  .stat-icon-purple{ background: #f3e8fd; color: #7627bb; }
-  .stat-body { min-width: 0; }
-  .stat-label { font-size: 10.5px; font-weight: 600; color: #80868b; text-transform: uppercase; letter-spacing: .5px; }
-  .stat-value { font-size: 17px; font-weight: 700; color: #202124; line-height: 1.2; margin-top: 1px; }
-  .stat-sub   { font-size: 10.5px; color: #9aa0a6; margin-top: 1px; }
-
-  /* ── Card / table ── */
-  .cob-card {
-    border: 1px solid #e8eaed;
-    border-radius: 8px;
-    overflow: hidden;
-  }
-  .cob-card-head {
-    display: flex; align-items: center; justify-content: space-between;
-    flex-wrap: wrap; gap: 8px;
-    padding: 10px 16px;
-    border-bottom: 1px solid #e8eaed;
-    background: #fff;
-  }
-  .cob-card-title {
-    font-size: 13px; font-weight: 600; color: #202124;
-    display: flex; align-items: center; gap: 6px;
-  }
-  .cob-card-title svg { color: #c2410c; }
-  .cob-card-controls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-
-  /* filter select */
-  .cob-select {
-    padding: 5px 10px; border: 1px solid #dadce0; border-radius: 4px;
-    font-size: 12px; color: #3c4043; background: #fff; outline: none;
-    font-family: inherit; cursor: pointer;
-    transition: border-color .15s;
-  }
-  .cob-select:focus { border-color: #c2410c; }
-
-  /* dropdown menu */
-  .cob-dropdown { position: relative; }
-  .cob-dropdown-menu {
-    display: none; position: absolute; right: 0; top: calc(100% + 4px);
-    background: #fff; border: 1px solid #e8eaed; border-radius: 8px;
-    box-shadow: 0 4px 16px rgba(0,0,0,.1); min-width: 180px; z-index: 100;
-    padding: 4px 0; font-size: 12.5px;
-  }
-  .cob-dropdown.open .cob-dropdown-menu { display: block; }
-  .cob-dropdown-item {
-    display: flex; align-items: center; gap: 8px;
-    padding: 7px 14px; color: #3c4043; cursor: pointer;
-    text-decoration: none; background: none; border: none; width: 100%; text-align: left;
-    font-family: inherit; font-size: 12.5px;
-  }
-  .cob-dropdown-item:hover { background: #f8f9fa; }
-  .cob-dropdown-divider { border: none; border-top: 1px solid #e8eaed; margin: 3px 0; }
-
-  .icon-btn {
-    background: none; border: 1px solid #dadce0; border-radius: 4px;
-    padding: 5px 7px; cursor: pointer; color: #5f6368;
-    display: flex; align-items: center; transition: background .1s;
-  }
-  .icon-btn:hover { background: #f8f9fa; }
-
-  /* ── Table ── */
-  .cob-table-wrap { overflow-x: auto; max-height: 520px; overflow-y: auto; }
-  .cob-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
-  .cob-table thead th {
-    padding: 8px 12px; text-align: left;
-    font-size: 11px; font-weight: 600; color: #5f6368;
-    text-transform: uppercase; letter-spacing: .5px;
-    background: #f8f9fa; border-bottom: 1px solid #e8eaed;
-    position: sticky; top: 0; z-index: 2;
-    white-space: nowrap;
-  }
-  .cob-table thead th:first-child { padding-left: 16px; }
-  .cob-table thead th:last-child { text-align: right; padding-right: 16px; }
-  .cob-table tbody tr { border-bottom: 1px solid #f1f3f4; transition: background .1s; }
-  .cob-table tbody tr:last-child { border-bottom: none; }
-  .cob-table tbody tr:hover { background: #f8f9fa; }
-  .cob-table td { padding: 8px 12px; vertical-align: middle; color: #3c4043; }
-  .cob-table td:first-child { padding-left: 16px; }
-  .cob-table td:last-child { text-align: right; padding-right: 16px; }
-  .cob-id { font-size: 11.5px; color: #80868b; font-weight: 500; font-variant-numeric: tabular-nums; }
-  .cob-date { font-weight: 600; color: #202124; font-size: 12.5px; }
-  .cob-by { color: #5f6368; font-size: 12px; }
-
-  /* badges */
-  .cob-badge {
-    display: inline-flex; align-items: center; gap: 4px;
-    padding: 2px 8px; border-radius: 10px;
-    font-size: 11px; font-weight: 500; white-space: nowrap;
-  }
-  .badge-completed { background: #e6f4ea; color: #137333; }
-  .badge-pending   { background: #fef7e0; color: #a07500; }
-
-  /* action buttons */
-  .act-btn {
-    display: inline-flex; align-items: center; gap: 4px;
-    padding: 4px 10px; border-radius: 4px;
-    font-size: 11.5px; font-weight: 500; cursor: pointer;
-    text-decoration: none; transition: background .1s, box-shadow .1s;
-    font-family: inherit; border: none;
-  }
-  .act-primary {
-    background: #c2410c; color: #fff;
-  }
-  .act-primary:hover { background: #9a3412; color: #fff; }
-  .act-danger {
-    background: none; border: 1px solid #dadce0;
-    color: #c5221f;
-  }
-  .act-danger:hover { background: #fce8e6; border-color: #f5c6c5; }
-
-  /* empty state */
-  .cob-empty {
-    text-align: center; padding: 40px 20px; color: #80868b;
-  }
-  .cob-empty svg { opacity: .25; margin-bottom: 8px; }
-  .cob-empty p { font-size: 13px; font-weight: 500; margin: 0 0 4px; }
-  .cob-empty small { font-size: 12px; color: #9aa0a6; }
-
-  /* footer */
-  .cob-card-foot {
-    padding: 7px 16px; background: #f8f9fa;
-    border-top: 1px solid #e8eaed;
-    font-size: 11.5px; color: #80868b;
-  }
-
-  /* delete modal */
-  .cob-modal-overlay {
-    display: none; position: fixed; inset: 0;
-    background: rgba(0,0,0,0.45);
-    -webkit-backdrop-filter: blur(12px) saturate(130%);
-    backdrop-filter: blur(12px) saturate(130%);
-    z-index: 999999;
-    align-items: center; justify-content: center;
-  }
-  .cob-modal-overlay.open { display: flex; }
-  .cob-modal {
-    background: #fff; border-radius: 10px;
-    box-shadow: 0 12px 48px rgba(0,0,0,.28);
-    width: 100%; max-width: 420px; margin: 16px;
-    padding: 20px;
-    animation: cobModalIn .18s cubic-bezier(.2,.9,.3,1);
-    z-index: 1000000;
-  }
-  @keyframes cobModalIn { from { transform: scale(.96); opacity: 0; } to { transform: scale(1); opacity: 1; } }
-  .cob-modal-icon {
-    width: 36px; height: 36px; border-radius: 50%;
-    background: #fce8e6; display: flex; align-items: center; justify-content: center;
-    flex-shrink: 0; color: #c5221f;
-  }
-  .cob-modal h5 { font-size: 14px; font-weight: 600; margin: 0 0 4px; }
-  .cob-modal p  { font-size: 12.5px; color: #5f6368; margin: 0; line-height: 1.5; }
-  .cob-modal-btns { display: flex; gap: 8px; margin-top: 16px; }
-  .cob-modal-btns button {
-    flex: 1; padding: 7px; border-radius: 4px;
-    font-size: 12.5px; font-weight: 500; cursor: pointer;
-    font-family: inherit; border: 1px solid #dadce0;
-    transition: background .1s;
-  }
-  .cob-modal-cancel { background: #fff; color: #3c4043; }
-  .cob-modal-cancel:hover { background: #f8f9fa; }
-  .cob-modal-confirm { background: #c5221f; color: #fff; border-color: #c5221f; }
-  .cob-modal-confirm:hover { background: #a50e0e; }
-  .cob-modal-confirm:disabled { opacity: .6; cursor: not-allowed; }
-
-  /* toast */
-  .__cob-toast {
-    position: fixed; bottom: 20px; right: 20px; z-index: 9999;
-    padding: 9px 16px; border-radius: 6px;
-    font-size: 12.5px; font-weight: 500;
-    box-shadow: 0 2px 10px rgba(0,0,0,.15);
-    display: flex; align-items: center; gap: 7px;
-    font-family: 'Google Sans Text', sans-serif;
-    animation: cobToastIn .2s ease;
-  }
-  @keyframes cobToastIn { from { transform: translateY(10px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
-
-  /* search-active highlight */
-  tr.page-search-active td { background: #fef3ec !important; transition: background .4s; }
-
-  @media (max-width: 700px) {
-    .hide-sm { display: none !important; }
-  }
+  #cobTableScroll::-webkit-scrollbar{width:5px;height:5px;}
+  #cobTableScroll::-webkit-scrollbar-track{background:transparent;}
+  #cobTableScroll::-webkit-scrollbar-thumb{background:#d1d5db;border-radius:3px;}
+  .dark #cobTableScroll::-webkit-scrollbar-thumb{background:#4b5563;}
 </style>
 
-<div class="cob-page" style="padding: 20px 16px;">
+<div class="w-full select-none">
 
-  <!-- Stats -->
-  <div id="cobStatsRegion" class="vfm-progressive-region">
-    <div class="vfm-region-inner is-visible">
-      <div class="stats-row">
-        <div class="stat-tile">
-          <div class="stat-icon stat-icon-blue">
-            <i class="ti ti-clipboard-list"></i>
-          </div>
-          <div class="stat-body">
-            <div class="stat-label">Total</div>
-            <div class="stat-value">{{ total_processes }}</div>
-          </div>
-        </div>
-        <div class="stat-tile">
-          <div class="stat-icon stat-icon-amber">
-            <i class="ti ti-alert-circle"></i>
-          </div>
-          <div class="stat-body">
-            <div class="stat-label">Pending</div>
-            <div class="stat-value">{{ pending_count }}</div>
-            <div class="stat-sub">In progress</div>
-          </div>
-        </div>
-        <div class="stat-tile">
-          <div class="stat-icon stat-icon-green">
-            <i class="ti ti-check"></i>
-          </div>
-          <div class="stat-body">
-            <div class="stat-label">Completed</div>
-            <div class="stat-value">{{ completed_count }}</div>
-            <div class="stat-sub">Today &amp; earlier</div>
-          </div>
-        </div>
-        <div class="stat-tile">
-          <div class="stat-icon stat-icon-purple">
-            <i class="ti ti-calendar"></i>
-          </div>
-          <div class="stat-body">
-            <div class="stat-label">Business Date</div>
-            <div class="stat-value" style="font-size:13px;">{{ today|date:"d M Y" }}</div>
-            <div class="stat-sub">{{ today|date:"l" }}</div>
-          </div>
-        </div>
-      </div>
+  <!-- ═══════════════════════════════════════════════ -->
+  <!--  HEADER PANEL                                  -->
+  <!-- ═══════════════════════════════════════════════ -->
+  <div class="animate-panel-run relative overflow-hidden rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200/90 dark:border-zinc-800/90 p-4 mb-4
+              shadow-[0_1px_3px_rgba(0,0,0,0.04),0_4px_12px_-4px_rgba(0,0,0,0.03),inset_0_1px_0_rgba(255,255,255,0.9)]
+              dark:shadow-[0_1px_3px_rgba(0,0,0,0.2),0_4px_12px_-4px_rgba(0,0,0,0.3),inset_0_1px_0_rgba(255,255,255,0.04)]">
+    
+    <div class="animate-glaze-run [animation-delay:150ms] absolute -top-12 -right-12 w-32 h-32 bg-gradient-to-br from-orange-400/15 to-amber-400/0 dark:from-orange-600/5 rounded-full blur-3xl pointer-events-none"></div>
+    <div class="animate-glaze-run [animation-delay:300ms] absolute -bottom-10 -left-10 w-28 h-28 bg-gradient-to-tr from-teal-400/15 to-emerald-400/0 dark:from-teal-600/5 rounded-full blur-3xl pointer-events-none"></div>
+    
+    <div class="animate-glaze-run [animation-delay:200ms] absolute top-0 right-0 w-28 h-28 opacity-[0.14] dark:opacity-[0.05] text-zinc-900 dark:text-white pointer-events-none">
+      <svg width="112" height="112" viewBox="0 0 112 112" fill="none" stroke="currentColor" stroke-width="1.2">
+        <path d="M112 0 L0 112 M112 20 L20 112 M112 40 L40 112 M112 60 L60 112 M112 80 L80 112 M112 100 L100 112" stroke-dasharray="3 4"/>
+        <circle cx="112" cy="0" r="48" stroke-dasharray="1 5" />
+        <circle cx="112" cy="0" r="80" stroke-dasharray="1 6" />
+      </svg>
     </div>
-  </div>
+    <div class="animate-glaze-run [animation-delay:350ms] absolute bottom-0 left-0 w-28 h-28 opacity-[0.14] dark:opacity-[0.05] text-zinc-900 dark:text-white pointer-events-none">
+      <svg width="112" height="112" viewBox="0 0 112 112" fill="none" stroke="currentColor" stroke-width="1.2">
+        <path d="M0 112 L112 0 M0 92 L92 0 M0 72 L72 0 M0 52 L52 0 M0 32 L32 0 M0 12 L12 0" stroke-dasharray="3 4"/>
+        <circle cx="0" cy="112" r="48" stroke-dasharray="1 5" />
+        <circle cx="0" cy="112" r="80" stroke-dasharray="1 6" />
+      </svg>
+    </div>
 
-  <!-- Reports card -->
-  <div class="cob-card" id="cobTableRegion">
-    <div class="vfm-region-inner is-visible">
-
-      <!-- Card header -->
-      <div class="cob-card-head">
-        <span class="cob-card-title">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>
-          Recent Reports
-        </span>
-        <div class="cob-card-controls">
-          <select class="cob-select" data-cob-status-filter>
+    <div class="relative z-10">
+      <div class="flex items-start justify-between mb-4">
+        <div class="animate-element-run [animation-delay:200ms]">
+          <h1 class="text-base font-semibold text-zinc-900 dark:text-white tracking-tight">COB Reports</h1>
+          <p class="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">Manage and track your COB processes</p>
+        </div>
+        
+        <div class="animate-element-run [animation-delay:300ms] flex items-center gap-2">
+          <select id="cobStatusFilter" class="relative h-7 px-2.5 text-[11px] bg-white dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-600/20 transition-all cursor-pointer appearance-none pr-6">
             <option value="all">All Statuses</option>
             <option value="pending">Pending</option>
             <option value="completed">Completed</option>
           </select>
-          <div class="cob-dropdown" id="cobMoreMenu">
-            <button class="icon-btn" id="cobMoreToggle" title="More options">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg>
-            </button>
-            <div class="cob-dropdown-menu">
-              <button class="cob-dropdown-item" onclick="cobExportExcel()">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#137333" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-                Export as Excel
-              </button>
-              <button class="cob-dropdown-item" onclick="cobExportPdf()">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#c5221f" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-                Export as PDF
-              </button>
-              <hr class="cob-dropdown-divider">
-              <a class="cob-dropdown-item" href="{% url 'vfmDigitalSystem:cob' %}?new=1">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#c2410c" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                Start New COB
-              </a>
-            </div>
-          </div>
+          <button onclick="cobExportExcel()" class="inline-flex items-center gap-1.5 px-3 h-7 bg-gradient-to-b from-white to-zinc-50 dark:from-zinc-800 dark:to-zinc-850 text-zinc-700 dark:text-zinc-200 text-[11px] font-medium rounded-md border border-zinc-300 dark:border-zinc-700 shadow-[0_1.5px_2px_rgba(0,0,0,0.06),0_1px_0_rgba(0,0,0,0.02),inset_0_1px_0_rgba(255,255,255,0.8)] dark:shadow-[0_1.5px_2px_rgba(0,0,0,0.3),inset_0_1px_0_rgba(255,255,255,0.05)] transition-all duration-75 hover:from-white hover:to-zinc-100 dark:hover:from-zinc-750 dark:hover:to-zinc-800 hover:border-zinc-400/80 dark:hover:border-zinc-600 hover:-translate-y-[0.5px] active:translate-y-[1.5px] active:shadow-[inset_0_1.5px_3px_rgba(0,0,0,0.05)] dark:active:shadow-[inset_0_1.5px_3px_rgba(0,0,0,0.4)] cursor-pointer select-none">
+            <svg class="w-3 h-3 text-zinc-500 dark:text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+            Export Excel
+          </button>
+          <a href="{% url 'vfmDigitalSystem:cob' %}?new=1" class="inline-flex items-center gap-1.5 px-3 h-7 bg-gradient-to-b from-orange-500 via-orange-550 to-orange-600 dark:from-orange-600 dark:via-orange-650 dark:to-orange-700 text-white text-[11px] font-medium rounded-md border border-orange-600 dark:border-orange-700 border-t-orange-400/30 dark:border-t-orange-500/40 shadow-[0_2px_4px_rgba(234,88,12,0.2),0_1px_0_rgba(0,0,0,0.05),inset_0_1px_0_rgba(255,255,255,0.25)] transition-all duration-75 hover:from-orange-450 hover:to-orange-550 hover:brightness-[1.02] hover:-translate-y-[0.5px] active:translate-y-[1.5px] active:shadow-[inset_0_1.5px_3px_rgba(0,0,0,0.25)] cursor-pointer select-none">
+            <svg class="w-3 h-3 text-orange-50" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
+            New COB
+          </a>
         </div>
       </div>
 
-      <!-- Table -->
-      <div class="cob-table-wrap">
-        <table class="cob-table">
-          <thead>
-            <tr>
-              <th>ID</th>
-              <th>Business Date</th>
-              <th>Submitted By</th>
-              <th>Status</th>
-              <th class="hide-sm">Last Saved</th>
-              <th class="hide-sm">Completed At</th>
-              <th>Action</th>
-            </tr>
-          </thead>
-          <tbody id="cobTbody">
-            {% for draft in drafts %}
-            <tr data-cob-status="{% if draft.is_completed %}completed{% else %}pending{% endif %}"
-                data-search="{{ draft.id|default:'' }} {{ draft.for_date|date:'d M Y' }} {{ draft.updated_at|date:'d M Y H:i' }} {{ draft.completed_at|date:'d M Y H:i' }} {{ draft.operator_name|default:'' }} {{ draft.branch_department|default:'' }} {{ draft.user.get_full_name|default:draft.user.username }}">
-              <td><span class="cob-id">{{ draft.id|truncatechars:13 }}</span></td>
-              <td><span class="cob-date">{{ draft.for_date|date:"d M Y" }}</span></td>
-              <td><span class="cob-by">{{ draft.user.get_full_name|default:draft.user.username }}</span></td>
-              <td>
-                {% if draft.is_completed %}
-                  <span class="cob-badge badge-completed">
-                    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
-                    Completed
-                  </span>
-                {% else %}
-                  <span class="cob-badge badge-pending">
-                    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-                    Pending
-                  </span>
-                {% endif %}
-              </td>
-              <td class="hide-sm" style="color:#80868b;font-size:12px;">{{ draft.updated_at|date:"d M Y H:i" }}</td>
-              <td class="hide-sm" style="color:#80868b;font-size:12px;">
-                {% if draft.is_completed %}{{ draft.completed_at|date:"d M Y H:i" }}{% else %}<span style="color:#bdc1c6;">—</span>{% endif %}
-              </td>
-              <td>
-                {% if draft.is_completed %}
-                  <a href="{% url 'vfmDigitalSystem:cob_review' draft.id %}" class="act-btn act-primary">Review</a>
-                {% else %}
-                  <span style="display:inline-flex;gap:6px;align-items:center;">
-                    <a href="{% url 'vfmDigitalSystem:cob_draft' draft.id %}" class="act-btn act-primary">Continue</a>
-                    <button type="button" class="act-btn act-danger js-delete-draft"
-                            data-draft-id="{{ draft.id }}"
-                            data-draft-label="{{ draft.for_date|date:'d M Y' }}">
-                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></svg>
-                    </button>
-                  </span>
-                {% endif %}
-              </td>
-            </tr>
-            {% empty %}
-            <tr id="cob-empty-initial">
-              <td colspan="7">
-                <div class="cob-empty">
-                  <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
-                  <p>No COB Reports Yet</p>
-                  <small>Use the menu above to start your first COB process.</small>
-                </div>
-              </td>
-            </tr>
-            {% endfor %}
-            <tr id="cob-empty-state" style="display:none;">
-              <td colspan="7">
-                <div class="cob-empty">
-                  <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                  <p>No reports found</p>
-                  <small>Try adjusting your search or filter.</small>
-                </div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+      <!-- Stats Row -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+        <div class="animate-element-run [animation-delay:400ms] flex items-center gap-2 p-2 rounded-lg bg-zinc-50/80 dark:bg-zinc-850/50 border border-zinc-200/40 dark:border-zinc-800/50 shadow-[0_1px_2px_rgba(0,0,0,0.02),inset_0_1px_0_rgba(255,255,255,0.5)] dark:shadow-none hover:bg-zinc-100/80 dark:hover:bg-zinc-800/80 hover:-translate-y-[0.5px] transition-all duration-200">
+          <div class="w-6 h-6 rounded-md bg-zinc-200/80 dark:bg-zinc-700 flex items-center justify-center flex-shrink-0 shadow-[inset_0_1px_1px_rgba(0,0,0,0.05)] dark:shadow-none">
+            <svg class="w-3 h-3 text-zinc-600 dark:text-zinc-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 12h16.5m-16.5 3.75h16.5M3.75 19.5h16.5M5.625 4.5h12.75a1.875 1.875 0 0 1 0 3.75H5.625a1.875 1.875 0 0 1 0-3.75Z"/></svg>
+          </div>
+          <div><div class="text-[8px] uppercase tracking-wider text-zinc-500 dark:text-zinc-400 font-semibold">Total</div><div class="text-xs font-bold text-zinc-900 dark:text-white leading-tight">{{ total_processes }}</div></div>
+        </div>
+        
+        <div class="animate-element-run [animation-delay:480ms] flex items-center gap-2 p-2 rounded-lg bg-amber-50/60 dark:bg-amber-950/15 border border-amber-200/30 dark:border-amber-900/20 shadow-[0_1px_2px_rgba(0,0,0,0.01)] hover:bg-amber-100/40 dark:hover:bg-amber-950/25 hover:-translate-y-[0.5px] transition-all duration-200">
+          <div class="w-6 h-6 rounded-md bg-amber-200/70 dark:bg-amber-900/40 flex items-center justify-center flex-shrink-0 shadow-[inset_0_1px_1px_rgba(0,0,0,0.05)] dark:shadow-none">
+            <svg class="w-3 h-3 text-amber-700 dark:text-amber-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>
+          </div>
+          <div><div class="text-[8px] uppercase tracking-wider text-amber-600 dark:text-amber-400 font-semibold">Pending</div><div class="text-xs font-bold text-amber-700 dark:text-amber-300 leading-tight">{{ pending_count }}</div></div>
+        </div>
+        
+        <div class="animate-element-run [animation-delay:560ms] flex items-center gap-2 p-2 rounded-lg bg-green-50/60 dark:bg-green-950/15 border border-green-200/30 dark:border-green-900/20 shadow-[0_1px_2px_rgba(0,0,0,0.01)] hover:bg-green-100/40 dark:hover:bg-green-950/25 hover:-translate-y-[0.5px] transition-all duration-200">
+          <div class="w-6 h-6 rounded-md bg-green-200/70 dark:bg-green-900/40 flex items-center justify-center flex-shrink-0 shadow-[inset_0_1px_1px_rgba(0,0,0,0.05)] dark:shadow-none">
+            <svg class="w-3 h-3 text-green-700 dark:text-green-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>
+          </div>
+          <div><div class="text-[8px] uppercase tracking-wider text-green-600 dark:text-green-400 font-semibold">Completed</div><div class="text-xs font-bold text-green-700 dark:text-green-300 leading-tight">{{ completed_count }}</div></div>
+        </div>
+        
+        <div class="animate-element-run [animation-delay:640ms] flex items-center gap-2 p-2 rounded-lg bg-violet-50/60 dark:bg-violet-950/15 border border-violet-200/30 dark:border-violet-900/20 shadow-[0_1px_2px_rgba(0,0,0,0.01)] hover:bg-violet-100/40 dark:hover:bg-violet-950/25 hover:-translate-y-[0.5px] transition-all duration-200">
+          <div class="w-6 h-6 rounded-md bg-violet-200/70 dark:bg-violet-900/40 flex items-center justify-center flex-shrink-0 shadow-[inset_0_1px_1px_rgba(0,0,0,0.05)] dark:shadow-none">
+            <svg class="w-3 h-3 text-violet-700 dark:text-violet-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 0 1 2.25-2.25h13.5A2.25 2.25 0 0 1 21 7.5v11.25m-18 0A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75m-18 0v-7.5A2.25 2.25 0 0 1 5.25 9h13.5A2.25 2.25 0 0 1 21 11.25v7.5"/></svg>
+          </div>
+          <div><div class="text-[8px] uppercase tracking-wider text-violet-600 dark:text-violet-400 font-semibold">Business Date</div><div class="text-xs font-bold text-violet-700 dark:text-violet-300 leading-tight">{{ today|date:"d M Y" }}</div></div>
+        </div>
       </div>
-
-      {% if total_processes > 0 %}
-      <div class="cob-card-foot">
-        {{ total_processes }} process{{ total_processes|pluralize }} &middot; {{ pending_count }} pending &middot; {{ completed_count }} completed
-      </div>
-      {% endif %}
-
     </div>
   </div>
 
-</div><!-- /cob-page -->
+  <!-- ═══════════════════════════════════════════════ -->
+  <!--  REPORTS TABLE                                 -->
+  <!-- ═══════════════════════════════════════════════ -->
+  <div class="animate-element-run [animation-delay:700ms] bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg overflow-hidden">
+    <div class="overflow-auto w-full" style="max-height:520px;" id="cobTableScroll">
+      <table class="w-full text-left border-collapse whitespace-nowrap">
+        <thead class="sticky top-0 z-10 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-sm">
+          <tr class="border-b border-zinc-200 dark:border-zinc-800">
+            <th class="py-2 px-3 first:pl-4 cursor-pointer select-none hover:text-zinc-500 transition-colors">
+              <div class="flex items-center gap-0.5 text-[10px] font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">ID<svg class="w-3 h-3 text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m19 9-7 7-7-7"/></svg></div>
+            </th>
+            <th class="py-2 px-3 first:pl-4 cursor-pointer select-none hover:text-zinc-500 transition-colors">
+              <div class="flex items-center gap-0.5 text-[10px] font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">Business Date<svg class="w-3 h-3 text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m19 9-7 7-7-7"/></svg></div>
+            </th>
+            <th class="py-2 px-3 first:pl-4 text-[10px] font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">Submitted By</th>
+            <th class="py-2 px-3 first:pl-4 cursor-pointer select-none hover:text-zinc-500 transition-colors">
+              <div class="flex items-center gap-0.5 text-[10px] font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">Status<svg class="w-3 h-3 text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m19 9-7 7-7-7"/></svg></div>
+            </th>
+            <th class="py-2 px-3 first:pl-4 text-[10px] font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider hidden sm:table-cell">Last Saved</th>
+            <th class="py-2 px-3 first:pl-4 text-[10px] font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider hidden sm:table-cell">Completed At</th>
+            <th class="py-2 px-3 first:pl-4 last:pr-4 text-[10px] font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider text-right">Action</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-zinc-200 dark:divide-zinc-800" id="cobTbody">
+          {% for draft in drafts %}
+          <tr data-cob-status="{% if draft.is_completed %}completed{% else %}pending{% endif %}"
+              data-search="{{ draft.id|default:'' }} {{ draft.for_date|date:'d M Y' }} {{ draft.updated_at|date:'d M Y H:i' }} {{ draft.completed_at|date:'d M Y H:i' }} {{ draft.operator_name|default:'' }} {{ draft.branch_department|default:'' }} {{ draft.user.get_full_name|default:draft.user.username }}"
+              class="hover:bg-zinc-50 dark:hover:bg-white/5 transition-colors duration-150 cursor-pointer group">
+            <td class="py-2 px-3 first:pl-4"><span class="text-[10px] font-mono text-zinc-500 dark:text-zinc-400">{{ draft.id|truncatechars:13 }}</span></td>
+            <td class="py-2 px-3 first:pl-4"><span class="text-[11px] font-semibold text-zinc-900 dark:text-white">{{ draft.for_date|date:"d M Y" }}</span></td>
+            <td class="py-2 px-3 first:pl-4"><span class="text-[11px] text-zinc-600 dark:text-zinc-400">{{ draft.user.get_full_name|default:draft.user.username }}</span></td>
+            <td class="py-2 px-3 first:pl-4">
+              {% if draft.is_completed %}
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 text-[9px] font-medium rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400">
+                  <svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg>
+                  Completed
+                </span>
+              {% else %}
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 text-[9px] font-medium rounded-full bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-400 animate-pulse">
+                  <svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6l4 2"/></svg>
+                  Pending
+                </span>
+              {% endif %}
+            </td>
+            <td class="py-2 px-3 first:pl-4 hidden sm:table-cell"><span class="text-[10px] text-zinc-500 dark:text-zinc-400">{{ draft.updated_at|date:"d M Y H:i" }}</span></td>
+            <td class="py-2 px-3 first:pl-4 hidden sm:table-cell">
+              {% if draft.is_completed %}<span class="text-[10px] text-zinc-500 dark:text-zinc-400">{{ draft.completed_at|date:"d M Y H:i" }}</span>{% else %}<span class="text-[10px] text-zinc-300 dark:text-zinc-600">—</span>{% endif %}
+            </td>
+            <td class="py-2 px-3 first:pl-4 last:pr-4 text-right">
+              {% if draft.is_completed %}
+                <a href="{% url 'vfmDigitalSystem:cob_review' draft.id %}" class="inline-flex items-center gap-1 px-2.5 h-6.5 text-[10px] font-semibold rounded bg-gradient-to-b from-orange-500 via-orange-550 to-orange-600 text-white shadow-[0_2px_4px_rgba(234,88,12,0.2),inset_0_1px_0_rgba(255,255,255,0.25)] hover:from-orange-450 hover:to-orange-550 hover:-translate-y-[0.5px] active:translate-y-[1.5px] transition-all duration-75 no-underline">Review</a>
+              {% else %}
+                <span class="inline-flex items-center gap-1.5">
+                  <a href="{% url 'vfmDigitalSystem:cob_draft' draft.id %}" class="inline-flex items-center gap-1 px-2.5 h-6.5 text-[10px] font-semibold rounded bg-gradient-to-b from-orange-500 via-orange-550 to-orange-600 text-white shadow-[0_2px_4px_rgba(234,88,12,0.2),inset_0_1px_0_rgba(255,255,255,0.25)] hover:from-orange-450 hover:to-orange-550 hover:-translate-y-[0.5px] active:translate-y-[1.5px] transition-all duration-75 no-underline">Continue</a>
+                  <button type="button" class="size-6.5 inline-flex items-center justify-center rounded border border-zinc-200 dark:border-zinc-700 text-zinc-400 hover:text-red-600 hover:border-red-200 hover:bg-red-50 dark:hover:bg-red-950/20 transition-all duration-150 js-delete-draft"
+                          data-draft-id="{{ draft.id }}"
+                          data-draft-label="{{ draft.for_date|date:'d M Y' }}">
+                    <svg class="size-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.34 9m-4.72 0-.34-9m9.96-3.2s-1-.38-2.67-.34a48.474 48.474 0 0 0-5.54 0C7.1 2.924 6.1 4 6.1 5.39v1.07l-1.19.03a.75.75 0 0 0-.01 1.5l1.01-.03 1.15 13.07c.105 1.196 1.002 2.131 2.207 2.131h6.01c1.205 0 2.102-.935 2.207-2.131l1.15-13.07 1.01.03a.75.75 0 1 0 .01-1.5l-1.19-.03V5.39c0-1.39-1.01-2.466-2.41-2.625ZM10.5 8.25h3v11.25h-3V8.25Z"/></svg>
+                  </button>
+                </span>
+              {% endif %}
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="7">
+              <div class="text-center py-12 text-zinc-400">
+                <svg class="size-10 mx-auto mb-2.5 opacity-25" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path stroke-linecap="round" stroke-linejoin="round" d="M8 21h8M12 17v4"/></svg>
+                <p class="text-[13px] font-semibold mb-1">No COB Reports Yet</p>
+                <p class="text-[11px]">Click "New COB" above to start your first process.</p>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
 
-<!-- Delete modal -->
-<div class="cob-modal-overlay" id="cobDeleteOverlay">
-  <div class="cob-modal">
-    <div style="display:flex;align-items:flex-start;gap:12px;">
-      <div class="cob-modal-icon">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></svg>
+    {% if total_processes > 0 %}
+    <div class="px-4 py-2 bg-zinc-50/50 dark:bg-zinc-800/30 border-t border-zinc-200 dark:border-zinc-800 text-[10px] text-zinc-500 dark:text-zinc-400">
+      {{ total_processes }} process{{ total_processes|pluralize }} &middot; {{ pending_count }} pending &middot; {{ completed_count }} completed
+    </div>
+    {% endif %}
+  </div>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════ -->
+<!--  DELETE MODAL                                  -->
+<!-- ═══════════════════════════════════════════════ -->
+<div class="fixed inset-0 z-[99999] hidden items-center justify-center bg-black/40 backdrop-blur-sm" id="cobDeleteOverlay">
+  <div class="bg-white dark:bg-zinc-900 rounded-xl shadow-2xl w-full max-w-[400px] mx-4 p-5 animate-modal-in border border-zinc-200 dark:border-zinc-800">
+    <div class="flex items-start gap-3">
+      <div class="size-9 rounded-full bg-red-50 dark:bg-red-950/40 flex items-center justify-center shrink-0">
+        <svg class="size-4 text-red-600 dark:text-red-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.34 9m-4.72 0-.34-9m9.96-3.2s-1-.38-2.67-.34a48.474 48.474 0 0 0-5.54 0C7.1 2.924 6.1 4 6.1 5.39v1.07l-1.19.03a.75.75 0 0 0-.01 1.5l1.01-.03 1.15 13.07c.105 1.196 1.002 2.131 2.207 2.131h6.01c1.205 0 2.102-.935 2.207-2.131l1.15-13.07 1.01.03a.75.75 0 1 0 .01-1.5l-1.19-.03V5.39c0-1.39-1.01-2.466-2.41-2.625ZM10.5 8.25h3v11.25h-3V8.25Z"/></svg>
       </div>
       <div>
-        <h5>Delete pending COB?</h5>
-        <p id="cobDeleteText">This will permanently remove the draft and its data.</p>
+        <h5 class="text-sm font-semibold text-zinc-900 dark:text-white mb-1">Delete pending COB?</h5>
+        <p class="text-[12px] text-zinc-500 dark:text-zinc-400 leading-relaxed" id="cobDeleteText">This will permanently remove the draft and its data.</p>
       </div>
     </div>
-    <div class="cob-modal-btns">
-      <button class="cob-modal-cancel" id="cobDeleteCancel">Cancel</button>
-      <button class="cob-modal-confirm" id="cobDeleteConfirm">Delete</button>
+    <div class="flex gap-2 mt-4">
+      <button class="flex-1 h-8 text-[12px] font-medium rounded-md border border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors duration-150" id="cobDeleteCancel">Cancel</button>
+      <button class="flex-1 h-8 text-[12px] font-semibold rounded-md bg-red-600 text-white hover:bg-red-700 transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed" id="cobDeleteConfirm">Delete</button>
     </div>
   </div>
 </div>
 
-<template id="cobTableSkeletonTemplate">{% include "vfmDigitalSystem/includes/skeletons/cob-table.html" %}</template>
+</div>
 
 <script>
 document.addEventListener('DOMContentLoaded', function () {
-  /* ── helpers ── */
+
   function toast(msg, ok) {
-    document.querySelectorAll('.__cob-toast').forEach(function(t){ t.remove(); });
+    document.querySelectorAll('[data-cob-toast]').forEach(function(t){ t.remove(); });
     var el = document.createElement('div');
-    el.className = '__cob-toast';
-    el.style.cssText = 'background:' + (ok ? '#1e8e3e' : '#d93025') + ';color:#fff;';
-    el.innerHTML = (ok ? '✓ ' : '✗ ') + msg;
+    el.setAttribute('data-cob-toast', '');
+    el.className = 'fixed bottom-5 right-5 z-[9999] px-3.5 py-2.5 rounded-lg text-[12px] font-semibold text-white shadow-lg flex items-center gap-2 animate-toast-in';
+    el.style.background = ok ? '#059669' : '#dc2626';
+    el.innerHTML = (ok ? '<svg class="size-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg>' : '<svg class="size-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/></svg>') + msg;
     document.body.appendChild(el);
-    setTimeout(function(){ el.style.transition='opacity .25s'; el.style.opacity='0'; setTimeout(function(){ el.remove(); }, 260); }, 2400);
+    setTimeout(function(){ el.style.transition='opacity .3s'; el.style.opacity='0'; setTimeout(function(){ el.remove(); }, 300); }, 2500);
   }
 
   function getCookie(name) {
@@ -451,38 +261,20 @@ document.addEventListener('DOMContentLoaded', function () {
     return m ? decodeURIComponent(m[1]) : '';
   }
 
-  /* ── dropdown toggle ── */
-  var moreMenu = document.getElementById('cobMoreMenu');
-  var moreToggle = document.getElementById('cobMoreToggle');
-  if (moreToggle && moreMenu) {
-    moreToggle.addEventListener('click', function(e){ e.stopPropagation(); moreMenu.classList.toggle('open'); });
-    document.addEventListener('click', function(){ moreMenu.classList.remove('open'); });
-  }
-
-  /* ── status filter (client-side) ── */
-  var statusFilter = document.querySelector('[data-cob-status-filter]');
-  var allRows = Array.from(document.querySelectorAll('[data-cob-status]'));
-  var emptyState = document.getElementById('cob-empty-state');
+  /* ── Filter ── */
+  var statusFilter = document.getElementById('cobStatusFilter');
+  var allRows = Array.from(document.querySelectorAll('#cobTbody tr[data-cob-status]'));
 
   function applyFilter() {
-    var val = statusFilter ? statusFilter.value : 'all';
-    var q = (window._cobSearchQuery || '').toLowerCase().trim();
-    var visible = 0;
+    var status = statusFilter ? statusFilter.value : 'all';
     allRows.forEach(function(row) {
-      var matchStatus = val === 'all' || row.dataset.cobStatus === val;
-      var matchSearch = !q || (row.dataset.search || '').toLowerCase().includes(q);
-      var show = matchStatus && matchSearch;
-      row.style.display = show ? '' : 'none';
-      if (show) visible++;
+      row.style.display = (status === 'all' || row.dataset.cobStatus === status) ? '' : 'none';
     });
-    if (emptyState) emptyState.style.display = visible === 0 ? '' : 'none';
   }
 
-  if (statusFilter) {
-    statusFilter.addEventListener('change', function() { applyFilter(); fetchCobTable(); });
-  }
+  if (statusFilter) statusFilter.addEventListener('change', applyFilter);
 
-  /* ── delete ── */
+  /* ── Delete modal ── */
   var overlay = document.getElementById('cobDeleteOverlay');
   var deleteText = document.getElementById('cobDeleteText');
   var cancelBtn = document.getElementById('cobDeleteCancel');
@@ -497,14 +289,14 @@ document.addEventListener('DOMContentLoaded', function () {
         pendingDeleteId = btn.dataset.draftId || '';
         var label = btn.dataset.draftLabel || 'this draft';
         if (deleteText) deleteText.textContent = 'This will permanently delete the pending COB draft for ' + label + '.';
-        if (overlay) overlay.classList.add('open');
+        if (overlay) { overlay.classList.add('flex'); overlay.classList.remove('hidden'); }
       });
     });
   }
   attachDeleteHandlers();
 
-  if (cancelBtn) cancelBtn.addEventListener('click', function(){ overlay.classList.remove('open'); });
-  if (overlay) overlay.addEventListener('click', function(e){ if (e.target === overlay) overlay.classList.remove('open'); });
+  if (cancelBtn) cancelBtn.addEventListener('click', function(){ overlay.classList.add('hidden'); overlay.classList.remove('flex'); });
+  if (overlay) overlay.addEventListener('click', function(e){ if (e.target === overlay) { overlay.classList.add('hidden'); overlay.classList.remove('flex'); } });
 
   if (confirmBtn) {
     confirmBtn.addEventListener('click', async function() {
@@ -521,10 +313,10 @@ document.addEventListener('DOMContentLoaded', function () {
         var data = await r.json();
         if (!r.ok || !data.success) throw new Error(data.error || 'Failed to delete draft');
         sessionStorage.setItem('cobReportsToast', data.message || 'Pending COB draft deleted.');
-        overlay.classList.remove('open');
+        overlay.classList.add('hidden'); overlay.classList.remove('flex');
         window.location.reload();
       } catch(err) {
-        overlay.classList.remove('open');
+        overlay.classList.add('hidden'); overlay.classList.remove('flex');
         toast(err.message || 'Failed to delete draft', false);
       } finally {
         confirmBtn.disabled = false;
@@ -534,151 +326,11 @@ document.addEventListener('DOMContentLoaded', function () {
     });
   }
 
-  /* ── queued toast ── */
   var queued = sessionStorage.getItem('cobReportsToast');
   if (queued) { sessionStorage.removeItem('cobReportsToast'); toast(queued, true); }
 
-  /* ── AJAX fetch ── */
-  var skel = window.VfmSkeleton;
-  var tableRegion = document.getElementById('cobTableRegion');
-  var tableSkeletonTemplate = document.getElementById('cobTableSkeletonTemplate');
-  var tableSkeletonHtml = tableSkeletonTemplate ? tableSkeletonTemplate.innerHTML : '';
-  var apiUrl = "{% url 'vfmDigitalSystem:api_cob_reports_table' %}";
-  var fetchController = null;
-  var MIN_SKEL = 180;
-
-  function buildRowsHtml(rowsData) {
-    if (!rowsData || !rowsData.length) return '';
-    var esc = function(s){ return (s===null||s===undefined)?'':String(s).replace(/"/g,'&quot;').replace(/</g,'&lt;'); };
-    return rowsData.map(function(r) {
-      var id = r.id || '';
-      var idDisplay = id.substring(0,12) + (id.length>12?'…':'');
-      var forDate = r.for_date_display || '';
-      var submittedBy = r.submitted_by || '';
-      var updatedAt = r.updated_at ? new Date(r.updated_at).toLocaleString() : '';
-      var completedAt = r.completed_at ? new Date(r.completed_at).toLocaleString() : '';
-      var statusBadge = r.is_completed
-        ? '<span class="cob-badge badge-completed"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg> Completed</span>'
-        : '<span class="cob-badge badge-pending"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> Pending</span>';
-      var actionHtml = r.is_completed
-        ? '<a href="' + (r.review_url||'#') + '" class="act-btn act-primary">Review</a>'
-        : '<span style="display:inline-flex;gap:6px;align-items:center;"><a href="' + r.detail_url + '" class="act-btn act-primary">Continue</a><button type="button" class="act-btn act-danger js-delete-draft" data-draft-id="' + esc(r.id) + '" data-draft-label="' + esc(forDate) + '"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></svg></button></span>';
-      var dataSearch = [id,forDate,updatedAt,completedAt,submittedBy,r.operator_name||'',r.branch_department||''].join(' ');
-      return '<tr data-cob-status="'+(r.is_completed?'completed':'pending')+'" data-search="'+esc(dataSearch)+'"><td><span class="cob-id">'+idDisplay+'</span></td><td><span class="cob-date">'+esc(forDate)+'</span></td><td><span class="cob-by">'+esc(submittedBy)+'</span></td><td>'+statusBadge+'</td><td class="hide-sm" style="color:#80868b;font-size:12px;">'+esc(updatedAt)+'</td><td class="hide-sm" style="color:#80868b;font-size:12px;">'+(r.is_completed?esc(completedAt):'<span style="color:#bdc1c6;">—</span>')+'</td><td>'+actionHtml+'</td></tr>';
-    }).join('');
-  }
-
-  function fetchCobTable(opts) {
-    opts = opts || {};
-    var q = opts.q !== undefined ? opts.q : (window._cobSearchQuery || '');
-    var status = opts.status || (statusFilter ? statusFilter.value : 'all');
-    if (fetchController) fetchController.abort();
-    fetchController = new AbortController();
-    var signal = fetchController.signal;
-    var skStart = Date.now();
-
-    if (skel && tableRegion && tableSkeletonHtml.trim()) {
-      skel.applySkeleton(tableRegion, tableSkeletonHtml);
-    }
-
-    var url = apiUrl + '?q=' + encodeURIComponent(q) + '&status=' + encodeURIComponent(status) + '&page=1';
-    fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' }, signal: signal, cache: 'no-store' })
-      .then(function(r){ return r.json(); })
-      .then(function(data) {
-        var elapsed = Date.now() - skStart;
-        var wait = elapsed < MIN_SKEL ? MIN_SKEL - elapsed : 0;
-        setTimeout(function() {
-          var rowsHtml = buildRowsHtml(data.rows || []);
-          var emptyRow = '<tr><td colspan="7"><div class="cob-empty"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><p>No reports found</p><small>Try adjusting your search or filter.</small></div></td></tr>';
-          var tableHtml = '<div class="cob-table-wrap"><table class="cob-table"><thead><tr><th>ID</th><th>Business Date</th><th>Submitted By</th><th>Status</th><th class="hide-sm">Last Saved</th><th class="hide-sm">Completed At</th><th>Action</th></tr></thead><tbody>' + (rowsHtml || emptyRow) + '</tbody></table></div>';
-          if (skel && tableRegion) {
-            skel.setContent(tableRegion, tableHtml);
-            skel.finishSwap(tableRegion);
-          }
-          attachDeleteHandlers();
-        }, wait);
-      })
-      .catch(function(err) {
-        if (err && err.name === 'AbortError') return;
-        if (skel && tableRegion) {
-          skel.setError(tableRegion, err.message || 'Error loading results', function(){ fetchCobTable(); });
-        }
-      });
-  }
-
-  /* ── page search integration ── */
-  window._cobSearchQuery = '';
-
-  var applyCobSearch = function(query) {
-    window._cobSearchQuery = (query || '').trim();
-    applyFilter();
-    fetchCobTable({ q: window._cobSearchQuery });
-  };
-
-  var clearCobSearch = function(inputEl) {
-    window._cobSearchQuery = '';
-    if (inputEl) inputEl.value = '';
-    applyFilter();
-    fetchCobTable({ q: '' });
-  };
-
-  if (window.VfmPageSearch) {
-    window.VfmPageSearch.register(
-      function(path){ return /\/vfmDigitalSystem\/cob-reports\/?$/.test(path); },
-      function(query, inputEl) {
-        var resultsEl = document.getElementById('topbarPageSearchResults');
-        if (!resultsEl) return;
-        var q = (query || '').trim();
-        if (!q) { resultsEl.classList.add('d-none'); clearCobSearch(inputEl); return; }
-
-        var escHtml = function(v){ return String(v||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); };
-        var rows = Array.from(document.querySelectorAll('tbody tr[data-search]'));
-        var entries = []; var dedupe = new Set();
-        rows.forEach(function(r) {
-          var cols = r.querySelectorAll('td');
-          [['ID',0],['Business Date',1],['Submitted By',2],['Status',3],['Completed At',5]].forEach(function(pair){
-            var val = (cols[pair[1]] ? cols[pair[1]].textContent : '').trim();
-            var key = pair[0]+'|'+val;
-            if (!val || val==='—' || dedupe.has(key)) return;
-            if (val.toLowerCase().includes(q.toLowerCase())) { dedupe.add(key); entries.push({row:r,field:pair[0],value:val}); }
-          });
-        });
-
-        applyCobSearch(q);
-
-        if (!entries.length) {
-          resultsEl.innerHTML = '<div class="px-3 py-2 text-muted" style="font-size:0.85rem;">No matches found</div>';
-          resultsEl.classList.remove('d-none'); return;
-        }
-        var qRe = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'gi');
-        var html = entries.slice(0,12).map(function(m){
-          var label = escHtml(m.field+': '+m.value);
-          return '<button type="button" class="list-group-item list-group-item-action text-start border-0 p-2" style="font-size:0.85rem;width:100%;text-align:left;">'+label.replace(qRe,function(match){ return '<strong>'+match+'</strong>'; })+'</button>';
-        }).join('');
-        resultsEl.innerHTML = '<div class="list-group list-group-flush">'+html+'</div>';
-        resultsEl.classList.remove('d-none');
-        Array.from(resultsEl.querySelectorAll('button')).forEach(function(btn,idx){
-          btn.addEventListener('click', function(){
-            var sel = entries[idx].value;
-            var ti = inputEl || document.getElementById('topbarPageSearchInput');
-            if (ti) { ti.value = sel; ti.focus(); }
-            applyCobSearch(sel);
-            var target = entries[idx].row;
-            if (target) { target.scrollIntoView({behavior:'smooth',block:'center'}); target.classList.add('page-search-active'); setTimeout(function(){ target.classList.remove('page-search-active'); },1600); }
-            resultsEl.classList.add('d-none');
-          });
-        });
-      },
-      { placeholder: 'Search COB reports by ID, date, name, status…', onClear: function(inputEl){ clearCobSearch(inputEl); } }
-    );
-    try { window.VfmPageSearch.applyPlaceholder(document.getElementById('topbarPageSearchInput')); } catch(e){}
-  }
-
-  if (skel) { skel.progressiveReveal(document.body, '#cobStatsRegion, #cobTableRegion', 65); }
-
-  /* ── export stubs ── */
-  window.cobExportExcel = function(){ toast('Excel export not yet implemented', false); };
-  window.cobExportPdf   = function(){ toast('PDF export not yet implemented', false); };
+  window.cobExportExcel = function(){ toast('Excel export coming soon', false); };
+  window.cobExportPdf   = function(){ toast('PDF export coming soon', false); };
 });
 </script>
 {% endblock %}
