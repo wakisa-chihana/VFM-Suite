@@ -11,7 +11,7 @@ from django.contrib.admin import SimpleListFilter
 from userManagement import models
 from .models import (
     Batch, BatchTransaction, BatchApprovalGroup, BatchApprovalMember,
-    BatchSupportingDocument, BatchAuditLog, BatchComment
+    BatchSupportingDocument, BatchAuditLog, BatchComment, BatchApprover
 )
 
 
@@ -144,8 +144,8 @@ class BatchTransactionInline(admin.TabularInline):
 
 class BatchApprovalMemberInline(admin.TabularInline):
     model = BatchApprovalMember
-    fields = ['full_name', 'title', 'initials', 'has_approved', 'approved_at']
-    readonly_fields = ['created_at']
+    fields = ['user', 'full_name', 'title', 'initials', 'has_approved', 'approved_at']
+    readonly_fields = ['full_name', 'title', 'initials', 'created_at']
     extra = 1
     classes = ['collapse']
     
@@ -512,9 +512,9 @@ class BatchApprovalMemberAdmin(admin.ModelAdmin):
         'status_badge', 'approved_at_display', 'delegation_info'
     ]
     list_filter = ['has_approved']
-    search_fields = ['full_name', 'title', 'user__username', 'approval_group__group_name']
+    search_fields = ['user__username', 'user__first_name', 'user__last_name', 'approval_group__group_name']
     list_select_related = ['approval_group', 'user', 'delegated_to']
-    readonly_fields = ['created_at']
+    readonly_fields = ['full_name', 'title', 'initials', 'created_at']
     
     def group_link(self, obj):
         url = reverse('admin:batchProcessing_batchapprovalgroup_change', args=[obj.approval_group.pk])
@@ -544,6 +544,7 @@ class BatchApprovalMemberAdmin(admin.ModelAdmin):
             )
         return '-'
     delegation_info.short_description = 'Delegation'
+    
 
 
 @admin.register(BatchSupportingDocument)
@@ -728,3 +729,39 @@ class BatchCommentAdmin(admin.ModelAdmin):
         return super().get_queryset(request).annotate(
             reply_count=Count('replies', filter=models.Q(replies__is_deleted=False))
         )
+    
+# Add to your admin.py
+
+@admin.register(BatchApprover)
+class BatchApproverAdmin(admin.ModelAdmin):
+    list_display = ['user', 'full_name', 'email', 'is_active', 'created_at']
+    list_filter = ['is_active', 'created_at']
+    search_fields = ['user__username', 'user__first_name', 'user__last_name', 'user__email']
+    list_select_related = ['user']
+    readonly_fields = ['created_at']
+    
+    fieldsets = (
+        ('Approver Information', {
+            'fields': ('user', 'is_active')
+        }),
+        ('Audit', {
+            'fields': ('created_by', 'created_at'),
+            'classes': ('collapse',)
+        }),
+    )
+    
+    def full_name(self, obj):
+        return obj.user.get_full_name()
+    full_name.short_description = 'Full Name'
+    
+    def email(self, obj):
+        return obj.user.email
+    email.short_description = 'Email'
+    
+    def save_model(self, request, obj, form, change):
+        if not change:
+            obj.created_by = request.user
+        obj.save()
+    
+    def get_queryset(self, request):
+        return super().get_queryset(request).select_related('user')
