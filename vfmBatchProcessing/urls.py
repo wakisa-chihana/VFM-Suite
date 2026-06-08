@@ -14,5 +14,6 @@ urlpatterns = [
 
     #authoriser urls
     path('authoriser/dashboard/', views.dashboardAuthorisers, name='authoriser_dashboard'),
+    path('authoriser/transactions/batch/', views.authoriseBatchTransaction, name='authoriser_batch_transactions'),
 
 ]

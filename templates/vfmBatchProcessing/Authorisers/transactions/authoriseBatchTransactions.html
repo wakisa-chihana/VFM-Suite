@@ -1,0 +1,1227 @@
+{% extends "vfmBatchProcessing/Authorisers/includes/base.html" %}
+
+{% block title %}Authoriser Dashboard{% endblock %}
+
+{% block content %}
+
+<div class="px-4 py-4 max-w-7xl mx-auto">
+<style>
+  @keyframes highEndPanelEntrance {
+    0% { opacity: 0; transform: translateY(24px) scale(0.985); filter: blur(6px); }
+    100% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+  }
+  @keyframes complexElementReveal {
+    0% { opacity: 0; transform: translateY(10px); }
+    100% { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes ambientBlurGlaze {
+    0% { opacity: 0; transform: scale(0.8) rotate(-5deg); }
+    100% { opacity: 1; transform: scale(1) rotate(0deg); }
+  }
+  @keyframes rowIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes shimmer {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+  }
+  @keyframes spin {
+    to { transform: rotate(360deg); }
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: .65; }
+  }
+  @keyframes slideInRight {
+    from { transform: translateX(100%); opacity: 0; }
+    to { transform: translateX(0); opacity: 1; }
+  }
+  @keyframes slideOutRight {
+    from { transform: translateX(0); opacity: 1; }
+    to { transform: translateX(100%); opacity: 0; }
+  }
+  @keyframes modalFadeIn {
+    from { opacity: 0; backdrop-filter: blur(0px); }
+    to { opacity: 1; backdrop-filter: blur(4px); }
+  }
+  @keyframes modalScaleIn {
+    from { transform: scale(0.95); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+  }
+  
+  .animate-panel-run { animation: highEndPanelEntrance 2000ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+  .animate-element-run { animation: complexElementReveal 1400ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+  .animate-glaze-run { animation: ambientBlurGlaze 2000ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+  .row-visible { animation: rowIn 0.35s ease-out both; }
+  .animate-spin { animation: spin 0.9s linear infinite; }
+  .animate-pulse { animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+  
+  /* Skeleton Loader Styles */
+  .skel-line, .skel-block, .skel-circle {
+    background: linear-gradient(90deg, #e4e4e7 25%, #f4f4f5 50%, #e4e4e7 75%);
+    background-size: 200% 100%;
+    animation: shimmer 1.8s ease-in-out infinite;
+    border-radius: 3px;
+  }
+  .skel-line { height: 10px; }
+  .skel-circle { border-radius: 50%; }
+  .dark .skel-line, .dark .skel-block, .dark .skel-circle {
+    background: linear-gradient(90deg, #3f3f46 25%, #52525b 50%, #3f3f46 75%);
+    background-size: 200% 100%;
+  }
+  
+  /* Custom Scrollbar */
+  #tableScroll::-webkit-scrollbar { width: 5px; height: 5px; }
+  #tableScroll::-webkit-scrollbar-track { background: transparent; }
+  #tableScroll::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 3px; }
+  .dark #tableScroll::-webkit-scrollbar-thumb { background: #4b5563; }
+  
+  /* Custom Checkbox */
+  .checkbox-custom {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 14px;
+    height: 14px;
+    border: 1.5px solid #d1d5db;
+    border-radius: 3px;
+    background: white;
+    cursor: pointer;
+    position: relative;
+    transition: all 0.1s ease;
+  }
+  .dark .checkbox-custom {
+    background: #27272a;
+    border-color: #52525b;
+  }
+  .checkbox-custom:checked {
+    background: #ea580c;
+    border-color: #ea580c;
+  }
+  .checkbox-custom:checked::after {
+    content: '';
+    position: absolute;
+    left: 3px;
+    top: 0px;
+    width: 4px;
+    height: 8px;
+    border: solid white;
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+  }
+  .checkbox-custom:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  /* Toast Notifications Container */
+  #toast-container {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    z-index: 10000;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    pointer-events: none;
+  }
+  .toast {
+    min-width: 280px;
+    max-width: 380px;
+    background: white;
+    border-radius: 12px;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.12), 0 2px 8px rgba(0,0,0,0.06);
+    pointer-events: auto;
+    animation: slideInRight 0.3s ease-out forwards;
+    overflow: hidden;
+  }
+  .dark .toast {
+    background: #18181b;
+    border: 1px solid #3f3f46;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.4);
+  }
+  .toast.toast-hiding {
+    animation: slideOutRight 0.3s ease-in forwards;
+  }
+  .toast-content {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 14px 16px;
+  }
+  .toast-icon {
+    flex-shrink: 0;
+    width: 20px;
+    height: 20px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .toast-message {
+    flex: 1;
+    font-size: 12px;
+    font-weight: 500;
+    color: #18181b;
+    line-height: 1.4;
+  }
+  .dark .toast-message {
+    color: #f4f4f5;
+  }
+  .toast-close {
+    flex-shrink: 0;
+    width: 20px;
+    height: 20px;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    color: #9ca3af;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 4px;
+    transition: all 0.1s;
+  }
+  .toast-close:hover {
+    background: #f4f4f5;
+    color: #3f3f46;
+  }
+  .dark .toast-close:hover {
+    background: #3f3f46;
+    color: #e4e4e7;
+  }
+  .toast-progress {
+    height: 3px;
+    width: 100%;
+    background: #e4e4e7;
+  }
+  .dark .toast-progress {
+    background: #3f3f46;
+  }
+  .toast-progress-bar {
+    height: 100%;
+    width: 100%;
+    background: #ea580c;
+    animation: progress-shrink 4s linear forwards;
+  }
+  .toast-success .toast-icon { background: #dcfce7; color: #16a34a; }
+  .toast-error .toast-icon { background: #fee2e2; color: #dc2626; }
+  .toast-warning .toast-icon { background: #fef3c7; color: #d97706; }
+  .toast-info .toast-icon { background: #dbeafe; color: #2563eb; }
+  .dark .toast-success .toast-icon { background: #14532d; color: #4ade80; }
+  .dark .toast-error .toast-icon { background: #7f1d1d; color: #f87171; }
+  .dark .toast-warning .toast-icon { background: #78350f; color: #fbbf24; }
+  .dark .toast-info .toast-icon { background: #1e3a8a; color: #60a5fa; }
+  @keyframes progress-shrink {
+    from { width: 100%; }
+    to { width: 0%; }
+  }
+
+  /* Modal Overlay */
+  .modal-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0,0,0,0.5);
+    backdrop-filter: blur(4px);
+    z-index: 10001;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    animation: modalFadeIn 0.2s ease-out;
+  }
+  .modal-container {
+    background: white;
+    border-radius: 16px;
+    width: 90%;
+    max-width: 420px;
+    box-shadow: 0 25px 50px -12px rgba(0,0,0,0.25);
+    animation: modalScaleIn 0.2s ease-out;
+    overflow: hidden;
+  }
+  .dark .modal-container {
+    background: #18181b;
+    border: 1px solid #3f3f46;
+  }
+  .modal-header {
+    padding: 20px 24px 0 24px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .modal-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .modal-icon.warning { background: #fef3c7; color: #d97706; }
+  .modal-icon.success { background: #dcfce7; color: #16a34a; }
+  .modal-icon.error { background: #fee2e2; color: #dc2626; }
+  .modal-icon.info { background: #dbeafe; color: #2563eb; }
+  .dark .modal-icon.warning { background: #78350f; color: #fbbf24; }
+  .dark .modal-icon.success { background: #14532d; color: #4ade80; }
+  .dark .modal-icon.error { background: #7f1d1d; color: #f87171; }
+  .dark .modal-icon.info { background: #1e3a8a; color: #60a5fa; }
+  .modal-title {
+    font-size: 18px;
+    font-weight: 600;
+    color: #18181b;
+  }
+  .dark .modal-title { color: #f4f4f5; }
+  .modal-body {
+    padding: 16px 24px;
+    font-size: 13px;
+    color: #3f3f46;
+    line-height: 1.5;
+  }
+  .dark .modal-body { color: #a1a1aa; }
+  .modal-footer {
+    padding: 16px 24px 20px 24px;
+    display: flex;
+    gap: 12px;
+    justify-content: flex-end;
+    border-top: 1px solid #e4e4e7;
+  }
+  .dark .modal-footer { border-top-color: #3f3f46; }
+  .modal-btn {
+    padding: 8px 16px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s;
+    border: none;
+  }
+  .modal-btn-primary {
+    background: #ea580c;
+    color: white;
+  }
+  .modal-btn-primary:hover {
+    background: #c2410c;
+  }
+  .modal-btn-secondary {
+    background: #f4f4f5;
+    color: #3f3f46;
+  }
+  .modal-btn-secondary:hover {
+    background: #e4e4e7;
+  }
+  .dark .modal-btn-secondary {
+    background: #3f3f46;
+    color: #e4e4e7;
+  }
+  .dark .modal-btn-secondary:hover {
+    background: #52525b;
+  }
+  .modal-btn-danger {
+    background: #dc2626;
+    color: white;
+  }
+  .modal-btn-danger:hover {
+    background: #b91c1c;
+  }
+</style>
+
+<div class="w-full select-none">
+
+  <!-- MAIN PANEL CARD -->
+  <div class="animate-panel-run relative overflow-hidden rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200/90 dark:border-zinc-800/90 p-4 mb-4 shadow-[0_4px_12px_-4px_rgba(0,0,0,0.03),inset_0_1px_0_rgba(255,255,255,0.9)] dark:shadow-[0_4px_12px_-4px_rgba(0,0,0,0.4),inset_0_1px_0_rgba(255,255,255,0.04)]">
+    
+    <!-- Ambient Blur Glaze Effects -->
+    <div class="animate-glaze-run [animation-delay:150ms] absolute -top-12 -right-12 w-32 h-32 bg-gradient-to-br from-orange-400/15 to-amber-400/0 dark:from-orange-600/5 rounded-full blur-3xl pointer-events-none"></div>
+    <div class="animate-glaze-run [animation-delay:300ms] absolute -bottom-10 -left-10 w-28 h-28 bg-gradient-to-tr from-teal-400/15 to-emerald-400/0 dark:from-teal-600/5 rounded-full blur-3xl pointer-events-none"></div>
+    
+    <div class="animate-glaze-run [animation-delay:200ms] absolute top-0 right-0 w-28 h-28 opacity-[0.14] dark:opacity-[0.05] text-zinc-900 dark:text-white pointer-events-none">
+      <svg width="112" height="112" viewBox="0 0 112 112" fill="none" stroke="currentColor" stroke-width="1.2">
+        <path d="M112 0 L0 112 M112 20 L20 112 M112 40 L40 112 M112 60 L60 112 M112 80 L80 112 M112 100 L100 112" stroke-dasharray="3 4"/>
+        <circle cx="112" cy="0" r="48" stroke-dasharray="1 5" />
+        <circle cx="112" cy="0" r="80" stroke-dasharray="1 6" />
+      </svg>
+    </div>
+    <div class="animate-glaze-run [animation-delay:350ms] absolute bottom-0 left-0 w-28 h-28 opacity-[0.14] dark:opacity-[0.05] text-zinc-900 dark:text-white pointer-events-none">
+      <svg width="112" height="112" viewBox="0 0 112 112" fill="none" stroke="currentColor" stroke-width="1.2">
+        <path d="M0 112 L112 0 M0 92 L92 0 M0 72 L72 0 M0 52 L52 0 M0 32 L32 0 M0 12 L12 0" stroke-dasharray="3 4"/>
+        <circle cx="0" cy="112" r="48" stroke-dasharray="1 5" />
+        <circle cx="0" cy="112" r="80" stroke-dasharray="1 6" />
+      </svg>
+    </div>
+
+    <div class="relative z-10">
+      <div class="flex items-start justify-between mb-4">
+        <div class="animate-element-run [animation-delay:200ms]">
+          <h1 class="text-base font-semibold text-zinc-900 dark:text-white tracking-tight">Authoriser Dashboard</h1>
+          <p class="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">Review and approve pending batch payment requests</p>
+        </div>
+        
+        <div class="animate-element-run [animation-delay:300ms] flex items-center gap-2">
+          <div class="inline-flex items-center gap-1.5 px-3 h-7 bg-gradient-to-b from-white to-zinc-50 dark:from-zinc-800 dark:to-zinc-850 text-zinc-700 dark:text-zinc-200 text-[11px] font-medium rounded-md border border-zinc-300 dark:border-zinc-700 shadow-[0_1.5px_2px_rgba(0,0,0,0.06),inset_0_1px_0_rgba(255,255,255,0.8)] dark:shadow-[0_1.5px_2px_rgba(0,0,0,0.3),inset_0_1px_0_rgba(255,255,255,0.05)]">
+            <svg class="w-3 h-3 text-zinc-500 dark:text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 5.25h16.5m-16.5 4.5h16.5m-16.5 4.5h16.5m-16.5 4.5h16.5"/></svg>
+            Filter
+          </div>
+          <button id="bulkApproveBtn" class="inline-flex items-center gap-1.5 px-3 h-7 bg-gradient-to-b from-orange-500 via-orange-550 to-orange-600 dark:from-orange-600 dark:via-orange-650 dark:to-orange-700 text-white text-[11px] font-medium rounded-md border border-orange-600 dark:border-orange-700 border-t-orange-400/30 shadow-[0_2px_4px_rgba(234,88,12,0.2),inset_0_1px_0_rgba(255,255,255,0.25)] transition-all duration-75 hover:from-orange-450 hover:to-orange-550 hover:-translate-y-[0.5px] active:translate-y-[1.5px]">
+            <svg class="w-3 h-3 text-orange-50" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12c0 1.268-.63 2.39-1.593 3.068a3.745 3.745 0 0 1-1.043 3.296 3.745 3.745 0 0 1-3.296 1.043A3.745 3.745 0 0 1 12 21c-1.268 0-2.39-.63-3.068-1.593a3.746 3.746 0 0 1-3.296-1.043 3.746 3.746 0 0 1-1.043-3.296A3.745 3.745 0 0 1 3 12c0-1.268.63-2.39 1.593-3.068a3.745 3.745 0 0 1 1.043-3.296 3.746 3.746 0 0 1 3.296-1.043A3.746 3.746 0 0 1 12 3c1.268 0 2.39.63 3.068 1.593a3.746 3.746 0 0 1 3.296 1.043 3.746 3.746 0 0 1 1.043 3.296A3.745 3.745 0 0 1 21 12z"/></svg>
+            Approve Selected
+          </button>
+        </div>
+      </div>
+
+      <!-- Stats Cards -->
+      <div class="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
+        <div class="animate-element-run [animation-delay:400ms] flex items-center gap-2 p-2 rounded-lg bg-zinc-50/80 dark:bg-zinc-850/50 border border-zinc-200/40 dark:border-zinc-800/50 shadow-[0_1px_2px_rgba(0,0,0,0.02),inset_0_1px_0_rgba(255,255,255,0.5)] hover:bg-zinc-100/80 transition-all duration-200">
+          <div class="w-6 h-6 rounded-md bg-zinc-200/80 dark:bg-zinc-700 flex items-center justify-center flex-shrink-0">
+            <svg class="w-3 h-3 text-zinc-600 dark:text-zinc-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 12h16.5m-16.5 3.75h16.5M3.75 19.5h16.5M5.625 4.5h12.75a1.875 1.875 0 0 1 0 3.75H5.625a1.875 1.875 0 0 1 0-3.75Z"/></svg>
+          </div>
+          <div><div class="text-[8px] uppercase tracking-wider text-zinc-500 dark:text-zinc-400 font-semibold">Total</div><div class="text-xs font-bold text-zinc-900 dark:text-white leading-tight">24</div></div>
+        </div>
+        
+        <div class="animate-element-run [animation-delay:480ms] flex items-center gap-2 p-2 rounded-lg bg-amber-50/60 dark:bg-amber-950/15 border border-amber-200/30 dark:border-amber-900/20 hover:bg-amber-100/40 transition-all duration-200">
+          <div class="w-6 h-6 rounded-md bg-amber-200/70 dark:bg-amber-900/40 flex items-center justify-center flex-shrink-0">
+            <svg class="w-3 h-3 text-amber-700 dark:text-amber-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>
+          </div>
+          <div><div class="text-[8px] uppercase tracking-wider text-amber-600 dark:text-amber-400 font-semibold">Awaiting Me</div><div class="text-xs font-bold text-amber-700 dark:text-amber-300 leading-tight">4</div></div>
+        </div>
+        
+        <div class="animate-element-run [animation-delay:560ms] flex items-center gap-2 p-2 rounded-lg bg-blue-50/60 dark:bg-blue-950/15 border border-blue-200/30 dark:border-blue-900/20 hover:bg-blue-100/40 transition-all duration-200">
+          <div class="w-6 h-6 rounded-md bg-blue-200/70 dark:bg-blue-900/40 flex items-center justify-center flex-shrink-0">
+            <svg class="w-3 h-3 text-blue-700 dark:text-blue-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z"/></svg>
+          </div>
+          <div><div class="text-[8px] uppercase tracking-wider text-blue-600 dark:text-blue-400 font-semibold">Pending Other</div><div class="text-xs font-bold text-blue-700 dark:text-blue-300 leading-tight">6</div></div>
+        </div>
+        
+        <div class="animate-element-run [animation-delay:640ms] flex items-center gap-2 p-2 rounded-lg bg-green-50/60 dark:bg-green-950/15 border border-green-200/30 dark:border-green-900/20 hover:bg-green-100/40 transition-all duration-200">
+          <div class="w-6 h-6 rounded-md bg-green-200/70 dark:bg-green-900/40 flex items-center justify-center flex-shrink-0">
+            <svg class="w-3 h-3 text-green-700 dark:text-green-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>
+          </div>
+          <div><div class="text-[8px] uppercase tracking-wider text-green-600 dark:text-green-400 font-semibold">Approved</div><div class="text-xs font-bold text-green-700 dark:text-green-300 leading-tight">8</div></div>
+        </div>
+        
+        <div class="animate-element-run [animation-delay:720ms] flex items-center gap-2 p-2 rounded-lg bg-purple-50/60 dark:bg-purple-950/15 border border-purple-200/30 dark:border-purple-900/20 hover:bg-purple-100/40 transition-all duration-200">
+          <div class="w-6 h-6 rounded-md bg-purple-200/70 dark:bg-purple-900/40 flex items-center justify-center flex-shrink-0">
+            <svg class="w-3 h-3 text-purple-700 dark:text-purple-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v12m-3-2.818.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>
+          </div>
+          <div><div class="text-[8px] uppercase tracking-wider text-purple-600 dark:text-purple-400 font-semibold">Total Value</div><div class="text-xs font-bold text-purple-700 dark:text-purple-300 leading-tight">MWK 58.6M</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FILTER BAR -->
+  <div class="animate-element-run [animation-delay:600ms] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 mb-3">
+    <div class="flex flex-1 flex-col sm:flex-row items-stretch sm:items-center gap-2">
+      <div class="relative flex-1 max-w-sm">
+        <div class="absolute inset-0 bg-white/80 dark:bg-zinc-800/80 backdrop-blur-md rounded-lg border border-zinc-300 dark:border-zinc-600 shadow-sm"></div>
+        <div class="relative flex items-center">
+          <svg class="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-zinc-500 dark:text-zinc-400" fill="currentColor" viewBox="0 0 20 20">
+            <path fill-rule="evenodd" d="M9 3.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11ZM2 9a7 7 0 1 1 12.452 4.391l3.328 3.329a.75.75 0 1 1-1.06 1.06l-3.329-3.328A7 7 0 0 1 2 9Z" clip-rule="evenodd"/>
+          </svg>
+          <input type="text" id="searchInput" placeholder="Search batches (ref, description, creator)..." class="relative w-full h-8 pl-8 pr-3 rounded-lg text-xs bg-transparent text-zinc-800 dark:text-zinc-200 placeholder-zinc-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-orange-500/30 transition-all duration-200">
+        </div>
+      </div>
+      
+      <div class="flex items-center gap-1.5">
+        <div class="relative">
+          <div class="absolute inset-0 bg-white/60 dark:bg-zinc-800/60 backdrop-blur-md rounded-lg"></div>
+          <select id="typeFilter" class="relative h-7 px-2.5 text-[11px] bg-transparent text-zinc-700 dark:text-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-600/20 transition-all cursor-pointer appearance-none pr-6">
+            <option value="all">All Types</option>
+            <option value="Bulk FT">Bulk FT</option>
+            <option value="Bulk Mobile">Bulk Mobile</option>
+            <option value="Bulk Bank">Bulk Bank</option>
+          </select>
+          <svg class="absolute right-2 top-1/2 -translate-y-1/2 w-3 h-3 text-zinc-400 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m19 9-7 7-7-7"/></svg>
+        </div>
+        <div class="relative">
+          <div class="absolute inset-0 bg-white/60 dark:bg-zinc-800/60 backdrop-blur-md rounded-lg"></div>
+          <select id="authStatusFilter" class="relative h-7 px-2.5 text-[11px] bg-transparent text-zinc-700 dark:text-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-600/20 transition-all cursor-pointer appearance-none pr-6">
+            <option value="all">Auth. Status</option>
+            <option value="awaiting-me">Awaiting My Approval</option>
+            <option value="pending-other">Pending Other</option>
+            <option value="approved">Approved</option>
+            <option value="rejected">Rejected</option>
+          </select>
+          <svg class="absolute right-2 top-1/2 -translate-y-1/2 w-3 h-3 text-zinc-400 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m19 9-7 7-7-7"/></svg>
+        </div>
+        <div class="relative">
+          <div class="absolute inset-0 bg-white/60 dark:bg-zinc-800/60 backdrop-blur-md rounded-lg"></div>
+          <select id="dateFilter" class="relative h-7 px-2.5 text-[11px] bg-transparent text-zinc-700 dark:text-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-600/20 transition-all cursor-pointer appearance-none pr-6">
+            <option value="all">All Time</option>
+            <option value="today">Today</option>
+            <option value="week">This Week</option>
+            <option value="month">This Month</option>
+          </select>
+          <svg class="absolute right-2 top-1/2 -translate-y-1/2 w-3 h-3 text-zinc-400 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m19 9-7 7-7-7"/></svg>
+        </div>
+      </div>
+    </div>
+    
+    <div class="flex items-center gap-1.5">
+      <div class="relative flex items-center bg-white/60 dark:bg-zinc-800/60 backdrop-blur-md rounded-lg p-0.5">
+        <button class="px-2.5 py-1 text-[10px] font-medium rounded-md bg-white dark:bg-zinc-700 text-zinc-800 dark:text-white shadow-sm transition-all duration-200">Table</button>
+        <button class="px-2.5 py-1 text-[10px] font-medium rounded-md text-zinc-500 dark:text-zinc-400 hover:text-zinc-700 transition-all duration-200">Grid</button>
+      </div>
+    </div>
+  </div>
+  
+</div>
+
+<!-- SKELETON LOADER -->
+<div id="skeletonLoader" class="space-y-0">
+  <div class="overflow-x-auto w-full" style="max-height:600px;">
+    <table class="w-full text-left border-collapse whitespace-nowrap">
+      <thead>
+        <tr class="border-b border-zinc-200 dark:border-zinc-800">
+          <th class="py-2 px-2 first:pl-0"><div class="skel-line w-6"></div></th>
+          <th class="py-2 px-2 first:pl-0"><div class="skel-line w-24"></div></th>
+          <th class="py-2 px-2"><div class="skel-line w-12"></div></th>
+          <th class="py-2 px-2"><div class="skel-line w-16"></div></th>
+          <th class="py-2 px-2"><div class="skel-line w-20"></div></th>
+          <th class="py-2 px-2"><div class="skel-line w-20"></div></th>
+          <th class="py-2 px-2"><div class="skel-line w-20"></div></th>
+          <th class="py-2 px-2"><div class="skel-line w-16"></div></th>
+          <th class="py-2 px-2"><div class="skel-line w-14"></div></th>
+          <th class="py-2 px-2"><div class="skel-line w-14"></div></th>
+          <th class="py-2 px-2 w-16"><div class="skel-line w-12"></div></th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-zinc-200 dark:divide-zinc-800">
+        {% for i in "12345678901234567890" %}
+        <tr>
+          <td class="py-2 px-2"><div class="skel-block w-3 h-3 rounded"></div></td>
+          <td class="py-2 px-2"><div class="flex items-center gap-2"><div class="skel-block w-6 h-6 rounded-md"></div><div><div class="skel-line w-28 mb-1.5"></div><div class="skel-line w-16" style="height:8px;"></div></div></div></td>
+          <td class="py-2 px-2"><div class="skel-line w-14"></div></td>
+          <td class="py-2 px-2"><div class="skel-line w-20"></div></td>
+          <td class="py-2 px-2"><div class="flex items-center gap-1"><div class="skel-circle w-5 h-5"></div><div class="skel-circle w-5 h-5"></div><div class="skel-line w-6"></div></div></td>
+          <td class="py-2 px-2"><div class="skel-line w-16"></div></td>
+          <td class="py-2 px-2"><div class="skel-line w-12"></div></td>
+          <td class="py-2 px-2"><div class="skel-line w-20"></div></td>
+          <td class="py-2 px-2"><div class="flex flex-col gap-1"><div class="skel-line w-12"></div><div class="skel-line w-16" style="height:8px;"></div></div></td>
+          <td class="py-2 px-2"><div class="skel-line w-12"></div></td>
+          <td class="py-2 px-2"><div class="flex gap-1"><div class="skel-block w-14 h-6 rounded"></div><div class="skel-block w-14 h-6 rounded"></div></div></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ACTUAL TABLE CONTENT -->
+<div id="tableContent" class="hidden">
+  <div class="overflow-auto w-full" style="max-height:600px;" id="tableScroll">
+    <table class="w-full text-left border-collapse whitespace-nowrap">
+      <thead class="sticky top-0 z-10 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-sm">
+        <tr class="border-b border-zinc-200 dark:border-zinc-800 text-[11px] font-medium text-zinc-800 dark:text-white">
+          <th class="py-2 px-2 first:pl-0 w-8">
+            <input type="checkbox" id="selectAllCheckbox" class="checkbox-custom rounded">
+          </th>
+          <th class="py-2 px-2 cursor-pointer select-none hover:text-zinc-500 transition-colors"><div class="flex items-center gap-0.5">Batch<svg class="w-3 h-3 text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m19 9-7 7-7-7"/></svg></div></th>
+          <th class="py-2 px-2 cursor-pointer select-none hover:text-zinc-500 transition-colors"><div class="flex items-center gap-0.5">Ref<svg class="w-3 h-3 text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m19 9-7 7-7-7"/></svg></div></th>
+          <th class="py-2 px-2 cursor-pointer select-none hover:text-zinc-500 transition-colors"><div class="flex items-center gap-0.5">Amount<svg class="w-3 h-3 text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m19 9-7 7-7-7"/></svg></div></th>
+          <th class="py-2 px-2">Authorizers</th>
+          <th class="py-2 px-2">My Action</th>
+          <th class="py-2 px-2 cursor-pointer select-none hover:text-zinc-500 transition-colors"><div class="flex items-center gap-0.5">Status<svg class="w-3 h-3 text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m19 9-7 7-7-7"/></svg></div></th>
+          <th class="py-2 px-2 cursor-pointer select-none hover:text-zinc-500 transition-colors"><div class="flex items-center gap-0.5">Created<svg class="w-3 h-3 text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m19 9-7 7-7-7"/></svg></div></th>
+          <th class="py-2 px-2">Creator</th>
+          <th class="py-2 px-2 cursor-pointer select-none hover:text-zinc-500 transition-colors"><div class="flex items-center gap-0.5">Submitted<svg class="w-3 h-3 text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m19 9-7 7-7-7"/></svg></div></th>
+          <th class="py-2 px-2 last:pr-0 w-24">Actions</th>
+        </tr>
+      </thead>
+      <tbody id="tableBody" class="divide-y divide-zinc-200 dark:divide-zinc-800">
+        <!-- Data rows will be managed by JS for filtering, but initial HTML is provided -->
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Pagination -->
+  <div class="flex items-center justify-between py-2.5 border-t border-zinc-200 dark:border-zinc-800 mt-2">
+    <span id="paginationInfo" class="text-[10px] text-zinc-500 dark:text-zinc-400">Showing 1–20 of 24 batches</span>
+    <div class="flex items-center gap-1">
+      <button id="prevPageBtn" class="px-2 py-0.5 text-[10px] rounded text-zinc-400 dark:text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors duration-150">Previous</button>
+      <div id="paginationNumbers" class="flex items-center gap-1"></div>
+      <button id="nextPageBtn" class="px-2 py-0.5 text-[10px] rounded text-zinc-400 dark:text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors duration-150">Next</button>
+    </div>
+  </div>
+</div>
+
+<!-- POPOVER CONTENT CONTAINER (hidden templates) -->
+<div id="popover-container" class="hidden">
+  <div id="authorizers-1" class="popover-content w-72">
+    <div class="text-[10px] font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider mb-3">All Authorizers</div>
+    <div class="space-y-2.5">
+      <div class="flex items-center gap-2.5"><div class="w-7 h-7 rounded-full bg-green-100 dark:bg-green-900/50 text-green-700 dark:text-green-400 flex items-center justify-center text-[10px] font-bold flex-shrink-0">JM</div><div class="flex-1 min-w-0"><div class="text-[11px] font-medium text-zinc-900 dark:text-white">John Manda</div><div class="text-[9px] text-zinc-500 dark:text-zinc-400">Finance Manager</div></div><span class="text-[9px] text-green-600 dark:text-green-400 flex-shrink-0">✓ Mar 1, 14:30</span></div>
+      <div class="flex items-center gap-2.5"><div class="w-7 h-7 rounded-full bg-green-100 dark:bg-green-900/50 text-green-700 dark:text-green-400 flex items-center justify-center text-[10px] font-bold flex-shrink-0">SK</div><div class="flex-1 min-w-0"><div class="text-[11px] font-medium text-zinc-900 dark:text-white">Sarah Khumbo</div><div class="text-[9px] text-zinc-500 dark:text-zinc-400">Senior Accountant</div></div><span class="text-[9px] text-green-600 dark:text-green-400 flex-shrink-0">✓ Mar 1, 09:15</span></div>
+      <div class="flex items-center gap-2.5"><div class="w-7 h-7 rounded-full bg-green-100 dark:bg-green-900/50 text-green-700 dark:text-green-400 flex items-center justify-center text-[10px] font-bold flex-shrink-0">WC</div><div class="flex-1 min-w-0"><div class="text-[11px] font-medium text-zinc-900 dark:text-white">Wakisa Chihana</div><div class="text-[9px] text-zinc-500 dark:text-zinc-400">CEO</div></div><span class="text-[9px] text-green-600 dark:text-green-400 flex-shrink-0">✓ Mar 1, 10:15</span></div>
+    </div>
+  </div>
+  <div id="authorizers-2" class="popover-content w-72">
+    <div class="text-[10px] font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider mb-3">All Authorizers</div>
+    <div class="space-y-2.5">
+      <div class="flex items-center gap-2.5"><div class="w-7 h-7 rounded-full bg-green-100 dark:bg-green-900/50 text-green-700 dark:text-green-400 flex items-center justify-center text-[10px] font-bold flex-shrink-0">TK</div><div class="flex-1 min-w-0"><div class="text-[11px] font-medium text-zinc-900 dark:text-white">Thoko Kamanga</div><div class="text-[9px] text-zinc-500 dark:text-zinc-400">Procurement Officer</div></div><span class="text-[9px] text-green-600 dark:text-green-400 flex-shrink-0">✓ Mar 15, 09:15</span></div>
+      <div class="flex items-center gap-2.5"><div class="w-7 h-7 rounded-full bg-green-100 dark:bg-green-900/50 text-green-700 dark:text-green-400 flex items-center justify-center text-[10px] font-bold flex-shrink-0">JM</div><div class="flex-1 min-w-0"><div class="text-[11px] font-medium text-zinc-900 dark:text-white">John Manda</div><div class="text-[9px] text-zinc-500 dark:text-zinc-400">Finance Manager</div></div><span class="text-[9px] text-green-600 dark:text-green-400 flex-shrink-0">✓ Mar 16, 10:30</span></div>
+      <div class="flex items-center gap-2.5"><div class="w-7 h-7 rounded-full bg-zinc-200 dark:bg-zinc-700 text-zinc-500 dark:text-zinc-400 flex items-center justify-center text-[10px] font-bold flex-shrink-0">SK</div><div class="flex-1 min-w-0"><div class="text-[11px] font-medium text-zinc-900 dark:text-white">Sarah Khumbo</div><div class="text-[9px] text-zinc-500 dark:text-zinc-400">Senior Accountant</div></div><span class="text-[9px] text-zinc-400 dark:text-zinc-500 flex-shrink-0">Pending</span></div>
+    </div>
+  </div>
+  <div id="authorizers-5" class="popover-content w-72">
+    <div class="text-[10px] font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider mb-3">All Authorizers</div>
+    <div class="space-y-2.5">
+      <div class="flex items-center gap-2.5"><div class="w-7 h-7 rounded-full bg-green-100 dark:bg-green-900/50 text-green-700 dark:text-green-400 flex items-center justify-center text-[10px] font-bold flex-shrink-0">PM</div><div class="flex-1 min-w-0"><div class="text-[11px] font-medium text-zinc-900 dark:text-white">Peter Mwale</div><div class="text-[9px] text-zinc-500 dark:text-zinc-400">IT Manager</div></div><span class="text-[9px] text-green-600 dark:text-green-400 flex-shrink-0">✓ Mar 18, 11:00</span></div>
+      <div class="flex items-center gap-2.5"><div class="w-7 h-7 rounded-full bg-green-100 dark:bg-green-900/50 text-green-700 dark:text-green-400 flex items-center justify-center text-[10px] font-bold flex-shrink-0">WC</div><div class="flex-1 min-w-0"><div class="text-[11px] font-medium text-zinc-900 dark:text-white">Wakisa Chihana</div><div class="text-[9px] text-zinc-500 dark:text-zinc-400">CEO</div></div><span class="text-[9px] text-green-600 dark:text-green-400 flex-shrink-0">✓ Mar 18, 14:20</span></div>
+      <div class="flex items-center gap-2.5"><div class="w-7 h-7 rounded-full bg-zinc-200 dark:bg-zinc-700 text-zinc-500 dark:text-zinc-400 flex items-center justify-center text-[10px] font-bold flex-shrink-0">SK</div><div class="flex-1 min-w-0"><div class="text-[11px] font-medium text-zinc-900 dark:text-white">Sarah Khumbo</div><div class="text-[9px] text-zinc-500 dark:text-zinc-400">Senior Accountant</div></div><span class="text-[9px] text-zinc-400 dark:text-zinc-500 flex-shrink-0">Pending</span></div>
+    </div>
+  </div>
+  <div id="authorizers-6" class="popover-content w-72">
+    <div class="text-[10px] font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider mb-3">All Authorizers</div>
+    <div class="space-y-2.5">
+      <div class="flex items-center gap-2.5"><div class="w-7 h-7 rounded-full bg-green-100 dark:bg-green-900/50 text-green-700 dark:text-green-400 flex items-center justify-center text-[10px] font-bold flex-shrink-0">LB</div><div class="flex-1 min-w-0"><div class="text-[11px] font-medium text-zinc-900 dark:text-white">Lucy Banda</div><div class="text-[9px] text-zinc-500 dark:text-zinc-400">Marketing Head</div></div><span class="text-[9px] text-green-600 dark:text-green-400 flex-shrink-0">✓ Mar 20, 08:45</span></div>
+      <div class="flex items-center gap-2.5"><div class="w-7 h-7 rounded-full bg-zinc-200 dark:bg-zinc-700 text-zinc-500 dark:text-zinc-400 flex items-center justify-center text-[10px] font-bold flex-shrink-0">JM</div><div class="flex-1 min-w-0"><div class="text-[11px] font-medium text-zinc-900 dark:text-white">John Manda</div><div class="text-[9px] text-zinc-500 dark:text-zinc-400">Finance Manager</div></div><span class="text-[9px] text-zinc-400 dark:text-zinc-500 flex-shrink-0">Pending</span></div>
+      <div class="flex items-center gap-2.5"><div class="w-7 h-7 rounded-full bg-zinc-200 dark:bg-zinc-700 text-zinc-500 dark:text-zinc-400 flex items-center justify-center text-[10px] font-bold flex-shrink-0">SK</div><div class="flex-1 min-w-0"><div class="text-[11px] font-medium text-zinc-900 dark:text-white">Sarah Khumbo</div><div class="text-[9px] text-zinc-500 dark:text-zinc-400">Senior Accountant</div></div><span class="text-[9px] text-zinc-400 dark:text-zinc-500 flex-shrink-0">Pending</span></div>
+    </div>
+  </div>
+  <div id="authorizers-7" class="popover-content w-72">
+    <div class="text-[10px] font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider mb-3">All Authorizers</div>
+    <div class="space-y-2.5">
+      <div class="flex items-center gap-2.5"><div class="w-7 h-7 rounded-full bg-green-100 dark:bg-green-900/50 text-green-700 dark:text-green-400 flex items-center justify-center text-[10px] font-bold flex-shrink-0">JP</div><div class="flex-1 min-w-0"><div class="text-[11px] font-medium text-zinc-900 dark:text-white">James Phiri</div><div class="text-[9px] text-zinc-500 dark:text-zinc-400">HR Manager</div></div><span class="text-[9px] text-green-600 dark:text-green-400 flex-shrink-0">✓ Mar 22, 09:30</span></div>
+      <div class="flex items-center gap-2.5"><div class="w-7 h-7 rounded-full bg-red-100 dark:bg-red-900/50 text-red-700 dark:text-red-400 flex items-center justify-center text-[10px] font-bold flex-shrink-0">JM</div><div class="flex-1 min-w-0"><div class="text-[11px] font-medium text-zinc-900 dark:text-white">John Manda</div><div class="text-[9px] text-zinc-500 dark:text-zinc-400">Finance Manager</div></div><span class="text-[9px] text-red-600 dark:text-red-400 flex-shrink-0">✗ Rejected</span></div>
+      <div class="flex items-center gap-2.5"><div class="w-7 h-7 rounded-full bg-zinc-200 dark:bg-zinc-700 text-zinc-500 dark:text-zinc-400 flex items-center justify-center text-[10px] font-bold flex-shrink-0">SK</div><div class="flex-1 min-w-0"><div class="text-[11px] font-medium text-zinc-900 dark:text-white">Sarah Khumbo</div><div class="text-[9px] text-zinc-500 dark:text-zinc-400">Senior Accountant</div></div><span class="text-[9px] text-zinc-400 dark:text-zinc-500 flex-shrink-0">Pending</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- Toast Container -->
+<div id="toast-container"></div>
+
+<!-- Confirmation Modal Template (hidden) -->
+<div id="confirmationModalTemplate" style="display: none;">
+  <div class="modal-overlay">
+    <div class="modal-container">
+      <div class="modal-header">
+        <div class="modal-icon" id="modalIcon"></div>
+        <div class="modal-title" id="modalTitle"></div>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+      <div class="modal-footer">
+        <button class="modal-btn modal-btn-secondary" id="modalCancelBtn">Cancel</button>
+        <button class="modal-btn" id="modalConfirmBtn">Confirm</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  // ========================
+  // Toast Notification System
+  // ========================
+  const toastContainer = document.getElementById('toast-container');
+  
+  function showToast(message, type = 'info', duration = 4000) {
+    const toast = document.createElement('div');
+    toast.className = `toast toast-${type}`;
+    
+    let iconSvg = '';
+    if (type === 'success') iconSvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>';
+    else if (type === 'error') iconSvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M18.364 18.364A9 9 0 0 0 5.636 5.636m12.728 12.728A9 9 0 0 1 5.636 5.636m12.728 12.728L5.636 5.636"/></svg>';
+    else if (type === 'warning') iconSvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z"/></svg>';
+    else iconSvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="m11.25 11.25.041-.02a.75.75 0 0 1 1.063.852l-.708 2.836a.75.75 0 0 0 1.063.853l.041-.021M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9-3.75h.008v.008H12V8.25Z"/></svg>';
+    
+    toast.innerHTML = `
+      <div class="toast-content">
+        <div class="toast-icon">${iconSvg}</div>
+        <div class="toast-message">${message}</div>
+        <button class="toast-close">×</button>
+      </div>
+      <div class="toast-progress"><div class="toast-progress-bar"></div></div>
+    `;
+    
+    toastContainer.appendChild(toast);
+    
+    const closeBtn = toast.querySelector('.toast-close');
+    const progressBar = toast.querySelector('.toast-progress-bar');
+    let timeoutId = setTimeout(() => dismissToast(toast), duration);
+    
+    function dismissToast(toastElement) {
+      toastElement.classList.add('toast-hiding');
+      setTimeout(() => { if (toastElement.parentNode) toastElement.remove(); }, 300);
+    }
+    
+    closeBtn.addEventListener('click', () => {
+      clearTimeout(timeoutId);
+      dismissToast(toast);
+    });
+    
+    progressBar.style.animation = `progress-shrink ${duration}ms linear forwards`;
+  }
+
+  // ========================
+  // Confirmation Modal System
+  // ========================
+  let currentModalResolve = null;
+  let currentModalReject = null;
+  
+  function showConfirmationModal(options) {
+    return new Promise((resolve, reject) => {
+      const template = document.getElementById('confirmationModalTemplate');
+      const modalDiv = template.cloneNode(true);
+      modalDiv.style.display = 'flex';
+      modalDiv.id = 'activeModal';
+      
+      const iconDiv = modalDiv.querySelector('#modalIcon');
+      const titleDiv = modalDiv.querySelector('#modalTitle');
+      const bodyDiv = modalDiv.querySelector('#modalBody');
+      const confirmBtn = modalDiv.querySelector('#modalConfirmBtn');
+      const cancelBtn = modalDiv.querySelector('#modalCancelBtn');
+      
+      if (options.type === 'danger') {
+        iconDiv.className = 'modal-icon error';
+        iconDiv.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z"/></svg>';
+        confirmBtn.className = 'modal-btn modal-btn-danger';
+      } else if (options.type === 'success') {
+        iconDiv.className = 'modal-icon success';
+        iconDiv.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>';
+        confirmBtn.className = 'modal-btn modal-btn-primary';
+      } else {
+        iconDiv.className = 'modal-icon warning';
+        iconDiv.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z"/></svg>';
+        confirmBtn.className = 'modal-btn modal-btn-primary';
+      }
+      
+      titleDiv.textContent = options.title || 'Confirm Action';
+      bodyDiv.textContent = options.message || 'Are you sure?';
+      confirmBtn.textContent = options.confirmText || 'Confirm';
+      cancelBtn.textContent = options.cancelText || 'Cancel';
+      
+      document.body.appendChild(modalDiv);
+      document.body.style.overflow = 'hidden';
+      
+      const cleanup = () => {
+        if (modalDiv.parentNode) modalDiv.remove();
+        document.body.style.overflow = '';
+        currentModalResolve = null;
+        currentModalReject = null;
+      };
+      
+      const handleConfirm = () => {
+        cleanup();
+        resolve(true);
+      };
+      
+      const handleCancel = () => {
+        cleanup();
+        resolve(false);
+      };
+      
+      confirmBtn.addEventListener('click', handleConfirm, { once: true });
+      cancelBtn.addEventListener('click', handleCancel, { once: true });
+      modalDiv.addEventListener('click', (e) => { if (e.target === modalDiv) handleCancel(); });
+      
+      currentModalResolve = resolve;
+      currentModalReject = reject;
+    });
+  }
+
+  // ========================
+  // Batch Data
+  // ========================
+  const allBatches = [
+    { id: 1, ref: 'BT-0002', name: 'Supplier Payments', creator: 'Thoko Kamanga', amount: 'MWK 2,350,000', type: 'Bulk Bank', date: 'Mar 15, 2024', myActionStatus: 'awaiting-me', batchStatus: 'Pending', authorizersPopover: 'authorizers-2', authorizersCount: '2/3', iconBg: 'bg-amber-100 dark:bg-amber-950/40', iconText: 'SP' },
+    { id: 2, ref: 'BT-0005', name: 'IT Equipment', creator: 'Peter Mwale', amount: 'MWK 850,000', type: 'Bulk FT', date: 'Mar 18, 2024', myActionStatus: 'awaiting-me', batchStatus: 'Pending', authorizersPopover: 'authorizers-5', authorizersCount: '2/3', iconBg: 'bg-blue-100 dark:bg-blue-950/40', iconText: 'IT' },
+    { id: 3, ref: 'BT-0001', name: 'Monthly Payroll', creator: 'Wakisa Chihana', amount: 'MWK 4,850,000', type: 'Bulk Bank', date: 'Feb 28, 2024', myActionStatus: 'approved', batchStatus: 'Completed', authorizersPopover: 'authorizers-1', authorizersCount: '3/3', iconBg: 'bg-green-100 dark:bg-green-950/40', iconText: 'MP' },
+    { id: 4, ref: 'BT-0006', name: 'Marketing Campaign', creator: 'Lucy Banda', amount: 'MWK 1,200,000', type: 'Bulk Mobile', date: 'Mar 20, 2024', myActionStatus: 'pending-other', batchStatus: 'Processing', authorizersPopover: 'authorizers-6', authorizersCount: '1/3', iconBg: 'bg-purple-100 dark:bg-purple-950/40', iconText: 'MC' },
+    { id: 5, ref: 'BT-0007', name: 'Consulting Fees', creator: 'James Phiri', amount: 'MWK 650,000', type: 'Bulk FT', date: 'Mar 22, 2024', myActionStatus: 'rejected', batchStatus: 'Rejected', authorizersPopover: 'authorizers-7', authorizersCount: '1/3', iconBg: 'bg-red-100 dark:bg-red-950/40', iconText: 'CF' }
+  ];
+  
+  for (let i = 8; i <= 24; i++) {
+    let myActionStatus, batchStatus, iconBg;
+    if (i % 5 === 0) { myActionStatus = 'awaiting-me'; batchStatus = 'Pending'; iconBg = 'bg-amber-100 dark:bg-amber-950/40'; }
+    else if (i % 3 === 0) { myActionStatus = 'approved'; batchStatus = 'Approved'; iconBg = 'bg-green-100 dark:bg-green-950/40'; }
+    else if (i % 2 === 0) { myActionStatus = 'pending-other'; batchStatus = 'Processing'; iconBg = 'bg-blue-100 dark:bg-blue-950/40'; }
+    else { myActionStatus = 'rejected'; batchStatus = 'Rejected'; iconBg = 'bg-red-100 dark:bg-red-950/40'; }
+    
+    allBatches.push({
+      id: i, ref: `BT-00${i}`, name: `Batch ${i}`, creator: `User ${i}`, amount: `MWK ${i * 100,000}`, type: i % 3 === 0 ? 'Bulk Bank' : (i % 2 === 0 ? 'Bulk Mobile' : 'Bulk FT'),
+      date: `Mar ${i}, 2024`, myActionStatus: myActionStatus, batchStatus: batchStatus, authorizersPopover: 'authorizers-1', authorizersCount: `${Math.floor(i / 4)}/3`, iconBg: iconBg, iconText: `B${i}`
+    });
+  }
+
+  // ========================
+  // Render Table with Pagination & Filtering
+  // ========================
+  let currentPage = 1;
+  const rowsPerPage = 10;
+  let filteredBatches = [...allBatches];
+  
+  function applyFilters() {
+    const searchTerm = document.getElementById('searchInput')?.value.toLowerCase() || '';
+    const typeFilter = document.getElementById('typeFilter')?.value || 'all';
+    const authStatusFilter = document.getElementById('authStatusFilter')?.value || 'all';
+    const dateFilter = document.getElementById('dateFilter')?.value || 'all';
+    
+    filteredBatches = allBatches.filter(batch => {
+      if (searchTerm && !batch.name.toLowerCase().includes(searchTerm) && !batch.ref.toLowerCase().includes(searchTerm) && !batch.creator.toLowerCase().includes(searchTerm)) return false;
+      if (typeFilter !== 'all' && batch.type !== typeFilter) return false;
+      if (authStatusFilter !== 'all' && batch.myActionStatus !== authStatusFilter) return false;
+      if (dateFilter !== 'all') {
+        const batchDate = new Date(batch.date);
+        const today = new Date();
+        if (dateFilter === 'today' && batchDate.toDateString() !== today.toDateString()) return false;
+        if (dateFilter === 'week') { const weekAgo = new Date(); weekAgo.setDate(today.getDate() - 7); if (batchDate < weekAgo) return false; }
+        if (dateFilter === 'month') { const monthAgo = new Date(); monthAgo.setMonth(today.getMonth() - 1); if (batchDate < monthAgo) return false; }
+      }
+      return true;
+    });
+    currentPage = 1;
+    renderTable();
+  }
+  
+  function getMyActionDisplay(status, batchId) {
+    if (status === 'awaiting-me') return '<span class="inline-flex items-center px-2 py-0.5 text-[10px] font-medium rounded-md bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-400 animate-pulse">Requires Your Approval</span>';
+    if (status === 'approved') return '<span class="inline-flex items-center px-2 py-0.5 text-[10px] font-medium rounded-md bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-400">You Approved</span>';
+    if (status === 'pending-other') return '<span class="inline-flex items-center px-2 py-0.5 text-[10px] font-medium rounded-md bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-400">Awaiting Other</span>';
+    if (status === 'rejected') return '<span class="inline-flex items-center px-2 py-0.5 text-[10px] font-medium rounded-md bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400">Rejected by You</span>';
+    return '<span class="inline-flex items-center px-2 py-0.5 text-[10px] font-medium rounded-md bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400">Unknown</span>';
+  }
+  
+  function getBatchStatusDisplay(status) {
+    if (status === 'Pending') return '<span class="inline-flex items-center px-1.5 py-0.5 text-[9px] font-medium rounded text-amber-700 bg-amber-100 dark:bg-amber-950/50 dark:text-amber-400 animate-pulse">Pending</span>';
+    if (status === 'Approved' || status === 'Completed') return '<span class="inline-flex items-center px-1.5 py-0.5 text-[9px] font-medium rounded text-emerald-700 bg-emerald-100 dark:bg-emerald-950/50 dark:text-emerald-400">Approved</span>';
+    if (status === 'Processing') return '<span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[9px] font-medium rounded text-blue-700 bg-blue-100 dark:bg-blue-950/50 dark:text-blue-400"><svg class="w-2.5 h-2.5 animate-spin" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" stroke-opacity="0.25"/><path d="M12 2a10 10 0 0 1 10 10"/></svg>Processing</span>';
+    if (status === 'Rejected') return '<span class="inline-flex items-center px-1.5 py-0.5 text-[9px] font-medium rounded text-red-700 bg-red-100 dark:bg-red-950/50 dark:text-red-400">Rejected</span>';
+    return '<span class="inline-flex items-center px-1.5 py-0.5 text-[9px] font-medium rounded text-gray-600 bg-gray-100 dark:bg-gray-800 dark:text-gray-400">Draft</span>';
+  }
+  
+  function getActionButtons(batch, isDisabled) {
+    if (batch.myActionStatus === 'awaiting-me') {
+      return `<div class="flex gap-1.5"><button class="approve-btn px-2 py-1 text-[9px] font-medium rounded bg-green-600 hover:bg-green-700 text-white shadow-sm transition-all duration-150" data-batch-id="${batch.ref}">Approve</button><button class="reject-btn px-2 py-1 text-[9px] font-medium rounded bg-red-600 hover:bg-red-700 text-white shadow-sm transition-all duration-150" data-batch-id="${batch.ref}">Reject</button></div>`;
+    } else if (batch.myActionStatus === 'approved') {
+      return '<button class="px-2 py-1 text-[9px] font-medium rounded bg-zinc-200 text-zinc-500 dark:bg-zinc-700 dark:text-zinc-400 cursor-default">Approved</button>';
+    } else if (batch.myActionStatus === 'rejected') {
+      return '<button class="px-2 py-1 text-[9px] font-medium rounded bg-zinc-200 text-zinc-500 dark:bg-zinc-700 dark:text-zinc-400 cursor-default">Rejected</button>';
+    }
+    return '<button class="px-2 py-1 text-[9px] font-medium rounded bg-zinc-200 text-zinc-500 dark:bg-zinc-700 dark:text-zinc-400 cursor-default">Waiting</button>';
+  }
+  
+  function renderTable() {
+    const tbody = document.getElementById('tableBody');
+    if (!tbody) return;
+    
+    const start = (currentPage - 1) * rowsPerPage;
+    const end = start + rowsPerPage;
+    const pageBatches = filteredBatches.slice(start, end);
+    
+    tbody.innerHTML = '';
+    pageBatches.forEach((batch, idx) => {
+      const isDisabled = batch.myActionStatus !== 'awaiting-me';
+      const row = document.createElement('tr');
+      row.className = 'group hover:bg-zinc-50 dark:hover:bg-white/5 transition-colors duration-150';
+      row.setAttribute('data-batch-id', batch.ref);
+      row.setAttribute('data-my-action', batch.myActionStatus);
+      
+      row.innerHTML = `
+        <td class="py-2 px-2 pl-0"><input type="checkbox" class="batch-checkbox checkbox-custom rounded" data-batch-id="${batch.ref}" ${isDisabled ? 'disabled' : ''}></td>
+        <td class="py-2 px-2"><div class="flex items-center gap-2"><div class="w-6 h-6 rounded-md flex-shrink-0 ${batch.iconBg} text-orange-700 dark:text-orange-400 flex items-center justify-center text-[10px] font-semibold group-hover:scale-110 transition-transform duration-200">${batch.iconText}</div><div><div class="text-xs font-medium text-zinc-900 dark:text-white">${batch.name}</div><div class="text-[10px] text-zinc-500 dark:text-zinc-400 mt-0.5">${batch.creator}</div></div></div></td>
+        <td class="py-2 px-2"><span class="text-[10px] font-mono text-zinc-500 dark:text-zinc-400">${batch.ref}</span></td>
+        <td class="py-2 px-2"><span class="text-[10px] font-semibold text-zinc-900 dark:text-white">${batch.amount}</span></td>
+        <td class="py-2 px-2"><button class="popover-trigger flex items-center gap-1 rounded px-1 py-0.5 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors" data-popover="${batch.authorizersPopover}"><div class="flex -space-x-1"><div class="w-5 h-5 rounded-full border-2 border-white dark:border-zinc-900 bg-green-100 dark:bg-green-900/50 text-green-700 dark:text-green-400 flex items-center justify-center text-[8px] font-bold">A</div><div class="w-5 h-5 rounded-full border-2 border-white dark:border-zinc-900 bg-green-100 dark:bg-green-900/50 text-green-700 dark:text-green-400 flex items-center justify-center text-[8px] font-bold">B</div><div class="w-5 h-5 rounded-full border-2 border-white dark:border-zinc-900 bg-zinc-200 dark:bg-zinc-700 text-zinc-500 dark:text-zinc-400 flex items-center justify-center text-[8px] font-bold">C</div></div><span class="text-[10px] text-zinc-400 dark:text-zinc-500 font-medium">${batch.authorizersCount}</span></button></td>
+        <td class="py-2 px-2">${getMyActionDisplay(batch.myActionStatus, batch.id)}</td>
+        <td class="py-2 px-2">${getBatchStatusDisplay(batch.batchStatus)}</td>
+        <td class="py-2 px-2"><span class="text-[10px] text-zinc-500 dark:text-zinc-400">${batch.date}</span></td>
+        <td class="py-2 px-2"><span class="text-[10px] text-zinc-500 dark:text-zinc-400">${batch.creator}</span></td>
+        <td class="py-2 px-2"><span class="text-[10px] text-zinc-500 dark:text-zinc-400">${batch.date}</span></td>
+        <td class="py-2 px-2">${getActionButtons(batch, isDisabled)}</td>
+      `;
+      tbody.appendChild(row);
+    });
+    
+    // Update pagination info
+    const totalFiltered = filteredBatches.length;
+    const totalPages = Math.ceil(totalFiltered / rowsPerPage);
+    const startNum = (currentPage - 1) * rowsPerPage + 1;
+    const endNum = Math.min(currentPage * rowsPerPage, totalFiltered);
+    document.getElementById('paginationInfo').textContent = `Showing ${startNum}–${endNum} of ${totalFiltered} batches`;
+    
+    // Render pagination buttons
+    const paginationDiv = document.getElementById('paginationNumbers');
+    paginationDiv.innerHTML = '';
+    for (let i = 1; i <= totalPages; i++) {
+      const btn = document.createElement('button');
+      btn.textContent = i;
+      btn.className = `w-6 h-6 text-[10px] font-medium rounded transition-colors duration-150 ${i === currentPage ? 'bg-orange-600 text-white' : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800'}`;
+      btn.addEventListener('click', () => { currentPage = i; renderTable(); });
+      paginationDiv.appendChild(btn);
+    }
+    
+    document.getElementById('prevPageBtn').disabled = currentPage === 1;
+    document.getElementById('nextPageBtn').disabled = currentPage === totalPages;
+    document.getElementById('prevPageBtn').onclick = () => { if (currentPage > 1) { currentPage--; renderTable(); } };
+    document.getElementById('nextPageBtn').onclick = () => { if (currentPage < totalPages) { currentPage++; renderTable(); } };
+    
+    // Re-attach event listeners for dynamic buttons
+    attachDynamicEventListeners();
+  }
+  
+  function attachDynamicEventListeners() {
+    document.querySelectorAll('.approve-btn').forEach(btn => {
+      btn.removeEventListener('click', handleApproveClick);
+      btn.addEventListener('click', handleApproveClick);
+    });
+    document.querySelectorAll('.reject-btn').forEach(btn => {
+      btn.removeEventListener('click', handleRejectClick);
+      btn.addEventListener('click', handleRejectClick);
+    });
+    document.querySelectorAll('.batch-checkbox').forEach(cb => {
+      cb.removeEventListener('change', updateSelectAllState);
+      cb.addEventListener('change', updateSelectAllState);
+    });
+    updateSelectAllState();
+  }
+  
+  async function handleApproveClick(e) {
+    e.stopPropagation();
+    const batchId = this.getAttribute('data-batch-id');
+    const row = this.closest('tr');
+    const batchName = row?.querySelector('td:nth-child(2) .text-xs')?.textContent || batchId;
+    
+    const confirmed = await showConfirmationModal({
+      title: 'Approve Batch',
+      message: `Are you sure you want to approve "${batchName}" (${batchId})? This action cannot be undone.`,
+      confirmText: 'Yes, Approve',
+      cancelText: 'Cancel',
+      type: 'success'
+    });
+    
+    if (!confirmed) return;
+    
+    try {
+      // Simulate API call
+      await new Promise(resolve => setTimeout(resolve, 800));
+      
+      if (row) {
+        const statusBadge = row.querySelector('td:nth-child(7) span');
+        if (statusBadge) {
+          statusBadge.className = 'inline-flex items-center px-1.5 py-0.5 text-[9px] font-medium rounded text-emerald-700 bg-emerald-100 dark:bg-emerald-950/50 dark:text-emerald-400';
+          statusBadge.textContent = 'Approved';
+        }
+        const myActionSpan = row.querySelector('td:nth-child(6) span');
+        if (myActionSpan) {
+          myActionSpan.className = 'inline-flex items-center px-2 py-0.5 text-[10px] font-medium rounded-md bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-400';
+          myActionSpan.textContent = 'You Approved';
+        }
+        const actionButtons = row.querySelector('td:last-child');
+        if (actionButtons) {
+          actionButtons.innerHTML = '<button class="px-2 py-1 text-[9px] font-medium rounded bg-zinc-200 text-zinc-500 dark:bg-zinc-700 dark:text-zinc-400 cursor-default">Approved</button>';
+        }
+        const checkbox = row.querySelector('.batch-checkbox');
+        if (checkbox) checkbox.disabled = true;
+        
+        // Update filteredBatches data
+        const batchIndex = filteredBatches.findIndex(b => b.ref === batchId);
+        if (batchIndex !== -1) {
+          filteredBatches[batchIndex].myActionStatus = 'approved';
+          filteredBatches[batchIndex].batchStatus = 'Approved';
+        }
+        const allBatchesIndex = allBatches.findIndex(b => b.ref === batchId);
+        if (allBatchesIndex !== -1) {
+          allBatches[allBatchesIndex].myActionStatus = 'approved';
+          allBatches[allBatchesIndex].batchStatus = 'Approved';
+        }
+        
+        updateSelectAllState();
+        showToast(`Batch "${batchName}" approved successfully!`, 'success');
+      }
+    } catch (error) {
+      showToast(`Failed to approve batch "${batchName}". Please try again.`, 'error');
+    }
+  }
+  
+  async function handleRejectClick(e) {
+    e.stopPropagation();
+    const batchId = this.getAttribute('data-batch-id');
+    const row = this.closest('tr');
+    const batchName = row?.querySelector('td:nth-child(2) .text-xs')?.textContent || batchId;
+    
+    const confirmed = await showConfirmationModal({
+      title: 'Reject Batch',
+      message: `Are you sure you want to reject "${batchName}" (${batchId})? Please provide a reason in the next step.`,
+      confirmText: 'Yes, Reject',
+      cancelText: 'Cancel',
+      type: 'danger'
+    });
+    
+    if (!confirmed) return;
+    
+    try {
+      await new Promise(resolve => setTimeout(resolve, 800));
+      
+      if (row) {
+        const statusBadge = row.querySelector('td:nth-child(7) span');
+        if (statusBadge) {
+          statusBadge.className = 'inline-flex items-center px-1.5 py-0.5 text-[9px] font-medium rounded text-red-700 bg-red-100 dark:bg-red-950/50 dark:text-red-400';
+          statusBadge.textContent = 'Rejected';
+        }
+        const myActionSpan = row.querySelector('td:nth-child(6) span');
+        if (myActionSpan) {
+          myActionSpan.className = 'inline-flex items-center px-2 py-0.5 text-[10px] font-medium rounded-md bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400';
+          myActionSpan.textContent = 'Rejected by You';
+        }
+        const actionButtons = row.querySelector('td:last-child');
+        if (actionButtons) {
+          actionButtons.innerHTML = '<button class="px-2 py-1 text-[9px] font-medium rounded bg-zinc-200 text-zinc-500 dark:bg-zinc-700 dark:text-zinc-400 cursor-default">Rejected</button>';
+        }
+        const checkbox = row.querySelector('.batch-checkbox');
+        if (checkbox) checkbox.disabled = true;
+        
+        const batchIndex = filteredBatches.findIndex(b => b.ref === batchId);
+        if (batchIndex !== -1) {
+          filteredBatches[batchIndex].myActionStatus = 'rejected';
+          filteredBatches[batchIndex].batchStatus = 'Rejected';
+        }
+        const allBatchesIndex = allBatches.findIndex(b => b.ref === batchId);
+        if (allBatchesIndex !== -1) {
+          allBatches[allBatchesIndex].myActionStatus = 'rejected';
+          allBatches[allBatchesIndex].batchStatus = 'Rejected';
+        }
+        
+        updateSelectAllState();
+        showToast(`Batch "${batchName}" rejected.`, 'warning');
+      }
+    } catch (error) {
+      showToast(`Failed to reject batch "${batchName}". Please try again.`, 'error');
+    }
+  }
+  
+  function updateSelectAllState() {
+    const selectAllCheckbox = document.getElementById('selectAllCheckbox');
+    if (!selectAllCheckbox) return;
+    const enabledCheckboxes = document.querySelectorAll('.batch-checkbox:not([disabled])');
+    const checkedCount = document.querySelectorAll('.batch-checkbox:checked:not([disabled])').length;
+    if (enabledCheckboxes.length === 0) {
+      selectAllCheckbox.checked = false;
+      selectAllCheckbox.indeterminate = false;
+    } else if (checkedCount === 0) {
+      selectAllCheckbox.checked = false;
+      selectAllCheckbox.indeterminate = false;
+    } else if (checkedCount === enabledCheckboxes.length) {
+      selectAllCheckbox.checked = true;
+      selectAllCheckbox.indeterminate = false;
+    } else {
+      selectAllCheckbox.checked = false;
+      selectAllCheckbox.indeterminate = true;
+    }
+  }
+  
+  // Bulk Approve
+  const bulkApproveBtn = document.getElementById('bulkApproveBtn');
+  if (bulkApproveBtn) {
+    bulkApproveBtn.addEventListener('click', async () => {
+      const selectedCheckboxes = document.querySelectorAll('.batch-checkbox:checked:not([disabled])');
+      if (selectedCheckboxes.length === 0) {
+        showToast('Please select at least one batch to approve.', 'warning');
+        return;
+      }
+      
+      const confirmed = await showConfirmationModal({
+        title: 'Bulk Approve',
+        message: `You are about to approve ${selectedCheckboxes.length} batch(es). This action cannot be undone. Do you want to continue?`,
+        confirmText: 'Yes, Approve All',
+        cancelText: 'Cancel',
+        type: 'warning'
+      });
+      
+      if (!confirmed) return;
+      
+      let successCount = 0;
+      let failCount = 0;
+      
+      for (const cb of selectedCheckboxes) {
+        const batchId = cb.getAttribute('data-batch-id');
+        const row = cb.closest('tr');
+        const batchName = row?.querySelector('td:nth-child(2) .text-xs')?.textContent || batchId;
+        try {
+          await new Promise(resolve => setTimeout(resolve, 300));
+          
+          if (row) {
+            const statusBadge = row.querySelector('td:nth-child(7) span');
+            if (statusBadge) {
+              statusBadge.className = 'inline-flex items-center px-1.5 py-0.5 text-[9px] font-medium rounded text-emerald-700 bg-emerald-100 dark:bg-emerald-950/50 dark:text-emerald-400';
+              statusBadge.textContent = 'Approved';
+            }
+            const myActionSpan = row.querySelector('td:nth-child(6) span');
+            if (myActionSpan) {
+              myActionSpan.className = 'inline-flex items-center px-2 py-0.5 text-[10px] font-medium rounded-md bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-400';
+              myActionSpan.textContent = 'You Approved';
+            }
+            const actionButtons = row.querySelector('td:last-child');
+            if (actionButtons) {
+              actionButtons.innerHTML = '<button class="px-2 py-1 text-[9px] font-medium rounded bg-zinc-200 text-zinc-500 dark:bg-zinc-700 dark:text-zinc-400 cursor-default">Approved</button>';
+            }
+            cb.disabled = true;
+            cb.checked = false;
+            
+            const batchIndex = filteredBatches.findIndex(b => b.ref === batchId);
+            if (batchIndex !== -1) {
+              filteredBatches[batchIndex].myActionStatus = 'approved';
+              filteredBatches[batchIndex].batchStatus = 'Approved';
+            }
+            const allBatchesIndex = allBatches.findIndex(b => b.ref === batchId);
+            if (allBatchesIndex !== -1) {
+              allBatches[allBatchesIndex].myActionStatus = 'approved';
+              allBatches[allBatchesIndex].batchStatus = 'Approved';
+            }
+          }
+          successCount++;
+        } catch (error) {
+          failCount++;
+        }
+      }
+      
+      updateSelectAllState();
+      if (successCount > 0) showToast(`${successCount} batch(es) approved successfully.${failCount > 0 ? ` ${failCount} failed.` : ''}`, successCount > 0 ? 'success' : 'error');
+      if (failCount > 0 && successCount === 0) showToast(`Failed to approve ${failCount} batch(es).`, 'error');
+    });
+  }
+  
+  // Select All Checkbox
+  const selectAllCheckbox = document.getElementById('selectAllCheckbox');
+  if (selectAllCheckbox) {
+    selectAllCheckbox.addEventListener('change', function (e) {
+      const isChecked = e.target.checked;
+      document.querySelectorAll('.batch-checkbox:not([disabled])').forEach(cb => { cb.checked = isChecked; });
+    });
+  }
+  
+  // Filter event listeners
+  document.getElementById('searchInput')?.addEventListener('input', applyFilters);
+  document.getElementById('typeFilter')?.addEventListener('change', applyFilters);
+  document.getElementById('authStatusFilter')?.addEventListener('change', applyFilters);
+  document.getElementById('dateFilter')?.addEventListener('change', applyFilters);
+  
+  // ========================
+  // Skeleton Loader Transition
+  // ========================
+  const skeleton = document.getElementById('skeletonLoader');
+  const content = document.getElementById('tableContent');
+  
+  if (skeleton && content) {
+    skeleton.querySelectorAll('tbody tr').forEach((row, i) => {
+      row.style.cssText = `opacity:0;animation:rowIn 0.3s ease-out ${i * 0.04}s both;`;
+    });
+    
+    setTimeout(() => {
+      skeleton.style.transition = 'opacity 0.4s ease-out';
+      skeleton.style.opacity = '0';
+      setTimeout(() => {
+        skeleton.classList.add('hidden');
+        content.classList.remove('hidden');
+        renderTable();
+        content.querySelectorAll('tbody tr').forEach((row, i) => {
+          row.classList.add('row-visible');
+          row.style.animationDelay = `${i * 0.018}s`;
+        });
+      }, 400);
+    }, 1200);
+  }
+  
+  // ========================
+  // Popover System
+  // ========================
+  const panel = document.createElement('div');
+  panel.id = 'vfm-popover';
+  panel.setAttribute('role', 'tooltip');
+  panel.style.opacity = '0';
+  panel.style.display = 'none';
+  
+  const closeBtn = document.createElement('button');
+  closeBtn.id = 'popover-close';
+  closeBtn.setAttribute('aria-label', 'Close');
+  closeBtn.style.cssText = 'position:absolute;top:8px;right:8px;width:20px;height:20px;display:flex;align-items:center;justify-content:center;border-radius:4px;border:none;background:transparent;cursor:pointer;color:#9ca3af;';
+  closeBtn.innerHTML = '<svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/></svg>';
+  panel.appendChild(closeBtn);
+  document.body.appendChild(panel);
+  
+  let activeBtn = null;
+  let hideTimer = null;
+  
+  function showPopover(trigger) {
+    clearTimeout(hideTimer);
+    const id = trigger.getAttribute('data-popover');
+    const source = document.getElementById(id);
+    if (!source) return;
+    
+    Array.from(panel.childNodes).forEach(n => { if (n !== closeBtn) panel.removeChild(n); });
+    const clone = source.cloneNode(true);
+    clone.style.display = '';
+    panel.appendChild(clone);
+    
+    panel.style.display = 'block';
+    panel.style.opacity = '0';
+    panel.style.left = '-9999px';
+    panel.style.top = '-9999px';
+    panel.style.width = '320px';
+    
+    const r = trigger.getBoundingClientRect();
+    const triggerCX = r.left + r.width / 2;
+    const pWidth = 320;
+    const gap = 10;
+    const arrowPad = 16;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    
+    let left = triggerCX - pWidth / 2;
+    left = Math.max(8, Math.min(left, vw - pWidth - 8));
+    let arrowX = triggerCX - left;
+    arrowX = Math.max(arrowPad, Math.min(arrowX, pWidth - arrowPad - 9));
+    
+    const panelH = panel.offsetHeight || 260;
+    const spaceBelow = vh - r.bottom;
+    const goAbove = spaceBelow < panelH + gap + 20 && r.top > panelH + gap + 20;
+    
+    let top;
+    if (goAbove) {
+      top = r.top - panelH - gap;
+      panel.classList.add('arrow-down');
+    } else {
+      top = r.bottom + gap;
+      panel.classList.remove('arrow-down');
+    }
+    top = Math.max(8, Math.min(top, vh - panelH - 8));
+    
+    panel.style.left = left + 'px';
+    panel.style.top = top + 'px';
+    panel.style.setProperty('--arrow-x', arrowX + 'px');
+    requestAnimationFrame(() => { panel.style.opacity = '1'; });
+    activeBtn = trigger;
+  }
+  
+  function hidePopover() {
+    hideTimer = setTimeout(() => {
+      panel.style.opacity = '0';
+      setTimeout(() => { if (panel.style.opacity === '0') panel.style.display = 'none'; }, 150);
+      activeBtn = null;
+    }, 80);
+  }
+  
+  closeBtn.addEventListener('mouseenter', () => { closeBtn.style.background = 'rgba(0,0,0,0.06)'; closeBtn.style.color = '#374151'; });
+  closeBtn.addEventListener('mouseleave', () => { closeBtn.style.background = 'transparent'; closeBtn.style.color = '#9ca3af'; });
+  
+  document.addEventListener('click', function (e) {
+    const trigger = e.target.closest('.popover-trigger');
+    if (trigger) {
+      e.stopPropagation();
+      if (activeBtn === trigger) { hidePopover(); return; }
+      showPopover(trigger);
+      return;
+    }
+    if (!panel.contains(e.target)) hidePopover();
+  });
+  
+  closeBtn.addEventListener('click', (e) => { e.stopPropagation(); hidePopover(); });
+  document.addEventListener('scroll', hidePopover, { passive: true, capture: true });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') hidePopover(); });
+});
+</script>
+
+{% endblock %}

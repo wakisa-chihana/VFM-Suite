@@ -55,6 +55,8 @@ def dashboardAuthorisers(request):
     }
     return render(request, 'vfmBatchProcessing/Authorisers/dashboard.html', context)
 
+def authoriseBatchTransaction(request):
+    return render(request, 'vfmBatchProcessing/Authorisers/transactions/authoriseBatchTransactions.html')
 
 #========================================================================================================
 # TRANSACTIONS
