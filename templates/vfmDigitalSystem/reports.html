@@ -1364,6 +1364,15 @@ function irSigSwitchTab(tab) {
 
   function bindInteractions() {
     irLog('Binding interactions...');
+    /* Tab buttons: ensure clicking the header tabs switches panes */
+    document.querySelectorAll('#irTabReports, #irTabCreate').forEach(function(btn){
+      if (btn.dataset.boundTab==='1') return;
+      btn.dataset.boundTab='1';
+      btn.addEventListener('click', function(e){
+        var id = (btn.id||'').replace('irTab','').toLowerCase();
+        if (id) irSwitchTab(id);
+      });
+    });
     
     /* Create button in empty state */
     document.querySelectorAll('#goToCreateBtn').forEach(function(btn){
