@@ -1,183 +1,488 @@
-# utils.py
+# models.py - Complete version with all models
 
-import csv
-import io
+import uuid
 from decimal import Decimal
-from django.core.files.uploadedfile import UploadedFile
+
+from django.conf import settings
+from django.core.validators import MinValueValidator, MaxValueValidator, FileExtensionValidator
+from django.db import models
+from django.utils import timezone
 
 
-class BatchFileParser:
-    """Parser for batch CSV/Excel files - automatically handles both formats"""
+class Batch(models.Model):
+    """
+    Represents a batch of financial transactions.
+    """
     
-    @staticmethod
-    def parse_csv(content):
-        """
-        Parse CSV file content into transaction dictionaries
-        
-        Expected format:
-        branch_code, account_number, amount, reference
-        
-        Args:
-            content: CSV content as string
-            
-        Returns:
-            List of transaction dictionaries
-        """
-        transactions = []
-        
-        csv_reader = csv.reader(io.StringIO(content))
-        
-        for row_num, row in enumerate(csv_reader, start=1):
-            # Skip empty rows
-            if not row or not any(cell and str(cell).strip() for cell in row):
-                continue
-            
-            # Clean up the row data
-            row = [str(cell).strip() if cell else '' for cell in row]
-            
-            # Check if we have at least 4 columns
-            if len(row) >= 4:
-                # Clean amount: remove commas, currency symbols, spaces
-                amount_str = row[2].replace(',', '').replace('MWK', '').replace('MK', '').replace(' ', '').strip()
-                
-                try:
-                    amount = Decimal(amount_str) if amount_str else Decimal('0')
-                except:
-                    amount = Decimal('0')
-                
-                transaction = {
-                    'row_number': row_num,
-                    'branch_code': row[0].strip(),
-                    'account_number': row[1].strip(),
-                    'amount': amount,
-                    'reference': row[3].strip(),
-                    'is_valid': True,
-                    'validation_errors': []
-                }
-                
-                # Validate
-                if amount <= 0:
-                    transaction['is_valid'] = False
-                    transaction['validation_errors'].append("Amount must be greater than zero")
-                
-                if not transaction['branch_code']:
-                    transaction['is_valid'] = False
-                    transaction['validation_errors'].append("Branch code is required")
-                
-                if not transaction['account_number']:
-                    transaction['is_valid'] = False
-                    transaction['validation_errors'].append("Account number is required")
-                
-                if not transaction['reference']:
-                    transaction['is_valid'] = False
-                    transaction['validation_errors'].append("Reference is required")
-                
-                transactions.append(transaction)
-        
-        return transactions
+    class PaymentType(models.TextChoices):
+        SALARY = 'salary', 'Salary & Wages Payment'
+        STAFF_LOAN = 'staff_loan', 'Staff Loan Disbursement'
+        LOAN_DISBURSEMENT = 'loan_disbursement', 'Client Loan Disbursement'
+        GROUP_LOAN = 'group_loan', 'Group Loan Disbursement'
+        BUSINESS_LOAN = 'business_loan', 'Business Loan Disbursement'
+        SUPPLIER = 'supplier', 'Supplier & Vendor Payment'
+        COMMISSION = 'commission', 'Commission & Incentive Payment'
+        REFUND = 'refund', 'Customer Refund'
+        SAVINGS_WITHDRAWAL = 'savings_withdrawal', 'Savings Withdrawal Payment'
+        CUSTOMER_SETTLEMENT = 'customer_settlement', 'Customer Settlement Payment'
+        OPERATIONAL = 'operational', 'Operational Expense Payment'
+        UTILITY = 'utility', 'Utility & Bills Payment'
+        OTHER = 'other', 'Other Payment Type'
     
-    @staticmethod
-    def parse_excel(excel_file):
-        """
-        Parse Excel file into transaction dictionaries
-        
-        Requires: pip install pandas openpyxl
-        
-        Args:
-            excel_file: Uploaded Excel file object
-            
-        Returns:
-            Tuple of (transactions list, csv_content_string)
-        """
-        try:
-            import pandas as pd
-            
-            # Read Excel file
-            df = pd.read_excel(excel_file, engine='openpyxl')
-            
-            # Convert to CSV in memory
-            csv_buffer = io.StringIO()
-            df.to_csv(csv_buffer, index=False)
-            csv_content = csv_buffer.getvalue()
-            
-            # Parse the CSV content
-            transactions = BatchFileParser.parse_csv(csv_content)
-            
-            return transactions, csv_content
-            
-        except ImportError:
-            raise ImportError("pandas and openpyxl are required for Excel processing. Install with: pip install pandas openpyxl")
-        except Exception as e:
-            raise ValueError(f"Error parsing Excel file: {str(e)}")
+    class Status(models.TextChoices):
+        DRAFT = 'draft', 'Draft'
+        PENDING_APPROVAL = 'pending_approval', 'Pending Approval'
+        APPROVED = 'approved', 'Approved'
+        REJECTED = 'rejected', 'Rejected'
+        PROCESSED = 'processed', 'Processed'
+        CANCELLED = 'cancelled', 'Cancelled'
     
-    @staticmethod
-    def parse_file(uploaded_file):
-        """
-        Parse either CSV or Excel file based on extension
-        
-        Args:
-            uploaded_file: Django UploadedFile object
-            
-        Returns:
-            Tuple of (transactions list, csv_content_string)
-        """
-        filename = uploaded_file.name.lower()
-        content = uploaded_file.read()
-        
-        if filename.endswith(('.xlsx', '.xls')):
-            # Parse Excel directly
-            from django.core.files.base import ContentFile
-            transactions, csv_content = BatchFileParser.parse_excel(io.BytesIO(content))
-            return transactions, csv_content
-        else:
-            # Parse as CSV
-            csv_content = content.decode('utf-8-sig')
-            transactions = BatchFileParser.parse_csv(csv_content)
-            return transactions, csv_content
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    name = models.CharField(max_length=200)
+    reference_number = models.CharField(max_length=50, unique=True, blank=True)
+    payment_type = models.CharField(max_length=50, choices=PaymentType.choices)
+    total_amount = models.DecimalField(max_digits=20, decimal_places=2, default=Decimal('0.00'))
+    description = models.TextField(blank=True)
     
-    @staticmethod
-    def get_file_preview(uploaded_file, preview_rows=5):
-        """
-        Get a preview of the file content for display
+    csv_file = models.FileField(
+        upload_to='batches/csv/%Y/%m/%d/',
+        validators=[FileExtensionValidator(allowed_extensions=['csv'])],
+    )
+    original_filename = models.CharField(max_length=255, blank=True)
+    file_size = models.PositiveIntegerField(default=0)
+    file_hash = models.CharField(max_length=64, blank=True)
+    
+    total_transactions = models.PositiveIntegerField(default=0)
+    valid_transactions = models.PositiveIntegerField(default=0)
+    invalid_transactions = models.PositiveIntegerField(default=0)
+    
+    status = models.CharField(max_length=50, choices=Status.choices, default=Status.DRAFT)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='batches')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    submitted_at = models.DateTimeField(null=True, blank=True)
+    processed_at = models.DateTimeField(null=True, blank=True)
+    
+    class Meta:
+        db_table = 'batches'
+        ordering = ['-created_at']
+    
+    def __str__(self):
+        return f"{self.reference_number} - {self.name}"
+    
+    def save(self, *args, **kwargs):
+        if not self.reference_number:
+            import random
+            import string
+            date_str = timezone.now().strftime('%Y%m%d')
+            random_suffix = ''.join(random.choices(string.digits, k=6))
+            self.reference_number = f"BATCH-{date_str}-{random_suffix}"
         
-        Args:
-            uploaded_file: Django UploadedFile object
-            preview_rows: Number of rows to preview
-            
-        Returns:
-            Dict with preview data
-        """
-        filename = uploaded_file.name.lower()
+        if self.csv_file and not self.file_size:
+            self.file_size = self.csv_file.size
+            self.original_filename = self.csv_file.name
         
-        if filename.endswith(('.xlsx', '.xls')):
-            try:
-                import pandas as pd
-                df = pd.read_excel(uploaded_file, engine='openpyxl', nrows=preview_rows)
-                return {
-                    'headers': df.columns.tolist(),
-                    'preview': df.head(preview_rows).to_dict('records'),
-                    'total_rows': len(df) if preview_rows > len(df) else 'unknown'
-                }
-            except:
-                return None
-        else:
-            content = uploaded_file.read().decode('utf-8-sig')
-            csv_reader = csv.reader(io.StringIO(content))
-            headers = None
-            preview_rows_data = []
-            row_count = 0
-            
-            for i, row in enumerate(csv_reader):
-                if i == 0:
-                    headers = row
-                if i < preview_rows:
-                    preview_rows_data.append(row)
-                row_count += 1
-            
-            uploaded_file.seek(0)  # Reset file pointer
-            
-            return {
-                'headers': headers,
-                'preview': preview_rows_data,
-                'total_rows': row_count
-            }
+        super().save(*args, **kwargs)
+    
+    def update_statistics(self):
+        """Update batch statistics from related transactions"""
+        self.total_transactions = self.transactions.count()
+        self.total_amount = self.transactions.aggregate(total=models.Sum('amount'))['total'] or Decimal('0.00')
+        self.valid_transactions = self.transactions.filter(is_valid=True).count()
+        self.invalid_transactions = self.transactions.filter(is_valid=False).count()
+        self.save(update_fields=['total_transactions', 'total_amount', 'valid_transactions', 'invalid_transactions'])
+    
+    def can_user_approve(self, user):
+        """Check if user is in approval members for this batch"""
+        return BatchApprovalMember.objects.filter(
+            approval_group__batch=self,
+            user=user,
+            has_approved=False
+        ).exists()
+    
+    def submit_for_approval(self, user):
+        """Submit batch for approval"""
+        if self.status != self.Status.DRAFT:
+            raise ValueError(f"Cannot submit batch with status {self.status}")
+        
+        self.status = self.Status.PENDING_APPROVAL
+        self.submitted_at = timezone.now()
+        self.save()
+    
+    def approve(self, user):
+        """Approve batch"""
+        if self.status != self.Status.PENDING_APPROVAL:
+            raise ValueError(f"Cannot approve batch with status {self.status}")
+        
+        self.status = self.Status.APPROVED
+        self.save()
+    
+    def reject(self, user):
+        """Reject batch"""
+        if self.status != self.Status.PENDING_APPROVAL:
+            raise ValueError(f"Cannot reject batch with status {self.status}")
+        
+        self.status = self.Status.REJECTED
+        self.save()
+    
+    def process_batch(self, user):
+        """Process batch"""
+        if self.status != self.Status.APPROVED:
+            raise ValueError(f"Cannot process batch with status {self.status}")
+        
+        self.status = self.Status.PROCESSED
+        self.processed_at = timezone.now()
+        self.save()
+    
+    @property
+    def approval_progress(self):
+        groups = self.approval_groups.all()
+        if not groups:
+            return None
+        
+        total_groups = groups.count()
+        completed_groups = groups.filter(is_approved=True).count()
+        
+        return {
+            'total_groups': total_groups,
+            'completed_groups': completed_groups,
+            'percentage': (completed_groups / total_groups * 100) if total_groups > 0 else 0
+        }
+
+
+class BatchTransaction(models.Model):
+    """
+    Individual transaction from CSV.
+    Format: source_account, beneficiary_account, amount, reference
+    """
+    
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    batch = models.ForeignKey(Batch, on_delete=models.CASCADE, related_name='transactions')
+    
+    source_account = models.CharField(max_length=50, db_index=True)
+    beneficiary_account = models.CharField(max_length=50, db_index=True)
+    amount = models.DecimalField(max_digits=20, decimal_places=2, validators=[MinValueValidator(Decimal('0.01'))])
+    reference = models.CharField(max_length=100, db_index=True)
+    
+    beneficiary_name = models.CharField(max_length=200, blank=True)
+    narration = models.TextField(blank=True)
+    
+    row_number = models.PositiveIntegerField()
+    is_valid = models.BooleanField(default=True)
+    validation_errors = models.JSONField(default=list, blank=True)
+    
+    validated_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name='validated_transactions')
+    validated_at = models.DateTimeField(null=True, blank=True)
+    
+    status = models.CharField(max_length=20, default='pending', choices=[
+        ('pending', 'Pending'),
+        ('processing', 'Processing'),
+        ('completed', 'Completed'),
+        ('failed', 'Failed'),
+    ])
+    processing_message = models.CharField(max_length=500, blank=True)
+    processed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name='processed_transactions')
+    processed_at = models.DateTimeField(null=True, blank=True)
+    
+    external_reference = models.CharField(max_length=100, blank=True)
+    reconciliation_status = models.CharField(max_length=20, default='pending', choices=[
+        ('pending', 'Pending'),
+        ('matched', 'Matched'),
+        ('reconciled', 'Reconciled'),
+        ('failed', 'Failed')
+    ])
+    
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    
+    class Meta:
+        db_table = 'batch_transactions'
+        ordering = ['batch', 'row_number']
+        unique_together = [['batch', 'row_number']]
+        indexes = [
+            models.Index(fields=['batch', 'is_valid']),
+            models.Index(fields=['batch', 'status']),
+            models.Index(fields=['source_account']),
+            models.Index(fields=['beneficiary_account']),
+            models.Index(fields=['reference']),
+            models.Index(fields=['reconciliation_status']),
+        ]
+    
+    def __str__(self):
+        return f"{self.batch.reference_number} - Row {self.row_number}: {self.reference}"
+    
+    def validate_transaction(self):
+        errors = []
+        
+        if self.amount <= 0:
+            errors.append("Amount must be greater than zero")
+        
+        if not self.source_account:
+            errors.append("Source account is required")
+        
+        if not self.beneficiary_account:
+            errors.append("Beneficiary account is required")
+        
+        if not self.reference:
+            errors.append("Reference is required")
+        
+        self.validation_errors = errors
+        self.is_valid = len(errors) == 0
+        self.save(update_fields=['is_valid', 'validation_errors'])
+        return self.is_valid
+
+
+class BatchApprovalGroup(models.Model):
+    """
+    Approval group (e.g., "Finance Team", "Management Team")
+    """
+    
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    batch = models.ForeignKey(Batch, on_delete=models.CASCADE, related_name='approval_groups')
+    group_order = models.PositiveIntegerField()
+    group_name = models.CharField(max_length=100)
+    required_approvals = models.PositiveIntegerField(default=1, validators=[MinValueValidator(1), MaxValueValidator(10)])
+    
+    is_approved = models.BooleanField(default=False)
+    approved_at = models.DateTimeField(null=True, blank=True)
+    approved_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name='approved_groups')
+    
+    created_at = models.DateTimeField(auto_now_add=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='created_approval_groups')
+    
+    class Meta:
+        db_table = 'batch_approval_groups'
+        ordering = ['batch', 'group_order']
+        unique_together = [['batch', 'group_order']]
+    
+    def __str__(self):
+        return f"{self.batch.reference_number} - {self.group_name}"
+    
+    @property
+    def approvals_count(self):
+        return self.members.filter(has_approved=True).count()
+    
+    @property
+    def can_proceed(self):
+        return self.approvals_count >= self.required_approvals
+    
+    def check_and_update_status(self):
+        if self.can_proceed and not self.is_approved:
+            self.is_approved = True
+            self.approved_at = timezone.now()
+            self.save()
+            return True
+        return False
+
+
+class BatchApprovalMember(models.Model):
+    """
+    Individual approver within a group.
+    If a user is in this table, they can approve the batch.
+    """
+    
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    approval_group = models.ForeignKey(BatchApprovalGroup, on_delete=models.CASCADE, related_name='members')
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='batch_approval_members')
+    
+    initials = models.CharField(max_length=10, blank=True)
+    full_name = models.CharField(max_length=200)
+    title = models.CharField(max_length=100, blank=True)
+    
+    has_approved = models.BooleanField(default=False)
+    approved_at = models.DateTimeField(null=True, blank=True)
+    comments = models.TextField(blank=True)
+    
+    delegated_to = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name='delegated_approvals')
+    delegated_at = models.DateTimeField(null=True, blank=True)
+    delegated_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name='delegations_made')
+    
+    created_at = models.DateTimeField(auto_now_add=True)
+    
+    class Meta:
+        db_table = 'batch_approval_members'
+        unique_together = [['approval_group', 'user']]
+        indexes = [
+            models.Index(fields=['user', 'has_approved']),
+            models.Index(fields=['approval_group', 'has_approved']),
+        ]
+    
+    def __str__(self):
+        return f"{self.approval_group.group_name} - {self.full_name}"
+    
+    def save(self, *args, **kwargs):
+        if not self.full_name and self.user:
+            self.full_name = self.user.get_full_name()
+            name_parts = self.full_name.split()
+            self.initials = ''.join(p[0] for p in name_parts if p) if name_parts else ''
+        super().save(*args, **kwargs)
+    
+    def approve(self, user, comments=''):
+        """Record approval from this member"""
+        if self.has_approved:
+            return False
+        
+        if user != self.user:
+            raise PermissionError(f"User {user} is not authorized to approve for {self.user}")
+        
+        self.has_approved = True
+        self.approved_at = timezone.now()
+        self.comments = comments
+        self.save()
+        
+        self.approval_group.check_and_update_status()
+        return True
+
+
+class BatchSupportingDocument(models.Model):
+    """
+    Supporting documents attached to a batch
+    """
+    
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    batch = models.ForeignKey(Batch, on_delete=models.CASCADE, related_name='supporting_documents')
+    
+    file = models.FileField(upload_to='batches/supporting_docs/%Y/%m/%d/')
+    label = models.CharField(max_length=200)
+    original_filename = models.CharField(max_length=255)
+    file_size = models.PositiveIntegerField()
+    file_type = models.CharField(max_length=20)
+    file_hash = models.CharField(max_length=64, blank=True)
+    
+    version = models.PositiveIntegerField(default=1)
+    
+    uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='uploaded_documents')
+    uploaded_at = models.DateTimeField(auto_now_add=True)
+    
+    class Meta:
+        db_table = 'batch_supporting_documents'
+        ordering = ['-uploaded_at']
+        indexes = [
+            models.Index(fields=['batch', 'uploaded_at']),
+            models.Index(fields=['uploaded_by']),
+        ]
+    
+    def __str__(self):
+        return f"{self.batch.reference_number} - {self.label}"
+    
+    def save(self, *args, **kwargs):
+        if self.file and not self.file_size:
+            self.file_size = self.file.size
+            self.file_type = self.file.name.split('.')[-1].lower()
+        super().save(*args, **kwargs)
+
+
+class BatchAuditLog(models.Model):
+    """
+    Audit trail for all batch actions
+    """
+    
+    class Action(models.TextChoices):
+        CREATE = 'create', 'Batch Created'
+        UPDATE = 'update', 'Batch Updated'
+        SUBMIT = 'submit', 'Batch Submitted'
+        APPROVE_GROUP = 'approve_group', 'Group Approved'
+        APPROVE_MEMBER = 'approve_member', 'Member Approved'
+        APPROVE = 'approve', 'Batch Approved'
+        REJECT = 'reject', 'Batch Rejected'
+        PROCESS = 'process', 'Batch Processed'
+        UPLOAD_DOCUMENT = 'upload_document', 'Document Uploaded'
+        DELETE_DOCUMENT = 'delete_document', 'Document Deleted'
+        DOWNLOAD_CSV = 'download_csv', 'CSV Downloaded'
+        VALIDATE_TRANSACTION = 'validate_transaction', 'Transaction Validated'
+        PROCESS_TRANSACTION = 'process_transaction', 'Transaction Processed'
+        CANCEL = 'cancel', 'Batch Cancelled'
+    
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    batch = models.ForeignKey(Batch, on_delete=models.CASCADE, related_name='audit_logs')
+    action = models.CharField(max_length=50, choices=Action.choices)
+    performed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='batch_audit_logs')
+    performed_at = models.DateTimeField(auto_now_add=True)
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
+    user_agent = models.CharField(max_length=500, blank=True)
+    session_id = models.CharField(max_length=100, blank=True)
+    request_id = models.UUIDField(default=uuid.uuid4, editable=False)
+    details = models.JSONField(default=dict, blank=True)
+    previous_state = models.JSONField(default=dict, blank=True)
+    new_state = models.JSONField(default=dict, blank=True)
+    
+    is_reviewed = models.BooleanField(default=False)
+    reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name='reviewed_logs')
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    review_comments = models.TextField(blank=True)
+    
+    class Meta:
+        db_table = 'batch_audit_logs'
+        ordering = ['-performed_at']
+        indexes = [
+            models.Index(fields=['batch', '-performed_at']),
+            models.Index(fields=['performed_by', '-performed_at']),
+            models.Index(fields=['action', 'performed_at']),
+            models.Index(fields=['request_id']),
+            models.Index(fields=['performed_at']),
+        ]
+    
+    def __str__(self):
+        return f"{self.batch.reference_number} - {self.get_action_display()} by {self.performed_by}"
+    
+    @classmethod
+    def log_action(cls, batch, action, performed_by, ip_address=None, user_agent=None, 
+                   session_id=None, details=None, previous_state=None, new_state=None):
+        return cls.objects.create(
+            batch=batch,
+            action=action,
+            performed_by=performed_by,
+            ip_address=ip_address,
+            user_agent=user_agent,
+            session_id=session_id,
+            details=details or {},
+            previous_state=previous_state or {},
+            new_state=new_state or {}
+        )
+
+
+class BatchComment(models.Model):
+    """
+    Comments and discussions on batches
+    """
+    
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    batch = models.ForeignKey(Batch, on_delete=models.CASCADE, related_name='comments')
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='batch_comments')
+    comment = models.TextField()
+    
+    parent = models.ForeignKey('self', on_delete=models.CASCADE, null=True, blank=True, related_name='replies')
+    mentioned_users = models.ManyToManyField(settings.AUTH_USER_MODEL, blank=True, related_name='mentioned_in_comments')
+    
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    edited_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name='edited_comments')
+    edited_at = models.DateTimeField(null=True, blank=True)
+    is_deleted = models.BooleanField(default=False)
+    deleted_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name='deleted_comments')
+    deleted_at = models.DateTimeField(null=True, blank=True)
+    
+    class Meta:
+        db_table = 'batch_comments'
+        ordering = ['created_at']
+        indexes = [
+            models.Index(fields=['batch', 'created_at']),
+            models.Index(fields=['user', 'created_at']),
+            models.Index(fields=['parent']),
+        ]
+    
+    def __str__(self):
+        return f"Comment by {self.user} on {self.batch.reference_number}"
+    
+    def edit(self, new_comment, user):
+        old_comment = self.comment
+        self.comment = new_comment
+        self.edited_by = user
+        self.edited_at = timezone.now()
+        self.save()
+    
+    def soft_delete(self, user):
+        self.is_deleted = True
+        self.deleted_by = user
+        self.deleted_at = timezone.now()
+        self.save()
