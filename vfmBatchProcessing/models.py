@@ -9,6 +9,38 @@ from django.db import models
 from django.utils import timezone
 
 
+# Add to your models.py
+
+class BatchApprover(models.Model):
+    """
+    Simple model to track which users are approvers.
+    If a user is in this table, they go to approver dashboard.
+    If not, they go to normal user dashboard.
+    """
+    
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL, 
+        on_delete=models.CASCADE, 
+        related_name='approver_profile'
+    )
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, 
+        on_delete=models.PROTECT, 
+        related_name='created_approvers',
+        null=True,
+        blank=True
+    )
+    
+    class Meta:
+        db_table = 'batch_approvers'
+        verbose_name = "Batch Approver"
+        verbose_name_plural = "Batch Approvers"
+    
+    def __str__(self):
+        return f"Approver: {self.user.get_full_name() or self.user.username}"
 class Batch(models.Model):
     """
     Represents a batch of financial transactions.
@@ -285,10 +317,6 @@ class BatchApprovalMember(models.Model):
     approval_group = models.ForeignKey(BatchApprovalGroup, on_delete=models.CASCADE, related_name='members')
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='batch_approval_members')
     
-    initials = models.CharField(max_length=10, blank=True)
-    full_name = models.CharField(max_length=200)
-    title = models.CharField(max_length=100, blank=True)
-    
     has_approved = models.BooleanField(default=False)
     approved_at = models.DateTimeField(null=True, blank=True)
     comments = models.TextField(blank=True)
@@ -308,13 +336,36 @@ class BatchApprovalMember(models.Model):
         ]
     
     def __str__(self):
-        return f"{self.approval_group.group_name} - {self.full_name}"
-    
+        return f"{self.approval_group.group_name} - {self.user.get_full_name()}"
+
+    @property
+    def full_name(self):
+        return self.user.get_full_name()
+
+    @property
+    def initials(self):
+        full_name = self.full_name
+        name_parts = full_name.split() if full_name else []
+        return ''.join(p[0] for p in name_parts if p) if name_parts else ''
+
+    @property
+    def title(self):
+        try:
+            from userManagement.modelsComponents.userRole import UserRole
+            active_role = UserRole.objects.filter(
+                user=self.user
+            ).filter(
+                models.Q(expires_at__isnull=True) | models.Q(expires_at__gt=timezone.now())
+            ).select_related('role').order_by('-assigned_at').first()
+            if active_role and active_role.role:
+                return active_role.role.name
+        except Exception:
+            pass
+
+        role_obj = self.user.roles.first()
+        return role_obj.name if role_obj else ''
+
     def save(self, *args, **kwargs):
-        if not self.full_name and self.user:
-            self.full_name = self.user.get_full_name()
-            name_parts = self.full_name.split()
-            self.initials = ''.join(p[0] for p in name_parts if p) if name_parts else ''
         super().save(*args, **kwargs)
     
     def approve(self, user, comments=''):

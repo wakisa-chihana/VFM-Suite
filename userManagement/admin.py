@@ -190,6 +190,14 @@ class UserAdmin(DjangoUserAdmin):
 
         return render(request, 'admin/user_set_password.html', context)
 
+    def save_formset(self, request, form, formset, change):
+        # Ensure UserRole.assigned_by is set to the admin performing the action
+        if formset.model == UserRole:
+            for form_instance in formset.forms:
+                if form_instance.cleaned_data and not form_instance.cleaned_data.get('assigned_by'):
+                    form_instance.instance.assigned_by = request.user
+        super().save_formset(request, form, formset, change)
+
     
 
     def full_name_display(self, obj):
@@ -339,6 +347,12 @@ class UserRoleAdmin(admin.ModelAdmin):
     readonly_fields = ('id', 'assigned_at')
     ordering = ('-assigned_at',)
     date_hierarchy = 'assigned_at'
+
+    def save_model(self, request, obj, form, change):
+        # When creating via the standalone UserRole admin, set assigned_by to the current user if missing
+        if not change and not obj.assigned_by:
+            obj.assigned_by = request.user
+        super().save_model(request, obj, form, change)
 
     def user_link(self, obj):
         url = reverse('admin:userManagement_user_change', args=[obj.user.id])
