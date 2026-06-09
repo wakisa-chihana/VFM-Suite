@@ -17,6 +17,8 @@ from .models import (
 )
 from . import batch_services
 
+def dashboardAuthorisers(request):
+    return render(request, 'vfmBatchProcessing/Authorisers/dashboard.html')
 
 def is_batch_approver(user):
     """Check if user is a batch approver"""
