@@ -70,20 +70,22 @@ class Batch(models.Model):
         CANCELLED = 'cancelled', 'Cancelled'
     
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    name = models.CharField(max_length=200)
+    name = models.CharField(max_length=200, default='Untitled Batch')
     reference_number = models.CharField(max_length=50, unique=True, blank=True)
-    payment_type = models.CharField(max_length=50, choices=PaymentType.choices)
+    payment_type = models.CharField(
+        max_length=50,
+        choices=PaymentType.choices,
+        blank=True,
+        default='',
+    )
     total_amount = models.DecimalField(max_digits=20, decimal_places=2, default=Decimal('0.00'))
     description = models.TextField(blank=True)
     
-    csv_file = models.FileField(
-        upload_to='batches/csv/%Y/%m/%d/',
-        validators=[FileExtensionValidator(allowed_extensions=['csv'])],
-    )
     original_filename = models.CharField(max_length=255, blank=True)
     file_size = models.PositiveIntegerField(default=0)
     file_hash = models.CharField(max_length=64, blank=True)
-    
+    csv_content = models.BinaryField(blank=True, null=True)
+
     total_transactions = models.PositiveIntegerField(default=0)
     valid_transactions = models.PositiveIntegerField(default=0)
     invalid_transactions = models.PositiveIntegerField(default=0)
@@ -110,9 +112,8 @@ class Batch(models.Model):
             random_suffix = ''.join(random.choices(string.digits, k=6))
             self.reference_number = f"BATCH-{date_str}-{random_suffix}"
         
-        if self.csv_file and not self.file_size:
-            self.file_size = self.csv_file.size
-            self.original_filename = self.csv_file.name
+        if self.csv_content and not self.file_size:
+            self.file_size = len(self.csv_content)
         
         super().save(*args, **kwargs)
     
@@ -392,13 +393,12 @@ class BatchSupportingDocument(models.Model):
     
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     batch = models.ForeignKey(Batch, on_delete=models.CASCADE, related_name='supporting_documents')
-    
-    file = models.FileField(upload_to='batches/supporting_docs/%Y/%m/%d/')
     label = models.CharField(max_length=200)
     original_filename = models.CharField(max_length=255)
-    file_size = models.PositiveIntegerField()
+    file_size = models.PositiveIntegerField(default=0)
     file_type = models.CharField(max_length=20)
     file_hash = models.CharField(max_length=64, blank=True)
+    document_data = models.BinaryField(blank=True, null=True)
     
     version = models.PositiveIntegerField(default=1)
     
@@ -417,9 +417,10 @@ class BatchSupportingDocument(models.Model):
         return f"{self.batch.reference_number} - {self.label}"
     
     def save(self, *args, **kwargs):
-        if self.file and not self.file_size:
-            self.file_size = self.file.size
-            self.file_type = self.file.name.split('.')[-1].lower()
+        if self.document_data and not self.file_size:
+            self.file_size = len(self.document_data)
+            if not self.file_type and self.original_filename:
+                self.file_type = self.original_filename.rsplit('.', 1)[-1].lower()
         super().save(*args, **kwargs)
 
 
@@ -483,9 +484,9 @@ class BatchAuditLog(models.Model):
             batch=batch,
             action=action,
             performed_by=performed_by,
-            ip_address=ip_address,
-            user_agent=user_agent,
-            session_id=session_id,
+            ip_address=ip_address or '',
+            user_agent=user_agent or '',
+            session_id=session_id or '',
             details=details or {},
             previous_state=previous_state or {},
             new_state=new_state or {}

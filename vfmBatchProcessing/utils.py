@@ -1,422 +1,259 @@
-# utils.py
-# Place this in your app's utils.py file (e.g., batchProcessing/utils.py)
-
 import csv
 import io
-from decimal import Decimal
-from django.core.files.uploadedfile import UploadedFile
-
+from decimal import Decimal, InvalidOperation
+from typing import Dict, List, Tuple, Any, Union
+from pathlib import Path
 
 class BatchCSVParser:
-    """Parser for batch CSV files"""
+    """Robust CSV parser for batch loan transaction files.
+    
+    Handles:
+        - Multiple encodings (UTF-8, UTF-8-sig, CP1252)
+        - Hidden characters (non-breaking spaces, zero-width spaces)
+        - Decimal parsing with comma handling
+        - Validation and statistics aggregation
+    """
+    
+    # Class constants for better maintainability
+    REQUIRED_HEADERS = ['source_account', 'beneficiary_account', 'amount', 'reference']
+    ALLOWED_ENCODINGS = ['utf-8-sig', 'utf-8', 'cp1252']
+    PREVIEW_ROWS = 5
     
     @staticmethod
-    def parse_csv(csv_file):
+    def clean_text(text: Any) -> str:
         """
-        Parse CSV file with format:
-        Column 1: source_account (organization account - where money comes FROM)
-        Column 2: beneficiary_account (where money goes TO)
-        Column 3: amount
-        Column 4: reference (loan ID, invoice number, etc.)
-        
-        Example: 10049,7068581,"300,000.00",DIS-LO2614586552
+        Clean text strings by removing hidden characters and normalizing spaces.
         
         Args:
-            csv_file: Django UploadedFile object or file-like object
+            text: Input value (string or convertible)
             
         Returns:
-            List of transaction dictionaries
+            Cleaned, stripped string
         """
-        transactions = []
+        if not text:
+            return ''
         
-        # Reset file pointer to beginning
-        csv_file.seek(0)
-        
-        # Read and decode content
-        content = csv_file.read()
-        if isinstance(content, bytes):
-            content = content.decode('utf-8-sig')
-        
-        # Parse CSV
-        csv_reader = csv.reader(io.StringIO(content))
-        
-        for row_num, row in enumerate(csv_reader, start=1):
-            # Skip empty rows
-            if not row or not any(cell and str(cell).strip() for cell in row):
-                continue
-            
-            # Clean row data
-            row = [str(cell).strip() if cell else '' for cell in row]
-            
-            # Check if we have at least 4 columns
-            if len(row) >= 4:
-                # Clean amount: remove commas, currency symbols, quotes, spaces
-                amount_str = row[2].replace(',', '').replace('MWK', '').replace('MK', '').replace('"', '').replace(' ', '').strip()
-                
-                try:
-                    amount = Decimal(amount_str) if amount_str else Decimal('0')
-                except:
-                    amount = Decimal('0')
-                
-                transaction = {
-                    'row_number': row_num,
-                    'source_account': row[0].strip(),
-                    'beneficiary_account': row[1].strip(),
-                    'amount': amount,
-                    'reference': row[3].strip(),
-                    'is_valid': True,
-                    'validation_errors': []
-                }
-                
-                # Validate amount
-                if amount <= 0:
-                    transaction['is_valid'] = False
-                    transaction['validation_errors'].append("Amount must be greater than zero")
-                
-                # Validate source account
-                if not transaction['source_account']:
-                    transaction['is_valid'] = False
-                    transaction['validation_errors'].append("Source account is required")
-                elif len(transaction['source_account']) < 3:
-                    transaction['is_valid'] = False
-                    transaction['validation_errors'].append("Invalid source account number")
-                
-                # Validate beneficiary account
-                if not transaction['beneficiary_account']:
-                    transaction['is_valid'] = False
-                    transaction['validation_errors'].append("Beneficiary account is required")
-                elif len(transaction['beneficiary_account']) < 5:
-                    transaction['is_valid'] = False
-                    transaction['validation_errors'].append("Beneficiary account must be at least 5 characters")
-                
-                # Validate reference
-                if not transaction['reference']:
-                    transaction['is_valid'] = False
-                    transaction['validation_errors'].append("Reference is required")
-                
-                transactions.append(transaction)
-            else:
-                # Row has insufficient columns
-                transactions.append({
-                    'row_number': row_num,
-                    'source_account': '',
-                    'beneficiary_account': '',
-                    'amount': Decimal('0'),
-                    'reference': '',
-                    'is_valid': False,
-                    'validation_errors': [f"Row has {len(row)} columns, expected at least 4"]
-                })
-        
-        return transactions
-    
-    @staticmethod
-    def calculate_statistics(transactions):
-        """
-        Calculate statistics from parsed transactions
-        
-        Args:
-            transactions: List of transaction dictionaries from parse_csv()
-            
-        Returns:
-            Dictionary with statistics
-        """
-        if not transactions:
-            return {
-                'total_transactions': 0,
-                'total_amount': Decimal('0.00'),
-                'valid_transactions': 0,
-                'invalid_transactions': 0
-            }
-        
-        total_amount = sum(t['amount'] for t in transactions)
-        valid_count = sum(1 for t in transactions if t['is_valid'])
-        invalid_count = len(transactions) - valid_count
-        
-        return {
-            'total_transactions': len(transactions),
-            'total_amount': total_amount,
-            'valid_transactions': valid_count,
-            'invalid_transactions': invalid_count
+        text = str(text)
+        # Replace common problematic characters
+        replacements = {
+            '\xa0': ' ',      # Non-breaking space (Excel artifact)
+            '\u200b': '',     # Zero-width space
+            '\u200c': '',     # Zero-width non-joiner
+            '\u200d': '',     # Zero-width joiner
+            '\ufeff': '',     # BOM marker
         }
-    
-    @staticmethod
-    def validate_format(csv_file):
+        
+        for old, new in replacements.items():
+            text = text.replace(old, new)
+        
+        return text.strip()
+
+    @classmethod
+    def _decode_bytes_safely(cls, byte_content: bytes) -> str:
         """
-        Validate CSV format and structure
+        Attempt to decode bytes using multiple encodings.
         
         Args:
-            csv_file: Django UploadedFile object
+            byte_content: Raw bytes to decode
+            
+        Returns:
+            Decoded string
+            
+        Raises:
+            UnicodeDecodeError: If all encodings fail
+        """
+        for encoding in cls.ALLOWED_ENCODINGS:
+            try:
+                return byte_content.decode(encoding)
+            except UnicodeDecodeError:
+                continue
+        
+        # Final fallback with error replacement
+        return byte_content.decode('utf-8', errors='replace')
+
+    @classmethod
+    def _read_csv_content(cls, csv_file: Union[str, Path, io.IOBase]) -> str:
+        """
+        Read and decode CSV content from various input types.
+        
+        Args:
+            csv_file: File path, file-like object, or bytes buffer
+            
+        Returns:
+            Decoded string content
+        """
+        if isinstance(csv_file, (str, Path)):
+            with open(csv_file, 'rb') as f:
+                raw_data = f.read()
+        else:
+            csv_file.seek(0)
+            raw_data = csv_file.read()
+        
+        if isinstance(raw_data, bytes):
+            return cls._decode_bytes_safely(raw_data)
+        return raw_data
+
+    @classmethod
+    def validate_format(cls, csv_file: Union[str, Path, io.IOBase]) -> Tuple[bool, str, List[List[str]]]:
+        """
+        Validate CSV structure and headers.
+        
+        Args:
+            csv_file: CSV file path or file-like object
             
         Returns:
             Tuple of (is_valid, error_message, preview_data)
         """
         try:
-            csv_file.seek(0)
-            content = csv_file.read()
-            if isinstance(content, bytes):
-                content = content.decode('utf-8-sig')
+            text_content = cls._read_csv_content(csv_file)
+            reader = csv.reader(io.StringIO(text_content))
             
-            csv_reader = csv.reader(io.StringIO(content))
+            # Parse and clean headers
+            headers = [cls.clean_text(h) for h in next(reader, [])]
             
-            # Check first row
-            first_row = next(csv_reader, None)
+            # Validate required headers exist
+            missing_headers = [h for h in cls.REQUIRED_HEADERS if h not in headers]
+            if missing_headers:
+                return False, f"Missing required headers: {', '.join(missing_headers)}", []
             
-            if not first_row:
-                return False, "CSV file is empty", None
-            
-            if len(first_row) < 4:
-                return False, f"CSV must have at least 4 columns (source_account, beneficiary_account, amount, reference). Found {len(first_row)} columns", None
-            
-            # Check sample rows
-            sample_rows = []
-            row_count = 0
-            error_rows = []
-            
-            for i, row in enumerate(csv_reader):
-                if i >= 10:  # Check first 10 data rows
+            # Extract preview rows
+            preview_data = []
+            for idx, row in enumerate(reader):
+                if idx >= cls.PREVIEW_ROWS:
                     break
+                preview_data.append([cls.clean_text(cell) for cell in row])
                 
-                if len(row) < 4:
-                    error_rows.append(i + 2)  # +2 because header is row 1 and we're 0-indexed
-                
-                sample_rows.append({
-                    'source': row[0] if len(row) > 0 else '',
-                    'beneficiary': row[1] if len(row) > 1 else '',
-                    'amount': row[2] if len(row) > 2 else '',
-                    'reference': row[3] if len(row) > 3 else ''
-                })
-                row_count += 1
+            return True, "", preview_data
             
-            if row_count == 0:
-                return False, "CSV file has no data rows (only headers or empty)", None
-            
-            if error_rows:
-                return False, f"Rows {', '.join(map(str, error_rows))} have less than 4 columns", {
-                    'headers': ['source_account', 'beneficiary_account', 'amount', 'reference'],
-                    'sample_rows': sample_rows,
-                    'total_rows': row_count
-                }
-            
-            csv_file.seek(0)
-            return True, "CSV format is valid", {
-                'headers': ['source_account', 'beneficiary_account', 'amount', 'reference'],
-                'sample_rows': sample_rows,
-                'total_rows': row_count
-            }
-            
+        except StopIteration:
+            return False, "CSV file is empty or has no headers", []
         except Exception as e:
-            return False, f"Error parsing CSV: {str(e)}", None
-    
-    @staticmethod
-    def get_preview(csv_file, preview_rows=5):
+            return False, f"CSV validation failed: {str(e)}", []
+
+    @classmethod
+    def parse_csv(cls, csv_file: Union[str, Path, io.IOBase]) -> List[Dict[str, Any]]:
         """
-        Get a preview of the CSV content
+        Parse CSV file into structured transaction records.
         
         Args:
-            csv_file: Django UploadedFile object
-            preview_rows: Number of rows to preview (default: 5)
+            csv_file: CSV file path or file-like object
             
         Returns:
-            Dictionary with preview data or None if error
+            List of transaction dictionaries with validation status
         """
-        try:
-            csv_file.seek(0)
-            content = csv_file.read()
-            if isinstance(content, bytes):
-                content = content.decode('utf-8-sig')
-            
-            csv_reader = csv.reader(io.StringIO(content))
-            
-            headers = None
-            preview_rows_data = []
-            row_count = 0
-            
-            for i, row in enumerate(csv_reader):
-                if i == 0:
-                    headers = row
-                elif i <= preview_rows:
-                    preview_rows_data.append(row)
-                row_count += 1
-            
-            csv_file.seek(0)
-            
-            return {
-                'headers': headers,
-                'preview': preview_rows_data,
-                'total_rows': row_count - 1  # Subtract header row
-            }
-        except Exception as e:
-            return None
-    
-    @staticmethod
-    def get_column_names():
-        """
-        Get the expected column names for the CSV file
+        text_content = cls._read_csv_content(csv_file)
+        reader = csv.DictReader(io.StringIO(text_content))
+        transactions = []
         
-        Returns:
-            List of column names
-        """
-        return ['source_account', 'beneficiary_account', 'amount', 'reference']
-    
-    @staticmethod
-    def get_sample_template():
-        """
-        Generate a sample CSV template as a string
+        for idx, row in enumerate(reader, start=2):  # start=2 because row 1 is headers
+            errors = []
+            
+            # Extract and clean fields
+            src = cls.clean_text(row.get('source_account', ''))
+            dest = cls.clean_text(row.get('beneficiary_account', ''))
+            amt_str = cls.clean_text(row.get('amount', '0'))
+            ref = cls.clean_text(row.get('reference', ''))
+            
+            # Remove any commas from amount string
+            amt_str = amt_str.replace(',', '').strip()
+            
+            # Validate required fields
+            if not src:
+                errors.append("Source account is required")
+            if not dest:
+                errors.append("Beneficiary account is required")
+            
+            # Validate and parse amount
+            try:
+                amount = Decimal(amt_str)
+                if amount <= 0:
+                    errors.append(f"Amount must be positive (got: {amount})")
+            except (InvalidOperation, ValueError):
+                amount = Decimal('0.00')
+                errors.append(f"Invalid amount format: '{row.get('amount', '')}'")
+            
+            transactions.append({
+                'row_number': idx,
+                'source_account': src,
+                'beneficiary_account': dest,
+                'amount': str(amount),
+                'reference': ref,
+                'is_valid': len(errors) == 0,
+                'validation_errors': errors
+            })
         
-        Returns:
-            String containing sample CSV data
+        return transactions
+
+    @classmethod
+    def calculate_statistics(cls, transactions: List[Dict[str, Any]]) -> Dict[str, Any]:
         """
-        sample_data = [
-            ['source_account', 'beneficiary_account', 'amount', 'reference'],
-            ['10049', '7068581', '300000.00', 'DIS-LO2614586552'],
-            ['10049', '6976708', '2900000.00', 'DIS-LO2614602047'],
-            ['10049', '8699402', '1000000.00', 'DIS-LO2614606785'],
-        ]
-        
-        output = io.StringIO()
-        writer = csv.writer(output)
-        writer.writerows(sample_data)
-        
-        return output.getvalue()
-    
-    @staticmethod
-    def create_batch_transactions_from_csv(batch, csv_file, user=None):
-        """
-        Create BatchTransaction objects from CSV file
+        Calculate summary statistics from parsed transactions.
         
         Args:
-            batch: Batch instance to associate transactions with
-            csv_file: Uploaded CSV file
-            user: User performing the import (for audit)
+            transactions: List of transaction dicts from parse_csv()
             
         Returns:
-            Tuple of (created_count, invalid_count)
+            Dictionary with statistical metrics
         """
-        from .models import BatchTransaction, BatchAuditLog
-        
-        # Parse CSV
-        transactions_data = BatchCSVParser.parse_csv(csv_file)
-        
-        created_count = 0
+        total_amount = Decimal('0.00')
+        valid_count = 0
         invalid_count = 0
         
-        for trans_data in transactions_data:
-            # Create transaction
-            transaction = BatchTransaction(
-                batch=batch,
-                source_account=trans_data['source_account'],
-                beneficiary_account=trans_data['beneficiary_account'],
-                amount=trans_data['amount'],
-                reference=trans_data['reference'],
-                row_number=trans_data['row_number'],
-                is_valid=trans_data['is_valid'],
-                validation_errors=trans_data['validation_errors']
-            )
-            transaction.save()
-            
-            if trans_data['is_valid']:
-                created_count += 1
+        # Group errors by type (optional enhancement)
+        error_types = {}
+        
+        for t in transactions:
+            if t['is_valid']:
+                valid_count += 1
+                total_amount += Decimal(t['amount'])
             else:
                 invalid_count += 1
+                # Track error types for reporting
+                for error in t['validation_errors']:
+                    error_key = error.split(':')[0] if ':' in error else error
+                    error_types[error_key] = error_types.get(error_key, 0) + 1
         
-        # Update batch statistics
-        batch.update_statistics()
-        
-        # Log the import
-        if user:
-            BatchAuditLog.log_action(
-                batch=batch,
-                action=BatchAuditLog.Action.UPDATE,
-                performed_by=user,
-                details={
-                    'action': 'csv_import',
-                    'transactions_created': created_count,
-                    'invalid_transactions': invalid_count
-                }
-            )
-        
-        return created_count, invalid_count
-
-
-# Helper function for quick CSV validation in views
-def validate_and_preview_csv(csv_file):
-    """
-    Quick validation and preview of CSV file for use in views
-    
-    Args:
-        csv_file: Uploaded CSV file
-        
-    Returns:
-        Dictionary with validation results and preview data
-    """
-    is_valid, error_message, preview_data = BatchCSVParser.validate_format(csv_file)
-    
-    if not is_valid:
         return {
-            'valid': False,
-            'error': error_message,
-            'preview': None
+            'total_transactions': len(transactions),
+            'total_amount': total_amount,
+            'valid_transactions': valid_count,
+            'invalid_transactions': invalid_count,
+            'validity_rate': round(valid_count / len(transactions) * 100, 2) if transactions else 0,
+            'error_breakdown': error_types
         }
+
+    @classmethod
+    def get_valid_transactions(cls, transactions: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        """Return only valid transactions."""
+        return [t for t in transactions if t['is_valid']]
     
-    # Get full statistics
-    transactions = BatchCSVParser.parse_csv(csv_file)
-    statistics = BatchCSVParser.calculate_statistics(transactions)
+    @classmethod
+    def get_invalid_transactions(cls, transactions: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        """Return only invalid transactions."""
+        return [t for t in transactions if not t['is_valid']]
+
+
+# Optional: Quick test when run directly
+if __name__ == "__main__":
+    import sys
     
-    return {
-        'valid': True,
-        'message': 'CSV file is valid',
-        'statistics': statistics,
-        'preview': preview_data,
-        'columns': BatchCSVParser.get_column_names()
-    }
-
-
-# Example usage in views:
-"""
-from .utils import BatchCSVParser, validate_and_preview_csv
-
-def upload_csv(request):
-    if request.method == 'POST':
-        csv_file = request.FILES.get('csv_file')
-        
-        # Validate CSV
-        result = validate_and_preview_csv(csv_file)
-        
-        if not result['valid']:
-            return JsonResponse({'error': result['error']}, status=400)
-        
-        # Store in session for later use
-        request.session['csv_preview'] = result['preview']
-        request.session['csv_statistics'] = result['statistics']
-        
-        return JsonResponse({
-            'success': True,
-            'statistics': result['statistics'],
-            'preview': result['preview']
-        })
-
-def create_batch(request):
-    if request.method == 'POST':
-        csv_file = request.FILES.get('csv_file')
-        
-        # Parse CSV
-        transactions = BatchCSVParser.parse_csv(csv_file)
-        statistics = BatchCSVParser.calculate_statistics(transactions)
-        
-        # Create batch
-        batch = Batch.objects.create(
-            name=request.POST.get('name'),
-            payment_type=request.POST.get('payment_type'),
-            total_amount=statistics['total_amount'],
-            description=request.POST.get('description', ''),
-            created_by=request.user,
-            csv_file=csv_file
-        )
-        
-        # Create transactions
-        created, invalid = BatchCSVParser.create_batch_transactions_from_csv(
-            batch, csv_file, request.user
-        )
-        
-        return redirect('batch_detail', batch_id=batch.id)
-"""
+    if len(sys.argv) > 1:
+        with open(sys.argv[1], 'rb') as f:
+            # Validate
+            valid, msg, preview = BatchCSVParser.validate_format(f)
+            print(f"Validation: {'PASS' if valid else 'FAIL'}")
+            if not valid:
+                print(f"  Error: {msg}")
+            
+            # Parse
+            f.seek(0)
+            transactions = BatchCSVParser.parse_csv(f)
+            
+            # Statistics
+            stats = BatchCSVParser.calculate_statistics(transactions)
+            print(f"\nStatistics:")
+            print(f"  Total: {stats['total_transactions']}")
+            print(f"  Valid: {stats['valid_transactions']}")
+            print(f"  Invalid: {stats['invalid_transactions']}")
+            print(f"  Total Amount: {stats['total_amount']:,.2f}")
+            print(f"  Validity Rate: {stats['validity_rate']}%")

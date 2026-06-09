@@ -1,18 +1,49 @@
-# admin.py
-# Place this in your app's admin.py file
+# admin.py - Complete working version with all fixes
 
 from django.contrib import admin
 from django.utils.html import format_html
 from django.urls import reverse
 from django.utils import timezone
-from django.db.models import Count, Sum
+from django.db.models import Count, Q
 from django.contrib.admin import SimpleListFilter
+from django.utils.safestring import mark_safe
+import re
+from decimal import Decimal
 
-from userManagement import models
-from .models import (
-    Batch, BatchTransaction, BatchApprovalGroup, BatchApprovalMember,
-    BatchSupportingDocument, BatchAuditLog, BatchComment, BatchApprover
-)
+from django.contrib.auth import get_user_model
+from . import models
+
+User = get_user_model()
+
+
+# ============================================================
+# HELPER FUNCTION FOR SAFE NUMBER FORMATTING
+# ============================================================
+
+def safe_number_format(value, default=0):
+    """Safely convert a value to float for formatting, handling SafeString and other types"""
+    if value is None:
+        return float(default)
+    
+    # If it's a string (including SafeString), extract numeric value
+    if isinstance(value, str):
+        # Remove MWK, commas, and other non-numeric characters except decimal point and minus
+        cleaned = re.sub(r'[^\d.-]', '', str(value))
+        try:
+            return float(cleaned) if cleaned else float(default)
+        except (ValueError, TypeError):
+            return float(default)
+    
+    # If it's a Decimal or other numeric type
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return float(default)
+
+
+def safe_int_format(value, default=0):
+    """Safely convert a value to int"""
+    return int(safe_number_format(value, default))
 
 
 # ============================================================
@@ -63,8 +94,8 @@ class TransactionValidityFilter(SimpleListFilter):
 
 @admin.action(description='Mark selected batches as submitted for approval')
 def make_submitted(modeladmin, request, queryset):
-    updated = queryset.filter(status=Batch.Status.DRAFT).update(
-        status=Batch.Status.PENDING_APPROVAL,
+    updated = queryset.filter(status=models.Batch.Status.DRAFT).update(
+        status=models.Batch.Status.PENDING_APPROVAL,
         submitted_at=timezone.now()
     )
     modeladmin.message_user(request, f'{updated} batches submitted for approval.')
@@ -72,24 +103,24 @@ def make_submitted(modeladmin, request, queryset):
 
 @admin.action(description='Approve selected batches')
 def approve_batches(modeladmin, request, queryset):
-    updated = queryset.filter(status=Batch.Status.PENDING_APPROVAL).update(
-        status=Batch.Status.APPROVED
+    updated = queryset.filter(status=models.Batch.Status.PENDING_APPROVAL).update(
+        status=models.Batch.Status.APPROVED
     )
     modeladmin.message_user(request, f'{updated} batches approved.')
 
 
 @admin.action(description='Reject selected batches')
 def reject_batches(modeladmin, request, queryset):
-    updated = queryset.filter(status=Batch.Status.PENDING_APPROVAL).update(
-        status=Batch.Status.REJECTED
+    updated = queryset.filter(status=models.Batch.Status.PENDING_APPROVAL).update(
+        status=models.Batch.Status.REJECTED
     )
     modeladmin.message_user(request, f'{updated} batches rejected.')
 
 
 @admin.action(description='Process selected batches')
 def process_batches(modeladmin, request, queryset):
-    updated = queryset.filter(status=Batch.Status.APPROVED).update(
-        status=Batch.Status.PROCESSED,
+    updated = queryset.filter(status=models.Batch.Status.APPROVED).update(
+        status=models.Batch.Status.PROCESSED,
         processed_at=timezone.now()
     )
     modeladmin.message_user(request, f'{updated} batches processed.')
@@ -97,8 +128,8 @@ def process_batches(modeladmin, request, queryset):
 
 @admin.action(description='Cancel selected batches')
 def cancel_batches(modeladmin, request, queryset):
-    updated = queryset.exclude(status=Batch.Status.PROCESSED).update(
-        status=Batch.Status.CANCELLED
+    updated = queryset.exclude(status=models.Batch.Status.PROCESSED).update(
+        status=models.Batch.Status.CANCELLED
     )
     modeladmin.message_user(request, f'{updated} batches cancelled.')
 
@@ -112,11 +143,10 @@ def download_csv_files(modeladmin, request, queryset):
     zip_buffer = io.BytesIO()
     with zipfile.ZipFile(zip_buffer, 'w', zipfile.ZIP_DEFLATED) as zip_file:
         for batch in queryset:
-            if batch.csv_file:
-                batch.csv_file.seek(0)
+            if batch.csv_content:
                 zip_file.writestr(
                     f"{batch.reference_number}_{batch.original_filename}",
-                    batch.csv_file.read()
+                    batch.csv_content
                 )
     
     zip_buffer.seek(0)
@@ -130,7 +160,7 @@ def download_csv_files(modeladmin, request, queryset):
 # ============================================================
 
 class BatchTransactionInline(admin.TabularInline):
-    model = BatchTransaction
+    model = models.BatchTransaction
     fields = ['row_number', 'source_account', 'beneficiary_account', 'amount', 'reference', 'is_valid', 'status']
     readonly_fields = ['row_number', 'source_account', 'beneficiary_account', 'amount', 'reference']
     extra = 0
@@ -143,31 +173,28 @@ class BatchTransactionInline(admin.TabularInline):
 
 
 class BatchApprovalMemberInline(admin.TabularInline):
-    model = BatchApprovalMember
+    model = models.BatchApprovalMember
     fields = ['user', 'full_name', 'title', 'initials', 'has_approved', 'approved_at']
-    readonly_fields = ['full_name', 'title', 'initials', 'created_at']
+    readonly_fields = ['full_name', 'title', 'initials']
     extra = 1
     classes = ['collapse']
     
     def formfield_for_foreignkey(self, db_field, request, **kwargs):
         if db_field.name == "user":
-            from django.contrib.auth import get_user_model
-            User = get_user_model()
             kwargs["queryset"] = User.objects.filter(is_active=True)
         return super().formfield_for_foreignkey(db_field, request, **kwargs)
 
 
 class BatchApprovalGroupInline(admin.TabularInline):
-    model = BatchApprovalGroup
+    model = models.BatchApprovalGroup
     fields = ['group_order', 'group_name', 'required_approvals', 'is_approved']
     extra = 1
     show_change_link = True
     classes = ['collapse']
-    inlines = [BatchApprovalMemberInline]
 
 
 class BatchSupportingDocumentInline(admin.TabularInline):
-    model = BatchSupportingDocument
+    model = models.BatchSupportingDocument
     fields = ['label', 'original_filename', 'file_size_display', 'uploaded_at', 'download_link']
     readonly_fields = ['uploaded_at', 'file_size_display', 'download_link']
     extra = 1
@@ -183,15 +210,14 @@ class BatchSupportingDocumentInline(admin.TabularInline):
     file_size_display.short_description = 'File Size'
     
     def download_link(self, obj):
-        if obj.file:
-            url = reverse('admin:batchProcessing_batchsupportingdocument_change', args=[obj.pk])
-            return format_html('<a href="{}">View Document</a>', url)
+        if obj.document_data:
+            return format_html('<span style="color: #2563eb;">Stored in DB</span>')
         return '-'
     download_link.short_description = 'Action'
 
 
 class BatchAuditLogInline(admin.TabularInline):
-    model = BatchAuditLog
+    model = models.BatchAuditLog
     fields = ['action', 'performed_by', 'performed_at', 'ip_address', 'action_details']
     readonly_fields = ['action', 'performed_by', 'performed_at', 'ip_address', 'action_details']
     extra = 0
@@ -214,7 +240,7 @@ class BatchAuditLogInline(admin.TabularInline):
 # MODEL ADMIN CLASSES
 # ============================================================
 
-@admin.register(Batch)
+@admin.register(models.Batch)
 class BatchAdmin(admin.ModelAdmin):
     list_display = [
         'reference_number', 'name_badge', 'payment_type_badge', 
@@ -242,13 +268,13 @@ class BatchAdmin(admin.ModelAdmin):
             'classes': ('wide',)
         }),
         ('File Information', {
-            'fields': ('csv_file', 'original_filename', 'file_size_display', 'file_hash', 'file_info_display'),
+            'fields': ('original_filename', 'file_size_display', 'file_hash', 'file_info_display'),
             'classes': ('collapse',)
         }),
         ('Statistics', {
             'fields': (
                 'total_amount_display', 'total_transactions', 
-                'valid_transactions', 'invalid_transactions', 'validation_rate'
+                'valid_transactions', 'invalid_transactions'
             ),
             'classes': ('wide',)
         }),
@@ -267,46 +293,36 @@ class BatchAdmin(admin.ModelAdmin):
         obj.save()
     
     def delete_queryset(self, request, queryset):
-        for obj in queryset:
-            if obj.csv_file:
-                obj.csv_file.delete()
-            for doc in obj.supporting_documents.all():
-                if doc.file:
-                    doc.file.delete()
         queryset.delete()
     
-    # Display methods
+    # Display methods - ALL FIXED with safe_number_format
     def name_badge(self, obj):
-        return format_html(
-            '<strong style="color: #2563eb;">{}</strong><br><span style="font-size: 10px; color: #6b7280;">{}</span>',
-            obj.name[:50],
-            obj.reference_number
+        return mark_safe(
+            f'<strong style="color: #2563eb;">{obj.name[:50]}</strong><br>'
+            f'<span style="font-size: 10px; color: #6b7280;">{obj.reference_number}</span>'
         )
     name_badge.short_description = 'Batch'
     
     def payment_type_badge(self, obj):
         colors = {
-            'salary': '#10b981', 'loan_disbursement': '#3b82f6',
-            'supplier': '#8b5cf6', 'dividend': '#f59e0b',
-            'pension': '#ec4899', 'refund': '#ef4444',
-            'commission': '#06b6d4', 'utility': '#84cc16',
-            'tax': '#f97316', 'insurance': '#14b8a6',
-            'agriculture': '#84cc16', 'education': '#a855f7',
+            'salary': '#10b981', 'staff_loan': '#3b82f6', 'loan_disbursement': '#3b82f6',
+            'group_loan': '#8b5cf6', 'business_loan': '#8b5cf6', 'supplier': '#8b5cf6',
+            'commission': '#06b6d4', 'refund': '#ef4444', 'savings_withdrawal': '#f59e0b',
+            'customer_settlement': '#10b981', 'operational': '#6b7280', 'utility': '#84cc16',
             'other': '#6b7280'
         }
         color = colors.get(obj.payment_type, '#6b7280')
-        return format_html(
-            '<span style="background-color: {}20; color: {}; padding: 2px 8px; border-radius: 12px; font-size: 11px; font-weight: 500;">{}</span>',
-            color, color, obj.get_payment_type_display()
+        return mark_safe(
+            f'<span style="background-color: {color}20; color: {color}; padding: 2px 8px; border-radius: 12px; font-size: 11px; font-weight: 500;">{obj.get_payment_type_display()}</span>'
         )
     payment_type_badge.short_description = 'Payment Type'
     
     def total_amount_display(self, obj):
-        return format_html(
-            '<strong style="font-size: 14px; color: #1f2937;">MWK {:,.2f}</strong>',
-            obj.total_amount
-        )
+        """Safely display total amount with proper formatting"""
+        amount = safe_number_format(obj.total_amount, 0)
+        return mark_safe(f'<strong style="font-size: 14px; color: #1f2937;">MWK {amount:,.2f}</strong>')
     total_amount_display.short_description = 'Total Amount'
+    total_amount_display.admin_order_field = 'total_amount'
     
     def file_size_display(self, obj):
         if obj.file_size < 1024:
@@ -318,21 +334,24 @@ class BatchAdmin(admin.ModelAdmin):
     file_size_display.short_description = 'File Size'
     
     def file_info_display(self, obj):
-        if obj.csv_file:
-            return format_html(
-                '<div><strong>File:</strong> {}</div><div><strong>Hash:</strong> <code>{}</code></div>',
-                obj.original_filename, obj.file_hash[:16] + '...' if obj.file_hash else 'N/A'
+        if obj.original_filename:
+            return mark_safe(
+                f'<div><strong>File:</strong> {obj.original_filename}</div>'
+                f'<div><strong>Hash:</strong> <code>{obj.file_hash[:16] + "..." if obj.file_hash else "N/A"}</code></div>'
             )
         return 'No file uploaded'
     file_info_display.short_description = 'File Details'
     
     def stats_badge(self, obj):
-        valid_percent = (obj.valid_transactions / obj.total_transactions * 100) if obj.total_transactions > 0 else 0
+        """FIXED: Display validation statistics with safe number conversion"""
+        total = safe_int_format(obj.total_transactions, 0)
+        valid = safe_int_format(obj.valid_transactions, 0)
+        valid_percent = (valid / total * 100) if total > 0 else 0
+        
         color = '#10b981' if valid_percent == 100 else '#f59e0b' if valid_percent >= 80 else '#ef4444'
-        return format_html(
-            '<div><span style="color: {};">✓ {}</span> / {} valid</div>'
-            '<div style="font-size: 10px; color: #6b7280;">{}% valid</div>',
-            color, obj.valid_transactions, obj.total_transactions, f"{valid_percent:.0f}"
+        return mark_safe(
+            f'<div><span style="color: {color};">✓ {valid}</span> / {total} valid</div>'
+            f'<div style="font-size: 10px; color: #6b7280;">{valid_percent:.0f}% valid</div>'
         )
     stats_badge.short_description = 'Validation'
     
@@ -347,40 +366,37 @@ class BatchAdmin(admin.ModelAdmin):
             'draft': '📝', 'pending_approval': '⏳', 'approved': '✅',
             'rejected': '❌', 'processed': '🚀', 'cancelled': '🚫'
         }
-        return format_html(
-            '<span style="background-color: {}20; color: {}; padding: 2px 8px; border-radius: 12px; font-size: 11px; font-weight: 500;">{} {}</span>',
-            color, color, icons.get(obj.status, '📄'), obj.get_status_display()
+        return mark_safe(
+            f'<span style="background-color: {color}20; color: {color}; padding: 2px 8px; border-radius: 12px; font-size: 11px; font-weight: 500;">{icons.get(obj.status, "📄")} {obj.get_status_display()}</span>'
         )
     status_badge.short_description = 'Status'
     
     def progress_indicator(self, obj):
+        """Display approval progress as progress bar"""
         progress = obj.approval_progress
         if not progress:
-            return format_html('<span style="color: #9ca3af;">No approval groups</span>')
+            return mark_safe('<span style="color: #9ca3af;">No approval groups</span>')
         
-        percentage = progress['percentage']
+        try:
+            percentage = safe_number_format(progress.get('percentage', 0))
+            completed = safe_int_format(progress.get('completed_groups', 0))
+            total = safe_int_format(progress.get('total_groups', 0))
+        except (TypeError, ValueError):
+            return mark_safe('<span style="color: #ef4444;">Error</span>')
+        
         color = '#ef4444' if percentage < 30 else '#f59e0b' if percentage < 70 else '#10b981'
-        return format_html(
-            '<div style="width: 100px;"><div style="background-color: #e5e7eb; border-radius: 10px; overflow: hidden;">'
-            '<div style="background-color: {}; width: {}%; height: 6px;"></div></div>'
-            '<span style="font-size: 10px;">{}/{} groups</span></div>',
-            color, percentage, progress['completed_groups'], progress['total_groups']
+        return mark_safe(
+            f'<div style="width: 100px;">'
+            f'<div style="background-color: #e5e7eb; border-radius: 10px; overflow: hidden;">'
+            f'<div style="background-color: {color}; width: {percentage}%; height: 6px;"></div>'
+            f'</div>'
+            f'<span style="font-size: 10px;">{completed}/{total} groups</span>'
+            f'</div>'
         )
     progress_indicator.short_description = 'Approval Progress'
-    
-    def validation_rate(self, obj):
-        rate = (obj.valid_transactions / obj.total_transactions * 100) if obj.total_transactions > 0 else 0
-        color = '#10b981' if rate == 100 else '#f59e0b' if rate >= 80 else '#ef4444'
-        return format_html(
-            '<div style="width: 100px;"><div style="background-color: #e5e7eb; border-radius: 10px; overflow: hidden;">'
-            '<div style="background-color: {}; width: {}%; height: 6px;"></div></div>'
-            '<span style="font-size: 10px;">{:.1f}% valid</span></div>',
-            color, rate, rate
-        )
-    validation_rate.short_description = 'Validation Rate'
 
 
-@admin.register(BatchTransaction)
+@admin.register(models.BatchTransaction)
 class BatchTransactionAdmin(admin.ModelAdmin):
     list_display = [
         'batch_link', 'row_number', 'source_account', 'beneficiary_account', 
@@ -419,32 +435,31 @@ class BatchTransactionAdmin(admin.ModelAdmin):
     
     def batch_link(self, obj):
         url = reverse('admin:batchProcessing_batch_change', args=[obj.batch.pk])
-        return format_html('<a href="{}">{}</a>', url, obj.batch.reference_number)
+        return mark_safe(f'<a href="{url}">{obj.batch.reference_number}</a>')
     batch_link.short_description = 'Batch'
     
     def amount_display(self, obj):
-        return format_html('<strong>MWK {:,.2f}</strong>', obj.amount)
+        """Safely display amount with proper formatting"""
+        amount = safe_number_format(obj.amount, 0)
+        return mark_safe(f'<strong>MWK {amount:,.2f}</strong>')
     amount_display.short_description = 'Amount'
     
     def validity_badge(self, obj):
         if obj.is_valid:
-            return format_html('<span style="color: #10b981;">✓ Valid</span>')
-        return format_html(
-            '<span style="color: #ef4444;" title="{}">✗ Invalid ({})</span>',
-            '; '.join(obj.validation_errors), len(obj.validation_errors)
-        )
+            return mark_safe('<span style="color: #10b981;">✓ Valid</span>')
+        error_count = len(obj.validation_errors) if obj.validation_errors else 0
+        error_msg = '; '.join(obj.validation_errors) if obj.validation_errors else 'Unknown errors'
+        return mark_safe(f'<span style="color: #ef4444;" title="{error_msg}">✗ Invalid ({error_count})</span>')
     validity_badge.short_description = 'Validity'
     
     def status_badge(self, obj):
         colors = {
-            'pending': '#6b7280', 'validated': '#10b981',
-            'processing': '#3b82f6', 'completed': '#10b981',
-            'failed': '#ef4444', 'reversed': '#f59e0b'
+            'pending': '#6b7280', 'processing': '#3b82f6',
+            'completed': '#10b981', 'failed': '#ef4444',
         }
         color = colors.get(obj.status, '#6b7280')
-        return format_html(
-            '<span style="background-color: {}20; color: {}; padding: 2px 8px; border-radius: 12px; font-size: 10px;">{}</span>',
-            color, color, obj.get_status_display()
+        return mark_safe(
+            f'<span style="background-color: {color}20; color: {color}; padding: 2px 8px; border-radius: 12px; font-size: 10px;">{obj.get_status_display()}</span>'
         )
     status_badge.short_description = 'Status'
     
@@ -454,9 +469,8 @@ class BatchTransactionAdmin(admin.ModelAdmin):
             'reconciled': '#10b981', 'failed': '#ef4444'
         }
         color = colors.get(obj.reconciliation_status, '#6b7280')
-        return format_html(
-            '<span style="background-color: {}20; color: {}; padding: 2px 6px; border-radius: 10px; font-size: 9px;">{}</span>',
-            color, color, obj.get_reconciliation_status_display()
+        return mark_safe(
+            f'<span style="background-color: {color}20; color: {color}; padding: 2px 6px; border-radius: 10px; font-size: 9px;">{obj.get_reconciliation_status_display()}</span>'
         )
     reconciliation_badge.short_description = 'Recon.'
     
@@ -466,12 +480,12 @@ class BatchTransactionAdmin(admin.ModelAdmin):
             for error in obj.validation_errors:
                 errors_html += f'<li style="color: #ef4444;">{error}</li>'
             errors_html += '</ul>'
-            return format_html(errors_html)
-        return format_html('<span style="color: #10b981;">✓ No validation errors</span>')
+            return mark_safe(errors_html)
+        return mark_safe('<span style="color: #10b981;">✓ No validation errors</span>')
     validation_errors_display.short_description = 'Validation Errors'
 
 
-@admin.register(BatchApprovalGroup)
+@admin.register(models.BatchApprovalGroup)
 class BatchApprovalGroupAdmin(admin.ModelAdmin):
     list_display = [
         'batch_link', 'group_order', 'group_name_badge', 
@@ -483,29 +497,25 @@ class BatchApprovalGroupAdmin(admin.ModelAdmin):
     
     def batch_link(self, obj):
         url = reverse('admin:batchProcessing_batch_change', args=[obj.batch.pk])
-        return format_html('<a href="{}">{}</a>', url, obj.batch.reference_number)
+        return mark_safe(f'<a href="{url}">{obj.batch.reference_number}</a>')
     batch_link.short_description = 'Batch'
     
     def group_name_badge(self, obj):
-        return format_html('<strong>Group {}</strong><br><span style="font-size: 10px;">{}</span>', 
-                          obj.group_order, obj.group_name)
+        return mark_safe(f'<strong>Group {obj.group_order}</strong><br><span style="font-size: 10px;">{obj.group_name}</span>')
     group_name_badge.short_description = 'Group'
     
     def approvals_count_display(self, obj):
-        return format_html(
-            '<span style="font-weight: bold;">{}</span> / {} approvals',
-            obj.approvals_count, obj.required_approvals
-        )
+        return mark_safe(f'<span style="font-weight: bold;">{obj.approvals_count}</span> / {obj.required_approvals} approvals')
     approvals_count_display.short_description = 'Approvals'
     
     def status_badge(self, obj):
         if obj.is_approved:
-            return format_html('<span style="color: #10b981;">✓ Approved</span>')
-        return format_html('<span style="color: #f59e0b;">⏳ Pending</span>')
+            return mark_safe('<span style="color: #10b981;">✓ Approved</span>')
+        return mark_safe('<span style="color: #f59e0b;">⏳ Pending</span>')
     status_badge.short_description = 'Status'
 
 
-@admin.register(BatchApprovalMember)
+@admin.register(models.BatchApprovalMember)
 class BatchApprovalMemberAdmin(admin.ModelAdmin):
     list_display = [
         'group_link', 'full_name', 'title', 'initials', 
@@ -518,16 +528,14 @@ class BatchApprovalMemberAdmin(admin.ModelAdmin):
     
     def group_link(self, obj):
         url = reverse('admin:batchProcessing_batchapprovalgroup_change', args=[obj.approval_group.pk])
-        return format_html('<a href="{}">{}</a>', url, obj.approval_group.group_name)
+        return mark_safe(f'<a href="{url}">{obj.approval_group.group_name}</a>')
     group_link.short_description = 'Group'
     
     def status_badge(self, obj):
         if obj.has_approved:
-            return format_html(
-                '<span style="color: #10b981;">✓ Approved</span><br><span style="font-size: 9px;">{}</span>',
-                obj.approved_at.strftime('%Y-%m-%d %H:%M') if obj.approved_at else ''
-            )
-        return format_html('<span style="color: #f59e0b;">⏳ Pending</span>')
+            approved_time = obj.approved_at.strftime('%Y-%m-%d %H:%M') if obj.approved_at else ''
+            return mark_safe(f'<span style="color: #10b981;">✓ Approved</span><br><span style="font-size: 9px;">{approved_time}</span>')
+        return mark_safe('<span style="color: #f59e0b;">⏳ Pending</span>')
     status_badge.short_description = 'Status'
     
     def approved_at_display(self, obj):
@@ -538,16 +546,12 @@ class BatchApprovalMemberAdmin(admin.ModelAdmin):
     
     def delegation_info(self, obj):
         if obj.delegated_to:
-            return format_html(
-                '<span style="color: #8b5cf6;">→ Delegated to {}</span>',
-                obj.delegated_to.get_full_name() or obj.delegated_to.username
-            )
+            return mark_safe(f'<span style="color: #8b5cf6;">→ Delegated to {obj.delegated_to.get_full_name() or obj.delegated_to.username}</span>')
         return '-'
     delegation_info.short_description = 'Delegation'
-    
 
 
-@admin.register(BatchSupportingDocument)
+@admin.register(models.BatchSupportingDocument)
 class BatchSupportingDocumentAdmin(admin.ModelAdmin):
     list_display = [
         'batch_link', 'label_badge', 'original_filename_trunc', 
@@ -560,7 +564,7 @@ class BatchSupportingDocumentAdmin(admin.ModelAdmin):
     
     fieldsets = (
         ('Document Information', {
-            'fields': ('batch', 'label', 'file', 'original_filename', 'file_type')
+            'fields': ('batch', 'label', 'original_filename', 'file_type')
         }),
         ('File Details', {
             'fields': ('file_size_display', 'file_hash'),
@@ -574,11 +578,11 @@ class BatchSupportingDocumentAdmin(admin.ModelAdmin):
     
     def batch_link(self, obj):
         url = reverse('admin:batchProcessing_batch_change', args=[obj.batch.pk])
-        return format_html('<a href="{}">{}</a>', url, obj.batch.reference_number)
+        return mark_safe(f'<a href="{url}">{obj.batch.reference_number}</a>')
     batch_link.short_description = 'Batch'
     
     def label_badge(self, obj):
-        return format_html('<strong>{}</strong>', obj.label)
+        return mark_safe(f'<strong>{obj.label}</strong>')
     label_badge.short_description = 'Label'
     
     def original_filename_trunc(self, obj):
@@ -599,16 +603,13 @@ class BatchSupportingDocumentAdmin(admin.ModelAdmin):
     uploaded_at_display.short_description = 'Uploaded'
     
     def download_link(self, obj):
-        if obj.file:
-            return format_html(
-                '<a href="{}" target="_blank" style="background-color: #3b82f6; color: white; padding: 2px 8px; border-radius: 4px; text-decoration: none;">📥 Download</a>',
-                obj.file.url
-            )
+        if obj.document_data:
+            return mark_safe('<span style="color: #2563eb;">Stored in DB</span>')
         return '-'
     download_link.short_description = 'Download'
 
 
-@admin.register(BatchAuditLog)
+@admin.register(models.BatchAuditLog)
 class BatchAuditLogAdmin(admin.ModelAdmin):
     list_display = [
         'batch_link', 'action_badge', 'performed_by', 
@@ -651,19 +652,19 @@ class BatchAuditLogAdmin(admin.ModelAdmin):
     
     def batch_link(self, obj):
         url = reverse('admin:batchProcessing_batch_change', args=[obj.batch.pk])
-        return format_html('<a href="{}">{}</a>', url, obj.batch.reference_number)
+        return mark_safe(f'<a href="{url}">{obj.batch.reference_number}</a>')
     batch_link.short_description = 'Batch'
     
     def action_badge(self, obj):
         colors = {
             'create': '#10b981', 'submit': '#3b82f6', 'approve': '#10b981',
             'reject': '#ef4444', 'process': '#8b5cf6', 'cancel': '#6b7280',
-            'upload_document': '#06b6d4', 'delete_document': '#ef4444'
+            'upload_document': '#06b6d4', 'delete_document': '#ef4444',
+            'approve_group': '#10b981', 'approve_member': '#10b981'
         }
         color = colors.get(obj.action, '#6b7280')
-        return format_html(
-            '<span style="background-color: {}20; color: {}; padding: 2px 8px; border-radius: 12px; font-size: 11px;">{}</span>',
-            color, color, obj.get_action_display()
+        return mark_safe(
+            f'<span style="background-color: {color}20; color: {color}; padding: 2px 8px; border-radius: 12px; font-size: 11px;">{obj.get_action_display()}</span>'
         )
     action_badge.short_description = 'Action'
     
@@ -677,15 +678,14 @@ class BatchAuditLogAdmin(admin.ModelAdmin):
     
     def is_reviewed_display(self, obj):
         if obj.is_reviewed:
-            return format_html(
-                '<span style="color: #10b981;">✓ Reviewed by {} on {}</span>',
-                obj.reviewed_by, obj.reviewed_at.strftime('%Y-%m-%d %H:%M') if obj.reviewed_at else 'N/A'
-            )
-        return format_html('<span style="color: #f59e0b;">⏳ Pending Review</span>')
+            reviewer = obj.reviewed_by.get_full_name() if obj.reviewed_by else 'Unknown'
+            reviewed_time = obj.reviewed_at.strftime('%Y-%m-%d %H:%M') if obj.reviewed_at else 'N/A'
+            return mark_safe(f'<span style="color: #10b981;">✓ Reviewed by {reviewer} on {reviewed_time}</span>')
+        return mark_safe('<span style="color: #f59e0b;">⏳ Pending Review</span>')
     is_reviewed_display.short_description = 'Review Status'
 
 
-@admin.register(BatchComment)
+@admin.register(models.BatchComment)
 class BatchCommentAdmin(admin.ModelAdmin):
     list_display = [
         'batch_link', 'user', 'comment_preview', 
@@ -698,7 +698,7 @@ class BatchCommentAdmin(admin.ModelAdmin):
     
     def batch_link(self, obj):
         url = reverse('admin:batchProcessing_batch_change', args=[obj.batch.pk])
-        return format_html('<a href="{}">{}</a>', url, obj.batch.reference_number)
+        return mark_safe(f'<a href="{url}">{obj.batch.reference_number}</a>')
     batch_link.short_description = 'Batch'
     
     def comment_preview(self, obj):
@@ -706,8 +706,8 @@ class BatchCommentAdmin(admin.ModelAdmin):
         if len(obj.comment) > 100:
             comment_text += '...'
         if obj.is_deleted:
-            comment_text = '<span style="color: #9ca3af; text-decoration: line-through;">[Deleted] ' + comment_text + '</span>'
-        return format_html(comment_text)
+            return mark_safe(f'<span style="color: #9ca3af; text-decoration: line-through;">[Deleted] {comment_text}</span>')
+        return mark_safe(comment_text)
     comment_preview.short_description = 'Comment'
     
     def created_at_display(self, obj):
@@ -716,8 +716,8 @@ class BatchCommentAdmin(admin.ModelAdmin):
     
     def is_deleted_badge(self, obj):
         if obj.is_deleted:
-            return format_html('<span style="color: #ef4444;">✓ Deleted</span>')
-        return format_html('<span style="color: #10b981;">Active</span>')
+            return mark_safe('<span style="color: #ef4444;">✓ Deleted</span>')
+        return mark_safe('<span style="color: #10b981;">Active</span>')
     is_deleted_badge.short_description = 'Status'
     
     def reply_count(self, obj):
@@ -727,12 +727,11 @@ class BatchCommentAdmin(admin.ModelAdmin):
     
     def get_queryset(self, request):
         return super().get_queryset(request).annotate(
-            reply_count=Count('replies', filter=models.Q(replies__is_deleted=False))
+            reply_count=Count('replies', filter=Q(replies__is_deleted=False))
         )
-    
-# Add to your admin.py
 
-@admin.register(BatchApprover)
+
+@admin.register(models.BatchApprover)
 class BatchApproverAdmin(admin.ModelAdmin):
     list_display = ['user', 'full_name', 'email', 'is_active', 'created_at']
     list_filter = ['is_active', 'created_at']

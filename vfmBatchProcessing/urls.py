@@ -6,13 +6,35 @@ app_name = 'vfmBatchProcessing'
 urlpatterns = [
     path('', views.dashboard, name='dashboard'),
     path('transactions/batch/', views.batch_transactions, name='batch_transactions'),
-    path('transactions/batch/create/', views.create_batch_transaction, name='create_batch_transaction'),
-    path('transactions/batch/<int:batch_id>/details/', views.batch_transaction_details, name='batch_transaction_details'),
-    path('transactions/batch/<int:batch_id>/details/logs/', views.batch_transaction_details_logs, name='batch_logs'),
-    #path('transactions/batch/<int:batch_id>/details/logs/download/', views.download_batch_logs, name='download_batch_logs'),
 
+    # Batch creation workflow (database-driven drafts)
+    path('transactions/batch/create/', views.CreateNewBatchView.as_view(), name='create_batch_transaction'),
+    path('transactions/batch/<uuid:batch_id>/edit/', views.EditBatchFormView.as_view(), name='edit_batch_transaction'),
 
-    #authoriser urls
-    path('authoriser/dashboard/', views.dashboardAuthorisers, name='authoriser_dashboard'),
+    # Batch draft API (scoped to batch UUID)
+    path('api/v1/batches/<uuid:batch_id>/draft/', views.BatchDraftDetailView.as_view(), name='batch_draft_detail'),
+    path('api/v1/batches/<uuid:batch_id>/draft/save/', views.BatchDraftSaveView.as_view(), name='batch_draft_save'),
+    path('api/v1/batches/<uuid:batch_id>/upload-csv/', views.BatchUploadCSVView.as_view(), name='batch_upload_csv'),
+    path('api/v1/batches/<uuid:batch_id>/upload-document/', views.BatchUploadDocumentView.as_view(), name='batch_upload_document'),
+    path('api/v1/batches/<uuid:batch_id>/remove-document/', views.BatchRemoveDocumentView.as_view(), name='batch_remove_document'),
+    path('api/v1/batches/<uuid:batch_id>/submit/', views.BatchSubmitView.as_view(), name='batch_submit'),
+    path('api/v1/batches/<uuid:batch_id>/delete/', views.BatchDeleteDraftView.as_view(), name='batch_delete_draft'),
 
+    # Shared API
+    path('api/v1/batch/approvers/', views.GetApproversListView.as_view(), name='get_approvers_list'),
+
+    # List & stats API (used by batchTransactions.html)
+    path('api/batches/', views.api_batch_list, name='api_batch_list'),
+    path('api/batches/stats/', views.api_batch_stats, name='api_batch_stats'),
+    path('api/batches/<uuid:batch_id>/submit/', views.api_batch_submit, name='api_batch_submit'),
+    path('api/batches/<uuid:batch_id>/approve/', views.api_batch_approve, name='api_batch_approve'),
+    path('api/approvers/', views.api_approvers_list, name='api_approvers_list'),
+
+    # Legacy detail routes (mock views)
+    path('transactions/batch/<uuid:batch_id>/details/', views.batch_transaction_details, name='batch_transaction_details'),
+    path('transactions/batch/<uuid:batch_id>/details/logs/', views.batch_transaction_details_logs, name='batch_logs'),
+
+    # Server-rendered batch list/detail
+    path('batches/', views.BatchListView.as_view(), name='batch_list'),
+    path('batches/<uuid:batch_id>/', views.BatchDetailView.as_view(), name='batch_detail'),
 ]

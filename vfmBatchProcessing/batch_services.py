@@ -1,0 +1,471 @@
+"""Database-driven batch draft operations."""
+
+import hashlib
+import io
+from datetime import timedelta
+from decimal import Decimal
+from typing import Any, Dict, List, Optional
+
+from django.contrib.auth import get_user_model
+from django.utils import timezone
+from django.db import transaction
+from django.db.models import Prefetch, Q, Sum
+
+from .models import (
+    Batch,
+    BatchApprovalGroup,
+    BatchApprovalMember,
+    BatchAuditLog,
+    BatchSupportingDocument,
+    BatchTransaction,
+)
+from .utils import BatchCSVParser
+
+User = get_user_model()
+
+
+def get_client_meta(request) -> Dict[str, Optional[str]]:
+    if not request:
+        return {
+            'ip_address': '',
+            'user_agent': '',
+        }
+    return {
+        'ip_address': request.META.get('REMOTE_ADDR', ''),
+        'user_agent': request.META.get('HTTP_USER_AGENT', '')[:500],
+    }
+
+
+def create_draft_batch(user, *, request=None) -> Batch:
+    batch = Batch.objects.create(
+        name='Untitled Batch',
+        payment_type='',
+        created_by=user,
+        status=Batch.Status.DRAFT,
+    )
+    meta = get_client_meta(request)
+    BatchAuditLog.log_action(
+        batch=batch,
+        action=BatchAuditLog.Action.CREATE,
+        performed_by=user,
+        ip_address=meta.get('ip_address'),
+        user_agent=meta.get('user_agent'),
+        details={'status': batch.status, 'draft': True},
+    )
+    return batch
+
+
+def get_editable_batch(batch_id, user, *, for_update: bool = False) -> Batch:
+    qs = Batch.objects.filter(
+        id=batch_id,
+        created_by=user,
+        status=Batch.Status.DRAFT,
+    )
+    if for_update:
+        qs = qs.select_for_update()
+    batch = qs.first()
+    if batch is None:
+        raise Batch.DoesNotExist
+    return batch
+
+
+def get_batch_list_queryset(user, *, is_approver: bool):
+    member_prefetch = Prefetch(
+        'members',
+        queryset=BatchApprovalMember.objects.select_related('user'),
+    )
+    approval_prefetch = Prefetch(
+        'approval_groups',
+        queryset=BatchApprovalGroup.objects.prefetch_related(member_prefetch).order_by('group_order'),
+    )
+
+    if is_approver:
+        qs = Batch.objects.filter(
+            approval_groups__members__user=user,
+        ).distinct()
+    else:
+        qs = Batch.objects.filter(created_by=user)
+
+    return qs.select_related('created_by').prefetch_related(approval_prefetch)
+
+
+def apply_batch_list_filters(qs, params: Dict[str, str]):
+    search = (params.get('search') or '').strip()
+    if search:
+        qs = qs.filter(
+            Q(name__icontains=search)
+            | Q(reference_number__icontains=search)
+            | Q(description__icontains=search)
+        )
+
+    status = (params.get('status') or '').strip()
+    if status:
+        qs = qs.filter(status=status)
+
+    payment_type = (params.get('payment_type') or '').strip()
+    if payment_type:
+        qs = qs.filter(payment_type=payment_type)
+
+    date_range = (params.get('date_range') or '').strip()
+    if date_range == 'today':
+        qs = qs.filter(created_at__date=timezone.now().date())
+    elif date_range == 'week':
+        qs = qs.filter(created_at__gte=timezone.now() - timedelta(days=7))
+    elif date_range == 'month':
+        qs = qs.filter(created_at__gte=timezone.now() - timedelta(days=30))
+
+    sort_field = params.get('sort', 'created_at')
+    sort_order = params.get('order', 'desc')
+    allowed_sorts = {
+        'created_at', 'updated_at', 'name', 'total_amount',
+        'status', 'reference_number', 'total_transactions',
+    }
+    if sort_field not in allowed_sorts:
+        sort_field = 'created_at'
+    order_prefix = '-' if sort_order != 'asc' else ''
+    return qs.order_by(f'{order_prefix}{sort_field}')
+
+
+def serialize_approval_groups(batch: Batch) -> List[Dict[str, Any]]:
+    groups = []
+    for group in batch.approval_groups.all().order_by('group_order'):
+        members = []
+        for member in group.members.all():
+            members.append({
+                'user_id': member.user_id,
+                'name': member.user.get_full_name() or member.user.username,
+                'email': member.user.email,
+            })
+        groups.append({
+            'id': str(group.id),
+            'order': group.group_order,
+            'name': group.group_name,
+            'required_approvals': group.required_approvals,
+            'members': members,
+            'approvals_count': group.approvals_count,
+            'is_approved': group.is_approved,
+        })
+    return groups
+
+
+def serialize_supporting_documents(batch: Batch) -> List[Dict[str, Any]]:
+    return [
+        {
+            'id': str(doc.id),
+            'name': doc.original_filename,
+            'label': doc.label,
+            'size': doc.file_size,
+            'ext': doc.file_type,
+            'uploaded_at': doc.uploaded_at.isoformat(),
+        }
+        for doc in batch.supporting_documents.all()
+    ]
+
+
+def serialize_batch_draft(batch: Batch) -> Dict[str, Any]:
+    payment_label = ''
+    if batch.payment_type:
+        payment_label = dict(Batch.PaymentType.choices).get(batch.payment_type, batch.payment_type)
+
+    return {
+        'batch_id': str(batch.id),
+        'reference_number': batch.reference_number,
+        'batch_name': batch.name,
+        'payment_type': batch.payment_type,
+        'payment_type_label': payment_label,
+        'total_amount': str(batch.total_amount),
+        'description': batch.description,
+        'status': batch.status,
+        'csv_filename': batch.original_filename or '',
+        'has_csv': bool(batch.csv_content),
+        'statistics': {
+            'total_transactions': batch.total_transactions,
+            'total_amount': str(batch.total_amount),
+            'valid_transactions': batch.valid_transactions,
+            'invalid_transactions': batch.invalid_transactions,
+        },
+        'transactions': [
+            {
+                'row_number': txn.row_number,
+                'source_account': txn.source_account,
+                'beneficiary_account': txn.beneficiary_account,
+                'amount': str(txn.amount),
+                'reference': txn.reference,
+                'is_valid': txn.is_valid,
+                'validation_errors': txn.validation_errors,
+            }
+            for txn in batch.transactions.order_by('row_number').all()
+        ],
+        'approval_groups': serialize_approval_groups(batch),
+        'supporting_documents': serialize_supporting_documents(batch),
+        'updated_at': batch.updated_at.isoformat(),
+    }
+
+
+def serialize_batch_list_item(batch: Batch) -> Dict[str, Any]:
+    payment_label = ''
+    if batch.payment_type:
+        payment_label = dict(Batch.PaymentType.choices).get(batch.payment_type, batch.payment_type)
+
+    approval_groups = []
+    authorizer_initials = []
+    for group in batch.approval_groups.all():
+        approval_groups.append({
+            'id': str(group.id),
+            'group_name': group.group_name,
+            'required_approvals': group.required_approvals,
+            'approvals_count': group.approvals_count,
+            'is_approved': group.is_approved,
+        })
+        for member in group.members.all():
+            name = member.user.get_full_name() or member.user.username
+            parts = name.split()
+            initials = ''.join(p[0] for p in parts if p)[:2].upper()
+            authorizer_initials.append({
+                'initials': initials,
+                'name': name,
+                'has_approved': member.has_approved,
+            })
+
+    created_by = batch.created_by
+    return {
+        'id': str(batch.id),
+        'name': batch.name,
+        'reference_number': batch.reference_number,
+        'payment_type': payment_label or batch.payment_type,
+        'payment_type_value': batch.payment_type,
+        'total_transactions': batch.total_transactions,
+        'valid_transactions': batch.valid_transactions,
+        'invalid_transactions': batch.invalid_transactions,
+        'total_amount': float(batch.total_amount),
+        'status': batch.status,
+        'approval_groups': approval_groups,
+        'authorizers': authorizer_initials[:5],
+        'created_at': batch.created_at.isoformat(),
+        'updated_at': batch.updated_at.isoformat(),
+        'processed_at': batch.processed_at.isoformat() if batch.processed_at else None,
+        'created_by_name': created_by.get_full_name() or created_by.username,
+        'details_url': f'/vfmBatchProcessing/transactions/batch/{batch.id}/details/',
+        'edit_url': f'/vfmBatchProcessing/transactions/batch/{batch.id}/edit/',
+        'is_editable': batch.status == Batch.Status.DRAFT,
+    }
+
+
+def sync_approval_groups(batch: Batch, approval_groups: List[Dict], user) -> None:
+    batch.approval_groups.all().delete()
+    valid_groups = [g for g in approval_groups if (g.get('name') or '').strip()]
+    for index, group_data in enumerate(valid_groups):
+        group_name = (group_data.get('name') or '').strip()
+        approval_group = BatchApprovalGroup.objects.create(
+            batch=batch,
+            group_order=index + 1,
+            group_name=group_name,
+            required_approvals=max(1, min(10, int(group_data.get('required_approvals', 1)))),
+            created_by=user,
+        )
+        seen_users = set()
+        for member_data in group_data.get('members', []):
+            user_id = member_data.get('user_id')
+            if not user_id or user_id in seen_users:
+                continue
+            try:
+                member_user = User.objects.get(id=user_id)
+            except User.DoesNotExist:
+                continue
+            seen_users.add(user_id)
+            BatchApprovalMember.objects.create(
+                approval_group=approval_group,
+                user=member_user,
+            )
+
+
+def sync_document_labels(batch: Batch, labels: List[Dict]) -> None:
+    label_map = {
+        str(item.get('id')): (item.get('label') or '').strip()
+        for item in labels
+        if item.get('id')
+    }
+    if not label_map:
+        return
+    for doc in batch.supporting_documents.filter(id__in=label_map.keys()):
+        doc.label = label_map[str(doc.id)]
+        doc.save(update_fields=['label'])
+
+
+@transaction.atomic
+def save_batch_draft(batch: Batch, data: Dict[str, Any], user, *, request=None) -> Batch:
+    batch = Batch.objects.select_for_update().get(pk=batch.pk)
+
+    previous_state = {
+        'name': batch.name,
+        'payment_type': batch.payment_type,
+        'description': batch.description,
+    }
+
+    batch_name = (data.get('batch_name') or data.get('name') or '').strip()
+    if batch_name:
+        batch.name = batch_name
+
+    payment_type = data.get('payment_type')
+    if payment_type is not None:
+        batch.payment_type = payment_type
+
+    if 'description' in data:
+        batch.description = data.get('description') or ''
+
+    batch.save(update_fields=['name', 'payment_type', 'description', 'updated_at'])
+
+    if 'approval_groups' in data:
+        sync_approval_groups(batch, data.get('approval_groups') or [], user)
+
+    if 'document_labels' in data:
+        sync_document_labels(batch, data.get('document_labels') or [])
+
+    if 'transactions' in data:
+        replace_batch_transactions(batch, data.get('transactions') or [], user)
+
+    meta = get_client_meta(request)
+    BatchAuditLog.log_action(
+        batch=batch,
+        action=BatchAuditLog.Action.UPDATE,
+        performed_by=user,
+        ip_address=meta.get('ip_address'),
+        user_agent=meta.get('user_agent'),
+        details={'autosave': data.get('autosave', False)},
+        previous_state=previous_state,
+        new_state={
+            'name': batch.name,
+            'payment_type': batch.payment_type,
+            'description': batch.description,
+        },
+    )
+    return batch
+
+
+@transaction.atomic
+def replace_batch_transactions(batch: Batch, transactions: List[Dict], user) -> Dict[str, Any]:
+    batch = Batch.objects.select_for_update().get(pk=batch.pk)
+    batch.transactions.all().delete()
+
+    for trans_data in transactions:
+        BatchTransaction.objects.create(
+            batch=batch,
+            source_account=trans_data['source_account'],
+            beneficiary_account=trans_data['beneficiary_account'],
+            amount=Decimal(str(trans_data['amount'])),
+            reference=trans_data['reference'],
+            row_number=trans_data['row_number'],
+            is_valid=trans_data['is_valid'],
+            validation_errors=trans_data.get('validation_errors', []),
+        )
+
+    batch.update_statistics()
+    return {
+        'total_transactions': batch.total_transactions,
+        'total_amount': str(batch.total_amount),
+        'valid_transactions': batch.valid_transactions,
+        'invalid_transactions': batch.invalid_transactions,
+    }
+
+
+def save_csv_to_batch(batch: Batch, csv_text: str, filename: str) -> None:
+    csv_bytes = csv_text.encode('utf-8-sig')
+    batch.csv_content = csv_bytes
+    batch.original_filename = filename
+    batch.file_size = len(csv_bytes)
+    batch.file_hash = hashlib.sha256(csv_bytes).hexdigest()
+    batch.save(update_fields=['csv_content', 'original_filename', 'file_size', 'file_hash', 'updated_at'])
+
+
+def parse_and_store_csv(batch: Batch, raw_bytes: bytes, filename: str, user, *, request=None) -> Dict[str, Any]:
+    try:
+        csv_text = raw_bytes.decode('utf-8-sig')
+    except UnicodeDecodeError:
+        try:
+            csv_text = raw_bytes.decode('utf-8')
+        except UnicodeDecodeError:
+            csv_text = raw_bytes.decode('cp1252')
+
+    string_io = io.StringIO(csv_text)
+    is_valid, error_message, preview_data = BatchCSVParser.validate_format(string_io)
+    if not is_valid:
+        raise ValueError(error_message)
+
+    string_io.seek(0)
+    transactions = BatchCSVParser.parse_csv(string_io)
+
+    with transaction.atomic():
+        save_csv_to_batch(batch, csv_text, filename)
+        statistics = replace_batch_transactions(batch, transactions, user)
+        meta = get_client_meta(request)
+        BatchAuditLog.log_action(
+            batch=batch,
+            action=BatchAuditLog.Action.UPDATE,
+            performed_by=user,
+            ip_address=meta.get('ip_address'),
+            user_agent=meta.get('user_agent'),
+            details={'csv_upload': True, 'filename': filename, **statistics},
+        )
+
+    return {
+        'statistics': statistics,
+        'preview': preview_data,
+        'filename': filename,
+    }
+
+
+def validate_batch_for_submit(batch: Batch) -> List[str]:
+    errors = []
+    if not (batch.name or '').strip():
+        errors.append('Batch name is required')
+    if not batch.payment_type:
+        errors.append('Payment type is required')
+    if batch.total_transactions == 0:
+        errors.append('At least one transaction is required')
+    if batch.invalid_transactions > 0:
+        errors.append(f'{batch.invalid_transactions} invalid transaction(s) must be resolved')
+    if not batch.approval_groups.exists():
+        errors.append('At least one approval group is required')
+    else:
+        for group in batch.approval_groups.all():
+            if group.members.count() == 0:
+                errors.append(f'Approval group "{group.group_name}" has no members')
+    return errors
+
+
+@transaction.atomic
+def submit_batch(batch: Batch, user, *, request=None) -> Batch:
+    batch = Batch.objects.select_for_update().get(pk=batch.pk)
+    if batch.status != Batch.Status.DRAFT:
+        raise ValueError(f'Cannot submit batch with status {batch.status}')
+
+    validation_errors = validate_batch_for_submit(batch)
+    if validation_errors:
+        raise ValueError('; '.join(validation_errors))
+
+    batch.submit_for_approval(user)
+    meta = get_client_meta(request)
+    BatchAuditLog.log_action(
+        batch=batch,
+        action=BatchAuditLog.Action.SUBMIT,
+        performed_by=user,
+        ip_address=meta.get('ip_address'),
+        user_agent=meta.get('user_agent'),
+        details={'reference_number': batch.reference_number},
+    )
+    return batch
+
+
+def get_batch_stats(user, *, is_approver: bool) -> Dict[str, Any]:
+    qs = get_batch_list_queryset(user, is_approver=is_approver)
+    total_value = qs.aggregate(total=Sum('total_amount'))['total'] or Decimal('0.00')
+    return {
+        'total': qs.count(),
+        'draft': qs.filter(status=Batch.Status.DRAFT).count(),
+        'pending': qs.filter(status=Batch.Status.PENDING_APPROVAL).count(),
+        'approved': qs.filter(status=Batch.Status.APPROVED).count(),
+        'processed': qs.filter(status=Batch.Status.PROCESSED).count(),
+        'rejected': qs.filter(status=Batch.Status.REJECTED).count(),
+        'processing': qs.filter(status=Batch.Status.PENDING_APPROVAL).count(),
+        'total_value': float(total_value),
+    }

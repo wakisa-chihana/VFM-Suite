@@ -1,611 +1,1655 @@
 {% extends "vfmBatchProcessing/normalUser/includes/base.html" %}
+{% load static %}
 
-{% block title %}Create New Batch{% endblock %}
+{% block title %}{% if is_edit_mode %}Edit Batch{% else %}Create New Batch{% endif %}{% endblock %}
 
 {% block content %}
-<div class="min-h-screen bg-zinc-50/50 dark:bg-zinc-950 px-4 py-6 md:px-8 max-w-[1400px] mx-auto transition-colors duration-200">
+<div class="cbp-root">
 
 <style>
-  @keyframes highEndPanelEntrance {
-    0% { opacity: 0; transform: translateY(24px) scale(0.985); filter: blur(6px); }
-    100% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
-  }
-  @keyframes complexElementReveal {
-    0% { opacity: 0; transform: translateY(10px); }
-    100% { opacity: 1; transform: translateY(0); }
-  }
-  @keyframes ambientBlurGlaze {
-    0% { opacity: 0; transform: scale(0.8) rotate(-5deg); }
-    100% { opacity: 1; transform: scale(1) rotate(0deg); }
-  }
-  @keyframes slideInFromRight {
-    0% { opacity: 0; transform: translateX(30px); }
-    100% { opacity: 1; transform: translateX(0); }
-  }
-  @keyframes toastUp { 
-    from { opacity: 0; transform: translateY(12px) scale(0.96); } 
-    to { opacity: 1; transform: translateY(0) scale(1); } 
-  }
-  @keyframes fadeIn { 
-    from { opacity: 0; transform: translateY(-4px); } 
-    to { opacity: 1; transform: translateY(0); } 
-  }
-  
-  .animate-panel-run { animation: highEndPanelEntrance 2000ms cubic-bezier(0.16, 1, 0.3, 1) both; }
-  .animate-element-run { animation: complexElementReveal 1400ms cubic-bezier(0.16, 1, 0.3, 1) both; }
-  .animate-glaze-run { animation: ambientBlurGlaze 2000ms cubic-bezier(0.16, 1, 0.3, 1) both; }
-  .animate-slide-right { animation: slideInFromRight 1600ms cubic-bezier(0.16, 1, 0.3, 1) both; }
-  .animate-fadeIn { animation: fadeIn 0.2s ease-out forwards; }
+/* ── Reset & Root ── */
+.cbp-root {
+  min-height: 100vh;
+  background: #f8f8f7;
+  font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif;
+  color: #1a1a18;
+}
+.dark .cbp-root { background: #0f0f0e; color: #f0efec; }
 
-  /* ── Supporting Documents Scrollbar ── */
-  #docFilesScroll::-webkit-scrollbar { width: 5px; }
-  #docFilesScroll::-webkit-scrollbar-track { 
-    background: transparent; 
-    margin: 4px 0;
-  }
-  #docFilesScroll::-webkit-scrollbar-thumb { 
-    background: #d4d4d8; 
-    border-radius: 99px;
-  }
-  #docFilesScroll::-webkit-scrollbar-thumb:hover { 
-    background: #a1a1aa; 
-  }
-  .dark #docFilesScroll::-webkit-scrollbar-thumb { 
-    background: #52525b; 
-  }
-  .dark #docFilesScroll::-webkit-scrollbar-thumb:hover { 
-    background: #71717a; 
-  }
+/* ── Top Rail ── */
+.cbp-rail {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 2rem;
+  height: 52px;
+  background: #fff;
+  border-bottom: 1px solid #e8e7e2;
+  position: sticky;
+  top: 0;
+  z-index: 40;
+}
+.dark .cbp-rail { background: #141413; border-color: #2a2a27; }
+
+.cbp-rail-left { display: flex; align-items: center; gap: 12px; }
+.cbp-back {
+  display: flex; align-items: center; justify-content: center;
+  width: 28px; height: 28px;
+  border: 1px solid #e2e1dc;
+  border-radius: 6px;
+  background: #fff;
+  color: #6b6b67;
+  text-decoration: none;
+  transition: all 0.12s;
+  flex-shrink: 0;
+}
+.dark .cbp-back { background: #1e1e1c; border-color: #333330; color: #999994; }
+.cbp-back:hover { background: #f5f4f1; color: #1a1a18; border-color: #ccc; }
+.dark .cbp-back:hover { background: #2a2a27; color: #f0efec; }
+
+.cbp-breadcrumb {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 12px; color: #888884;
+}
+.cbp-breadcrumb-sep { color: #ccc; }
+.cbp-breadcrumb-current { color: #1a1a18; font-weight: 500; }
+.dark .cbp-breadcrumb-current { color: #f0efec; }
+
+.cbp-rail-right { display: flex; align-items: center; gap: 8px; }
+
+/* Autosave badge */
+.cbp-autosave {
+  display: none;
+  align-items: center; gap: 5px;
+  font-size: 11px; font-weight: 500;
+  padding: 4px 10px;
+  border-radius: 20px;
+  border: 1px solid transparent;
+  transition: all 0.2s;
+}
+.cbp-autosave.visible { display: flex; }
+.cbp-autosave.saving { background: #fef9ec; color: #9a6b00; border-color: #f0d060; }
+.cbp-autosave.saved { background: #edfbf4; color: #1a7a4a; border-color: #7adcab; }
+.cbp-autosave.failed { background: #fdf0f0; color: #c02020; border-color: #f5a5a5; }
+.dark .cbp-autosave.saving { background: #2a2200; color: #f0c030; border-color: #664800; }
+.dark .cbp-autosave.saved { background: #002a14; color: #40d080; border-color: #005428; }
+.dark .cbp-autosave.failed { background: #2a0000; color: #f06060; border-color: #500000; }
+
+/* ── Page Body ── */
+.cbp-body {
+  display: grid;
+  grid-template-columns: 1fr 340px;
+  grid-template-rows: 1fr auto;
+  gap: 0;
+  max-width: 1440px;
+  margin: 0 auto;
+  height: calc(100vh - 52px);
+}
+
+/* ── Left column scroll ── */
+.cbp-main {
+  grid-column: 1;
+  grid-row: 1 / 3;
+  border-right: 1px solid #e8e7e2;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  height: calc(100vh - 52px - 58px);
+  scrollbar-width: thin;
+  scrollbar-color: #d8d7d1 transparent;
+}
+.cbp-main::-webkit-scrollbar { width: 5px; }
+.cbp-main::-webkit-scrollbar-track { background: transparent; }
+.cbp-main::-webkit-scrollbar-thumb { background: #d8d7d1; border-radius: 99px; background-clip: content-box; border: 1px solid transparent; }
+.cbp-main::-webkit-scrollbar-thumb:hover { background: #b8b7b1; background-clip: content-box; }
+.dark .cbp-main::-webkit-scrollbar-thumb { background: #3a3a37; background-clip: content-box; }
+.dark .cbp-main { border-color: #2a2a27; }
+
+.cbp-sidebar {
+  grid-column: 2;
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  height: calc(100vh - 52px - 58px);
+  scrollbar-width: thin;
+  scrollbar-color: #d8d7d1 transparent;
+}
+.cbp-sidebar::-webkit-scrollbar { width: 5px; }
+.cbp-sidebar::-webkit-scrollbar-track { background: transparent; }
+.cbp-sidebar::-webkit-scrollbar-thumb { background: #d8d7d1; border-radius: 99px; background-clip: content-box; border: 1px solid transparent; }
+.cbp-sidebar::-webkit-scrollbar-thumb:hover { background: #b8b7b1; background-clip: content-box; }
+.dark .cbp-sidebar::-webkit-scrollbar-thumb { background: #3a3a37; background-clip: content-box; }
+
+/* Groups scroll — fade out bottom when overflowing */
+.cbp-groups-wrap {
+  position: relative;
+}
+.cbp-groups-wrap::after {
+  content: '';
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  height: 28px;
+  background: linear-gradient(to bottom, transparent, #fafaf7);
+  pointer-events: none;
+  border-radius: 0 0 9px 9px;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.dark .cbp-groups-wrap::after { background: linear-gradient(to bottom, transparent, #0f0f0e); }
+.cbp-groups-wrap.has-overflow::after { opacity: 1; }
+
+/* Section headers */
+.cbp-section {
+  border-bottom: 1px solid #e8e7e2;
+  padding: 1.5rem 2rem;
+}
+.dark .cbp-section { border-color: #2a2a27; }
+
+.cbp-section-head {
+  display: flex; align-items: center; gap: 10px;
+  margin-bottom: 1.25rem;
+}
+.cbp-section-icon {
+  width: 30px; height: 30px;
+  border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 15px;
+  flex-shrink: 0;
+}
+.icon-indigo { background: #eeeeff; color: #4848d0; }
+.icon-blue { background: #e8f2fd; color: #1e6fbf; }
+.icon-violet { background: #f0ecff; color: #6340c0; }
+.dark .icon-indigo { background: #1a1a3a; color: #9090f0; }
+.dark .icon-blue { background: #0a1f3a; color: #60a8f0; }
+.dark .icon-violet { background: #1a1028; color: #a080f0; }
+
+.cbp-section-title { font-size: 13px; font-weight: 600; letter-spacing: -0.01em; }
+.cbp-section-sub { font-size: 11px; color: #888884; margin-top: 1px; }
+.dark .cbp-section-sub { color: #666661; }
+
+/* ── Form Fields ── */
+.cbp-field-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 14px;
+}
+.col-4 { grid-column: span 4; }
+.col-3 { grid-column: span 3; }
+.col-2 { grid-column: span 2; }
+.col-6 { grid-column: span 6; }
+
+.cbp-field label {
+  display: block;
+  font-size: 11px;
+  font-weight: 500;
+  color: #666661;
+  margin-bottom: 5px;
+  letter-spacing: 0.01em;
+}
+.dark .cbp-field label { color: #888884; }
+.cbp-field label .req { color: #e05050; }
+
+.cbp-input, .cbp-select, .cbp-textarea {
+  width: 100%;
+  background: #fff;
+  border: 1px solid #e2e1dc;
+  border-radius: 7px;
+  font-size: 12px;
+  color: #1a1a18;
+  transition: border-color 0.12s, box-shadow 0.12s;
+  font-family: inherit;
+  box-sizing: border-box;
+}
+.dark .cbp-input, .dark .cbp-select, .dark .cbp-textarea {
+  background: #1a1a18;
+  border-color: #333330;
+  color: #f0efec;
+}
+.cbp-input, .cbp-select { height: 34px; padding: 0 10px; }
+.cbp-input:focus, .cbp-select:focus, .cbp-textarea:focus {
+  outline: none;
+  border-color: #e87040;
+  box-shadow: 0 0 0 3px rgba(232,112,64,0.1);
+}
+.cbp-input[readonly] {
+  background: #f5f4f1;
+  color: #999994;
+  cursor: not-allowed;
+}
+.dark .cbp-input[readonly] { background: #111110; color: #555551; }
+
+.cbp-select { appearance: none; cursor: pointer; padding-right: 28px; }
+.cbp-select-wrap { position: relative; }
+.cbp-select-arrow {
+  position: absolute; right: 9px; top: 50%;
+  transform: translateY(-50%);
+  width: 12px; height: 12px;
+  color: #aaa; pointer-events: none;
+}
+
+.cbp-input-prefix-wrap { position: relative; }
+.cbp-input-prefix {
+  position: absolute; left: 10px; top: 50%;
+  transform: translateY(-50%);
+  font-size: 11px; font-weight: 600;
+  color: #888884;
+  pointer-events: none;
+}
+.cbp-input-prefix + .cbp-input { padding-left: 40px; }
+
+.cbp-textarea {
+  padding: 8px 10px;
+  resize: none;
+  line-height: 1.5;
+}
+
+.cbp-hint {
+  font-size: 10px; color: #aaa9a4; margin-top: 3px;
+}
+
+/* ── CSV Upload Zone ── */
+.cbp-upload-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.cbp-dropzone {
+  border: 1.5px dashed #dddcd6;
+  border-radius: 10px;
+  padding: 1.5rem;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.15s;
+  background: #fff;
+}
+.dark .cbp-dropzone { background: #141413; border-color: #333330; }
+.cbp-dropzone:hover {
+  border-color: #4e90e8;
+  background: #f0f6fd;
+}
+.dark .cbp-dropzone:hover { background: #0a1828; border-color: #3060a0; }
+.cbp-dropzone.active-blue {
+  border-color: #4e90e8; background: #f0f6fd;
+}
+.cbp-dropzone-icon {
+  width: 36px; height: 36px;
+  background: #fff;
+  border: 1px solid #e2e1dc;
+  border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  margin: 0 auto 10px;
+  font-size: 17px;
+  color: #aaa;
+  transition: color 0.12s;
+}
+.dark .cbp-dropzone-icon { background: #1a1a18; border-color: #333330; }
+.cbp-dropzone:hover .cbp-dropzone-icon { color: #4e90e8; }
+.cbp-dropzone p { font-size: 12px; color: #555551; margin: 0; }
+.dark .cbp-dropzone p { color: #888884; }
+.cbp-dropzone p span { color: #4e90e8; font-weight: 600; }
+.cbp-dropzone small { font-size: 10px; color: #aaa; display: block; margin-top: 3px; }
+
+/* ── Upload Stats ── */
+.cbp-stats {
+  display: none;
+  border: 1px solid #e8e7e2;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.dark .cbp-stats { border-color: #2a2a27; }
+.cbp-stats.visible { display: block; }
+.cbp-stat-row {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 9px 14px;
+  border-bottom: 1px solid #f0efe8;
+  font-size: 11px;
+}
+.dark .cbp-stat-row { border-color: #222220; }
+.cbp-stat-row:last-child { border-bottom: none; }
+.cbp-stat-label { color: #888884; font-weight: 500; letter-spacing: 0.03em; text-transform: uppercase; font-size: 10px; }
+.cbp-stat-val { font-size: 12px; font-weight: 600; color: #1a1a18; }
+.dark .cbp-stat-val { color: #f0efec; }
+.cbp-stat-val.green { color: #1a7a4a; }
+.dark .cbp-stat-val.green { color: #40d080; }
+
+/* ── Batch Transactions Panel (always visible) ── */
+.cbp-txn-panel {
+  margin-top: 1rem;
+  border: 1px solid #e8e7e2;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.dark .cbp-txn-panel { border-color: #2a2a27; }
+.cbp-txn-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 10px 14px;
+  background: #f8f8f5;
+  border-bottom: 1px solid #e8e7e2;
+}
+.dark .cbp-txn-head { background: #1a1a18; border-color: #2a2a27; }
+.cbp-txn-head h3 { font-size: 12px; font-weight: 600; margin: 0; }
+.cbp-txn-head p { font-size: 10px; color: #888884; margin: 2px 0 0; }
+.cbp-txn-body { padding: 12px 14px; }
+
+.cbp-txn-inputs {
+  display: grid;
+  grid-template-columns: 1fr 1fr 100px 1fr auto;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.cbp-txn-tbl-wrap { overflow-x: auto; }
+.cbp-txn-tbl-wrap::-webkit-scrollbar { height: 4px; }
+.cbp-txn-tbl-wrap::-webkit-scrollbar-thumb { background: #ddd; border-radius: 4px; }
+.cbp-txn-tbl { width: 100%; border-collapse: collapse; font-size: 11px; }
+.cbp-txn-tbl th {
+  padding: 6px 10px; text-align: left;
+  font-size: 10px; font-weight: 600; letter-spacing: 0.03em; text-transform: uppercase;
+  color: #888884; background: #f4f3ef; white-space: nowrap;
+}
+.dark .cbp-txn-tbl th { background: #1e1e1c; color: #666661; }
+.cbp-txn-tbl td { padding: 6px 10px; border-top: 1px solid #f0efe8; }
+.dark .cbp-txn-tbl td { border-color: #222220; }
+
+/* ── Sidebar sections ── */
+.cbp-sidebar-section {
+  border-bottom: 1px solid #e8e7e2;
+  padding: 1.25rem 1.5rem;
+}
+.dark .cbp-sidebar-section { border-color: #2a2a27; }
+.cbp-sidebar-section:last-child { border-bottom: none; flex: 1; }
+
+/* ── Docs Upload (sidebar) ── */
+.cbp-doc-drop {
+  border: 1.5px dashed #dddcd6;
+  border-radius: 9px;
+  padding: 14px;
+  cursor: pointer;
+  display: flex; align-items: center; gap: 10px;
+  transition: all 0.12s;
+  background: #fff;
+}
+.dark .cbp-doc-drop { background: #141413; border-color: #333330; }
+.cbp-doc-drop:hover { border-color: #e05050; background: #fff6f5; }
+.dark .cbp-doc-drop:hover { background: #1e0a08; border-color: #802020; }
+.cbp-doc-drop-icon {
+  width: 32px; height: 32px;
+  background: #fff;
+  border: 1px solid #e2e1dc;
+  border-radius: 7px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 15px; color: #bbb; flex-shrink: 0;
+  transition: color 0.12s;
+}
+.dark .cbp-doc-drop-icon { background: #1a1a18; border-color: #333330; }
+.cbp-doc-drop:hover .cbp-doc-drop-icon { color: #e05050; }
+.cbp-doc-drop-text p { font-size: 11px; color: #555551; margin: 0; }
+.dark .cbp-doc-drop-text p { color: #888884; }
+.cbp-doc-drop-text span { color: #e05050; font-weight: 600; }
+.cbp-doc-drop-text small { font-size: 10px; color: #aaa; display: block; }
+
+.cbp-doc-list {
+  margin-top: 10px;
+  display: flex; flex-direction: column; gap: 7px;
+}
+.cbp-doc-list-scroll {
+  max-height: 260px;
+  overflow-y: auto;
+  padding-right: 3px;
+  display: flex; flex-direction: column; gap: 7px;
+}
+.cbp-doc-item {
+  display: flex; flex-direction: column; gap: 6px;
+  padding: 10px 11px;
+  border: 1px solid #e8e7e2;
+  border-radius: 8px;
+  background: #fff;
+  transition: border-color 0.1s;
+}
+.dark .cbp-doc-item { background: #141413; border-color: #2a2a27; }
+.cbp-doc-item:hover { border-color: #ccc; }
+.cbp-doc-item-top { display: flex; align-items: center; gap: 8px; }
+.cbp-doc-file-icon {
+  width: 26px; height: 26px;
+  border: 1px solid #e2e1dc;
+  border-radius: 6px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 13px; flex-shrink: 0;
+  background: #fff;
+}
+.dark .cbp-doc-file-icon { background: #1a1a18; border-color: #333330; }
+.cbp-doc-name { font-size: 11px; font-weight: 500; color: #333330; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dark .cbp-doc-name { color: #c0bfba; }
+.cbp-doc-meta { font-size: 10px; color: #aaa; }
+.cbp-doc-rm {
+  width: 18px; height: 18px;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 4px; border: none; background: none;
+  color: #ccc; cursor: pointer; padding: 0; flex-shrink: 0;
+  transition: color 0.1s;
+}
+.cbp-doc-rm:hover { color: #e05050; background: #fff0f0; }
+.dark .cbp-doc-rm:hover { background: #2a0a0a; }
+.cbp-doc-label-row {
+  display: flex; align-items: center; gap: 6px;
+  padding-left: 34px;
+}
+.cbp-doc-label-row svg { color: #ccc; flex-shrink: 0; }
+.cbp-doc-label-input {
+  flex: 1; font-size: 11px;
+  background: none; border: none; border-bottom: 1px solid #e2e1dc;
+  color: #555551; padding: 2px 2px; font-family: inherit;
+  transition: border-color 0.1s;
+}
+.dark .cbp-doc-label-input { border-color: #333330; color: #888884; }
+.cbp-doc-label-input:focus { outline: none; border-color: #e87040; }
+
+.cbp-format-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 10px; }
+.cbp-fmt-tag {
+  font-size: 10px; font-weight: 500;
+  padding: 2px 6px; border-radius: 4px;
+  background: #f0efe8; color: #777771;
+}
+.dark .cbp-fmt-tag { background: #222220; color: #666661; }
+
+/* ── Approval Groups (sidebar) ── */
+.cbp-groups-scroll {
+  overflow-y: auto;
+  max-height: 380px;
+  display: flex; flex-direction: column; gap: 10px;
+  padding-right: 4px;
+}
+
+.cbp-group-card {
+  border: 1px solid #e8e7e2;
+  border-radius: 9px;
+  background: #fff;
+  overflow: hidden;
+  transition: opacity 0.2s, transform 0.2s;
+}
+.dark .cbp-group-card { background: #141413; border-color: #2a2a27; }
+.cbp-group-card-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 10px 12px;
+  background: #f8f8f5;
+  border-bottom: 1px solid #e8e7e2;
+}
+.dark .cbp-group-card-head { background: #1a1a18; border-color: #2a2a27; }
+.cbp-group-num {
+  width: 20px; height: 20px;
+  background: #1a1a18; color: #fff;
+  border-radius: 5px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 10px; font-weight: 700; flex-shrink: 0;
+}
+.dark .cbp-group-num { background: #333330; }
+.cbp-group-name-input {
+  flex: 1; font-size: 12px; font-weight: 600;
+  background: none; border: none; border-bottom: 1px solid transparent;
+  color: #1a1a18; font-family: inherit; padding: 0 6px;
+}
+.dark .cbp-group-name-input { color: #f0efec; }
+.cbp-group-name-input:focus { outline: none; border-bottom-color: #8060e0; }
+.cbp-group-rm {
+  width: 20px; height: 20px;
+  display: flex; align-items: center; justify-content: center;
+  border: none; background: none; cursor: pointer;
+  color: #bbb; border-radius: 4px; padding: 0;
+  transition: all 0.1s;
+}
+.cbp-group-rm:hover { color: #e05050; background: #fff0f0; }
+.dark .cbp-group-rm:hover { background: #2a0a0a; }
+.cbp-group-body { padding: 10px 12px; }
+.cbp-group-req-row {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 11px; color: #888884; margin-bottom: 10px;
+}
+.cbp-req-input {
+  width: 36px; height: 24px; text-align: center;
+  font-size: 11px; font-weight: 700;
+  border: 1px solid #e2e1dc; border-radius: 5px;
+  background: #fff; color: #1a1a18; font-family: inherit;
+}
+.dark .cbp-req-input { background: #222220; border-color: #333330; color: #f0efec; }
+.cbp-req-input:focus { outline: none; border-color: #8060e0; }
+
+.cbp-members-list {
+  display: flex; flex-direction: column; gap: 5px;
+  margin-bottom: 10px;
+  max-height: 200px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+.cbp-member-row {
+  display: flex; align-items: center; gap: 8px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  border: 1px solid #e8e7e2;
+  background: #fff;
+  transition: border-color 0.12s, background 0.12s;
+  min-height: 34px;
+}
+.dark .cbp-member-row { background: #1a1a18; border-color: #2a2a27; }
+.cbp-member-row:hover { border-color: #d0cfc8; background: #faf9f7; }
+.dark .cbp-member-row:hover { background: #1e1e1c; border-color: #3a3a37; }
+.cbp-member-avatar {
+  width: 26px; height: 26px;
+  border-radius: 50%;
+  background: #f0efe8;
+  color: #888884;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 9px; font-weight: 700; flex-shrink: 0;
+  letter-spacing: 0.02em;
+}
+.cbp-member-avatar.set { background: #edfbf4; color: #1a7a4a; }
+.dark .cbp-member-avatar.set { background: #002a14; color: #40d080; }
+.cbp-member-select {
+  flex: 1; font-size: 11px;
+  background: none; border: none;
+  color: #1a1a18; font-family: inherit; cursor: pointer;
+  min-width: 0;
+}
+.dark .cbp-member-select { color: #f0efec; }
+.cbp-member-select:focus { outline: none; }
+.cbp-member-rm {
+  width: 20px; height: 20px;
+  display: flex; align-items: center; justify-content: center;
+  border: 1px solid #e2e1dc;
+  background: #fff;
+  cursor: pointer;
+  color: #aaa9a4;
+  padding: 0;
+  border-radius: 50%;
+  flex-shrink: 0;
+  transition: all 0.12s;
+}
+.dark .cbp-member-rm { background: #222220; border-color: #333330; color: #666661; }
+.cbp-member-rm:hover {
+  color: #fff;
+  background: #e05050;
+  border-color: #c03030;
+}
+.dark .cbp-member-rm:hover { background: #c02020; border-color: #a01010; color: #fff; }
+
+.cbp-add-member {
+  display: inline-flex; align-items: center; gap: 5px;
+  font-size: 11px; color: #8060e0; font-weight: 500;
+  border: none; background: none; cursor: pointer; padding: 0;
+  font-family: inherit; transition: color 0.1s;
+}
+.cbp-add-member:hover { color: #6040b0; }
+
+.cbp-no-groups {
+  text-align: center; padding: 24px 0;
+  color: #bbb; font-size: 11px;
+}
+.cbp-no-groups svg { display: block; margin: 0 auto 8px; opacity: 0.25; }
+
+/* ── Buttons (white/no bg style) ── */
+.cbp-btn {
+  display: inline-flex; align-items: center; gap: 5px;
+  height: 30px; padding: 0 12px;
+  font-size: 11px; font-weight: 500;
+  border-radius: 7px; cursor: pointer;
+  font-family: inherit; transition: all 0.1s;
+  white-space: nowrap;
+}
+.cbp-btn-ghost {
+  background: #fff; color: #444441;
+  border: 1px solid #e2e1dc;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+}
+.dark .cbp-btn-ghost { background: #1e1e1c; border-color: #333330; color: #aaa9a4; }
+.cbp-btn-ghost:hover { background: #f4f3ef; border-color: #ccc; }
+.dark .cbp-btn-ghost:hover { background: #2a2a27; border-color: #444441; }
+
+.cbp-btn-danger-ghost {
+  background: #fff; color: #777771;
+  border: 1px solid #e2e1dc;
+}
+.dark .cbp-btn-danger-ghost { background: #1a1a18; border-color: #333330; color: #666661; }
+.cbp-btn-danger-ghost:hover { color: #c02020; border-color: #f5a5a5; background: #fff5f5; }
+.dark .cbp-btn-danger-ghost:hover { background: #200000; border-color: #500000; color: #f06060; }
+
+.cbp-btn-orange {
+  background: #e87040;
+  color: #fff;
+  border: 1px solid #c05828;
+  box-shadow: 0 1px 3px rgba(232,112,64,0.2);
+}
+.cbp-btn-orange:hover { background: #d86030; }
+.cbp-btn-orange:disabled { opacity: 0.6; cursor: not-allowed; }
+
+.cbp-btn-violet-dashed {
+  background: #fff; color: #6b6b67;
+  border: 1.5px dashed #ccc;
+  font-size: 11px;
+}
+.dark .cbp-btn-violet-dashed { background: #1a1a18; border-color: #444441; color: #888884; }
+.cbp-btn-violet-dashed:hover { color: #8060e0; border-color: #b090f0; background: #f8f5ff; }
+.dark .cbp-btn-violet-dashed:hover { background: #1a1028; border-color: #5040a0; color: #a080f0; }
+
+/* ── Action Footer ── */
+.cbp-footer {
+  grid-column: 1 / 3;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 2rem;
+  border-top: 1px solid #e8e7e2;
+  background: #fff;
+  position: sticky; bottom: 0; z-index: 30;
+}
+.dark .cbp-footer { background: #141413; border-color: #2a2a27; }
+.cbp-footer-left { display: flex; gap: 8px; }
+
+/* ── Validation Banner ── */
+.cbp-validation {
+  display: none;
+  margin: 1rem 2rem;
+  padding: 12px 16px;
+  border: 1px solid #f5a5a5;
+  border-radius: 9px;
+  background: #fff5f5;
+}
+.dark .cbp-validation { background: #1e0808; border-color: #502020; }
+.cbp-validation.visible { display: flex; gap: 10px; }
+.cbp-val-icon {
+  width: 28px; height: 28px;
+  background: #fee; border-radius: 6px;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0; font-size: 14px; color: #c02020;
+}
+.cbp-val-title { font-size: 12px; font-weight: 600; color: #c02020; margin-bottom: 4px; }
+.dark .cbp-val-title { color: #f06060; }
+.cbp-val-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 3px; }
+.cbp-val-list li {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 11px; color: #c02020;
+}
+.dark .cbp-val-list li { color: #f06060; }
+
+/* ── Toast ── */
+@keyframes toastUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+.cbp-toast {
+  position: fixed; bottom: 20px; right: 20px;
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 12px; font-weight: 500;
+  z-index: 1000;
+  animation: toastUp 0.2s ease-out;
+  border: 1px solid transparent;
+  background: #fff;
+}
+.cbp-toast.success { color: #1a7a4a; border-color: #7adcab; }
+.cbp-toast.error { color: #c02020; border-color: #f5a5a5; }
+.cbp-toast.info { color: #1e6fbf; border-color: #90c0f0; }
+
+/* ── Scrollbars ── */
+.cbp-scroll,
+.cbp-groups-scroll,
+.cbp-doc-list-scroll,
+.cbp-members-list,
+.cbp-txn-tbl-wrap {
+  scrollbar-width: thin;
+  scrollbar-color: #d8d7d1 transparent;
+}
+.dark .cbp-scroll,
+.dark .cbp-groups-scroll,
+.dark .cbp-doc-list-scroll,
+.dark .cbp-members-list,
+.dark .cbp-txn-tbl-wrap {
+  scrollbar-color: #3a3a37 transparent;
+}
+.cbp-scroll::-webkit-scrollbar,
+.cbp-groups-scroll::-webkit-scrollbar,
+.cbp-doc-list-scroll::-webkit-scrollbar,
+.cbp-members-list::-webkit-scrollbar,
+.cbp-txn-tbl-wrap::-webkit-scrollbar { width: 5px; height: 5px; }
+.cbp-scroll::-webkit-scrollbar-track,
+.cbp-groups-scroll::-webkit-scrollbar-track,
+.cbp-doc-list-scroll::-webkit-scrollbar-track,
+.cbp-members-list::-webkit-scrollbar-track,
+.cbp-txn-tbl-wrap::-webkit-scrollbar-track { background: transparent; margin: 3px 0; }
+.cbp-scroll::-webkit-scrollbar-thumb,
+.cbp-groups-scroll::-webkit-scrollbar-thumb,
+.cbp-doc-list-scroll::-webkit-scrollbar-thumb,
+.cbp-members-list::-webkit-scrollbar-thumb,
+.cbp-txn-tbl-wrap::-webkit-scrollbar-thumb { background: #d8d7d1; border-radius: 99px; border: 1px solid transparent; background-clip: content-box; }
+.cbp-scroll::-webkit-scrollbar-thumb:hover,
+.cbp-groups-scroll::-webkit-scrollbar-thumb:hover,
+.cbp-doc-list-scroll::-webkit-scrollbar-thumb:hover,
+.cbp-members-list::-webkit-scrollbar-thumb:hover,
+.cbp-txn-tbl-wrap::-webkit-scrollbar-thumb:hover { background: #b8b7b1; background-clip: content-box; }
+.dark .cbp-scroll::-webkit-scrollbar-thumb,
+.dark .cbp-groups-scroll::-webkit-scrollbar-thumb,
+.dark .cbp-doc-list-scroll::-webkit-scrollbar-thumb,
+.dark .cbp-members-list::-webkit-scrollbar-thumb,
+.dark .cbp-txn-tbl-wrap::-webkit-scrollbar-thumb { background: #3a3a37; background-clip: content-box; }
+.dark .cbp-scroll::-webkit-scrollbar-thumb:hover,
+.dark .cbp-groups-scroll::-webkit-scrollbar-thumb:hover,
+.dark .cbp-doc-list-scroll::-webkit-scrollbar-thumb:hover,
+.dark .cbp-members-list::-webkit-scrollbar-thumb:hover,
+.dark .cbp-txn-tbl-wrap::-webkit-scrollbar-thumb:hover { background: #555552; background-clip: content-box; }
+
+/* ── Spinner ── */
+@keyframes spin { to { transform: rotate(360deg); } }
+.cbp-spin { animation: spin 0.7s linear infinite; }
+
+/* ── Status badge ── */
+.cbp-badge-valid { color: #1a7a4a; font-size: 10px; font-weight: 600; }
+.cbp-badge-invalid { color: #c02020; font-size: 10px; font-weight: 600; }
+.dark .cbp-badge-valid { color: #40d080; }
+.dark .cbp-badge-invalid { color: #f06060; }
+
+.cbp-sidebar-head {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 12px;
+}
 </style>
-  
-  <!-- Animated Header with Back Arrow -->
-  <div class="animate-panel-run relative overflow-hidden rounded-md p-4 mb-6 ">
-    
-    <div class="animate-glaze-run [animation-delay:150ms] absolute -top-12 -right-12 w-32 h-32 bg-gradient-to-br from-orange-400/15 to-amber-400/0 dark:from-orange-600/5 rounded-full blur-3xl pointer-events-none"></div>
-    <div class="animate-glaze-run [animation-delay:300ms] absolute -bottom-10 -left-10 w-28 h-28 bg-gradient-to-tr from-teal-400/15 to-emerald-400/0 dark:from-teal-600/5 rounded-full blur-3xl pointer-events-none"></div>
-    
-    <div class="animate-glaze-run [animation-delay:200ms] absolute top-0 right-0 w-28 h-28 opacity-[0.14] dark:opacity-[0.05] text-zinc-900 dark:text-white pointer-events-none">
-      <svg width="112" height="112" viewBox="0 0 112 112" fill="none" stroke="currentColor" stroke-width="1.2">
-        <path d="M112 0 L0 112 M112 20 L20 112 M112 40 L40 112 M112 60 L60 112 M112 80 L80 112 M112 100 L100 112" stroke-dasharray="3 4"/>
-        <circle cx="112" cy="0" r="48" stroke-dasharray="1 5" />
-        <circle cx="112" cy="0" r="80" stroke-dasharray="1 6" />
-      </svg>
-    </div>
-    <div class="animate-glaze-run [animation-delay:350ms] absolute bottom-0 left-0 w-28 h-28 opacity-[0.14] dark:opacity-[0.05] text-zinc-900 dark:text-white pointer-events-none">
-      <svg width="112" height="112" viewBox="0 0 112 112" fill="none" stroke="currentColor" stroke-width="1.2">
-        <path d="M0 112 L112 0 M0 92 L92 0 M0 72 L72 0 M0 52 L52 0 M0 32 L32 0 M0 12 L12 0" stroke-dasharray="3 4"/>
-        <circle cx="0" cy="112" r="48" stroke-dasharray="1 5" />
-        <circle cx="0" cy="112" r="80" stroke-dasharray="1 6" />
-      </svg>
-    </div>
 
-    <div class="relative z-10 flex items-center gap-3">
-      <a href="" class="animate-element-run [animation-delay:200ms] size-8 rounded-lg bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 flex items-center justify-center transition-all duration-200 shadow-xs hover:shadow-sm group border border-zinc-200/80 dark:border-zinc-700/80">
-        <svg class="size-4 text-zinc-500 dark:text-zinc-400 group-hover:text-zinc-700 dark:group-hover:text-zinc-300 transition-colors" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18"/></svg>
-      </a>
-      <div class="animate-element-run [animation-delay:300ms]">
-        <div class="flex items-center gap-2 text-zinc-500 dark:text-zinc-400 text-xs mb-0.5">
-          <span></span>
-          <span class="text-zinc-900 dark:text-white font-medium"></span>
-        </div>
-        <h1 class="text-lg font-bold text-zinc-900 dark:text-white tracking-tight">Create a New Batch</h1>
-      </div>
+<input type="hidden" id="batchId" value="{{ batch_id }}">
+
+<!-- ── Top Rail ── -->
+<div class="cbp-rail">
+  <div class="cbp-rail-left">
+    <a href="{% url 'vfmBatchProcessing:batch_transactions' %}" class="cbp-back">
+      <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18"/></svg>
+    </a>
+    <div class="cbp-breadcrumb">
+      <span>Batch Processing</span>
+      <span class="cbp-breadcrumb-sep">/</span>
+      <span class="cbp-breadcrumb-current">{% if is_edit_mode %}Edit Batch{% else %}Create New Batch{% endif %}</span>
     </div>
   </div>
+  <div class="cbp-rail-right">
+    <div id="autosaveStatus" class="cbp-autosave">
+      <svg id="autosaveDot" width="6" height="6" viewBox="0 0 6 6"><circle cx="3" cy="3" r="3" fill="currentColor"/></svg>
+      <span id="autosaveText"></span>
+    </div>
+  </div>
+</div>
 
-  <!-- Main Layout: Left (Batch Details + Approval) | Right (Supporting Docs + Upload Transactions) -->
-  <form id="batchForm">
-    
-    <!-- Top Section: Two Columns -->
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-      
-      <!-- Left Column: Batch Details + Approval Settings -->
-      <div class="lg:col-span-2 space-y-6">
-        
-        <!-- Batch Details Card -->
-        <div class="animate-element-run [animation-delay:400ms] bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl shadow-xs p-5 transition-all">
-          <div class="flex items-center gap-3 border-b border-zinc-100 dark:border-zinc-800/60 pb-4 mb-4">
-            <div class="size-7 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0 shadow-[inset_0_1px_1px_rgba(0,0,0,0.05)]">
-              <svg class="size-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0 1 3.75 9.375v-4.5ZM3.75 14.625c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5a1.125 1.125 0 0 1-1.125-1.125v-4.5ZM13.5 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0 1 13.5 9.375v-4.5Z"/></svg>
-            </div>
-            <div>
-              <h2 class="text-sm font-semibold text-zinc-900 dark:text-white tracking-tight">Batch Details</h2>
-              <p class="text-xs text-zinc-500 dark:text-zinc-400">Enter the basic information for this batch</p>
-            </div>
-          </div>
+<form id="batchForm">
 
-          <div class="grid grid-cols-1 sm:grid-cols-6 gap-4">
-            <div class="sm:col-span-4">
-              <label class="block text-[11px] font-medium text-zinc-600 dark:text-zinc-400 mb-1.5">Batch Name <span class="text-red-500">*</span></label>
-              <input type="text" required placeholder="e.g., Monthly Payroll - March 2024" class="w-full h-9 px-3 text-xs bg-zinc-50 dark:bg-zinc-800/40 border border-zinc-200 dark:border-zinc-800 rounded-lg text-zinc-900 dark:text-white placeholder-zinc-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500/50 transition-all duration-200">
-            </div>
-            <div class="sm:col-span-2">
-              <label class="block text-[11px] font-medium text-zinc-600 dark:text-zinc-400 mb-1.5">Reference Number</label>
-              <input type="text" placeholder="Auto-generated" class="w-full h-9 px-3 text-xs bg-zinc-100 dark:bg-zinc-800/80 cursor-not-allowed border border-zinc-200 dark:border-zinc-800 rounded-lg text-zinc-500 dark:text-zinc-400 placeholder-zinc-400 dark:placeholder-zinc-500 focus:outline-none" readonly>
-            </div>
-            <div class="sm:col-span-3">
-              <label class="block text-[11px] font-medium text-zinc-600 dark:text-zinc-400 mb-1.5">Payment Type <span class="text-red-500">*</span></label>
-              <div class="relative">
-                <select required class="w-full h-9 pl-3 pr-8 text-xs bg-zinc-50 dark:bg-zinc-800/40 border border-zinc-200 dark:border-zinc-800 rounded-lg text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500/50 transition-all duration-200 cursor-pointer appearance-none">
-                  <option value="">Select payment type...</option>
-                  <option value="salary">Salary & Wages Payment</option>
-                  <option value="loan_disbursement">Loan Disbursement</option>
-                  <option value="supplier">Supplier & Vendor Payment</option>
-                  <option value="dividend">Dividend Distribution</option>
-                  <option value="pension">Pension & Benefits Payment</option>
-                  <option value="refund">Customer Refunds</option>
-                  <option value="commission">Commission & Bonus Payout</option>
-                  <option value="utility">Utility & Bills Payment</option>
-                  <option value="tax">Tax Remittance</option>
-                  <option value="insurance">Insurance Claims Settlement</option>
-                  <option value="agriculture">Agricultural Subsidy Payment</option>
-                  <option value="education">Education Bursary Disbursement</option>
-                  <option value="other">Other Payment Type</option>
-                </select>
-                <svg class="absolute right-3 top-1/2 -translate-y-1/2 size-3 text-zinc-400 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5"/></svg>
-              </div>
-              <p class="text-[9px] text-zinc-400 dark:text-zinc-500 mt-0.5">Select the category that best describes this batch</p>
-            </div>
-            <div class="sm:col-span-3">
-              <label class="block text-[11px] font-medium text-zinc-600 dark:text-zinc-400 mb-1.5">Total Amount <span class="text-red-500">*</span></label>
-              <div class="relative">
-                <div class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-zinc-500 dark:text-zinc-400">MWK</div>
-                <input type="number" required placeholder="0.00" class="w-full h-9 pl-12 pr-3 text-xs bg-zinc-50 dark:bg-zinc-800/40 border border-zinc-200 dark:border-zinc-800 rounded-lg text-zinc-900 dark:text-white placeholder-zinc-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500/50 transition-all duration-200">
-              </div>
-              <p class="text-[9px] text-zinc-400 dark:text-zinc-500 mt-0.5">Total value of all transactions in this batch</p>
-            </div>
-            <div class="sm:col-span-6">
-              <label class="block text-[11px] font-medium text-zinc-600 dark:text-zinc-400 mb-1.5">Description (Optional)</label>
-              <textarea rows="2" placeholder="Add any notes or description for this batch..." class="w-full px-3 py-2 text-xs bg-zinc-50 dark:bg-zinc-800/40 border border-zinc-200 dark:border-zinc-800 rounded-lg text-zinc-900 dark:text-white placeholder-zinc-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500/50 transition-all duration-200 resize-none"></textarea>
-            </div>
-          </div>
-        </div>
+<!-- ── Body Grid ── -->
+<div class="cbp-body">
 
-        <!-- Approval Settings Card -->
-        <div class="animate-element-run [animation-delay:550ms] bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl shadow-xs p-5 transition-all">
-          <div class="flex items-center justify-between border-b border-zinc-100 dark:border-zinc-800/60 pb-4 mb-4">
-            <div class="flex items-center gap-3">
-              <div class="size-7 rounded-lg bg-violet-50 dark:bg-violet-950/40 text-violet-600 dark:text-violet-400 flex items-center justify-center shrink-0 shadow-[inset_0_1px_1px_rgba(0,0,0,0.05)]">
-                <svg class="size-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75m-3-7.036A11.959 11.959 0 0 1 3.598 6 11.99 11.99 0 0 0 3 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285Z"/></svg>
-              </div>
-              <div>
-                <h2 class="text-sm font-semibold text-zinc-900 dark:text-white tracking-tight">Approval Settings</h2>
-                <p class="text-xs text-zinc-500 dark:text-zinc-400">Choose who needs to approve this batch</p>
-              </div>
-            </div>
-            
-            <button type="button" id="addAuthGroup" class="inline-flex items-center gap-1.5 px-2.5 h-7 bg-gradient-to-b from-white to-zinc-50 dark:from-zinc-800 dark:to-zinc-850 text-zinc-600 dark:text-zinc-400 text-[10px] font-medium rounded-md border border-dashed border-zinc-300 dark:border-zinc-700 shadow-[0_1.5px_2px_rgba(0,0,0,0.04),inset_0_1px_0_rgba(255,255,255,0.8)] dark:shadow-[0_1.5px_2px_rgba(0,0,0,0.2),inset_0_1px_0_rgba(255,255,255,0.04)] transition-all duration-75 hover:border-violet-400 dark:hover:border-violet-500 hover:text-violet-600 dark:hover:text-violet-400 hover:bg-violet-50/50 dark:hover:bg-violet-950/10 hover:-translate-y-[0.5px] active:translate-y-[1.5px] cursor-pointer select-none">
-              <svg class="size-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
-              Add Approval Group
-            </button>
-          </div>
+  <!-- ── LEFT MAIN ── -->
+  <div class="cbp-main">
 
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4" id="authGroupsContainer">
-            
-            <!-- Group 1 -->
-            <div class="border border-zinc-200 dark:border-zinc-800 rounded-xl p-4 bg-zinc-50/30 dark:bg-zinc-900/30 flex flex-col justify-between auth-group group/card transition-all" data-group="1">
-              <div>
-                <div class="flex items-start justify-between mb-3">
-                  <div class="flex items-center gap-2.5">
-                    <div class="size-6 rounded-md bg-zinc-900 dark:bg-zinc-800 text-white dark:text-zinc-300 flex items-center justify-center text-[10px] font-bold shrink-0 shadow-sm">1</div>
-                    <div>
-                      <input type="text" value="Finance Team" class="text-xs font-semibold text-zinc-900 dark:text-white bg-transparent border-none focus:outline-none focus:ring-0 p-0 w-36" placeholder="Group name">
-                      <div class="text-[10px] text-zinc-400 flex items-center gap-1 mt-0.5">
-                        <span>Required approvals:</span>
-                        <input type="number" value="2" min="1" max="5" class="w-8 text-center text-[10px] font-bold bg-white dark:bg-zinc-800 rounded border border-zinc-200 dark:border-zinc-700 p-0 focus:outline-none focus:ring-1 focus:ring-zinc-400">
-                      </div>
-                    </div>
-                  </div>
-                  <button type="button" class="size-5 rounded-md text-zinc-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/20 flex items-center justify-center opacity-0 group-hover/card:opacity-100 transition-all remove-group" title="Remove group">
-                    <svg class="size-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.34 9m-4.72 0-.34-9m9.96-3.2s-1-.38-2.67-.34a48.474 48.474 0 0 0-5.54 0C7.1 2.924 6.1 4 6.1 5.39v1.07l-1.19.03a.75.75 0 0 0-.01 1.5l1.01-.03 1.15 13.07c.105 1.196 1.002 2.131 2.207 2.131h6.01c1.205 0 2.102-.935 2.207-2.131l1.15-13.07 1.01.03a.75.75 0 1 0 .01-1.5l-1.19-.03V5.39c0-1.39-1.01-2.466-2.41-2.625ZM10.5 8.25h3v11.25h-3V8.25Z"/></svg>
-                  </button>
-                </div>
-
-                <div class="space-y-2 mt-4 pt-3 border-t border-zinc-100 dark:border-zinc-800/80" data-members>
-                  <div class="flex items-center justify-between p-1.5 rounded-lg hover:bg-white dark:hover:bg-zinc-900 group/member transition-all" data-member>
-                    <div class="flex items-center gap-2.5 min-w-0">
-                      <div class="size-6 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 flex items-center justify-center text-[10px] font-semibold shrink-0">JM</div>
-                      <div class="truncate"><div class="text-xs font-medium text-zinc-800 dark:text-zinc-200">John Manda</div><div class="text-[10px] text-zinc-400">Finance Manager</div></div>
-                    </div>
-                    <button type="button" class="size-4 text-zinc-300 hover:text-red-500 md:opacity-0 group-hover/member:opacity-100 transition-all remove-member"><svg class="size-3" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/></svg></button>
-                  </div>
-                  <div class="flex items-center justify-between p-1.5 rounded-lg hover:bg-white dark:hover:bg-zinc-900 group/member transition-all" data-member>
-                    <div class="flex items-center gap-2.5 min-w-0">
-                      <div class="size-6 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 flex items-center justify-center text-[10px] font-semibold shrink-0">SK</div>
-                      <div class="truncate"><div class="text-xs font-medium text-zinc-800 dark:text-zinc-200">Sarah Khumbo</div><div class="text-[10px] text-zinc-400">Senior Accountant</div></div>
-                    </div>
-                    <button type="button" class="size-4 text-zinc-300 hover:text-red-500 md:opacity-0 group-hover/member:opacity-100 transition-all remove-member"><svg class="size-3" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/></svg></button>
-                  </div>
-                </div>
-              </div>
-              <button type="button" class="mt-4 inline-flex items-center gap-1 text-[11px] text-violet-600 dark:text-violet-400 hover:text-violet-700 font-medium transition-colors add-member">
-                <svg class="size-3" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
-                Add Person
-              </button>
-            </div>
-
-            <!-- Group 2 -->
-            <div class="border border-zinc-200 dark:border-zinc-800 rounded-xl p-4 bg-zinc-50/30 dark:bg-zinc-900/30 flex flex-col justify-between auth-group group/card transition-all" data-group="2">
-              <div>
-                <div class="flex items-start justify-between mb-3">
-                  <div class="flex items-center gap-2.5">
-                    <div class="size-6 rounded-md bg-zinc-900 dark:bg-zinc-800 text-white dark:text-zinc-300 flex items-center justify-center text-[10px] font-bold shrink-0 shadow-sm">2</div>
-                    <div>
-                      <input type="text" value="Management Team" class="text-xs font-semibold text-zinc-900 dark:text-white bg-transparent border-none focus:outline-none focus:ring-0 p-0 w-36" placeholder="Group name">
-                      <div class="text-[10px] text-zinc-400 flex items-center gap-1 mt-0.5">
-                        <span>Required approvals:</span>
-                        <input type="number" value="1" min="1" max="5" class="w-8 text-center text-[10px] font-bold bg-white dark:bg-zinc-800 rounded border border-zinc-200 dark:border-zinc-700 p-0 focus:outline-none focus:ring-1 focus:ring-zinc-400">
-                      </div>
-                    </div>
-                  </div>
-                  <button type="button" class="size-5 rounded-md text-zinc-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/20 flex items-center justify-center opacity-0 group-hover/card:opacity-100 transition-all remove-group" title="Remove group">
-                    <svg class="size-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.34 9m-4.72 0-.34-9m9.96-3.2s-1-.38-2.67-.34a48.474 48.474 0 0 0-5.54 0C7.1 2.924 6.1 4 6.1 5.39v1.07l-1.19.03a.75.75 0 0 0-.01 1.5l1.01-.03 1.15 13.07c.105 1.196 1.002 2.131 2.207 2.131h6.01c1.205 0 2.102-.935 2.207-2.131l1.15-13.07 1.01.03a.75.75 0 1 0 .01-1.5l-1.19-.03V5.39c0-1.39-1.01-2.466-2.41-2.625ZM10.5 8.25h3v11.25h-3V8.25Z"/></svg>
-                  </button>
-                </div>
-
-                <div class="space-y-2 mt-4 pt-3 border-t border-zinc-100 dark:border-zinc-800/80" data-members>
-                  <div class="flex items-center justify-between p-1.5 rounded-lg hover:bg-white dark:hover:bg-zinc-900 group/member transition-all" data-member>
-                    <div class="flex items-center gap-2.5 min-w-0">
-                      <div class="size-6 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 flex items-center justify-center text-[10px] font-semibold shrink-0">WC</div>
-                      <div class="truncate"><div class="text-xs font-medium text-zinc-800 dark:text-zinc-200">Wakisa Chihana</div><div class="text-[10px] text-zinc-400">CEO</div></div>
-                    </div>
-                    <button type="button" class="size-4 text-zinc-300 hover:text-red-500 md:opacity-0 group-hover/member:opacity-100 transition-all remove-member"><svg class="size-3" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/></svg></button>
-                  </div>
-                </div>
-              </div>
-              <button type="button" class="mt-4 inline-flex items-center gap-1 text-[11px] text-violet-600 dark:text-violet-400 hover:text-violet-700 font-medium transition-colors add-member">
-                <svg class="size-3" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
-                Add Person
-              </button>
-            </div>
-
-          </div>
-        </div>
-
+    <!-- Validation banner -->
+    <div id="validationBanner" class="cbp-validation">
+      <div class="cbp-val-icon">
+        <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4m0 4v.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
       </div>
-
-      <!-- Right Column: Supporting Documents + Upload Transactions -->
-      <div class="space-y-6">
-
-        <!-- ═══════════════════════════════════════════════════ -->
-        <!--  SUPPORTING DOCUMENTS CARD - WITH LABELS & SCROLL -->
-        <!-- ═══════════════════════════════════════════════════ -->
-        <div class="animate-element-run [animation-delay:450ms] bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl shadow-xs p-5 transition-all">
-          <div class="flex items-center gap-3 border-b border-zinc-100 dark:border-zinc-800/60 pb-4 mb-4">
-            <div class="size-7 rounded-lg bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0 shadow-[inset_0_1px_1px_rgba(0,0,0,0.05)]">
-              <svg class="size-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z"/></svg>
-            </div>
-            <div>
-              <h2 class="text-sm font-semibold text-zinc-900 dark:text-white tracking-tight">Supporting Documents</h2>
-              <p class="text-xs text-zinc-500 dark:text-zinc-400">Attach relevant files with labels for this batch</p>
-            </div>
-          </div>
-
-          <!-- Add Document Dropzone -->
-          <div class="border border-dashed border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-950/40 rounded-xl p-4 hover:border-rose-400 dark:hover:border-rose-500 hover:bg-rose-50/10 dark:hover:bg-rose-950/5 transition-all duration-200 cursor-pointer group" id="docDropZone">
-            <div class="flex flex-col sm:flex-row items-center gap-3">
-              <div class="size-9 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200/60 dark:border-zinc-800 text-zinc-400 group-hover:text-rose-500 dark:group-hover:text-rose-400 flex items-center justify-center shrink-0 transition-colors">
-                <svg class="size-4.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 16.5V9.75m0 0 3 3m-3-3-3 3M6.75 19.5a4.5 4.5 0 0 1-1.41-8.775 5.25 5.25 0 0 1 10.233-2.33 3 3 0 0 1 3.758 3.848A3.752 3.752 0 0 1 18 19.5H6.75Z"/></svg>
-              </div>
-              <div class="flex-1 text-center sm:text-left">
-                <p class="text-xs font-medium text-zinc-700 dark:text-zinc-300">Drop files here or <span class="text-rose-500 font-semibold">browse</span></p>
-                <p class="text-[10px] text-zinc-400 dark:text-zinc-500">PDF, DOCX, XLSX, CSV, JPG, PNG up to 25MB each</p>
-              </div>
-              <span class="text-[10px] font-medium text-zinc-400 dark:text-zinc-500 shrink-0">Then add a label</span>
-            </div>
-            <input type="file" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.jpg,.jpeg,.png,.txt,.rtf,.ppt,.pptx" class="hidden" id="docInput">
-          </div>
-
-          <!-- Uploaded Files List with Labels -->
-          <div class="hidden mt-4 space-y-3" id="docFileList">
-            <div class="flex items-center justify-between text-[10px] font-semibold text-zinc-400 uppercase tracking-wider px-1">
-              <span>Attached Files</span>
-              <span class="text-zinc-300" id="docFileCount">0 files</span>
-            </div>
-            <!-- Scrollable container with custom scrollbar -->
-            <div class="overflow-y-auto pr-1" style="max-height: 320px;" id="docFilesScroll">
-              <div class="space-y-2" id="docFilesContainer"></div>
-            </div>
-          </div>
-
-          <!-- Accepted formats hint -->
-          <div class="mt-3 flex items-center gap-1.5 flex-wrap">
-            <span class="text-[9px] text-zinc-400">Accepted:</span>
-            <span class="inline-flex items-center px-1.5 py-0.5 text-[9px] font-medium rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400">PDF</span>
-            <span class="inline-flex items-center px-1.5 py-0.5 text-[9px] font-medium rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400">DOCX</span>
-            <span class="inline-flex items-center px-1.5 py-0.5 text-[9px] font-medium rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400">XLSX</span>
-            <span class="inline-flex items-center px-1.5 py-0.5 text-[9px] font-medium rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400">CSV</span>
-            <span class="inline-flex items-center px-1.5 py-0.5 text-[9px] font-medium rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400">JPG</span>
-            <span class="inline-flex items-center px-1.5 py-0.5 text-[9px] font-medium rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400">PNG</span>
-            <span class="inline-flex items-center px-1.5 py-0.5 text-[9px] font-medium rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400">PPT</span>
-            <span class="inline-flex items-center px-1.5 py-0.5 text-[9px] font-medium rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400">TXT</span>
-          </div>
-        </div>
-        
-        <!-- Upload Transactions Card -->
-        <div class="animate-element-run [animation-delay:500ms] bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl shadow-xs p-5 transition-all">
-          <div class="flex items-center gap-3 border-b border-zinc-100 dark:border-zinc-800/60 pb-4 mb-4">
-            <div class="size-7 rounded-lg bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 shadow-[inset_0_1px_1px_rgba(0,0,0,0.05)]">
-              <svg class="size-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 16.5V9.75m0 0 3 3m-3-3-3 3M6.75 19.5a4.5 4.5 0 0 1-1.41-8.775 5.25 5.25 0 0 1 10.233-2.33 3 3 0 0 1 3.758 3.848A3.752 3.752 0 0 1 18 19.5H6.75Z"/></svg>
-            </div>
-            <div>
-              <h2 class="text-sm font-semibold text-zinc-900 dark:text-white tracking-tight">Upload Transactions</h2>
-              <p class="text-xs text-zinc-500 dark:text-zinc-400">Add payments by uploading a CSV file</p>
-            </div>
-          </div>
-
-          <div class="border border-dashed border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-950/40 rounded-xl p-6 text-center hover:border-blue-500 dark:hover:border-blue-400 hover:bg-blue-50/10 dark:hover:bg-blue-950/5 transition-all duration-200 cursor-pointer group" id="csvDropZone">
-            <div class="size-9 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200/60 dark:border-zinc-800 text-zinc-400 group-hover:text-blue-500 dark:group-hover:text-blue-400 flex items-center justify-center mx-auto mb-3 transition-colors">
-              <svg class="size-4.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m3.75 9v6m3-3H9m1.5-12H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z"/></svg>
-            </div>
-            <p class="text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-0.5">Drop your CSV file here or <span class="text-blue-500 font-semibold">browse</span></p>
-            <p class="text-[10px] text-zinc-400 dark:text-zinc-500">CSV files up to 10MB</p>
-            <input type="file" accept=".csv" class="hidden" id="csvInput">
-          </div>
-
-          <div class="hidden mt-4 border border-zinc-100 dark:border-zinc-800/80 rounded-xl p-3 bg-zinc-50/20 dark:bg-zinc-950/20 divide-y divide-zinc-100 dark:divide-zinc-800/60" id="uploadStats">
-            <div class="flex items-center justify-between pb-2">
-              <span class="text-[10px] uppercase font-semibold text-zinc-400 tracking-wider">Records Found</span>
-              <span class="text-xs font-bold text-zinc-900 dark:text-white" id="statRecords">0</span>
-            </div>
-            <div class="flex items-center justify-between py-2">
-              <span class="text-[10px] uppercase font-semibold text-zinc-400 tracking-wider">Total Amount</span>
-              <span class="text-xs font-bold text-zinc-900 dark:text-white" id="statAmount">MWK 0</span>
-            </div>
-            <div class="flex items-center justify-between pt-2">
-              <span class="text-[10px] uppercase font-semibold text-zinc-400 tracking-wider">Valid Records</span>
-              <span class="inline-flex items-center gap-1 text-xs font-bold text-emerald-600 dark:text-emerald-400" id="statValid">
-                <svg class="size-3" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg>
-                <span>0</span>
-              </span>
-            </div>
-          </div>
-
-          <div class="mt-4 flex items-center justify-center">
-            <button type="button" id="manualEntryBtn" class="inline-flex items-center gap-1.5 px-3 h-7 bg-gradient-to-b from-white to-zinc-50 dark:from-zinc-800 dark:to-zinc-850 text-zinc-600 dark:text-zinc-400 text-[10px] font-medium rounded-md border border-zinc-300 dark:border-zinc-700 shadow-[0_1.5px_2px_rgba(0,0,0,0.06),inset_0_1px_0_rgba(255,255,255,0.8)] dark:shadow-[0_1.5px_2px_rgba(0,0,0,0.3),inset_0_1px_0_rgba(255,255,255,0.05)] w-full justify-center transition-all duration-75 hover:from-white hover:to-zinc-100 dark:hover:from-zinc-750 dark:hover:to-zinc-800 hover:border-zinc-400/80 dark:hover:border-zinc-600 hover:-translate-y-[0.5px] active:translate-y-[1.5px] cursor-pointer select-none">
-              <svg class="size-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v6m3-3H9m12 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>
-              Add Transactions Manually
-            </button>
-          </div>
-        </div>
-
+      <div>
+        <p class="cbp-val-title">Fix these before submitting</p>
+        <ul id="validationList" class="cbp-val-list"></ul>
       </div>
     </div>
 
-    <!-- Bottom Action Bar -->
-    <div class="animate-element-run [animation-delay:800ms] flex items-center justify-between pt-6">
-      <button type="button" form="batchForm" id="draftBtn" class="inline-flex items-center gap-1.5 px-3 h-7 bg-gradient-to-b from-white to-zinc-50 dark:from-zinc-800 dark:to-zinc-850 text-zinc-700 dark:text-zinc-200 text-[11px] font-medium rounded-md border border-zinc-300 dark:border-zinc-700 shadow-[0_1.5px_2px_rgba(0,0,0,0.06),0_1px_0_rgba(0,0,0,0.02),inset_0_1px_0_rgba(255,255,255,0.8)] dark:shadow-[0_1.5px_2px_rgba(0,0,0,0.3),inset_0_1px_0_rgba(255,255,255,0.05)] transition-all duration-75 hover:from-white hover:to-zinc-100 dark:hover:from-zinc-750 dark:hover:to-zinc-800 hover:border-zinc-400/80 dark:hover:border-zinc-600 hover:-translate-y-[0.5px] active:translate-y-[1.5px] active:shadow-[inset_0_1.5px_3px_rgba(0,0,0,0.05)] dark:active:shadow-[inset_0_1.5px_3px_rgba(0,0,0,0.4)] cursor-pointer select-none">
-        <svg class="size-3 text-zinc-500 dark:text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17.593 3.322c1.1.128 1.907 1.077 1.907 2.185V21L12 17.25 4.5 21V5.507c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0 1 11.186 0Z"/></svg>
+    <!-- Batch Details Section -->
+    <div class="cbp-section">
+      <div class="cbp-section-head">
+        <div class="cbp-section-icon icon-indigo">
+          <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0 1 3.75 9.375v-4.5Z"/></svg>
+        </div>
+        <div>
+          <div class="cbp-section-title">Batch Details</div>
+          <div class="cbp-section-sub">Basic information for this batch</div>
+        </div>
+      </div>
+
+      <div class="cbp-field-grid">
+        <div class="cbp-field col-4">
+          <label>Batch Name <span class="req">*</span></label>
+          <input type="text" id="batchName" required placeholder="e.g., Monthly Payroll – March 2025" class="cbp-input">
+        </div>
+        <div class="cbp-field col-2">
+          <label>Reference Number</label>
+          <input type="text" id="referenceNumber" placeholder="Auto-generated" class="cbp-input" readonly>
+        </div>
+        <div class="cbp-field col-3">
+          <label>Payment Type <span class="req">*</span></label>
+          <div class="cbp-select-wrap">
+            <select id="paymentType" required class="cbp-select">
+              <option value="">Select type…</option>
+              {% for value, label in payment_types %}
+                <option value="{{ value }}">{{ label }}</option>
+              {% endfor %}
+            </select>
+            <svg class="cbp-select-arrow" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5"/></svg>
+          </div>
+        </div>
+        <div class="cbp-field col-3">
+          <label>Total Amount <span class="req">*</span></label>
+          <div class="cbp-input-prefix-wrap">
+            <span class="cbp-input-prefix">MWK</span>
+            <input type="number" id="totalAmount" required step="0.01" placeholder="0.00" readonly class="cbp-input">
+          </div>
+          <div class="cbp-hint">Calculated from uploaded transactions</div>
+        </div>
+        <div class="cbp-field col-6">
+          <label>Description <span style="color:#bbb;font-weight:400;">(optional)</span></label>
+          <textarea id="description" rows="2" placeholder="Notes or context for this batch…" class="cbp-textarea"></textarea>
+        </div>
+      </div>
+    </div>
+
+    <!-- Upload Transactions Section -->
+    <div class="cbp-section">
+      <div class="cbp-section-head">
+        <div class="cbp-section-icon icon-blue">
+          <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 16.5V9.75m0 0 3 3m-3-3-3 3M6.75 19.5a4.5 4.5 0 0 1-1.41-8.775 5.25 5.25 0 0 1 10.233-2.33 3 3 0 0 1 3.758 3.848A3.752 3.752 0 0 1 18 19.5H6.75Z"/></svg>
+        </div>
+        <div>
+          <div class="cbp-section-title">Upload Transactions</div>
+          <div class="cbp-section-sub">Upload a CSV file or enter rows manually</div>
+        </div>
+      </div>
+
+      <div class="cbp-upload-grid">
+        <!-- CSV Drop Zone -->
+        <div class="cbp-dropzone" id="csvDropZone">
+          <div class="cbp-dropzone-icon">
+            <svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m3.75 9v6m3-3H9m1.5-12H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z"/></svg>
+          </div>
+          <p id="csvDropLabel">Drop CSV here or <span>browse</span></p>
+          <small>CSV files up to 10MB</small>
+          <input type="file" accept=".csv" class="hidden" id="csvInput" style="display:none">
+        </div>
+
+        <!-- Stats -->
+        <div>
+          <div id="uploadStats" class="cbp-stats">
+            <div class="cbp-stat-row">
+              <span class="cbp-stat-label">Records found</span>
+              <span class="cbp-stat-val" id="statRecords">0</span>
+            </div>
+            <div class="cbp-stat-row">
+              <span class="cbp-stat-label">Total amount</span>
+              <span class="cbp-stat-val" id="statAmount">MWK 0</span>
+            </div>
+            <div class="cbp-stat-row">
+              <span class="cbp-stat-label">Valid records</span>
+              <span class="cbp-stat-val green" id="statValid">0</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Batch Transactions Panel (always visible) -->
+      <div class="cbp-txn-panel">
+        <div class="cbp-txn-head">
+          <div>
+            <h3>Batch Transactions</h3>
+            <p>Enter rows manually or review current transactions</p>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span id="manualTxnCount" style="font-size:11px;color:#888;">0 transactions</span>
+          </div>
+        </div>
+        <div class="cbp-txn-body">
+          <div class="cbp-txn-inputs">
+            <input id="manualSourceAccount" type="text" placeholder="Source account" class="cbp-input">
+            <input id="manualBeneficiaryAccount" type="text" placeholder="Beneficiary account" class="cbp-input">
+            <input id="manualAmount" type="number" step="0.01" min="0" placeholder="Amount" class="cbp-input">
+            <input id="manualReference" type="text" placeholder="Reference" class="cbp-input">
+            <button type="button" id="addManualTransactionBtn" class="cbp-btn cbp-btn-orange" style="height:34px;">Add Row</button>
+          </div>
+          <div id="manualTransactionErrors" style="display:none;font-size:11px;color:#c02020;margin-bottom:8px;"></div>
+          <div id="manualTransactionsContainer" style="display:none;">
+            <div class="cbp-txn-tbl-wrap cbp-scroll">
+              <table class="cbp-txn-tbl">
+                <thead>
+                  <tr>
+                    <th>#</th><th>Source Account</th><th>Beneficiary Account</th>
+                    <th>Amount</th><th>Reference</th><th>Status</th><th>Action</th>
+                  </tr>
+                </thead>
+                <tbody id="manualTransactionsTable"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ── RIGHT SIDEBAR ── -->
+  <div class="cbp-sidebar">
+
+    <!-- Supporting Documents -->
+    <div class="cbp-sidebar-section">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;">
+        <div class="cbp-section-icon" style="background:#fff0f0;color:#c04040;width:28px;height:28px;font-size:13px;border-radius:7px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+          <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z"/></svg>
+        </div>
+        <div>
+          <div style="font-size:12px;font-weight:600;">Supporting Documents</div>
+          <div style="font-size:10px;color:#888;margin-top:1px;">Attach files with labels</div>
+        </div>
+      </div>
+
+      <div class="cbp-doc-drop" id="docDropZone">
+        <div class="cbp-doc-drop-icon">
+          <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 16.5V9.75m0 0 3 3m-3-3-3 3M6.75 19.5a4.5 4.5 0 0 1-1.41-8.775 5.25 5.25 0 0 1 10.233-2.33 3 3 0 0 1 3.758 3.848A3.752 3.752 0 0 1 18 19.5H6.75Z"/></svg>
+        </div>
+        <div class="cbp-doc-drop-text">
+          <p>Drop files or <span>browse</span></p>
+          <small>PDF, DOCX, XLSX, CSV, JPG, PNG — max 25MB</small>
+        </div>
+        <input type="file" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.jpg,.jpeg,.png" style="display:none" id="docInput">
+      </div>
+
+      <div id="docFileList" style="display:none;">
+        <div class="cbp-doc-list">
+          <div class="cbp-doc-list-scroll" id="docFilesContainer"></div>
+        </div>
+      </div>
+
+      <div class="cbp-format-tags">
+        <span class="cbp-fmt-tag">PDF</span><span class="cbp-fmt-tag">DOCX</span>
+        <span class="cbp-fmt-tag">XLSX</span><span class="cbp-fmt-tag">CSV</span>
+        <span class="cbp-fmt-tag">JPG</span><span class="cbp-fmt-tag">PNG</span>
+      </div>
+    </div>
+
+    <!-- Approval Groups -->
+    <div class="cbp-sidebar-section" style="flex:1;">
+      <div class="cbp-sidebar-head">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <div style="background:#f0ecff;color:#6340c0;width:28px;height:28px;border-radius:7px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+            <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75m-3-7.036A11.959 11.959 0 0 1 3.598 6 11.99 11.99 0 0 0 3 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285Z"/></svg>
+          </div>
+          <div>
+            <div style="font-size:12px;font-weight:600;">Approval Settings</div>
+            <div style="font-size:10px;color:#888;margin-top:1px;">Who needs to approve this batch</div>
+          </div>
+        </div>
+        <button type="button" id="addAuthGroup" class="cbp-btn cbp-btn-violet-dashed" style="height:26px;font-size:10px;">
+          <svg width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
+          Add Group
+        </button>
+      </div>
+
+      <div class="cbp-groups-wrap" id="groupsWrap">
+        <div class="cbp-groups-scroll cbp-scroll" id="authGroupsContainer"></div>
+      </div>
+      <div id="noGroupsMessage" class="cbp-no-groups">
+        <svg width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75m-3-7.036A11.959 11.959 0 0 1 3.598 6 11.99 11.99 0 0 0 3 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285Z"/></svg>
+        <p>No approval groups yet</p>
+        <p style="font-size:10px;margin-top:2px;color:#ccc;">Click "Add Group" to set up approvers</p>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ── FOOTER ── -->
+  <div class="cbp-footer">
+    <div class="cbp-footer-left">
+      <button type="button" id="draftBtn" class="cbp-btn cbp-btn-ghost">
+        <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17.593 3.322c1.1.128 1.907 1.077 1.907 2.185V21L12 17.25 4.5 21V5.507c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0 1 11.186 0Z"/></svg>
         Save as Draft
       </button>
-      <button type="submit" class="inline-flex items-center gap-1.5 px-4 h-7 bg-gradient-to-b from-orange-500 via-orange-550 to-orange-600 dark:from-orange-600 dark:via-orange-650 dark:to-orange-700 text-white text-[11px] font-medium rounded-md border border-orange-600 dark:border-orange-700 border-t-orange-400/30 dark:border-t-orange-500/40 shadow-[0_2px_4px_rgba(234,88,12,0.2),0_1px_0_rgba(0,0,0,0.05),inset_0_1px_0_rgba(255,255,255,0.25)] transition-all duration-75 hover:from-orange-450 hover:to-orange-550 hover:brightness-[1.02] hover:-translate-y-[0.5px] active:translate-y-[1.5px] active:shadow-[inset_0_1.5px_3px_rgba(0,0,0,0.25)] cursor-pointer select-none">
-        <svg class="size-3 text-orange-50" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
-        Create New Batch
+      <button type="button" id="clearDraftBtn" class="cbp-btn cbp-btn-danger-ghost">
+        <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0"/></svg>
+        Clear Draft
       </button>
     </div>
+    <button type="submit" id="submitBtn" class="cbp-btn cbp-btn-orange" style="height:34px;padding:0 20px;font-size:12px;">
+      <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
+      {% if is_edit_mode %}Save Changes{% else %}Create Batch{% endif %}
+    </button>
+  </div>
 
-  </form>
+</div>
+</form>
+
 </div>
 
 <script>
-document.addEventListener('DOMContentLoaded', function() {
+// ============================================================
+// CSRF
+// ============================================================
+function getCookie(name) {
+  let v = null;
+  if (document.cookie) {
+    document.cookie.split(';').forEach(c => {
+      c = c.trim();
+      if (c.startsWith(name + '=')) v = decodeURIComponent(c.slice(name.length + 1));
+    });
+  }
+  return v;
+}
+const csrftoken = getCookie('csrftoken');
 
-  // ═══════════════════════════════════════════════
-  //  SUPPORTING DOCUMENTS UPLOAD WITH LABELS
-  // ═══════════════════════════════════════════════
-  const docDropZone = document.getElementById('docDropZone');
-  const docInput = document.getElementById('docInput');
-  const docFileList = document.getElementById('docFileList');
-  const docFileCount = document.getElementById('docFileCount');
-  const docFilesContainer = document.getElementById('docFilesContainer');
-  const docFilesScroll = document.getElementById('docFilesScroll');
-  let uploadedDocs = [];
+// ============================================================
+// URLS & STATE
+// ============================================================
+const BATCH_ID = document.getElementById('batchId')?.value || '';
+const BATCH_LIST_URL = "{% url 'vfmBatchProcessing:batch_transactions' %}";
+const DRAFT_DETAIL_URL = `/vfmBatchProcessing/api/v1/batches/${BATCH_ID}/draft/`;
+const DRAFT_SAVE_URL = `/vfmBatchProcessing/api/v1/batches/${BATCH_ID}/draft/save/`;
+const UPLOAD_CSV_URL = `/vfmBatchProcessing/api/v1/batches/${BATCH_ID}/upload-csv/`;
+const UPLOAD_DOC_URL = `/vfmBatchProcessing/api/v1/batches/${BATCH_ID}/upload-document/`;
+const REMOVE_DOC_URL = `/vfmBatchProcessing/api/v1/batches/${BATCH_ID}/remove-document/`;
+const SUBMIT_BATCH_URL = `/vfmBatchProcessing/api/v1/batches/${BATCH_ID}/submit/`;
+const DELETE_DRAFT_URL = `/vfmBatchProcessing/api/v1/batches/${BATCH_ID}/delete/`;
+const APPROVERS_URL = "{% url 'vfmBatchProcessing:get_approvers_list' %}";
 
+let uploadedDocs = [];
+let csvStatistics = null;
+let approversList = [];
+let draftTransactions = [];
+let groupCounter = 0;
+let isHydrating = false;
+let autosaveTimeout = null;
+let autosaveInFlight = false;
+let pendingAutosave = false;
+
+function escapeHtml(str) {
+  if (!str) return '';
+  return str.replace(/[&<>]/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[m]));
+}
+
+// ── Autosave Status ──
+function setAutosaveStatus(state, message) {
+  const el = document.getElementById('autosaveStatus');
+  const txt = document.getElementById('autosaveText');
+  if (!el) return;
+  el.classList.remove('visible','saving','saved','failed');
+  if (state === 'hidden') return;
+  el.classList.add('visible', state);
+  if (txt) txt.textContent = message;
+}
+
+// ── Collect State ──
+function collectApprovalGroups() {
+  return Array.from(document.querySelectorAll('.auth-group')).map(group => {
+    const groupName = group.querySelector('.group-name')?.value.trim() || '';
+    const requiredApprovals = parseInt(group.querySelector('.required-count')?.value, 10) || 1;
+    const members = Array.from(group.querySelectorAll('.member-select'))
+      .map(s => s.value).filter(Boolean).map(userId => ({ user_id: userId }));
+    return { name: groupName, required_approvals: Math.max(1, requiredApprovals), members };
+  }).filter(g => g.name || g.members.length > 0);
+}
+
+function collectDraftPayload(autosave = true) {
+  return {
+    batch_name: document.getElementById('batchName')?.value || '',
+    payment_type: document.getElementById('paymentType')?.value || '',
+    description: document.getElementById('description')?.value || '',
+    approval_groups: collectApprovalGroups(),
+    document_labels: uploadedDocs.map(doc => ({ id: doc.id, label: doc.label })),
+    transactions: draftTransactions,
+    autosave,
+  };
+}
+
+// ── Save ──
+async function saveDraftToDatabase(autosave = true) {
+  if (!BATCH_ID || isHydrating) return false;
+  if (autosaveInFlight) { pendingAutosave = true; return false; }
+  autosaveInFlight = true;
+  setAutosaveStatus('saving', 'Saving…');
+  try {
+    const res = await fetch(DRAFT_SAVE_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrftoken },
+      body: JSON.stringify(collectDraftPayload(autosave)),
+    });
+    const data = await res.json();
+    if (data.success) {
+      setAutosaveStatus('saved', 'Saved');
+      setTimeout(() => setAutosaveStatus('hidden'), 2000);
+      return true;
+    }
+    setAutosaveStatus('failed', 'Failed');
+    if (!autosave) showToast(data.error || 'Failed to save draft', 'error');
+    return false;
+  } catch (e) {
+    setAutosaveStatus('failed', 'Failed');
+    if (!autosave) showToast('Failed to save draft', 'error');
+    return false;
+  } finally {
+    autosaveInFlight = false;
+    if (pendingAutosave) { pendingAutosave = false; debouncedAutoSave(); }
+  }
+}
+
+function debouncedAutoSave() {
+  if (isHydrating) return;
+  clearTimeout(autosaveTimeout);
+  autosaveTimeout = setTimeout(() => saveDraftToDatabase(true), 2000);
+}
+
+// ── Stats ──
+function updateStatisticsUI(stats) {
+  if (!stats) return;
+  csvStatistics = stats;
+  const el = document.getElementById('uploadStats');
+  if (el) el.classList.add('visible');
+  const rec = document.getElementById('statRecords');
+  const amt = document.getElementById('statAmount');
+  const val = document.getElementById('statValid');
+  const tot = document.getElementById('totalAmount');
+  if (rec) rec.textContent = stats.total_transactions;
+  if (amt) amt.textContent = `MWK ${parseFloat(stats.total_amount).toLocaleString()}`;
+  if (val) val.textContent = stats.valid_transactions;
+  if (tot) tot.value = parseFloat(stats.total_amount).toFixed(2);
+}
+
+// ── Manual Transactions ──
+function renderManualTransactions() {
+  const tbody = document.getElementById('manualTransactionsTable');
+  const container = document.getElementById('manualTransactionsContainer');
+  const count = document.getElementById('manualTxnCount');
+  if (!tbody || !container || !count) return;
+  count.textContent = `${draftTransactions.length} transaction${draftTransactions.length !== 1 ? 's' : ''}`;
+  if (!draftTransactions.length) { container.style.display = 'none'; return; }
+  container.style.display = 'block';
+  tbody.innerHTML = draftTransactions.map((txn, i) => `
+    <tr>
+      <td style="color:#888;font-size:10px;">${i+1}</td>
+      <td>${escapeHtml(txn.source_account)}</td>
+      <td>${escapeHtml(txn.beneficiary_account)}</td>
+      <td>MWK ${parseFloat(txn.amount).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}</td>
+      <td>${escapeHtml(txn.reference)}</td>
+      <td class="${txn.is_valid ? 'cbp-badge-valid' : 'cbp-badge-invalid'}">${txn.is_valid ? 'Valid' : 'Invalid'}</td>
+      <td><button type="button" data-index="${i}" class="removeManualTransactionBtn" style="font-size:10px;color:#c02020;background:none;border:none;cursor:pointer;padding:0;">Remove</button></td>
+    </tr>
+  `).join('');
+  tbody.querySelectorAll('.removeManualTransactionBtn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const idx = parseInt(btn.dataset.index, 10);
+      if (!isNaN(idx)) {
+        draftTransactions.splice(idx, 1);
+        renderManualTransactions();
+        debouncedAutoSave();
+      }
+    });
+  });
+}
+
+function addManualTransaction() {
+  const src = document.getElementById('manualSourceAccount');
+  const ben = document.getElementById('manualBeneficiaryAccount');
+  const amt = document.getElementById('manualAmount');
+  const ref = document.getElementById('manualReference');
+  const errEl = document.getElementById('manualTransactionErrors');
+  if (!src || !ben || !amt || !ref || !errEl) return;
+
+  const errors = [];
+  if (!src.value.trim()) errors.push('Source account required.');
+  if (!ben.value.trim()) errors.push('Beneficiary account required.');
+  if (!parseFloat(amt.value) || parseFloat(amt.value) <= 0) errors.push('Amount must be > 0.');
+  if (!ref.value.trim()) errors.push('Reference required.');
+  if (errors.length) { errEl.style.display = 'block'; errEl.textContent = errors.join(' '); return; }
+
+  errEl.style.display = 'none';
+  draftTransactions.push({
+    row_number: draftTransactions.length + 1,
+    source_account: src.value.trim(),
+    beneficiary_account: ben.value.trim(),
+    amount: parseFloat(amt.value).toFixed(2),
+    reference: ref.value.trim(),
+    is_valid: true,
+    validation_errors: [],
+  });
+  src.value = ''; ben.value = ''; amt.value = ''; ref.value = '';
+  renderManualTransactions();
+  debouncedAutoSave();
+}
+
+// ── Load Draft ──
+async function loadDraftFromDatabase() {
+  if (!BATCH_ID) return;
+  isHydrating = true;
+  try {
+    const res = await fetch(DRAFT_DETAIL_URL, { headers: { 'X-CSRFToken': csrftoken } });
+    const result = await res.json();
+    if (!result.success) { showToast(result.error || 'Failed to load draft', 'error'); return; }
+    const d = result.data;
+    if (d.batch_name) document.getElementById('batchName').value = d.batch_name;
+    if (d.reference_number) document.getElementById('referenceNumber').value = d.reference_number;
+    if (d.payment_type) document.getElementById('paymentType').value = d.payment_type;
+    if (d.description) document.getElementById('description').value = d.description;
+    if (d.statistics?.total_transactions > 0) {
+      updateStatisticsUI(d.statistics);
+      if (d.csv_filename && csvDropZone) {
+        const lbl = document.getElementById('csvDropLabel');
+        if (lbl) lbl.innerHTML = `File loaded: <strong style="color:#1a1a18;">${escapeHtml(d.csv_filename)}</strong>`;
+      }
+    }
+    if (d.supporting_documents?.length) { uploadedDocs = d.supporting_documents; renderDocFiles(); }
+    if (Array.isArray(d.transactions) && d.transactions.length) {
+      draftTransactions = d.transactions.map((t, i) => ({
+        row_number: t.row_number || i + 1,
+        source_account: t.source_account || '',
+        beneficiary_account: t.beneficiary_account || '',
+        amount: t.amount || '0.00',
+        reference: t.reference || '',
+        is_valid: t.is_valid !== false,
+        validation_errors: t.validation_errors || [],
+      }));
+      renderManualTransactions();
+    }
+    if (d.approval_groups?.length && authContainer) {
+      authContainer.innerHTML = '';
+      groupCounter = 0;
+      d.approval_groups.forEach(g => authContainer.appendChild(createGroupElementWithData(g)));
+      updateNoGroupsMessage();
+    }
+  } catch (e) {
+    console.error('Error loading draft:', e);
+    showToast('Failed to load draft', 'error');
+  } finally {
+    isHydrating = false;
+  }
+}
+
+function trackFormChanges() {
+  const form = document.getElementById('batchForm');
+  if (!form) return;
+  form.querySelectorAll('input:not([readonly]), select, textarea').forEach(inp => {
+    inp.addEventListener('change', () => debouncedAutoSave());
+    if (inp.tagName === 'INPUT' || inp.tagName === 'TEXTAREA')
+      inp.addEventListener('input', () => debouncedAutoSave());
+  });
+  if (authContainer) new MutationObserver(() => { if (!isHydrating) debouncedAutoSave(); })
+    .observe(authContainer, { childList: true, subtree: true });
+}
+
+// ── Approvers ──
+async function loadApproversFromDB() {
+  try {
+    const res = await fetch(APPROVERS_URL, { headers: { 'X-CSRFToken': csrftoken } });
+    const data = await res.json();
+    approversList = data.approvers || data.data || [];
+    return approversList;
+  } catch (e) { return []; }
+}
+
+// ── Helpers ──
+function getFileIcon(ext) {
+  const colors = { pdf:'#e05050', doc:'#4e90e8', docx:'#4e90e8', xls:'#2a9a4a', xlsx:'#2a9a4a', csv:'#2a9a4a', jpg:'#8060c0', jpeg:'#8060c0', png:'#8060c0' };
+  const c = colors[ext] || '#aaa';
+  return `<svg width="12" height="12" fill="${c}" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z"/></svg>`;
+}
+
+function formatFileSize(b) {
+  if (b < 1024) return b + ' B';
+  if (b < 1048576) return (b/1024).toFixed(1) + ' KB';
+  return (b/1048576).toFixed(1) + ' MB';
+}
+
+function showToast(message, type = 'success') {
+  const t = document.createElement('div');
+  t.className = `cbp-toast ${type}`;
+  const icons = {
+    success: '<path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/>',
+    error: '<path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/>',
+    info: '<path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m0 3.75v.008M12 21a9 9 0 100-18 9 9 0 000 18z"/>',
+  };
+  t.innerHTML = `
+    <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">${icons[type]||icons.info}</svg>
+    <span>${escapeHtml(message)}</span>
+  `;
+  document.body.appendChild(t);
+  setTimeout(() => { t.style.opacity = '0'; t.style.transform = 'translateY(6px)'; t.style.transition = 'all 0.25s'; setTimeout(() => t.remove(), 250); }, 3000);
+}
+
+// ── Supporting Docs ──
+const docDropZone = document.getElementById('docDropZone');
+const docInput = document.getElementById('docInput');
+
+if (docDropZone) {
   docDropZone.addEventListener('click', () => docInput.click());
+  docDropZone.addEventListener('dragover', e => { e.preventDefault(); docDropZone.style.borderColor = '#e05050'; });
+  docDropZone.addEventListener('dragleave', () => { docDropZone.style.borderColor = ''; });
+  docDropZone.addEventListener('drop', e => { e.preventDefault(); docDropZone.style.borderColor = ''; handleDocFiles(e.dataTransfer.files); });
+  docInput.addEventListener('change', function() { handleDocFiles(this.files); });
+}
 
-  docDropZone.addEventListener('dragover', (e) => {
-    e.preventDefault();
-    docDropZone.style.borderColor = '#fb7185';
-    docDropZone.style.backgroundColor = 'rgba(255,241,242,0.3)';
-  });
-
-  docDropZone.addEventListener('dragleave', () => {
-    docDropZone.style.borderColor = '';
-    docDropZone.style.backgroundColor = '';
-  });
-
-  docDropZone.addEventListener('drop', (e) => {
-    e.preventDefault();
-    docDropZone.style.borderColor = '';
-    docDropZone.style.backgroundColor = '';
-    handleDocFiles(e.dataTransfer.files);
-  });
-
-  docInput.addEventListener('change', function() {
-    handleDocFiles(this.files);
-  });
-
-  function getFileIcon(ext) {
-    const icons = {
-      pdf: '<svg class="size-3.5 text-red-500" fill="currentColor" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z"/></svg>',
-      doc: '<svg class="size-3.5 text-blue-500" fill="currentColor" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z"/></svg>',
-      docx: '<svg class="size-3.5 text-blue-500" fill="currentColor" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z"/></svg>',
-      xls: '<svg class="size-3.5 text-green-500" fill="currentColor" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z"/></svg>',
-      xlsx: '<svg class="size-3.5 text-green-500" fill="currentColor" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z"/></svg>',
-      csv: '<svg class="size-3.5 text-emerald-500" fill="currentColor" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z"/></svg>',
-      jpg: '<svg class="size-3.5 text-purple-500" fill="currentColor" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/></svg>',
-      jpeg: '<svg class="size-3.5 text-purple-500" fill="currentColor" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/></svg>',
-      png: '<svg class="size-3.5 text-purple-500" fill="currentColor" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/></svg>',
-      ppt: '<svg class="size-3.5 text-orange-500" fill="currentColor" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z"/></svg>',
-      pptx: '<svg class="size-3.5 text-orange-500" fill="currentColor" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z"/></svg>',
-      txt: '<svg class="size-3.5 text-zinc-500" fill="currentColor" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z"/></svg>',
-      rtf: '<svg class="size-3.5 text-zinc-500" fill="currentColor" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z"/></svg>',
-    };
-    return icons[ext] || '<svg class="size-3.5 text-zinc-400" fill="currentColor" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z"/></svg>';
+async function handleDocFiles(files) {
+  for (const file of Array.from(files)) {
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('label', file.name.replace(/\.[^/.]+$/, '').replace(/[_-]/g, ' '));
+    try {
+      const res = await fetch(UPLOAD_DOC_URL, { method: 'POST', body: formData, headers: { 'X-CSRFToken': csrftoken } });
+      const data = await res.json();
+      if (data.success) {
+        uploadedDocs.push({ id: data.doc_id, name: data.filename, size: data.size, ext: data.filename.split('.').pop().toLowerCase(), label: formData.get('label') });
+        renderDocFiles();
+        debouncedAutoSave();
+      }
+    } catch(e) { showToast('Failed to upload document', 'error'); }
   }
+}
 
-  function formatFileSize(bytes) {
-    if (bytes < 1024) return bytes + ' B';
-    if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';
-    return (bytes / 1048576).toFixed(1) + ' MB';
-  }
+window.removeDoc = async function(docId) {
+  try {
+    const res = await fetch(REMOVE_DOC_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrftoken }, body: JSON.stringify({ doc_id: docId }) });
+    if (res.ok) { uploadedDocs = uploadedDocs.filter(d => d.id !== docId); renderDocFiles(); debouncedAutoSave(); }
+  } catch(e) {}
+};
 
-  function handleDocFiles(files) {
-    Array.from(files).forEach(file => {
-      const ext = file.name.split('.').pop().toLowerCase();
-      const defaultLabel = file.name.replace(/\.[^/.]+$/, '').replace(/[_-]/g, ' ').replace(/\s+/g, ' ').trim();
-      uploadedDocs.push({ 
-        name: file.name, 
-        size: file.size, 
-        ext: ext, 
-        label: defaultLabel,
-        id: Date.now() + Math.random().toString(36).substr(2, 9)
-      });
-    });
-    renderDocFiles();
-  }
+window.updateDocLabel = function(docId, newLabel) {
+  const doc = uploadedDocs.find(d => d.id === docId);
+  if (doc) { doc.label = newLabel; debouncedAutoSave(); }
+};
 
-  window.updateDocLabel = function(docId, newLabel) {
-    const doc = uploadedDocs.find(d => d.id === docId);
-    if (doc) {
-      doc.label = newLabel || doc.name.replace(/\.[^/.]+$/, '').replace(/[_-]/g, ' ').trim();
-    }
-  };
-
-  window.removeDoc = function(docId) {
-    uploadedDocs = uploadedDocs.filter(d => d.id !== docId);
-    renderDocFiles();
-  };
-
-  function renderDocFiles() {
-    if (uploadedDocs.length === 0) {
-      docFileList.classList.add('hidden');
-      return;
-    }
-    docFileList.classList.remove('hidden');
-    docFileCount.textContent = uploadedDocs.length + ' file' + (uploadedDocs.length > 1 ? 's' : '');
-    
-    docFilesContainer.innerHTML = uploadedDocs.map((doc, i) => `
-      <div class="flex flex-col gap-2 p-3 rounded-lg bg-zinc-50 dark:bg-zinc-800/50 border border-zinc-100 dark:border-zinc-800 group/doc transition-all">
-        <div class="flex items-center justify-between">
-          <div class="flex items-center gap-2.5 min-w-0 flex-1">
-            <div class="size-7 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 flex items-center justify-center shrink-0">
-              ${getFileIcon(doc.ext)}
-            </div>
-            <div class="truncate flex-1">
-              <div class="text-[11px] font-medium text-zinc-700 dark:text-zinc-300 truncate">${doc.name}</div>
-              <div class="text-[9px] text-zinc-400">${doc.ext.toUpperCase()} • ${formatFileSize(doc.size)}</div>
-            </div>
-          </div>
-          <button type="button" class="size-5 rounded text-zinc-300 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/20 flex items-center justify-center opacity-0 group-hover/doc:opacity-100 transition-all ml-2 shrink-0" onclick="removeDoc('${doc.id}')" title="Remove file">
-            <svg class="size-3" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/></svg>
-          </button>
+function renderDocFiles() {
+  const list = document.getElementById('docFileList');
+  const container = document.getElementById('docFilesContainer');
+  if (!uploadedDocs.length) { if (list) list.style.display = 'none'; return; }
+  if (list) list.style.display = 'block';
+  if (container) container.innerHTML = uploadedDocs.map(doc => `
+    <div class="cbp-doc-item">
+      <div class="cbp-doc-item-top">
+        <div class="cbp-doc-file-icon">${getFileIcon(doc.ext)}</div>
+        <div style="flex:1;min-width:0;">
+          <div class="cbp-doc-name">${escapeHtml(doc.name)}</div>
+          <div class="cbp-doc-meta">${doc.ext.toUpperCase()} · ${formatFileSize(doc.size)}</div>
         </div>
-        <div class="flex items-center gap-2 pl-9">
-          <svg class="size-3 text-zinc-300 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9.568 3H5.25A2.25 2.25 0 0 0 3 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 0 0 5.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 0 0 9.568 3Z"/><path stroke-linecap="round" stroke-linejoin="round" d="M6 6h.008v.008H6V6Z"/></svg>
-          <input 
-            type="text" 
-            value="${doc.label}" 
-            placeholder="Document label (e.g., Invoice, Contract, Report)" 
-            class="flex-1 text-[11px] bg-transparent border-b border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300 placeholder-zinc-300 dark:placeholder-zinc-500 py-1 px-0.5 focus:outline-none focus:border-orange-400/60 transition-colors duration-200"
-            onchange="updateDocLabel('${doc.id}', this.value)"
-            onblur="if(!this.value){ this.value='${doc.label}'; updateDocLabel('${doc.id}', '${doc.label}'); }">
-        </div>
+        <button type="button" class="cbp-doc-rm" onclick="removeDoc('${doc.id}')" title="Remove file">
+          <svg width="9" height="9" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/></svg>
+        </button>
       </div>
-    `).join('');
-    
-    // Scroll to bottom when new files are added
-    if (docFilesScroll && uploadedDocs.length > 3) {
-      setTimeout(() => {
-        docFilesScroll.scrollTop = docFilesScroll.scrollHeight;
-      }, 100);
+      <div class="cbp-doc-label-row">
+        <svg width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9.568 3H5.25A2.25 2.25 0 0 0 3 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 0 0 5.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 0 0 9.568 3Z"/></svg>
+        <input type="text" value="${escapeHtml(doc.label)}" placeholder="Document label" class="cbp-doc-label-input" onchange="updateDocLabel('${doc.id}', this.value)">
+      </div>
+    </div>
+  `).join('');
+  if (uploadedDocs.length > 2 && container) {
+    setTimeout(() => { container.scrollTop = container.scrollHeight; }, 80);
+  }
+}
+
+// ── CSV Upload ──
+const csvDropZone = document.getElementById('csvDropZone');
+const csvInput = document.getElementById('csvInput');
+
+if (csvDropZone) {
+  csvDropZone.addEventListener('click', () => csvInput.click());
+  csvDropZone.addEventListener('dragover', e => { e.preventDefault(); csvDropZone.classList.add('active-blue'); });
+  csvDropZone.addEventListener('dragleave', () => csvDropZone.classList.remove('active-blue'));
+  csvDropZone.addEventListener('drop', e => {
+    e.preventDefault(); csvDropZone.classList.remove('active-blue');
+    const f = e.dataTransfer.files[0];
+    if (f && f.name.endsWith('.csv')) handleCSV(f);
+  });
+  csvInput.addEventListener('change', function() { if (this.files[0]) handleCSV(this.files[0]); });
+}
+
+async function handleCSV(file) {
+  showToast('Uploading CSV…', 'info');
+  try {
+    const formData = new FormData();
+    formData.append('csv_file', file);
+    const res = await fetch(UPLOAD_CSV_URL, { method: 'POST', body: formData, headers: { 'X-CSRFToken': csrftoken } });
+    const data = await res.json();
+    if (data.success) {
+      updateStatisticsUI(data.statistics);
+      const lbl = document.getElementById('csvDropLabel');
+      if (lbl) lbl.innerHTML = `File loaded: <strong style="color:#1a1a18;">${escapeHtml(file.name)}</strong>`;
+      await loadDraftFromDatabase();
+      showToast('CSV uploaded successfully');
+      debouncedAutoSave();
+    } else {
+      showToast(data.error || 'Invalid CSV file', 'error');
+    }
+  } catch(e) { showToast('Error uploading CSV', 'error'); }
+}
+
+// ── Approval Groups ──
+const authContainer = document.getElementById('authGroupsContainer');
+const noGroupsMessage = document.getElementById('noGroupsMessage');
+
+function updateNoGroupsMessage() {
+  if (noGroupsMessage && authContainer)
+    noGroupsMessage.style.display = authContainer.children.length ? 'none' : 'block';
+}
+
+function createApproverSelect(selectedUserId = null) {
+  const sel = document.createElement('select');
+  sel.className = 'member-select cbp-member-select';
+  const empty = document.createElement('option');
+  empty.value = ''; empty.textContent = 'Select person…';
+  sel.appendChild(empty);
+  approversList.forEach(a => {
+    const opt = document.createElement('option');
+    opt.value = a.user_id || a.id;
+    opt.textContent = `${a.name || a.full_name || a.username} (${a.email})`;
+    if (selectedUserId && opt.value == selectedUserId) opt.selected = true;
+    sel.appendChild(opt);
+  });
+  sel.addEventListener('change', function() {
+    const memberDiv = this.closest('[data-member]');
+    const avatar = memberDiv?.querySelector('.cbp-member-avatar');
+    if (this.value && avatar) {
+      const name = this.options[this.selectedIndex].textContent.split(' (')[0];
+      const initials = name.split(' ').map(n => n[0]).join('').toUpperCase().substring(0,2);
+      avatar.textContent = initials;
+      avatar.classList.add('set');
+    } else if (avatar) {
+      avatar.textContent = '??';
+      avatar.classList.remove('set');
+    }
+    debouncedAutoSave();
+  });
+  return sel;
+}
+
+function addMemberElement(container, selectedUserId = null) {
+  const row = document.createElement('div');
+  row.className = 'cbp-member-row';
+  row.setAttribute('data-member', '');
+
+  const avatar = document.createElement('div');
+  avatar.className = 'cbp-member-avatar';
+  avatar.textContent = '??';
+  if (selectedUserId) { avatar.classList.add('set'); }
+
+  const sel = createApproverSelect(selectedUserId);
+  if (selectedUserId) {
+    const matchedOpt = sel.querySelector(`option[value="${selectedUserId}"]`);
+    if (matchedOpt) {
+      const name = matchedOpt.textContent.split(' (')[0];
+      avatar.textContent = name.split(' ').map(n => n[0]).join('').toUpperCase().substring(0,2);
     }
   }
 
-  // CSV Upload
-  const dropZone = document.getElementById('csvDropZone');
-  const csvInput = document.getElementById('csvInput');
-  const uploadStats = document.getElementById('uploadStats');
+  const rmBtn = document.createElement('button');
+  rmBtn.type = 'button';
+  rmBtn.className = 'cbp-member-rm';
+  rmBtn.title = 'Remove approver';
+  rmBtn.innerHTML = '<svg width="8" height="8" fill="none" stroke="currentColor" stroke-width="2.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/></svg>';
+  rmBtn.onclick = () => { row.remove(); debouncedAutoSave(); };
 
-  dropZone.addEventListener('click', () => csvInput.click());
-  dropZone.addEventListener('dragover', (e) => {
-    e.preventDefault();
-    dropZone.className = 'border border-dashed border-blue-500 bg-blue-50/10 dark:bg-blue-950/5 rounded-xl p-6 text-center transition-all duration-200 cursor-pointer';
+  row.appendChild(avatar);
+  row.appendChild(sel);
+  row.appendChild(rmBtn);
+  container.appendChild(row);
+  return row;
+}
+
+function createGroupElement() {
+  groupCounter++;
+  return buildGroupEl({ name: '', required_approvals: 1, members: [] }, groupCounter);
+}
+
+function createGroupElementWithData(groupData) {
+  groupCounter++;
+  return buildGroupEl(groupData, groupCounter);
+}
+
+function buildGroupEl(groupData, num) {
+  const g = document.createElement('div');
+  g.className = 'cbp-group-card auth-group';
+  g.setAttribute('data-group', num);
+
+  const head = document.createElement('div');
+  head.className = 'cbp-group-card-head';
+
+  const numEl = document.createElement('div');
+  numEl.className = 'cbp-group-num';
+  numEl.textContent = num;
+
+  const nameInput = document.createElement('input');
+  nameInput.type = 'text';
+  nameInput.value = groupData.name || '';
+  nameInput.placeholder = 'Group name';
+  nameInput.className = 'group-name cbp-group-name-input';
+  nameInput.addEventListener('change', () => debouncedAutoSave());
+
+  const rmBtn = document.createElement('button');
+  rmBtn.type = 'button';
+  rmBtn.className = 'cbp-group-rm';
+  rmBtn.innerHTML = '<svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.34 9m-4.72 0-.34-9m9.96-3.2s-1-.38-2.67-.34a48.474 48.474 0 0 0-5.54 0C7.1 2.924 6.1 4 6.1 5.39v1.07l-1.19.03a.75.75 0 0 0-.01 1.5l1.01-.03 1.15 13.07c.105 1.196 1.002 2.131 2.207 2.131h6.01c1.205 0 2.102-.935 2.207-2.131l1.15-13.07 1.01.03a.75.75 0 1 0 .01-1.5l-1.19-.03V5.39c0-1.39-1.01-2.466-2.41-2.625ZM10.5 8.25h3v11.25h-3V8.25Z"/></svg>';
+  rmBtn.onclick = () => { g.remove(); updateNoGroupsMessage(); debouncedAutoSave(); };
+
+  head.appendChild(numEl);
+  head.appendChild(nameInput);
+  head.appendChild(rmBtn);
+
+  const body = document.createElement('div');
+  body.className = 'cbp-group-body';
+
+  const reqRow = document.createElement('div');
+  reqRow.className = 'cbp-group-req-row';
+  const reqInput = document.createElement('input');
+  reqInput.type = 'number';
+  reqInput.value = groupData.required_approvals || 1;
+  reqInput.min = 1; reqInput.max = 10;
+  reqInput.className = 'required-count cbp-req-input';
+  reqInput.addEventListener('change', () => debouncedAutoSave());
+  reqRow.innerHTML = '<span>Required approvals:</span>';
+  reqRow.appendChild(reqInput);
+
+  const membersList = document.createElement('div');
+  membersList.className = 'cbp-members-list';
+  membersList.setAttribute('data-members', '');
+  if (groupData.members?.length) groupData.members.forEach(m => addMemberElement(membersList, m.user_id));
+
+  const addMemberBtn = document.createElement('button');
+  addMemberBtn.type = 'button';
+  addMemberBtn.className = 'cbp-add-member';
+  addMemberBtn.innerHTML = '<svg width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg> Add Person';
+  addMemberBtn.onclick = () => { addMemberElement(membersList); debouncedAutoSave(); };
+
+  body.appendChild(reqRow);
+  body.appendChild(membersList);
+  body.appendChild(addMemberBtn);
+
+  g.appendChild(head);
+  g.appendChild(body);
+  updateNoGroupsMessage();
+  return g;
+}
+
+// ── Validation ──
+function validateBatch() {
+  const errors = [];
+  document.querySelectorAll('.auth-group').forEach((group, idx) => {
+    const name = group.querySelector('.group-name')?.value || `Group ${idx+1}`;
+    const actual = Array.from(group.querySelectorAll('.member-select')).filter(s => s.value).length;
+    if (!actual) errors.push(`Approval group "${name}" has no members`);
   });
-  dropZone.addEventListener('dragleave', () => {
-    dropZone.className = 'border border-dashed border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-950/40 rounded-xl p-6 text-center transition-all duration-200 cursor-pointer';
+  return errors;
+}
+
+function displayValidationErrors(errors) {
+  const banner = document.getElementById('validationBanner');
+  const list = document.getElementById('validationList');
+  if (!banner || !list) return;
+  if (!errors.length) { banner.classList.remove('visible'); return; }
+  list.innerHTML = errors.map(e => `<li><svg width="6" height="6" viewBox="0 0 6 6"><circle cx="3" cy="3" r="3" fill="currentColor"/></svg> ${escapeHtml(e)}</li>`).join('');
+  banner.classList.add('visible');
+}
+
+function updateValidationDisplay() { displayValidationErrors(validateBatch()); }
+
+// ── Init ──
+async function initialize() {
+  await loadApproversFromDB();
+  if (authContainer){ authContainer.innerHTML = ''; groupCounter = 0; updateNoGroupsMessage(); }
+  await loadDraftFromDatabase();
+}
+
+// ── Event Wiring ──
+const addGroupBtn = document.getElementById('addAuthGroup');
+if (addGroupBtn) {
+  addGroupBtn.addEventListener('click', () => {
+    if (authContainer) {
+      authContainer.appendChild(createGroupElement());
+      updateValidationDisplay();
+      debouncedAutoSave();
+      authContainer.scrollTop = authContainer.scrollHeight;
+    }
   });
-  dropZone.addEventListener('drop', (e) => {
-    e.preventDefault();
-    dropZone.className = 'border border-dashed border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-950/40 rounded-xl p-6 text-center transition-all duration-200 cursor-pointer';
-    if (e.dataTransfer.files[0]?.name.endsWith('.csv')) handleCSV(e.dataTransfer.files[0]);
-  });
-  csvInput.addEventListener('change', function() {
-    if (this.files[0]) handleCSV(this.files[0]);
-  });
+}
 
-  function handleCSV(file) {
-    uploadStats.classList.remove('hidden');
-    document.getElementById('statRecords').textContent = '47';
-    document.getElementById('statAmount').textContent = 'MWK 4,850,000';
-    document.getElementById('statValid').innerHTML = '<svg class="size-3.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg><span>47</span>';
-    dropZone.querySelector('p').innerHTML = 'File loaded: <span class="font-bold text-zinc-900 dark:text-white">' + file.name + '</span>';
-  }
+document.getElementById('addManualTransactionBtn')?.addEventListener('click', addManualTransaction);
 
-  // Approval Groups
-  const authContainer = document.getElementById('authGroupsContainer');
-  let groupCounter = 2;
-
-  document.getElementById('addAuthGroup').addEventListener('click', () => {
-    groupCounter++;
-    const g = document.createElement('div');
-    g.className = 'border border-zinc-200 dark:border-zinc-800 rounded-xl p-4 bg-zinc-50/30 dark:bg-zinc-900/30 flex flex-col justify-between auth-group group/card transition-all opacity-0 scale-95 duration-200';
-    g.setAttribute('data-group', groupCounter);
-    g.innerHTML = '<div><div class="flex items-start justify-between mb-3"><div class="flex items-center gap-2.5"><div class="size-6 rounded-md bg-zinc-900 dark:bg-zinc-800 text-white dark:text-zinc-300 flex items-center justify-center text-[10px] font-bold shrink-0 shadow-sm">' + groupCounter + '</div><div><input type="text" value="New Group" class="text-xs font-semibold text-zinc-900 dark:text-white bg-transparent border-none focus:outline-none focus:ring-0 p-0 w-36" placeholder="Group name"><div class="text-[10px] text-zinc-400 flex items-center gap-1 mt-0.5"><span>Required approvals:</span><input type="number" value="1" min="1" max="5" class="w-8 text-center text-[10px] font-bold bg-white dark:bg-zinc-800 rounded border border-zinc-200 dark:border-zinc-700 p-0 focus:outline-none focus:ring-1 focus:ring-zinc-400"></div></div></div><button type="button" class="size-5 rounded-md text-zinc-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/20 flex items-center justify-center remove-group" title="Remove group"><svg class="size-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.34 9m-4.72 0-.34-9m9.96-3.2s-1-.38-2.67-.34a48.474 48.474 0 0 0-5.54 0C7.1 2.924 6.1 4 6.1 5.39v1.07l-1.19.03a.75.75 0 0 0-.01 1.5l1.01-.03 1.15 13.07c.105 1.196 1.002 2.131 2.207 2.131h6.01c1.205 0 2.102-.935 2.207-2.131l1.15-13.07 1.01.03a.75.75 0 1 0 .01-1.5l-1.19-.03V5.39c0-1.39-1.01-2.466-2.41-2.625ZM10.5 8.25h3v11.25h-3V8.25Z"/></svg></button></div><div class="space-y-2 mt-4 pt-3 border-t border-zinc-100 dark:border-zinc-800/80" data-members></div></div><button type="button" class="mt-4 inline-flex items-center gap-1 text-[11px] text-violet-600 dark:text-violet-400 hover:text-violet-700 font-medium transition-colors add-member"><svg class="size-3" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>Add Person</button>';
-    authContainer.appendChild(g);
-    setTimeout(() => g.classList.remove('opacity-0', 'scale-95'), 5);
-    bindGroupEvents(g);
-  });
-
-  function bindGroupEvents(group) {
-    group.querySelector('.remove-group')?.addEventListener('click', () => {
-      group.classList.add('opacity-0', 'scale-95');
-      setTimeout(() => group.remove(), 200);
-    });
-    group.querySelector('.add-member')?.addEventListener('click', () => {
-      const mc = group.querySelector('[data-members]');
-      const m = document.createElement('div');
-      m.className = 'flex items-center justify-between p-1.5 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-100 dark:border-zinc-800 group/member transition-all opacity-0 translate-x-2';
-      m.setAttribute('data-member', '');
-      m.innerHTML = '<div class="flex items-center gap-2.5 min-w-0 flex-1"><div class="size-6 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 flex items-center justify-center text-[10px] font-bold shrink-0">??</div><div class="flex-1 min-w-0 pr-2"><select class="text-xs font-medium text-zinc-800 dark:text-white bg-transparent border-none p-0 w-full focus:outline-none focus:ring-0 cursor-pointer"><option value="">Select person...</option><option value="JM">John Manda - Finance Manager</option><option value="SK">Sarah Khumbo - Senior Accountant</option><option value="WC">Wakisa Chihana - CEO</option><option value="TK">Thoko Kamanga - Procurement Officer</option></select></div></div><button type="button" class="size-4 text-zinc-300 hover:text-red-500 transition-all remove-member"><svg class="size-3" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/></svg></button>';
-      mc.appendChild(m);
-      setTimeout(() => m.classList.remove('opacity-0', 'translate-x-2'), 10);
-      const select = m.querySelector('select');
-      select.addEventListener('change', function() {
-        const av = m.querySelector('.size-6');
-        if (this.value) { av.textContent = this.value; av.className = 'size-6 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 flex items-center justify-center text-[10px] font-semibold shrink-0'; }
-        else { av.textContent = '??'; av.className = 'size-6 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 flex items-center justify-center text-[10px] font-bold shrink-0'; }
-      });
-      m.querySelector('.remove-member').addEventListener('click', () => { m.classList.add('opacity-0', 'translate-x-2'); setTimeout(() => m.remove(), 200); });
-    });
-    group.querySelectorAll('.remove-member').forEach(b => {
-      b.addEventListener('click', () => { const mem = b.closest('[data-member]'); mem.classList.add('opacity-0', 'translate-x-2'); setTimeout(() => mem.remove(), 200); });
-    });
-  }
-  document.querySelectorAll('.auth-group').forEach(g => bindGroupEvents(g));
-
-  // Toast
-  document.getElementById('batchForm').addEventListener('submit', function(e) {
-    e.preventDefault();
-    const toast = document.createElement('div');
-    toast.className = 'fixed bottom-5 right-5 bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 rounded-xl shadow-xl p-4 z-50 flex items-center gap-3 border border-zinc-800 dark:border-zinc-200';
-    toast.style.animation = 'toastUp 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards';
-    toast.innerHTML = '<div class="size-6 rounded-full bg-emerald-500/20 text-emerald-400 dark:text-emerald-600 flex items-center justify-center shrink-0"><svg class="size-4" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg></div><div><div class="text-xs font-semibold tracking-tight">Batch created successfully!</div><div class="text-[11px] opacity-70">Redirecting to batch list...</div></div>';
-    document.body.appendChild(toast);
-    setTimeout(() => { toast.className += ' opacity-0 translate-y-2 transition-all duration-300'; setTimeout(() => toast.remove(), 300); }, 3000);
-  });
-
+document.getElementById('clearDraftBtn')?.addEventListener('click', async () => {
+  if (!confirm('Delete this draft batch? This cannot be undone.')) return;
+  try {
+    const res = await fetch(DELETE_DRAFT_URL, { method: 'POST', headers: { 'X-CSRFToken': csrftoken } });
+    const data = await res.json();
+    if (data.success) { showToast('Draft deleted'); setTimeout(() => { window.location.href = BATCH_LIST_URL; }, 1000); }
+    else showToast(data.error || 'Failed to delete draft', 'error');
+  } catch(e) { showToast('Failed to delete draft', 'error'); }
 });
+
+document.getElementById('draftBtn')?.addEventListener('click', async function() {
+  const origLabel = this.innerHTML;
+  this.disabled = true;
+  this.innerHTML = '<svg class="cbp-spin" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg> Saving…';
+  const saved = await saveDraftToDatabase(false);
+  this.disabled = false;
+  this.innerHTML = origLabel;
+  if (saved) { showToast('Draft saved'); setTimeout(() => { window.location.href = BATCH_LIST_URL; }, 1000); }
+});
+
+document.getElementById('batchForm')?.addEventListener('submit', async function(e) {
+  e.preventDefault();
+  const payload = collectDraftPayload(false);
+  if (!payload.batch_name) { showToast('Please enter a batch name', 'error'); return; }
+  if (!payload.payment_type) { showToast('Please select a payment type', 'error'); return; }
+  if (!csvStatistics || csvStatistics.total_transactions === 0) { showToast('Please upload a CSV file first', 'error'); return; }
+  const valErrors = validateBatch();
+  if (valErrors.length) { displayValidationErrors(valErrors); showToast('Fix validation errors first', 'error'); return; }
+
+  const btn = document.getElementById('submitBtn');
+  const origLabel = btn?.innerHTML;
+  if (btn) { btn.disabled = true; btn.innerHTML = '<svg class="cbp-spin" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg> Submitting…'; }
+
+  try {
+    const res = await fetch(SUBMIT_BATCH_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrftoken }, body: JSON.stringify(payload) });
+    const data = await res.json();
+    if (data.success) {
+      showToast(`Batch ${data.reference_number} submitted for approval!`);
+      setTimeout(() => { window.location.href = BATCH_LIST_URL; }, 1500);
+    } else {
+      showToast(data.error || 'Error submitting batch', 'error');
+      if (btn) { btn.disabled = false; btn.innerHTML = origLabel; }
+    }
+  } catch(e) {
+    showToast('Error submitting batch', 'error');
+    if (btn) { btn.disabled = false; btn.innerHTML = origLabel; }
+  }
+});
+
+initialize();
+trackFormChanges();
 </script>
 
 {% endblock %}
