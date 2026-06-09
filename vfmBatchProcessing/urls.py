@@ -11,6 +11,7 @@ urlpatterns = [
     path('transactions/batch/create/', views.CreateNewBatchView.as_view(), name='create_batch_transaction'),
     path('transactions/batch/<uuid:batch_id>/edit/', views.EditBatchFormView.as_view(), name='edit_batch_transaction'),
 
+<<<<<<< HEAD
     # Batch draft API (scoped to batch UUID)
     path('api/v1/batches/<uuid:batch_id>/draft/', views.BatchDraftDetailView.as_view(), name='batch_draft_detail'),
     path('api/v1/batches/<uuid:batch_id>/draft/save/', views.BatchDraftSaveView.as_view(), name='batch_draft_save'),
@@ -19,6 +20,11 @@ urlpatterns = [
     path('api/v1/batches/<uuid:batch_id>/remove-document/', views.BatchRemoveDocumentView.as_view(), name='batch_remove_document'),
     path('api/v1/batches/<uuid:batch_id>/submit/', views.BatchSubmitView.as_view(), name='batch_submit'),
     path('api/v1/batches/<uuid:batch_id>/delete/', views.BatchDeleteDraftView.as_view(), name='batch_delete_draft'),
+=======
+    #authoriser urls
+    path('authoriser/dashboard/', views.dashboardAuthorisers, name='authoriser_dashboard'),
+    path('authoriser/transactions/batch/', views.authoriseBatchTransaction, name='authoriser_batch_transactions'),
+>>>>>>> 3194af55fab7748b13074573ca031aee8378c818
 
     # Shared API
     path('api/v1/batch/approvers/', views.GetApproversListView.as_view(), name='get_approvers_list'),
