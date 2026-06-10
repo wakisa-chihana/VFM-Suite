@@ -1,188 +1,1075 @@
 {% extends "vfmBatchProcessing/normalUser/includes/base.html" %}
 
-{% block title %}Batch Details{% endblock %}
+{% block title %}Batch Details | Premium Dashboard{% endblock %}
 
 {% block content %}
-<div class="min-h-screen dark:bg-zinc-950 px-4 py-6 md:px-8 max-w-[1400px] mx-auto transition-colors duration-200">
-  <div class="flex flex-col gap-4 md:flex-row md:items-end md:justify-between mb-6">
-    <div>
-      <p class="text-xs uppercase tracking-[0.24em] text-zinc-500 dark:text-zinc-400">Batch Processing</p>
-      <h1 class="mt-2 text-2xl md:text-3xl font-semibold text-zinc-900 dark:text-white">{{ batch.name }}</h1>
-      <p class="mt-2 text-sm text-zinc-500 dark:text-zinc-400">{{ batch.reference_number }} · {{ batch.get_payment_type_display|default:batch.payment_type|default:'No payment type' }} · {{ batch.status|capfirst }}</p>
+{% load humanize %}
+<div class="min-h-screen dark:bg-zinc-950 px-4 pt-0 pb-4 md:px-8 max-w-[1600px] mx-auto transition-colors duration-300">
+
+<style>
+  @keyframes highEndPanelEntrance {
+    0% { opacity: 0; transform: translateY(32px) scale(0.97); filter: blur(8px); }
+    100% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+  }
+  @keyframes complexElementReveal {
+    0% { opacity: 0; transform: translateY(12px); }
+    100% { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes ambientBlurGlaze {
+    0% { opacity: 0; transform: scale(0.85) rotate(-6deg); }
+    100% { opacity: 1; transform: scale(1) rotate(0deg); }
+  }
+  @keyframes modalIn {
+    0% { opacity: 0; transform: scale(0.95) translateY(-10px); }
+    100% { opacity: 1; transform: scale(1) translateY(0); }
+  }
+  @keyframes statusPulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.7; transform: scale(1.05); }
+  }
+  @keyframes fadeInUp {
+    0% { opacity: 0; transform: translateY(20px); }
+    100% { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes skeletonLoading {
+    0% { background-position: -200% 0; }
+    100% { background-position: 200% 0; }
+  }
+  @keyframes float {
+    0%, 100% { transform: translateY(0px); }
+    50% { transform: translateY(-5px); }
+  }
+
+  .animate-panel-run { animation: highEndPanelEntrance 1800ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+  .animate-element-run { animation: complexElementReveal 1200ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+  .animate-glaze-run { animation: ambientBlurGlaze 1800ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+  .animate-modal { animation: modalIn 0.25s ease-out; }
+  .animate-fade-up { animation: fadeInUp 600ms ease-out both; }
+
+  .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+  .custom-scroll::-webkit-scrollbar-track { background: transparent; border-radius: 10px; }
+  .custom-scroll::-webkit-scrollbar-thumb { background: linear-gradient(135deg, #cbd5e1, #94a3b8); border-radius: 10px; }
+  .custom-scroll::-webkit-scrollbar-thumb:hover { background: linear-gradient(135deg, #94a3b8, #64748b); }
+  .dark .custom-scroll::-webkit-scrollbar-thumb { background: linear-gradient(135deg, #334155, #475569); }
+
+  .status-badge { position: relative; overflow: hidden; transition: all 0.2s ease; }
+  .status-badge::before { content: ''; position: absolute; top: 0; left: -100%; width: 100%; height: 100%; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent); transition: left 0.5s ease; }
+  .status-badge:hover::before { left: 100%; }
+
+  .table-row-enhanced { transition: all 0.2s cubic-bezier(0.2, 0.9, 0.4, 1.1); }
+  .table-row-enhanced:hover { transform: translateX(4px); background: linear-gradient(90deg, rgba(249,115,22,0.03) 0%, transparent 100%); }
+
+  .tooltip { position: relative; cursor: help; }
+  .tooltip::before { content: attr(data-tooltip); position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%) translateY(-8px); background: #1e293b; color: white; padding: 4px 8px; border-radius: 6px; font-size: 10px; white-space: nowrap; opacity: 0; visibility: hidden; transition: all 0.2s ease; z-index: 100; pointer-events: none; }
+  .tooltip::after { content: ''; position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); border-width: 4px; border-style: solid; border-color: #1e293b transparent transparent transparent; opacity: 0; visibility: hidden; transition: all 0.2s ease; }
+  .tooltip:hover::before, .tooltip:hover::after { opacity: 1; visibility: visible; transform: translateX(-50%) translateY(-4px); }
+
+  @media print {
+    body { background: white; }
+    .no-print, .animate-panel-run, .animate-element-run, .animate-glaze-run { animation: none !important; }
+    button, .print-hide { display: none !important; }
+    .min-h-screen { background: white !important; }
+    .rounded-xl, .overflow-hidden { overflow: visible !important; break-inside: avoid; }
+    @page { size: A4; margin: 1.5cm; }
+  }
+
+  @media (max-width: 768px) {
+    .hide-on-mobile { display: none; }
+    .table-responsive { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  }
+
+  .progress-bar { transition: width 0.6s cubic-bezier(0.65, 0, 0.35, 1); }
+
+  .stat-card { transition: all 0.3s cubic-bezier(0.2, 0.9, 0.4, 1.1); }
+  .stat-card:hover { transform: translateY(-2px); }
+
+  /* ========== UNIFIED BUTTON SYSTEM ========== */
+  .btn-primary {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 0 12px; height: 28px; font-size: 11px; font-weight: 500; color: #fff;
+    background: linear-gradient(to bottom, #f97316, #f26e10, #ea580c);
+    border: 1px solid #ea580c; border-top-color: rgba(251,146,60,0.3); border-radius: 6px;
+    box-shadow: 0 2px 4px rgba(234,88,12,0.2), 0 1px 0 rgba(0,0,0,0.05), inset 0 1px 0 rgba(255,255,255,0.25);
+    transition: filter 75ms, transform 75ms, box-shadow 75ms; cursor: pointer; user-select: none; text-decoration: none;
+  }
+  .btn-primary:hover { filter: brightness(1.04); transform: translateY(-0.5px); }
+  .btn-primary:active { transform: translateY(1.5px); box-shadow: inset 0 1.5px 3px rgba(0,0,0,0.25); }
+  .dark .btn-primary { background: linear-gradient(to bottom, #ea580c, #dc4e08, #c2410c); border-color: #c2410c; border-top-color: rgba(249,115,22,0.4); }
+
+  .btn-secondary {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 0 12px; height: 28px; font-size: 11px; font-weight: 500; color: #3f3f46;
+    background: linear-gradient(to bottom, #ffffff, #fafafa);
+    border: 1px solid #d4d4d8; border-radius: 6px;
+    box-shadow: 0 1.5px 2px rgba(0,0,0,0.06), 0 1px 0 rgba(0,0,0,0.02), inset 0 1px 0 rgba(255,255,255,0.8);
+    transition: background 75ms, border-color 75ms, transform 75ms, box-shadow 75ms; cursor: pointer; user-select: none; text-decoration: none;
+  }
+  .btn-secondary:hover { background: linear-gradient(to bottom, #ffffff, #f4f4f5); border-color: rgba(161,161,170,0.8); transform: translateY(-0.5px); }
+  .btn-secondary:active { transform: translateY(1.5px); box-shadow: inset 0 1.5px 3px rgba(0,0,0,0.05); }
+  .dark .btn-secondary { color: #e4e4e7; background: linear-gradient(to bottom, #27272a, #232326); border-color: #3f3f46; box-shadow: 0 1.5px 2px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.05); }
+  .dark .btn-secondary:hover { background: linear-gradient(to bottom, #2d2d30, #28282b); border-color: #52525b; }
+  .dark .btn-secondary:active { box-shadow: inset 0 1.5px 3px rgba(0,0,0,0.4); }
+
+  /* Bottom action bar — compact (h-8 / 32px) */
+  .btn-primary-lg {
+    height: 32px; padding: 0 14px; font-size: 11px; border-radius: 8px;
+  }
+  .btn-secondary-lg {
+    height: 32px; padding: 0 14px; font-size: 11px; border-radius: 8px;
+  }
+
+  .btn-sm { height: 28px; padding: 0 10px; font-size: 9px; border-radius: 8px; }
+
+  .btn-icon {
+    display: flex; align-items: center; justify-content: center;
+    width: 36px; height: 36px; color: #71717a;
+    background: linear-gradient(to bottom, #ffffff, #fafafa);
+    border: 1px solid #d4d4d8; border-radius: 12px;
+    box-shadow: 0 1.5px 2px rgba(0,0,0,0.06), 0 1px 0 rgba(0,0,0,0.02), inset 0 1px 0 rgba(255,255,255,0.8);
+    transition: color 150ms, background 75ms, border-color 75ms, transform 75ms; cursor: pointer; text-decoration: none;
+  }
+  .btn-icon:hover { color: #f97316; background: linear-gradient(to bottom, #ffffff, #f4f4f5); border-color: rgba(161,161,170,0.8); transform: translateY(-0.5px); }
+  .btn-icon:active { transform: translateY(1.5px); }
+  .dark .btn-icon { color: #a1a1aa; background: linear-gradient(to bottom, #27272a, #232326); border-color: #3f3f46; box-shadow: 0 1.5px 2px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.05); }
+  .dark .btn-icon:hover { color: #f97316; background: linear-gradient(to bottom, #2d2d30, #28282b); border-color: #52525b; }
+
+  .btn-icon-sm { width: 32px; height: 32px; border-radius: 10px; }
+</style>
+
+<!-- LOADING OVERLAY -->
+<div id="loadingOverlay" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center hidden transition-all duration-300">
+  <div class="bg-white dark:bg-zinc-900 rounded-2xl p-6 flex flex-col items-center gap-4 animate-modal">
+    <div class="relative">
+      <div class="w-12 h-12 border-4 border-orange-200 dark:border-orange-800 rounded-full"></div>
+      <div class="absolute top-0 left-0 w-12 h-12 border-4 border-orange-500 rounded-full animate-spin border-t-transparent"></div>
     </div>
-    <a href="{% url 'vfmBatchProcessing:batch_list' %}" class="inline-flex items-center gap-2 px-4 py-2 rounded-2xl border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition">Back to batches</a>
+    <p class="text-sm font-medium text-zinc-700 dark:text-zinc-300">Processing request...</p>
   </div>
+</div>
 
-  <div class="grid gap-4 xl:grid-cols-[1.55fr_0.85fr]">
-    <div class="space-y-4">
-      <section class="rounded-3xl bg-white dark:bg-zinc-900 border border-zinc-200/90 dark:border-zinc-800/90 p-5 shadow-sm">
-        <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          <div class="rounded-3xl border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50 dark:bg-zinc-950 p-4">
-            <p class="text-xs uppercase tracking-[0.24em] text-zinc-500 dark:text-zinc-400">Total amount</p>
-            <p class="mt-2 text-2xl font-semibold text-zinc-900 dark:text-white">MWK {{ batch.total_amount|floatformat:2 }}</p>
+<!-- TOAST -->
+<div id="toastNotification" class="fixed bottom-6 right-6 z-50 transform translate-x-full transition-all duration-300 opacity-0">
+  <div class="flex items-center gap-3 bg-white dark:bg-zinc-800 rounded-xl border border-zinc-200 dark:border-zinc-700 px-4 py-3">
+    <div class="w-8 h-8 rounded-full bg-emerald-100 dark:bg-emerald-900/40 flex items-center justify-center">
+      <svg class="w-4 h-4 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+    </div>
+    <div>
+      <p class="text-sm font-semibold text-zinc-800 dark:text-zinc-200">Action Successful</p>
+      <p class="text-xs text-zinc-500 dark:text-zinc-400" id="toastMessage">Operation completed successfully</p>
+    </div>
+  </div>
+</div>
+
+<!-- DOCUMENT PREVIEW MODAL -->
+<div id="docPreviewModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/70 backdrop-blur-md transition-all duration-300" onclick="closeDocPreview()">
+  <div class="bg-white dark:bg-zinc-900 rounded-2xl max-w-4xl w-full max-h-[90vh] overflow-hidden animate-modal" onclick="event.stopPropagation()">
+    <div class="flex items-center justify-between px-6 py-4 border-b border-zinc-200 dark:border-zinc-800">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-orange-100 to-amber-100 dark:from-orange-900/30 dark:to-amber-900/30 flex items-center justify-center">
+          <svg class="w-5 h-5 text-orange-600 dark:text-orange-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z"/></svg>
+        </div>
+        <div>
+          <h3 class="text-lg font-bold text-zinc-900 dark:text-white" id="previewFileName">Document Preview</h3>
+          <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5" id="previewFileInfo">Loading preview...</p>
+        </div>
+      </div>
+      <button onclick="closeDocPreview()" class="btn-icon btn-icon-sm">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div id="previewContent" class="p-6 overflow-auto max-h-[calc(90vh-120px)] bg-zinc-50 dark:bg-zinc-800/50">
+      <div class="flex items-center justify-center py-12">
+        <div class="relative">
+          <div class="w-10 h-10 border-4 border-orange-200 dark:border-orange-800 rounded-full"></div>
+          <div class="absolute top-0 left-0 w-10 h-10 border-4 border-orange-500 rounded-full animate-spin border-t-transparent"></div>
+        </div>
+      </div>
+    </div>
+    <div class="px-6 py-4 border-t border-zinc-200 dark:border-zinc-800 flex justify-end gap-2">
+      <button onclick="closeDocPreview()" class="btn-secondary">Close</button>
+      <button id="downloadDocBtn" class="btn-primary">
+        <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3"/></svg>
+        Download
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- FILTER MODAL -->
+<div id="filterModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/50 backdrop-blur-sm" onclick="closeFilterModal()">
+  <div class="bg-white dark:bg-zinc-900 rounded-2xl max-w-md w-full animate-modal" onclick="event.stopPropagation()">
+    <div class="px-6 py-4 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between">
+      <div class="flex items-center gap-2">
+        <svg class="w-5 h-5 text-zinc-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 1 1-3 0m3 0a1.5 1.5 0 1 0-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-9.75 0h9.75"/></svg>
+        <h3 class="text-lg font-bold text-zinc-900 dark:text-white">Filter Transactions</h3>
+      </div>
+      <button onclick="closeFilterModal()" class="btn-icon btn-icon-sm">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div class="p-6 space-y-4">
+      <div>
+        <label class="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">Status</label>
+        <select id="filterStatus" class="w-full px-3 py-2 text-sm bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-lg focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500 transition-all">
+          <option value="all">All Transactions</option>
+          <option value="valid">Valid Only</option>
+          <option value="invalid">Invalid Only</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">Min Amount (MWK)</label>
+        <input type="number" id="filterMinAmount" class="w-full px-3 py-2 text-sm bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-lg focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500 transition-all" placeholder="0">
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">Max Amount (MWK)</label>
+        <input type="number" id="filterMaxAmount" class="w-full px-3 py-2 text-sm bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-lg focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500 transition-all" placeholder="Unlimited">
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">Account Search</label>
+        <input type="text" id="filterAccount" class="w-full px-3 py-2 text-sm bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-lg focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500 transition-all" placeholder="Source or beneficiary account">
+      </div>
+    </div>
+    <div class="px-6 py-4 border-t border-zinc-200 dark:border-zinc-800 flex justify-end gap-2">
+      <button onclick="resetFilters()" class="btn-secondary">Reset</button>
+      <button onclick="applyFilters()" class="btn-primary">
+        <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 1 1-3 0m3 0a1.5 1.5 0 1 0-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-9.75 0h9.75"/></svg>
+        Apply Filters
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- TOP BAR -->
+<div class="animate-element-run [animation-delay:50ms] flex items-center justify-between mb-2">
+  <div class="flex items-center gap-4">
+    <a href="{% url 'vfmBatchProcessing:batch_transactions' %}" class="btn-icon">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18"/></svg>
+    </a>
+    <div class="flex items-center gap-3">
+      <div>
+        <div class="flex items-center gap-2 text-[10px] text-zinc-500 uppercase tracking-wider font-semibold">BATCH PROCESSING <span class="w-1 h-1 rounded-full bg-orange-400"></span> DETAILED VIEW</div>
+        <div class="flex items-center gap-2">
+          <h1 class="text-lg font-bold text-zinc-900 dark:text-white tracking-tight">{{ batch.name }}</h1>
+          <span class="text-xs font-mono text-zinc-400 dark:text-zinc-500 bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 rounded-md">{{ batch.reference_number }}</span>
+          <div class="text-[9px] text-zinc-400 mt-0.5">Days Old</div>
+          <div class="text-xs font-bold text-zinc-400 dark:text-white" id="batchAge">—</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="flex items-center gap-3">
+    <div class="flex items-center gap-1.5">
+      {% if batch.status == 'completed' or batch.status == 'processed' %}
+      <span class="relative inline-flex items-center px-2.5 py-1 text-[10px] font-bold rounded-full bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/60 status-badge">
+        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 mr-1.5 animate-pulse"></span>{{ batch.status|upper }}
+      </span>
+      {% elif batch.status == 'pending_approval' %}
+      <span class="relative inline-flex items-center px-2.5 py-1 text-[10px] font-bold rounded-full bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800/60 status-badge">
+        <span class="w-1.5 h-1.5 rounded-full bg-amber-500 mr-1.5 animate-pulse"></span>PENDING APPROVAL
+      </span>
+      {% elif batch.status == 'approved' %}
+      <span class="relative inline-flex items-center px-2.5 py-1 text-[10px] font-bold rounded-full bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-400 border border-green-200 dark:border-green-800/60 status-badge">
+        <span class="w-1.5 h-1.5 rounded-full bg-green-500 mr-1.5"></span>APPROVED
+      </span>
+      {% elif batch.status == 'draft' %}
+      <span class="relative inline-flex items-center px-2.5 py-1 text-[10px] font-bold rounded-full bg-zinc-100 dark:bg-zinc-800/40 text-zinc-700 dark:text-zinc-400 border border-zinc-200 dark:border-zinc-700/60 status-badge">
+        <span class="w-1.5 h-1.5 rounded-full bg-zinc-500 mr-1.5"></span>DRAFT
+      </span>
+      {% elif batch.status == 'rejected' %}
+      <span class="relative inline-flex items-center px-2.5 py-1 text-[10px] font-bold rounded-full bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-400 border border-red-200 dark:border-red-800/60 status-badge">
+        <span class="w-1.5 h-1.5 rounded-full bg-red-500 mr-1.5"></span>REJECTED
+      </span>
+      {% else %}
+      <span class="relative inline-flex items-center px-2.5 py-1 text-[10px] font-bold rounded-full bg-zinc-100 dark:bg-zinc-800/40 text-zinc-700 dark:text-zinc-400 border border-zinc-200 dark:border-zinc-700/60">
+        {{ batch.status|upper }}
+      </span>
+      {% endif %}
+    </div>
+    <div class="relative">
+      <button id="optionsMenuBtn" class="btn-icon btn-icon-sm">
+        <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path d="M3 10a1.5 1.5 0 1 1 3 0 1.5 1.5 0 0 1-3 0ZM8.5 10a1.5 1.5 0 1 1 3 0 1.5 1.5 0 0 1-3 0ZM15.5 8.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3Z"/></svg>
+      </button>
+      <div id="optionsDropdown" class="absolute right-0 mt-2 w-56 bg-white dark:bg-zinc-800 rounded-xl border border-zinc-200 dark:border-zinc-700 overflow-hidden hidden z-30">
+        <div class="py-1">
+          <button onclick="refreshPage()" class="w-full px-4 py-2.5 text-left text-sm hover:bg-orange-50 dark:hover:bg-orange-900/20 transition-colors flex items-center gap-3">
+            <svg class="w-4 h-4 text-blue-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99"/></svg>
+            Refresh Data
+          </button>
+          <button onclick="copyPageLink()" class="w-full px-4 py-2.5 text-left text-sm hover:bg-orange-50 dark:hover:bg-orange-900/20 transition-colors flex items-center gap-3">
+            <svg class="w-4 h-4 text-purple-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.19 8.688a4.5 4.5 0 0 1 1.242 7.244l-4.5 4.5a4.5 4.5 0 0 1-6.364-6.364l1.757-1.757m13.35-.622 1.757-1.757a4.5 4.5 0 0 0-6.364-6.364l-4.5 4.5a4.5 4.5 0 0 0 1.242 7.244"/></svg>
+            Copy Page Link
+          </button>
+          <hr class="my-1 border-zinc-200 dark:border-zinc-700">
+          <button onclick="toggleFullscreen()" class="w-full px-4 py-2.5 text-left text-sm hover:bg-orange-50 dark:hover:bg-orange-900/20 transition-colors flex items-center gap-3">
+            <svg class="w-4 h-4 text-teal-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9m5.25 11.25h-4.5m4.5 0v-4.5m0 4.5L15 15"/></svg>
+            Toggle Fullscreen
+          </button>
+          <button onclick="window.print()" class="w-full px-4 py-2.5 text-left text-sm hover:bg-orange-50 dark:hover:bg-orange-900/20 transition-colors flex items-center gap-3">
+            <svg class="w-4 h-4 text-zinc-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0 1 10.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096L17.66 18m0 0 .229 2.523a1.125 1.125 0 0 1-1.12 1.227H7.231c-.662 0-1.18-.568-1.12-1.227L6.34 18m11.318 0h1.091A2.25 2.25 0 0 0 21 15.75V9.456c0-1.081-.768-2.015-1.837-2.175a48.055 48.055 0 0 0-1.913-.247M6.34 18H5.25A2.25 2.25 0 0 1 3 15.75V9.456c0-1.081.768-2.015 1.837-2.175a48.041 48.041 0 0 1 1.913-.247m10.5 0a48.536 48.536 0 0 0-10.5 0m10.5 0V3.375c0-.621-.504-1.125-1.125-1.125h-8.25c-.621 0-1.125.504-1.125 1.125v3.659M18 10.5h.008v.008H18V10.5Zm-3 0h.008v.008H15V10.5Z"/></svg>
+            Print Page
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- SECTION 1: BATCH DETAILS -->
+<div class="animate-panel-run relative overflow-hidden rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200/90 dark:border-zinc-800/90 p-4 mb-4">
+  <div class="animate-glaze-run [animation-delay:150ms] absolute -top-16 -right-16 w-36 h-36 bg-gradient-to-br from-orange-400/20 to-amber-400/0 dark:from-orange-600/10 rounded-full blur-3xl pointer-events-none"></div>
+  <div class="animate-glaze-run [animation-delay:300ms] absolute -bottom-12 -left-12 w-32 h-32 bg-gradient-to-tr from-teal-400/20 to-emerald-400/0 dark:from-teal-600/10 rounded-full blur-3xl pointer-events-none"></div>
+  <div class="relative z-10">
+    <div class="flex items-center justify-between mb-3">
+      <div class="flex items-center gap-2">
+        <div class="w-7 h-7 rounded-lg bg-gradient-to-br from-orange-100 to-amber-100 dark:from-orange-900/30 dark:to-amber-900/30 flex items-center justify-center">
+          <svg class="w-3.5 h-3.5 text-orange-600 dark:text-orange-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0 1 3.75 9.375v-4.5Z"/></svg>
+        </div>
+        <span class="text-xs font-bold text-zinc-600 dark:text-zinc-400 uppercase tracking-wider bg-zinc-100 dark:bg-zinc-800 px-3 py-1 rounded-full">Batch Details</span>
+      </div>
+      <span class="text-[11px] font-bold px-2.5 py-1 rounded-full {% if batch.status == 'completed' %}bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400{% elif batch.status == 'pending_approval' %}bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400{% elif batch.status == 'approved' %}bg-green-50 text-green-700 dark:bg-green-900/30 dark:text-green-400{% elif batch.status == 'rejected' %}bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-400{% else %}bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-400{% endif %}">{{ batch.get_status_display|default:batch.status|capfirst }}</span>
+    </div>
+    <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 mb-3">
+      <div>
+        <div class="text-[10px] text-zinc-400 uppercase tracking-wider mb-0.5">Batch Name</div>
+        <div class="text-[13px] font-bold text-zinc-900 dark:text-white truncate" title="{{ batch.name }}">{{ batch.name }}</div>
+      </div>
+      <div>
+        <div class="text-[10px] text-zinc-400 uppercase tracking-wider mb-0.5">Reference Number</div>
+        <div class="text-[13px] font-mono font-bold text-zinc-700 dark:text-zinc-300 truncate" title="{{ batch.reference_number }}">{{ batch.reference_number }}</div>
+      </div>
+      <div>
+        <div class="text-[10px] text-zinc-400 uppercase tracking-wider mb-0.5">Payment Type</div>
+        <div class="text-[13px] font-semibold text-zinc-900 dark:text-white">{{ batch.get_payment_type_display|default:batch.payment_type|default:'—' }}</div>
+      </div>
+      <div>
+        <div class="text-[10px] text-zinc-400 uppercase tracking-wider mb-0.5">Total Amount</div>
+        <div class="text-[13px] font-extrabold text-emerald-700 dark:text-emerald-400 font-mono tabular-nums">MWK {{ batch.total_amount|intcomma }}</div>
+      </div>
+      <div>
+        <div class="text-[10px] text-zinc-400 uppercase tracking-wider mb-0.5">Total Transactions</div>
+        <div class="text-[13px] font-bold text-zinc-900 dark:text-white tabular-nums">{{ batch.total_transactions|intcomma }}</div>
+      </div>
+      <div>
+        <div class="text-[10px] text-zinc-400 uppercase tracking-wider mb-0.5">Initiated By</div>
+        <div class="text-[13px] font-semibold text-zinc-900 dark:text-white truncate" title="{{ batch.created_by.get_full_name|default:batch.created_by.username }}">{{ batch.created_by.get_full_name|default:batch.created_by.username }}</div>
+      </div>
+      <div>
+        <div class="text-[10px] text-zinc-400 uppercase tracking-wider mb-0.5">Initiated Date</div>
+        <div class="text-xs font-medium text-zinc-700 dark:text-zinc-300">{{ batch.created_at|date:'d M Y, H:i' }}</div>
+      </div>
+      <div>
+        <div class="text-[10px] text-zinc-400 uppercase tracking-wider mb-0.5">Last Modified</div>
+        <div class="text-xs font-medium text-zinc-700 dark:text-zinc-300">{{ batch.updated_at|date:'d M Y, H:i' }}</div>
+      </div>
+      {% if batch.updated_by %}
+      <div>
+        <div class="text-[10px] text-zinc-400 uppercase tracking-wider mb-0.5">Modified By</div>
+        <div class="text-xs font-medium text-zinc-700 dark:text-zinc-300 truncate" title="{{ batch.updated_by.get_full_name|default:batch.updated_by.username }}">{{ batch.updated_by.get_full_name|default:batch.updated_by.username }}</div>
+      </div>
+      {% endif %}
+    </div>
+    <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 py-2.5 border-t border-zinc-100 dark:border-zinc-800">
+      {% if batch.processed_at %}
+      <div>
+        <div class="text-[10px] text-zinc-400 uppercase tracking-wider mb-0.5">Completed Date</div>
+        <div class="text-xs font-medium text-emerald-600 dark:text-emerald-400">{{ batch.processed_at|date:'d M Y, H:i' }}</div>
+      </div>
+      {% endif %}
+      {% if batch.submitted_at %}
+      <div>
+        <div class="text-[10px] text-zinc-400 uppercase tracking-wider mb-0.5">Submitted Date</div>
+        <div class="text-xs font-medium text-blue-600 dark:text-blue-400">{{ batch.submitted_at|date:'d M Y, H:i' }}</div>
+      </div>
+      {% endif %}
+    </div>
+    {% if batch.description %}
+    <div class="pt-2.5 border-t border-zinc-100 dark:border-zinc-800">
+      <div class="text-[10px] text-zinc-400 uppercase tracking-wider mb-1">Description</div>
+      <p class="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed bg-zinc-50 dark:bg-zinc-800/30 p-2.5 rounded-lg line-clamp-2">{{ batch.description }}</p>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- SECTION 2: APPROVAL WORKFLOW -->
+<div class="animate-panel-run [animation-delay:100ms] relative overflow-hidden rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200/90 dark:border-zinc-800/90 p-5 mb-4">
+  <div class="animate-glaze-run [animation-delay:200ms] absolute -top-12 -right-12 w-28 h-28 bg-gradient-to-br from-purple-400/20 to-violet-400/0 dark:from-purple-600/10 rounded-full blur-3xl pointer-events-none"></div>
+  <div class="relative z-10">
+    <div class="flex items-center gap-2.5 mb-4">
+      <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-purple-100 to-violet-100 dark:from-purple-900/30 dark:to-violet-900/30 flex items-center justify-center">
+        <svg class="w-4 h-4 text-purple-600 dark:text-purple-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75m-3-7.036A11.959 11.959 0 0 1 3.598 6 11.99 11.99 0 0 0 3 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285Z"/></svg>
+      </div>
+      <span class="text-xs font-bold text-zinc-600 dark:text-zinc-400 uppercase tracking-wider bg-zinc-100 dark:bg-zinc-800 px-3 py-1 rounded-full">Approval Workflow</span>
+      <span class="flex-1"></span>
+      <div class="text-[9px] text-zinc-400 flex items-center gap-1">
+        <span class="w-2 h-2 rounded-full bg-emerald-500"></span><span>Approved</span>
+        <span class="w-2 h-2 rounded-full bg-amber-500 ml-2"></span><span>Pending</span>
+        <span class="w-2 h-2 rounded-full bg-zinc-300 dark:bg-zinc-600 ml-2"></span><span>Not Started</span>
+      </div>
+    </div>
+    {% if approval_groups %}
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+      {% for group in approval_groups %}
+      <div class="border border-zinc-200 dark:border-zinc-800 rounded-xl overflow-hidden transition-all duration-300">
+        <div class="px-4 py-3 bg-gradient-to-r from-zinc-50 to-zinc-100 dark:from-zinc-800/60 dark:to-zinc-800/40 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between">
+          <div class="flex items-center gap-2.5">
+            <div class="w-7 h-7 rounded-lg {% if group.is_approved %}bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-400{% else %}bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-400{% endif %} flex items-center justify-center text-xs font-bold">{{ forloop.counter }}</div>
+            <span class="text-sm font-bold text-zinc-800 dark:text-zinc-200">{{ group.group_name }}</span>
           </div>
-          <div class="rounded-3xl border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50 dark:bg-zinc-950 p-4">
-            <p class="text-xs uppercase tracking-[0.24em] text-zinc-500 dark:text-zinc-400">Transactions</p>
-            <p class="mt-2 text-2xl font-semibold text-zinc-900 dark:text-white">{{ batch.total_transactions }}</p>
-          </div>
-          <div class="rounded-3xl border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50 dark:bg-zinc-950 p-4">
-            <p class="text-xs uppercase tracking-[0.24em] text-zinc-500 dark:text-zinc-400">Valid / invalid</p>
-            <p class="mt-2 text-xl font-semibold text-zinc-900 dark:text-white">{{ batch.valid_transactions }} / {{ batch.invalid_transactions }}</p>
+          <div class="flex items-center gap-2">
+            <div class="w-16 h-1.5 bg-zinc-200 dark:bg-zinc-700 rounded-full overflow-hidden">
+              <div class="progress-bar h-full bg-gradient-to-r from-amber-400 to-emerald-500 rounded-full" style="width: {% widthratio group.approved_count|default:0 group.required_approvals 100 %}%"></div>
+            </div>
+            <span class="text-[10px] font-bold {% if group.is_approved %}text-emerald-600{% else %}text-amber-600{% endif %}">{{ group.approved_count|default:0 }}/{{ group.required_approvals }}</span>
           </div>
         </div>
-
-        <div class="mt-5 grid gap-4 md:grid-cols-2">
-          <div class="rounded-3xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-950 p-4">
-            <p class="text-xs uppercase tracking-[0.24em] text-zinc-500 dark:text-zinc-400">Created by</p>
-            <p class="mt-2 text-sm font-semibold text-zinc-900 dark:text-white">{{ batch.created_by.get_full_name|default:batch.created_by.username }}</p>
-          </div>
-          <div class="rounded-3xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-950 p-4">
-            <p class="text-xs uppercase tracking-[0.24em] text-zinc-500 dark:text-zinc-400">Timeline</p>
-            <p class="mt-2 text-sm text-zinc-600 dark:text-zinc-400">Created {{ batch.created_at|date:'M d, Y H:i' }}</p>
-            <p class="mt-1 text-sm text-zinc-600 dark:text-zinc-400">Updated {{ batch.updated_at|date:'M d, Y H:i' }}</p>
-            {% if batch.submitted_at %}<p class="mt-1 text-sm text-zinc-600 dark:text-zinc-400">Submitted {{ batch.submitted_at|date:'M d, Y H:i' }}</p>{% endif %}
-            {% if batch.processed_at %}<p class="mt-1 text-sm text-zinc-600 dark:text-zinc-400">Processed {{ batch.processed_at|date:'M d, Y H:i' }}</p>{% endif %}
-          </div>
-        </div>
-
-        <div class="mt-5 rounded-3xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-zinc-950 p-4">
-          <p class="text-xs uppercase tracking-[0.24em] text-zinc-500 dark:text-zinc-400">Description</p>
-          <p class="mt-2 text-sm text-zinc-600 dark:text-zinc-400">{{ batch.description|default:'No description provided.' }}</p>
-        </div>
-      </section>
-
-      <section class="rounded-3xl bg-white dark:bg-zinc-900 border border-zinc-200/90 dark:border-zinc-800/90 p-5 shadow-sm">
-        <div class="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
-          <div>
-            <p class="text-xs uppercase tracking-[0.24em] text-zinc-500 dark:text-zinc-400">Transactions</p>
-            <h2 class="mt-2 text-lg font-semibold text-zinc-900 dark:text-white">Full transaction details</h2>
-          </div>
-          {% if batch.original_filename %}
-          <span class="text-xs text-zinc-500 dark:text-zinc-400">CSV file: {{ batch.original_filename }}</span>
-          {% endif %}
-        </div>
-
-        <div class="mt-4 overflow-hidden rounded-3xl border border-zinc-200 dark:border-zinc-800/80">
-          <table class="min-w-full text-left text-sm text-zinc-700 dark:text-zinc-200">
-            <thead class="bg-zinc-50 dark:bg-zinc-950 text-xs uppercase tracking-[0.2em] text-zinc-500 dark:text-zinc-400">
-              <tr>
-                <th class="px-4 py-3">#</th>
-                <th class="px-4 py-3">Source</th>
-                <th class="px-4 py-3">Beneficiary</th>
-                <th class="px-4 py-3">Amount</th>
-                <th class="px-4 py-3">Reference</th>
-                <th class="px-4 py-3">Status</th>
+        <div class="overflow-x-auto">
+          <table class="w-full">
+            <thead>
+              <tr class="border-b border-zinc-100 dark:border-zinc-800/60 text-[9px] text-zinc-400 uppercase tracking-wider bg-zinc-50/50 dark:bg-zinc-800/20">
+                <th class="py-2.5 px-4 text-left font-semibold">Authorizer</th>
+                <th class="py-2.5 px-4 text-left font-semibold">Role</th>
+                <th class="py-2.5 px-4 text-left font-semibold">Status</th>
+                <th class="py-2.5 px-4 text-left font-semibold">Date/Time</th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-zinc-100 dark:divide-zinc-800">
-              {% for txn in transactions %}
-              <tr class="hover:bg-zinc-50 dark:hover:bg-zinc-800/60">
-                <td class="px-4 py-3 text-xs text-zinc-500 dark:text-zinc-400">{{ txn.row_number }}</td>
-                <td class="px-4 py-3">{{ txn.source_account }}</td>
-                <td class="px-4 py-3">{{ txn.beneficiary_account }}</td>
-                <td class="px-4 py-3 font-medium text-zinc-900 dark:text-white">MWK {{ txn.amount|floatformat:2 }}</td>
-                <td class="px-4 py-3">{{ txn.reference }}</td>
-                <td class="px-4 py-3">
-                  {% if txn.is_valid %}
-                  <span class="inline-flex items-center rounded-full px-2 py-1 text-[10px] font-semibold bg-emerald-100 text-emerald-700">
-                  {% else %}
-                  <span class="inline-flex items-center rounded-full px-2 py-1 text-[10px] font-semibold bg-rose-100 text-rose-700">
-                  {% endif %}
-                    {{ txn.is_valid|yesno:'Valid,Invalid' }}
-                  </span>
+            <tbody class="divide-y divide-zinc-100 dark:divide-zinc-800/60">
+              {% for member in group.members.all %}
+              <tr class="hover:bg-zinc-50/70 dark:hover:bg-zinc-800/40 transition-colors duration-150">
+                <td class="py-2.5 px-4">
+                  <div class="flex items-center gap-2.5">
+                    <div class="w-7 h-7 rounded-full {% if member.has_approved %}bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-400{% else %}bg-zinc-100 dark:bg-zinc-700 text-zinc-500 dark:text-zinc-400{% endif %} flex items-center justify-center text-[9px] font-bold">
+                      {{ member.user.get_full_name|default:member.user.username|slice:":2"|upper }}
+                    </div>
+                    <div>
+                      <div class="text-xs font-medium text-zinc-800 dark:text-zinc-200">{{ member.user.get_full_name|default:member.user.username }}</div>
+                      <div class="text-[9px] text-zinc-400">{{ member.user.email|default:'' }}</div>
+                    </div>
+                  </div>
                 </td>
+                <td class="py-2.5 px-4"><span class="text-[10px] text-zinc-500 bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 rounded-md">{{ member.role|default:'Approver' }}</span></td>
+                <td class="py-2.5 px-4">
+                  {% if member.has_approved %}
+                  <span class="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
+                    <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>Approved
+                  </span>
+                  {% else %}
+                  <span class="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-600 dark:text-amber-400">
+                    <svg class="w-3 h-3 animate-pulse" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>Pending
+                  </span>
+                  {% endif %}
+                </td>
+                <td class="py-2.5 px-4 text-[10px] text-zinc-500 font-mono tabular-nums">{{ member.approved_at|date:'d M Y, H:i:s'|default:'—' }}</td>
               </tr>
               {% empty %}
-              <tr>
-                <td colspan="6" class="px-4 py-8 text-center text-sm text-zinc-500 dark:text-zinc-400">No transactions have been added to this batch yet.</td>
-              </tr>
+              <tr><td colspan="4" class="py-6 text-center text-[10px] text-zinc-400">No members assigned to this approval group</td></tr>
               {% endfor %}
             </tbody>
           </table>
         </div>
-      </section>
+      </div>
+      {% endfor %}
     </div>
-
-    <aside class="space-y-4">
-      <section class="rounded-3xl bg-white dark:bg-zinc-900 border border-zinc-200/90 dark:border-zinc-800/90 p-5 shadow-sm">
-        <p class="text-xs uppercase tracking-[0.24em] text-zinc-500 dark:text-zinc-400">Supporting documents</p>
-        <div class="mt-4 space-y-3">
-          {% if supporting_docs %}
-            {% for doc in supporting_docs %}
-            <div class="rounded-3xl border border-zinc-200 dark:border-zinc-800/80 bg-zinc-50 dark:bg-zinc-950 p-4">
-              <div class="flex items-center justify-between gap-3">
-                <div>
-                  <p class="font-semibold text-zinc-900 dark:text-white">{{ doc.label }}</p>
-                  <p class="text-sm text-zinc-500 dark:text-zinc-400">{{ doc.original_filename }}</p>
-                </div>
-                <span class="text-xs text-zinc-500 dark:text-zinc-400">{{ doc.file_size|filesizeformat }}</span>
-              </div>
-              <div class="mt-2 flex flex-wrap gap-2 text-xs text-zinc-500 dark:text-zinc-400">
-                <span>{{ doc.file_type|upper }}</span>
-                <span>•</span>
-                <span>Uploaded {{ doc.uploaded_at|date:'M d, Y' }}</span>
-              </div>
-            </div>
-            {% endfor %}
-          {% else %}
-            <div class="rounded-3xl border border-zinc-200 dark:border-zinc-800/80 bg-zinc-50 dark:bg-zinc-950 p-6 text-center text-sm text-zinc-500 dark:text-zinc-400">No supporting documents attached yet.</div>
-          {% endif %}
-        </div>
-      </section>
-
-      <section class="rounded-3xl bg-white dark:bg-zinc-900 border border-zinc-200/90 dark:border-zinc-800/90 p-5 shadow-sm">
-        <p class="text-xs uppercase tracking-[0.24em] text-zinc-500 dark:text-zinc-400">Approval groups</p>
-        <div class="mt-4 space-y-4">
-          {% if approval_groups %}
-            {% for group in approval_groups %}
-            <div class="rounded-3xl border border-zinc-200 dark:border-zinc-800/80 p-4 bg-zinc-50 dark:bg-zinc-950">
-              <div class="flex items-center justify-between gap-3">
-                <div>
-                  <p class="font-semibold text-zinc-900 dark:text-white">{{ group.group_name }}</p>
-                  <p class="text-xs text-zinc-500 dark:text-zinc-400">Required approvals: {{ group.required_approvals }}</p>
-                </div>
-                <span class="text-xs font-semibold {{ 'bg-emerald-100 text-emerald-700' if group.is_approved else 'bg-amber-100 text-amber-700' }} rounded-full px-2 py-1">{{ group.is_approved|yesno:'Approved,Pending' }}</span>
-              </div>
-              <div class="mt-3 space-y-2">
-                {% for member in group.members.all %}
-                <div class="flex items-center justify-between gap-3 text-sm text-zinc-600 dark:text-zinc-300">
-                  <div>{{ member.user.get_full_name|default:member.user.username }}</div>
-                  <div class="text-xs {{ 'text-emerald-700' if member.has_approved else 'text-zinc-500' }}">{{ member.has_approved|yesno:'Approved,Pending' }}</div>
-                </div>
-                {% endfor %}
-              </div>
-            </div>
-            {% endfor %}
-          {% else %}
-            <div class="rounded-3xl border border-zinc-200 dark:border-zinc-800/80 bg-zinc-50 dark:bg-zinc-950 p-6 text-center text-sm text-zinc-500 dark:text-zinc-400">No approval groups defined yet.</div>
-          {% endif %}
-        </div>
-      </section>
-
-      <section class="rounded-3xl bg-white dark:bg-zinc-900 border border-zinc-200/90 dark:border-zinc-800/90 p-5 shadow-sm">
-        <p class="text-xs uppercase tracking-[0.24em] text-zinc-500 dark:text-zinc-400">Activity log</p>
-        <div class="mt-4 space-y-3">
-          {% if audit_logs %}
-            {% for log in audit_logs %}
-            <div class="rounded-3xl border border-zinc-200 dark:border-zinc-800/80 bg-zinc-50 dark:bg-zinc-950 p-4">
-              <div class="flex items-center justify-between gap-3">
-                <div>
-                  <p class="font-semibold text-zinc-900 dark:text-white">{{ log.get_action_display }}</p>
-                  <p class="text-xs text-zinc-500 dark:text-zinc-400">By {{ log.performed_by.get_full_name|default:log.performed_by.username }}</p>
-                </div>
-                <span class="text-xs text-zinc-500 dark:text-zinc-400">{{ log.performed_at|date:'M d, Y H:i' }}</span>
-              </div>
-              {% if log.details %}
-              <p class="mt-2 text-sm text-zinc-500 dark:text-zinc-400">{{ log.details|default_if_none:'' }}</p>
-              {% endif %}
-            </div>
-            {% endfor %}
-          {% else %}
-            <div class="rounded-3xl border border-zinc-200 dark:border-zinc-800/80 bg-zinc-50 dark:bg-zinc-950 p-6 text-center text-sm text-zinc-500 dark:text-zinc-400">No activity events found.</div>
-          {% endif %}
-        </div>
-      </section>
-    </aside>
+    {% else %}
+    <div class="text-center py-12">
+      <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center">
+        <svg class="w-8 h-8 text-zinc-400" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75m-3-7.036A11.959 11.959 0 0 1 3.598 6 11.99 11.99 0 0 0 3 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285Z"/></svg>
+      </div>
+      <p class="text-sm font-medium text-zinc-500 dark:text-zinc-400">No approval groups defined</p>
+      <p class="text-[10px] text-zinc-400 mt-1">This batch does not require approval workflow</p>
+    </div>
+    {% endif %}
   </div>
 </div>
+
+<!-- SECTION 3: TRANSACTIONS -->
+<div class="animate-panel-run [animation-delay:150ms] relative overflow-hidden rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200/90 dark:border-zinc-800/90 mb-4">
+  <div class="animate-glaze-run [animation-delay:250ms] absolute -bottom-10 -left-10 w-28 h-28 bg-gradient-to-tr from-blue-400/20 to-cyan-400/0 dark:from-blue-600/10 rounded-full blur-3xl pointer-events-none"></div>
+  <div class="relative z-10">
+    <div class="px-5 py-3.5 border-b border-zinc-200 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-blue-100 to-cyan-100 dark:from-blue-900/30 dark:to-cyan-900/30 flex items-center justify-center">
+          <svg class="w-4 h-4 text-blue-600 dark:text-blue-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 12h16.5m-16.5 3.75h16.5M3.75 19.5h16.5M5.625 4.5h12.75a1.875 1.875 0 0 1 0 3.75H5.625a1.875 1.875 0 0 1 0-3.75Z"/></svg>
+        </div>
+        <span class="text-xs font-bold text-zinc-600 dark:text-zinc-400 uppercase tracking-wider bg-zinc-100 dark:bg-zinc-800 px-3 py-1 rounded-full">Transactions</span>
+        <span class="text-[10px] font-semibold text-zinc-500 bg-orange-100 dark:bg-orange-900/30 px-2 py-0.5 rounded-md" id="totalRecordsLabel">{{ transactions|length }} records</span>
+      </div>
+      <div class="flex items-center gap-2 flex-wrap">
+        <div class="relative">
+          <div class="absolute inset-0 bg-white/80 dark:bg-zinc-800/80 backdrop-blur-md rounded-lg border border-zinc-300 dark:border-zinc-600"></div>
+          <div class="relative flex items-center">
+            <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-zinc-400" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M9 3.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11ZM2 9a7 7 0 1 1 12.452 4.391l3.328 3.329a.75.75 0 1 1-1.06 1.06l-3.329-3.328A7 7 0 0 1 2 9Z" clip-rule="evenodd"/></svg>
+            <input type="text" id="txnSearch" placeholder="Search transactions..." class="relative w-48 h-8 pl-9 pr-3 text-[11px] bg-transparent rounded-lg text-zinc-800 dark:text-zinc-200 placeholder-zinc-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-orange-500/30 transition-all duration-200">
+          </div>
+        </div>
+        <button id="filterBtn" class="btn-secondary btn-sm">
+          <svg class="w-3 h-3 text-zinc-500 dark:text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 1 1-3 0m3 0a1.5 1.5 0 1 0-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-9.75 0h9.75"/></svg>
+          Filter
+        </button>
+        <div class="relative">
+          <button id="exportBtn" class="btn-primary btn-sm">
+            <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3"/></svg>
+            Export
+          </button>
+          <div id="exportDropdownMenu" class="absolute right-0 mt-1 w-40 bg-white dark:bg-zinc-800 rounded-lg border border-zinc-200 dark:border-zinc-700 shadow-lg overflow-hidden hidden z-20">
+            <button onclick="exportTableData('csv')" class="w-full px-3 py-2 text-left text-[11px] hover:bg-orange-50 dark:hover:bg-orange-900/20 transition-colors">CSV Format</button>
+            <button onclick="exportTableData('excel')" class="w-full px-3 py-2 text-left text-[11px] hover:bg-orange-50 dark:hover:bg-orange-900/20 transition-colors">Excel Format</button>
+            <button onclick="copyTableData()" class="w-full px-3 py-2 text-left text-[11px] hover:bg-orange-50 dark:hover:bg-orange-900/20 transition-colors">Copy to Clipboard</button>
+          </div>
+        </div>
+        {% if batch.original_filename %}
+        <span class="text-[9px] text-zinc-400 font-mono bg-zinc-100 dark:bg-zinc-800 px-2 py-1 rounded-md">{{ batch.original_filename }}</span>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="overflow-x-auto" style="max-height: 500px; overflow-y: auto;">
+      <table class="w-full text-left">
+        <thead class="sticky top-0 bg-white/98 dark:bg-zinc-900/98 backdrop-blur-sm z-10">
+          <tr class="text-[10px] text-zinc-500 dark:text-zinc-400 uppercase tracking-wider border-b border-zinc-200 dark:border-zinc-800">
+            <th class="py-3 px-4 font-semibold w-10">#</th>
+            <th class="py-3 px-4 font-semibold w-1/4">Source Account</th>
+            <th class="py-3 px-4 font-semibold w-1/4">Beneficiary Account</th>
+            <th class="py-3 px-4 font-semibold text-right w-1/6">Amount (MWK)</th>
+            <th class="py-3 px-4 font-semibold w-1/6">Reference</th>
+            <th class="py-3 px-4 font-semibold w-1/6">Status</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-zinc-100 dark:divide-zinc-800/60" id="txnTableBody">
+          {% for txn in transactions %}
+          <tr class="table-row-enhanced transition-all duration-150 cursor-pointer group txn-row"
+              data-search="{{ txn.source_account }} {{ txn.beneficiary_account }} {{ txn.reference }} {{ forloop.counter }}"
+              data-valid="{{ txn.is_valid|yesno:'valid,invalid' }}"
+              data-amount="{{ txn.amount }}">
+            <td class="py-3 px-4 text-[10px] text-zinc-400 font-mono tabular-nums w-10">{{ forloop.counter }}</td>
+            <td class="py-3 px-4 w-1/4">
+              <span class="text-[11px] font-mono font-medium text-zinc-800 dark:text-zinc-200 group-hover:text-orange-600 dark:group-hover:text-orange-400 transition-colors">{{ txn.source_account }}</span>
+            </td>
+            <td class="py-3 px-4 w-1/4">
+              <span class="text-[11px] font-mono text-zinc-600 dark:text-zinc-400">{{ txn.beneficiary_account }}</span>
+            </td>
+            <td class="py-3 px-4 text-[11px] font-bold text-zinc-900 dark:text-white text-right tabular-nums w-1/6">MWK {{ txn.amount|floatformat:2 }}</td>
+            <td class="py-3 px-4 w-1/6"><span class="text-[10px] text-zinc-500 font-mono">{{ txn.reference|default:'—' }}</span></td>
+            <td class="py-3 px-4 w-1/6">
+              {% if txn.is_valid %}
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 text-[9px] font-semibold rounded-full bg-emerald-100 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400">
+                <svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>Valid
+              </span>
+              {% else %}
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 text-[9px] font-semibold rounded-full bg-red-100 dark:bg-red-950/50 text-red-700 dark:text-red-400">
+                <svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>Invalid
+              </span>
+              {% endif %}
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="6" class="py-12 text-center">
+              <div class="flex flex-col items-center gap-2">
+                <svg class="w-12 h-12 text-zinc-300 dark:text-zinc-600" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 12h16.5m-16.5 3.75h16.5M3.75 19.5h16.5M5.625 4.5h12.75a1.875 1.875 0 0 1 0 3.75H5.625a1.875 1.875 0 0 1 0-3.75Z"/></svg>
+                <p class="text-sm text-zinc-500 dark:text-zinc-400">No transactions found</p>
+                <p class="text-[10px] text-zinc-400">This batch has no associated transactions</p>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <!-- TABLE FOOTER / PAGINATION -->
+    <div class="px-5 py-3 border-t border-zinc-100 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-2 bg-zinc-50/30 dark:bg-zinc-800/20">
+      <div class="flex items-center gap-4">
+        <span class="text-[10px] text-zinc-500">
+          Showing <strong id="visibleCount">{{ transactions|length }}</strong> of <strong id="totalCount">{{ transactions|length }}</strong> transactions
+        </span>
+      </div>
+      <div class="flex items-center gap-3">
+        <div class="flex items-center gap-1">
+          <span class="text-[9px] text-zinc-400">Rows per page:</span>
+          <select id="rowsPerPage" class="text-[9px] bg-transparent border border-zinc-200 dark:border-zinc-700 rounded px-1 py-0.5">
+            <option value="10">10</option>
+            <option value="25" selected>25</option>
+            <option value="50">50</option>
+            <option value="100">100</option>
+            <option value="all">All</option>
+          </select>
+        </div>
+        <div class="flex items-center gap-1">
+          <button id="prevPageBtn" class="w-6 h-6 rounded-md bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed hover:bg-zinc-200 dark:hover:bg-zinc-700 transition-colors">
+            <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5"/></svg>
+          </button>
+          <span class="text-[10px] text-zinc-500 px-2"><span id="currentPage">1</span> / <span id="totalPages">1</span></span>
+          <button id="nextPageBtn" class="w-6 h-6 rounded-md bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed hover:bg-zinc-200 dark:hover:bg-zinc-700 transition-colors">
+            <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- SECTION 4: SUPPORTING DOCUMENTS -->
+<div class="animate-panel-run [animation-delay:200ms] relative overflow-hidden rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200/90 dark:border-zinc-800/90 mb-4">
+  <div class="animate-glaze-run [animation-delay:300ms] absolute -top-10 -left-10 w-28 h-28 bg-gradient-to-br from-amber-400/20 to-yellow-400/0 dark:from-amber-600/10 rounded-full blur-3xl pointer-events-none"></div>
+  <div class="relative z-10">
+    <div class="px-5 py-3.5 border-b border-zinc-200 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-amber-100 to-yellow-100 dark:from-amber-900/30 dark:to-yellow-900/30 flex items-center justify-center">
+          <svg class="w-4 h-4 text-amber-600 dark:text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z"/></svg>
+        </div>
+        <span class="text-xs font-bold text-zinc-600 dark:text-zinc-400 uppercase tracking-wider bg-zinc-100 dark:bg-zinc-800 px-3 py-1 rounded-full">Supporting Documents</span>
+        <span class="text-[10px] font-semibold text-zinc-500 bg-orange-100 dark:bg-orange-900/30 px-2 py-0.5 rounded-md">{{ supporting_docs|length }} files</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <div class="text-[9px] text-zinc-400 flex items-center gap-1">
+          <span class="w-2 h-2 rounded-full bg-green-500"></span><span>PDF</span>
+          <span class="w-2 h-2 rounded-full bg-blue-500 ml-2"></span><span>Excel</span>
+          <span class="w-2 h-2 rounded-full bg-purple-500 ml-2"></span><span>Image</span>
+          <span class="w-2 h-2 rounded-full bg-zinc-500 ml-2"></span><span>Other</span>
+        </div>
+        <button id="downloadAllDocsBtn" class="btn-secondary btn-sm">
+          <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3"/></svg>
+          Download All
+        </button>
+      </div>
+    </div>
+    <div class="p-5">
+      {% if supporting_docs %}
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {% for doc in supporting_docs %}
+        <div class="group relative bg-zinc-50 dark:bg-zinc-800/40 rounded-xl border border-zinc-200 dark:border-zinc-800 overflow-hidden transition-all duration-300 hover:-translate-y-1">
+          <div class="flex items-start gap-3 p-3">
+            <div class="flex-shrink-0">
+              <div class="w-12 h-12 rounded-xl flex items-center justify-center
+                {% if doc.file_type == 'pdf' %}bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400
+                {% elif doc.file_type == 'xls' or doc.file_type == 'xlsx' or doc.file_type == 'csv' %}bg-green-100 dark:bg-green-900/30 text-green-600 dark:text-green-400
+                {% elif doc.file_type == 'jpg' or doc.file_type == 'jpeg' or doc.file_type == 'png' %}bg-purple-100 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400
+                {% elif doc.file_type == 'doc' or doc.file_type == 'docx' %}bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400
+                {% else %}bg-zinc-100 dark:bg-zinc-700 text-zinc-600 dark:text-zinc-400{% endif %}">
+                {% if doc.file_type == 'pdf' %}
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z"/></svg>
+                {% elif doc.file_type == 'xls' or doc.file_type == 'xlsx' %}
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 3.75v16.5h16.5V3.75H3.75zM8.25 8.25h7.5v7.5h-7.5v-7.5z"/></svg>
+                {% else %}
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12.75V12A2.25 2.25 0 0 1 4.5 9.75h15A2.25 2.25 0 0 1 21.75 12v.75m-8.69-6.44-2.12-2.12a1.5 1.5 0 0 0-1.061-.44H4.5A2.25 2.25 0 0 0 2.25 6v12a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18V9a2.25 2.25 0 0 0-2.25-2.25h-5.379a1.5 1.5 0 0 1-1.06-.44z"/></svg>
+                {% endif %}
+              </div>
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <p class="text-xs font-semibold text-zinc-800 dark:text-zinc-200 truncate max-w-[180px] group-hover:text-orange-600 dark:group-hover:text-orange-400 transition-colors cursor-pointer" onclick="previewDocument('{{ doc.id }}', '{{ doc.original_filename }}', '{{ doc.file_type }}')">{{ doc.original_filename }}</p>
+                  <p class="text-[9px] text-zinc-500 mt-0.5">{{ doc.label|default:'No label' }}</p>
+                </div>
+                <button onclick="downloadDocument('{{ doc.id }}', '{{ doc.original_filename }}')" class="opacity-0 group-hover:opacity-100 transition-all duration-200 w-6 h-6 rounded-md hover:bg-zinc-200 dark:hover:bg-zinc-700 flex items-center justify-center">
+                  <svg class="w-3 h-3 text-zinc-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3"/></svg>
+                </button>
+              </div>
+              <div class="flex items-center gap-3 mt-2 text-[9px] text-zinc-400">
+                <span class="uppercase">{{ doc.file_type }}</span>
+                <span>{{ doc.file_size|filesizeformat }}</span>
+                <span>{{ doc.uploaded_at|date:'d M Y' }}</span>
+              </div>
+              <div class="mt-1.5 flex items-center gap-1">
+                <div class="w-4 h-4 rounded-full bg-zinc-100 dark:bg-zinc-700 flex items-center justify-center text-[8px] font-bold text-zinc-600 dark:text-zinc-400">
+                  {{ doc.uploaded_by.get_full_name|default:doc.uploaded_by.username|slice:":1"|upper }}
+                </div>
+                <span class="text-[9px] text-zinc-400">{{ doc.uploaded_by.get_full_name|default:doc.uploaded_by.username }}</span>
+              </div>
+            </div>
+          </div>
+          <div class="absolute inset-x-0 bottom-0 h-0.5 bg-gradient-to-r from-transparent via-orange-500 to-transparent transform scale-x-0 group-hover:scale-x-100 transition-transform duration-300"></div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="text-center py-12">
+        <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center">
+          <svg class="w-8 h-8 text-zinc-400" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z"/></svg>
+        </div>
+        <p class="text-sm font-medium text-zinc-500 dark:text-zinc-400">No supporting documents attached</p>
+        <p class="text-[10px] text-zinc-400 mt-1">This batch has no uploaded documents</p>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- SECTION 5: ACTIVITY TIMELINE -->
+<div class="animate-panel-run [animation-delay:250ms] relative overflow-hidden rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200/90 dark:border-zinc-800/90 mb-4">
+  <div class="animate-glaze-run [animation-delay:350ms] absolute -bottom-8 -right-8 w-28 h-28 bg-gradient-to-tr from-violet-400/20 to-purple-400/0 dark:from-violet-600/10 rounded-full blur-3xl pointer-events-none"></div>
+  <div class="relative z-10">
+    <div class="px-5 py-3.5 border-b border-zinc-200 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-violet-100 to-purple-100 dark:from-violet-900/30 dark:to-purple-900/30 flex items-center justify-center">
+          <svg class="w-4 h-4 text-violet-600 dark:text-violet-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>
+        </div>
+        <span class="text-xs font-bold text-zinc-600 dark:text-zinc-400 uppercase tracking-wider bg-zinc-100 dark:bg-zinc-800 px-3 py-1 rounded-full">Activity Timeline</span>
+        <span class="text-[10px] font-semibold text-zinc-500 bg-orange-100 dark:bg-orange-900/30 px-2 py-0.5 rounded-md">{{ audit_logs|length }} events</span>
+      </div>
+      <button id="toggleTimelineView" class="btn-secondary btn-sm">
+        <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>
+        Expanded View
+      </button>
+    </div>
+    <div class="p-5 max-h-[400px] overflow-y-auto" id="timelineContainer">
+      {% if audit_logs %}
+      <div class="relative pl-1">
+        <div class="absolute left-[19px] top-0 bottom-0 w-px bg-gradient-to-b from-zinc-200 via-zinc-300 to-transparent dark:from-zinc-700 dark:via-zinc-600"></div>
+        {% for log in audit_logs %}
+        <div class="relative flex gap-4 {% if not forloop.last %}pb-6{% endif %} group animate-fade-up" style="animation-delay: {{ forloop.counter|add:50 }}ms">
+          <div class="flex flex-col items-center flex-shrink-0">
+            <div class="relative z-10 w-10 h-10 rounded-full bg-white dark:bg-zinc-800 border-2
+              {% if 'approved' in log.get_action_display|lower %}border-emerald-500
+              {% elif 'submitted' in log.get_action_display|lower %}border-blue-500
+              {% elif 'created' in log.get_action_display|lower %}border-zinc-400
+              {% elif 'completed' in log.get_action_display|lower %}border-emerald-500
+              {% elif 'rejected' in log.get_action_display|lower %}border-red-500
+              {% else %}border-zinc-300 dark:border-zinc-600{% endif %}
+              flex items-center justify-center group-hover:scale-110 transition-transform duration-200">
+              {% with action_lower=log.get_action_display|lower %}
+              {% if 'approved' in action_lower %}
+              <svg class="w-5 h-5 text-emerald-500" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg>
+              {% elif 'submitted' in action_lower %}
+              <svg class="w-5 h-5 text-blue-500" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 12 3.269 3.125A59.769 59.769 0 0 1 21.485 12 59.768 59.768 0 0 1 3.27 20.875L5.999 12Zm0 0h7.5"/></svg>
+              {% elif 'created' in action_lower %}
+              <svg class="w-5 h-5 text-zinc-500" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
+              {% elif 'completed' in action_lower or 'processed' in action_lower %}
+              <svg class="w-5 h-5 text-emerald-500" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>
+              {% elif 'rejected' in action_lower %}
+              <svg class="w-5 h-5 text-red-500" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/></svg>
+              {% else %}
+              <svg class="w-5 h-5 text-zinc-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/></svg>
+              {% endif %}
+              {% endwith %}
+            </div>
+          </div>
+          <div class="flex-1 min-w-0">
+            <div class="flex flex-wrap items-center gap-2 mb-2">
+              {% with action_lower=log.get_action_display|lower %}
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-1 text-[10px] font-bold rounded-full
+                {% if 'approved' in action_lower %}bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/50
+                {% elif 'submitted' in action_lower %}bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-400 border border-blue-200 dark:border-blue-800/50
+                {% elif 'created' in action_lower %}bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 border border-zinc-200 dark:border-zinc-700
+                {% elif 'completed' in action_lower or 'processed' in action_lower %}bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/50
+                {% elif 'rejected' in action_lower %}bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-red-400 border border-red-200 dark:border-red-800/50
+                {% else %}bg-zinc-50 dark:bg-zinc-800/50 text-zinc-600 dark:text-zinc-400 border border-zinc-200 dark:border-zinc-700{% endif %}">
+                <span class="w-1.5 h-1.5 rounded-full {% if 'approved' in action_lower %}bg-emerald-500{% elif 'submitted' in action_lower %}bg-blue-500{% elif 'completed' in action_lower %}bg-emerald-500{% elif 'rejected' in action_lower %}bg-red-500{% else %}bg-zinc-400{% endif %}"></span>
+                {{ log.get_action_display }}
+              </span>
+              {% endwith %}
+              <span class="text-[10px] text-zinc-400 font-medium tabular-nums flex items-center gap-1">
+                <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>
+                {{ log.performed_at|date:'d M Y, H:i:s' }}
+              </span>
+            </div>
+            {% if log.details %}
+            <p class="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed mb-2.5 bg-zinc-50 dark:bg-zinc-800/30 p-2.5 rounded-lg">{{ log.details }}</p>
+            {% endif %}
+            <div class="flex items-center gap-2">
+              <div class="w-6 h-6 rounded-full bg-gradient-to-br from-zinc-100 to-zinc-200 dark:from-zinc-700 dark:to-zinc-800 border border-zinc-200 dark:border-zinc-600 flex items-center justify-center text-[9px] font-bold text-zinc-600 dark:text-zinc-300">
+                {{ log.performed_by.get_full_name|default:log.performed_by.username|slice:":2"|upper }}
+              </div>
+              <span class="text-[10px] font-medium text-zinc-600 dark:text-zinc-400">{{ log.performed_by.get_full_name|default:log.performed_by.username }}</span>
+              {% if log.performed_by.email %}<span class="text-[9px] text-zinc-400">({{ log.performed_by.email }})</span>{% endif %}
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="text-center py-12">
+        <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center">
+          <svg class="w-8 h-8 text-zinc-400" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>
+        </div>
+        <p class="text-sm font-medium text-zinc-500 dark:text-zinc-400">No activity recorded yet</p>
+        <p class="text-[10px] text-zinc-400 mt-1">Activities will appear here as the batch progresses</p>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- BOTTOM ACTION BAR -->
+<div class="animate-element-run [animation-delay:350ms] flex flex-wrap items-center justify-between gap-2 pt-2">
+  <a href="{% url 'vfmBatchProcessing:batch_transactions' %}" class="btn-secondary btn-secondary-lg">
+    <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18"/></svg>
+    Back to Batch List
+  </a>
+  <div class="flex items-center gap-2">
+    <button id="shareBatchBtn" class="btn-secondary btn-secondary-lg">
+      <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7.217 10.907a2.25 2.25 0 1 0 0 2.186m0-2.186c.18.324.283.696.283 1.093s-.103.77-.283 1.093m0-2.186 9.566-5.314m-9.566 7.5 9.566 5.314m0 0a2.25 2.25 0 1 0 3.935 2.186 2.25 2.25 0 0 0-3.935-2.186Zm0-12.814a2.25 2.25 0 1 0 3.933-2.185 2.25 2.25 0 0 0-3.933 2.185Z"/></svg>
+      Share
+    </button>
+    <button id="exportFullReportBtn" class="btn-primary btn-primary-lg">
+      <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3"/></svg>
+      Export Full Report
+    </button>
+    <button onclick="window.print()" class="btn-secondary btn-secondary-lg">
+      <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0 1 10.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096L17.66 18m0 0 .229 2.523a1.125 1.125 0 0 1-1.12 1.227H7.231c-.662 0-1.18-.568-1.12-1.227L6.34 18m11.318 0h1.091A2.25 2.25 0 0 0 21 15.75V9.456c0-1.081-.768-2.015-1.837-2.175a48.055 48.055 0 0 0-1.913-.247M6.34 18H5.25A2.25 2.25 0 0 1 3 15.75V9.456c0-1.081.768-2.015 1.837-2.175a48.041 48.041 0 0 1 1.913-.247m10.5 0a48.536 48.536 0 0 0-10.5 0m10.5 0V3.375c0-.621-.504-1.125-1.125-1.125h-8.25c-.621 0-1.125.504-1.125 1.125v3.659M18 10.5h.008v.008H18V10.5Zm-3 0h.008v.008H15V10.5Z"/></svg>
+      Print
+    </button>
+  </div>
+</div>
+
+</div>
+
+<script>
+// ========== GLOBAL STATE ==========
+let currentPage = 1;
+let rowsPerPage = 25;
+let activeFilters = { status: 'all', minAmount: null, maxAmount: null, account: '' };
+let searchQuery = '';
+let isCompactTimeline = true;
+
+const allRows = () => Array.from(document.querySelectorAll('.txn-row'));
+
+// ========== PURE FILTER — NO DOM WRITES ==========
+function getFilteredRows() {
+  const q = searchQuery.toLowerCase();
+  return allRows().filter(row => {
+    const text    = (row.dataset.search || '').toLowerCase();
+    const valid   = row.dataset.valid;
+    const amount  = parseFloat(row.dataset.amount || 0);
+    const statusOk  = activeFilters.status === 'all' || valid === activeFilters.status;
+    const minOk     = activeFilters.minAmount === null || amount >= activeFilters.minAmount;
+    const maxOk     = activeFilters.maxAmount === null || amount <= activeFilters.maxAmount;
+    const accountOk = !activeFilters.account || text.includes(activeFilters.account.toLowerCase());
+    const searchOk  = !q || text.includes(q);
+    return statusOk && minOk && maxOk && accountOk && searchOk;
+  });
+}
+
+// ========== SINGLE RENDER FUNCTION ==========
+function render() {
+  const filtered   = getFilteredRows();
+  const rpp        = rowsPerPage === Infinity ? filtered.length : rowsPerPage;
+  const totalPages = Math.max(1, Math.ceil(filtered.length / rpp));
+  currentPage      = Math.min(currentPage, totalPages);
+  const start      = (currentPage - 1) * rpp;
+  const end        = start + rpp;
+
+  // Hide ALL rows first, then reveal only the current-page slice
+  allRows().forEach(row => (row.style.display = 'none'));
+  filtered.slice(start, end).forEach(row => (row.style.display = ''));
+
+  // Update footer counters
+  document.getElementById('visibleCount').textContent = filtered.length;
+  document.getElementById('totalCount').textContent   = allRows().length;
+  document.getElementById('currentPage').textContent  = currentPage;
+  document.getElementById('totalPages').textContent   = totalPages;
+  document.getElementById('prevPageBtn').disabled     = currentPage === 1;
+  document.getElementById('nextPageBtn').disabled     = currentPage === totalPages;
+}
+
+// ========== SEARCH ==========
+document.getElementById('txnSearch')?.addEventListener('input', function() {
+  searchQuery = this.value.trim();
+  currentPage = 1;
+  render();
+});
+
+// ========== ROWS PER PAGE ==========
+document.getElementById('rowsPerPage')?.addEventListener('change', function() {
+  rowsPerPage = this.value === 'all' ? Infinity : parseInt(this.value);
+  currentPage = 1;
+  render();
+});
+
+// ========== PAGINATION BUTTONS ==========
+document.getElementById('prevPageBtn')?.addEventListener('click', () => {
+  if (currentPage > 1) { currentPage--; render(); }
+});
+document.getElementById('nextPageBtn')?.addEventListener('click', () => {
+  const total = parseInt(document.getElementById('totalPages').textContent);
+  if (currentPage < total) { currentPage++; render(); }
+});
+
+// ========== FILTER MODAL ==========
+document.getElementById('filterBtn')?.addEventListener('click', () => {
+  document.getElementById('filterModal').classList.remove('hidden');
+  document.getElementById('filterModal').classList.add('flex');
+});
+function closeFilterModal() {
+  document.getElementById('filterModal').classList.remove('flex');
+  document.getElementById('filterModal').classList.add('hidden');
+}
+function applyFilters() {
+  activeFilters.status    = document.getElementById('filterStatus').value;
+  activeFilters.minAmount = document.getElementById('filterMinAmount').value ? parseFloat(document.getElementById('filterMinAmount').value) : null;
+  activeFilters.maxAmount = document.getElementById('filterMaxAmount').value ? parseFloat(document.getElementById('filterMaxAmount').value) : null;
+  activeFilters.account   = document.getElementById('filterAccount').value.trim();
+  currentPage = 1;
+  render();
+  closeFilterModal();
+  showToast('Filters applied');
+}
+function resetFilters() {
+  document.getElementById('filterStatus').value    = 'all';
+  document.getElementById('filterMinAmount').value = '';
+  document.getElementById('filterMaxAmount').value = '';
+  document.getElementById('filterAccount').value   = '';
+  activeFilters = { status: 'all', minAmount: null, maxAmount: null, account: '' };
+  searchQuery   = '';
+  const s = document.getElementById('txnSearch');
+  if (s) s.value = '';
+  currentPage = 1;
+  render();
+  closeFilterModal();
+  showToast('Filters reset');
+}
+
+// ========== HELPERS ==========
+function showToast(message) {
+  const toast = document.getElementById('toastNotification');
+  document.getElementById('toastMessage').textContent = message;
+  toast.classList.remove('translate-x-full', 'opacity-0');
+  toast.classList.add('translate-x-0', 'opacity-100');
+  setTimeout(() => {
+    toast.classList.add('translate-x-full', 'opacity-0');
+    toast.classList.remove('translate-x-0', 'opacity-100');
+  }, 3000);
+}
+function showLoading(show) {
+  const el = document.getElementById('loadingOverlay');
+  if (show) el.classList.remove('hidden'); else el.classList.add('hidden');
+}
+function copyToClipboard(text, msg = 'Copied to clipboard!') {
+  navigator.clipboard.writeText(text).then(() => showToast(msg));
+}
+
+// ========== BATCH AGE ==========
+(function() {
+  const d = new Date('{{ batch.created_at|date:"Y-m-d H:i:s"|escapejs }}');
+  document.getElementById('batchAge').textContent = Math.ceil(Math.abs(new Date() - d) / 86400000);
+})();
+
+// ========== DROPDOWNS ==========
+document.getElementById('optionsMenuBtn')?.addEventListener('click', function(e) {
+  e.stopPropagation();
+  document.getElementById('optionsDropdown').classList.toggle('hidden');
+});
+document.getElementById('exportBtn')?.addEventListener('click', function(e) {
+  e.stopPropagation();
+  document.getElementById('exportDropdownMenu').classList.toggle('hidden');
+});
+document.addEventListener('click', function() {
+  document.getElementById('optionsDropdown')?.classList.add('hidden');
+  document.getElementById('exportDropdownMenu')?.classList.add('hidden');
+});
+
+// ========== EXPORT ==========
+function exportTableData(format) {
+  const rows = getFilteredRows();
+  let csv = 'Row,Source Account,Beneficiary Account,Amount (MWK),Reference,Status\n';
+  rows.forEach(row => {
+    const cells = row.querySelectorAll('td');
+    if (cells.length >= 6) {
+      csv += `"${cells[0].textContent.trim()}","${cells[1].textContent.trim()}","${cells[2].textContent.trim()}","${cells[3].textContent.trim().replace('MWK','').trim()}","${cells[4].textContent.trim()}","${cells[5].textContent.trim()}"\n`;
+    }
+  });
+  const ext  = format === 'excel' ? 'xls' : 'csv';
+  const mime = format === 'excel' ? 'application/vnd.ms-excel' : 'text/csv';
+  const blob = new Blob([csv], { type: mime });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href = url; a.download = `batch_transactions_{{ batch.reference_number }}.${ext}`; a.click();
+  URL.revokeObjectURL(url);
+  showToast(`Exported ${rows.length} transactions as ${format.toUpperCase()}`);
+}
+function copyTableData() {
+  const rows = getFilteredRows();
+  const text = rows.map(row => Array.from(row.querySelectorAll('td')).map(td => td.textContent.trim()).join('\t')).join('\n');
+  copyToClipboard(text, `Copied ${rows.length} transactions`);
+}
+
+// ========== DOCUMENT PREVIEW ==========
+function previewDocument(docId, fileName, fileType) {
+  const modal = document.getElementById('docPreviewModal');
+  document.getElementById('previewFileName').textContent = fileName;
+  document.getElementById('previewFileInfo').textContent = `${fileType.toUpperCase()} file • Loading preview...`;
+  document.getElementById('downloadDocBtn').onclick = () => downloadDocument(docId, fileName);
+  modal.classList.remove('hidden'); modal.classList.add('flex');
+  const content = document.getElementById('previewContent');
+  content.innerHTML = `<div class="flex flex-col items-center justify-center py-12"><div class="relative"><div class="w-12 h-12 border-4 border-orange-200 dark:border-orange-800 rounded-full"></div><div class="absolute top-0 left-0 w-12 h-12 border-4 border-orange-500 rounded-full animate-spin border-t-transparent"></div></div><p class="text-sm text-zinc-500 mt-4">Loading preview...</p></div>`;
+  setTimeout(() => {
+    if (['jpg','jpeg','png','gif'].includes(fileType)) {
+      content.innerHTML = `<img src="/media/documents/${docId}/download" class="max-w-full max-h-[500px] mx-auto rounded-lg" alt="${fileName}">`;
+    } else if (fileType === 'pdf') {
+      content.innerHTML = `<iframe src="/media/documents/${docId}/preview" class="w-full h-[500px] rounded-lg" frameborder="0"></iframe>`;
+    } else {
+      content.innerHTML = `<div class="flex flex-col items-center justify-center py-12 text-center"><svg class="w-16 h-16 text-zinc-400 mb-4" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z"/></svg><p class="text-zinc-500 font-medium">Preview not available</p><p class="text-xs text-zinc-400 mt-1">Click download to view this file</p></div>`;
+    }
+    document.getElementById('previewFileInfo').textContent = `${fileType.toUpperCase()} file`;
+  }, 800);
+}
+function closeDocPreview() {
+  document.getElementById('docPreviewModal').classList.add('hidden');
+  document.getElementById('docPreviewModal').classList.remove('flex');
+}
+function downloadDocument(docId, fileName) {
+  showLoading(true);
+  setTimeout(() => { showLoading(false); showToast(`Downloading ${fileName}...`); window.open(`/media/documents/${docId}/download`, '_blank'); }, 500);
+}
+
+// ========== MISC ==========
+function toggleFullscreen() {
+  if (!document.fullscreenElement) { document.documentElement.requestFullscreen(); showToast('Fullscreen enabled'); }
+  else { document.exitFullscreen(); showToast('Fullscreen exited'); }
+}
+function refreshPage() { showLoading(true); setTimeout(() => location.reload(), 500); }
+function copyPageLink() { copyToClipboard(window.location.href, 'Page link copied'); }
+
+document.getElementById('shareBatchBtn')?.addEventListener('click', () => {
+  if (navigator.share) {
+    navigator.share({ title: 'Batch Details', text: `Batch: {{ batch.name }} - {{ batch.reference_number }}`, url: window.location.href }).catch(() => copyPageLink());
+  } else { copyPageLink(); }
+});
+document.getElementById('exportFullReportBtn')?.addEventListener('click', () => {
+  showLoading(true);
+  setTimeout(() => { showLoading(false); showToast('Full report generation started'); }, 800);
+});
+document.getElementById('downloadAllDocsBtn')?.addEventListener('click', () => {
+  showLoading(true);
+  setTimeout(() => { showLoading(false); showToast('Downloading all documents...'); }, 500);
+});
+
+// ========== TIMELINE TOGGLE ==========
+document.getElementById('toggleTimelineView')?.addEventListener('click', function() {
+  isCompactTimeline = !isCompactTimeline;
+  const container = document.getElementById('timelineContainer');
+  if (isCompactTimeline) {
+    container.classList.add('max-h-[400px]', 'overflow-y-auto');
+    this.innerHTML = '<svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg> Expanded View';
+  } else {
+    container.classList.remove('max-h-[400px]', 'overflow-y-auto');
+    this.innerHTML = '<svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 4.5h18M3 12h18M3 19.5h18"/></svg> Compact View';
+  }
+});
+
+// ========== KEYBOARD SHORTCUTS ==========
+document.addEventListener('keydown', (e) => {
+  if (e.ctrlKey && e.key === 'p') { e.preventDefault(); window.print(); }
+  if (e.key === 'Escape') { closeDocPreview(); closeFilterModal(); }
+  if (e.ctrlKey && e.key === 'f') { e.preventDefault(); document.getElementById('txnSearch')?.focus(); }
+});
+
+// ========== INIT ==========
+document.addEventListener('DOMContentLoaded', render);
+</script>
+
+<style media="print">
+  @page { size: A4 landscape; margin: 1cm; }
+  body { background: white; padding: 0; margin: 0; }
+  .no-print, button, .print-hide { animation: none !important; display: none !important; }
+  .min-h-screen { background: white !important; padding: 0 !important; }
+  .rounded-xl, .rounded-2xl, .overflow-hidden { overflow: visible !important; break-inside: avoid; page-break-inside: avoid; }
+  .bg-white, .dark\:bg-zinc-900 { background: white !important; color: black !important; }
+  .border, .border-zinc-200, .border-zinc-800 { border: 1px solid #e5e5e5 !important; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { border: 1px solid #ddd; padding: 6px; }
+  .status-badge, .inline-flex { background: transparent !important; border: 1px solid #ccc !important; color: black !important; }
+</style>
+
 {% endblock %}

@@ -1,6 +1,6 @@
 {% extends "vfmBatchProcessing/normalUser/includes/base.html" %}
 
-{% block title %}Bulk Transactions{% endblock %}
+{% block title %}Batch Transactions{% endblock %}
 
 {% block content %}
 
@@ -26,9 +26,7 @@
 
 <div class="w-full select-none">
 
-  <div class="animate-panel-run relative overflow-hidden rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200/90 dark:border-zinc-800/90 p-4 mb-4
-              ,0_4px_12px_-4px_rgba(0,0,0,0.03),inset_0_1px_0_rgba(255,255,255,0.9)]
-              ,inset_0_1px_0_rgba(255,255,255,0.04)]">
+  <div class="animate-panel-run relative overflow-hidden rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200/90 dark:border-zinc-800/90 p-4 mb-4">
     
     <div class="animate-glaze-run [animation-delay:150ms] absolute -top-12 -right-12 w-32 h-32 bg-gradient-to-br from-orange-400/15 to-amber-400/0 dark:from-orange-600/5 rounded-full blur-3xl pointer-events-none"></div>
     <div class="animate-glaze-run [animation-delay:300ms] absolute -bottom-10 -left-10 w-28 h-28 bg-gradient-to-tr from-teal-400/15 to-emerald-400/0 dark:from-teal-600/5 rounded-full blur-3xl pointer-events-none"></div>
@@ -68,24 +66,21 @@
         </div>
       </div>
 
-      <div class="grid grid-cols-2 sm:grid-cols-5 gap-1.5" id="statsCards">
-        <!-- Stats cards will be populated by JavaScript from API -->
-      </div>
+      <div class="grid grid-cols-2 sm:grid-cols-5 gap-1.5" id="statsCards"></div>
     </div>
   </div>
 
   <div class="animate-element-run [animation-delay:600ms] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 mb-3">
     <div class="flex flex-1 flex-col sm:flex-row items-stretch sm:items-center gap-2">
-      <div class="relative flex-1 max-w-sm">
-        <div class="absolute inset-0 bg-white/80 dark:bg-zinc-800/80 backdrop-blur-md rounded-lg border border-zinc-300 dark:border-zinc-600 shadow-sm"></div>
-        <div class="relative flex items-center">
-          <svg class="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-zinc-500 dark:text-zinc-400" fill="currentColor" viewBox="0 0 20 20">
-            <path fill-rule="evenodd" d="M9 3.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11ZM2 9a7 7 0 1 1 12.452 4.391l3.328 3.329a.75.75 0 1 1-1.06 1.06l-3.329-3.328A7 7 0 0 1 2 9Z" clip-rule="evenodd"/>
+      <div class="relative flex-1 max-w-xs">
+        <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+          <svg class="h-4 w-4 text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z"/>
           </svg>
-          <input type="text" id="searchInput" placeholder="Search batches..." class="relative w-full h-8 pl-8 pr-3 rounded-lg text-xs bg-transparent text-zinc-800 dark:text-zinc-200 placeholder-zinc-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-orange-500/30 transition-all duration-200">
         </div>
+        <input type="text" id="searchInput" placeholder="Search batches..." 
+               class="w-full h-8 pl-9 pr-3 text-[11px] bg-white/60 dark:bg-zinc-800/60 backdrop-blur-md text-zinc-700 dark:text-zinc-300 rounded-lg border border-zinc-200 dark:border-zinc-700 focus:outline-none focus:ring-2 focus:ring-orange-600/20 transition-all">
       </div>
-      
       <div class="flex items-center gap-1.5">
         <div class="relative">
           <div class="absolute inset-0 bg-white/60 dark:bg-zinc-800/60 backdrop-blur-md rounded-lg"></div>
@@ -125,528 +120,476 @@
         </div>
       </div>
     </div>
-    
     <div class="flex items-center gap-1.5">
       <div class="relative flex items-center bg-white/60 dark:bg-zinc-800/60 backdrop-blur-md rounded-lg p-0.5">
-        <button class="px-2.5 py-1 text-[10px] font-medium rounded-md bg-white dark:bg-zinc-700 text-zinc-800 dark:text-white shadow-sm transition-all duration-200">Table</button>
-        <button class="px-2.5 py-1 text-[10px] font-medium rounded-md text-zinc-500 dark:text-zinc-400 hover:text-zinc-700 transition-all duration-200">Grid</button>
+        <button class="px-2.5 py-1 text-[10px] font-medium rounded-md bg-white dark:bg-zinc-700 text-zinc-800 dark:text-white shadow-sm">Table</button>
+        <button class="px-2.5 py-1 text-[10px] font-medium rounded-md text-zinc-500 dark:text-zinc-400 hover:text-zinc-700">Grid</button>
       </div>
     </div>
   </div>
   
 </div>
-  <!-- Skeleton Loader -->
-  <div id="skeletonLoader" class="space-y-0">
-    <div class="overflow-x-auto w-full" style="max-height:600px;">
-      <table class="w-full text-left border-collapse whitespace-nowrap">
-        <thead>
-          <tr class="border-b border-zinc-200 dark:border-zinc-800">
-            <th class="py-2 px-2 first:pl-0 last:pr-0"><div class="skel-line w-20"></div></th>
-            <th class="py-2 px-2 first:pl-0 last:pr-0"><div class="skel-line w-12"></div></th>
-            <th class="py-2 px-2 first:pl-0 last:pr-0"><div class="skel-line w-10"></div></th>
-            <th class="py-2 px-2 first:pl-0 last:pr-0"><div class="skel-line w-16"></div></th>
-            <th class="py-2 px-2 first:pl-0 last:pr-0"><div class="skel-line w-20"></div></th>
-            <th class="py-2 px-2 first:pl-0 last:pr-0"><div class="skel-line w-20"></div></th>
-            <th class="py-2 px-2 first:pl-0 last:pr-0"><div class="skel-line w-16"></div></th>
-            <th class="py-2 px-2 first:pl-0 last:pr-0"><div class="skel-line w-14"></div></th>
-            <th class="py-2 px-2 first:pl-0 last:pr-0"><div class="skel-line w-14"></div></th>
-            <th class="py-2 px-2 first:pl-0 last:pr-0"><div class="skel-line w-14"></div></th>
-            <th class="py-2 px-2 first:pl-0 last:pr-0 w-8"></th>
-          </tr>
-        </thead>
-        <tbody class="divide-y divide-zinc-200 dark:divide-zinc-800">
-          {% for i in "12345678901234567890" %}
-          <tr>
-            <td class="py-2 px-2 first:pl-0 last:pr-0"><div class="flex items-center gap-2"><div class="skel-block w-6 h-6 rounded-md"></div><div><div class="skel-line w-28 mb-1.5"></div><div class="skel-line w-16" style="height:8px;"></div></div></div></td>
-            <td class="py-2 px-2 first:pl-0 last:pr-0"><div class="skel-line w-14"></div></td>
-            <td class="py-2 px-2 first:pl-0 last:pr-0"><div class="skel-line w-8"></div></td>
-            <td class="py-2 px-2 first:pl-0 last:pr-0"><div class="skel-line w-20"></div></td>
-            <td class="py-2 px-2 first:pl-0 last:pr-0"><div class="flex flex-col gap-1"><div class="flex items-center gap-1"><div class="skel-circle w-4 h-4"></div><div class="skel-line w-10"></div></div><div class="flex items-center gap-1"><div class="skel-circle w-4 h-4"></div><div class="skel-line w-10"></div></div></div></td>
-            <td class="py-2 px-2 first:pl-0 last:pr-0"><div class="flex items-center gap-1"><div class="skel-circle w-5 h-5"></div><div class="skel-circle w-5 h-5"></div><div class="skel-line w-6"></div></div></td>
-            <td class="py-2 px-2 first:pl-0 last:pr-0"><div class="skel-block w-16 h-4 rounded"></div></td>
-            <td class="py-2 px-2 first:pl-0 last:pr-0"><div class="skel-line w-12"></div></td>
-            <td class="py-2 px-2 first:pl-0 last:pr-0"><div class="flex flex-col gap-1"><div class="skel-line w-12"></div><div class="skel-line w-16" style="height:8px;"></div></div></td>
-            <td class="py-2 px-2 first:pl-0 last:pr-0"><div class="skel-line w-12"></div></td>
-            <td class="py-2 px-2 first:pl-0 last:pr-0"></td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-  </div>
 
-  <!-- Empty State -->
-  <div id="emptyState" class="hidden py-16 text-center">
-    <svg class="size-12 mx-auto mb-3 text-zinc-300 dark:text-zinc-600" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20.25 7.5l-.625 10.632a2.25 2.25 0 01-2.247 2.118H6.622a2.25 2.25 0 01-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125z"/></svg>
-    <p class="text-sm font-medium text-zinc-600 dark:text-zinc-400">No batches found</p>
-    <p class="text-xs text-zinc-400 dark:text-zinc-500 mt-1">Create a new batch to get started</p>
-    <a href="{% url 'vfmBatchProcessing:create_batch_transaction' %}" class="inline-flex items-center gap-1.5 mt-4 px-3 h-7 bg-orange-500 text-white text-[11px] font-medium rounded-md">New Batch</a>
-  </div>
-
-  <!-- Actual Table -->
-  <div id="tableContent" class="hidden">
-    <div class="overflow-auto w-full" style="max-height:600px;" id="tableScroll">
-      <table class="w-full text-left border-collapse whitespace-nowrap">
-        <thead class="sticky top-0 z-10 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-sm">
-          <tr class="border-b border-zinc-200 dark:border-zinc-800 text-[11px] font-medium text-zinc-800 dark:text-white">
-            <th class="py-2 px-2 first:pl-0 cursor-pointer select-none hover:text-zinc-500" data-sort="name">Batch</th>
-            <th class="py-2 px-2 cursor-pointer select-none hover:text-zinc-500" data-sort="reference_number">Ref</th>
-            <th class="py-2 px-2 cursor-pointer select-none hover:text-zinc-500" data-sort="total_transactions">Txns</th>
-            <th class="py-2 px-2">Valid/Invalid</th>
-            <th class="py-2 px-2 cursor-pointer select-none hover:text-zinc-500" data-sort="total_amount">Amount</th>
-            <th class="py-2 px-2">Authorization</th>
-            <th class="py-2 px-2">Authorizers</th>
-            <th class="py-2 px-2 cursor-pointer select-none hover:text-zinc-500" data-sort="status">Status</th>
-            <th class="py-2 px-2 cursor-pointer select-none hover:text-zinc-500" data-sort="created_at">Created</th>
-            <th class="py-2 px-2 cursor-pointer select-none hover:text-zinc-500" data-sort="updated_at">Modified</th>
-            <th class="py-2 px-2">Created By</th>
-            <th class="py-2 px-2 last:pr-0 w-8"></th>
-          </tr>
-        </thead>
-        <tbody class="divide-y divide-zinc-200 dark:divide-zinc-800" id="batchTableBody">
-          <!-- Batch rows will be populated by JavaScript from API -->
-        </tbody>
-      </table>
-    </div>
-
-    <!-- Pagination -->
-    <div class="flex items-center justify-between py-2.5 border-t border-zinc-200 dark:border-zinc-800 mt-2" id="paginationContainer">
-      <!-- Pagination will be populated by JavaScript -->
-    </div>
-  </div>
-
+<!-- Authorization Popover -->
+<div id="authPopover" class="fixed hidden z-[9999] bg-white dark:bg-zinc-800 rounded-lg shadow-2xl border border-zinc-200 dark:border-zinc-700 p-3 min-w-[260px] max-w-[300px] transition-all duration-200 opacity-0 scale-95" role="tooltip">
+  <div id="authPopoverArrow" class="absolute w-2.5 h-2.5 bg-white dark:bg-zinc-800 border-l border-t border-zinc-200 dark:border-zinc-700 transform rotate-45"></div>
+  <button onclick="closeAuthPopover()" class="absolute top-2 right-2 p-0.5 rounded hover:bg-zinc-100 dark:hover:bg-zinc-700 transition-colors text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300">
+    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+  </button>
+  <div id="authPopoverContent" class="text-[10px]"></div>
 </div>
 
-<!-- ═══ POPOVERS (rendered once, moved by JS) ═══ -->
-<div id="popover-container" class="hidden">
-  <!-- Popover templates will be added dynamically by backend API -->
+<div id="skeletonLoader" class="space-y-0">
+  <div class="overflow-x-auto w-full" style="max-height:600px;">
+    <table class="w-full text-left border-collapse whitespace-nowrap">
+      <thead><tr class="border-b border-zinc-200 dark:border-zinc-800"><th class="py-2 px-2"><div class="skel-line w-20"></div></th><th class="py-2 px-2"><div class="skel-line w-12"></div></th><th class="py-2 px-2"><div class="skel-line w-10"></div></th><th class="py-2 px-2"><div class="skel-line w-16"></div></th><th class="py-2 px-2"><div class="skel-line w-20"></div></th><th class="py-2 px-2"><div class="skel-line w-20"></div></th><th class="py-2 px-2"><div class="skel-line w-16"></div></th><th class="py-2 px-2"><div class="skel-line w-14"></div></th><th class="py-2 px-2"><div class="skel-line w-14"></div></th><th class="py-2 px-2"><div class="skel-line w-14"></div></th><th class="py-2 px-2 w-8"></th></tr></thead>
+      <tbody class="divide-y divide-zinc-200 dark:divide-zinc-800">
+        {% for i in "12345678901234567890" %}<tr><td class="py-2 px-2"><div class="flex items-center gap-2"><div class="skel-block w-6 h-6 rounded-md"></div><div><div class="skel-line w-28 mb-1.5"></div><div class="skel-line w-16" style="height:8px;"></div></div></div></td><td class="py-2 px-2"><div class="skel-line w-14"></div></td><td class="py-2 px-2"><div class="skel-line w-8"></div></td><td class="py-2 px-2"><div class="skel-line w-20"></div></td><td class="py-2 px-2"><div class="flex flex-col gap-1"><div class="flex items-center gap-1"><div class="skel-circle w-4 h-4"></div><div class="skel-line w-10"></div></div><div class="flex items-center gap-1"><div class="skel-circle w-4 h-4"></div><div class="skel-line w-10"></div></div></div></td><td class="py-2 px-2"><div class="flex items-center gap-1"><div class="skel-circle w-5 h-5"></div><div class="skel-circle w-5 h-5"></div><div class="skel-line w-6"></div></div></td><td class="py-2 px-2"><div class="skel-block w-16 h-4 rounded"></div></td><td class="py-2 px-2"><div class="skel-line w-12"></div></td><td class="py-2 px-2"><div class="flex flex-col gap-1"><div class="skel-line w-12"></div><div class="skel-line w-16" style="height:8px;"></div></div></td><td class="py-2 px-2"><div class="skel-line w-12"></div></td><td class="py-2 px-2"></td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
 </div>
 
-<!-- popover panel is injected into document.body by JS so position:fixed works correctly -->
+<div id="emptyState" class="hidden py-16 text-center">
+  <svg class="size-12 mx-auto mb-3 text-zinc-300 dark:text-zinc-600" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20.25 7.5l-.625 10.632a2.25 2.25 0 01-2.247 2.118H6.622a2.25 2.25 0 01-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125z"/></svg>
+  <p class="text-sm font-medium text-zinc-600 dark:text-zinc-400">No batches found</p>
+  <p class="text-xs text-zinc-400 dark:text-zinc-500 mt-1">Create a new batch to get started</p>
+  <a href="{% url 'vfmBatchProcessing:create_batch_transaction' %}" class="inline-flex items-center gap-1.5 mt-4 px-3 h-7 bg-orange-500 text-white text-[11px] font-medium rounded-md">New Batch</a>
+</div>
+
+<div id="tableContent" class="hidden">
+  <div class="overflow-auto w-full" style="max-height:600px;" id="tableScroll">
+    <table class="w-full text-left border-collapse whitespace-nowrap">
+      <thead class="sticky top-0 z-10 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-sm">
+        <tr class="border-b border-zinc-200 dark:border-zinc-800 text-[11px] font-medium text-zinc-800 dark:text-white">
+          <th class="py-2 px-2 first:pl-0 cursor-pointer select-none hover:text-zinc-500" data-sort="name">Batch</th>
+          <th class="py-2 px-2 cursor-pointer select-none hover:text-zinc-500" data-sort="reference_number">Ref</th>
+          <th class="py-2 px-2 cursor-pointer select-none hover:text-zinc-500" data-sort="total_transactions">Txns</th>
+          <th class="py-2 px-2">Valid/Invalid</th>
+          <th class="py-2 px-2 cursor-pointer select-none hover:text-zinc-500" data-sort="total_amount">Amount</th>
+          <th class="py-2 px-2 cursor-pointer select-none hover:text-orange-600 transition-colors">Authorization</th>
+          <th class="py-2 px-2 cursor-pointer select-none hover:text-blue-600 transition-colors">Authorizers</th>
+          <th class="py-2 px-2 cursor-pointer select-none hover:text-zinc-500" data-sort="status">Status</th>
+          <th class="py-2 px-2 cursor-pointer select-none hover:text-zinc-500" data-sort="created_at">Created</th>
+          <th class="py-2 px-2 cursor-pointer select-none hover:text-zinc-500" data-sort="updated_at">Modified</th>
+          <th class="py-2 px-2">Created By</th>
+          <th class="py-2 px-2 last:pr-0 w-8"></th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-zinc-200 dark:divide-zinc-800" id="batchTableBody"></tbody>
+    </table>
+  </div>
+  <div class="flex items-center justify-between py-2.5 border-t border-zinc-200 dark:border-zinc-800 mt-2" id="paginationContainer"></div>
+</div>
+
+</div>
 
 <style>
-  /* ── Skeleton ── */
   .skel-line,.skel-block,.skel-circle{background:linear-gradient(90deg,#e4e4e7 25%,#f4f4f5 50%,#e4e4e7 75%);background-size:200% 100%;animation:shimmer 1.8s ease-in-out infinite;border-radius:3px;}
-  .skel-line{height:10px;}
-  .skel-circle{border-radius:50%;}
+  .skel-line{height:10px;}.skel-circle{border-radius:50%;}
   .dark .skel-line,.dark .skel-block,.dark .skel-circle{background:linear-gradient(90deg,#3f3f46 25%,#52525b 50%,#3f3f46 75%);background-size:200% 100%;}
   @keyframes shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
-
-  /* ── Row fade-in ── */
   @keyframes rowIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
   .row-visible{animation:rowIn 0.35s ease-out both;}
-
-  /* ── Scrollbar ── */
-  #tableScroll::-webkit-scrollbar{width:5px;height:5px;}
-  #tableScroll::-webkit-scrollbar-track{background:transparent;}
-  #tableScroll::-webkit-scrollbar-thumb{background:#d1d5db;border-radius:3px;}
+  #tableScroll::-webkit-scrollbar{width:5px;height:5px;}#tableScroll::-webkit-scrollbar-track{background:transparent;}#tableScroll::-webkit-scrollbar-thumb{background:#d1d5db;border-radius:3px;}
   .dark #tableScroll::-webkit-scrollbar-thumb{background:#4b5563;}
-
-  /* ── Pulse (status badge) ── */
-  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.65}}
-  .animate-pulse{animation:pulse 2s cubic-bezier(.4,0,.6,1) infinite;}
-
-  /* ── Spin ── */
-  @keyframes spin{to{transform:rotate(360deg)}}
-  .animate-spin{animation:spin .9s linear infinite;}
-
-  /* ── Popover panel (created by JS, appended to body) ── */
-  #vfm-popover {
-    position: fixed;
-    z-index: 9999;
-    background: white;
-    border: 1px solid rgb(228 228 231);
-    border-radius: 12px;
-    box-shadow: 0 10px 40px rgba(0,0,0,0.12), 0 2px 8px rgba(0,0,0,0.06);
-    padding: 16px;
-    min-width: 200px;
-    pointer-events: auto;
-    transition: opacity 0.15s ease;
-  }
-  .dark #vfm-popover {
-    background: #18181b;
-    border-color: rgb(63 63 70);
-    box-shadow: 0 10px 40px rgba(0,0,0,0.4), 0 2px 8px rgba(0,0,0,0.2);
-  }
-  /* Arrow */
-  #vfm-popover::before {
-    content: '';
-    position: absolute;
-    width: 9px; height: 9px;
-    left: var(--arrow-x, 20px);
-    background: white;
-    border-left: 1px solid rgb(228 228 231);
-    border-top: 1px solid rgb(228 228 231);
-    transform: rotate(45deg);
-    top: -5px;
-  }
-  .dark #vfm-popover::before { background: #18181b; border-color: rgb(63 63 70); }
-  #vfm-popover.arrow-down::before { top: auto; bottom: -5px; transform: rotate(225deg); }
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.65}}.animate-pulse{animation:pulse 2s cubic-bezier(.4,0,.6,1) infinite;}
+  @keyframes spin{to{transform:rotate(360deg)}}.animate-spin{animation:spin .9s linear infinite;}
+  .custom-scrollbar::-webkit-scrollbar{width:3px;}.custom-scrollbar::-webkit-scrollbar-track{background:transparent;}.custom-scrollbar::-webkit-scrollbar-thumb{background:#d1d5db;border-radius:3px;}
+  .dark .custom-scrollbar::-webkit-scrollbar-thumb{background:#52525b;}
 </style>
 
 <script>
-document.addEventListener('DOMContentLoaded', function () {
+// ═══════════════════════════════════════════════════════════════
+// Authorization Popover
+// ═══════════════════════════════════════════════════════════════
 
-  /* ── 1. Popover system — position:fixed, viewport coords, panel on body ── */
+function closeAuthPopover() {
+  const popover = document.getElementById('authPopover');
+  popover.style.opacity = '0';
+  popover.style.transform = 'scale(0.95)';
+  setTimeout(() => popover.classList.add('hidden'), 200);
+}
 
-  /* Create panel once and append to body so position:fixed works correctly
-     with no interference from scrolling ancestors or stacking contexts.     */
-  const panel = document.createElement('div');
-  panel.id = 'vfm-popover';
-  panel.setAttribute('role', 'tooltip');
-  panel.style.opacity = '0';
-  panel.style.display = 'none';
-
-  const closeBtn = document.createElement('button');
-  closeBtn.id = 'popover-close';
-  closeBtn.setAttribute('aria-label', 'Close');
-  closeBtn.style.cssText = 'position:absolute;top:8px;right:8px;width:20px;height:20px;display:flex;align-items:center;justify-content:center;border-radius:4px;border:none;background:transparent;cursor:pointer;color:#9ca3af;';
-  closeBtn.innerHTML = '<svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/></svg>';
-  panel.appendChild(closeBtn);
-  document.body.appendChild(panel);
-
-  let activeBtn = null;
-  let hideTimer = null;
-
-  function showPopover(trigger) {
-    clearTimeout(hideTimer);
-
-    const id     = trigger.getAttribute('data-popover');
-    const source = document.getElementById(id);
-    if (!source) return;
-
-    /* Swap content — remove everything except closeBtn */
-    Array.from(panel.childNodes).forEach(n => { if (n !== closeBtn) panel.removeChild(n); });
-    const clone = source.cloneNode(true);
-    clone.style.display = '';
-    panel.appendChild(clone);
-
-    /* Show panel off-screen first so we can measure it */
-    panel.style.display  = 'block';
-    panel.style.opacity  = '0';
-    panel.style.left     = '-9999px';
-    panel.style.top      = '-9999px';
-    panel.style.width    = '320px';
-
-    /* All coords are pure viewport — no scroll offsets needed with position:fixed */
-    const r          = trigger.getBoundingClientRect();
-    const triggerCX  = r.left + r.width  / 2;
-    const triggerCY  = r.top  + r.height / 2;
-
-    const pWidth     = 320;
-    const gap        = 10;
-    const arrowSize  = 9;
-    const arrowPad   = 16;  /* min px from panel edge to arrow centre */
-
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
-
-    /* Panel left — try to centre under trigger, clamp to viewport */
-    let left = triggerCX - pWidth / 2;
-    left = Math.max(8, Math.min(left, vw - pWidth - 8));
-
-    /* Arrow x = where the trigger centre falls relative to panel left */
-    let arrowX = triggerCX - left;
-    arrowX = Math.max(arrowPad, Math.min(arrowX, pWidth - arrowPad - arrowSize));
-
-    /* Decide above or below */
-    const panelH     = panel.offsetHeight || 260;
-    const spaceBelow = vh - r.bottom;
-    const goAbove    = spaceBelow < panelH + gap + 20 && r.top > panelH + gap + 20;
-
-    let top;
-    if (goAbove) {
-      top = r.top - panelH - gap;
-      panel.classList.add('arrow-down');
-    } else {
-      top = r.bottom + gap;
-      panel.classList.remove('arrow-down');
-    }
-
-    /* Clamp top to viewport */
-    top = Math.max(8, Math.min(top, vh - panelH - 8));
-
-    panel.style.left = left + 'px';
-    panel.style.top  = top  + 'px';
-    panel.style.setProperty('--arrow-x', arrowX + 'px');
-
-    requestAnimationFrame(() => { panel.style.opacity = '1'; });
-    activeBtn = trigger;
+function positionPopover(trigger, popover, arrow) {
+  const triggerRect = trigger.getBoundingClientRect();
+  const popoverWidth = 280, gap = 6;
+  let left = triggerRect.left + (triggerRect.width / 2) - (popoverWidth / 2);
+  let top = triggerRect.bottom + gap;
+  if (left < 8) left = 8;
+  if (left + popoverWidth > window.innerWidth - 8) left = window.innerWidth - popoverWidth - 8;
+  popover.style.left = `${left}px`; popover.style.top = `${top}px`;
+  const popoverHeight = popover.offsetHeight || 200;
+  if (top + popoverHeight > window.innerHeight - 8) {
+    top = triggerRect.top - popoverHeight - gap;
+    arrow.style.top = 'auto'; arrow.style.bottom = '-4px'; arrow.style.transform = 'rotate(225deg)';
+  } else {
+    arrow.style.top = '-4px'; arrow.style.bottom = 'auto'; arrow.style.transform = 'rotate(45deg)';
   }
+  const arrowLeft = triggerRect.left + (triggerRect.width / 2) - left - 4;
+  arrow.style.left = `${Math.max(10, Math.min(arrowLeft, popoverWidth - 20))}px`;
+  popover.style.left = `${left}px`; popover.style.top = `${top}px`;
+}
 
-  function hidePopover() {
-    hideTimer = setTimeout(() => {
-      panel.style.opacity = '0';
-      setTimeout(() => { if (panel.style.opacity === '0') panel.style.display = 'none'; }, 150);
-      activeBtn = null;
-    }, 80);
-  }
+function renderAuthContent(content, batchName, refNumber, groups) {
+  content.innerHTML = `
+    <div class="mb-2 pr-5">
+      <h3 class="text-xs font-semibold text-zinc-900 dark:text-white flex items-center gap-1.5">
+        <svg class="w-3.5 h-3.5 text-orange-500 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z"/>
+        </svg>
+        <span class="truncate">${batchName || 'Batch'}</span>
+      </h3>
+      <p class="text-[9px] text-zinc-500 dark:text-zinc-400 mt-0.5 ml-5">${refNumber || ''}</p>
+    </div>
+    ${groups.length > 0 ? `
+      <div class="space-y-2 max-h-[320px] overflow-y-auto pr-1 custom-scrollbar">
+        ${groups.map(group => {
+          const isComplete = (group.approvals_count || 0) >= (group.required_approvals || 1);
+          return `
+          <div class="bg-zinc-50/80 dark:bg-zinc-800/50 rounded-lg p-2 border ${isComplete ? 'border-green-200/50 dark:border-green-800/30' : 'border-zinc-200/50 dark:border-zinc-700/50'}">
+            <div class="flex items-center justify-between mb-1.5">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <div class="w-5 h-5 rounded ${isComplete ? 'bg-gradient-to-br from-green-400 to-green-600' : 'bg-gradient-to-br from-orange-400 to-orange-600'} flex items-center justify-center flex-shrink-0">
+                  <span class="text-[7px] font-bold text-white">${group.approvals_count}</span>
+                </div>
+                <span class="text-[10px] font-medium text-zinc-700 dark:text-zinc-300 truncate">${group.group_name}</span>
+              </div>
+              <span class="text-[9px] ${isComplete ? 'text-green-600 dark:text-green-400' : 'text-amber-600 dark:text-amber-400'} font-medium flex-shrink-0 ml-2">
+                ${group.approvals_count}/${group.required_approvals}${isComplete ? ' ✓' : ''}
+              </span>
+            </div>
+            <div class="space-y-0.5">
+              ${(group.members || []).length > 0 ? group.members.map(m => `
+                <div class="flex items-center justify-between py-1 px-1.5 rounded text-[10px] ${m.has_approved ? 'bg-green-50/50 dark:bg-green-900/10' : 'bg-white/50 dark:bg-zinc-700/30'}">
+                  <div class="flex items-center gap-1.5 min-w-0">
+                    <div class="w-5 h-5 rounded-full flex-shrink-0 ${m.has_approved ? 'bg-green-100 text-green-700 ring-1 ring-green-300/50' : 'bg-zinc-200 dark:bg-zinc-600 text-zinc-600 dark:text-zinc-300'} flex items-center justify-center">
+                      <span class="text-[7px] font-bold">${m.initials}</span>
+                    </div>
+                    <span class="truncate text-zinc-800 dark:text-zinc-200">${m.name}</span>
+                  </div>
+                  <div class="flex items-center gap-1 flex-shrink-0 ml-1.5">
+                    ${m.has_approved ? '<span class="w-1.5 h-1.5 rounded-full bg-green-500"></span>' : '<span class="w-1.5 h-1.5 rounded-full bg-zinc-300 dark:bg-zinc-500"></span>'}
+                    <span class="text-[9px] ${m.has_approved ? 'text-green-600 dark:text-green-400' : 'text-zinc-400 dark:text-zinc-500'}">${m.has_approved ? 'Approved' : 'Pending'}</span>
+                  </div>
+                </div>
+              `).join('') : '<div class="text-[9px] text-zinc-400 dark:text-zinc-500 py-1.5 px-1.5 text-center italic">No authorizers assigned</div>'}
+            </div>
+          </div>`;
+        }).join('')}
+      </div>
+    ` : '<div class="text-[10px] text-zinc-400 dark:text-zinc-500 py-4 text-center">No authorization groups configured</div>'}
+  `;
+}
 
-  /* Close button hover style */
-  closeBtn.addEventListener('mouseenter', () => { closeBtn.style.background = 'rgba(0,0,0,0.06)'; closeBtn.style.color = '#374151'; });
-  closeBtn.addEventListener('mouseleave', () => { closeBtn.style.background = 'transparent'; closeBtn.style.color = '#9ca3af'; });
-
-  /* Click triggers */
-  document.addEventListener('click', function (e) {
-    const trigger = e.target.closest('.popover-trigger');
-    if (trigger) {
-      e.stopPropagation();
-      if (activeBtn === trigger) { hidePopover(); return; }
-      showPopover(trigger);
-      return;
+async function showAuthPopover(trigger, batchId) {
+  const popover = document.getElementById('authPopover');
+  const content = document.getElementById('authPopoverContent');
+  const arrow = document.getElementById('authPopoverArrow');
+  
+  // Show loading spinner
+  content.innerHTML = '<div class="flex items-center justify-center py-4"><div class="w-5 h-5 border-2 border-orange-500 rounded-full animate-spin border-t-transparent"></div></div>';
+  positionPopover(trigger, popover, arrow);
+  popover.classList.remove('hidden');
+  popover.style.opacity = '1';
+  popover.style.transform = 'scale(1)';
+  
+  const cachedData = window.batchDataCache[batchId];
+  
+  try {
+    // Fetch the batch detail page which has approval groups with members
+    const detailUrl = `/vfmBatchProcessing/transactions/batch/${batchId}/details/`;
+    const response = await fetch(detailUrl);
+    
+    if (response.ok) {
+      const html = await response.text();
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(html, 'text/html');
+      
+      // Find all tables in the page
+      const tables = doc.querySelectorAll('table');
+      const groups = [];
+      
+      tables.forEach(table => {
+        const headers = table.querySelectorAll('th');
+        const headerTexts = Array.from(headers).map(h => h.textContent.trim().toLowerCase());
+        
+        // Check if this is an approval workflow table (has Authorizer, Status columns)
+        const isApprovalTable = headerTexts.some(h => h.includes('authorizer') || h.includes('approver')) &&
+                                headerTexts.some(h => h.includes('status'));
+        
+        if (isApprovalTable) {
+          // Find the group name by looking at preceding elements
+          let groupNameEl = table.closest('.border, .rounded-xl, [class*="border"]')?.querySelector('.text-sm.font-bold, .font-bold, h4, [class*="font-bold"]');
+          let groupName = groupNameEl?.textContent?.trim() || '';
+          
+          // Find progress
+          let progressEl = table.closest('.border, .rounded-xl, [class*="border"]')?.querySelector('.text-\\[10px\\].font-bold, [class*="progress"]');
+          let progressText = progressEl?.textContent?.trim() || '0/1';
+          
+          // If no group name found, try looking in the whole document for nearby elements
+          if (!groupName) {
+            const allBold = doc.querySelectorAll('.text-sm.font-bold, .font-bold');
+            allBold.forEach(el => {
+              const rect = el.getBoundingClientRect();
+              const tableRect = table.getBoundingClientRect();
+              // Check if the bold text is above the table
+              if (rect.bottom <= tableRect.top && rect.bottom > tableRect.top - 100) {
+                groupName = el.textContent.trim();
+              }
+            });
+          }
+          
+          // Parse members from table rows
+          const rows = table.querySelectorAll('tbody tr');
+          const members = [];
+          
+          rows.forEach(row => {
+            const cells = row.querySelectorAll('td');
+            if (cells.length >= 4) {
+              // Get name from first cell
+              const nameEl = cells[0].querySelector('.text-xs.font-medium, [class*="font-medium"]');
+              const name = nameEl?.textContent?.trim();
+              
+              if (name && name.length > 0) {
+                // Get initials
+                const initialsEl = cells[0].querySelector('.text-\\[9px\\].font-bold, [class*="font-bold"]');
+                const initials = initialsEl?.textContent?.trim() || name.substring(0, 2).toUpperCase();
+                
+                // Get status from third cell (usually)
+                const statusCell = cells[2] || cells[1];
+                const statusText = statusCell?.textContent?.toLowerCase() || '';
+                const hasApproved = statusText.includes('approved');
+                
+                // Get date from fourth cell
+                const dateCell = cells[3] || cells[2];
+                const dateText = dateCell?.textContent?.trim();
+                const approvedAt = dateText && dateText !== '—' && dateText !== '-' ? dateText : null;
+                
+                members.push({
+                  name: name,
+                  initials: initials,
+                  has_approved: hasApproved,
+                  approved_at: approvedAt
+                });
+              }
+            }
+          });
+          
+          if (groupName || members.length > 0) {
+            const [approved, required] = progressText.split('/').map(n => parseInt(n) || 0);
+            groups.push({
+              group_name: groupName || `Group ${groups.length + 1}`,
+              approvals_count: approved || members.filter(m => m.has_approved).length,
+              required_approvals: required || 1,
+              members: members
+            });
+          }
+        }
+      });
+      
+      // If we found groups with members, render them
+      if (groups.length > 0 && groups.some(g => g.members.length > 0)) {
+        renderAuthContent(content, cachedData?.name || '', cachedData?.reference_number || '', groups);
+        setTimeout(() => positionPopover(trigger, popover, arrow), 100);
+        return;
+      }
+      
+      // Try alternative: look for approval group cards specifically
+      const approvalSection = doc.querySelector('[class*="approval"], [class*="Approval"]');
+      if (approvalSection) {
+        const groupCards = approvalSection.querySelectorAll('.grid > div');
+        groupCards.forEach(card => {
+          const groupName = card.querySelector('.text-sm.font-bold, .font-bold')?.textContent?.trim();
+          const progress = card.querySelector('.text-\\[10px\\].font-bold')?.textContent?.trim();
+          const rows = card.querySelectorAll('tbody tr');
+          const members = [];
+          
+          rows.forEach(row => {
+            const cells = row.querySelectorAll('td');
+            if (cells.length >= 4) {
+              const name = cells[0].querySelector('.text-xs.font-medium')?.textContent?.trim();
+              if (name) {
+                members.push({
+                  name: name,
+                  initials: cells[0].querySelector('.text-\\[9px\\].font-bold')?.textContent?.trim() || name.substring(0, 2).toUpperCase(),
+                  has_approved: cells[2]?.textContent?.toLowerCase().includes('approved') || false,
+                  approved_at: cells[3]?.textContent?.trim() || null
+                });
+              }
+            }
+          });
+          
+          if (groupName || members.length > 0) {
+            const [approved, required] = (progress || '0/1').split('/').map(n => parseInt(n) || 0);
+            groups.push({
+              group_name: groupName || `Group ${groups.length + 1}`,
+              approvals_count: approved,
+              required_approvals: required || 1,
+              members: members
+            });
+          }
+        });
+      }
+      
+      if (groups.length > 0 && groups.some(g => g.members.length > 0)) {
+        renderAuthContent(content, cachedData?.name || '', cachedData?.reference_number || '', groups);
+        setTimeout(() => positionPopover(trigger, popover, arrow), 100);
+        return;
+      }
     }
-    if (!panel.contains(e.target)) hidePopover();
+  } catch (e) {
+    console.error('Error fetching detail page:', e);
+  }
+  
+  // Fallback: try to use cached data with all possible member locations
+  const fallbackGroups = (cachedData?.approval_groups || []).map(g => {
+    const nestedMembers = g.members || g.approvers || g.authorizers || g.approval_members || [];
+    const members = nestedMembers.map(m => ({
+      name: m.name || m.user_name || m.full_name || (m.user?.full_name || m.user?.username || m.user?.name) || 'Unknown',
+      initials: m.initials || (m.name || 'U').substring(0, 2).toUpperCase(),
+      has_approved: m.has_approved || m.approved || false,
+      approved_at: m.approved_at || m.approval_date || null
+    }));
+    
+    // If no nested members, try flat authorizers with matching group_id
+    if (members.length === 0 && cachedData?.authorizers) {
+      cachedData.authorizers.forEach(a => {
+        if (a.group_id == g.id || a.approval_group_id == g.id || a.group_name === g.group_name) {
+          members.push({
+            name: a.name || a.user_name || 'Unknown',
+            initials: a.initials || (a.name || 'U').substring(0, 2).toUpperCase(),
+            has_approved: a.has_approved || false,
+            approved_at: a.approved_at || null
+          });
+        }
+      });
+    }
+    
+    return {
+      group_name: g.group_name || g.name || 'Group',
+      approvals_count: g.approvals_count || 0,
+      required_approvals: g.required_approvals || 1,
+      members: members
+    };
   });
+  
+  renderAuthContent(content, cachedData?.name || '', cachedData?.reference_number || '', fallbackGroups);
+  setTimeout(() => positionPopover(trigger, popover, arrow), 100);
+}
 
-  closeBtn.addEventListener('click', (e) => { e.stopPropagation(); hidePopover(); });
-
-  /* Close on any scroll or Escape */
-  document.addEventListener('scroll', hidePopover, { passive: true, capture: true });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') hidePopover(); });
-
-  // ═══════════════════════════════════════════════════════════════
-  // API — database-driven batch list
-  // ═══════════════════════════════════════════════════════════════
+document.addEventListener('DOMContentLoaded', function () {
+  document.addEventListener('click', function(e) {
+    const popover = document.getElementById('authPopover');
+    if (!popover.classList.contains('hidden') && !popover.contains(e.target) && !e.target.closest('.auth-trigger')) {
+      closeAuthPopover();
+    }
+  });
+  document.addEventListener('keydown', function(e) { if (e.key === 'Escape') closeAuthPopover(); });
+  window.addEventListener('scroll', closeAuthPopover, { passive: true });
 
   const API_STATS_URL = "{% url 'vfmBatchProcessing:api_batch_stats' %}";
   const API_LIST_URL = "{% url 'vfmBatchProcessing:api_batch_list' %}";
 
-  let currentPage = 1;
-  let currentSort = 'created_at';
-  let currentOrder = 'desc';
-  let searchTimeout = null;
-  let dataLoaded = false;
+  let currentPage = 1, currentSort = 'created_at', currentOrder = 'desc', searchTimeout = null, dataLoaded = false;
+  window.batchDataCache = {};
 
   function formatAmount(amount) {
     if (amount >= 1000000) return (amount / 1000000).toFixed(2) + 'M';
     if (amount >= 1000) return (amount / 1000).toFixed(1) + 'K';
     return amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
-
-  function formatValue(val) {
-    if (val >= 1000000) return (val / 1000000).toFixed(1) + 'M';
-    if (val >= 1000) return (val / 1000).toFixed(1) + 'K';
-    return val.toFixed(0);
-  }
-
-  function formatDate(iso) {
-    if (!iso) return '—';
-    return new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
-  }
-
+  function formatValue(val) { return val >= 1000000 ? (val/1000000).toFixed(1)+'M' : val >= 1000 ? (val/1000).toFixed(1)+'K' : val.toFixed(0); }
+  function formatDate(iso) { return iso ? new Date(iso).toLocaleDateString(undefined, { year:'numeric', month:'short', day:'numeric' }) : '—'; }
   function statusBadgeClass(status) {
-    const map = {
-      draft: 'bg-slate-100 dark:bg-slate-900/50 text-slate-700 dark:text-slate-300',
-      pending_approval: 'bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-300 animate-pulse',
-      approved: 'bg-green-100 dark:bg-green-900/50 text-green-700 dark:text-green-300',
-      processed: 'bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300',
-      rejected: 'bg-red-100 dark:bg-red-900/50 text-red-700 dark:text-red-300',
-      cancelled: 'bg-gray-100 dark:bg-gray-900/50 text-gray-700 dark:text-gray-300',
-    };
+    const map = { draft:'bg-slate-100 dark:bg-slate-900/50 text-slate-700', pending_approval:'bg-amber-100 dark:bg-amber-900/50 text-amber-700 animate-pulse', approved:'bg-green-100 dark:bg-green-900/50 text-green-700', processed:'bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700', rejected:'bg-red-100 dark:bg-red-900/50 text-red-700', cancelled:'bg-gray-100 dark:bg-gray-900/50 text-gray-700' };
     return map[status] || map.draft;
   }
-
   function buildQueryParams() {
-    const params = new URLSearchParams();
-    params.set('page', currentPage);
-    params.set('per_page', '20');
-    params.set('sort', currentSort);
-    params.set('order', currentOrder);
-    const search = document.getElementById('searchInput')?.value?.trim();
-    const status = document.getElementById('statusFilter')?.value;
-    const paymentType = document.getElementById('paymentTypeFilter')?.value;
-    const dateRange = document.getElementById('dateFilter')?.value;
-    if (search) params.set('search', search);
-    if (status) params.set('status', status);
-    if (paymentType) params.set('payment_type', paymentType);
-    if (dateRange) params.set('date_range', dateRange);
-    return params.toString();
+    const p = new URLSearchParams();
+    p.set('page',currentPage); p.set('per_page','20'); p.set('sort',currentSort); p.set('order',currentOrder);
+    const s=document.getElementById('searchInput')?.value?.trim(), st=document.getElementById('statusFilter')?.value, pt=document.getElementById('paymentTypeFilter')?.value, dr=document.getElementById('dateFilter')?.value;
+    if(s)p.set('search',s); if(st)p.set('status',st); if(pt)p.set('payment_type',pt); if(dr)p.set('date_range',dr);
+    return p.toString();
   }
-
   function showTableState(state) {
-    const skeletonEl = document.getElementById('skeletonLoader');
-    const tableEl = document.getElementById('tableContent');
-    const emptyEl = document.getElementById('emptyState');
-    if (state === 'loading' && !dataLoaded) {
-      skeletonEl?.classList.remove('hidden');
-      tableEl?.classList.add('hidden');
-      emptyEl?.classList.add('hidden');
-    } else if (state === 'empty') {
-      skeletonEl?.classList.add('hidden');
-      tableEl?.classList.add('hidden');
-      emptyEl?.classList.remove('hidden');
-    } else {
-      skeletonEl?.classList.add('hidden');
-      tableEl?.classList.remove('hidden');
-      emptyEl?.classList.add('hidden');
-    }
+    const sk=document.getElementById('skeletonLoader'), tb=document.getElementById('tableContent'), em=document.getElementById('emptyState');
+    if(state==='loading'&&!dataLoaded){sk?.classList.remove('hidden');tb?.classList.add('hidden');em?.classList.add('hidden')}
+    else if(state==='empty'){sk?.classList.add('hidden');tb?.classList.add('hidden');em?.classList.remove('hidden')}
+    else{sk?.classList.add('hidden');tb?.classList.remove('hidden');em?.classList.add('hidden')}
   }
 
   async function loadBatchStats() {
     try {
-      const response = await fetch(API_STATS_URL);
-      const data = await response.json();
-      if (!data.success) return;
-
-      const stats = data.stats;
-      const statsContainer = document.getElementById('statsCards');
-      statsContainer.innerHTML = `
-        <div class="flex flex-col gap-1 px-3 py-3 rounded-lg bg-gradient-to-br from-blue-50 dark:from-blue-950/30 to-blue-100/50 dark:to-blue-900/20 border border-blue-200/50 dark:border-blue-800/30">
-          <div class="text-[10px] font-medium text-blue-700 dark:text-blue-400 uppercase tracking-wider">Total</div>
-          <div class="text-base font-bold text-blue-900 dark:text-blue-300">${stats.total}</div>
-        </div>
-        <div class="flex flex-col gap-1 px-3 py-3 rounded-lg bg-gradient-to-br from-slate-50 dark:from-slate-950/30 to-slate-100/50 dark:to-slate-900/20 border border-slate-200/50 dark:border-slate-800/30">
-          <div class="text-[10px] font-medium text-slate-700 dark:text-slate-400 uppercase tracking-wider">Drafts</div>
-          <div class="text-base font-bold text-slate-900 dark:text-slate-300">${stats.draft}</div>
-        </div>
-        <div class="flex flex-col gap-1 px-3 py-3 rounded-lg bg-gradient-to-br from-amber-50 dark:from-amber-950/30 to-amber-100/50 dark:to-amber-900/20 border border-amber-200/50 dark:border-amber-800/30">
-          <div class="text-[10px] font-medium text-amber-700 dark:text-amber-400 uppercase tracking-wider">Pending</div>
-          <div class="text-base font-bold text-amber-900 dark:text-amber-300">${stats.pending}</div>
-        </div>
-        <div class="flex flex-col gap-1 px-3 py-3 rounded-lg bg-gradient-to-br from-green-50 dark:from-green-950/30 to-green-100/50 dark:to-green-900/20 border border-green-200/50 dark:border-green-800/30">
-          <div class="text-[10px] font-medium text-green-700 dark:text-green-400 uppercase tracking-wider">Approved</div>
-          <div class="text-base font-bold text-green-900 dark:text-green-300">${stats.approved}</div>
-        </div>
-        <div class="flex flex-col gap-1 px-3 py-3 rounded-lg bg-gradient-to-br from-rose-50 dark:from-rose-950/30 to-rose-100/50 dark:to-rose-900/20 border border-rose-200/50 dark:border-rose-800/30">
-          <div class="text-[10px] font-medium text-rose-700 dark:text-rose-400 uppercase tracking-wider">Value</div>
-          <div class="text-base font-bold text-rose-900 dark:text-rose-300">MWK ${formatValue(stats.total_value)}</div>
-        </div>
-      `;
-    } catch (error) {
-      console.error('Error loading batch stats:', error);
-    }
+      const r=await fetch(API_STATS_URL), d=await r.json();
+      if(!d.success)return;
+      const s=d.stats;
+      document.getElementById('statsCards').innerHTML = `
+        <div class="flex flex-col gap-1 px-3 py-3 rounded-lg bg-gradient-to-br from-blue-50 dark:from-blue-950/30 to-blue-100/50 dark:to-blue-900/20 border border-blue-200/50"><div class="text-[10px] font-medium text-blue-700 uppercase tracking-wider">Total</div><div class="text-base font-bold text-blue-900">${s.total}</div></div>
+        <div class="flex flex-col gap-1 px-3 py-3 rounded-lg bg-gradient-to-br from-slate-50 dark:from-slate-950/30 to-slate-100/50 dark:to-slate-900/20 border border-slate-200/50"><div class="text-[10px] font-medium text-slate-700 uppercase tracking-wider">Drafts</div><div class="text-base font-bold text-slate-900">${s.draft}</div></div>
+        <div class="flex flex-col gap-1 px-3 py-3 rounded-lg bg-gradient-to-br from-amber-50 dark:from-amber-950/30 to-amber-100/50 dark:to-amber-900/20 border border-amber-200/50"><div class="text-[10px] font-medium text-amber-700 uppercase tracking-wider">Pending</div><div class="text-base font-bold text-amber-900">${s.pending}</div></div>
+        <div class="flex flex-col gap-1 px-3 py-3 rounded-lg bg-gradient-to-br from-green-50 dark:from-green-950/30 to-green-100/50 dark:to-green-900/20 border border-green-200/50"><div class="text-[10px] font-medium text-green-700 uppercase tracking-wider">Approved</div><div class="text-base font-bold text-green-900">${s.approved}</div></div>
+        <div class="flex flex-col gap-1 px-3 py-3 rounded-lg bg-gradient-to-br from-rose-50 dark:from-rose-950/30 to-rose-100/50 dark:to-rose-900/20 border border-rose-200/50"><div class="text-[10px] font-medium text-rose-700 uppercase tracking-wider">Value</div><div class="text-base font-bold text-rose-900">MWK ${formatValue(s.total_value)}</div></div>`;
+    } catch(e){console.error('Stats error:',e)}
   }
 
-  function renderPagination(pagination) {
-    const container = document.getElementById('paginationContainer');
-    if (!container || !pagination) return;
-    const { page, pages, total } = pagination;
-    container.innerHTML = `
-      <span class="text-[10px] text-zinc-500 dark:text-zinc-400">${total} batch${total !== 1 ? 'es' : ''}</span>
-      <div class="flex items-center gap-1">
-        <button data-page="${page - 1}" class="pagination-btn px-2 h-6 text-[10px] rounded border border-zinc-200 dark:border-zinc-700 ${page <= 1 ? 'opacity-40 cursor-not-allowed' : 'hover:bg-zinc-50 dark:hover:bg-zinc-800'}" ${page <= 1 ? 'disabled' : ''}>Prev</button>
-        <span class="text-[10px] text-zinc-600 dark:text-zinc-400 px-2">Page ${page} of ${pages || 1}</span>
-        <button data-page="${page + 1}" class="pagination-btn px-2 h-6 text-[10px] rounded border border-zinc-200 dark:border-zinc-700 ${page >= pages ? 'opacity-40 cursor-not-allowed' : 'hover:bg-zinc-50 dark:hover:bg-zinc-800'}" ${page >= pages ? 'disabled' : ''}>Next</button>
-      </div>
-    `;
-    container.querySelectorAll('.pagination-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const nextPage = parseInt(btn.dataset.page, 10);
-        if (nextPage >= 1 && nextPage <= pages) {
-          currentPage = nextPage;
-          loadBatchList();
-        }
-      });
-    });
+  function renderPagination(pg) {
+    const c=document.getElementById('paginationContainer');
+    if(!c||!pg)return;
+    const{page,pages,total}=pg;
+    c.innerHTML=`<span class="text-[10px] text-zinc-500">${total} batch${total!==1?'es':''}</span><div class="flex items-center gap-1"><button data-page="${page-1}" class="pagination-btn px-2 h-6 text-[10px] rounded border ${page<=1?'opacity-40 cursor-not-allowed':'hover:bg-zinc-50 dark:hover:bg-zinc-800'}" ${page<=1?'disabled':''}>Prev</button><span class="text-[10px] text-zinc-600 px-2">Page ${page} of ${pages||1}</span><button data-page="${page+1}" class="pagination-btn px-2 h-6 text-[10px] rounded border ${page>=pages?'opacity-40 cursor-not-allowed':'hover:bg-zinc-50 dark:hover:bg-zinc-800'}" ${page>=pages?'disabled':''}>Next</button></div>`;
+    c.querySelectorAll('.pagination-btn').forEach(b=>b.addEventListener('click',()=>{const np=parseInt(b.dataset.page,10);if(np>=1&&np<=pages){currentPage=np;loadBatchList()}}));
   }
 
   async function loadBatchList() {
     showTableState('loading');
     try {
-      const response = await fetch(`${API_LIST_URL}?${buildQueryParams()}`);
-      const data = await response.json();
-      if (!data.success) {
-        console.error('Failed to load batches:', data.error);
-        return;
-      }
-
-      dataLoaded = true;
-      const batches = data.data;
-      const batchTableBody = document.getElementById('batchTableBody');
-
-      if (!batches.length) {
-        showTableState('empty');
-        return;
-      }
-
+      const r=await fetch(`${API_LIST_URL}?${buildQueryParams()}`), d=await r.json();
+      if(!d.success){console.error('Failed:',d.error);return}
+      dataLoaded=true;
+      const batches=d.data, tbody=document.getElementById('batchTableBody');
+      if(!batches.length){showTableState('empty');return}
       showTableState('ready');
-      batchTableBody.innerHTML = batches.map((batch, idx) => {
-        const rowUrl = batch.is_editable ? batch.edit_url : batch.details_url;
-        const rowClass = 'cursor-pointer';
-        const detailsUrl = batch.details_url;
-        const authGroups = (batch.approval_groups || []).map(g =>
-          `<div class="w-5 h-5 rounded-full bg-zinc-200 dark:bg-zinc-700 text-[8px] font-bold text-zinc-700 dark:text-zinc-300 flex items-center justify-center" title="${g.group_name}">${g.approvals_count}/${g.required_approvals}</div>`
-        ).join('');
-        const authorizers = (batch.authorizers || []).map(a =>
-          `<div class="w-5 h-5 rounded-full ${a.has_approved ? 'bg-green-100 text-green-700' : 'bg-zinc-200 dark:bg-zinc-700 text-zinc-700 dark:text-zinc-300'} text-[8px] font-bold flex items-center justify-center" title="${a.name}">${a.initials}</div>`
-        ).join('');
-
-        return `
-        <tr class="border-b border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-800/50 transition-colors row-visible ${rowClass}" style="animation-delay:${idx * 0.03}s" data-href="${rowUrl}" data-editable="${batch.is_editable}">
-          <td class="py-3 px-2 first:pl-0">
-            <div class="flex items-center gap-2">
-              <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-orange-400 to-orange-500 text-white flex items-center justify-center text-[10px] font-bold shadow-sm">${(batch.reference_number || 'B').substring(5, 7)}</div>
-              <div>
-                <div class="text-[11px] font-semibold text-zinc-900 dark:text-white">${batch.name}</div>
-                <div class="text-[9px] text-zinc-500 dark:text-zinc-400">${batch.payment_type || 'No type'}</div>
-              </div>
-            </div>
-          </td>
-          <td class="py-3 px-2 text-[10px] text-zinc-600 dark:text-zinc-400 font-mono">${batch.reference_number}</td>
-          <td class="py-3 px-2 text-[11px] font-semibold text-zinc-900 dark:text-white">${batch.total_transactions}</td>
-          <td class="py-3 px-2">
-            <div class="flex flex-col gap-0.5">
-              <span class="text-[10px] text-emerald-600">${batch.valid_transactions} valid</span>
-              <span class="text-[10px] text-red-500">${batch.invalid_transactions} invalid</span>
-            </div>
-          </td>
-          <td class="py-3 px-2 text-[11px] font-semibold text-zinc-900 dark:text-white">MWK ${formatAmount(batch.total_amount)}</td>
-          <td class="py-3 px-2"><div class="flex items-center gap-1">${authGroups || '<span class="text-[9px] text-zinc-400">—</span>'}</div></td>
-          <td class="py-3 px-2"><div class="flex items-center gap-1">${authorizers || '<span class="text-[9px] text-zinc-400">—</span>'}</div></td>
-          <td class="py-3 px-2"><span class="inline-block px-2 py-0.5 rounded-full text-[9px] font-medium capitalize ${statusBadgeClass(batch.status)}">${batch.status.replace(/_/g, ' ')}</span></td>
-          <td class="py-3 px-2 text-[10px] text-zinc-600 dark:text-zinc-400">${formatDate(batch.created_at)}</td>
-          <td class="py-3 px-2 text-[10px] text-zinc-600 dark:text-zinc-400">${formatDate(batch.updated_at)}</td>
-          <td class="py-3 px-2 text-[10px] text-zinc-600 dark:text-zinc-400">${batch.created_by_name}</td>
+      batches.forEach(b => { window.batchDataCache[b.id] = b; });
+      
+      tbody.innerHTML=batches.map((b,idx)=>{
+        const rowUrl=b.is_editable?b.edit_url:b.details_url, detailsUrl=b.details_url;
+        const authGroups=(b.approval_groups||[]).map(g=>{const ap=g.approvals_count>=g.required_approvals;return`<div class="w-6 h-6 rounded-md ${ap?'bg-green-100 dark:bg-green-900/30 text-green-700':'bg-amber-100 dark:bg-amber-900/30 text-amber-700'} text-[8px] font-bold flex items-center justify-center cursor-pointer hover:scale-110 transition-transform" title="${g.group_name}: ${g.approvals_count}/${g.required_approvals}">${g.approvals_count}/${g.required_approvals}</div>`}).join('');
+        const authorizers=(b.authorizers||[]).slice(0,4).map(a=>`<div class="w-6 h-6 rounded-full ${a.has_approved?'bg-green-100 text-green-700 ring-1 ring-green-300':'bg-zinc-200 dark:bg-zinc-700 text-zinc-700'} text-[8px] font-bold flex items-center justify-center cursor-pointer hover:scale-110 transition-transform" title="${a.name}: ${a.has_approved?'Approved':'Pending'}">${a.initials}</div>`).join('');
+        const extra=(b.authorizers||[]).length>4?`<div class="w-6 h-6 rounded-full bg-zinc-100 dark:bg-zinc-600 text-[8px] font-bold flex items-center justify-center text-zinc-500">+${b.authorizers.length-4}</div>`:'';
+        return`<tr class="border-b border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-800/50 transition-colors row-visible cursor-pointer" style="animation-delay:${idx*0.03}s" data-href="${rowUrl}">
+          <td class="py-3 px-2 first:pl-0"><div class="flex items-center gap-2"><div class="w-8 h-8 rounded-lg bg-gradient-to-br from-orange-400 to-orange-500 text-white flex items-center justify-center text-[10px] font-bold shadow-sm">${(b.reference_number||'B').substring(5,7)}</div><div><div class="text-[11px] font-semibold text-zinc-900 dark:text-white">${b.name}</div><div class="text-[9px] text-zinc-500">${b.payment_type||'No type'}</div></div></div></td>
+          <td class="py-3 px-2 text-[10px] text-zinc-600 font-mono">${b.reference_number}</td>
+          <td class="py-3 px-2 text-[11px] font-semibold text-zinc-900">${b.total_transactions}</td>
+          <td class="py-3 px-2"><div class="flex flex-col gap-0.5"><span class="text-[10px] text-emerald-600">${b.valid_transactions} valid</span><span class="text-[10px] text-red-500">${b.invalid_transactions} invalid</span></div></td>
+          <td class="py-3 px-2 text-[11px] font-semibold text-zinc-900">MWK ${formatAmount(b.total_amount)}</td>
+          <td class="py-3 px-2"><div class="flex items-center gap-1 auth-trigger cursor-pointer hover:bg-orange-50 dark:hover:bg-orange-900/10 rounded p-1 transition-colors" data-batch-id="${b.id}">${authGroups||'<span class="text-[9px] text-zinc-400">—</span>'}</div></td>
+          <td class="py-3 px-2"><div class="flex items-center gap-1 auth-trigger cursor-pointer hover:bg-blue-50 dark:hover:bg-blue-900/10 rounded p-1 transition-colors" data-batch-id="${b.id}">${authorizers}${extra}${!authorizers?'<span class="text-[9px] text-zinc-400">—</span>':''}</div></td>
+          <td class="py-3 px-2"><span class="inline-block px-2 py-0.5 rounded-full text-[9px] font-medium capitalize ${statusBadgeClass(b.status)}">${b.status.replace(/_/g,' ')}</span></td>
+          <td class="py-3 px-2 text-[10px] text-zinc-600">${formatDate(b.created_at)}</td>
+          <td class="py-3 px-2 text-[10px] text-zinc-600">${formatDate(b.updated_at)}</td>
+          <td class="py-3 px-2 text-[10px] text-zinc-600">${b.created_by_name}</td>
           <td class="py-3 px-2 last:pr-0 flex gap-1 justify-end">
-            <a href="${detailsUrl}" class="size-6 rounded-md text-zinc-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/20 flex items-center justify-center transition-all" title="View batch details"><svg class="size-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm-9 0c1.5 2.25 4.5 3.75 7.5 3.75S18.5 14.25 20 12c-1.5-2.25-4.5-3.75-7.5-3.75S6.5 9.75 5 12ZM12 6.75C8.954 6.75 6.25 8.31 4.5 11c1.75 2.69 4.454 4.25 7.5 4.25s5.75-1.56 7.5-4.25C17.75 8.31 15.046 6.75 12 6.75Z"/></svg></a>
-            ${batch.is_editable ? `<a href="${batch.edit_url}" class="size-6 rounded-md text-zinc-400 hover:text-orange-600 hover:bg-orange-50 dark:hover:bg-orange-950/20 flex items-center justify-center transition-all" title="Continue editing"><svg class="size-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Z"/></svg></a>` : ''}
-          </td>
-        </tr>`;
+            <a href="${detailsUrl}" class="size-6 rounded-md text-zinc-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/20 flex items-center justify-center transition-all" title="View details"><svg class="size-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm-9 0c1.5 2.25 4.5 3.75 7.5 3.75S18.5 14.25 20 12c-1.5-2.25-4.5-3.75-7.5-3.75S6.5 9.75 5 12ZM12 6.75C8.954 6.75 6.25 8.31 4.5 11c1.75 2.69 4.454 4.25 7.5 4.25s5.75-1.56 7.5-4.25C17.75 8.31 15.046 6.75 12 6.75Z"/></svg></a>
+            ${b.is_editable?`<a href="${b.edit_url}" class="size-6 rounded-md text-zinc-400 hover:text-orange-600 hover:bg-orange-50 dark:hover:bg-orange-950/20 flex items-center justify-center transition-all" title="Edit"><svg class="size-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Z"/></svg></a>`:''}
+          </td></tr>`;
       }).join('');
-
-      batchTableBody.querySelectorAll('tr[data-href]').forEach(row => {
-        row.addEventListener('click', (e) => {
-          if (e.target.closest('a')) return;
-          window.location.href = row.dataset.href;
-        });
-      });
-
-      renderPagination(data.pagination);
-    } catch (error) {
-      console.error('Error loading batch list:', error);
-    }
+      
+      tbody.querySelectorAll('tr[data-href]').forEach(row=>row.addEventListener('click',e=>{if(e.target.closest('a')||e.target.closest('.auth-trigger'))return;window.location.href=row.dataset.href}));
+      tbody.querySelectorAll('.auth-trigger').forEach(tr=>tr.addEventListener('click',function(e){e.stopPropagation();const bId=this.dataset.batchId;showAuthPopover(this,bId)}));
+      renderPagination(d.pagination);
+    } catch(e){console.error('List error:',e)}
   }
 
   function wireFilters() {
-    ['statusFilter', 'paymentTypeFilter', 'dateFilter'].forEach(id => {
-      document.getElementById(id)?.addEventListener('change', () => {
-        currentPage = 1;
-        loadBatchList();
-      });
-    });
-    document.getElementById('searchInput')?.addEventListener('input', () => {
-      clearTimeout(searchTimeout);
-      searchTimeout = setTimeout(() => { currentPage = 1; loadBatchList(); }, 400);
-    });
-    document.querySelectorAll('thead th[data-sort]').forEach(th => {
-      th.addEventListener('click', () => {
-        const field = th.dataset.sort;
-        if (currentSort === field) {
-          currentOrder = currentOrder === 'desc' ? 'asc' : 'desc';
-        } else {
-          currentSort = field;
-          currentOrder = 'desc';
-        }
-        currentPage = 1;
-        loadBatchList();
-      });
-    });
+    ['statusFilter','paymentTypeFilter','dateFilter'].forEach(id=>document.getElementById(id)?.addEventListener('change',()=>{currentPage=1;loadBatchList()}));
+    document.getElementById('searchInput')?.addEventListener('input',()=>{clearTimeout(searchTimeout);searchTimeout=setTimeout(()=>{currentPage=1;loadBatchList()},400)});
+    document.querySelectorAll('thead th[data-sort]').forEach(th=>th.addEventListener('click',()=>{const f=th.dataset.sort;if(currentSort===f){currentOrder=currentOrder==='desc'?'asc':'desc'}else{currentSort=f;currentOrder='desc'}currentPage=1;loadBatchList()}));
   }
 
   wireFilters();
   loadBatchStats();
   loadBatchList();
-
 });
 </script>
 

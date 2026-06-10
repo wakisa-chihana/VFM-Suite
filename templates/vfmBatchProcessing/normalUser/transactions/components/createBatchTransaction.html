@@ -7,7 +7,75 @@
 <div class="cbp-root">
 
 <style>
-/* ── Reset & Root ── */
+/* ═══════════════════════════════════════════════════════════════════
+   ANIMATIONS
+   ═══════════════════════════════════════════════════════════════════ */
+@keyframes highEndPanelEntrance {
+  0% { opacity: 0; transform: translateY(24px) scale(0.985); filter: blur(6px); }
+  100% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+}
+@keyframes complexElementReveal {
+  0% { opacity: 0; transform: translateY(10px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+@keyframes ambientBlurGlaze {
+  0% { opacity: 0; transform: scale(0.8) rotate(-5deg); }
+  100% { opacity: 1; transform: scale(1) rotate(0deg); }
+}
+@keyframes slideInFromRight {
+  0% { opacity: 0; transform: translateX(30px); }
+  100% { opacity: 1; transform: translateX(0); }
+}
+@keyframes toastUp { 
+  from { opacity: 0; transform: translateY(12px) scale(0.96); } 
+  to { opacity: 1; transform: translateY(0) scale(1); } 
+}
+@keyframes fadeIn { 
+  from { opacity: 0; transform: translateY(-4px); } 
+  to { opacity: 1; transform: translateY(0); } 
+}
+@keyframes pulseWarning {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+@keyframes spin { 
+  to { transform: rotate(360deg); } 
+}
+@keyframes rowHighlight {
+  0% { background-color: rgba(232, 112, 64, 0.12); }
+  100% { background-color: transparent; }
+}
+@keyframes cardFloatIn {
+  0% { opacity: 0; transform: translateY(20px); box-shadow: 0 0 0 rgba(0,0,0,0); }
+  100% { opacity: 1; transform: translateY(0); box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+}
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+@keyframes memberPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(99, 64, 192, 0.3); }
+  50% { box-shadow: 0 0 0 4px rgba(99, 64, 192, 0); }
+}
+@keyframes badgePop {
+  0% { transform: scale(0); opacity: 0; }
+  60% { transform: scale(1.2); }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+.animate-panel-run { animation: highEndPanelEntrance 2000ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.animate-element-run { animation: complexElementReveal 1400ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.animate-glaze-run { animation: ambientBlurGlaze 2000ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.animate-slide-right { animation: slideInFromRight 1600ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.animate-card-float { animation: cardFloatIn 600ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.animate-fadeIn { animation: fadeIn 0.2s ease-out forwards; }
+.pulse-warning { animation: pulseWarning 1.5s ease-in-out infinite; }
+.animate-spin { animation: spin 0.9s linear infinite; }
+.animate-badge-pop { animation: badgePop 0.4s cubic-bezier(0.16, 1, 0.3, 1) both; }
+
+/* ═══════════════════════════════════════════════════════════════════
+   RESET & ROOT
+   ═══════════════════════════════════════════════════════════════════ */
 .cbp-root {
   min-height: 100vh;
   background: #f8f8f7;
@@ -16,7 +84,9 @@
 }
 .dark .cbp-root { background: #0f0f0e; color: #f0efec; }
 
-/* ── Top Rail ── */
+/* ═══════════════════════════════════════════════════════════════════
+   TOP RAIL
+   ═══════════════════════════════════════════════════════════════════ */
 .cbp-rail {
   display: flex;
   align-items: center;
@@ -28,6 +98,7 @@
   position: sticky;
   top: 0;
   z-index: 40;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.03);
 }
 .dark .cbp-rail { background: #141413; border-color: #2a2a27; }
 
@@ -37,15 +108,21 @@
   width: 28px; height: 28px;
   border: 1px solid #e2e1dc;
   border-radius: 6px;
-  background: #faf9f7;
+  background: linear-gradient(to bottom, #ffffff, #faf9f7);
   color: #6b6b67;
   text-decoration: none;
-  transition: all 0.12s;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
   flex-shrink: 0;
 }
-.dark .cbp-back { background: #1e1e1c; border-color: #333330; color: #999994; }
-.cbp-back:hover { background: #f0ede8; color: #1a1a18; border-color: #ccc; }
-.dark .cbp-back:hover { background: #2a2a27; color: #f0efec; }
+.dark .cbp-back { background: linear-gradient(to bottom, #1e1e1c, #181817); border-color: #333330; color: #999994; }
+.cbp-back:hover { 
+  background: linear-gradient(to bottom, #f0ede8, #e8e5df); 
+  color: #1a1a18; 
+  border-color: #ccc; 
+  transform: translateY(-1px);
+  box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+}
+.dark .cbp-back:hover { background: linear-gradient(to bottom, #2a2a27, #242422); color: #f0efec; }
 
 .cbp-breadcrumb {
   display: flex; align-items: center; gap: 6px;
@@ -57,7 +134,9 @@
 
 .cbp-rail-right { display: flex; align-items: center; gap: 8px; }
 
-/* Autosave badge */
+/* ═══════════════════════════════════════════════════════════════════
+   AUTOSAVE BADGE
+   ═══════════════════════════════════════════════════════════════════ */
 .cbp-autosave {
   display: none;
   align-items: center; gap: 5px;
@@ -65,9 +144,9 @@
   padding: 4px 10px;
   border-radius: 20px;
   border: 1px solid transparent;
-  transition: all 0.2s;
+  transition: all 0.3s ease;
 }
-.cbp-autosave.visible { display: flex; }
+.cbp-autosave.visible { display: flex; animation: badgePop 0.3s ease-out; }
 .cbp-autosave.saving { background: #fef9ec; color: #9a6b00; border-color: #f0d060; }
 .cbp-autosave.saved  { background: #edfbf4; color: #1a7a4a; border-color: #7adcab; }
 .cbp-autosave.failed { background: #fdf0f0; color: #c02020; border-color: #f5a5a5; }
@@ -75,18 +154,22 @@
 .dark .cbp-autosave.saved  { background: #002a14; color: #40d080; border-color: #005428; }
 .dark .cbp-autosave.failed { background: #2a0000; color: #f06060; border-color: #500000; }
 
-/* ── Page Body ── */
+/* ═══════════════════════════════════════════════════════════════════
+   PAGE BODY GRID
+   ═══════════════════════════════════════════════════════════════════ */
 .cbp-body {
   display: grid;
-  grid-template-columns: 1fr 340px;
+  grid-template-columns: 1fr 380px;
   grid-template-rows: 1fr auto;
   gap: 0;
-  max-width: 1440px;
+  max-width: 1500px;
   margin: 0 auto;
   height: calc(100vh - 52px);
 }
 
-/* ── Left column ── */
+/* ═══════════════════════════════════════════════════════════════════
+   LEFT MAIN COLUMN
+   ═══════════════════════════════════════════════════════════════════ */
 .cbp-main {
   grid-column: 1;
   grid-row: 1 / 3;
@@ -94,7 +177,7 @@
   display: flex;
   flex-direction: column;
   overflow-y: auto;
-  height: calc(100vh - 52px - 58px);
+  height: calc(100vh - 52px - 62px);
   scrollbar-width: thin;
   scrollbar-color: #d8d7d1 transparent;
 }
@@ -105,14 +188,16 @@
 .dark .cbp-main::-webkit-scrollbar-thumb { background: #3a3a37; background-clip: content-box; }
 .dark .cbp-main { border-color: #2a2a27; }
 
-/* ── Sidebar ── */
+/* ═══════════════════════════════════════════════════════════════════
+   RIGHT SIDEBAR
+   ═══════════════════════════════════════════════════════════════════ */
 .cbp-sidebar {
   grid-column: 2;
   grid-row: 1;
   display: flex;
   flex-direction: column;
   overflow-y: auto;
-  height: calc(100vh - 52px - 58px);
+  height: calc(100vh - 52px - 62px);
   scrollbar-width: thin;
   scrollbar-color: #d8d7d1 transparent;
 }
@@ -122,7 +207,9 @@
 .cbp-sidebar::-webkit-scrollbar-thumb:hover { background: #b8b7b1; background-clip: content-box; }
 .dark .cbp-sidebar::-webkit-scrollbar-thumb { background: #3a3a37; background-clip: content-box; }
 
-/* ── Section headers ── */
+/* ═══════════════════════════════════════════════════════════════════
+   SECTION STYLES
+   ═══════════════════════════════════════════════════════════════════ */
 .cbp-section {
   border-bottom: 1px solid #e8e7e2;
   padding: 1.5rem 2rem;
@@ -135,12 +222,15 @@
   margin-bottom: 1.25rem;
 }
 .cbp-section-icon {
-  width: 30px; height: 30px;
+  width: 32px; height: 32px;
   border-radius: 8px;
   display: flex; align-items: center; justify-content: center;
   font-size: 15px;
   flex-shrink: 0;
+  box-shadow: inset 0 1px 1px rgba(0,0,0,0.05);
+  transition: transform 0.2s ease;
 }
+.cbp-section-icon:hover { transform: scale(1.05); }
 .icon-indigo { background: #eeeeff; color: #4848d0; }
 .icon-blue   { background: #e8f2fd; color: #1e6fbf; }
 .icon-violet { background: #f0ecff; color: #6340c0; }
@@ -152,7 +242,9 @@
 .cbp-section-sub   { font-size: 11px; color: #888884; margin-top: 1px; }
 .dark .cbp-section-sub { color: #666661; }
 
-/* ── Form Fields ── */
+/* ═══════════════════════════════════════════════════════════════════
+   FORM FIELDS
+   ═══════════════════════════════════════════════════════════════════ */
 .cbp-field-grid {
   display: grid;
   grid-template-columns: repeat(6, 1fr);
@@ -170,30 +262,38 @@
   letter-spacing: 0.01em;
 }
 .dark .cbp-field label { color: #888884; }
-.cbp-field label .req { color: #e05050; }
+.cbp-field label .req { color: #e05050; margin-left: 1px; }
 
 .cbp-input, .cbp-select, .cbp-textarea {
   width: 100%;
-  background: #faf9f7;
+  background: #ffffff;
   border: 1px solid #e2e1dc;
   border-radius: 7px;
   font-size: 12px;
   color: #1a1a18;
-  transition: border-color 0.12s, box-shadow 0.12s;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
   font-family: inherit;
   box-sizing: border-box;
 }
 .dark .cbp-input, .dark .cbp-select, .dark .cbp-textarea {
   background: #1a1a18; border-color: #333330; color: #f0efec;
 }
-.cbp-input, .cbp-select { height: 34px; padding: 0 10px; }
+.cbp-input, .cbp-select { height: 36px; padding: 0 10px; }
+.cbp-input:hover, .cbp-select:hover, .cbp-textarea:hover {
+  border-color: #d0cfc8;
+}
 .cbp-input:focus, .cbp-select:focus, .cbp-textarea:focus {
   outline: none;
   border-color: #e87040;
   box-shadow: 0 0 0 3px rgba(232,112,64,0.1);
+  background: #fff;
+}
+.dark .cbp-input:focus, .dark .cbp-select:focus, .dark .cbp-textarea:focus {
+  background: #1a1a18;
+  box-shadow: 0 0 0 3px rgba(232,112,64,0.2);
 }
 .cbp-input[readonly] {
-  background: #f2f1ee; color: #999994; cursor: not-allowed;
+  background: #f5f4f1; color: #999994; cursor: not-allowed;
 }
 .dark .cbp-input[readonly] { background: #111110; color: #555551; }
 
@@ -203,6 +303,7 @@
   position: absolute; right: 9px; top: 50%;
   transform: translateY(-50%);
   width: 12px; height: 12px; color: #aaa; pointer-events: none;
+  transition: color 0.15s ease;
 }
 
 .cbp-input-prefix-wrap { position: relative; }
@@ -213,10 +314,12 @@
 }
 .cbp-input-prefix + .cbp-input { padding-left: 40px; }
 
-.cbp-textarea { padding: 8px 10px; resize: none; line-height: 1.5; }
+.cbp-textarea { padding: 8px 10px; resize: none; line-height: 1.5; min-height: 52px; }
 .cbp-hint { font-size: 10px; color: #aaa9a4; margin-top: 3px; }
 
-/* ── CSV Upload Zone ── */
+/* ═══════════════════════════════════════════════════════════════════
+   CSV UPLOAD ZONE
+   ═══════════════════════════════════════════════════════════════════ */
 .cbp-upload-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -225,234 +328,368 @@
 }
 
 .cbp-dropzone {
-  border: 1.5px dashed #dddcd6;
-  border-radius: 10px;
-  padding: 1.5rem;
+  border: 2px dashed #dddcd6;
+  border-radius: 12px;
+  padding: 2rem;
   text-align: center;
   cursor: pointer;
-  transition: all 0.15s;
-  background: #faf9f7;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  background: #ffffff;
 }
 .dark .cbp-dropzone { background: #141413; border-color: #333330; }
-.cbp-dropzone:hover { border-color: #4e90e8; background: #f0f6fd; }
+.cbp-dropzone:hover { 
+  border-color: #4e90e8; 
+  background: #f0f6fd; 
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(78,144,232,0.1);
+}
 .dark .cbp-dropzone:hover { background: #0a1828; border-color: #3060a0; }
 .cbp-dropzone.active-blue { border-color: #4e90e8; background: #f0f6fd; }
 .cbp-dropzone-icon {
-  width: 36px; height: 36px;
+  width: 40px; height: 40px;
   background: #fff; border: 1px solid #e2e1dc;
-  border-radius: 8px;
+  border-radius: 10px;
   display: flex; align-items: center; justify-content: center;
-  margin: 0 auto 10px;
-  font-size: 17px; color: #aaa; transition: color 0.12s;
+  margin: 0 auto 12px;
+  font-size: 18px; color: #aaa; 
+  transition: all 0.2s ease;
 }
 .dark .cbp-dropzone-icon { background: #1a1a18; border-color: #333330; }
-.cbp-dropzone:hover .cbp-dropzone-icon { color: #4e90e8; }
+.cbp-dropzone:hover .cbp-dropzone-icon { 
+  color: #4e90e8; 
+  transform: scale(1.1);
+  box-shadow: 0 2px 8px rgba(78,144,232,0.15);
+}
 .cbp-dropzone p { font-size: 12px; color: #555551; margin: 0; }
 .dark .cbp-dropzone p { color: #888884; }
 .cbp-dropzone p span { color: #4e90e8; font-weight: 600; }
-.cbp-dropzone small { font-size: 10px; color: #aaa; display: block; margin-top: 3px; }
+.cbp-dropzone small { font-size: 10px; color: #aaa; display: block; margin-top: 4px; }
 
-/* ── Upload Stats ── */
+/* ═══════════════════════════════════════════════════════════════════
+   STATS
+   ═══════════════════════════════════════════════════════════════════ */
 .cbp-stats {
   display: none;
-  border: 1px solid #e8e7e2; border-radius: 10px; overflow: hidden;
+  border: 1px solid #e8e7e2; 
+  border-radius: 12px; 
+  overflow: hidden;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.04);
 }
 .dark .cbp-stats { border-color: #2a2a27; }
-.cbp-stats.visible { display: block; }
+.cbp-stats.visible { display: block; animation: cardFloatIn 0.5s ease-out; }
 .cbp-stat-row {
   display: flex; align-items: center; justify-content: space-between;
-  padding: 9px 14px; border-bottom: 1px solid #f0efe8; font-size: 11px;
+  padding: 11px 16px; border-bottom: 1px solid #f0efe8; font-size: 11px;
+  transition: background 0.15s ease;
 }
+.cbp-stat-row:hover { background: #faf9f7; }
 .dark .cbp-stat-row { border-color: #222220; }
+.dark .cbp-stat-row:hover { background: #1a1a18; }
 .cbp-stat-row:last-child { border-bottom: none; }
 .cbp-stat-label { color: #888884; font-weight: 500; letter-spacing: 0.03em; text-transform: uppercase; font-size: 10px; }
-.cbp-stat-val { font-size: 12px; font-weight: 600; color: #1a1a18; }
+.cbp-stat-val { font-size: 13px; font-weight: 600; color: #1a1a18; }
 .dark .cbp-stat-val { color: #f0efec; }
 .cbp-stat-val.green { color: #1a7a4a; }
 .dark .cbp-stat-val.green { color: #40d080; }
 
-/* ── Batch Transactions Panel (always visible) ── */
+/* ═══════════════════════════════════════════════════════════════════
+   BATCH TRANSACTIONS PANEL
+   ═══════════════════════════════════════════════════════════════════ */
 .cbp-manual-panel {
-  margin-top: 1rem;
+  margin-top: 1.25rem;
   border: 1px solid #e8e7e2;
-  border-radius: 10px;
+  border-radius: 12px;
   overflow: hidden;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.04);
+  animation: cardFloatIn 0.6s ease-out;
 }
 .dark .cbp-manual-panel { border-color: #2a2a27; }
 .cbp-manual-head {
   display: flex; align-items: center; justify-content: space-between;
-  padding: 10px 14px;
-  background: #f8f8f5;
+  padding: 12px 16px;
+  background: linear-gradient(to bottom, #faf9f7, #f5f4f1);
   border-bottom: 1px solid #e8e7e2;
 }
-.dark .cbp-manual-head { background: #1a1a18; border-color: #2a2a27; }
-.cbp-manual-head h3 { font-size: 12px; font-weight: 600; margin: 0; }
+.dark .cbp-manual-head { background: linear-gradient(to bottom, #1a1a18, #161615); border-color: #2a2a27; }
+.cbp-manual-head h3 { font-size: 13px; font-weight: 600; margin: 0; }
 .cbp-manual-head p  { font-size: 10px; color: #888884; margin: 2px 0 0; }
-.cbp-manual-body { padding: 12px 14px; }
+.cbp-manual-body { padding: 14px 16px; }
 
 .cbp-manual-inputs {
   display: grid;
-  grid-template-columns: 1fr 1fr 100px 1fr auto;
-  gap: 8px;
-  margin-bottom: 10px;
+  grid-template-columns: 1fr 1fr 110px 1fr auto;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.cbp-manual-inputs .cbp-input {
+  height: 36px;
+  font-size: 11px;
+  transition: all 0.15s ease;
+}
+.cbp-manual-inputs .cbp-input:focus {
+  transform: translateY(-1px);
 }
 
-.cbp-manual-tbl-wrap { overflow-x: auto; }
-.cbp-manual-tbl-wrap::-webkit-scrollbar { height: 4px; }
-.cbp-manual-tbl-wrap::-webkit-scrollbar-thumb { background: #ddd; border-radius: 4px; }
+.cbp-manual-tbl-wrap { 
+  overflow-x: auto; 
+  max-height: 350px;
+  overflow-y: auto;
+  border-radius: 8px;
+  border: 1px solid #f0efe8;
+}
+.dark .cbp-manual-tbl-wrap { border-color: #222220; }
+.cbp-manual-tbl-wrap::-webkit-scrollbar { height: 5px; width: 5px; }
+.cbp-manual-tbl-wrap::-webkit-scrollbar-thumb { background: #ddd; border-radius: 99px; }
+.dark .cbp-manual-tbl-wrap::-webkit-scrollbar-thumb { background: #444; }
 .cbp-manual-tbl { width: 100%; border-collapse: collapse; font-size: 11px; }
 .cbp-manual-tbl th {
-  padding: 6px 10px; text-align: left;
+  padding: 8px 12px; text-align: left;
   font-size: 10px; font-weight: 600; letter-spacing: 0.03em; text-transform: uppercase;
-  color: #888884; background: #f4f3ef; white-space: nowrap;
+  color: #888884; background: #f8f7f5; white-space: nowrap;
+  position: sticky; top: 0; z-index: 2;
 }
 .dark .cbp-manual-tbl th { background: #1e1e1c; color: #666661; }
-.cbp-manual-tbl td { padding: 6px 10px; border-top: 1px solid #f0efe8; }
+.cbp-manual-tbl td { padding: 7px 12px; border-top: 1px solid #f0efe8; transition: background 0.1s ease; }
 .dark .cbp-manual-tbl td { border-color: #222220; }
+.cbp-manual-tbl tbody tr { transition: all 0.2s ease; }
+.cbp-manual-tbl tbody tr:hover td { background: #faf9f7; }
+.dark .cbp-manual-tbl tbody tr:hover td { background: #1a1a18; }
+.cbp-manual-tbl tbody tr.new-row td { animation: rowHighlight 2s ease-out; }
 
-/* ── Sidebar sections ── */
+/* ═══════════════════════════════════════════════════════════════════
+   SIDEBAR SECTIONS
+   ═══════════════════════════════════════════════════════════════════ */
 .cbp-sidebar-section {
-  border-bottom: 1px solid #e8e7e2; padding: 1.25rem 1.5rem;
+  border-bottom: 1px solid #e8e7e2; 
+  padding: 1.25rem 1.5rem;
 }
 .dark .cbp-sidebar-section { border-color: #2a2a27; }
 .cbp-sidebar-section:last-child { border-bottom: none; flex: 1; }
 
-/* ── Docs Upload ── */
+/* ═══════════════════════════════════════════════════════════════════
+   DOCUMENT UPLOAD
+   ═══════════════════════════════════════════════════════════════════ */
 .cbp-doc-drop {
-  border: 1.5px dashed #dddcd6; border-radius: 9px; padding: 14px;
-  cursor: pointer; display: flex; align-items: center; gap: 10px;
-  transition: all 0.12s; background: #faf9f7;
+  border: 2px dashed #dddcd6; 
+  border-radius: 10px; 
+  padding: 16px;
+  cursor: pointer; 
+  display: flex; 
+  align-items: center; 
+  gap: 12px;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1); 
+  background: #ffffff;
 }
 .dark .cbp-doc-drop { background: #141413; border-color: #333330; }
-.cbp-doc-drop:hover { border-color: #e05050; background: #fff6f5; }
+.cbp-doc-drop:hover { 
+  border-color: #e05050; 
+  background: #fff8f7; 
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(224,80,80,0.08);
+}
 .dark .cbp-doc-drop:hover { background: #1e0a08; border-color: #802020; }
 .cbp-doc-drop-icon {
-  width: 32px; height: 32px; background: #fff; border: 1px solid #e2e1dc;
-  border-radius: 7px; display: flex; align-items: center; justify-content: center;
-  font-size: 15px; color: #bbb; flex-shrink: 0; transition: color 0.12s;
+  width: 36px; height: 36px; 
+  background: #fff; 
+  border: 1px solid #e2e1dc;
+  border-radius: 8px; 
+  display: flex; 
+  align-items: center; 
+  justify-content: center;
+  font-size: 16px; 
+  color: #bbb; 
+  flex-shrink: 0; 
+  transition: all 0.2s ease;
 }
 .dark .cbp-doc-drop-icon { background: #1a1a18; border-color: #333330; }
-.cbp-doc-drop:hover .cbp-doc-drop-icon { color: #e05050; }
-.cbp-doc-drop-text p     { font-size: 11px; color: #555551; margin: 0; }
+.cbp-doc-drop:hover .cbp-doc-drop-icon { color: #e05050; transform: scale(1.08); }
+.cbp-doc-drop-text p { font-size: 11px; color: #555551; margin: 0; }
 .dark .cbp-doc-drop-text p { color: #888884; }
-.cbp-doc-drop-text span  { color: #e05050; font-weight: 600; }
+.cbp-doc-drop-text span { color: #e05050; font-weight: 600; }
 .cbp-doc-drop-text small { font-size: 10px; color: #aaa; display: block; }
 
-.cbp-doc-list { margin-top: 10px; display: flex; flex-direction: column; gap: 7px; }
+.cbp-doc-list { margin-top: 12px; }
 .cbp-doc-list-scroll {
-  max-height: 260px; overflow-y: auto; padding-right: 3px;
-  display: flex; flex-direction: column; gap: 7px;
+  max-height: 280px; 
+  overflow-y: auto; 
+  padding-right: 4px;
+  display: flex; 
+  flex-direction: column; 
+  gap: 8px;
 }
 .cbp-doc-item {
-  display: flex; flex-direction: column; gap: 6px;
-  padding: 10px 11px; border: 1px solid #e8e7e2;
-  border-radius: 8px; background: #faf9f7; transition: border-color 0.1s;
+  display: flex; 
+  flex-direction: column; 
+  gap: 7px;
+  padding: 11px 12px; 
+  border: 1px solid #e8e7e2;
+  border-radius: 9px; 
+  background: #ffffff; 
+  transition: all 0.15s ease;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.02);
 }
 .dark .cbp-doc-item { background: #141413; border-color: #2a2a27; }
-.cbp-doc-item:hover { border-color: #ccc; }
-.cbp-doc-item-top { display: flex; align-items: center; gap: 8px; }
+.cbp-doc-item:hover { 
+  border-color: #ccc; 
+  box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+  transform: translateY(-1px);
+}
+.cbp-doc-item-top { display: flex; align-items: center; gap: 10px; }
 .cbp-doc-file-icon {
-  width: 26px; height: 26px; border: 1px solid #e2e1dc; border-radius: 6px;
-  display: flex; align-items: center; justify-content: center;
-  font-size: 13px; flex-shrink: 0; background: #fff;
+  width: 30px; height: 30px; 
+  border: 1px solid #e2e1dc; 
+  border-radius: 7px;
+  display: flex; 
+  align-items: center; 
+  justify-content: center;
+  font-size: 14px; 
+  flex-shrink: 0; 
+  background: #fff;
 }
 .dark .cbp-doc-file-icon { background: #1a1a18; border-color: #333330; }
-.cbp-doc-name { font-size: 11px; font-weight: 500; color: #333330; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cbp-doc-name { 
+  font-size: 12px; 
+  font-weight: 500; 
+  color: #333330; 
+  flex: 1; 
+  overflow: hidden; 
+  text-overflow: ellipsis; 
+  white-space: nowrap; 
+}
 .dark .cbp-doc-name { color: #c0bfba; }
 .cbp-doc-meta { font-size: 10px; color: #aaa; }
 .cbp-doc-rm {
-  width: 18px; height: 18px;
+  width: 22px; height: 22px;
   display: flex; align-items: center; justify-content: center;
-  border-radius: 4px; border: none; background: none;
-  color: #ccc; cursor: pointer; padding: 0; flex-shrink: 0; transition: color 0.1s;
+  border-radius: 6px; border: none; background: none;
+  color: #ccc; cursor: pointer; padding: 0; flex-shrink: 0; 
+  transition: all 0.15s ease;
 }
-.cbp-doc-rm:hover { color: #e05050; background: #fff0f0; }
+.cbp-doc-rm:hover { color: #e05050; background: #fff0f0; transform: scale(1.1); }
 .dark .cbp-doc-rm:hover { background: #2a0a0a; }
-.cbp-doc-label-row { display: flex; align-items: center; gap: 6px; padding-left: 34px; }
+.cbp-doc-label-row { display: flex; align-items: center; gap: 7px; padding-left: 40px; }
 .cbp-doc-label-row svg { color: #ccc; flex-shrink: 0; }
 .cbp-doc-label-input {
   flex: 1; font-size: 11px;
   background: none; border: none; border-bottom: 1px solid #e2e1dc;
-  color: #555551; padding: 2px 2px; font-family: inherit; transition: border-color 0.1s;
+  color: #555551; padding: 3px 2px; font-family: inherit; 
+  transition: border-color 0.15s ease;
 }
 .dark .cbp-doc-label-input { border-color: #333330; color: #888884; }
 .cbp-doc-label-input:focus { outline: none; border-color: #e87040; }
 
-.cbp-format-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 10px; }
+.cbp-format-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 12px; }
 .cbp-fmt-tag {
-  font-size: 10px; font-weight: 500; padding: 2px 6px;
-  border-radius: 4px; background: #f0efe8; color: #777771;
+  font-size: 10px; font-weight: 500; padding: 3px 7px;
+  border-radius: 5px; background: #f0efe8; color: #777771;
+  border: 1px solid #e2e1dc;
+  transition: all 0.1s ease;
 }
-.dark .cbp-fmt-tag { background: #222220; color: #666661; }
+.cbp-fmt-tag:hover { background: #e8e7e2; }
+.dark .cbp-fmt-tag { background: #222220; color: #666661; border-color: #333330; }
+.dark .cbp-fmt-tag:hover { background: #2a2a27; }
 
-/* ── Approval Groups ── */
+/* ═══════════════════════════════════════════════════════════════════
+   APPROVAL GROUPS
+   ═══════════════════════════════════════════════════════════════════ */
 .cbp-groups-scroll {
-  overflow-y: auto; max-height: 380px;
-  display: flex; flex-direction: column; gap: 10px; padding-right: 4px;
+  overflow-y: auto; 
+  max-height: 420px;
+  display: flex; 
+  flex-direction: column; 
+  gap: 10px; 
+  padding-right: 4px;
 }
 .cbp-group-card {
-  border: 1px solid #e8e7e2; border-radius: 9px; background: #faf9f7;
-  overflow: hidden; transition: opacity 0.2s, transform 0.2s;
+  border: 1px solid #e8e7e2; 
+  border-radius: 10px; 
+  background: #ffffff;
+  overflow: hidden; 
+  transition: all 0.2s ease;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+  animation: cardFloatIn 0.5s ease-out;
 }
 .dark .cbp-group-card { background: #141413; border-color: #2a2a27; }
+.cbp-group-card:hover {
+  box-shadow: 0 4px 16px rgba(0,0,0,0.08);
+}
 .cbp-group-card-head {
   display: flex; align-items: center; justify-content: space-between;
-  padding: 10px 12px; background: #f4f3ef; border-bottom: 1px solid #e8e7e2;
+  padding: 12px 14px; 
+  background: linear-gradient(to bottom, #faf9f7, #f5f4f1); 
+  border-bottom: 1px solid #e8e7e2;
 }
-.dark .cbp-group-card-head { background: #1a1a18; border-color: #2a2a27; }
+.dark .cbp-group-card-head { background: linear-gradient(to bottom, #1a1a18, #161615); border-color: #2a2a27; }
 .cbp-group-num {
-  width: 20px; height: 20px; background: #1a1a18; color: #fff;
-  border-radius: 5px; display: flex; align-items: center; justify-content: center;
-  font-size: 10px; font-weight: 700; flex-shrink: 0;
+  width: 24px; height: 24px; 
+  background: #1a1a18; color: #fff;
+  border-radius: 6px; 
+  display: flex; align-items: center; justify-content: center;
+  font-size: 11px; font-weight: 700; flex-shrink: 0;
 }
 .dark .cbp-group-num { background: #333330; }
 .cbp-group-name-input {
   flex: 1; font-size: 12px; font-weight: 600;
-  background: none; border: none; border-bottom: 1px solid transparent;
-  color: #1a1a18; font-family: inherit; padding: 0 6px;
+  background: none; border: none; border-bottom: 2px solid transparent;
+  color: #1a1a18; font-family: inherit; padding: 0 8px;
+  transition: border-color 0.2s ease;
 }
 .dark .cbp-group-name-input { color: #f0efec; }
 .cbp-group-name-input:focus { outline: none; border-bottom-color: #8060e0; }
 .cbp-group-rm {
-  width: 20px; height: 20px; display: flex; align-items: center; justify-content: center;
-  border: none; background: none; cursor: pointer; color: #bbb; border-radius: 4px; padding: 0;
-  transition: all 0.1s;
+  width: 24px; height: 24px; 
+  display: flex; align-items: center; justify-content: center;
+  border: none; background: none; cursor: pointer; 
+  color: #bbb; border-radius: 6px; padding: 0;
+  transition: all 0.15s ease;
 }
-.cbp-group-rm:hover { color: #e05050; background: #fff0f0; }
+.cbp-group-rm:hover { color: #e05050; background: #fff0f0; transform: scale(1.1); }
 .dark .cbp-group-rm:hover { background: #2a0a0a; }
-.cbp-group-body { padding: 10px 12px; }
+.cbp-group-body { padding: 12px 14px; }
 .cbp-group-req-row {
-  display: flex; align-items: center; gap: 6px;
-  font-size: 11px; color: #888884; margin-bottom: 10px;
+  display: flex; align-items: center; gap: 8px;
+  font-size: 11px; color: #888884; margin-bottom: 12px;
 }
 .cbp-req-input {
-  width: 36px; height: 24px; text-align: center;
-  font-size: 11px; font-weight: 700;
-  border: 1px solid #e2e1dc; border-radius: 5px;
+  width: 40px; height: 26px; text-align: center;
+  font-size: 12px; font-weight: 700;
+  border: 1px solid #e2e1dc; border-radius: 6px;
   background: #fff; color: #1a1a18; font-family: inherit;
+  transition: all 0.15s ease;
 }
 .dark .cbp-req-input { background: #222220; border-color: #333330; color: #f0efec; }
-.cbp-req-input:focus { outline: none; border-color: #8060e0; }
+.cbp-req-input:focus { outline: none; border-color: #8060e0; box-shadow: 0 0 0 3px rgba(128,96,224,0.1); }
 .cbp-members-list {
-  display: flex; flex-direction: column; gap: 5px;
-  margin-bottom: 10px; max-height: 200px; overflow-y: auto; padding-right: 2px;
+  display: flex; flex-direction: column; gap: 6px;
+  margin-bottom: 12px; 
+  max-height: 180px; 
+  overflow-y: auto; 
+  padding-right: 3px;
 }
 .cbp-member-row {
-  display: flex; align-items: center; gap: 8px;
-  padding: 5px 8px; border-radius: 7px;
+  display: flex; align-items: center; gap: 10px;
+  padding: 7px 10px; border-radius: 8px;
   border: 1px solid #e8e7e2; background: #fff;
-  transition: border-color 0.12s, background 0.12s; min-height: 34px;
+  transition: all 0.15s ease; min-height: 38px;
+  animation: memberPulse 2s ease-out;
 }
 .dark .cbp-member-row { background: #1a1a18; border-color: #2a2a27; }
-.cbp-member-row:hover { border-color: #d0cfc8; background: #faf9f7; }
+.cbp-member-row:hover { 
+  border-color: #d0cfc8; 
+  background: #faf9f7; 
+  transform: translateX(2px);
+  box-shadow: 0 2px 6px rgba(0,0,0,0.04);
+}
 .dark .cbp-member-row:hover { background: #1e1e1c; border-color: #3a3a37; }
 .cbp-member-avatar {
-  width: 26px; height: 26px; border-radius: 50%;
+  width: 30px; height: 30px; border-radius: 50%;
   background: #f0efe8; color: #888884;
   display: flex; align-items: center; justify-content: center;
-  font-size: 9px; font-weight: 700; flex-shrink: 0; letter-spacing: 0.02em;
+  font-size: 10px; font-weight: 700; flex-shrink: 0; letter-spacing: 0.02em;
+  transition: all 0.2s ease;
 }
 .cbp-member-avatar.set { background: #edfbf4; color: #1a7a4a; }
+.dark .cbp-member-avatar { background: #27272a; color: #a1a1aa; }
 .dark .cbp-member-avatar.set { background: #002a14; color: #40d080; }
 .cbp-member-select {
   flex: 1; font-size: 11px; background: none; border: none;
@@ -461,47 +698,52 @@
 .dark .cbp-member-select { color: #f0efec; }
 .cbp-member-select:focus { outline: none; }
 .cbp-member-rm {
-  width: 20px; height: 20px; display: flex; align-items: center; justify-content: center;
+  width: 22px; height: 22px; 
+  display: flex; align-items: center; justify-content: center;
   border: 1px solid #e2e1dc; background: #f8f7f5; cursor: pointer;
-  color: #aaa9a4; padding: 0; border-radius: 50%; flex-shrink: 0; transition: all 0.12s;
+  color: #aaa9a4; padding: 0; border-radius: 50%; flex-shrink: 0; 
+  transition: all 0.15s ease;
 }
 .dark .cbp-member-rm { background: #222220; border-color: #333330; color: #666661; }
-.cbp-member-rm:hover { color: #fff; background: #e05050; border-color: #c03030; }
+.cbp-member-rm:hover { 
+  color: #fff; background: #e05050; border-color: #c03030; 
+  transform: scale(1.15) rotate(90deg);
+}
 .dark .cbp-member-rm:hover { background: #c02020; border-color: #a01010; color: #fff; }
 .cbp-add-member {
-  display: inline-flex; align-items: center; gap: 5px;
+  display: inline-flex; align-items: center; gap: 6px;
   font-size: 11px; color: #8060e0; font-weight: 500;
-  border: none; background: none; cursor: pointer; padding: 0; font-family: inherit;
-  transition: color 0.1s;
+  border: none; background: none; cursor: pointer; padding: 4px 0; 
+  font-family: inherit;
+  transition: all 0.15s ease;
 }
-.cbp-add-member:hover { color: #6040b0; }
+.cbp-add-member:hover { color: #6040b0; transform: translateX(2px); }
 .cbp-no-groups {
-  text-align: center; padding: 24px 0; color: #bbb; font-size: 11px;
+  text-align: center; padding: 32px 0; color: #bbb; font-size: 11px;
 }
-.cbp-no-groups svg { display: block; margin: 0 auto 8px; opacity: 0.25; }
+.cbp-no-groups svg { display: block; margin: 0 auto 10px; opacity: 0.25; }
 
 /* ═══════════════════════════════════════════════════════════════════
-   BUTTONS — using the high-end gradient style from batch_transactions
+   BUTTONS - High-end gradient style from batch_transactions
    ═══════════════════════════════════════════════════════════════════ */
-
-/* Base */
 .cbp-btn {
-  display: inline-flex; align-items: center; gap: 5px;
-  height: 28px; padding: 0 12px;
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 30px; padding: 0 14px;
   font-size: 11px; font-weight: 500;
-  border-radius: 6px; cursor: pointer;
+  border-radius: 7px; cursor: pointer;
   font-family: inherit; white-space: nowrap;
-  transition: all 75ms; user-select: none;
-  border: 1px solid transparent;
+  transition: all 0.12s cubic-bezier(0.16, 1, 0.3, 1); 
+  user-select: none;
   text-decoration: none;
+  line-height: 1;
 }
 
-/* Ghost — white gradient (secondary actions) */
+/* Ghost — secondary actions */
 .cbp-btn-ghost {
   background: linear-gradient(to bottom, #ffffff, #f4f4f5);
   color: #3f3f46;
-  border-color: #d4d4d8;
-  box-shadow: 0 1.5px 2px rgba(0,0,0,0.06), 0 1px 0 rgba(0,0,0,0.02), inset 0 1px 0 rgba(255,255,255,0.8);
+  border: 1px solid #d4d4d8;
+  box-shadow: 0 1.5px 2px rgba(0,0,0,0.06), 0 1px 0 rgba(0,0,0,0.02), inset 0 1px 0 rgba(255,255,255,0.9);
 }
 .dark .cbp-btn-ghost {
   background: linear-gradient(to bottom, #3f3f46, #27272a);
@@ -512,27 +754,29 @@
 .cbp-btn-ghost:hover {
   background: linear-gradient(to bottom, #ffffff, #e4e4e7);
   border-color: #a1a1aa;
-  transform: translateY(-0.5px);
+  transform: translateY(-1px);
+  box-shadow: 0 3px 8px rgba(0,0,0,0.08), 0 1px 0 rgba(0,0,0,0.02), inset 0 1px 0 rgba(255,255,255,0.9);
 }
 .dark .cbp-btn-ghost:hover {
   background: linear-gradient(to bottom, #52525b, #3f3f46);
   border-color: #71717a;
-  transform: translateY(-0.5px);
+  box-shadow: 0 3px 8px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.05);
 }
 .cbp-btn-ghost:active {
-  transform: translateY(1.5px);
-  box-shadow: inset 0 1.5px 3px rgba(0,0,0,0.05);
+  transform: translateY(1px);
+  box-shadow: inset 0 1.5px 3px rgba(0,0,0,0.08);
+  transition: all 0.05s ease;
 }
 .dark .cbp-btn-ghost:active {
-  box-shadow: inset 0 1.5px 3px rgba(0,0,0,0.4);
+  box-shadow: inset 0 1.5px 3px rgba(0,0,0,0.5);
 }
 
-/* Danger ghost — for "Clear Draft" */
+/* Danger ghost */
 .cbp-btn-danger-ghost {
   background: linear-gradient(to bottom, #ffffff, #f4f4f5);
   color: #71717a;
-  border-color: #d4d4d8;
-  box-shadow: 0 1.5px 2px rgba(0,0,0,0.06), inset 0 1px 0 rgba(255,255,255,0.8);
+  border: 1px solid #d4d4d8;
+  box-shadow: 0 1.5px 2px rgba(0,0,0,0.06), inset 0 1px 0 rgba(255,255,255,0.9);
 }
 .dark .cbp-btn-danger-ghost {
   background: linear-gradient(to bottom, #3f3f46, #27272a);
@@ -544,122 +788,145 @@
   background: linear-gradient(to bottom, #fff5f5, #fee2e2);
   color: #dc2626;
   border-color: #fca5a5;
-  transform: translateY(-0.5px);
+  transform: translateY(-1px);
+  box-shadow: 0 3px 8px rgba(220,38,38,0.12), inset 0 1px 0 rgba(255,255,255,0.9);
 }
 .dark .cbp-btn-danger-ghost:hover {
   background: linear-gradient(to bottom, #450a0a, #300505);
   color: #f87171;
   border-color: #7f1d1d;
-  transform: translateY(-0.5px);
+  box-shadow: 0 3px 8px rgba(220,38,38,0.2), inset 0 1px 0 rgba(255,255,255,0.05);
 }
-.cbp-btn-danger-ghost:active { transform: translateY(1.5px); }
+.cbp-btn-danger-ghost:active { transform: translateY(1px); }
 
-/* Orange — primary CTA (same as "New Batch" button) */
+/* Orange primary CTA */
 .cbp-btn-orange {
   background: linear-gradient(to bottom, #f97316, #ea580c, #dc4a08);
   color: #fff;
-  border-color: #c2410c;
-  border-top-color: rgba(251,146,60,0.3);
-  box-shadow: 0 2px 4px rgba(234,88,12,0.2), 0 1px 0 rgba(0,0,0,0.05), inset 0 1px 0 rgba(255,255,255,0.25);
+  border: 1px solid #c2410c;
+  border-top-color: rgba(251,146,60,0.35);
+  box-shadow: 0 2px 4px rgba(234,88,12,0.25), 0 1px 0 rgba(0,0,0,0.08), inset 0 1px 0 rgba(255,255,255,0.25);
 }
 .dark .cbp-btn-orange {
   background: linear-gradient(to bottom, #ea580c, #c2410c, #9a3412);
   border-color: #9a3412;
-  border-top-color: rgba(251,146,60,0.4);
+  border-top-color: rgba(251,146,60,0.45);
 }
 .cbp-btn-orange:hover {
-  filter: brightness(1.04);
-  transform: translateY(-0.5px);
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(234,88,12,0.35), 0 1px 0 rgba(0,0,0,0.08), inset 0 1px 0 rgba(255,255,255,0.25);
 }
 .cbp-btn-orange:active {
-  transform: translateY(1.5px);
-  box-shadow: inset 0 1.5px 3px rgba(0,0,0,0.25);
+  transform: translateY(1px);
+  box-shadow: inset 0 2px 4px rgba(0,0,0,0.3);
+  transition: all 0.05s ease;
 }
-.cbp-btn-orange:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+.cbp-btn-orange:disabled { opacity: 0.5; cursor: not-allowed; transform: none; filter: none; }
 
-/* Dashed violet — "Add Group" */
+/* Dashed violet for Add Group */
 .cbp-btn-violet-dashed {
   background: linear-gradient(to bottom, #ffffff, #faf5ff);
   color: #6b7280;
   border: 1.5px dashed #c4b5fd;
-  box-shadow: none;
+  box-shadow: 0 1.5px 2px rgba(0,0,0,0.04), inset 0 1px 0 rgba(255,255,255,0.9);
 }
 .dark .cbp-btn-violet-dashed {
   background: linear-gradient(to bottom, #1e1b4b, #1a1728);
   border-color: #4c1d95;
   color: #a78bfa;
+  box-shadow: 0 1.5px 2px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.05);
 }
 .cbp-btn-violet-dashed:hover {
   color: #7c3aed;
   border-color: #a78bfa;
   background: linear-gradient(to bottom, #f5f3ff, #ede9fe);
-  transform: translateY(-0.5px);
+  transform: translateY(-1px);
+  box-shadow: 0 3px 10px rgba(124,58,237,0.1), inset 0 1px 0 rgba(255,255,255,0.9);
 }
 .dark .cbp-btn-violet-dashed:hover {
   background: linear-gradient(to bottom, #2e1065, #231048);
   border-color: #6d28d9;
   color: #c4b5fd;
-  transform: translateY(-0.5px);
 }
-.cbp-btn-violet-dashed:active { transform: translateY(1.5px); }
+.cbp-btn-violet-dashed:active { transform: translateY(1px); }
 
-/* ── Footer submit — taller orange pill ── */
-.cbp-btn-orange.cbp-btn-submit {
-  height: 34px;
-  padding: 0 20px;
-  font-size: 12px;
-  border-radius: 7px;
+/* Submit button — same sizing as ghost buttons */
+.cbp-btn-submit {
+  height: 30px !important;
+  padding: 0 20px !important;
+  font-size: 11px !important;
+  font-weight: 500 !important;
 }
 
-/* ── Action Footer ── */
+/* ═══════════════════════════════════════════════════════════════════
+   ACTION FOOTER
+   ═══════════════════════════════════════════════════════════════════ */
 .cbp-footer {
   grid-column: 1 / 3;
   display: flex; align-items: center; justify-content: space-between;
   padding: 14px 2rem;
   border-top: 1px solid #e8e7e2;
-  background: #fff;
+  background: #ffffff;
   position: sticky; bottom: 0; z-index: 30;
+  box-shadow: 0 -1px 3px rgba(0,0,0,0.03);
 }
 .dark .cbp-footer { background: #141413; border-color: #2a2a27; }
 .cbp-footer-left { display: flex; gap: 8px; }
 
-/* ── Validation Banner ── */
+/* ═══════════════════════════════════════════════════════════════════
+   VALIDATION BANNER
+   ═══════════════════════════════════════════════════════════════════ */
 .cbp-validation {
   display: none;
   margin: 1rem 2rem;
-  padding: 12px 16px;
-  border: 1px solid #f5a5a5; border-radius: 9px; background: #fff5f5;
+  padding: 14px 18px;
+  border: 1px solid #f5a5a5; 
+  border-radius: 10px; 
+  background: #fff5f5;
+  box-shadow: 0 2px 8px rgba(220,38,38,0.06);
+  animation: fadeIn 0.3s ease-out;
 }
 .dark .cbp-validation { background: #1e0808; border-color: #502020; }
-.cbp-validation.visible { display: flex; gap: 10px; }
+.cbp-validation.visible { display: flex; gap: 12px; }
 .cbp-val-icon {
-  width: 28px; height: 28px; background: #fee; border-radius: 6px;
+  width: 32px; height: 32px; 
+  background: #fee; 
+  border-radius: 8px;
   display: flex; align-items: center; justify-content: center;
-  flex-shrink: 0; font-size: 14px; color: #c02020;
+  flex-shrink: 0; font-size: 15px; color: #c02020;
 }
-.cbp-val-title { font-size: 12px; font-weight: 600; color: #c02020; margin-bottom: 4px; }
+.cbp-val-title { font-size: 12px; font-weight: 600; color: #c02020; margin-bottom: 6px; }
 .dark .cbp-val-title { color: #f06060; }
-.cbp-val-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 3px; }
+.cbp-val-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 4px; }
 .cbp-val-list li {
-  display: flex; align-items: center; gap: 6px; font-size: 11px; color: #c02020;
+  display: flex; align-items: center; gap: 8px; font-size: 11px; color: #c02020;
 }
 .dark .cbp-val-list li { color: #f06060; }
 
-/* ── Toast ── */
-@keyframes toastUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+/* ═══════════════════════════════════════════════════════════════════
+   TOAST
+   ═══════════════════════════════════════════════════════════════════ */
+@keyframes toastUp { from { opacity: 0; transform: translateY(10px) scale(0.95); } to { opacity: 1; transform: translateY(0) scale(1); } }
 .cbp-toast {
-  position: fixed; bottom: 20px; right: 20px;
+  position: fixed; bottom: 24px; right: 24px;
   display: flex; align-items: center; gap: 10px;
-  padding: 10px 14px; border-radius: 10px;
+  padding: 12px 16px; border-radius: 12px;
   font-size: 12px; font-weight: 500; z-index: 1000;
-  animation: toastUp 0.2s ease-out;
+  animation: toastUp 0.25s cubic-bezier(0.16, 1, 0.3, 1);
   border: 1px solid transparent;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.15);
+  background: #18181b;
+  color: #fff;
 }
-.cbp-toast.success { background: #edfbf4; color: #1a7a4a; border-color: #7adcab; }
-.cbp-toast.error   { background: #fff5f5; color: #c02020; border-color: #f5a5a5; }
-.cbp-toast.info    { background: #e8f2fd; color: #1e6fbf; border-color: #90c0f0; }
+.dark .cbp-toast { background: #fafafa; color: #18181b; }
+.cbp-toast.success { border-left: 3px solid #10b981; }
+.cbp-toast.error   { border-left: 3px solid #ef4444; }
+.cbp-toast.info    { border-left: 3px solid #3b82f6; }
 
-/* ── Scrollbar ── */
+/* ═══════════════════════════════════════════════════════════════════
+   SCROLLBARS
+   ═══════════════════════════════════════════════════════════════════ */
 .cbp-scroll,
 .cbp-groups-scroll,
 .cbp-manual-tbl-wrap,
@@ -683,9 +950,7 @@
 .cbp-groups-scroll::-webkit-scrollbar-track,
 .cbp-manual-tbl-wrap::-webkit-scrollbar-track,
 .cbp-doc-list-scroll::-webkit-scrollbar-track,
-.cbp-members-list::-webkit-scrollbar-track {
-  background: transparent; margin: 3px 0;
-}
+.cbp-members-list::-webkit-scrollbar-track { background: transparent; margin: 4px 0; }
 .cbp-scroll::-webkit-scrollbar-thumb,
 .cbp-groups-scroll::-webkit-scrollbar-thumb,
 .cbp-manual-tbl-wrap::-webkit-scrollbar-thumb,
@@ -705,27 +970,62 @@
 .dark .cbp-doc-list-scroll::-webkit-scrollbar-thumb,
 .dark .cbp-members-list::-webkit-scrollbar-thumb { background: #3a3a37; background-clip: content-box; }
 
-/* ── Spinner ── */
+/* ═══════════════════════════════════════════════════════════════════
+   MISC
+   ═══════════════════════════════════════════════════════════════════ */
 @keyframes spin { to { transform: rotate(360deg); } }
 .cbp-spin { animation: spin 0.7s linear infinite; }
 
-/* ── Status badges in txn table ── */
-.cbp-badge-valid   { color: #1a7a4a; font-size: 10px; font-weight: 600; }
-.cbp-badge-invalid { color: #c02020; font-size: 10px; font-weight: 600; }
+.cbp-badge-valid   { color: #1a7a4a; font-size: 11px; font-weight: 600; }
+.cbp-badge-invalid { color: #c02020; font-size: 11px; font-weight: 600; }
 .dark .cbp-badge-valid   { color: #40d080; }
 .dark .cbp-badge-invalid { color: #f06060; }
 
-/* ── Sidebar heading row ── */
 .cbp-sidebar-head {
-  display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;
+  display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px;
+}
+
+.cbp-groups-wrap { position: relative; }
+
+/* Remove btn style in txn table */
+.removeManualTransactionBtn {
+  font-size: 10px; 
+  color: #c02020; 
+  background: none; 
+  border: none; 
+  cursor: pointer; 
+  padding: 3px 6px;
+  border-radius: 4px;
+  font-family: inherit;
+  transition: all 0.15s ease;
+}
+.removeManualTransactionBtn:hover {
+  background: #fff0f0;
+  color: #dc2626;
+}
+.dark .removeManualTransactionBtn:hover {
+  background: #2a0a0a;
+}
+
+/* Loading shimmer */
+.cbp-loading-shimmer {
+  background: linear-gradient(90deg, #f0efe8 25%, #e8e7e2 50%, #f0efe8 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.5s ease-in-out infinite;
+}
+.dark .cbp-loading-shimmer {
+  background: linear-gradient(90deg, #1a1a18 25%, #222220 50%, #1a1a18 75%);
+  background-size: 200% 100%;
 }
 </style>
 
 <!-- Hidden batch ID -->
 <input type="hidden" id="batchId" value="{{ batch_id }}">
 
-<!-- ── Top Rail ── -->
-<div class="cbp-rail">
+<!-- ═══════════════════════════════════════════════════════════════════
+     TOP RAIL
+     ═══════════════════════════════════════════════════════════════════ -->
+<div class="cbp-rail animate-panel-run">
   <div class="cbp-rail-left">
     <a href="{% url 'vfmBatchProcessing:batch_transactions' %}" class="cbp-back">
       <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18"/></svg>
@@ -746,7 +1046,9 @@
 
 <form id="batchForm">
 
-<!-- ── Body Grid ── -->
+<!-- ═══════════════════════════════════════════════════════════════════
+     BODY GRID
+     ═══════════════════════════════════════════════════════════════════ -->
 <div class="cbp-body">
 
   <!-- ── LEFT MAIN ── -->
@@ -764,7 +1066,7 @@
     </div>
 
     <!-- Batch Details Section -->
-    <div class="cbp-section">
+    <div class="cbp-section animate-element-run [animation-delay:200ms]">
       <div class="cbp-section-head">
         <div class="cbp-section-icon icon-indigo">
           <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0 1 3.75 9.375v-4.5Z"/></svg>
@@ -812,7 +1114,7 @@
     </div>
 
     <!-- Upload Transactions Section -->
-    <div class="cbp-section">
+    <div class="cbp-section animate-element-run [animation-delay:350ms]">
       <div class="cbp-section-head">
         <div class="cbp-section-icon icon-blue">
           <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 16.5V9.75m0 0 3 3m-3-3-3 3M6.75 19.5a4.5 4.5 0 0 1-1.41-8.775 5.25 5.25 0 0 1 10.233-2.33 3 3 0 0 1 3.758 3.848A3.752 3.752 0 0 1 18 19.5H6.75Z"/></svg>
@@ -823,19 +1125,17 @@
         </div>
       </div>
 
-      <!-- CSV Drop Zone + Stats side by side -->
+      <!-- CSV Drop Zone + Stats -->
       <div class="cbp-upload-grid">
-        <!-- CSV Drop Zone -->
         <div class="cbp-dropzone" id="csvDropZone">
           <div class="cbp-dropzone-icon">
-            <svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m3.75 9v6m3-3H9m1.5-12H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z"/></svg>
+            <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m3.75 9v6m3-3H9m1.5-12H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z"/></svg>
           </div>
           <p id="csvDropLabel">Drop CSV here or <span>browse</span></p>
           <small>CSV files up to 10MB</small>
           <input type="file" accept=".csv" class="hidden" id="csvInput" style="display:none">
         </div>
 
-        <!-- Stats only — preview box removed -->
         <div>
           <div id="uploadStats" class="cbp-stats">
             <div class="cbp-stat-row">
@@ -854,9 +1154,7 @@
         </div>
       </div>
 
-      <!-- ─────────────────────────────────────────────────────────
-           Batch Transactions panel — always visible, no toggle button
-           ───────────────────────────────────────────────────────── -->
+      <!-- Batch Transactions Panel -->
       <div id="transactionEntryPanel" class="cbp-manual-panel">
         <div class="cbp-manual-head">
           <div>
@@ -866,28 +1164,21 @@
           <span id="manualTxnCount" style="font-size:11px;color:#888;">0 transactions</span>
         </div>
         <div class="cbp-manual-body">
-          <!-- Input row -->
           <div class="cbp-manual-inputs">
-            <input id="manualSourceAccount"      type="text"   placeholder="Source account"      class="cbp-input">
-            <input id="manualBeneficiaryAccount" type="text"   placeholder="Beneficiary account"  class="cbp-input">
-            <input id="manualAmount"             type="number" step="0.01" min="0" placeholder="Amount" class="cbp-input">
-            <input id="manualReference"          type="text"   placeholder="Reference"            class="cbp-input">
-            <button type="button" id="addManualTransactionBtn" class="cbp-btn cbp-btn-orange" style="height:34px;">Add Row</button>
+            <input id="manualSourceAccount" type="text" placeholder="Source account" class="cbp-input">
+            <input id="manualBeneficiaryAccount" type="text" placeholder="Beneficiary account" class="cbp-input">
+            <input id="manualAmount" type="number" step="0.01" min="0" placeholder="Amount" class="cbp-input">
+            <input id="manualReference" type="text" placeholder="Reference" class="cbp-input">
+            <button type="button" id="addManualTransactionBtn" class="cbp-btn cbp-btn-orange">Add Row</button>
           </div>
           <div id="manualTransactionErrors" style="display:none;font-size:11px;color:#c02020;margin-bottom:8px;"></div>
-          <!-- Transactions table -->
           <div id="manualTransactionsContainer" style="display:none;">
             <div class="cbp-manual-tbl-wrap cbp-scroll">
               <table class="cbp-manual-tbl">
                 <thead>
                   <tr>
-                    <th>#</th>
-                    <th>Source Account</th>
-                    <th>Beneficiary Account</th>
-                    <th>Amount</th>
-                    <th>Reference</th>
-                    <th>Status</th>
-                    <th>Action</th>
+                    <th>#</th><th>Source Account</th><th>Beneficiary Account</th>
+                    <th>Amount</th><th>Reference</th><th>Status</th><th>Action</th>
                   </tr>
                 </thead>
                 <tbody id="manualTransactionsTable"></tbody>
@@ -896,19 +1187,18 @@
           </div>
         </div>
       </div>
-      <!-- end transactions panel -->
 
-    </div><!-- end Upload section -->
+    </div>
 
-  </div><!-- end .cbp-main -->
+  </div>
 
   <!-- ── RIGHT SIDEBAR ── -->
   <div class="cbp-sidebar">
 
     <!-- Supporting Documents -->
-    <div class="cbp-sidebar-section">
+    <div class="cbp-sidebar-section animate-element-run [animation-delay:250ms]">
       <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;">
-        <div class="cbp-section-icon" style="background:#fff0f0;color:#c04040;width:28px;height:28px;font-size:13px;border-radius:7px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+        <div class="cbp-section-icon" style="background:#fff0f0;color:#c04040;width:30px;height:30px;font-size:13px;border-radius:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
           <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z"/></svg>
         </div>
         <div>
@@ -942,10 +1232,10 @@
     </div>
 
     <!-- Approval Groups -->
-    <div class="cbp-sidebar-section" style="flex:1;">
+    <div class="cbp-sidebar-section animate-element-run [animation-delay:300ms]" style="flex:1;">
       <div class="cbp-sidebar-head">
         <div style="display:flex;align-items:center;gap:8px;">
-          <div style="background:#f0ecff;color:#6340c0;width:28px;height:28px;border-radius:7px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+          <div style="background:#f0ecff;color:#6340c0;width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
             <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75m-3-7.036A11.959 11.959 0 0 1 3.598 6 11.99 11.99 0 0 0 3 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285Z"/></svg>
           </div>
           <div>
@@ -953,7 +1243,7 @@
             <div style="font-size:10px;color:#888;margin-top:1px;">Who needs to approve this batch</div>
           </div>
         </div>
-        <button type="button" id="addAuthGroup" class="cbp-btn cbp-btn-violet-dashed" style="height:26px;font-size:10px;">
+        <button type="button" id="addAuthGroup" class="cbp-btn cbp-btn-violet-dashed" style="height:28px;font-size:10px;">
           <svg width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
           Add Group
         </button>
@@ -969,10 +1259,10 @@
       </div>
     </div>
 
-  </div><!-- end .cbp-sidebar -->
+  </div>
 
   <!-- ── FOOTER ── -->
-  <div class="cbp-footer">
+  <div class="cbp-footer animate-element-run [animation-delay:600ms]">
     <div class="cbp-footer-left">
       <button type="button" id="draftBtn" class="cbp-btn cbp-btn-ghost">
         <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17.593 3.322c1.1.128 1.907 1.077 1.907 2.185V21L12 17.25 4.5 21V5.507c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0 1 11.186 0Z"/></svg>
@@ -985,19 +1275,21 @@
     </div>
     <button type="submit" id="submitBtn" class="cbp-btn cbp-btn-orange cbp-btn-submit">
       <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
-      {% if is_edit_mode %}Save Changes{% else %}Create Batch{% endif %}
+      {% if is_edit_mode %}Submit Batch{% else %}Create New Batch{% endif %}
     </button>
   </div>
 
 </div>
 </form>
 
-</div><!-- end .cbp-root -->
+</div>
 
 <script>
-// ============================================================
-// CSRF
-// ============================================================
+/* ═══════════════════════════════════════════════════════════════════
+   CREATE BATCH TRANSACTION - COMPLETE CLIENT-SIDE LOGIC
+   ═══════════════════════════════════════════════════════════════════ */
+
+// ── CSRF Token ──
 function getCookie(name) {
   let v = null;
   if (document.cookie) {
@@ -1010,146 +1302,350 @@ function getCookie(name) {
 }
 const csrftoken = getCookie('csrftoken');
 
-// ============================================================
-// URLS & STATE
-// ============================================================
-const BATCH_ID         = document.getElementById('batchId')?.value || '';
-const BATCH_LIST_URL   = "{% url 'vfmBatchProcessing:batch_transactions' %}";
+// ── URL Configuration ──
+const BATCH_ID = document.getElementById('batchId')?.value || '';
+const BATCH_LIST_URL = "{% url 'vfmBatchProcessing:batch_transactions' %}";
 const DRAFT_DETAIL_URL = `/vfmBatchProcessing/api/v1/batches/${BATCH_ID}/draft/`;
-const DRAFT_SAVE_URL   = `/vfmBatchProcessing/api/v1/batches/${BATCH_ID}/draft/save/`;
-const UPLOAD_CSV_URL   = `/vfmBatchProcessing/api/v1/batches/${BATCH_ID}/upload-csv/`;
-const UPLOAD_DOC_URL   = `/vfmBatchProcessing/api/v1/batches/${BATCH_ID}/upload-document/`;
-const REMOVE_DOC_URL   = `/vfmBatchProcessing/api/v1/batches/${BATCH_ID}/remove-document/`;
+const DRAFT_SAVE_URL = `/vfmBatchProcessing/api/v1/batches/${BATCH_ID}/draft/save/`;
+const UPLOAD_CSV_URL = `/vfmBatchProcessing/api/v1/batches/${BATCH_ID}/upload-csv/`;
+const UPLOAD_DOC_URL = `/vfmBatchProcessing/api/v1/batches/${BATCH_ID}/upload-document/`;
+const REMOVE_DOC_URL = `/vfmBatchProcessing/api/v1/batches/${BATCH_ID}/remove-document/`;
 const SUBMIT_BATCH_URL = `/vfmBatchProcessing/api/v1/batches/${BATCH_ID}/submit/`;
 const DELETE_DRAFT_URL = `/vfmBatchProcessing/api/v1/batches/${BATCH_ID}/delete/`;
-const APPROVERS_URL    = "{% url 'vfmBatchProcessing:get_approvers_list' %}";
+const APPROVERS_URL = "{% url 'vfmBatchProcessing:get_approvers_list' %}";
 
-let uploadedDocs       = [];
-let csvStatistics      = null;
-let approversList      = [];
-let draftTransactions  = [];
-let groupCounter       = 0;
-let isHydrating        = false;
-let autosaveTimeout    = null;
-let autosaveInFlight   = false;
-let pendingAutosave    = false;
+// ── Application State ──
+let uploadedDocs = [];
+let csvStatistics = null;
+let approversList = [];
+let draftTransactions = [];
+let groupCounter = 0;
+let isHydrating = false;
+let autosaveTimeout = null;
+let autosaveInFlight = false;
+let pendingAutosave = false;
 
+// ── Utility Functions ──
 function escapeHtml(str) {
   if (!str) return '';
-  return str.replace(/[&<>]/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[m]));
+  const map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+  return str.replace(/[&<>"']/g, m => map[m]);
+}
+
+function formatFileSize(b) {
+  if (b < 1024) return b + ' B';
+  if (b < 1048576) return (b / 1024).toFixed(1) + ' KB';
+  return (b / 1048576).toFixed(1) + ' MB';
+}
+
+function getFileIcon(ext) {
+  const colors = { pdf: '#e05050', doc: '#4e90e8', docx: '#4e90e8', xls: '#2a9a4a', xlsx: '#2a9a4a', csv: '#2a9a4a', jpg: '#8060c0', jpeg: '#8060c0', png: '#8060c0' };
+  const c = colors[ext] || '#aaa';
+  return `<svg width="12" height="12" fill="${c}" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z"/></svg>`;
+}
+
+// ── Toast Notifications ──
+function showToast(message, type = 'success') {
+  const existingToasts = document.querySelectorAll('.cbp-toast');
+  existingToasts.forEach(t => t.remove());
+
+  const toast = document.createElement('div');
+  toast.className = `cbp-toast ${type}`;
+  const icons = {
+    success: '<path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/>',
+    error: '<path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/>',
+    info: '<path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m0 3.75v.008M12 21a9 9 0 100-18 9 9 0 000 18z"/>',
+  };
+  toast.innerHTML = `
+    <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">${icons[type] || icons.info}</svg>
+    <span>${escapeHtml(message)}</span>
+  `;
+  document.body.appendChild(toast);
+
+  setTimeout(() => {
+    toast.style.opacity = '0';
+    toast.style.transform = 'translateY(8px) scale(0.95)';
+    toast.style.transition = 'all 0.3s ease';
+    setTimeout(() => toast.remove(), 300);
+  }, 3500);
 }
 
 // ── Autosave Status ──
 function setAutosaveStatus(state, message) {
-  const el  = document.getElementById('autosaveStatus');
+  const el = document.getElementById('autosaveStatus');
   const txt = document.getElementById('autosaveText');
   if (!el) return;
-  el.classList.remove('visible','saving','saved','failed');
+  el.classList.remove('visible', 'saving', 'saved', 'failed');
   if (state === 'hidden') return;
   el.classList.add('visible', state);
   if (txt) txt.textContent = message;
 }
 
-// ── Collect State ──
+// ── Data Collection ──
 function collectApprovalGroups() {
-  return Array.from(document.querySelectorAll('.auth-group')).map(group => {
-    const groupName         = group.querySelector('.group-name')?.value.trim() || '';
+  const groups = [];
+  const groupElements = document.querySelectorAll('.auth-group');
+
+  groupElements.forEach(group => {
+    const groupName = group.querySelector('.group-name')?.value?.trim() || '';
     const requiredApprovals = parseInt(group.querySelector('.required-count')?.value, 10) || 1;
-    const members           = Array.from(group.querySelectorAll('.member-select'))
-      .map(s => s.value).filter(Boolean).map(userId => ({ user_id: userId }));
-    return { name: groupName, required_approvals: Math.max(1, requiredApprovals), members };
-  }).filter(g => g.name || g.members.length > 0);
+    const memberSelects = group.querySelectorAll('.member-select');
+    const members = [];
+
+    memberSelects.forEach(select => {
+      if (select.value && select.value.trim() !== '') {
+        members.push({ user_id: select.value.trim() });
+      }
+    });
+
+    if (groupName || members.length > 0) {
+      groups.push({
+        name: groupName,
+        required_approvals: Math.max(1, Math.min(10, requiredApprovals)),
+        members: members,
+      });
+    }
+  });
+
+  return groups;
 }
 
 function collectDraftPayload(autosave = true) {
+  const batchName = document.getElementById('batchName')?.value?.trim() || '';
+  const paymentType = document.getElementById('paymentType')?.value || '';
+  const description = document.getElementById('description')?.value?.trim() || '';
+  const approvalGroups = collectApprovalGroups();
+  const documentLabels = uploadedDocs.map(doc => ({ id: doc.id, label: doc.label || '' }));
+
+  // Clean transactions for saving
+  const transactions = draftTransactions.map(txn => ({
+    row_number: txn.row_number,
+    source_account: txn.source_account || '',
+    beneficiary_account: txn.beneficiary_account || '',
+    amount: txn.amount || '0.00',
+    reference: txn.reference || '',
+    is_valid: txn.is_valid !== false,
+    validation_errors: txn.validation_errors || [],
+  }));
+
   return {
-    batch_name:       document.getElementById('batchName')?.value    || '',
-    payment_type:     document.getElementById('paymentType')?.value  || '',
-    description:      document.getElementById('description')?.value  || '',
-    approval_groups:  collectApprovalGroups(),
-    document_labels:  uploadedDocs.map(doc => ({ id: doc.id, label: doc.label })),
-    transactions:     draftTransactions,
-    autosave,
+    batch_name: batchName,
+    payment_type: paymentType,
+    description: description,
+    approval_groups: approvalGroups,
+    document_labels: documentLabels,
+    transactions: transactions,
+    autosave: autosave,
   };
 }
 
-// ── Save ──
+// ── Draft Save/Load ──
 async function saveDraftToDatabase(autosave = true) {
   if (!BATCH_ID || isHydrating) return false;
-  if (autosaveInFlight) { pendingAutosave = true; return false; }
+
+  if (autosaveInFlight) {
+    pendingAutosave = true;
+    return false;
+  }
+
   autosaveInFlight = true;
   setAutosaveStatus('saving', 'Saving…');
+
   try {
-    const res = await fetch(DRAFT_SAVE_URL, {
+    const payload = collectDraftPayload(autosave);
+    console.log('Saving draft payload:', JSON.stringify(payload, null, 2));
+
+    const response = await fetch(DRAFT_SAVE_URL, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrftoken },
-      body: JSON.stringify(collectDraftPayload(autosave)),
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': csrftoken,
+        'X-Requested-With': 'XMLHttpRequest',
+      },
+      body: JSON.stringify(payload),
     });
-    const data = await res.json();
+
+    const data = await response.json();
+
     if (data.success) {
-      setAutosaveStatus('saved', 'Saved');
-      setTimeout(() => setAutosaveStatus('hidden'), 2000);
+      setAutosaveStatus('saved', 'All changes saved');
+      setTimeout(() => setAutosaveStatus('hidden'), 2500);
       return true;
+    } else {
+      setAutosaveStatus('failed', 'Save failed');
+      if (!autosave) {
+        showToast(data.error || 'Failed to save draft', 'error');
+      }
+      console.error('Save error:', data.error);
+      return false;
     }
-    setAutosaveStatus('failed', 'Failed');
-    if (!autosave) showToast(data.error || 'Failed to save draft', 'error');
-    return false;
-  } catch (e) {
-    setAutosaveStatus('failed', 'Failed');
-    if (!autosave) showToast('Failed to save draft', 'error');
+  } catch (error) {
+    console.error('Auto-save error:', error);
+    setAutosaveStatus('failed', 'Network error');
+    if (!autosave) {
+      showToast('Failed to save draft - network error', 'error');
+    }
     return false;
   } finally {
     autosaveInFlight = false;
-    if (pendingAutosave) { pendingAutosave = false; debouncedAutoSave(); }
+    if (pendingAutosave) {
+      pendingAutosave = false;
+      debouncedAutoSave();
+    }
   }
 }
 
 function debouncedAutoSave() {
   if (isHydrating) return;
   clearTimeout(autosaveTimeout);
-  autosaveTimeout = setTimeout(() => saveDraftToDatabase(true), 2000);
+  autosaveTimeout = setTimeout(() => saveDraftToDatabase(true), 1800);
 }
 
-// ── Stats ──
+async function loadDraftFromDatabase() {
+  if (!BATCH_ID) return;
+
+  isHydrating = true;
+  console.log('Loading draft for batch:', BATCH_ID);
+
+  try {
+    const response = await fetch(DRAFT_DETAIL_URL, {
+      headers: {
+        'X-CSRFToken': csrftoken,
+        'X-Requested-With': 'XMLHttpRequest',
+      },
+    });
+
+    const result = await response.json();
+
+    if (!result.success) {
+      console.warn('Failed to load draft:', result.error);
+      showToast(result.error || 'Failed to load draft', 'error');
+      return;
+    }
+
+    const data = result.data;
+    console.log('Draft data loaded:', data);
+
+    // Populate basic fields
+    if (data.batch_name) document.getElementById('batchName').value = data.batch_name;
+    if (data.reference_number) document.getElementById('referenceNumber').value = data.reference_number;
+    if (data.payment_type) document.getElementById('paymentType').value = data.payment_type;
+    if (data.description) document.getElementById('description').value = data.description;
+
+    // Statistics
+    if (data.statistics && data.statistics.total_transactions > 0) {
+      updateStatisticsUI(data.statistics);
+      if (data.csv_filename) {
+        const lbl = document.getElementById('csvDropLabel');
+        if (lbl) lbl.innerHTML = `File loaded: <strong style="color:#1a1a18;">${escapeHtml(data.csv_filename)}</strong>`;
+      }
+    }
+
+    // Documents
+    if (data.supporting_documents && Array.isArray(data.supporting_documents) && data.supporting_documents.length > 0) {
+      uploadedDocs = data.supporting_documents.map(doc => ({
+        id: doc.id,
+        name: doc.filename || doc.name || 'Unknown',
+        size: doc.size || 0,
+        ext: (doc.filename || doc.name || '').split('.').pop()?.toLowerCase() || 'unknown',
+        label: doc.label || '',
+      }));
+      renderDocFiles();
+    }
+
+    // Transactions
+    if (Array.isArray(data.transactions) && data.transactions.length > 0) {
+      draftTransactions = data.transactions.map((txn, index) => ({
+        row_number: txn.row_number || index + 1,
+        source_account: txn.source_account || '',
+        beneficiary_account: txn.beneficiary_account || '',
+        amount: txn.amount || '0.00',
+        reference: txn.reference || '',
+        is_valid: txn.is_valid !== false,
+        validation_errors: txn.validation_errors || [],
+      }));
+      renderManualTransactions();
+    }
+
+    // Approval Groups - CRITICAL FIX
+    if (data.approval_groups && Array.isArray(data.approval_groups) && data.approval_groups.length > 0) {
+      const authContainer = document.getElementById('authGroupsContainer');
+      if (authContainer) {
+        authContainer.innerHTML = '';
+        groupCounter = 0;
+
+        data.approval_groups.forEach(group => {
+          console.log('Restoring group:', group);
+          const groupEl = createGroupElementWithData(group);
+          authContainer.appendChild(groupEl);
+        });
+
+        updateNoGroupsMessage();
+      }
+    }
+
+  } catch (error) {
+    console.error('Error loading draft:', error);
+    showToast('Failed to load draft from server', 'error');
+  } finally {
+    isHydrating = false;
+  }
+}
+
+// ── Statistics ──
 function updateStatisticsUI(stats) {
   if (!stats) return;
+
   csvStatistics = stats;
-  const el = document.getElementById('uploadStats');
-  if (el) el.classList.add('visible');
-  const rec = document.getElementById('statRecords');
-  const amt = document.getElementById('statAmount');
-  const val = document.getElementById('statValid');
-  const tot = document.getElementById('totalAmount');
-  if (rec) rec.textContent = stats.total_transactions;
-  if (amt) amt.textContent = `MWK ${parseFloat(stats.total_amount).toLocaleString()}`;
-  if (val) val.textContent = stats.valid_transactions;
-  if (tot) tot.value = parseFloat(stats.total_amount).toFixed(2);
+
+  const statsEl = document.getElementById('uploadStats');
+  const statRecords = document.getElementById('statRecords');
+  const statAmount = document.getElementById('statAmount');
+  const statValid = document.getElementById('statValid');
+  const totalAmountInput = document.getElementById('totalAmount');
+
+  if (statsEl) statsEl.classList.add('visible');
+  if (statRecords) statRecords.textContent = stats.total_transactions || 0;
+  if (statAmount) statAmount.textContent = `MWK ${parseFloat(stats.total_amount || 0).toLocaleString()}`;
+  if (statValid) statValid.textContent = stats.valid_transactions || 0;
+  if (totalAmountInput) totalAmountInput.value = parseFloat(stats.total_amount || 0).toFixed(2);
 }
 
-// ── Render Manual Transactions ──
+// ── Manual Transactions ──
 function renderManualTransactions() {
-  const tbody     = document.getElementById('manualTransactionsTable');
+  const tbody = document.getElementById('manualTransactionsTable');
   const container = document.getElementById('manualTransactionsContainer');
-  const count     = document.getElementById('manualTxnCount');
+  const count = document.getElementById('manualTxnCount');
+
   if (!tbody || !container || !count) return;
+
   count.textContent = `${draftTransactions.length} transaction${draftTransactions.length !== 1 ? 's' : ''}`;
-  if (!draftTransactions.length) { container.style.display = 'none'; return; }
+
+  if (draftTransactions.length === 0) {
+    container.style.display = 'none';
+    return;
+  }
+
   container.style.display = 'block';
+
   tbody.innerHTML = draftTransactions.map((txn, i) => `
-    <tr>
+    <tr class="new-row">
       <td style="color:#888;font-size:10px;">${i + 1}</td>
       <td>${escapeHtml(txn.source_account)}</td>
       <td>${escapeHtml(txn.beneficiary_account)}</td>
-      <td>MWK ${parseFloat(txn.amount).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}</td>
+      <td>MWK ${parseFloat(txn.amount).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
       <td>${escapeHtml(txn.reference)}</td>
       <td class="${txn.is_valid ? 'cbp-badge-valid' : 'cbp-badge-invalid'}">${txn.is_valid ? 'Valid' : 'Invalid'}</td>
-      <td><button type="button" data-index="${i}" class="removeManualTransactionBtn" style="font-size:10px;color:#c02020;background:none;border:none;cursor:pointer;padding:0;">Remove</button></td>
+      <td><button type="button" data-index="${i}" class="removeManualTransactionBtn">Remove</button></td>
     </tr>
   `).join('');
+
+  // Wire remove buttons
   tbody.querySelectorAll('.removeManualTransactionBtn').forEach(btn => {
-    btn.addEventListener('click', () => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
       const idx = parseInt(btn.dataset.index, 10);
-      if (!isNaN(idx)) {
+      if (!isNaN(idx) && idx >= 0 && idx < draftTransactions.length) {
         draftTransactions.splice(idx, 1);
         renderManualTransactions();
         debouncedAutoSave();
@@ -1159,185 +1655,168 @@ function renderManualTransactions() {
 }
 
 function addManualTransaction() {
-  const src    = document.getElementById('manualSourceAccount');
-  const ben    = document.getElementById('manualBeneficiaryAccount');
-  const amt    = document.getElementById('manualAmount');
-  const ref    = document.getElementById('manualReference');
-  const errEl  = document.getElementById('manualTransactionErrors');
-  if (!src || !ben || !amt || !ref || !errEl) return;
+  const sourceInput = document.getElementById('manualSourceAccount');
+  const beneficiaryInput = document.getElementById('manualBeneficiaryAccount');
+  const amountInput = document.getElementById('manualAmount');
+  const referenceInput = document.getElementById('manualReference');
+  const errorContainer = document.getElementById('manualTransactionErrors');
+
+  if (!sourceInput || !beneficiaryInput || !amountInput || !referenceInput || !errorContainer) return;
+
+  const source = sourceInput.value.trim();
+  const beneficiary = beneficiaryInput.value.trim();
+  const amount = parseFloat(amountInput.value);
+  const reference = referenceInput.value.trim();
 
   const errors = [];
-  if (!src.value.trim()) errors.push('Source account required.');
-  if (!ben.value.trim()) errors.push('Beneficiary account required.');
-  if (!parseFloat(amt.value) || parseFloat(amt.value) <= 0) errors.push('Amount must be > 0.');
-  if (!ref.value.trim()) errors.push('Reference required.');
-  if (errors.length) { errEl.style.display = 'block'; errEl.textContent = errors.join(' '); return; }
+  if (!source) errors.push('Source account is required.');
+  if (!beneficiary) errors.push('Beneficiary account is required.');
+  if (isNaN(amount) || amount <= 0) errors.push('Amount must be greater than zero.');
+  if (!reference) errors.push('Reference is required.');
 
-  errEl.style.display = 'none';
+  if (errors.length > 0) {
+    errorContainer.style.display = 'block';
+    errorContainer.textContent = errors.join(' ');
+    return;
+  }
+
+  errorContainer.style.display = 'none';
+
   draftTransactions.push({
-    row_number:           draftTransactions.length + 1,
-    source_account:       src.value.trim(),
-    beneficiary_account:  ben.value.trim(),
-    amount:               parseFloat(amt.value).toFixed(2),
-    reference:            ref.value.trim(),
-    is_valid:             true,
-    validation_errors:    [],
+    row_number: draftTransactions.length + 1,
+    source_account: source,
+    beneficiary_account: beneficiary,
+    amount: amount.toFixed(2),
+    reference: reference,
+    is_valid: true,
+    validation_errors: [],
   });
-  src.value = ''; ben.value = ''; amt.value = ''; ref.value = '';
+
+  // Clear inputs
+  sourceInput.value = '';
+  beneficiaryInput.value = '';
+  amountInput.value = '';
+  referenceInput.value = '';
+
+  // Focus back on source
+  sourceInput.focus();
+
   renderManualTransactions();
   debouncedAutoSave();
 }
 
-// ── Load Draft ──
-async function loadDraftFromDatabase() {
-  if (!BATCH_ID) return;
-  isHydrating = true;
-  try {
-    const res    = await fetch(DRAFT_DETAIL_URL, { headers: { 'X-CSRFToken': csrftoken } });
-    const result = await res.json();
-    if (!result.success) { showToast(result.error || 'Failed to load draft', 'error'); return; }
-    const d = result.data;
-    if (d.batch_name)       document.getElementById('batchName').value      = d.batch_name;
-    if (d.reference_number) document.getElementById('referenceNumber').value = d.reference_number;
-    if (d.payment_type)     document.getElementById('paymentType').value     = d.payment_type;
-    if (d.description)      document.getElementById('description').value     = d.description;
-    if (d.statistics?.total_transactions > 0) {
-      updateStatisticsUI(d.statistics);
-      if (d.csv_filename) {
-        const lbl = document.getElementById('csvDropLabel');
-        if (lbl) lbl.innerHTML = `File loaded: <strong style="color:#1a1a18;">${escapeHtml(d.csv_filename)}</strong>`;
-      }
-    }
-    if (d.supporting_documents?.length) { uploadedDocs = d.supporting_documents; renderDocFiles(); }
-    if (Array.isArray(d.transactions) && d.transactions.length) {
-      draftTransactions = d.transactions.map((t, i) => ({
-        row_number:          t.row_number || i + 1,
-        source_account:      t.source_account || '',
-        beneficiary_account: t.beneficiary_account || '',
-        amount:              t.amount || '0.00',
-        reference:           t.reference || '',
-        is_valid:            t.is_valid !== false,
-        validation_errors:   t.validation_errors || [],
-      }));
-      renderManualTransactions();
-    }
-    if (d.approval_groups?.length && authContainer) {
-      authContainer.innerHTML = '';
-      groupCounter = 0;
-      d.approval_groups.forEach(g => authContainer.appendChild(createGroupElementWithData(g)));
-      updateNoGroupsMessage();
-    }
-  } catch (e) {
-    console.error('Error loading draft:', e);
-    showToast('Failed to load draft', 'error');
-  } finally {
-    isHydrating = false;
-  }
-}
-
-function trackFormChanges() {
-  const form = document.getElementById('batchForm');
-  if (!form) return;
-  form.querySelectorAll('input:not([readonly]), select, textarea').forEach(inp => {
-    inp.addEventListener('change', () => debouncedAutoSave());
-    if (inp.tagName === 'INPUT' || inp.tagName === 'TEXTAREA')
-      inp.addEventListener('input', () => debouncedAutoSave());
-  });
-  if (authContainer)
-    new MutationObserver(() => { if (!isHydrating) debouncedAutoSave(); })
-      .observe(authContainer, { childList: true, subtree: true });
-}
-
-// ── Approvers ──
-async function loadApproversFromDB() {
-  try {
-    const res  = await fetch(APPROVERS_URL, { headers: { 'X-CSRFToken': csrftoken } });
-    const data = await res.json();
-    approversList = data.approvers || data.data || [];
-    return approversList;
-  } catch (e) { return []; }
-}
-
-// ── Helpers ──
-function getFileIcon(ext) {
-  const colors = { pdf:'#e05050', doc:'#4e90e8', docx:'#4e90e8', xls:'#2a9a4a', xlsx:'#2a9a4a', csv:'#2a9a4a', jpg:'#8060c0', jpeg:'#8060c0', png:'#8060c0' };
-  const c = colors[ext] || '#aaa';
-  return `<svg width="12" height="12" fill="${c}" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z"/></svg>`;
-}
-
-function formatFileSize(b) {
-  if (b < 1024)    return b + ' B';
-  if (b < 1048576) return (b / 1024).toFixed(1) + ' KB';
-  return (b / 1048576).toFixed(1) + ' MB';
-}
-
-function showToast(message, type = 'success') {
-  const t = document.createElement('div');
-  t.className = `cbp-toast ${type}`;
-  const icons = {
-    success: '<path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/>',
-    error:   '<path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/>',
-    info:    '<path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m0 3.75v.008M12 21a9 9 0 100-18 9 9 0 000 18z"/>',
-  };
-  t.innerHTML = `
-    <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">${icons[type] || icons.info}</svg>
-    <span>${escapeHtml(message)}</span>
-  `;
-  document.body.appendChild(t);
-  setTimeout(() => {
-    t.style.opacity = '0'; t.style.transform = 'translateY(6px)';
-    t.style.transition = 'all 0.25s';
-    setTimeout(() => t.remove(), 250);
-  }, 3000);
-}
-
-// ── Supporting Docs ──
+// ── Supporting Documents ──
 const docDropZone = document.getElementById('docDropZone');
-const docInput    = document.getElementById('docInput');
+const docInput = document.getElementById('docInput');
 
-if (docDropZone) {
+if (docDropZone && docInput) {
   docDropZone.addEventListener('click', () => docInput.click());
-  docDropZone.addEventListener('dragover',  e => { e.preventDefault(); docDropZone.style.borderColor = '#e05050'; });
-  docDropZone.addEventListener('dragleave', () => { docDropZone.style.borderColor = ''; });
-  docDropZone.addEventListener('drop', e => { e.preventDefault(); docDropZone.style.borderColor = ''; handleDocFiles(e.dataTransfer.files); });
-  docInput.addEventListener('change', function() { handleDocFiles(this.files); });
+
+  docDropZone.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    docDropZone.style.borderColor = '#e05050';
+    docDropZone.style.background = '#fff8f7';
+  });
+
+  docDropZone.addEventListener('dragleave', () => {
+    docDropZone.style.borderColor = '';
+    docDropZone.style.background = '';
+  });
+
+  docDropZone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    docDropZone.style.borderColor = '';
+    docDropZone.style.background = '';
+    handleDocFiles(e.dataTransfer.files);
+  });
+
+  docInput.addEventListener('change', function () {
+    if (this.files.length > 0) {
+      handleDocFiles(this.files);
+      this.value = '';
+    }
+  });
 }
 
 async function handleDocFiles(files) {
   for (const file of Array.from(files)) {
     const formData = new FormData();
     formData.append('file', file);
-    formData.append('label', file.name.replace(/\.[^/.]+$/, '').replace(/[_-]/g, ' '));
+    const defaultLabel = file.name.replace(/\.[^/.]+$/, '').replace(/[_-]/g, ' ');
+    formData.append('label', defaultLabel);
+
     try {
-      const res  = await fetch(UPLOAD_DOC_URL, { method: 'POST', body: formData, headers: { 'X-CSRFToken': csrftoken } });
-      const data = await res.json();
+      const response = await fetch(UPLOAD_DOC_URL, {
+        method: 'POST',
+        body: formData,
+        headers: { 'X-CSRFToken': csrftoken },
+      });
+
+      const data = await response.json();
+
       if (data.success) {
-        uploadedDocs.push({ id: data.doc_id, name: data.filename, size: data.size, ext: data.filename.split('.').pop().toLowerCase(), label: formData.get('label') });
+        uploadedDocs.push({
+          id: data.doc_id,
+          name: data.filename || file.name,
+          size: data.size || file.size,
+          ext: (data.filename || file.name).split('.').pop()?.toLowerCase() || 'unknown',
+          label: defaultLabel,
+        });
         renderDocFiles();
         debouncedAutoSave();
+      } else {
+        showToast(data.error || 'Failed to upload document', 'error');
       }
-    } catch (e) { showToast('Failed to upload document', 'error'); }
+    } catch (error) {
+      console.error('Upload error:', error);
+      showToast('Failed to upload document', 'error');
+    }
   }
 }
 
-window.removeDoc = async function(docId) {
+window.removeDoc = async function (docId) {
   try {
-    const res = await fetch(REMOVE_DOC_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrftoken }, body: JSON.stringify({ doc_id: docId }) });
-    if (res.ok) { uploadedDocs = uploadedDocs.filter(d => d.id !== docId); renderDocFiles(); debouncedAutoSave(); }
-  } catch (e) {}
+    const response = await fetch(REMOVE_DOC_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': csrftoken,
+      },
+      body: JSON.stringify({ doc_id: docId }),
+    });
+
+    if (response.ok) {
+      uploadedDocs = uploadedDocs.filter(d => d.id !== docId);
+      renderDocFiles();
+      debouncedAutoSave();
+    }
+  } catch (error) {
+    console.error('Remove doc error:', error);
+  }
 };
 
-window.updateDocLabel = function(docId, newLabel) {
+window.updateDocLabel = function (docId, newLabel) {
   const doc = uploadedDocs.find(d => d.id === docId);
-  if (doc) { doc.label = newLabel; debouncedAutoSave(); }
+  if (doc) {
+    doc.label = newLabel;
+    debouncedAutoSave();
+  }
 };
 
 function renderDocFiles() {
-  const list      = document.getElementById('docFileList');
+  const fileList = document.getElementById('docFileList');
   const container = document.getElementById('docFilesContainer');
-  if (!uploadedDocs.length) { if (list) list.style.display = 'none'; return; }
-  if (list) list.style.display = 'block';
-  if (container) container.innerHTML = uploadedDocs.map(doc => `
+
+  if (!fileList || !container) return;
+
+  if (uploadedDocs.length === 0) {
+    fileList.style.display = 'none';
+    return;
+  }
+
+  fileList.style.display = 'block';
+
+  container.innerHTML = uploadedDocs.map(doc => `
     <div class="cbp-doc-item">
       <div class="cbp-doc-item-top">
         <div class="cbp-doc-file-icon">${getFileIcon(doc.ext)}</div>
@@ -1355,247 +1834,561 @@ function renderDocFiles() {
       </div>
     </div>
   `).join('');
-  if (uploadedDocs.length > 2 && container)
-    setTimeout(() => { container.scrollTop = container.scrollHeight; }, 80);
+
+  if (uploadedDocs.length > 2) {
+    setTimeout(() => {
+      container.scrollTop = container.scrollHeight;
+    }, 80);
+  }
 }
 
 // ── CSV Upload ──
 const csvDropZone = document.getElementById('csvDropZone');
-const csvInput    = document.getElementById('csvInput');
+const csvInput = document.getElementById('csvInput');
 
-if (csvDropZone) {
+if (csvDropZone && csvInput) {
   csvDropZone.addEventListener('click', () => csvInput.click());
-  csvDropZone.addEventListener('dragover',  e => { e.preventDefault(); csvDropZone.classList.add('active-blue'); });
-  csvDropZone.addEventListener('dragleave', () => csvDropZone.classList.remove('active-blue'));
-  csvDropZone.addEventListener('drop', e => {
-    e.preventDefault(); csvDropZone.classList.remove('active-blue');
-    const f = e.dataTransfer.files[0];
-    if (f && f.name.endsWith('.csv')) handleCSV(f);
+
+  csvDropZone.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    csvDropZone.classList.add('active-blue');
   });
-  csvInput.addEventListener('change', function() { if (this.files[0]) handleCSV(this.files[0]); });
+
+  csvDropZone.addEventListener('dragleave', () => {
+    csvDropZone.classList.remove('active-blue');
+  });
+
+  csvDropZone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    csvDropZone.classList.remove('active-blue');
+    const file = e.dataTransfer.files[0];
+    if (file && file.name.endsWith('.csv')) {
+      handleCSV(file);
+    }
+  });
+
+  csvInput.addEventListener('change', function () {
+    if (this.files[0]) {
+      handleCSV(this.files[0]);
+      this.value = '';
+    }
+  });
 }
 
 async function handleCSV(file) {
   showToast('Uploading CSV…', 'info');
+
+  const formData = new FormData();
+  formData.append('csv_file', file);
+
   try {
-    const formData = new FormData();
-    formData.append('csv_file', file);
-    const res  = await fetch(UPLOAD_CSV_URL, { method: 'POST', body: formData, headers: { 'X-CSRFToken': csrftoken } });
-    const data = await res.json();
+    const response = await fetch(UPLOAD_CSV_URL, {
+      method: 'POST',
+      body: formData,
+      headers: { 'X-CSRFToken': csrftoken },
+    });
+
+    const data = await response.json();
+
     if (data.success) {
       updateStatisticsUI(data.statistics);
-      const lbl = document.getElementById('csvDropLabel');
-      if (lbl) lbl.innerHTML = `File loaded: <strong style="color:#1a1a18;">${escapeHtml(file.name)}</strong>`;
+
+      const label = document.getElementById('csvDropLabel');
+      if (label) {
+        label.innerHTML = `File loaded: <strong style="color:#1a1a18;">${escapeHtml(file.name)}</strong>`;
+      }
+
+      // Reload full draft to get transactions
       await loadDraftFromDatabase();
       showToast('CSV uploaded successfully');
       debouncedAutoSave();
     } else {
       showToast(data.error || 'Invalid CSV file', 'error');
     }
-  } catch (e) { showToast('Error uploading CSV', 'error'); }
+  } catch (error) {
+    console.error('CSV upload error:', error);
+    showToast('Error uploading CSV', 'error');
+  }
+}
+
+// ── Approvers ──
+async function loadApproversFromDB() {
+  try {
+    const response = await fetch(APPROVERS_URL, {
+      headers: {
+        'X-CSRFToken': csrftoken,
+        'X-Requested-With': 'XMLHttpRequest',
+      },
+    });
+    const data = await response.json();
+    approversList = data.approvers || data.data || [];
+    console.log(`Loaded ${approversList.length} approvers`);
+    return approversList;
+  } catch (error) {
+    console.error('Error loading approvers:', error);
+    return [];
+  }
 }
 
 // ── Approval Groups ──
-const authContainer  = document.getElementById('authGroupsContainer');
+const authContainer = document.getElementById('authGroupsContainer');
 const noGroupsMessage = document.getElementById('noGroupsMessage');
 
 function updateNoGroupsMessage() {
-  if (noGroupsMessage && authContainer)
-    noGroupsMessage.style.display = authContainer.children.length ? 'none' : 'block';
+  if (noGroupsMessage && authContainer) {
+    noGroupsMessage.style.display = authContainer.children.length === 0 ? 'block' : 'none';
+  }
 }
 
 function createApproverSelect(selectedUserId = null) {
-  const sel   = document.createElement('select');
-  sel.className = 'member-select cbp-member-select';
-  const empty = document.createElement('option');
-  empty.value = ''; empty.textContent = 'Select person…';
-  sel.appendChild(empty);
-  approversList.forEach(a => {
-    const opt = document.createElement('option');
-    opt.value = a.user_id || a.id;
-    opt.textContent = `${a.name || a.full_name || a.username} (${a.email})`;
-    if (selectedUserId && opt.value == selectedUserId) opt.selected = true;
-    sel.appendChild(opt);
+  const select = document.createElement('select');
+  select.className = 'member-select cbp-member-select';
+
+  const emptyOption = document.createElement('option');
+  emptyOption.value = '';
+  emptyOption.textContent = 'Select person…';
+  select.appendChild(emptyOption);
+
+  approversList.forEach(approver => {
+    const option = document.createElement('option');
+    option.value = approver.user_id || approver.id;
+    const name = approver.name || approver.full_name || approver.username || 'Unknown';
+    const email = approver.email || '';
+    option.textContent = `${name}${email ? ` (${email})` : ''}`;
+    if (selectedUserId && option.value == selectedUserId) {
+      option.selected = true;
+    }
+    select.appendChild(option);
   });
-  sel.addEventListener('change', function() {
-    const memberDiv = this.closest('[data-member]');
-    const avatar    = memberDiv?.querySelector('.cbp-member-avatar');
+
+  select.addEventListener('change', function () {
+    const memberRow = this.closest('[data-member]');
+    const avatar = memberRow?.querySelector('.cbp-member-avatar');
+
     if (this.value && avatar) {
-      const name     = this.options[this.selectedIndex].textContent.split(' (')[0];
-      const initials = name.split(' ').map(n => n[0]).join('').toUpperCase().substring(0,2);
+      const selectedOption = this.options[this.selectedIndex];
+      const nameParts = selectedOption.textContent.split(' (')[0].split(' ');
+      const initials = nameParts.map(n => n[0]).join('').toUpperCase().substring(0, 2);
       avatar.textContent = initials;
       avatar.classList.add('set');
     } else if (avatar) {
       avatar.textContent = '??';
       avatar.classList.remove('set');
     }
+
     debouncedAutoSave();
   });
-  return sel;
+
+  return select;
 }
 
 function addMemberElement(container, selectedUserId = null) {
-  const row    = document.createElement('div');
-  row.className = 'cbp-member-row';
-  row.setAttribute('data-member', '');
+  const memberRow = document.createElement('div');
+  memberRow.className = 'cbp-member-row';
+  memberRow.setAttribute('data-member', '');
 
   const avatar = document.createElement('div');
   avatar.className = 'cbp-member-avatar';
   avatar.textContent = '??';
-  if (selectedUserId) avatar.classList.add('set');
 
-  const sel = createApproverSelect(selectedUserId);
+  const select = createApproverSelect(selectedUserId);
+
   if (selectedUserId) {
-    const matchedOpt = sel.querySelector(`option[value="${selectedUserId}"]`);
-    if (matchedOpt) {
-      const name = matchedOpt.textContent.split(' (')[0];
-      avatar.textContent = name.split(' ').map(n => n[0]).join('').toUpperCase().substring(0,2);
+    avatar.classList.add('set');
+    const matchedOption = select.querySelector(`option[value="${selectedUserId}"]`);
+    if (matchedOption) {
+      const nameParts = matchedOption.textContent.split(' (')[0].split(' ');
+      avatar.textContent = nameParts.map(n => n[0]).join('').toUpperCase().substring(0, 2);
     }
   }
 
-  const rmBtn = document.createElement('button');
-  rmBtn.type = 'button'; rmBtn.className = 'cbp-member-rm'; rmBtn.title = 'Remove approver';
-  rmBtn.innerHTML = '<svg width="8" height="8" fill="none" stroke="currentColor" stroke-width="2.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/></svg>';
-  rmBtn.onclick = () => { row.remove(); debouncedAutoSave(); };
+  const removeBtn = document.createElement('button');
+  removeBtn.type = 'button';
+  removeBtn.className = 'cbp-member-rm';
+  removeBtn.title = 'Remove approver';
+  removeBtn.innerHTML = '<svg width="8" height="8" fill="none" stroke="currentColor" stroke-width="2.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/></svg>';
+  removeBtn.onclick = (e) => {
+    e.stopPropagation();
+    memberRow.style.opacity = '0';
+    memberRow.style.transform = 'translateX(10px)';
+    memberRow.style.transition = 'all 0.2s ease';
+    setTimeout(() => {
+      memberRow.remove();
+      debouncedAutoSave();
+    }, 200);
+  };
 
-  row.appendChild(avatar); row.appendChild(sel); row.appendChild(rmBtn);
-  container.appendChild(row);
-  return row;
+  memberRow.appendChild(avatar);
+  memberRow.appendChild(select);
+  memberRow.appendChild(removeBtn);
+  container.appendChild(memberRow);
+
+  return memberRow;
 }
 
-function createGroupElement()              { groupCounter++; return buildGroupEl({ name: '', required_approvals: 1, members: [] }, groupCounter); }
-function createGroupElementWithData(gd)    { groupCounter++; return buildGroupEl(gd, groupCounter); }
-
 function buildGroupEl(groupData, num) {
-  const g = document.createElement('div');
-  g.className = 'cbp-group-card auth-group'; g.setAttribute('data-group', num);
+  const card = document.createElement('div');
+  card.className = 'cbp-group-card auth-group';
+  card.setAttribute('data-group', num);
 
-  const head = document.createElement('div'); head.className = 'cbp-group-card-head';
-  const numEl = document.createElement('div'); numEl.className = 'cbp-group-num'; numEl.textContent = num;
+  // Header
+  const header = document.createElement('div');
+  header.className = 'cbp-group-card-head';
+
+  const numberBadge = document.createElement('div');
+  numberBadge.className = 'cbp-group-num';
+  numberBadge.textContent = num;
+
   const nameInput = document.createElement('input');
-  nameInput.type = 'text'; nameInput.value = groupData.name || ''; nameInput.placeholder = 'Group name';
+  nameInput.type = 'text';
+  nameInput.value = groupData.name || '';
+  nameInput.placeholder = 'Group name';
   nameInput.className = 'group-name cbp-group-name-input';
   nameInput.addEventListener('change', () => debouncedAutoSave());
-  const rmBtn = document.createElement('button'); rmBtn.type = 'button'; rmBtn.className = 'cbp-group-rm';
-  rmBtn.innerHTML = '<svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.34 9m-4.72 0-.34-9m9.96-3.2s-1-.38-2.67-.34a48.474 48.474 0 0 0-5.54 0C7.1 2.924 6.1 4 6.1 5.39v1.07l-1.19.03a.75.75 0 0 0-.01 1.5l1.01-.03 1.15 13.07c.105 1.196 1.002 2.131 2.207 2.131h6.01c1.205 0 2.102-.935 2.207-2.131l1.15-13.07 1.01.03a.75.75 0 1 0 .01-1.5l-1.19-.03V5.39c0-1.39-1.01-2.466-2.41-2.625ZM10.5 8.25h3v11.25h-3V8.25Z"/></svg>';
-  rmBtn.onclick = () => { g.remove(); updateNoGroupsMessage(); debouncedAutoSave(); };
-  head.appendChild(numEl); head.appendChild(nameInput); head.appendChild(rmBtn);
+  nameInput.addEventListener('input', () => debouncedAutoSave());
 
-  const body = document.createElement('div'); body.className = 'cbp-group-body';
-  const reqRow = document.createElement('div'); reqRow.className = 'cbp-group-req-row';
+  const removeGroupBtn = document.createElement('button');
+  removeGroupBtn.type = 'button';
+  removeGroupBtn.className = 'cbp-group-rm';
+  removeGroupBtn.innerHTML = '<svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.34 9m-4.72 0-.34-9m9.96-3.2s-1-.38-2.67-.34a48.474 48.474 0 0 0-5.54 0C7.1 2.924 6.1 4 6.1 5.39v1.07l-1.19.03a.75.75 0 0 0-.01 1.5l1.01-.03 1.15 13.07c.105 1.196 1.002 2.131 2.207 2.131h6.01c1.205 0 2.102-.935 2.207-2.131l1.15-13.07 1.01.03a.75.75 0 1 0 .01-1.5l-1.19-.03V5.39c0-1.39-1.01-2.466-2.41-2.625ZM10.5 8.25h3v11.25h-3V8.25Z"/></svg>';
+  removeGroupBtn.onclick = (e) => {
+    e.stopPropagation();
+    card.style.opacity = '0';
+    card.style.transform = 'scale(0.95)';
+    card.style.transition = 'all 0.2s ease';
+    setTimeout(() => {
+      card.remove();
+      updateNoGroupsMessage();
+      updateValidationDisplay();
+      debouncedAutoSave();
+    }, 200);
+  };
+
+  header.appendChild(numberBadge);
+  header.appendChild(nameInput);
+  header.appendChild(removeGroupBtn);
+
+  // Body
+  const body = document.createElement('div');
+  body.className = 'cbp-group-body';
+
+  // Required approvals row
+  const reqRow = document.createElement('div');
+  reqRow.className = 'cbp-group-req-row';
+  reqRow.innerHTML = '<span>Required approvals:</span>';
+
   const reqInput = document.createElement('input');
-  reqInput.type = 'number'; reqInput.value = groupData.required_approvals || 1;
-  reqInput.min = 1; reqInput.max = 10; reqInput.className = 'required-count cbp-req-input';
+  reqInput.type = 'number';
+  reqInput.value = groupData.required_approvals || 1;
+  reqInput.min = 1;
+  reqInput.max = 10;
+  reqInput.className = 'required-count cbp-req-input';
   reqInput.addEventListener('change', () => debouncedAutoSave());
-  reqRow.innerHTML = '<span>Required approvals:</span>'; reqRow.appendChild(reqInput);
+  reqInput.addEventListener('input', () => debouncedAutoSave());
 
-  const membersList = document.createElement('div');
-  membersList.className = 'cbp-members-list'; membersList.setAttribute('data-members', '');
-  if (groupData.members?.length) groupData.members.forEach(m => addMemberElement(membersList, m.user_id));
+  reqRow.appendChild(reqInput);
 
-  const addMemberBtn = document.createElement('button'); addMemberBtn.type = 'button';
+  // Members list
+  const membersContainer = document.createElement('div');
+  membersContainer.className = 'cbp-members-list';
+  membersContainer.setAttribute('data-members', '');
+
+  if (groupData.members && Array.isArray(groupData.members) && groupData.members.length > 0) {
+    groupData.members.forEach(member => {
+      addMemberElement(membersContainer, member.user_id);
+    });
+  }
+
+  // Add member button
+  const addMemberBtn = document.createElement('button');
+  addMemberBtn.type = 'button';
   addMemberBtn.className = 'cbp-add-member';
   addMemberBtn.innerHTML = '<svg width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg> Add Person';
-  addMemberBtn.onclick = () => { addMemberElement(membersList); debouncedAutoSave(); };
+  addMemberBtn.onclick = (e) => {
+    e.stopPropagation();
+    addMemberElement(membersContainer);
+    debouncedAutoSave();
+  };
 
-  body.appendChild(reqRow); body.appendChild(membersList); body.appendChild(addMemberBtn);
-  g.appendChild(head); g.appendChild(body);
-  updateNoGroupsMessage();
-  return g;
+  body.appendChild(reqRow);
+  body.appendChild(membersContainer);
+  body.appendChild(addMemberBtn);
+
+  card.appendChild(header);
+  card.appendChild(body);
+
+  return card;
+}
+
+function createGroupElement() {
+  groupCounter++;
+  return buildGroupEl({ name: '', required_approvals: 1, members: [] }, groupCounter);
+}
+
+function createGroupElementWithData(groupData) {
+  groupCounter++;
+  return buildGroupEl(groupData, groupCounter);
 }
 
 // ── Validation ──
 function validateBatch() {
   const errors = [];
+
   document.querySelectorAll('.auth-group').forEach((group, idx) => {
-    const name   = group.querySelector('.group-name')?.value || `Group ${idx + 1}`;
-    const actual = Array.from(group.querySelectorAll('.member-select')).filter(s => s.value).length;
-    if (!actual) errors.push(`Approval group "${name}" has no members`);
+    const groupName = group.querySelector('.group-name')?.value?.trim() || `Group ${idx + 1}`;
+    const memberSelects = Array.from(group.querySelectorAll('.member-select'));
+    const actualMembers = memberSelects.filter(s => s.value && s.value.trim() !== '').length;
+
+    if (actualMembers === 0) {
+      errors.push(`Approval group "${groupName}" has no members selected`);
+    }
   });
+
   return errors;
 }
 
 function displayValidationErrors(errors) {
   const banner = document.getElementById('validationBanner');
-  const list   = document.getElementById('validationList');
+  const list = document.getElementById('validationList');
+
   if (!banner || !list) return;
-  if (!errors.length) { banner.classList.remove('visible'); return; }
-  list.innerHTML = errors.map(e => `<li><svg width="6" height="6" viewBox="0 0 6 6"><circle cx="3" cy="3" r="3" fill="currentColor"/></svg> ${escapeHtml(e)}</li>`).join('');
+
+  if (errors.length === 0) {
+    banner.classList.remove('visible');
+    return;
+  }
+
+  list.innerHTML = errors.map(e => `
+    <li>
+      <svg width="6" height="6" viewBox="0 0 6 6"><circle cx="3" cy="3" r="3" fill="currentColor"/></svg>
+      ${escapeHtml(e)}
+    </li>
+  `).join('');
+
   banner.classList.add('visible');
 }
 
-function updateValidationDisplay() { displayValidationErrors(validateBatch()); }
-
-// ── Init ──
-async function initialize() {
-  await loadApproversFromDB();
-  if (authContainer) { authContainer.innerHTML = ''; groupCounter = 0; updateNoGroupsMessage(); }
-  await loadDraftFromDatabase();
+function updateValidationDisplay() {
+  displayValidationErrors(validateBatch());
 }
 
-// ── Event Wiring ──
-document.getElementById('addAuthGroup')?.addEventListener('click', () => {
+// ── Form Change Tracking ──
+function trackFormChanges() {
+  const form = document.getElementById('batchForm');
+  if (!form) return;
+
+  // Track input changes
+  form.querySelectorAll('input:not([readonly]):not([type="file"]), select, textarea').forEach(input => {
+    input.addEventListener('change', () => debouncedAutoSave());
+    if (input.tagName === 'INPUT' || input.tagName === 'TEXTAREA') {
+      input.addEventListener('input', () => debouncedAutoSave());
+    }
+  });
+
+  // Track DOM mutations in approval groups
   if (authContainer) {
-    authContainer.appendChild(createGroupElement());
+    const observer = new MutationObserver(() => {
+      if (!isHydrating) debouncedAutoSave();
+    });
+    observer.observe(authContainer, { childList: true, subtree: true, characterData: true });
+  }
+}
+
+// ── Initialization ──
+async function initialize() {
+  console.log('Initializing batch form...');
+
+  await loadApproversFromDB();
+
+  if (authContainer) {
+    authContainer.innerHTML = '';
+    groupCounter = 0;
+    updateNoGroupsMessage();
+  }
+
+  await loadDraftFromDatabase();
+
+  console.log('Initialization complete. Approval groups:', collectApprovalGroups());
+}
+
+// ── Event Bindings ──
+
+// Add Group Button
+document.getElementById('addAuthGroup')?.addEventListener('click', (e) => {
+  e.preventDefault();
+  if (authContainer) {
+    const newGroup = createGroupElement();
+    authContainer.appendChild(newGroup);
+    updateNoGroupsMessage();
     updateValidationDisplay();
     debouncedAutoSave();
-    authContainer.scrollTop = authContainer.scrollHeight;
+    // Scroll to new group
+    setTimeout(() => {
+      authContainer.scrollTop = authContainer.scrollHeight;
+    }, 100);
   }
 });
 
-document.getElementById('addManualTransactionBtn')?.addEventListener('click', addManualTransaction);
-
-document.getElementById('clearDraftBtn')?.addEventListener('click', async () => {
-  if (!confirm('Delete this draft batch? This cannot be undone.')) return;
-  try {
-    const res  = await fetch(DELETE_DRAFT_URL, { method: 'POST', headers: { 'X-CSRFToken': csrftoken } });
-    const data = await res.json();
-    if (data.success) { showToast('Draft deleted'); setTimeout(() => { window.location.href = BATCH_LIST_URL; }, 1000); }
-    else showToast(data.error || 'Failed to delete draft', 'error');
-  } catch (e) { showToast('Failed to delete draft', 'error'); }
+// Add Manual Transaction Button
+document.getElementById('addManualTransactionBtn')?.addEventListener('click', (e) => {
+  e.preventDefault();
+  addManualTransaction();
 });
 
-document.getElementById('draftBtn')?.addEventListener('click', async function() {
-  const origLabel = this.innerHTML;
+// Clear Draft Button
+document.getElementById('clearDraftBtn')?.addEventListener('click', async (e) => {
+  e.preventDefault();
+  if (!confirm('Delete this draft batch? This action cannot be undone.')) return;
+
+  try {
+    const response = await fetch(DELETE_DRAFT_URL, {
+      method: 'POST',
+      headers: { 'X-CSRFToken': csrftoken },
+    });
+    const data = await response.json();
+
+    if (data.success) {
+      showToast('Draft deleted successfully');
+      setTimeout(() => {
+        window.location.href = BATCH_LIST_URL;
+      }, 1000);
+    } else {
+      showToast(data.error || 'Failed to delete draft', 'error');
+    }
+  } catch (error) {
+    console.error('Delete error:', error);
+    showToast('Failed to delete draft', 'error');
+  }
+});
+
+// Save Draft Button
+document.getElementById('draftBtn')?.addEventListener('click', async function (e) {
+  e.preventDefault();
+  const originalHTML = this.innerHTML;
   this.disabled = true;
   this.innerHTML = '<svg class="cbp-spin" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg> Saving…';
+
   const saved = await saveDraftToDatabase(false);
+
   this.disabled = false;
-  this.innerHTML = origLabel;
-  if (saved) { showToast('Draft saved'); setTimeout(() => { window.location.href = BATCH_LIST_URL; }, 1000); }
-});
+  this.innerHTML = originalHTML;
 
-document.getElementById('batchForm')?.addEventListener('submit', async function(e) {
-  e.preventDefault();
-  const payload = collectDraftPayload(false);
-  if (!payload.batch_name)   { showToast('Please enter a batch name', 'error'); return; }
-  if (!payload.payment_type) { showToast('Please select a payment type', 'error'); return; }
-  if (!csvStatistics || csvStatistics.total_transactions === 0) { showToast('Please upload a CSV file first', 'error'); return; }
-  const valErrors = validateBatch();
-  if (valErrors.length) { displayValidationErrors(valErrors); showToast('Fix validation errors first', 'error'); return; }
-
-  const btn = document.getElementById('submitBtn');
-  const origLabel = btn?.innerHTML;
-  if (btn) { btn.disabled = true; btn.innerHTML = '<svg class="cbp-spin" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg> Submitting…'; }
-
-  try {
-    const res  = await fetch(SUBMIT_BATCH_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrftoken }, body: JSON.stringify(payload) });
-    const data = await res.json();
-    if (data.success) {
-      showToast(`Batch ${data.reference_number} submitted for approval!`);
-      setTimeout(() => { window.location.href = BATCH_LIST_URL; }, 1500);
-    } else {
-      showToast(data.error || 'Error submitting batch', 'error');
-      if (btn) { btn.disabled = false; btn.innerHTML = origLabel; }
-    }
-  } catch (e) {
-    showToast('Error submitting batch', 'error');
-    if (btn) { btn.disabled = false; btn.innerHTML = origLabel; }
+  if (saved) {
+    showToast('Draft saved successfully');
+    setTimeout(() => {
+      window.location.href = BATCH_LIST_URL;
+    }, 1200);
   }
 });
 
-initialize();
-trackFormChanges();
+// Form Submit
+document.getElementById('batchForm')?.addEventListener('submit', async function (e) {
+  e.preventDefault();
+
+  const payload = collectDraftPayload(false);
+
+  // Validate required fields
+  if (!payload.batch_name) {
+    showToast('Please enter a batch name', 'error');
+    document.getElementById('batchName')?.focus();
+    return;
+  }
+
+  if (!payload.payment_type) {
+    showToast('Please select a payment type', 'error');
+    document.getElementById('paymentType')?.focus();
+    return;
+  }
+
+  if (!csvStatistics || csvStatistics.total_transactions === 0) {
+    showToast('Please upload a CSV file with transactions first', 'error');
+    return;
+  }
+
+  // Validate approval groups
+  const validationErrors = validateBatch();
+  if (validationErrors.length > 0) {
+    displayValidationErrors(validationErrors);
+    showToast('Please fix validation errors before submitting', 'error');
+    return;
+  }
+
+  // Disable submit button
+  const submitBtn = document.getElementById('submitBtn');
+  const originalHTML = submitBtn?.innerHTML;
+  if (submitBtn) {
+    submitBtn.disabled = true;
+    submitBtn.innerHTML = '<svg class="cbp-spin" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg> Submitting…';
+  }
+
+  try {
+    console.log('Submitting batch payload:', JSON.stringify(payload, null, 2));
+
+    const response = await fetch(SUBMIT_BATCH_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': csrftoken,
+        'X-Requested-With': 'XMLHttpRequest',
+      },
+      body: JSON.stringify(payload),
+    });
+
+    const data = await response.json();
+
+    if (data.success) {
+      showToast(`Batch ${data.reference_number || ''} submitted for approval!`);
+      setTimeout(() => {
+        window.location.href = BATCH_LIST_URL;
+      }, 1500);
+    } else {
+      showToast(data.error || 'Error submitting batch', 'error');
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = originalHTML;
+      }
+    }
+  } catch (error) {
+    console.error('Submit error:', error);
+    showToast('Error submitting batch - network error', 'error');
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.innerHTML = originalHTML;
+    }
+  }
+});
+
+// ── Keyboard Shortcuts ──
+document.addEventListener('keydown', (e) => {
+  // Ctrl+S or Cmd+S to save draft
+  if ((e.ctrlKey || e.metaKey) && e.key === 's') {
+    e.preventDefault();
+    saveDraftToDatabase(false).then(saved => {
+      if (saved) showToast('Draft saved (Ctrl+S)');
+    });
+  }
+});
+
+// ── Start Application ──
+initialize().then(() => {
+  trackFormChanges();
+  console.log('Batch form ready');
+});
+
+// ── Expose for debugging ──
+window.batchDebug = {
+  getState: () => ({
+    uploadedDocs,
+    csvStatistics,
+    approversList,
+    draftTransactions,
+    groupCounter,
+    isHydrating,
+  }),
+  collectPayload: collectDraftPayload,
+  saveNow: () => saveDraftToDatabase(false),
+  getApprovalGroups: collectApprovalGroups,
+};
 </script>
 
 {% endblock %}
