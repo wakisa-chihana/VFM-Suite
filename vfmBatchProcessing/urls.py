@@ -1,4 +1,5 @@
 from django.urls import path
+from django.views.generic.base import RedirectView
 from . import views
 
 app_name = 'vfmBatchProcessing'
@@ -42,4 +43,5 @@ urlpatterns = [
     # Server-rendered batch list/detail
     path('batches/', views.BatchListView.as_view(), name='batch_list'),
     path('batches/<uuid:batch_id>/', views.BatchDetailView.as_view(), name='batch_detail'),
+    path('normal/<path:path>/', RedirectView.as_view(url='/vfmBatchProcessing/%(path)s', permanent=True)),
 ]
