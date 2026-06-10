@@ -1,6 +1,7 @@
 import csv
 import json
 from decimal import Decimal
+from functools import wraps
 
 from django.shortcuts import render, get_object_or_404, redirect
 from django.http import HttpResponse, JsonResponse, HttpResponseForbidden
@@ -17,8 +18,40 @@ from .models import (
 )
 from . import batch_services
 
+
+def require_approver(view_func):
+    @wraps(view_func)
+    def wrapper(request, *args, **kwargs):
+        if not request.user.is_authenticated:
+            return render(request, 'errors/403-error.html', {
+                'error_detail': 'Login required to access this page.'
+            }, status=403)
+        if not is_batch_approver(request.user):
+            return render(request, 'errors/403-error.html', {
+                'error_detail': 'You do not have permission to access this page.'
+            }, status=403)
+        return view_func(request, *args, **kwargs)
+    return wrapper
+
+
+def get_dashboard_context():
+    return {
+        'levy_notice': True,
+        'stats': {
+            'transactions': 17,
+            'invoices': 0,
+            'payment_links': 0,
+            'products': 0,
+        },
+        'demo_transactions': [],
+        'business_name': 'My-investment',
+    }
+
+
+@login_required
+@require_approver
 def dashboardAuthorisers(request):
-    return render(request, 'vfmBatchProcessing/Authorisers/dashboard.html')
+    return render(request, 'vfmBatchProcessing/Authorisers/dashboard.html', get_dashboard_context())
 
 def is_batch_approver(user):
     """Check if user is a batch approver"""
@@ -39,24 +72,14 @@ def is_batch_approver(user):
     order=1,
 )
 def dashboard(request):
-    """Route user to appropriate dashboard based on approver status"""
-    context = {
-        'levy_notice': True,
-        'stats': {
-            'transactions': 17,
-            'invoices': 0,
-            'payment_links': 0,
-            'products': 0,
-        },
-        'demo_transactions': [],
-        'business_name': 'My-investment',
-    }
-    
+    """Render the correct dashboard based on approver status."""
     if is_batch_approver(request.user):
-        return render(request, 'vfmBatchProcessing/Authorisers/dashboard.html', context)
-    else:
-        return render(request, 'vfmBatchProcessing/normalUser/dashboard.html', context)
+        return render(request, 'vfmBatchProcessing/Authorisers/dashboard.html', get_dashboard_context())
+    return render(request, 'vfmBatchProcessing/normalUser/dashboard.html', get_dashboard_context())
 
+
+@login_required
+@require_approver
 def authoriseBatchTransaction(request):
     return render(request, 'vfmBatchProcessing/Authorisers/transactions/authoriseBatchTransactions.html')
 

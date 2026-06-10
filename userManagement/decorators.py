@@ -71,7 +71,7 @@ def app_view(
         @wraps(view_func)
         def wrapper(request, *args, **kwargs):
             # Auto-create app on first request (lazy initialization)
-            App.objects.get_or_create(
+            app, created = App.objects.get_or_create(
                 slug=app_slug,
                 defaults={
                     "name": app_name or app_slug.replace("_", " ").title(),
@@ -84,6 +84,9 @@ def app_view(
                     "is_active": True,
                 },
             )
+            if not created and app.url_name != (url_name or view_func.__name__):
+                app.url_name = url_name or view_func.__name__
+                app.save(update_fields=['url_name'])
             
             if not request.user.is_authenticated:
                 return render(request, 'errors/403-error.html', {
