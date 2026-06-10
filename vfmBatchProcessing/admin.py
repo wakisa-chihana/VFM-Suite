@@ -564,7 +564,7 @@ class BatchApprovalGroupAdmin(admin.ModelAdmin):
     list_select_related = ['batch']
 
     def batch_link(self, obj):
-        url = reverse('admin:batchProcessing_batch_change', args=[obj.batch.pk])
+        url = reverse('admin:vfmbatchprocessing_batch_change', args=[obj.batch.pk])
         return format_html('<a href="{}">{}</a>', url, obj.batch.reference_number)
     batch_link.short_description = 'Batch'
 

@@ -62,6 +62,14 @@
   60% { transform: scale(1.2); }
   100% { transform: scale(1); opacity: 1; }
 }
+@keyframes modalOverlayIn {
+  0% { opacity: 0; backdrop-filter: blur(0px); }
+  100% { opacity: 1; backdrop-filter: blur(8px); }
+}
+@keyframes modalContentIn {
+  0% { opacity: 0; transform: translateY(20px) scale(0.96); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
 
 .animate-panel-run { animation: highEndPanelEntrance 2000ms cubic-bezier(0.16, 1, 0.3, 1) both; }
 .animate-element-run { animation: complexElementReveal 1400ms cubic-bezier(0.16, 1, 0.3, 1) both; }
@@ -905,6 +913,208 @@
 .dark .cbp-val-list li { color: #f06060; }
 
 /* ═══════════════════════════════════════════════════════════════════
+   CONFIRMATION MODAL
+   ═══════════════════════════════════════════════════════════════════ */
+.cbp-modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.4);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: modalOverlayIn 0.25s ease-out;
+}
+.dark .cbp-modal-overlay {
+  background: rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.cbp-modal {
+  background: #ffffff;
+  border-radius: 12px;
+  width: 520px;
+  max-width: 92vw;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.15), 0 0 0 1px rgba(0, 0, 0, 0.05);
+  animation: modalContentIn 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  overflow: hidden;
+}
+.dark .cbp-modal {
+  background: #1a1a18;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.05);
+}
+
+.cbp-modal-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 24px 24px 16px 24px;
+}
+
+.cbp-modal-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-size: 18px;
+}
+
+.cbp-modal-icon.danger {
+  background: #fff0f0;
+  color: #dc2626;
+}
+.dark .cbp-modal-icon.danger {
+  background: #2a0a0a;
+  color: #f87171;
+}
+
+.cbp-modal-icon.warning {
+  background: #fef9ec;
+  color: #d97706;
+}
+.dark .cbp-modal-icon.warning {
+  background: #2a2200;
+  color: #fbbf24;
+}
+
+.cbp-modal-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: #1a1a18;
+  margin-bottom: 4px;
+  line-height: 1.3;
+}
+.dark .cbp-modal-title {
+  color: #f0efec;
+}
+
+.cbp-modal-description {
+  font-size: 12px;
+  color: #666661;
+  line-height: 1.5;
+  margin: 0;
+}
+.dark .cbp-modal-description {
+  color: #888884;
+}
+
+.cbp-modal-body {
+  padding: 0 24px 8px 24px;
+}
+
+.cbp-modal-warning-box {
+  background: #fef9ec;
+  border: 1px solid #fde68a;
+  border-radius: 8px;
+  padding: 12px 14px;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 11px;
+  color: #92400e;
+  line-height: 1.5;
+}
+.dark .cbp-modal-warning-box {
+  background: #2a2200;
+  border-color: #664800;
+  color: #fbbf24;
+}
+
+.cbp-modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 16px 24px 20px 24px;
+}
+
+.cbp-modal-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 18px;
+  font-size: 12px;
+  font-weight: 500;
+  border-radius: 7px;
+  cursor: pointer;
+  font-family: inherit;
+  white-space: nowrap;
+  transition: all 0.12s cubic-bezier(0.16, 1, 0.3, 1);
+  user-select: none;
+  line-height: 1;
+  border: 1px solid transparent;
+}
+
+.cbp-modal-btn-cancel {
+  background: linear-gradient(to bottom, #ffffff, #f4f4f5);
+  color: #3f3f46;
+  border: 1px solid #d4d4d8;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.06);
+}
+.dark .cbp-modal-btn-cancel {
+  background: linear-gradient(to bottom, #3f3f46, #27272a);
+  color: #e4e4e7;
+  border-color: #52525b;
+}
+.cbp-modal-btn-cancel:hover {
+  background: linear-gradient(to bottom, #ffffff, #e4e4e7);
+  border-color: #a1a1aa;
+  transform: translateY(-1px);
+}
+.dark .cbp-modal-btn-cancel:hover {
+  background: linear-gradient(to bottom, #52525b, #3f3f46);
+  border-color: #71717a;
+}
+
+.cbp-modal-btn-danger {
+  background: linear-gradient(to bottom, #ef4444, #dc2626);
+  color: #ffffff;
+  border-color: #b91c1c;
+  box-shadow: 0 2px 4px rgba(220,38,38,0.25);
+}
+.dark .cbp-modal-btn-danger {
+  background: linear-gradient(to bottom, #dc2626, #b91c1c);
+  border-color: #991b1b;
+}
+.cbp-modal-btn-danger:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(220,38,38,0.35);
+}
+.cbp-modal-btn-danger:active {
+  transform: translateY(1px);
+}
+
+.cbp-modal-btn-primary {
+  background: linear-gradient(to bottom, #f97316, #ea580c);
+  color: #ffffff;
+  border-color: #c2410c;
+  box-shadow: 0 2px 4px rgba(234,88,12,0.25);
+}
+.dark .cbp-modal-btn-primary {
+  background: linear-gradient(to bottom, #ea580c, #c2410c);
+  border-color: #9a3412;
+}
+.cbp-modal-btn-primary:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(234,88,12,0.35);
+}
+.cbp-modal-btn-primary:active {
+  transform: translateY(1px);
+}
+
+/* ═══════════════════════════════════════════════════════════════════
    TOAST
    ═══════════════════════════════════════════════════════════════════ */
 @keyframes toastUp { from { opacity: 0; transform: translateY(10px) scale(0.95); } to { opacity: 1; transform: translateY(0) scale(1); } }
@@ -912,7 +1122,7 @@
   position: fixed; bottom: 24px; right: 24px;
   display: flex; align-items: center; gap: 10px;
   padding: 12px 16px; border-radius: 12px;
-  font-size: 12px; font-weight: 500; z-index: 1000;
+  font-size: 12px; font-weight: 500; z-index: 1100;
   animation: toastUp 0.25s cubic-bezier(0.16, 1, 0.3, 1);
   border: 1px solid transparent;
   box-shadow: 0 8px 32px rgba(0,0,0,0.15);
@@ -1282,6 +1492,11 @@
 </div>
 </form>
 
+<!-- ═══════════════════════════════════════════════════════════════════
+     CONFIRMATION MODAL CONTAINER
+     ═══════════════════════════════════════════════════════════════════ -->
+<div id="confirmationModalContainer"></div>
+
 </div>
 
 <script>
@@ -1324,6 +1539,7 @@ let isHydrating = false;
 let autosaveTimeout = null;
 let autosaveInFlight = false;
 let pendingAutosave = false;
+let modalResolve = null;
 
 // ── Utility Functions ──
 function escapeHtml(str) {
@@ -1368,6 +1584,104 @@ function showToast(message, type = 'success') {
     toast.style.transition = 'all 0.3s ease';
     setTimeout(() => toast.remove(), 300);
   }, 3500);
+}
+
+// ── Confirmation Modal ──
+function showConfirmationModal({ title, description, warningText, confirmText, cancelText, iconType = 'danger', confirmButtonClass = 'cbp-modal-btn-danger' }) {
+  return new Promise((resolve) => {
+    // Remove any existing modal
+    const existingOverlay = document.querySelector('.cbp-modal-overlay');
+    if (existingOverlay) existingOverlay.remove();
+
+    modalResolve = resolve;
+
+    const icons = {
+      danger: '<svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z"/></svg>',
+      warning: '<svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z"/></svg>',
+    };
+
+    const warningHtml = warningText ? `
+      <div class="cbp-modal-body">
+        <div class="cbp-modal-warning-box">
+          <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" style="flex-shrink:0;margin-top:1px;"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z"/></svg>
+          <span>${escapeHtml(warningText)}</span>
+        </div>
+      </div>
+    ` : '';
+
+    const overlay = document.createElement('div');
+    overlay.className = 'cbp-modal-overlay';
+    overlay.innerHTML = `
+      <div class="cbp-modal" style="width:520px;max-width:92vw;">
+        <div class="cbp-modal-header">
+          <div class="cbp-modal-icon ${iconType}">
+            ${icons[iconType] || icons.danger}
+          </div>
+          <div>
+            <div class="cbp-modal-title">${escapeHtml(title)}</div>
+            <p class="cbp-modal-description">${escapeHtml(description)}</p>
+          </div>
+        </div>
+        ${warningHtml}
+        <div class="cbp-modal-footer">
+          <button type="button" class="cbp-modal-btn cbp-modal-btn-cancel" id="modalCancelBtn">${escapeHtml(cancelText || 'Cancel')}</button>
+          <button type="button" class="cbp-modal-btn ${confirmButtonClass}" id="modalConfirmBtn">
+            ${escapeHtml(confirmText || 'Confirm')}
+          </button>
+        </div>
+      </div>
+    `;
+
+    // Close on overlay click
+    overlay.addEventListener('click', function(e) {
+      if (e.target === overlay) {
+        closeModal(false);
+      }
+    });
+
+    // Close on Escape key
+    const escHandler = function(e) {
+      if (e.key === 'Escape') {
+        closeModal(false);
+        document.removeEventListener('keydown', escHandler);
+      }
+    };
+    document.addEventListener('keydown', escHandler);
+
+    // Button handlers
+    overlay.querySelector('#modalCancelBtn').addEventListener('click', function() {
+      closeModal(false);
+      document.removeEventListener('keydown', escHandler);
+    });
+
+    overlay.querySelector('#modalConfirmBtn').addEventListener('click', function() {
+      closeModal(true);
+      document.removeEventListener('keydown', escHandler);
+    });
+
+    document.getElementById('confirmationModalContainer').appendChild(overlay);
+
+    // Focus the confirm button
+    setTimeout(() => {
+      const confirmBtn = overlay.querySelector('#modalConfirmBtn');
+      if (confirmBtn) confirmBtn.focus();
+    }, 100);
+  });
+}
+
+function closeModal(result) {
+  const overlay = document.querySelector('.cbp-modal-overlay');
+  if (overlay) {
+    overlay.style.opacity = '0';
+    overlay.style.backdropFilter = 'blur(0px)';
+    overlay.style.webkitBackdropFilter = 'blur(0px)';
+    overlay.style.transition = 'opacity 0.15s ease, backdrop-filter 0.15s ease';
+    setTimeout(() => overlay.remove(), 200);
+  }
+  if (modalResolve) {
+    modalResolve(result);
+    modalResolve = null;
+  }
 }
 
 // ── Autosave Status ──
@@ -2235,10 +2549,21 @@ document.getElementById('addManualTransactionBtn')?.addEventListener('click', (e
   addManualTransaction();
 });
 
-// Clear Draft Button
+// Clear Draft Button - WITH CONFIRMATION MODAL
 document.getElementById('clearDraftBtn')?.addEventListener('click', async (e) => {
   e.preventDefault();
-  if (!confirm('Delete this draft batch? This action cannot be undone.')) return;
+
+  const confirmed = await showConfirmationModal({
+    title: 'Delete Draft Batch',
+    description: 'Are you sure you want to delete this draft batch? This action cannot be undone.',
+    warningText: 'All batch details, uploaded transactions, supporting documents, and approval settings will be permanently removed.',
+    confirmText: 'Delete Draft',
+    cancelText: 'Keep Draft',
+    iconType: 'danger',
+    confirmButtonClass: 'cbp-modal-btn-danger',
+  });
+
+  if (!confirmed) return;
 
   try {
     const response = await fetch(DELETE_DRAFT_URL, {
@@ -2281,7 +2606,7 @@ document.getElementById('draftBtn')?.addEventListener('click', async function (e
   }
 });
 
-// Form Submit
+// Form Submit - WITH CONFIRMATION MODAL
 document.getElementById('batchForm')?.addEventListener('submit', async function (e) {
   e.preventDefault();
 
@@ -2312,6 +2637,19 @@ document.getElementById('batchForm')?.addEventListener('submit', async function 
     showToast('Please fix validation errors before submitting', 'error');
     return;
   }
+
+  // Show confirmation modal
+  const confirmed = await showConfirmationModal({
+    title: 'Submit Batch for Approval',
+    description: `You are about to submit "${escapeHtml(payload.batch_name)}" with ${csvStatistics.total_transactions} transaction(s) totalling MWK ${parseFloat(csvStatistics.total_amount).toLocaleString()}.`,
+    warningText: 'Once submitted, the batch will be sent for approval and cannot be modified. Please ensure all details are correct before proceeding.',
+    confirmText: 'Submit Batch',
+    cancelText: 'Review Again',
+    iconType: 'warning',
+    confirmButtonClass: 'cbp-modal-btn-primary',
+  });
+
+  if (!confirmed) return;
 
   // Disable submit button
   const submitBtn = document.getElementById('submitBtn');
