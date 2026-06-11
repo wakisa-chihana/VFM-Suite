@@ -678,10 +678,16 @@ def api_batch_submit(request, batch_id):
 @login_required
 def api_batch_approve(request, batch_id):
     """API endpoint: POST /api/batches/{id}/approve/"""
+    import logging
+    logger = logging.getLogger(__name__)
+    
     if request.method != 'POST':
         return JsonResponse({'success': False, 'error': 'POST method required'}, status=405)
     try:
+        logger.info(f"api_batch_approve: User {request.user.id} approving batch {batch_id}")
+        
         batch = Batch.objects.get(id=batch_id)
+        logger.info(f"api_batch_approve: Found batch {batch.id}, current status={batch.status}")
         
         # Get ALL unapproved members for this user in this batch (could be in multiple groups)
         unapproved_members = BatchApprovalMember.objects.select_related('approval_group__batch', 'user').filter(
@@ -690,15 +696,21 @@ def api_batch_approve(request, batch_id):
             has_approved=False
         )
         
+        logger.info(f"api_batch_approve: Found {unapproved_members.count()} unapproved members for user {request.user.id}")
+        
         if not unapproved_members.exists():
+            logger.warning(f"api_batch_approve: No pending approval found for batch {batch_id}")
             return JsonResponse({'success': False, 'error': 'No pending approval found for this batch'}, status=442)
         
         # Approve all unapproved members for this user in this batch
         for approval_member in unapproved_members:
+            logger.info(f"api_batch_approve: Approving member {approval_member.id} in group {approval_member.approval_group.id}")
             approval_member.approve(request.user, request.POST.get('comments', ''))
         
         # Reload the batch to get updated status
         batch.refresh_from_db()
+        logger.info(f"api_batch_approve: Batch refreshed, new status={batch.status}")
+        
         return JsonResponse({
             'success': True, 
             'message': 'Batch approved successfully',
@@ -706,11 +718,10 @@ def api_batch_approve(request, batch_id):
             'batch_status_label': batch.get_status_display()
         })
     except Batch.DoesNotExist:
+        logger.error(f"api_batch_approve: Batch {batch_id} not found")
         return JsonResponse({'success': False, 'error': 'Batch not found'}, status=404)
     except Exception as e:
-        import logging
-        logger = logging.getLogger(__name__)
-        logger.error(f"Approval error for batch {batch_id}: {str(e)}")
+        logger.exception(f"api_batch_approve: Unexpected error for batch {batch_id}: {str(e)}")
         return JsonResponse({'success': False, 'error': str(e)}, status=500)
 
 

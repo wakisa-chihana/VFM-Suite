@@ -161,23 +161,34 @@ class Batch(models.Model):
             
             # Re-lock all groups to ensure we have the latest state
             groups = list(BatchApprovalGroup.objects.filter(batch=batch).select_for_update())
+            
+            logger.info(f"Batch {batch.id} update_approval_status: {len(groups)} groups | current status={batch.status}")
 
             if not groups:
+                logger.warning(f"Batch {batch.id} has no approval groups")
                 return False
 
             # Check if all groups have their required approvals
+            group_statuses = [(g.id, g.is_approved) for g in groups]
+            logger.info(f"Batch {batch.id} group statuses: {group_statuses}")
+            
             all_groups_approved = all(group.is_approved for group in groups)
             
+            logger.info(f"Batch {batch.id} all_groups_approved={all_groups_approved}")
+            
             if not all_groups_approved:
+                logger.info(f"Batch {batch.id} not all groups approved, returning")
                 return False
 
             # If batch is pending approval and all groups are done, approve it
             if batch.status == Batch.Status.PENDING_APPROVAL:
                 batch.status = Batch.Status.APPROVED
                 batch.save(update_fields=['status', 'updated_at'])
+                logger.info(f"Batch {batch.id} TRANSITIONED to APPROVED")
                 return True
-
-            return False
+            else:
+                logger.info(f"Batch {batch.id} not in PENDING_APPROVAL status, current={batch.status}")
+                return False
     
     def reject(self, user):
         """Reject batch"""
@@ -333,16 +344,22 @@ class BatchApprovalGroup(models.Model):
         Always calls batch.update_approval_status() to check if batch can transition to approved."""
         with transaction.atomic():
             group = BatchApprovalGroup.objects.select_for_update().get(pk=self.pk)
+            approvals = group.approvals_count
+            required = group.required_approvals
+            
+            logger.info(f"Group {group.id} check_and_update_status: {approvals}/{required} | is_approved={group.is_approved}")
             
             # If this group hasn't reached its minimum yet, mark it as approved now if it does
-            if not group.is_approved and group.approvals_count >= group.required_approvals:
+            if not group.is_approved and approvals >= required:
                 group.is_approved = True
                 group.approved_at = timezone.now()
                 group.save(update_fields=['is_approved', 'approved_at'])
+                logger.info(f"Group {group.id} marked as APPROVED")
             
             # Always check if the batch can transition to approved
             # This handles the case where one group just reached its minimum,
             # and now all groups might be complete
+            logger.info(f"Group {group.id} calling batch.update_approval_status()")
             group.batch.update_approval_status()
 
 
@@ -413,6 +430,7 @@ class BatchApprovalMember(models.Model):
             member = BatchApprovalMember.objects.select_for_update().select_related('approval_group__batch', 'user').get(pk=self.pk)
 
             if member.has_approved:
+                logger.info(f"Member {member.id} already approved, skipping")
                 return False
 
             if user != member.user:
@@ -422,6 +440,8 @@ class BatchApprovalMember(models.Model):
             member.approved_at = timezone.now()
             member.comments = comments
             member.save(update_fields=['has_approved', 'approved_at', 'comments'])
+            
+            logger.info(f"Member {member.id} approved | Group: {member.approval_group.id} | Batch: {member.approval_group.batch.id}")
 
             # Get the approval group and check if group is complete
             group = member.approval_group
