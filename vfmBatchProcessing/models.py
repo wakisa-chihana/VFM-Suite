@@ -1,12 +1,16 @@
 # models.py - Complete version with all models
 
 import uuid
+import logging
 from decimal import Decimal
 
 from django.conf import settings
 from django.core.validators import MinValueValidator, MaxValueValidator, FileExtensionValidator
 from django.db import models
+from django.db import transaction
 from django.utils import timezone
+
+logger = logging.getLogger(__name__)
 
 
 # Add to your models.py
@@ -149,6 +153,31 @@ class Batch(models.Model):
         
         self.status = self.Status.APPROVED
         self.save()
+
+    def update_approval_status(self):
+        """Promote the batch to approved once every approval group is complete."""
+        with transaction.atomic():
+            batch = Batch.objects.select_for_update().get(pk=self.pk)
+            
+            # Re-lock all groups to ensure we have the latest state
+            groups = list(BatchApprovalGroup.objects.filter(batch=batch).select_for_update())
+
+            if not groups:
+                return False
+
+            # Check if all groups have their required approvals
+            all_groups_approved = all(group.is_approved for group in groups)
+            
+            if not all_groups_approved:
+                return False
+
+            # If batch is pending approval and all groups are done, approve it
+            if batch.status == Batch.Status.PENDING_APPROVAL:
+                batch.status = Batch.Status.APPROVED
+                batch.save(update_fields=['status', 'updated_at'])
+                return True
+
+            return False
     
     def reject(self, user):
         """Reject batch"""
@@ -300,12 +329,21 @@ class BatchApprovalGroup(models.Model):
         return self.approvals_count >= self.required_approvals
     
     def check_and_update_status(self):
-        if self.can_proceed and not self.is_approved:
-            self.is_approved = True
-            self.approved_at = timezone.now()
-            self.save()
-            return True
-        return False
+        """Check if this group has met its approval requirement and mark as approved if so.
+        Always calls batch.update_approval_status() to check if batch can transition to approved."""
+        with transaction.atomic():
+            group = BatchApprovalGroup.objects.select_for_update().get(pk=self.pk)
+            
+            # If this group hasn't reached its minimum yet, mark it as approved now if it does
+            if not group.is_approved and group.approvals_count >= group.required_approvals:
+                group.is_approved = True
+                group.approved_at = timezone.now()
+                group.save(update_fields=['is_approved', 'approved_at'])
+            
+            # Always check if the batch can transition to approved
+            # This handles the case where one group just reached its minimum,
+            # and now all groups might be complete
+            group.batch.update_approval_status()
 
 
 class BatchApprovalMember(models.Model):
@@ -371,19 +409,24 @@ class BatchApprovalMember(models.Model):
     
     def approve(self, user, comments=''):
         """Record approval from this member"""
-        if self.has_approved:
-            return False
-        
-        if user != self.user:
-            raise PermissionError(f"User {user} is not authorized to approve for {self.user}")
-        
-        self.has_approved = True
-        self.approved_at = timezone.now()
-        self.comments = comments
-        self.save()
-        
-        self.approval_group.check_and_update_status()
-        return True
+        with transaction.atomic():
+            member = BatchApprovalMember.objects.select_for_update().select_related('approval_group__batch', 'user').get(pk=self.pk)
+
+            if member.has_approved:
+                return False
+
+            if user != member.user:
+                raise PermissionError(f"User {user} is not authorized to approve for {member.user}")
+
+            member.has_approved = True
+            member.approved_at = timezone.now()
+            member.comments = comments
+            member.save(update_fields=['has_approved', 'approved_at', 'comments'])
+
+            # Get the approval group and check if group is complete
+            group = member.approval_group
+            group.check_and_update_status()
+            return True
 
 
 class BatchSupportingDocument(models.Model):

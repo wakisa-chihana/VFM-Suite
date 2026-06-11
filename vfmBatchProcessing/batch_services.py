@@ -131,10 +131,16 @@ def serialize_approval_groups(batch: Batch) -> List[Dict[str, Any]]:
     for group in batch.approval_groups.all().order_by('group_order'):
         members = []
         for member in group.members.all():
+            name = member.user.get_full_name() or member.user.username
+            parts = name.split()
+            initials = ''.join(p[0] for p in parts if p)[:2].upper()
             members.append({
                 'user_id': member.user_id,
-                'name': member.user.get_full_name() or member.user.username,
+                'name': name,
                 'email': member.user.email,
+                'title': member.title or '',
+                'initials': initials,
+                'has_approved': member.has_approved,
             })
         groups.append({
             'id': str(group.id),
@@ -208,24 +214,35 @@ def serialize_batch_list_item(batch: Batch) -> Dict[str, Any]:
         payment_label = dict(Batch.PaymentType.choices).get(batch.payment_type, batch.payment_type)
 
     approval_groups = []
-    authorizer_initials = []
+    # Full authorizer list — all members across all groups, each tagged with their group_id
+    # No slice cap here; the frontend slices for display but needs the full list for the popover
+    all_authorizers = []
+
     for group in batch.approval_groups.all():
+        members = []
+        for member in group.members.all():
+            name = member.user.get_full_name() or member.user.username
+            parts = name.split()
+            initials = ''.join(p[0] for p in parts if p)[:2].upper()
+            member_data = {
+                'initials': initials,
+                'name': name,
+                'title': member.title or '',
+                'has_approved': member.has_approved,
+            }
+            members.append(member_data)
+            all_authorizers.append({
+                **member_data,
+                'group_id': str(group.id),   # ← ties this member to their group
+            })
         approval_groups.append({
             'id': str(group.id),
             'group_name': group.group_name,
             'required_approvals': group.required_approvals,
             'approvals_count': group.approvals_count,
             'is_approved': group.is_approved,
+            'members': members,
         })
-        for member in group.members.all():
-            name = member.user.get_full_name() or member.user.username
-            parts = name.split()
-            initials = ''.join(p[0] for p in parts if p)[:2].upper()
-            authorizer_initials.append({
-                'initials': initials,
-                'name': name,
-                'has_approved': member.has_approved,
-            })
 
     created_by = batch.created_by
     return {
@@ -240,7 +257,7 @@ def serialize_batch_list_item(batch: Batch) -> Dict[str, Any]:
         'total_amount': float(batch.total_amount),
         'status': batch.status,
         'approval_groups': approval_groups,
-        'authorizers': authorizer_initials[:5],
+        'authorizers': all_authorizers,   # full list, no cap
         'created_at': batch.created_at.isoformat(),
         'updated_at': batch.updated_at.isoformat(),
         'processed_at': batch.processed_at.isoformat() if batch.processed_at else None,

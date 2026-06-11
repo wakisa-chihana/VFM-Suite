@@ -13,7 +13,7 @@ from django.views.decorators.http import require_http_methods
 
 from userManagement.decorators import app_view
 from .models import (
-    Batch, BatchApprovalMember,
+    Batch, BatchApprovalMember, BatchApprovalGroup,
     BatchSupportingDocument, BatchAuditLog, BatchApprover,
 )
 from . import batch_services
@@ -81,7 +81,132 @@ def dashboard(request):
 @login_required
 @require_approver
 def authoriseBatchTransaction(request):
-    return render(request, 'vfmBatchProcessing/Authorisers/transactions/authoriseBatchTransactions.html')
+    """Display batches for the approver to review and approve"""
+    from django.db.models import Q
+    import json
+    from django.core.serializers.json import DjangoJSONEncoder
+    
+    # Get all pending approval batches (ones needing approval from anyone)
+    pending_batches = Batch.objects.filter(
+        status=Batch.Status.PENDING_APPROVAL
+    ).select_related('created_by').prefetch_related('approval_groups__members__user').distinct()
+    
+    # Get draft batches created by this user
+    draft_batches = Batch.objects.filter(
+        status=Batch.Status.DRAFT,
+        created_by=request.user
+    ).select_related('created_by').prefetch_related('approval_groups__members__user')
+    
+    # Get batches this user is involved in (approved/rejected/processed)
+    other_batches = Batch.objects.filter(
+        Q(status=Batch.Status.APPROVED) | Q(status=Batch.Status.PROCESSED) | Q(status=Batch.Status.REJECTED),
+        approval_groups__members__user=request.user
+    ).distinct().select_related('created_by').prefetch_related('approval_groups__members__user')
+    
+    # Combine all batches and remove duplicates
+    all_batches_list = list(pending_batches) + list(draft_batches) + list(other_batches)
+    seen_ids = set()
+    unique_batches = []
+    for batch in all_batches_list:
+        if batch.id not in seen_ids:
+            seen_ids.add(batch.id)
+            unique_batches.append(batch)
+    
+    # Serialize batch data for JavaScript
+    batch_data = []
+    for batch in unique_batches:
+        # Determine my action status
+        if batch.status == Batch.Status.PENDING_APPROVAL:
+            member = BatchApprovalMember.objects.filter(
+                approval_group__batch=batch,
+                user=request.user
+            ).first()
+            if member and not member.has_approved:
+                my_action_status = 'awaiting-me'
+            elif member and member.has_approved:
+                my_action_status = 'approved'
+            else:
+                my_action_status = 'pending-other'
+        elif batch.status == Batch.Status.DRAFT:
+            my_action_status = 'draft'
+        elif batch.status == Batch.Status.APPROVED or batch.status == Batch.Status.PROCESSED:
+            my_action_status = 'approved'
+        elif batch.status == Batch.Status.REJECTED:
+            my_action_status = 'rejected'
+        else:
+            my_action_status = 'pending-other'
+        
+        # Get approval members for this batch
+        approval_groups = batch.approval_groups.prefetch_related('members__user').order_by('group_order')
+        authorizers = []
+        total_approvers = 0
+        approved_count = 0
+        grouped_approval_groups = []
+        
+        for group in approval_groups:
+            group_members = []
+            for member in group.members.all():
+                total_approvers += 1
+                if member.has_approved:
+                    approved_count += 1
+                member_payload = {
+                    'name': member.user.get_full_name() or member.user.username,
+                    'initials': member.initials,
+                    'title': member.title,
+                    'has_approved': member.has_approved,
+                    'approved_at': member.approved_at.isoformat() if member.approved_at else None,
+                    'group_id': str(group.id),
+                }
+                authorizers.append(member_payload)
+                group_members.append(member_payload)
+
+            grouped_approval_groups.append({
+                'id': str(group.id),
+                'group_name': group.group_name,
+                'required_approvals': group.required_approvals,
+                'approvals_count': group.approvals_count,
+                'members': group_members,
+            })
+        
+        payment_type_label = batch.get_payment_type_display() if batch.payment_type else 'Other'
+
+        batch_data.append({
+            'id': str(batch.id),
+            'ref': batch.reference_number,
+            'reference_number': batch.reference_number,
+            'name': batch.name,
+            'creator': batch.created_by.get_full_name() or batch.created_by.username,
+            'amount': f"MWK {batch.total_amount:,.0f}" if batch.total_amount else "MWK 0",
+            'type': batch.payment_type or 'other',
+            'typeLabel': payment_type_label,
+            'date': batch.created_at.strftime('%b %d, %Y'),
+            'created_at': batch.created_at.isoformat(),
+            'myActionStatus': my_action_status,
+            'batchStatus': batch.status,
+            'batchStatusLabel': batch.get_status_display(),
+            'authorizersCount': f"{approved_count}/{total_approvers}" if total_approvers > 0 else "0/0",
+            'authorizers': authorizers,
+            'approval_groups': grouped_approval_groups,
+        })
+
+    stats = {
+        'total': len(batch_data),
+        'awaiting_me': sum(1 for batch in batch_data if batch['myActionStatus'] == 'awaiting-me'),
+        'pending_other': sum(1 for batch in batch_data if batch['myActionStatus'] == 'pending-other'),
+        'approved': sum(1 for batch in batch_data if batch['myActionStatus'] == 'approved'),
+        'total_value_display': f"MWK {sum(batch.total_amount for batch in unique_batches):,.0f}" if unique_batches else 'MWK 0',
+    }
+    
+    # Sort batches: awaiting-me first, then newest batches first
+    batch_data.sort(key=lambda x: (x['myActionStatus'] != 'awaiting-me', x['created_at']), reverse=True)
+    
+    context = {
+        'batches_json': json.dumps(batch_data, cls=DjangoJSONEncoder),
+        'stats': stats,
+        'payment_type_choices': Batch.PaymentType.choices,
+        'has_batches': bool(batch_data),
+    }
+    return render(request, 'vfmBatchProcessing/Authorisers/transactions/authoriseBatchTransactions.html', context)
 
 #========================================================================================================
 # TRANSACTIONS
@@ -550,14 +675,78 @@ def api_batch_submit(request, batch_id):
 
 
 @login_required
+@login_required
 def api_batch_approve(request, batch_id):
     """API endpoint: POST /api/batches/{id}/approve/"""
     if request.method != 'POST':
         return JsonResponse({'success': False, 'error': 'POST method required'}, status=405)
     try:
         batch = Batch.objects.get(id=batch_id)
-        approval_member = BatchApprovalMember.objects.get(approval_group__batch=batch, user=request.user, has_approved=False)
-        approval_member.approve(request.user, request.POST.get('comments', ''))
-        return JsonResponse({'success': True, 'message': 'Batch approved successfully'})
-    except BatchApprovalMember.DoesNotExist:
-        return JsonResponse({'success': False, 'error': 'No pending approval found'}, status=442)
+        
+        # Get ALL unapproved members for this user in this batch (could be in multiple groups)
+        unapproved_members = BatchApprovalMember.objects.select_related('approval_group__batch', 'user').filter(
+            approval_group__batch=batch, 
+            user=request.user, 
+            has_approved=False
+        )
+        
+        if not unapproved_members.exists():
+            return JsonResponse({'success': False, 'error': 'No pending approval found for this batch'}, status=442)
+        
+        # Approve all unapproved members for this user in this batch
+        for approval_member in unapproved_members:
+            approval_member.approve(request.user, request.POST.get('comments', ''))
+        
+        # Reload the batch to get updated status
+        batch.refresh_from_db()
+        return JsonResponse({
+            'success': True, 
+            'message': 'Batch approved successfully',
+            'batch_status': batch.status,
+            'batch_status_label': batch.get_status_display()
+        })
+    except Batch.DoesNotExist:
+        return JsonResponse({'success': False, 'error': 'Batch not found'}, status=404)
+    except Exception as e:
+        import logging
+        logger = logging.getLogger(__name__)
+        logger.error(f"Approval error for batch {batch_id}: {str(e)}")
+        return JsonResponse({'success': False, 'error': str(e)}, status=500)
+
+
+@login_required
+def api_batch_reject(request, batch_id):
+    """API endpoint: POST /api/batches/{id}/reject/"""
+    if request.method != 'POST':
+        return JsonResponse({'success': False, 'error': 'POST method required'}, status=405)
+    try:
+        batch = Batch.objects.get(id=batch_id)
+        
+        # Check if user has any pending approval in this batch
+        unapproved_members = BatchApprovalMember.objects.filter(
+            approval_group__batch=batch, 
+            user=request.user, 
+            has_approved=False
+        )
+        
+        if not unapproved_members.exists():
+            return JsonResponse({'success': False, 'error': 'No pending approval found for this batch'}, status=442)
+        
+        # Reject the batch
+        batch.reject(request.user)
+        
+        # Reload the batch to get updated status
+        batch.refresh_from_db()
+        return JsonResponse({
+            'success': True, 
+            'message': 'Batch rejected successfully',
+            'batch_status': batch.status,
+            'batch_status_label': batch.get_status_display()
+        })
+    except Batch.DoesNotExist:
+        return JsonResponse({'success': False, 'error': 'Batch not found'}, status=404)
+    except Exception as e:
+        import logging
+        logger = logging.getLogger(__name__)
+        logger.error(f"Rejection error for batch {batch_id}: {str(e)}")
+        return JsonResponse({'success': False, 'error': str(e)}, status=500)
