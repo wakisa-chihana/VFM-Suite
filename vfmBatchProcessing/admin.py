@@ -1,331 +1,391 @@
-# admin.py
+# admin.py — vfmBatchProcessing
+# Full professional implementation with corrected URL reversals
 
-from django.contrib import admin
-from django.utils.html import format_html
-from django.urls import reverse
-from django.utils import timezone
-from django.db.models import Count, Q
-from django.contrib.admin import SimpleListFilter
-from django.utils.safestring import mark_safe
+import io
+import json
 import re
+import zipfile
 from decimal import Decimal
 
+from django.contrib import admin
+from django.contrib.admin import SimpleListFilter
 from django.contrib.auth import get_user_model
+from django.db.models import Count, Q
+from django.http import HttpResponse
+from django.urls import NoReverseMatch, reverse
+from django.utils import timezone
+from django.utils.html import format_html
+from django.utils.safestring import mark_safe
+
 from . import models
 
 User = get_user_model()
 
+# ─────────────────────────────────────────────
+# APP LABEL  (must match INSTALLED_APPS entry)
+# ─────────────────────────────────────────────
+# Django lowercases the app label for admin URL names.
+# Our app is registered as 'vfmBatchProcessing', so the
+# admin label becomes 'vfmbatchprocessing'.
+APP_LABEL = "vfmbatchprocessing"
 
-# ============================================================
-# HELPER FUNCTIONS
-# ============================================================
 
-def safe_number_format(value, default=0):
-    """Safely convert a value to float for formatting, handling SafeString and other types."""
+def _admin_url(model_name: str, pk, action: str = "change") -> str:
+    """
+    Build an admin change/delete URL safely.
+
+    Uses the canonical ``APP_LABEL`` constant so that renaming or
+    refactoring the app only requires touching one place.  Returns
+    an empty string (rather than raising) if the URL cannot be
+    resolved, which prevents the entire change-list from crashing
+    when a single record's FK target hasn't been registered yet.
+    """
+    view_name = f"admin:{APP_LABEL}_{model_name}_{action}"
+    try:
+        return reverse(view_name, args=[pk])
+    except NoReverseMatch:
+        return ""
+
+
+# ═══════════════════════════════════════════════════════════════
+# HELPER UTILITIES
+# ═══════════════════════════════════════════════════════════════
+
+def safe_number(value, default: float = 0.0) -> float:
+    """Convert *value* to float, stripping any non-numeric characters."""
     if value is None:
         return float(default)
-    if isinstance(value, str):
-        cleaned = re.sub(r'[^\d.-]', '', str(value))
+    if isinstance(value, (int, float, Decimal)):
         try:
-            return float(cleaned) if cleaned else float(default)
-        except (ValueError, TypeError):
+            return float(value)
+        except (TypeError, ValueError):
             return float(default)
+    cleaned = re.sub(r"[^\d.-]", "", str(value))
     try:
-        return float(value)
+        return float(cleaned) if cleaned else float(default)
     except (TypeError, ValueError):
         return float(default)
 
 
-def safe_int_format(value, default=0):
-    """Safely convert a value to int."""
-    return int(safe_number_format(value, default))
+def safe_int(value, default: int = 0) -> int:
+    return int(safe_number(value, default))
 
 
-def format_file_size(size_bytes):
-    """Return a human-readable file size string."""
-    if size_bytes < 1024:
+def humanize_bytes(size_bytes: int) -> str:
+    if size_bytes < 1_024:
         return f"{size_bytes} B"
-    elif size_bytes < 1048576:
-        return f"{size_bytes / 1024:.1f} KB"
-    return f"{size_bytes / 1048576:.1f} MB"
+    if size_bytes < 1_048_576:
+        return f"{size_bytes / 1_024:.1f} KB"
+    return f"{size_bytes / 1_048_576:.1f} MB"
 
 
-# ============================================================
-# CUSTOM FILTERS
-# ============================================================
+# ═══════════════════════════════════════════════════════════════
+# DESIGN TOKENS  (single source of truth for colours / badges)
+# ═══════════════════════════════════════════════════════════════
+
+STATUS_COLORS: dict[str, str] = {
+    # Batch
+    "draft":            "#6b7280",
+    "pending_approval": "#d97706",
+    "approved":         "#059669",
+    "rejected":         "#dc2626",
+    "processed":        "#2563eb",
+    "cancelled":        "#9ca3af",
+    # Transaction
+    "pending":          "#6b7280",
+    "processing":       "#2563eb",
+    "completed":        "#059669",
+    "failed":           "#dc2626",
+    # Reconciliation
+    "matched":          "#2563eb",
+    "reconciled":       "#059669",
+}
+
+PAYMENT_TYPE_COLORS: dict[str, str] = {
+    "salary":               "#059669",
+    "staff_loan":           "#2563eb",
+    "loan_disbursement":    "#2563eb",
+    "group_loan":           "#7c3aed",
+    "business_loan":        "#7c3aed",
+    "supplier":             "#7c3aed",
+    "commission":           "#0891b2",
+    "refund":               "#dc2626",
+    "savings_withdrawal":   "#d97706",
+    "customer_settlement":  "#059669",
+    "operational":          "#6b7280",
+    "utility":              "#65a30d",
+    "other":                "#6b7280",
+}
+
+ACTION_COLORS: dict[str, str] = {
+    "create":           "#059669",
+    "update":           "#0891b2",
+    "submit":           "#2563eb",
+    "approve":          "#059669",
+    "approve_group":    "#059669",
+    "approve_member":   "#059669",
+    "reject":           "#dc2626",
+    "process":          "#7c3aed",
+    "cancel":           "#6b7280",
+    "upload_document":  "#0891b2",
+    "delete_document":  "#dc2626",
+    "download_csv":     "#2563eb",
+}
+
+
+def pill(text: str, color: str, size: int = 11) -> str:
+    """Small rounded badge with a tinted background."""
+    return mark_safe(
+        f'<span style="'
+        f"background:{color}1a;"
+        f"color:{color};"
+        f"padding:2px 9px;"
+        f"border-radius:12px;"
+        f"font-size:{size}px;"
+        f"font-weight:600;"
+        f'letter-spacing:.02em;">'
+        f"{text}</span>"
+    )
+
+
+def dot(color: str, text: str) -> str:
+    """Coloured dot + label — good for boolean-ish statuses."""
+    return mark_safe(
+        f'<span style="display:inline-flex;align-items:center;gap:5px;">'
+        f'<span style="width:7px;height:7px;border-radius:50%;'
+        f'background:{color};flex-shrink:0;"></span>'
+        f'<span style="color:#111827;">{text}</span>'
+        f"</span>"
+    )
+
+
+def mwk(amount) -> str:
+    """Format *amount* as a right-aligned MWK currency string."""
+    return mark_safe(
+        f'<span style="font-weight:600;font-variant-numeric:tabular-nums;">'
+        f"MWK {safe_number(amount):,.2f}</span>"
+    )
+
+
+# ═══════════════════════════════════════════════════════════════
+# CUSTOM LIST FILTERS
+# ═══════════════════════════════════════════════════════════════
 
 class ApprovalStatusFilter(SimpleListFilter):
-    title = 'Approval Progress'
-    parameter_name = 'approval_progress'
+    title = "Approval progress"
+    parameter_name = "approval_progress"
 
     def lookups(self, request, model_admin):
-        return (
-            ('pending', 'Pending Approval'),
-            ('partial', 'Partial Approval'),
-            ('fully_approved', 'Fully Approved'),
-        )
+        return [
+            ("pending",       "Pending approval"),
+            ("partial",       "Partially approved"),
+            ("fully_approved","Fully approved"),
+        ]
 
     def queryset(self, request, queryset):
-        if self.value() == 'pending':
-            return queryset.filter(approval_groups__is_approved=False).distinct()
-        if self.value() == 'fully_approved':
-            return queryset.filter(approval_groups__is_approved=True).distinct()
+        if self.value() == "pending":
+            return queryset.filter(
+                approval_groups__is_approved=False
+            ).distinct()
+        if self.value() == "fully_approved":
+            return (
+                queryset
+                .annotate(
+                    _total_grp=Count("approval_groups", distinct=True),
+                    _done_grp=Count(
+                        "approval_groups",
+                        filter=Q(approval_groups__is_approved=True),
+                        distinct=True,
+                    ),
+                )
+                .filter(_total_grp__gt=0, _total_grp=models.F("_done_grp"))
+            )
         return queryset
 
 
 class TransactionValidityFilter(SimpleListFilter):
-    title = 'Validity Status'
-    parameter_name = 'validity'
+    title = "Validity"
+    parameter_name = "validity"
 
     def lookups(self, request, model_admin):
-        return (
-            ('all_valid', 'All Valid'),
-            ('has_errors', 'Has Validation Errors'),
-        )
+        return [("all_valid", "All valid"), ("has_errors", "Has errors")]
 
     def queryset(self, request, queryset):
-        if self.value() == 'all_valid':
+        if self.value() == "all_valid":
             return queryset.filter(is_valid=True)
-        if self.value() == 'has_errors':
+        if self.value() == "has_errors":
             return queryset.filter(is_valid=False)
         return queryset
 
 
-# ============================================================
-# CUSTOM ACTIONS
-# ============================================================
+# ═══════════════════════════════════════════════════════════════
+# BULK ACTIONS
+# ═══════════════════════════════════════════════════════════════
 
-@admin.action(description='Submit selected batches for approval')
-def make_submitted(modeladmin, request, queryset):
-    updated = queryset.filter(status=models.Batch.Status.DRAFT).update(
+@admin.action(description="Submit selected batches for approval")
+def action_submit(modeladmin, request, queryset):
+    n = queryset.filter(status=models.Batch.Status.DRAFT).update(
         status=models.Batch.Status.PENDING_APPROVAL,
-        submitted_at=timezone.now()
+        submitted_at=timezone.now(),
     )
-    modeladmin.message_user(request, f'{updated} batch(es) submitted for approval.')
+    modeladmin.message_user(request, f"{n} batch(es) submitted for approval.")
 
 
-@admin.action(description='Approve selected batches')
-def approve_batches(modeladmin, request, queryset):
-    updated = queryset.filter(status=models.Batch.Status.PENDING_APPROVAL).update(
+@admin.action(description="Approve selected batches")
+def action_approve(modeladmin, request, queryset):
+    n = queryset.filter(status=models.Batch.Status.PENDING_APPROVAL).update(
         status=models.Batch.Status.APPROVED
     )
-    modeladmin.message_user(request, f'{updated} batch(es) approved.')
+    modeladmin.message_user(request, f"{n} batch(es) approved.")
 
 
-@admin.action(description='Reject selected batches')
-def reject_batches(modeladmin, request, queryset):
-    updated = queryset.filter(status=models.Batch.Status.PENDING_APPROVAL).update(
+@admin.action(description="Reject selected batches")
+def action_reject(modeladmin, request, queryset):
+    n = queryset.filter(status=models.Batch.Status.PENDING_APPROVAL).update(
         status=models.Batch.Status.REJECTED
     )
-    modeladmin.message_user(request, f'{updated} batch(es) rejected.')
+    modeladmin.message_user(request, f"{n} batch(es) rejected.")
 
 
-@admin.action(description='Process selected batches')
-def process_batches(modeladmin, request, queryset):
-    updated = queryset.filter(status=models.Batch.Status.APPROVED).update(
+@admin.action(description="Process selected batches")
+def action_process(modeladmin, request, queryset):
+    n = queryset.filter(status=models.Batch.Status.APPROVED).update(
         status=models.Batch.Status.PROCESSED,
-        processed_at=timezone.now()
+        processed_at=timezone.now(),
     )
-    modeladmin.message_user(request, f'{updated} batch(es) processed.')
+    modeladmin.message_user(request, f"{n} batch(es) processed.")
 
 
-@admin.action(description='Cancel selected batches')
-def cancel_batches(modeladmin, request, queryset):
-    updated = queryset.exclude(status=models.Batch.Status.PROCESSED).update(
+@admin.action(description="Cancel selected batches")
+def action_cancel(modeladmin, request, queryset):
+    n = queryset.exclude(status=models.Batch.Status.PROCESSED).update(
         status=models.Batch.Status.CANCELLED
     )
-    modeladmin.message_user(request, f'{updated} batch(es) cancelled.')
+    modeladmin.message_user(request, f"{n} batch(es) cancelled.")
 
 
-@admin.action(description='Download CSV files for selected batches')
-def download_csv_files(modeladmin, request, queryset):
-    import zipfile
-    import io
-    from django.http import HttpResponse
-
-    zip_buffer = io.BytesIO()
-    with zipfile.ZipFile(zip_buffer, 'w', zipfile.ZIP_DEFLATED) as zip_file:
+@admin.action(description="Download CSV files for selected batches (.zip)")
+def action_download_csv(modeladmin, request, queryset):
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
         for batch in queryset:
             if batch.csv_content:
-                zip_file.writestr(
-                    f"{batch.reference_number}_{batch.original_filename}",
-                    batch.csv_content
-                )
-
-    zip_buffer.seek(0)
-    response = HttpResponse(zip_buffer, content_type='application/zip')
-    response['Content-Disposition'] = f'attachment; filename="batches_{timezone.now().date()}.zip"'
+                fname = f"{batch.reference_number}_{batch.original_filename or 'data.csv'}"
+                zf.writestr(fname, bytes(batch.csv_content))
+    buf.seek(0)
+    response = HttpResponse(buf, content_type="application/zip")
+    response["Content-Disposition"] = (
+        f'attachment; filename="batches_{timezone.now().date()}.zip"'
+    )
     return response
 
 
-# ============================================================
-# SHARED STYLE CONSTANTS
-# ============================================================
-
-STATUS_COLORS = {
-    # Batch statuses
-    'draft':            '#6b7280',
-    'pending_approval': '#d97706',
-    'approved':         '#059669',
-    'rejected':         '#dc2626',
-    'processed':        '#2563eb',
-    'cancelled':        '#9ca3af',
-    # Transaction statuses
-    'pending':          '#6b7280',
-    'processing':       '#2563eb',
-    'completed':        '#059669',
-    'failed':           '#dc2626',
-    # Reconciliation
-    'matched':          '#2563eb',
-    'reconciled':       '#059669',
-}
-
-PAYMENT_TYPE_COLORS = {
-    'salary':               '#059669',
-    'staff_loan':           '#2563eb',
-    'loan_disbursement':    '#2563eb',
-    'group_loan':           '#7c3aed',
-    'business_loan':        '#7c3aed',
-    'supplier':             '#7c3aed',
-    'commission':           '#0891b2',
-    'refund':               '#dc2626',
-    'savings_withdrawal':   '#d97706',
-    'customer_settlement':  '#059669',
-    'operational':          '#6b7280',
-    'utility':              '#65a30d',
-    'other':                '#6b7280',
-}
-
-
-def pill(text, color, size=11):
-    """Render a small pill/badge with a tinted background."""
-    return mark_safe(
-        f'<span style="'
-        f'background-color:{color}18;'
-        f'color:{color};'
-        f'padding:2px 9px;'
-        f'border-radius:12px;'
-        f'font-size:{size}px;'
-        f'font-weight:500;'
-        f'letter-spacing:0.02em;'
-        f'">{text}</span>'
-    )
-
-
-def dot_label(color, text):
-    """Render a coloured dot followed by plain text."""
-    return mark_safe(
-        f'<span style="display:inline-flex;align-items:center;gap:5px;">'
-        f'<span style="'
-        f'width:7px;height:7px;border-radius:50%;'
-        f'background-color:{color};flex-shrink:0;'
-        f'"></span>'
-        f'<span style="color:#111827;">{text}</span>'
-        f'</span>'
-    )
-
-
-# ============================================================
-# INLINE ADMIN CLASSES
-# ============================================================
+# ═══════════════════════════════════════════════════════════════
+# INLINE CLASSES
+# ═══════════════════════════════════════════════════════════════
 
 class BatchTransactionInline(admin.TabularInline):
     model = models.BatchTransaction
-    fields = ['row_number', 'source_account', 'beneficiary_account', 'amount', 'reference', 'is_valid', 'status']
-    readonly_fields = ['row_number', 'source_account', 'beneficiary_account', 'amount', 'reference']
+    fields = [
+        "row_number", "source_account", "beneficiary_account",
+        "amount", "reference", "is_valid", "status",
+    ]
+    readonly_fields = [
+        "row_number", "source_account", "beneficiary_account",
+        "amount", "reference",
+    ]
     extra = 0
     can_delete = False
     show_change_link = True
-    classes = ['collapse']
+    classes = ["collapse"]
 
     def get_queryset(self, request):
-        return super().get_queryset(request).select_related('batch')
-
-
-class BatchApprovalMemberInline(admin.TabularInline):
-    model = models.BatchApprovalMember
-    fields = ['user', 'full_name', 'title', 'initials', 'has_approved', 'approved_at']
-    readonly_fields = ['full_name', 'title', 'initials']
-    extra = 1
-    classes = ['collapse']
-
-    def formfield_for_foreignkey(self, db_field, request, **kwargs):
-        if db_field.name == 'user':
-            kwargs['queryset'] = User.objects.filter(is_active=True)
-        return super().formfield_for_foreignkey(db_field, request, **kwargs)
+        return super().get_queryset(request).select_related("batch")
 
 
 class BatchApprovalGroupInline(admin.TabularInline):
     model = models.BatchApprovalGroup
-    fields = ['group_order', 'group_name', 'required_approvals', 'is_approved']
+    fields = ["group_order", "group_name", "required_approvals", "is_approved"]
     extra = 1
     show_change_link = True
-    classes = ['collapse']
+    classes = ["collapse"]
+
+
+class BatchApprovalMemberInline(admin.TabularInline):
+    model = models.BatchApprovalMember
+    fields = ["user", "has_approved", "approved_at", "comments"]
+    readonly_fields = ["approved_at"]
+    extra = 1
+    classes = ["collapse"]
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if db_field.name == "user":
+            kwargs["queryset"] = User.objects.filter(is_active=True).order_by(
+                "first_name", "last_name"
+            )
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
 
 
 class BatchSupportingDocumentInline(admin.TabularInline):
     model = models.BatchSupportingDocument
-    fields = ['label', 'original_filename', 'file_size_display', 'uploaded_at', 'storage_note']
-    readonly_fields = ['uploaded_at', 'file_size_display', 'storage_note']
+    fields = ["label", "original_filename", "file_size_display", "uploaded_at", "storage_note"]
+    readonly_fields = ["uploaded_at", "file_size_display", "storage_note"]
     extra = 1
-    classes = ['collapse']
+    classes = ["collapse"]
 
+    @admin.display(description="Size")
     def file_size_display(self, obj):
-        return format_file_size(obj.file_size)
-    file_size_display.short_description = 'Size'
+        return humanize_bytes(obj.file_size)
 
+    @admin.display(description="Storage")
     def storage_note(self, obj):
         if obj.document_data:
-            return mark_safe('<span style="color:#2563eb;">Stored in database</span>')
-        return '—'
-    storage_note.short_description = 'Storage'
+            return mark_safe('<span style="color:#2563eb;">DB</span>')
+        return "—"
 
 
 class BatchAuditLogInline(admin.TabularInline):
     model = models.BatchAuditLog
-    fields = ['action', 'performed_by', 'performed_at', 'ip_address', 'details_summary']
-    readonly_fields = ['action', 'performed_by', 'performed_at', 'ip_address', 'details_summary']
+    fields = ["action", "performed_by", "performed_at", "ip_address", "details_summary"]
+    readonly_fields = ["action", "performed_by", "performed_at", "ip_address", "details_summary"]
     extra = 0
     can_delete = False
     max_num = 0
-    classes = ['collapse']
+    classes = ["collapse"]
 
+    @admin.display(description="Details")
     def details_summary(self, obj):
-        if obj.details:
-            import json
-            rendered = json.dumps(obj.details, indent=2)
-            return mark_safe(
-                f'<details>'
-                f'<summary style="cursor:pointer;color:#2563eb;">View details</summary>'
-                f'<pre style="font-size:11px;margin-top:4px;">{rendered}</pre>'
-                f'</details>'
-            )
-        return '—'
-    details_summary.short_description = 'Details'
+        if not obj.details:
+            return "—"
+        rendered = json.dumps(obj.details, indent=2)
+        return mark_safe(
+            f"<details><summary style='cursor:pointer;color:#2563eb;'>View</summary>"
+            f"<pre style='font-size:11px;margin-top:4px;'>{rendered}</pre></details>"
+        )
 
 
-# ============================================================
+# ═══════════════════════════════════════════════════════════════
 # BATCH ADMIN
-# ============================================================
+# ═══════════════════════════════════════════════════════════════
 
 @admin.register(models.Batch)
 class BatchAdmin(admin.ModelAdmin):
     list_display = [
-        'reference_number',
-        'name_display',
-        'payment_type_display',
-        'total_amount_display',
-        'validation_summary',
-        'status_display',
-        'approval_progress_display',
-        'created_at',
+        "reference_number",
+        "name_display",
+        "payment_type_display",
+        "total_amount_display",
+        "validation_summary",
+        "status_display",
+        "approval_progress_display",
+        "created_at",
     ]
-    list_filter = ['status', 'payment_type', 'created_at', ApprovalStatusFilter]
-    search_fields = ['reference_number', 'name', 'description', 'created_by__username']
+    list_filter = ["status", "payment_type", "created_at", ApprovalStatusFilter]
+    search_fields = ["reference_number", "name", "description", "created_by__username"]
     readonly_fields = [
-        'reference_number', 'created_at', 'updated_at', 'submitted_at',
-        'processed_at', 'file_hash', 'file_info_display',
-        'total_amount_display', 'file_size_display',
+        "reference_number", "created_at", "updated_at", "submitted_at",
+        "processed_at", "file_hash", "file_info_display",
+        "total_amount_display", "file_size_display",
     ]
     inlines = [
         BatchTransactionInline,
@@ -334,37 +394,39 @@ class BatchAdmin(admin.ModelAdmin):
         BatchAuditLogInline,
     ]
     actions = [
-        make_submitted, approve_batches, reject_batches,
-        process_batches, cancel_batches, download_csv_files,
+        action_submit, action_approve, action_reject,
+        action_process, action_cancel, action_download_csv,
     ]
-
     fieldsets = (
-        ('Basic Information', {
-            'fields': ('name', 'reference_number', 'payment_type', 'description'),
-            'classes': ('wide',),
+        ("Basic information", {
+            "fields": ("name", "reference_number", "payment_type", "description"),
+            "classes": ("wide",),
         }),
-        ('File', {
-            'fields': ('original_filename', 'file_size_display', 'file_hash', 'file_info_display'),
-            'classes': ('collapse',),
+        ("File", {
+            "fields": ("original_filename", "file_size_display", "file_hash", "file_info_display"),
+            "classes": ("collapse",),
         }),
-        ('Statistics', {
-            'fields': (
-                'total_amount_display', 'total_transactions',
-                'valid_transactions', 'invalid_transactions',
+        ("Statistics", {
+            "fields": (
+                "total_amount_display", "total_transactions",
+                "valid_transactions", "invalid_transactions",
             ),
-            'classes': ('wide',),
+            "classes": ("wide",),
         }),
-        ('Lifecycle', {
-            'fields': ('status', 'created_by', 'created_at', 'submitted_at', 'processed_at', 'updated_at'),
-            'classes': ('wide',),
+        ("Lifecycle", {
+            "fields": (
+                "status", "created_by", "created_at",
+                "submitted_at", "processed_at", "updated_at",
+            ),
+            "classes": ("wide",),
         }),
     )
 
     def get_queryset(self, request):
         return (
             super().get_queryset(request)
-            .select_related('created_by')
-            .prefetch_related('approval_groups', 'transactions')
+            .select_related("created_by")
+            .prefetch_related("approval_groups", "transactions")
         )
 
     def save_model(self, request, obj, form, change):
@@ -372,345 +434,392 @@ class BatchAdmin(admin.ModelAdmin):
             obj.created_by = request.user
         obj.save()
 
-    # --- List display methods ---
+    # ── list columns ──────────────────────────────────────────
 
+    @admin.display(description="Name", ordering="name")
     def name_display(self, obj):
-        return mark_safe(
-            f'<span style="font-weight:600;color:#111827;">{obj.name[:60]}</span>'
-        )
-    name_display.short_description = 'Name'
+        name = obj.name[:60]
+        return mark_safe(f'<span style="font-weight:600;color:#111827;">{name}</span>')
 
+    @admin.display(description="Payment type", ordering="payment_type")
     def payment_type_display(self, obj):
-        color = PAYMENT_TYPE_COLORS.get(obj.payment_type, '#6b7280')
+        color = PAYMENT_TYPE_COLORS.get(obj.payment_type, "#6b7280")
         return pill(obj.get_payment_type_display(), color)
-    payment_type_display.short_description = 'Payment Type'
 
+    @admin.display(description="Total amount", ordering="total_amount")
     def total_amount_display(self, obj):
-        amount = safe_number_format(obj.total_amount, 0)
-        return mark_safe(
-            f'<span style="font-weight:600;font-variant-numeric:tabular-nums;">'
-            f'MWK {amount:,.2f}'
-            f'</span>'
-        )
-    total_amount_display.short_description = 'Total Amount'
-    total_amount_display.admin_order_field = 'total_amount'
+        return mwk(obj.total_amount)
 
+    @admin.display(description="Transactions")
     def validation_summary(self, obj):
-        total = safe_int_format(obj.total_transactions, 0)
-        valid = safe_int_format(obj.valid_transactions, 0)
-        pct = (valid / total * 100) if total > 0 else 0
-        color = '#059669' if pct == 100 else '#d97706' if pct >= 80 else '#dc2626'
+        total = safe_int(obj.total_transactions)
+        valid = safe_int(obj.valid_transactions)
+        pct   = (valid / total * 100) if total else 0
+        color = "#059669" if pct == 100 else "#d97706" if pct >= 80 else "#dc2626"
         return mark_safe(
             f'<span style="color:{color};font-weight:500;">{valid}</span>'
-            f'<span style="color:#6b7280;"> / {total}</span>'
-            f'<br>'
+            f'<span style="color:#6b7280;"> / {total}</span><br>'
             f'<span style="font-size:10px;color:#9ca3af;">{pct:.0f}% valid</span>'
         )
-    validation_summary.short_description = 'Transactions'
 
+    @admin.display(description="Status", ordering="status")
     def status_display(self, obj):
-        color = STATUS_COLORS.get(obj.status, '#6b7280')
-        return pill(obj.get_status_display(), color)
-    status_display.short_description = 'Status'
-    status_display.admin_order_field = 'status'
+        return pill(obj.get_status_display(), STATUS_COLORS.get(obj.status, "#6b7280"))
 
+    @admin.display(description="Approvals")
     def approval_progress_display(self, obj):
         progress = obj.approval_progress
         if not progress:
             return mark_safe('<span style="color:#9ca3af;font-size:11px;">No groups</span>')
-        try:
-            pct = safe_number_format(progress.get('percentage', 0))
-            completed = safe_int_format(progress.get('completed_groups', 0))
-            total = safe_int_format(progress.get('total_groups', 0))
-        except (TypeError, ValueError):
-            return mark_safe('<span style="color:#dc2626;font-size:11px;">Error</span>')
-
-        color = '#dc2626' if pct < 30 else '#d97706' if pct < 70 else '#059669'
-        bar = (
-            f'<div style="'
-            f'width:80px;height:5px;background:#e5e7eb;'
+        pct       = safe_number(progress.get("percentage", 0))
+        completed = safe_int(progress.get("completed_groups", 0))
+        total     = safe_int(progress.get("total_groups", 0))
+        color = "#dc2626" if pct < 30 else "#d97706" if pct < 100 else "#059669"
+        return mark_safe(
+            f'<div style="width:80px;height:5px;background:#e5e7eb;'
             f'border-radius:4px;overflow:hidden;margin-bottom:3px;">'
-            f'<div style="width:{pct:.0f}%;height:100%;background:{color};"></div>'
-            f'</div>'
+            f'<div style="width:{pct:.0f}%;height:100%;background:{color};"></div></div>'
             f'<span style="font-size:10px;color:#6b7280;">{completed} of {total} groups</span>'
         )
-        return mark_safe(bar)
-    approval_progress_display.short_description = 'Approvals'
 
-    # --- Detail display methods ---
+    # ── detail fields ─────────────────────────────────────────
 
+    @admin.display(description="File size")
     def file_size_display(self, obj):
-        return format_file_size(obj.file_size)
-    file_size_display.short_description = 'File Size'
+        return humanize_bytes(obj.file_size)
 
+    @admin.display(description="File details")
     def file_info_display(self, obj):
-        if obj.original_filename:
-            hash_display = (obj.file_hash[:20] + '…') if obj.file_hash else 'N/A'
-            return mark_safe(
-                f'<table style="font-size:13px;border-collapse:collapse;">'
-                f'<tr><td style="padding:2px 12px 2px 0;color:#6b7280;">Filename</td>'
-                f'<td>{obj.original_filename}</td></tr>'
-                f'<tr><td style="padding:2px 12px 2px 0;color:#6b7280;">Hash (SHA-256)</td>'
-                f'<td><code style="font-size:12px;">{hash_display}</code></td></tr>'
-                f'</table>'
-            )
-        return 'No file uploaded'
-    file_info_display.short_description = 'File Details'
+        if not obj.original_filename:
+            return "No file uploaded"
+        hash_display = (obj.file_hash[:20] + "…") if obj.file_hash else "N/A"
+        return mark_safe(
+            f'<table style="font-size:13px;border-collapse:collapse;">'
+            f'<tr><td style="padding:2px 12px 2px 0;color:#6b7280;">Filename</td>'
+            f"<td>{obj.original_filename}</td></tr>"
+            f'<tr><td style="padding:2px 12px 2px 0;color:#6b7280;">SHA-256</td>'
+            f'<td><code style="font-size:12px;">{hash_display}</code></td></tr>'
+            f"</table>"
+        )
 
 
-# ============================================================
+# ═══════════════════════════════════════════════════════════════
 # BATCH TRANSACTION ADMIN
-# ============================================================
+# ═══════════════════════════════════════════════════════════════
 
 @admin.register(models.BatchTransaction)
 class BatchTransactionAdmin(admin.ModelAdmin):
     list_display = [
-        'batch_link', 'row_number', 'source_account', 'beneficiary_account',
-        'amount_display', 'reference', 'validity_display', 'status_display',
-        'reconciliation_display',
+        "batch_link", "row_number", "source_account", "beneficiary_account",
+        "amount_display", "reference", "validity_display",
+        "status_display", "reconciliation_display",
     ]
-    list_filter = ['is_valid', 'status', 'reconciliation_status', TransactionValidityFilter]
-    search_fields = ['source_account', 'beneficiary_account', 'reference', 'batch__reference_number']
-    readonly_fields = ['created_at', 'updated_at', 'validation_errors_display']
-    list_select_related = ['batch']
-
+    list_filter = ["is_valid", "status", "reconciliation_status", TransactionValidityFilter]
+    search_fields = [
+        "source_account", "beneficiary_account", "reference",
+        "batch__reference_number",
+    ]
+    readonly_fields = ["created_at", "updated_at", "validation_errors_display"]
+    list_select_related = ["batch"]
     fieldsets = (
-        ('Transaction', {
-            'fields': ('batch', 'row_number', 'source_account', 'beneficiary_account', 'amount', 'reference'),
+        ("Transaction", {
+            "fields": (
+                "batch", "row_number", "source_account",
+                "beneficiary_account", "amount", "reference",
+            ),
         }),
-        ('Additional', {
-            'fields': ('beneficiary_name', 'narration'),
-            'classes': ('collapse',),
+        ("Additional details", {
+            "fields": ("beneficiary_name", "narration"),
+            "classes": ("collapse",),
         }),
-        ('Validation', {
-            'fields': ('is_valid', 'validation_errors_display', 'validated_by', 'validated_at'),
-            'classes': ('wide',),
+        ("Validation", {
+            "fields": (
+                "is_valid", "validation_errors_display",
+                "validated_by", "validated_at",
+            ),
+            "classes": ("wide",),
         }),
-        ('Processing', {
-            'fields': ('status', 'processing_message', 'processed_by', 'processed_at'),
-            'classes': ('collapse',),
+        ("Processing", {
+            "fields": ("status", "processing_message", "processed_by", "processed_at"),
+            "classes": ("collapse",),
         }),
-        ('Reconciliation', {
-            'fields': ('external_reference', 'reconciliation_status'),
-            'classes': ('collapse',),
+        ("Reconciliation", {
+            "fields": ("external_reference", "reconciliation_status"),
+            "classes": ("collapse",),
         }),
-        ('Timestamps', {
-            'fields': ('created_at', 'updated_at'),
-            'classes': ('collapse',),
+        ("Timestamps", {
+            "fields": ("created_at", "updated_at"),
+            "classes": ("collapse",),
         }),
     )
 
+    @admin.display(description="Batch")
     def batch_link(self, obj):
-        url = reverse('admin:batchProcessing_batch_change', args=[obj.batch.pk])
-        return format_html('<a href="{}">{}</a>', url, obj.batch.reference_number)
-    batch_link.short_description = 'Batch'
+        url = _admin_url("batch", obj.batch_id)
+        if url:
+            return format_html('<a href="{}">{}</a>', url, obj.batch.reference_number)
+        return obj.batch.reference_number
 
+    @admin.display(description="Amount", ordering="amount")
     def amount_display(self, obj):
-        amount = safe_number_format(obj.amount, 0)
-        return mark_safe(
-            f'<span style="font-weight:600;font-variant-numeric:tabular-nums;">'
-            f'MWK {amount:,.2f}'
-            f'</span>'
-        )
-    amount_display.short_description = 'Amount'
-    amount_display.admin_order_field = 'amount'
+        return mwk(obj.amount)
 
+    @admin.display(description="Validity", ordering="is_valid")
     def validity_display(self, obj):
         if obj.is_valid:
-            return dot_label('#059669', 'Valid')
-        error_count = len(obj.validation_errors) if obj.validation_errors else 0
-        error_msg = '; '.join(obj.validation_errors) if obj.validation_errors else 'Unknown errors'
+            return dot("#059669", "Valid")
+        errors = obj.validation_errors or []
+        tooltip = "; ".join(errors) if errors else "Unknown errors"
         return mark_safe(
-            f'<span title="{error_msg}">'
-            + dot_label('#dc2626', f'Invalid ({error_count})')
-            + '</span>'
+            f'<span title="{tooltip}">'
+            + dot("#dc2626", f"Invalid ({len(errors)})")
+            + "</span>"
         )
-    validity_display.short_description = 'Validity'
-    validity_display.admin_order_field = 'is_valid'
 
+    @admin.display(description="Status")
     def status_display(self, obj):
-        color = STATUS_COLORS.get(obj.status, '#6b7280')
-        return pill(obj.get_status_display(), color, size=10)
-    status_display.short_description = 'Status'
+        return pill(obj.get_status_display(), STATUS_COLORS.get(obj.status, "#6b7280"), size=10)
 
+    @admin.display(description="Reconciliation")
     def reconciliation_display(self, obj):
-        color = STATUS_COLORS.get(obj.reconciliation_status, '#6b7280')
-        return pill(obj.get_reconciliation_status_display(), color, size=10)
-    reconciliation_display.short_description = 'Reconciliation'
+        return pill(
+            obj.get_reconciliation_status_display(),
+            STATUS_COLORS.get(obj.reconciliation_status, "#6b7280"),
+            size=10,
+        )
 
+    @admin.display(description="Validation errors")
     def validation_errors_display(self, obj):
         if obj.validation_errors:
-            items = ''.join(
+            items = "".join(
                 f'<li style="color:#dc2626;margin-bottom:2px;">{e}</li>'
                 for e in obj.validation_errors
             )
             return mark_safe(f'<ul style="margin:0;padding-left:18px;">{items}</ul>')
-        return dot_label('#059669', 'No validation errors')
-    validation_errors_display.short_description = 'Validation Errors'
+        return dot("#059669", "No errors")
 
 
-# ============================================================
+# ═══════════════════════════════════════════════════════════════
 # BATCH APPROVAL GROUP ADMIN
-# ============================================================
+# ═══════════════════════════════════════════════════════════════
 
 @admin.register(models.BatchApprovalGroup)
 class BatchApprovalGroupAdmin(admin.ModelAdmin):
     list_display = [
-        'batch_link', 'group_order', 'group_name', 'required_approvals',
-        'approvals_count_display', 'status_display',
+        "batch_link", "group_order", "group_name",
+        "required_approvals", "approvals_count_display", "status_display",
     ]
-    list_filter = ['is_approved']
-    search_fields = ['group_name', 'batch__reference_number']
-    list_select_related = ['batch']
+    list_filter  = ["is_approved"]
+    search_fields = ["group_name", "batch__reference_number"]
+    list_select_related = ["batch"]
+    inlines = [BatchApprovalMemberInline]
 
+    @admin.display(description="Batch")
     def batch_link(self, obj):
-        url = reverse('admin:vfmbatchprocessing_batch_change', args=[obj.batch.pk])
-        return format_html('<a href="{}">{}</a>', url, obj.batch.reference_number)
-    batch_link.short_description = 'Batch'
+        url = _admin_url("batch", obj.batch_id)
+        if url:
+            return format_html('<a href="{}">{}</a>', url, obj.batch.reference_number)
+        return obj.batch.reference_number
 
+    @admin.display(description="Approvals")
     def approvals_count_display(self, obj):
         return mark_safe(
             f'<span style="font-weight:600;">{obj.approvals_count}</span>'
             f'<span style="color:#6b7280;"> / {obj.required_approvals}</span>'
         )
-    approvals_count_display.short_description = 'Approvals'
 
+    @admin.display(description="Status")
     def status_display(self, obj):
-        if obj.is_approved:
-            return dot_label('#059669', 'Approved')
-        return dot_label('#d97706', 'Pending')
-    status_display.short_description = 'Status'
+        return dot("#059669", "Approved") if obj.is_approved else dot("#d97706", "Pending")
 
 
-# ============================================================
+# ═══════════════════════════════════════════════════════════════
 # BATCH APPROVAL MEMBER ADMIN
-# ============================================================
+# ═══════════════════════════════════════════════════════════════
 
 @admin.register(models.BatchApprovalMember)
 class BatchApprovalMemberAdmin(admin.ModelAdmin):
     list_display = [
-        'group_link', 'full_name', 'title', 'initials',
-        'status_display', 'approved_at_display', 'delegation_display',
+        "group_link",           # ← safe helper; no hard-coded URL string
+        "member_name",
+        "member_title",
+        "member_initials",
+        "status_display",
+        "approved_at_display",
+        "delegation_display",
     ]
-    list_filter = ['has_approved']
-    search_fields = ['user__username', 'user__first_name', 'user__last_name', 'approval_group__group_name']
-    list_select_related = ['approval_group', 'user', 'delegated_to']
-    readonly_fields = ['full_name', 'title', 'initials', 'created_at']
+    list_filter   = ["has_approved"]
+    search_fields = [
+        "user__username", "user__first_name", "user__last_name",
+        "approval_group__group_name",
+    ]
+    list_select_related = ["approval_group", "user", "delegated_to"]
+    readonly_fields = [
+        "member_name", "member_title", "member_initials", "created_at",
+    ]
+    fieldsets = (
+        ("Member", {
+            "fields": (
+                "approval_group", "user",
+                "member_name", "member_title", "member_initials",
+            ),
+        }),
+        ("Approval", {
+            "fields": ("has_approved", "approved_at", "comments"),
+        }),
+        ("Delegation", {
+            "fields": ("delegated_to", "delegated_at", "delegated_by"),
+            "classes": ("collapse",),
+        }),
+        ("Audit", {
+            "fields": ("created_at",),
+            "classes": ("collapse",),
+        }),
+    )
 
+    # ── safe group link ───────────────────────────────────────
+
+    @admin.display(description="Group")
     def group_link(self, obj):
-        url = reverse('admin:batchProcessing_batchapprovalgroup_change', args=[obj.approval_group.pk])
-        return format_html('<a href="{}">{}</a>', url, obj.approval_group.group_name)
-    group_link.short_description = 'Group'
+        """
+        Link back to the approval-group change page.
 
+        Uses _admin_url() so that a missing URL registration returns
+        plain text instead of raising NoReverseMatch and crashing the
+        entire change-list page.
+        """
+        url = _admin_url("batchapprovalgroup", obj.approval_group_id)
+        label = obj.approval_group.group_name
+        if url:
+            return format_html('<a href="{}">{}</a>', url, label)
+        return label
+
+    # ── proxied model properties ──────────────────────────────
+
+    @admin.display(description="Full name")
+    def member_name(self, obj):
+        return obj.full_name or "—"
+
+    @admin.display(description="Title")
+    def member_title(self, obj):
+        return obj.title or "—"
+
+    @admin.display(description="Initials")
+    def member_initials(self, obj):
+        return obj.initials or "—"
+
+    # ── list badges ───────────────────────────────────────────
+
+    @admin.display(description="Status")
     def status_display(self, obj):
-        if obj.has_approved:
-            return dot_label('#059669', 'Approved')
-        return dot_label('#d97706', 'Pending')
-    status_display.short_description = 'Status'
+        return dot("#059669", "Approved") if obj.has_approved else dot("#d97706", "Pending")
 
+    @admin.display(description="Approved at")
     def approved_at_display(self, obj):
-        if obj.approved_at:
-            return obj.approved_at.strftime('%Y-%m-%d %H:%M')
-        return '—'
-    approved_at_display.short_description = 'Approved At'
+        return obj.approved_at.strftime("%Y-%m-%d %H:%M") if obj.approved_at else "—"
 
+    @admin.display(description="Delegation")
     def delegation_display(self, obj):
         if obj.delegated_to:
             name = obj.delegated_to.get_full_name() or obj.delegated_to.username
-            return mark_safe(
-                f'<span style="color:#7c3aed;">Delegated to {name}</span>'
-            )
-        return '—'
-    delegation_display.short_description = 'Delegation'
+            return mark_safe(f'<span style="color:#7c3aed;">→ {name}</span>')
+        return "—"
 
 
-# ============================================================
+# ═══════════════════════════════════════════════════════════════
 # BATCH SUPPORTING DOCUMENT ADMIN
-# ============================================================
+# ═══════════════════════════════════════════════════════════════
 
 @admin.register(models.BatchSupportingDocument)
 class BatchSupportingDocumentAdmin(admin.ModelAdmin):
     list_display = [
-        'batch_link', 'label', 'filename_truncated',
-        'file_size_display', 'uploaded_by', 'uploaded_at_display', 'storage_note',
+        "batch_link", "label", "filename_truncated",
+        "file_size_display", "uploaded_by", "uploaded_at_display", "storage_note",
     ]
-    list_filter = ['file_type', 'uploaded_at']
-    search_fields = ['label', 'original_filename', 'batch__reference_number']
-    list_select_related = ['batch', 'uploaded_by']
-    readonly_fields = ['uploaded_at', 'file_hash', 'file_size_display']
-
+    list_filter   = ["file_type", "uploaded_at"]
+    search_fields = ["label", "original_filename", "batch__reference_number"]
+    list_select_related = ["batch", "uploaded_by"]
+    readonly_fields = ["uploaded_at", "file_hash", "file_size_display"]
     fieldsets = (
-        ('Document', {
-            'fields': ('batch', 'label', 'original_filename', 'file_type'),
+        ("Document", {
+            "fields": ("batch", "label", "original_filename", "file_type"),
         }),
-        ('File Details', {
-            'fields': ('file_size_display', 'file_hash'),
-            'classes': ('collapse',),
+        ("File details", {
+            "fields": ("file_size_display", "file_hash"),
+            "classes": ("collapse",),
         }),
-        ('Audit', {
-            'fields': ('uploaded_by', 'uploaded_at'),
-            'classes': ('collapse',),
+        ("Audit", {
+            "fields": ("uploaded_by", "uploaded_at"),
+            "classes": ("collapse",),
         }),
     )
 
+    @admin.display(description="Batch")
     def batch_link(self, obj):
-        url = reverse('admin:batchProcessing_batch_change', args=[obj.batch.pk])
-        return format_html('<a href="{}">{}</a>', url, obj.batch.reference_number)
-    batch_link.short_description = 'Batch'
+        url = _admin_url("batch", obj.batch_id)
+        if url:
+            return format_html('<a href="{}">{}</a>', url, obj.batch.reference_number)
+        return obj.batch.reference_number
 
+    @admin.display(description="Filename")
     def filename_truncated(self, obj):
-        name = obj.original_filename
-        return (name[:52] + '…') if len(name) > 52 else name
-    filename_truncated.short_description = 'Filename'
+        n = obj.original_filename
+        return (n[:52] + "…") if len(n) > 52 else n
 
+    @admin.display(description="Size")
     def file_size_display(self, obj):
-        return format_file_size(obj.file_size)
-    file_size_display.short_description = 'Size'
+        return humanize_bytes(obj.file_size)
 
+    @admin.display(description="Uploaded")
     def uploaded_at_display(self, obj):
-        return obj.uploaded_at.strftime('%Y-%m-%d %H:%M')
-    uploaded_at_display.short_description = 'Uploaded'
+        return obj.uploaded_at.strftime("%Y-%m-%d %H:%M")
 
+    @admin.display(description="Storage")
     def storage_note(self, obj):
         if obj.document_data:
-            return mark_safe('<span style="color:#2563eb;">Stored in database</span>')
-        return '—'
-    storage_note.short_description = 'Storage'
+            return mark_safe('<span style="color:#2563eb;">Stored in DB</span>')
+        return "—"
 
 
-# ============================================================
-# BATCH AUDIT LOG ADMIN
-# ============================================================
+# ═══════════════════════════════════════════════════════════════
+# BATCH AUDIT LOG ADMIN  (read-only)
+# ═══════════════════════════════════════════════════════════════
 
 @admin.register(models.BatchAuditLog)
 class BatchAuditLogAdmin(admin.ModelAdmin):
     list_display = [
-        'batch_link', 'action_display', 'performed_by',
-        'performed_at_display', 'ip_address', 'request_id_short',
+        "batch_link", "action_display", "performed_by",
+        "performed_at_display", "ip_address", "request_id_short",
     ]
-    list_filter = ['action', 'performed_at', 'is_reviewed']
-    search_fields = ['batch__reference_number', 'performed_by__username', 'ip_address', 'request_id']
+    list_filter   = ["action", "performed_at", "is_reviewed"]
+    search_fields = [
+        "batch__reference_number", "performed_by__username",
+        "ip_address",
+    ]
     readonly_fields = [
-        'action', 'performed_by', 'performed_at', 'ip_address',
-        'user_agent', 'details', 'request_id', 'review_status_display',
+        "action", "performed_by", "performed_at", "ip_address",
+        "user_agent", "details", "request_id", "review_status_display",
+        "previous_state", "new_state",
     ]
-    list_select_related = ['batch', 'performed_by']
-
+    list_select_related = ["batch", "performed_by"]
     fieldsets = (
-        ('Audit Record', {
-            'fields': ('batch', 'action', 'performed_by', 'performed_at'),
+        ("Record", {
+            "fields": ("batch", "action", "performed_by", "performed_at"),
         }),
-        ('Request Details', {
-            'fields': ('ip_address', 'user_agent', 'request_id'),
-            'classes': ('collapse',),
+        ("Request", {
+            "fields": ("ip_address", "user_agent", "request_id"),
+            "classes": ("collapse",),
         }),
-        ('State Changes', {
-            'fields': ('details', 'previous_state', 'new_state'),
-            'classes': ('wide',),
+        ("State changes", {
+            "fields": ("details", "previous_state", "new_state"),
+            "classes": ("wide",),
         }),
-        ('Review', {
-            'fields': ('review_status_display', 'reviewed_by', 'reviewed_at', 'review_comments'),
-            'classes': ('collapse',),
+        ("Review", {
+            "fields": (
+                "review_status_display", "is_reviewed",
+                "reviewed_by", "reviewed_at", "review_comments",
+            ),
+            "classes": ("collapse",),
         }),
     )
 
@@ -718,136 +827,137 @@ class BatchAuditLogAdmin(admin.ModelAdmin):
         return False
 
     def has_change_permission(self, request, obj=None):
-        return False
+        # Allow editing review fields only
+        return True
 
-    def get_queryset(self, request):
-        return super().get_queryset(request).select_related('batch', 'performed_by')
+    def get_readonly_fields(self, request, obj=None):
+        # Everything except review fields is always read-only
+        review_editable = {"is_reviewed", "reviewed_by", "reviewed_at", "review_comments"}
+        base = [
+            f.name for f in models.BatchAuditLog._meta.get_fields()
+            if hasattr(f, "column") and f.name not in review_editable
+        ]
+        # add computed display fields
+        base += ["review_status_display"]
+        return base
 
+    @admin.display(description="Batch")
     def batch_link(self, obj):
-        url = reverse('admin:batchProcessing_batch_change', args=[obj.batch.pk])
-        return format_html('<a href="{}">{}</a>', url, obj.batch.reference_number)
-    batch_link.short_description = 'Batch'
+        url = _admin_url("batch", obj.batch_id)
+        if url:
+            return format_html('<a href="{}">{}</a>', url, obj.batch.reference_number)
+        return obj.batch.reference_number
 
+    @admin.display(description="Action")
     def action_display(self, obj):
-        action_colors = {
-            'create':           '#059669',
-            'submit':           '#2563eb',
-            'approve':          '#059669',
-            'approve_group':    '#059669',
-            'approve_member':   '#059669',
-            'reject':           '#dc2626',
-            'process':          '#7c3aed',
-            'cancel':           '#6b7280',
-            'upload_document':  '#0891b2',
-            'delete_document':  '#dc2626',
-        }
-        color = action_colors.get(obj.action, '#6b7280')
+        color = ACTION_COLORS.get(obj.action, "#6b7280")
         return pill(obj.get_action_display(), color)
-    action_display.short_description = 'Action'
 
+    @admin.display(description="Time", ordering="performed_at")
     def performed_at_display(self, obj):
-        return obj.performed_at.strftime('%Y-%m-%d %H:%M:%S')
-    performed_at_display.short_description = 'Time'
+        return obj.performed_at.strftime("%Y-%m-%d %H:%M:%S")
 
+    @admin.display(description="Request ID")
     def request_id_short(self, obj):
-        return str(obj.request_id)[:8] + '…'
-    request_id_short.short_description = 'Request ID'
+        return str(obj.request_id)[:8] + "…"
 
+    @admin.display(description="Review status")
     def review_status_display(self, obj):
         if obj.is_reviewed:
-            reviewer = obj.reviewed_by.get_full_name() if obj.reviewed_by else 'Unknown'
-            reviewed_time = obj.reviewed_at.strftime('%Y-%m-%d %H:%M') if obj.reviewed_at else 'N/A'
-            return dot_label('#059669', f'Reviewed by {reviewer} on {reviewed_time}')
-        return dot_label('#d97706', 'Pending review')
-    review_status_display.short_description = 'Review Status'
+            reviewer = (obj.reviewed_by.get_full_name() if obj.reviewed_by else "Unknown")
+            ts = obj.reviewed_at.strftime("%Y-%m-%d %H:%M") if obj.reviewed_at else "N/A"
+            return dot("#059669", f"Reviewed by {reviewer} on {ts}")
+        return dot("#d97706", "Pending review")
 
 
-# ============================================================
+# ═══════════════════════════════════════════════════════════════
 # BATCH COMMENT ADMIN
-# ============================================================
+# ═══════════════════════════════════════════════════════════════
 
 @admin.register(models.BatchComment)
 class BatchCommentAdmin(admin.ModelAdmin):
     list_display = [
-        'batch_link', 'user', 'comment_preview',
-        'created_at_display', 'status_display', 'reply_count',
+        "batch_link", "user", "comment_preview",
+        "created_at_display", "status_display", "reply_count",
     ]
-    list_filter = ['is_deleted', 'created_at']
-    search_fields = ['comment', 'batch__reference_number', 'user__username']
-    list_select_related = ['batch', 'user', 'parent']
-    readonly_fields = ['created_at', 'updated_at', 'edited_at']
+    list_filter   = ["is_deleted", "created_at"]
+    search_fields = ["comment", "batch__reference_number", "user__username"]
+    list_select_related = ["batch", "user", "parent"]
+    readonly_fields = ["created_at", "updated_at", "edited_at"]
 
     def get_queryset(self, request):
         return super().get_queryset(request).annotate(
-            _reply_count=Count('replies', filter=Q(replies__is_deleted=False))
+            _reply_count=Count(
+                "replies", filter=Q(replies__is_deleted=False)
+            )
         )
 
+    @admin.display(description="Batch")
     def batch_link(self, obj):
-        url = reverse('admin:batchProcessing_batch_change', args=[obj.batch.pk])
-        return format_html('<a href="{}">{}</a>', url, obj.batch.reference_number)
-    batch_link.short_description = 'Batch'
+        url = _admin_url("batch", obj.batch_id)
+        if url:
+            return format_html('<a href="{}">{}</a>', url, obj.batch.reference_number)
+        return obj.batch.reference_number
 
+    @admin.display(description="Comment")
     def comment_preview(self, obj):
-        text = obj.comment[:100] + ('…' if len(obj.comment) > 100 else '')
+        text = obj.comment[:100] + ("…" if len(obj.comment) > 100 else "")
         if obj.is_deleted:
             return mark_safe(
-                f'<span style="color:#9ca3af;text-decoration:line-through;">[Deleted] {text}</span>'
+                f'<span style="color:#9ca3af;text-decoration:line-through;">'
+                f"[Deleted] {text}</span>"
             )
         return text
-    comment_preview.short_description = 'Comment'
 
+    @admin.display(description="Created", ordering="created_at")
     def created_at_display(self, obj):
-        return obj.created_at.strftime('%Y-%m-%d %H:%M')
-    created_at_display.short_description = 'Created'
+        return obj.created_at.strftime("%Y-%m-%d %H:%M")
 
+    @admin.display(description="Status")
     def status_display(self, obj):
-        if obj.is_deleted:
-            return dot_label('#dc2626', 'Deleted')
-        return dot_label('#059669', 'Active')
-    status_display.short_description = 'Status'
+        return dot("#dc2626", "Deleted") if obj.is_deleted else dot("#059669", "Active")
 
+    @admin.display(description="Replies", ordering="_reply_count")
     def reply_count(self, obj):
-        count = getattr(obj, '_reply_count', 0)
-        return count if count > 0 else '—'
-    reply_count.short_description = 'Replies'
-    reply_count.admin_order_field = '_reply_count'
+        count = getattr(obj, "_reply_count", 0)
+        return count or "—"
 
 
-# ============================================================
+# ═══════════════════════════════════════════════════════════════
 # BATCH APPROVER ADMIN
-# ============================================================
+# ═══════════════════════════════════════════════════════════════
 
 @admin.register(models.BatchApprover)
 class BatchApproverAdmin(admin.ModelAdmin):
-    list_display = ['user', 'full_name', 'email', 'status_display', 'created_at']
-    list_filter = ['is_active', 'created_at']
-    search_fields = ['user__username', 'user__first_name', 'user__last_name', 'user__email']
-    list_select_related = ['user']
-    readonly_fields = ['created_at']
-
+    list_display  = ["user", "full_name_display", "email_display", "status_display", "created_at"]
+    list_filter   = ["is_active", "created_at"]
+    search_fields = [
+        "user__username", "user__first_name",
+        "user__last_name", "user__email",
+    ]
+    list_select_related = ["user"]
+    readonly_fields = ["created_at"]
     fieldsets = (
-        ('Approver', {
-            'fields': ('user', 'is_active'),
+        ("Approver", {
+            "fields": ("user", "is_active"),
         }),
-        ('Audit', {
-            'fields': ('created_by', 'created_at'),
-            'classes': ('collapse',),
+        ("Audit", {
+            "fields": ("created_by", "created_at"),
+            "classes": ("collapse",),
         }),
     )
 
-    def full_name(self, obj):
-        return obj.user.get_full_name() or '—'
-    full_name.short_description = 'Full Name'
+    @admin.display(description="Full name")
+    def full_name_display(self, obj):
+        return obj.user.get_full_name() or "—"
 
-    def email(self, obj):
-        return obj.user.email
-    email.short_description = 'Email'
+    @admin.display(description="Email")
+    def email_display(self, obj):
+        return obj.user.email or "—"
 
+    @admin.display(description="Status")
     def status_display(self, obj):
-        if obj.is_active:
-            return dot_label('#059669', 'Active')
-        return dot_label('#9ca3af', 'Inactive')
-    status_display.short_description = 'Status'
+        return dot("#059669", "Active") if obj.is_active else dot("#9ca3af", "Inactive")
 
     def save_model(self, request, obj, form, change):
         if not change:
@@ -855,4 +965,4 @@ class BatchApproverAdmin(admin.ModelAdmin):
         obj.save()
 
     def get_queryset(self, request):
-        return super().get_queryset(request).select_related('user')
+        return super().get_queryset(request).select_related("user")

@@ -1,294 +1,1029 @@
 {% extends "vfmBatchProcessing/normalUser/includes/base.html" %}
+{% load static %}
+{% load humanize %}
 
-{% block title %}Dashboard{% endblock %}
+{% block title %}Dashboard | Batch Processing{% endblock %}
 
 {% block content %}
+<div class="max-w-[1600px] mx-auto">
 
-  <!-- Greeting (scrolls with header + content inside white panel) -->
-  <header class="mb-4 mt-2">
-    <div class="flex items-center justify-between mt-3">
-      <h1 class="text-[2.2rem] leading-10 m-0 font-bold text-black dark:text-white">
-        Hi, {{ user.get_full_name|default:"User!" }}
-      </h1>
-    </div>
-    <h5 class="mt-2 text-[1rem] leading-7 text-black dark:text-white font-normal">
-      What would you like to do today?
-    </h5>
-  </header>
+<style>
+  /* ========== FONT & BASE ========== */
+  .db-root { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; }
 
-  <div class="lg:flex p-0 justify-between gap-6 mt-4 lg:mt-7">
+  /* ========== ANIMATIONS (from batch transactions page) ========== */
+  @keyframes highEndPanelEntrance {
+    0% { opacity: 0; transform: translateY(24px) scale(0.985); filter: blur(6px); }
+    100% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+  }
+  @keyframes complexElementReveal {
+    0% { opacity: 0; transform: translateY(10px); }
+    100% { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes ambientBlurGlaze {
+    0% { opacity: 0; transform: scale(0.8) rotate(-5deg); }
+    100% { opacity: 1; transform: scale(1) rotate(0deg); }
+  }
+  
+  .animate-panel-run { animation: highEndPanelEntrance 2000ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+  .animate-element-run { animation: complexElementReveal 1400ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+  .animate-glaze-run { animation: ambientBlurGlaze 2000ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+  @keyframes fadeUp {
+    0%  { opacity: 0; transform: translateY(12px); }
+    100%{ opacity: 1; transform: translateY(0); }
+  }
+  .fade-up { animation: fadeUp 400ms ease both; }
+  .delay-1 { animation-delay: 60ms; }
+  .delay-2 { animation-delay: 120ms; }
+  .delay-3 { animation-delay: 180ms; }
+  .delay-4 { animation-delay: 240ms; }
+  .delay-5 { animation-delay: 300ms; }
 
-    <!-- Left column -->
-    <div class="flex flex-col flex-grow gap-6 min-w-0 max-w-[754px]">
+  /* ========== CARD BASE ========== */
+  .card {
+    background: #ffffff;
+    border: 1px solid #e4e4e4;
+    border-radius: 10px;
+    position: relative;
+  }
+  .dark .card {
+    background: #18181b;
+    border-color: #2d2d30;
+  }
 
-      <!-- Levy notice -->
-      {% if levy_notice %}
-      <div id="levyNotice" class="flex flex-col gap-2">
-        <div class="callout-fuchsia items-start gap-2">
-          <div class="pl-2 py-2 flex items-baseline shrink-0">
-            <svg class="w-5 h-5 text-fuchsia-500" fill="currentColor" viewBox="0 0 20 20">
-              <path fill-rule="evenodd" d="M10 2a6 6 0 0 0-6 6c0 1.887-.454 3.665-1.257 5.234a.75.75 0 0 0 .515 1.076 32.91 32.91 0 0 0 3.256.508 3.5 3.5 0 0 0 6.972 0 32.903 32.903 0 0 0 3.256-.508.75.75 0 0 0 .515-1.076A11.448 11.448 0 0 1 16 8a6 6 0 0 0-6-6ZM8.05 14.943a33.54 33.54 0 0 0 3.9 0 2 2 0 0 1-3.9 0Z" clip-rule="evenodd"/>
-            </svg>
-          </div>
-          <div class="flex-1 py-2 pr-2">
-            <div class="text-sm font-medium text-fuchsia-700">Levy fee</div>
-            <p class="text-sm text-fuchsia-700 mt-1">
-              Please be informed that, with immediate effect, a 0.05% MRA levy will be applied
-              to all payouts made via bank transactions exceeding K100,000.
-            </p>
-          </div>
-          <button type="button" onclick="document.getElementById('levyNotice').remove()"
-                  class="shrink-0 p-2 rounded-lg hover:bg-fuchsia-100 text-fuchsia-600">
-            <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
-              <path d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z"/>
-            </svg>
-          </button>
-        </div>
-      </div>
-      {% endif %}
+  /* ========== 3D KPI CARDS ========== */
+  .kpi-card {
+    background: #ffffff;
+    border: 1px solid #d9d9d9;
+    border-radius: 10px;
+    padding: 14px 12px 12px;
+    text-align: center;
+    position: relative;
+    cursor: default;
+    transition: transform 120ms ease, box-shadow 120ms ease;
+    /* 3D bottom/right edge effect */
+    box-shadow:
+      0 1px 0 #c8c8c8,
+      0 2px 0 #b8b8b8,
+      0 3px 0 #a8a8a8,
+      0 4px 8px rgba(0,0,0,0.08);
+  }
+  .dark .kpi-card {
+    background: #1c1c1f;
+    border-color: #3a3a3d;
+    box-shadow:
+      0 1px 0 #2a2a2d,
+      0 2px 0 #222225,
+      0 3px 0 #1a1a1d,
+      0 4px 8px rgba(0,0,0,0.3);
+  }
+  .kpi-card:hover {
+    transform: translateY(-2px);
+    box-shadow:
+      0 1px 0 #c8c8c8,
+      0 2px 0 #b8b8b8,
+      0 3px 0 #a8a8a8,
+      0 6px 16px rgba(0,0,0,0.12);
+  }
+  .kpi-card:active {
+    transform: translateY(2px);
+    box-shadow:
+      0 1px 0 #c8c8c8,
+      0 1px 4px rgba(0,0,0,0.06);
+  }
+  .dark .kpi-card:hover {
+    box-shadow:
+      0 1px 0 #2a2a2d,
+      0 2px 0 #222225,
+      0 3px 0 #1a1a1d,
+      0 8px 20px rgba(0,0,0,0.4);
+  }
 
-      <!-- KPI cards -->
-      <div class="grid grid-cols-2 gap-6" id="dashKpis">
-        <div class="relative flex-1 rounded-lg px-6 py-4 bg-[#ebedf3] dark:bg-zinc-700">
-          <div class="text-sm text-zinc-500 dark:text-white/70">Transactions</div>
-          <div class="font-medium text-zinc-800 dark:text-white text-2xl mt-1 mb-2">{{ stats.transactions|default:"17" }}</div>
-          <div class="absolute top-0 right-0 pr-2 pt-2">
-            <button type="button" class="h-8 w-8 inline-flex items-center justify-center rounded-md hover:bg-zinc-800/5 text-zinc-500">
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M10.125 2.25h-4.5c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125v-9M10.125 2.25h.375a9 9 0 0 1 9 9v.375M10.125 2.25A3.375 3.375 0 0 1 13.5 5.625v1.5c0 .621.504 1.125 1.125 1.125h1.5a3.375 3.375 0 0 1 3.375 3.375M9 15l2.25 2.25L15 12"/>
-              </svg>
-            </button>
-          </div>
-        </div>
-        <div class="relative flex-1 rounded-lg px-6 py-4 bg-[#ebedf3] dark:bg-zinc-700">
-          <div class="text-sm text-zinc-500 dark:text-white/70">Invoices</div>
-          <div class="font-medium text-zinc-800 dark:text-white text-2xl mt-1 mb-2">{{ stats.invoices|default:"0" }}</div>
-          <div class="absolute top-0 right-0 pr-2 pt-2">
-            <button type="button" class="h-8 w-8 inline-flex items-center justify-center rounded-md hover:bg-zinc-800/5 text-zinc-500">
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 12h16.5m-16.5 3.75h16.5M3.75 19.5h16.5M5.625 4.5h12.75a1.875 1.875 0 0 1 0 3.75H5.625a1.875 1.875 0 0 1 0-3.75Z"/>
-              </svg>
-            </button>
-          </div>
-        </div>
-        <div class="relative flex-1 rounded-lg px-6 py-4 bg-[#ebedf3] dark:bg-zinc-700">
-          <div class="text-sm text-zinc-500 dark:text-white/70">Payment links</div>
-          <div class="font-medium text-zinc-800 dark:text-white text-2xl mt-1 mb-2">{{ stats.payment_links|default:"0" }}</div>
-          <div class="absolute top-0 right-0 pr-2 pt-2">
-            <button type="button" class="h-8 w-8 inline-flex items-center justify-center rounded-md hover:bg-zinc-800/5 text-zinc-500">
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M13.19 8.688a4.5 4.5 0 0 1 1.242 7.244l-4.5 4.5a4.5 4.5 0 0 1-6.364-6.364l1.757-1.757m13.35-.622 1.757-1.757a4.5 4.5 0 0 0-6.364-6.364l-4.5 4.5a4.5 4.5 0 0 0 1.242 7.244"/>
-              </svg>
-            </button>
-          </div>
-        </div>
-        <div class="relative flex-1 rounded-lg px-6 py-4 bg-[#ebedf3] dark:bg-zinc-700">
-          <div class="text-sm text-zinc-500 dark:text-white/70">Products</div>
-          <div class="font-medium text-zinc-800 dark:text-white text-2xl mt-1 mb-2">{{ stats.products|default:"0" }}</div>
-          <div class="absolute top-0 right-0 pr-2 pt-2">
-            <button type="button" class="h-8 w-8 inline-flex items-center justify-center rounded-md hover:bg-zinc-800/5 text-zinc-500">
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 10.5V6a3.75 3.75 0 1 0-7.5 0v4.5m11.356-1.993 1.263 12c.07.665-.45 1.243-1.119 1.243H4.25a1.125 1.125 0 0 1-1.12-1.243l1.264-12A1.125 1.125 0 0 1 5.513 7.5h12.974c.576 0 1.059.435 1.119 1.007ZM8.625 10.5a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm7.5 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Z"/>
-              </svg>
-            </button>
-          </div>
-        </div>
-      </div>
+  /* ========== PRIMARY BUTTON (orange gradient from batch transactions) ========== */
+  .btn-primary-3d {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 0 12px;
+    height: 32px;
+    font-size: 12px;
+    font-weight: 500;
+    color: #ffffff;
+    background: linear-gradient(to bottom, #f97316, #ea580c, #c2410c);
+    border: 1px solid #c2410c;
+    border-top-color: rgba(251, 146, 60, 0.3);
+    border-radius: 8px;
+    cursor: pointer;
+    text-decoration: none;
+    transition: transform 100ms ease, box-shadow 100ms ease, filter 100ms ease;
+    box-shadow:
+      0 2px 4px rgba(234, 88, 12, 0.2),
+      0 1px 0 rgba(0, 0, 0, 0.05),
+      inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    letter-spacing: 0.01em;
+  }
+  .dark .btn-primary-3d {
+    background: linear-gradient(to bottom, #ea580c, #c2410c, #9a3412);
+    border-color: #9a3412;
+    border-top-color: rgba(251, 146, 60, 0.4);
+    box-shadow:
+      0 2px 4px rgba(234, 88, 12, 0.3),
+      0 1px 0 rgba(0, 0, 0, 0.1),
+      inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  }
+  .btn-primary-3d:hover {
+    filter: brightness(1.05);
+    transform: translateY(-1px);
+    box-shadow:
+      0 4px 8px rgba(234, 88, 12, 0.25),
+      0 1px 0 rgba(0, 0, 0, 0.05),
+      inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  }
+  .btn-primary-3d:active {
+    transform: translateY(2px);
+    box-shadow:
+      inset 0 1.5px 3px rgba(0, 0, 0, 0.25);
+  }
 
-      <!-- Charts -->
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div class="border-2 border-solid border-[#f3f6f9] dark:border-zinc-700/75 rounded-3xl w-full overflow-hidden">
-          <div class="p-4 pb-0">
-            <canvas id="transactionsChart" height="200"></canvas>
-          </div>
-          <div class="p-4 flex items-center gap-3 border-t-2 border-solid border-[#f3f6f9] dark:border-zinc-700/75 mt-2">
-            <svg class="w-8 h-8 text-zinc-800 dark:text-white shrink-0" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M7.5 13.25h9M12 7.25v6M15 9.25v4M9 10.25v3M16 17l-1-4M8 17l1-4M18.925 17h-13.85a2.075 2.075 0 0 1-2.076-2.075v-9.85a2.075 2.075 0 0 1 2.075-2.075h13.85a2.076 2.076 0 0 1 2.076 2.076v9.85a2.076 2.076 0 0 1-2.074 2.076Z"/>
-            </svg>
-            <div class="text-zinc-800 font-bold text-xl dark:text-white">Transactions</div>
-          </div>
-        </div>
-        <div class="border-2 border-solid border-[#f3f6f9] dark:border-zinc-700/75 rounded-3xl w-full overflow-hidden">
-          <div class="p-4 pb-0">
-            <canvas id="settlementsChart" height="190"></canvas>
-          </div>
-          <div class="p-4 flex items-center gap-3 border-t-2 border-solid border-[#f3f6f9] dark:border-zinc-700/75 mt-2">
-            <svg class="w-8 h-8 text-zinc-800 dark:text-white shrink-0" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/>
-            </svg>
-            <div class="text-zinc-800 font-bold text-xl dark:text-white">Settlements</div>
-          </div>
-        </div>
-      </div>
+  /* ========== SECONDARY BUTTON (glass style from batch transactions) ========== */
+  .btn-ghost-3d {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 14px;
+    height: 36px;
+    font-size: 12px;
+    font-weight: 500;
+    color: #374151;
+    background: linear-gradient(to bottom, #ffffff, #f9fafb);
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+    cursor: pointer;
+    text-decoration: none;
+    transition: transform 100ms ease, box-shadow 100ms ease, background 100ms ease;
+    box-shadow:
+      0 1.5px 2px rgba(0, 0, 0, 0.06),
+      0 1px 0 rgba(0, 0, 0, 0.02),
+      inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  }
+  .dark .btn-ghost-3d {
+    color: #d1d5db;
+    background: linear-gradient(to bottom, #27272a, #1f1f23);
+    border-color: #3f3f46;
+    box-shadow:
+      0 1.5px 2px rgba(0, 0, 0, 0.3),
+      inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  }
+  .btn-ghost-3d:hover {
+    background: linear-gradient(to bottom, #ffffff, #f3f4f6);
+    transform: translateY(-1px);
+    box-shadow:
+      0 3px 6px rgba(0, 0, 0, 0.08),
+      0 1px 0 rgba(0, 0, 0, 0.02),
+      inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  }
+  .dark .btn-ghost-3d:hover {
+    background: linear-gradient(to bottom, #2d2d30, #27272a);
+    box-shadow:
+      0 1.5px 2px rgba(0, 0, 0, 0.3),
+      inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  }
+  .btn-ghost-3d:active {
+    transform: translateY(2px);
+    box-shadow: inset 0 1.5px 3px rgba(0, 0, 0, 0.05);
+  }
+  .dark .btn-ghost-3d:active {
+    box-shadow: inset 0 1.5px 3px rgba(0, 0, 0, 0.4);
+  }
 
-      <!-- Recent transactions -->
-      <div class="rounded-3xl border-2 border-zinc-200 dark:border-zinc-800 overflow-hidden bg-white dark:bg-zinc-800">
-        <div class="p-3 border-b border-zinc-100 dark:border-zinc-700 flex items-center justify-between">
-          <h3 class="font-semibold text-zinc-800 dark:text-white">Recent Transactions</h3>
-          <a href="#" class="text-sm text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 font-medium">View all</a>
-        </div>
-        <div class="divide-y divide-zinc-100 dark:divide-zinc-700/75">
-          {% for tx in recent_transactions %}
-          <div class="flex items-center gap-3 p-3 hover:bg-zinc-50 dark:hover:bg-zinc-700/50">
-            <div class="h-8 w-8 rounded-md bg-blue-600 text-white text-xs font-semibold flex items-center justify-center shrink-0">
-              {{ tx.customer_initials|default:"WC" }}
-            </div>
-            <div class="flex-1 min-w-0">
-              <div class="text-sm text-zinc-800 dark:text-white truncate">{{ tx.customer_email }}</div>
-              <div class="text-xs text-zinc-500">{{ tx.created_at|date:"M d, Y - h:i A" }}</div>
-            </div>
-            <div class="text-right shrink-0">
-              {% if tx.status == 'success' %}
-                <span class="badge-green">Success</span>
-              {% elif tx.status == 'failed' %}
-                <span class="badge-red">Failed</span>
-              {% else %}
-                <span class="text-xs text-zinc-500">{{ tx.status|title }}</span>
-              {% endif %}
-              <div class="text-sm font-medium text-zinc-800 dark:text-white mt-1">MK{{ tx.amount|floatformat:2 }}</div>
-            </div>
-          </div>
-          {% empty %}
-          {% for row in demo_transactions %}
-          <div class="flex items-center gap-3 p-3 hover:bg-zinc-50 dark:hover:bg-zinc-700/50">
-            <div class="h-8 w-8 rounded-md bg-blue-600 text-white text-xs font-semibold flex items-center justify-center shrink-0">WC</div>
-            <div class="flex-1 min-w-0">
-              <div class="text-sm text-zinc-800 dark:text-white truncate">{{ row.email }}</div>
-              <div class="text-xs text-zinc-500">{{ row.date }}</div>
-            </div>
-            <div class="text-right shrink-0">
-              <span class="badge-red">Failed</span>
-              <div class="text-sm font-medium text-zinc-800 dark:text-white mt-1">{{ row.amount }}</div>
-            </div>
-          </div>
-          {% endfor %}
-          {% endfor %}
-        </div>
-      </div>
+  /* ========== APPROVE / ACTION BUTTON ========== */
+  .btn-approve {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 0 11px;
+    height: 28px;
+    font-size: 11px;
+    font-weight: 500;
+    color: #fff;
+    background: linear-gradient(to bottom, #22c55e, #16a34a);
+    border: 1px solid #15803d;
+    border-top-color: rgba(74, 222, 128, 0.4);
+    border-radius: 6px;
+    cursor: pointer;
+    text-decoration: none;
+    transition: transform 100ms, box-shadow 100ms, filter 100ms;
+    box-shadow:
+      0 2px 4px rgba(22, 163, 74, 0.2),
+      0 1px 0 rgba(0, 0, 0, 0.05),
+      inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  }
+  .btn-approve:hover {
+    filter: brightness(1.05);
+    transform: translateY(-1px);
+    box-shadow: 0 4px 8px rgba(22, 163, 74, 0.3);
+  }
+  .btn-approve:active {
+    transform: translateY(1px);
+    box-shadow: inset 0 1.5px 3px rgba(0, 0, 0, 0.2);
+  }
 
-    </div>
+  /* ========== BADGES ========== */
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 9px;
+    font-size: 10px;
+    font-weight: 500;
+    border-radius: 4px;
+    letter-spacing: 0.01em;
+  }
+  .badge-approved  { background: #dcfce7; color: #15803d; border: 1px solid #bbf7d0; }
+  .badge-pending   { background: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
+  .badge-failed    { background: #fee2e2; color: #b91c1c; border: 1px solid #fecaca; }
+  .badge-draft     { background: #f3f4f6; color: #4b5563; border: 1px solid #e5e7eb; }
+  .badge-processed { background: #ffedd5; color: #c2410c; border: 1px solid #fed7aa; }
+  .dark .badge-approved  { background: #052e16; color: #4ade80; border-color: #166534; }
+  .dark .badge-pending   { background: #2d1f00; color: #fcd34d; border-color: #78350f; }
+  .dark .badge-failed    { background: #3b0a0a; color: #f87171; border-color: #7f1d1d; }
+  .dark .badge-draft     { background: #27272a; color: #a1a1aa; border-color: #3f3f46; }
+  .dark .badge-processed { background: #431407; color: #fb923c; border-color: #9a3412; }
 
-    <!-- Right column -->
-    <div class="min-w-[280px] w-full md:max-w-[350px] mt-6 lg:mt-0 space-y-4 shrink-0">
+  /* ========== AGING PILLS ========== */
+  .aging-critical { background: #fee2e2; color: #991b1b; font-size: 10px; font-weight: 500; padding: 2px 8px; border-radius: 4px; border: 1px solid #fecaca; }
+  .aging-warning  { background: #fef3c7; color: #92400e; font-size: 10px; font-weight: 500; padding: 2px 8px; border-radius: 4px; border: 1px solid #fde68a; }
+  .dark .aging-critical { background: #3b0a0a; color: #fca5a5; border-color: #7f1d1d; }
+  .dark .aging-warning  { background: #2d1f00; color: #fcd34d; border-color: #78350f; }
 
-      <div class="rounded-2xl bg-zinc-100 dark:bg-zinc-800 p-4">
-        <h3 class="font-semibold text-zinc-800 dark:text-white mb-3">Quick Actions</h3>
-        <div class="rounded-xl overflow-hidden divide-y divide-zinc-200 dark:divide-zinc-700/75 bg-white dark:bg-zinc-700/75">
-          <a href="#" class="flex items-center justify-between p-3 hover:bg-zinc-50 dark:hover:bg-zinc-600/50 group">
-            <div class="flex items-center gap-3">
-              <div class="h-8 w-8 rounded-md bg-zinc-100 dark:bg-zinc-600 flex items-center justify-center">
-                <i class="ph ph-link text-zinc-600 dark:text-zinc-300"></i>
-              </div>
-              <span class="text-sm font-medium text-zinc-700 dark:text-white">Payment Links</span>
-            </div>
-            <i class="ph ph-caret-right text-zinc-400 group-hover:text-zinc-600"></i>
-          </a>
-          <a href="#" class="flex items-center justify-between p-3 hover:bg-zinc-50 dark:hover:bg-zinc-600/50 group">
-            <div class="flex items-center gap-3">
-              <div class="h-8 w-8 rounded-md bg-zinc-100 dark:bg-zinc-600 flex items-center justify-center">
-                <i class="ph ph-arrow-counter-clockwise text-zinc-600 dark:text-zinc-300"></i>
-              </div>
-              <span class="text-sm font-medium text-zinc-700 dark:text-white">Chargebacks</span>
-            </div>
-            <i class="ph ph-caret-right text-zinc-400 group-hover:text-zinc-600"></i>
-          </a>
-          <a href="#" class="flex items-center justify-between p-3 hover:bg-zinc-50 dark:hover:bg-zinc-600/50 group">
-            <div class="flex items-center gap-3">
-              <div class="h-8 w-8 rounded-md bg-zinc-100 dark:bg-zinc-600 flex items-center justify-center">
-                <i class="ph ph-arrows-clockwise text-zinc-600 dark:text-zinc-300"></i>
-              </div>
-              <span class="text-sm font-medium text-zinc-700 dark:text-white">Recharge</span>
-            </div>
-            <i class="ph ph-caret-right text-zinc-400 group-hover:text-zinc-600"></i>
-          </a>
-        </div>
-      </div>
+  /* ========== TABLE ========== */
+  .batch-row {
+    cursor: pointer;
+    transition: background 120ms ease;
+  }
+  .batch-row:hover { background: #f8fafc; }
+  .dark .batch-row:hover { background: #1f1f23; }
+  .draft-row { background: #fffbeb; border-left: 3px solid #f59e0b; }
+  .dark .draft-row { background: rgba(245, 158, 11, 0.04); border-left: 3px solid #d97706; }
+  .draft-row:hover { background: #fef3c7; }
+  .dark .draft-row:hover { background: rgba(245, 158, 11, 0.08); }
 
-      <div class="rounded-2xl bg-zinc-100 dark:bg-zinc-800 p-4">
-        <div class="h-10 w-10 rounded-full bg-zinc-200 dark:bg-zinc-600 flex items-center justify-center mb-3">
-          <i class="ph ph-users text-zinc-500 text-lg"></i>
-        </div>
-        <h3 class="font-semibold text-zinc-800 dark:text-white mb-1">Business members</h3>
-        <p class="text-sm text-zinc-500 dark:text-zinc-400">No other business members.</p>
-      </div>
+  /* ========== SCROLLBAR ========== */
+  .slim-scroll::-webkit-scrollbar { width: 4px; height: 4px; }
+  .slim-scroll::-webkit-scrollbar-track { background: transparent; }
+  .slim-scroll::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 2px; }
+  .dark .slim-scroll::-webkit-scrollbar-thumb { background: #4b5563; }
 
-      <div class="rounded-2xl bg-zinc-100 dark:bg-zinc-800 p-4">
-        <div class="h-10 w-10 rounded-full bg-white dark:bg-zinc-700 border border-zinc-200 dark:border-zinc-600 flex items-center justify-center mb-3">
-          <i class="ph ph-sparkle text-zinc-500 text-lg"></i>
-        </div>
-        <p class="text-xs text-zinc-500 uppercase tracking-wide font-medium mb-1">Review rating</p>
-        <p class="font-semibold text-zinc-800 dark:text-white text-sm mb-3">How is your business management going?</p>
-        <div class="flex items-center gap-2 text-xl">
-          <button type="button" class="hover:scale-110 transition-transform" title="Very bad">😞</button>
-          <button type="button" class="hover:scale-110 transition-transform" title="Bad">😐</button>
-          <button type="button" class="hover:scale-110 transition-transform" title="Okay">🙂</button>
-          <button type="button" class="hover:scale-110 transition-transform" title="Good">😄</button>
-          <button type="button" class="hover:scale-110 transition-transform" title="Excellent">😂</button>
-        </div>
-      </div>
+  /* ========== ACTIVITY LINE ========== */
+  .activity-line { position: relative; padding-left: 20px; }
+  .activity-line::before { content: ''; position: absolute; left: 3px; top: 5px; width: 6px; height: 6px; border-radius: 50%; background: #ea580c; }
+  .activity-line::after { content: ''; position: absolute; left: 5px; top: 12px; width: 1px; height: calc(100% - 6px); background: #e5e7eb; }
+  .activity-line:last-child::after { display: none; }
+  .dark .activity-line::before { background: #f97316; }
+  .dark .activity-line::after { background: #2d2d30; }
 
-    </div>
+  /* ========== SECTION HEADER ========== */
+  .section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    border-bottom: 1px solid #ebebeb;
+  }
+  .dark .section-header { border-bottom-color: #2d2d30; }
+  .section-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: #111827;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .dark .section-title { color: #f4f4f5; }
+  .section-icon {
+    width: 26px; height: 26px;
+    border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+
+  /* ========== PROGRESS BARS ========== */
+  .progress-track { height: 5px; background: #f3f4f6; border-radius: 3px; overflow: hidden; }
+  .dark .progress-track { background: #27272a; }
+  .progress-fill { height: 100%; border-radius: 3px; transition: width 600ms ease; }
+
+  /* ========== CIRCULAR PROGRESS ========== */
+  .circ-bg { stroke: #e5e7eb; }
+  .dark .circ-bg { stroke: #27272a; }
+  .circ-fill { stroke: #ea580c; stroke-linecap: round; transition: stroke-dashoffset 800ms ease; }
+
+  /* Table header */
+  .th { font-size: 10px; font-weight: 600; color: #6b7280; text-transform: uppercase; letter-spacing: 0.04em; padding: 9px 12px; white-space: nowrap; }
+  .dark .th { color: #71717a; }
+  .td { padding: 10px 12px; font-size: 11px; color: #374151; border-bottom: 1px solid #f3f4f6; }
+  .dark .td { color: #d1d5db; border-bottom-color: #27272a; }
+
+  /* Number accent colors on KPI */
+  .num-blue    { color: #ea580c; }
+  .num-amber   { color: #b45309; }
+  .num-green   { color: #15803d; }
+  .num-slate   { color: #334155; }
+  .num-red     { color: #b91c1c; }
+  .dark .num-blue  { color: #fb923c; }
+  .dark .num-amber { color: #fcd34d; }
+  .dark .num-green { color: #4ade80; }
+  .dark .num-slate { color: #cbd5e1; }
+  .dark .num-red   { color: #f87171; }
+</style>
+
+<!-- ========== HEADER WITH GLAZE EFFECTS (from batch transactions) ========== -->
+<div class="animate-panel-run relative overflow-hidden rounded-xl bg-white dark:bg-zinc-900  p-4 mb-5">
+  
+  <div class="animate-glaze-run [animation-delay:150ms] absolute -top-12 -right-12 w-32 h-32 bg-gradient-to-br from-orange-400/15 to-amber-400/0 dark:from-orange-600/5 rounded-full blur-3xl pointer-events-none"></div>
+  <div class="animate-glaze-run [animation-delay:300ms] absolute -bottom-10 -left-10 w-28 h-28 bg-gradient-to-tr from-teal-400/15 to-emerald-400/0 dark:from-teal-600/5 rounded-full blur-3xl pointer-events-none"></div>
+  
+  <div class="animate-glaze-run [animation-delay:200ms] absolute top-0 right-0 w-28 h-28 opacity-[0.14] dark:opacity-[0.05] text-zinc-900 dark:text-white pointer-events-none">
+    <svg width="112" height="112" viewBox="0 0 112 112" fill="none" stroke="currentColor" stroke-width="1.2">
+      <path d="M112 0 L0 112 M112 20 L20 112 M112 40 L40 112 M112 60 L60 112 M112 80 L80 112 M112 100 L100 112" stroke-dasharray="3 4"/>
+      <circle cx="112" cy="0" r="48" stroke-dasharray="1 5" />
+      <circle cx="112" cy="0" r="80" stroke-dasharray="1 6" />
+    </svg>
+  </div>
+  <div class="animate-glaze-run [animation-delay:350ms] absolute bottom-0 left-0 w-28 h-28 opacity-[0.14] dark:opacity-[0.05] text-zinc-900 dark:text-white pointer-events-none">
+    <svg width="112" height="112" viewBox="0 0 112 112" fill="none" stroke="currentColor" stroke-width="1.2">
+      <path d="M0 112 L112 0 M0 92 L92 0 M0 72 L72 0 M0 52 L52 0 M0 32 L32 0 M0 12 L12 0" stroke-dasharray="3 4"/>
+      <circle cx="0" cy="112" r="48" stroke-dasharray="1 5" />
+      <circle cx="0" cy="112" r="80" stroke-dasharray="1 6" />
+    </svg>
   </div>
 
-{% endblock %}
+  <div class="relative z-10">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div class="animate-element-run [animation-delay:200ms]">
+        <h1 class="text-base font-semibold text-zinc-900 dark:text-white tracking-tight" id="greeting-line">
+          Good morning, {{ user.get_full_name|default:user.username|default:"Financial Officer" }}
+        </h1>
+        <p class="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">
+          {{ current_datetime|default:"Thursday, June 11, 2026" }} &nbsp;·&nbsp; Batch Processing Overview
+        </p>
+      </div>
+      <div class="animate-element-run [animation-delay:300ms] flex items-center gap-2">
+        <a href="{% url 'vfmBatchProcessing:create_batch_transaction' %}" class="btn-primary-3d">
+          <svg class="w-3.5 h-3.5 text-orange-50" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 20 20"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
+          New Batch
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
 
+<!-- ========== MAIN LAYOUT ========== -->
+<div class="flex flex-col lg:flex-row gap-5">
 
-{% block extra_scripts %}
+  <!-- ======== LEFT COLUMN ======== -->
+  <div class="flex-1 min-w-0 space-y-5">
+
+    <!-- KPI CARDS -->
+    <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 fade-up delay-1">
+      <div class="kpi-card">
+        <div class="text-[9px] font-semibold text-zinc-400 uppercase tracking-wider mb-1">Total Batches</div>
+        <div class="text-2xl font-bold num-slate">24</div>
+        <div class="text-[9px] text-green-600 mt-1 flex items-center justify-center gap-0.5">
+          <svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 10.5 12 3m0 0 7.5 7.5M12 3v18"/></svg>12%
+        </div>
+      </div>
+      <div class="kpi-card">
+        <div class="text-[9px] font-semibold text-zinc-400 uppercase tracking-wider mb-1">Disbursed</div>
+        <div class="text-sm font-bold num-slate leading-tight mt-1">MWK 163.9M</div>
+        <div class="text-[9px] text-green-600 mt-1 flex items-center justify-center gap-0.5">
+          <svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 10.5 12 3m0 0 7.5 7.5M12 3v18"/></svg>8%
+        </div>
+      </div>
+      <div class="kpi-card">
+        <div class="text-[9px] font-semibold text-zinc-400 uppercase tracking-wider mb-1">Pending</div>
+        <div class="text-2xl font-bold num-amber">7</div>
+        <div class="text-[9px] text-zinc-400 mt-1">awaiting approval</div>
+      </div>
+      <div class="kpi-card">
+        <div class="text-[9px] font-semibold text-zinc-400 uppercase tracking-wider mb-1">Approved</div>
+        <div class="text-2xl font-bold num-green">12</div>
+        <div class="text-[9px] text-zinc-400 mt-1">ready to process</div>
+      </div>
+      <div class="kpi-card">
+        <div class="text-[9px] font-semibold text-zinc-400 uppercase tracking-wider mb-1">Processed</div>
+        <div class="text-2xl font-bold num-blue">18</div>
+        <div class="text-[9px] text-zinc-400 mt-1">completed</div>
+      </div>
+      <div class="kpi-card">
+        <div class="text-[9px] font-semibold text-zinc-400 uppercase tracking-wider mb-1">Failed</div>
+        <div class="text-2xl font-bold num-red">3</div>
+        <div class="text-[9px] text-red-500 mt-1 flex items-center justify-center gap-0.5">
+          <svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 13.5 12 21m0 0-7.5-7.5M12 21V3"/></svg>+2 this week
+        </div>
+      </div>
+    </div>
+
+    <!-- CHARTS ROW -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 fade-up delay-2">
+      <!-- Transaction Volume -->
+      <div class="card">
+        <div class="section-header">
+          <div class="section-title">
+            <div class="section-icon" style="background:#fff7ed;">
+              <svg class="w-3.5 h-3.5" style="color:#ea580c;" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7.5 14.25v2.25m3-4.5v4.5m3-6.75v6.75m3-9v9M6 20.25h12A2.25 2.25 0 0 0 20.25 18V6A2.25 2.25 0 0 0 18 3.75H6A2.25 2.25 0 0 0 3.75 6v12A2.25 2.25 0 0 0 6 20.25Z"/></svg>
+            </div>
+            Transaction volume
+          </div>
+          <span class="text-[10px] font-medium text-green-700 bg-green-50 border border-green-200 px-2 py-0.5 rounded-full">+23%</span>
+        </div>
+        <div class="p-4">
+          <div style="position:relative; height:110px; width:100%;">
+            <canvas id="transactionsMiniChart" role="img" aria-label="Transaction volume last 6 months, increasing trend from 42 to 112">Last 6 months transaction data.</canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Batch Value Trend -->
+      <div class="card">
+        <div class="section-header">
+          <div class="section-title">
+            <div class="section-icon" style="background:#fff7ed;">
+              <svg class="w-3.5 h-3.5" style="color:#ea580c;" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 3v11.25A2.25 2.25 0 0 0 6 16.5h2.25M3.75 3h-1.5m1.5 0h16.5m0 0h1.5m-1.5 0v11.25A2.25 2.25 0 0 1 18 16.5h-2.25m-7.5 0h7.5m-7.5 0-1 3m8.5-3 1 3m0 0 .5 1.5m-.5-1.5h-9.5m0 0-.5 1.5"/></svg>
+            </div>
+            Batch value trend
+          </div>
+          <span class="text-[10px] font-medium" style="color:#ea580c; background:#fff7ed; border:1px solid #fed7aa; padding:2px 8px; border-radius:20px;">MWK millions</span>
+        </div>
+        <div class="p-4">
+          <div style="position:relative; height:110px; width:100%;">
+            <canvas id="batchValueChart" role="img" aria-label="Batch value trend last 6 months in MWK millions">Batch value 6 month trend.</canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MONTHLY DISBURSEMENT SUMMARY -->
+    <div class="card fade-up delay-2">
+      <div class="section-header">
+        <div class="section-title">
+          <div class="section-icon" style="background:#fff7ed;">
+            <svg class="w-3.5 h-3.5" style="color:#ea580c;" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18.75a60.07 60.07 0 0 1 15.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 0 1 3 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375m1.5-1.5H21a.75.75 0 0 0-.75.75v.75m0 0H3.75m0 0h-.375a1.125 1.125 0 0 1-1.125-1.125V15m1.5 1.5v-.75A.75.75 0 0 0 3 15h-.75M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm3 0h.008v.008H18V10.5Zm-12 0h.008v.008H6V10.5Z"/></svg>
+          </div>
+          Monthly disbursement — budget vs. actual
+        </div>
+        <span class="text-[10px] text-zinc-400">FY 2026</span>
+      </div>
+      <div class="p-4">
+        <!-- Legend -->
+        <div class="flex gap-5 mb-4">
+          <span class="flex items-center gap-1.5 text-[10px] text-zinc-500"><span style="width:10px;height:10px;border-radius:2px;background:#ea580c;display:inline-block;"></span>Budgeted</span>
+          <span class="flex items-center gap-1.5 text-[10px] text-zinc-500"><span style="width:10px;height:10px;border-radius:2px;background:#22c55e;display:inline-block;"></span>Actual</span>
+        </div>
+        <div style="position:relative; height:130px; width:100%;">
+          <canvas id="disbursementChart" role="img" aria-label="Monthly disbursement budget vs actual for 2026">Budget vs Actual disbursements 2026.</canvas>
+        </div>
+        <!-- Summary row -->
+        <div class="grid grid-cols-3 gap-3 mt-4 pt-3 border-t border-zinc-100 dark:border-zinc-800">
+          <div class="text-center">
+            <div class="text-[9px] text-zinc-400 uppercase tracking-wider">Total budgeted</div>
+            <div class="text-sm font-semibold text-zinc-800 dark:text-white mt-0.5">MWK 540M</div>
+          </div>
+          <div class="text-center border-x border-zinc-100 dark:border-zinc-800">
+            <div class="text-[9px] text-zinc-400 uppercase tracking-wider">Total disbursed</div>
+            <div class="text-sm font-semibold num-blue mt-0.5">MWK 421M</div>
+          </div>
+          <div class="text-center">
+            <div class="text-[9px] text-zinc-400 uppercase tracking-wider">Budget utilised</div>
+            <div class="text-sm font-semibold num-green mt-0.5">78%</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- DRAFT BATCHES AGING -->
+    <div class="card fade-up delay-3">
+      <div class="section-header">
+        <div class="section-title">
+          <div class="section-icon" style="background:#fffbeb;">
+            <svg class="w-3.5 h-3.5" style="color:#b45309;" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z"/></svg>
+          </div>
+          Draft batches requiring attention
+        </div>
+        <span style="font-size:10px;font-weight:600;color:#b45309;background:#fef3c7;border:1px solid #fde68a;padding:2px 9px;border-radius:4px;">4 aging</span>
+      </div>
+      <div class="overflow-x-auto slim-scroll">
+        <table class="w-full">
+          <thead>
+            <tr style="border-bottom:1px solid #f3f4f6;" class="dark:border-zinc-800">
+              <th class="th text-left">Batch name</th>
+              <th class="th text-left">Reference</th>
+              <th class="th text-right">Amount</th>
+              <th class="th text-left">Days in draft</th>
+              <th class="th text-left">Created by</th>
+              <th class="th w-8"></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="batch-row draft-row" onclick="window.location.href='/batch/1/edit/'">
+              <td class="td">
+                <div class="flex items-center gap-2">
+                  <div style="width:28px;height:28px;border-radius:6px;background:linear-gradient(to bottom right, #64748b, #475569);color:#fff;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;flex-shrink:0;box-shadow:0 1px 3px rgba(0,0,0,0.15);">OP</div>
+                  <div>
+                    <div style="font-size:11px;font-weight:600;color:#111827;" class="dark:text-white">Q1 Operational Budget</div>
+                    <div style="font-size:9px;color:#9ca3af;">Operational</div>
+                  </div>
+                </div>
+              </td>
+              <td class="td" style="font-family:monospace;font-size:10px;color:#9ca3af;">BT-2403-015</td>
+              <td class="td text-right" style="font-weight:600;color:#111827;" class="dark:text-white">MWK 450.0K</td>
+              <td class="td"><span class="aging-critical">45 days</span></td>
+              <td class="td" style="color:#9ca3af;">John Mwale</td>
+              <td class="td"><a href="/batch/1/edit/" class="btn-ghost-3d" style="height:24px;padding:0 8px;font-size:10px;">Edit</a></td>
+            </tr>
+            <tr class="batch-row draft-row" onclick="window.location.href='/batch/2/edit/'">
+              <td class="td">
+                <div class="flex items-center gap-2">
+                  <div style="width:28px;height:28px;border-radius:6px;background:linear-gradient(to bottom right, #7c3aed, #6d28d9);color:#fff;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;flex-shrink:0;box-shadow:0 1px 3px rgba(0,0,0,0.15);">SL</div>
+                  <div>
+                    <div style="font-size:11px;font-weight:600;color:#111827;" class="dark:text-white">Staff Bonus Payments</div>
+                    <div style="font-size:9px;color:#9ca3af;">Staff Loan</div>
+                  </div>
+                </div>
+              </td>
+              <td class="td" style="font-family:monospace;font-size:10px;color:#9ca3af;">BT-2405-092</td>
+              <td class="td text-right" style="font-weight:600;color:#111827;" class="dark:text-white">MWK 125.0K</td>
+              <td class="td"><span class="aging-warning">14 days</span></td>
+              <td class="td" style="color:#9ca3af;">Sarah Chisale</td>
+              <td class="td"><a href="/batch/2/edit/" class="btn-ghost-3d" style="height:24px;padding:0 8px;font-size:10px;">Edit</a></td>
+            </tr>
+            <tr class="batch-row draft-row" onclick="window.location.href='/batch/3/edit/'">
+              <td class="td">
+                <div class="flex items-center gap-2">
+                  <div style="width:28px;height:28px;border-radius:6px;background:linear-gradient(to bottom right, #dc2626, #b91c1c);color:#fff;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;flex-shrink:0;box-shadow:0 1px 3px rgba(0,0,0,0.15);">SP</div>
+                  <div>
+                    <div style="font-size:11px;font-weight:600;color:#111827;" class="dark:text-white">IT Equipment Suppliers</div>
+                    <div style="font-size:9px;color:#9ca3af;">Supplier Payment</div>
+                  </div>
+                </div>
+              </td>
+              <td class="td" style="font-family:monospace;font-size:10px;color:#9ca3af;">BT-2405-088</td>
+              <td class="td text-right" style="font-weight:600;color:#111827;" class="dark:text-white">MWK 89.0K</td>
+              <td class="td"><span class="aging-warning">10 days</span></td>
+              <td class="td" style="color:#9ca3af;">David Phiri</td>
+              <td class="td"><a href="/batch/3/edit/" class="btn-ghost-3d" style="height:24px;padding:0 8px;font-size:10px;">Edit</a></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div style="padding:8px 16px;text-align:right;border-top:1px solid #f3f4f6;" class="dark:border-zinc-800">
+        <a href="{% url 'vfmBatchProcessing:batch_transactions' %}?status=draft" style="font-size:10px;color:#ea580c;font-weight:500;text-decoration:none;">View all drafts &rarr;</a>
+      </div>
+    </div>
+
+    <!-- RECENT BATCHES TABLE -->
+    <div class="card fade-up delay-3">
+      <div class="section-header">
+        <div class="section-title">
+          <div class="section-icon" style="background:#fff7ed;">
+            <svg class="w-3.5 h-3.5" style="color:#ea580c;" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 12h16.5m-16.5 3.75h16.5M3.75 19.5h16.5M5.625 4.5h12.75a1.875 1.875 0 0 1 0 3.75H5.625a1.875 1.875 0 0 1 0-3.75Z"/></svg>
+          </div>
+          Recent batches
+        </div>
+        <a href="{% url 'vfmBatchProcessing:batch_transactions' %}" style="font-size:10px;color:#ea580c;font-weight:500;text-decoration:none;">View all &rarr;</a>
+      </div>
+      <div class="overflow-x-auto slim-scroll" style="max-height:320px;">
+        <table class="w-full">
+          <thead>
+            <tr style="border-bottom:1px solid #f3f4f6;position:sticky;top:0;background:#ffffff;" class="dark:bg-zinc-900 dark:border-zinc-800">
+              <th class="th text-left">Batch name</th>
+              <th class="th text-left">Reference</th>
+              <th class="th text-right">Amount</th>
+              <th class="th text-left">Status</th>
+              <th class="th text-left">Created</th>
+              <th class="th w-8"></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="batch-row" onclick="window.location.href='/batch/4/details/'">
+              <td class="td">
+                <div class="flex items-center gap-2">
+                  <div style="width:28px;height:28px;border-radius:6px;background:linear-gradient(to bottom right, #ea580c, #c2410c);color:#fff;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;flex-shrink:0;box-shadow:0 1px 3px rgba(0,0,0,0.15);">MP</div>
+                  <div>
+                    <div style="font-size:11px;font-weight:600;color:#111827;" class="dark:text-white">Monthly Payroll — June</div>
+                    <div style="font-size:9px;color:#9ca3af;">Salary &amp; wages</div>
+                  </div>
+                </div>
+              </td>
+              <td class="td" style="font-family:monospace;font-size:10px;color:#9ca3af;">BT-2406-001</td>
+              <td class="td text-right" style="font-weight:600;color:#111827;" class="dark:text-white">MWK 124.5K</td>
+              <td class="td"><span class="badge badge-approved">Approved</span></td>
+              <td class="td" style="color:#9ca3af;">02 Jun 2026</td>
+              <td class="td"><a href="/batch/4/details/" style="font-size:10px;color:#ea580c;" onclick="event.stopPropagation()">View</a></td>
+            </tr>
+            <tr class="batch-row" onclick="window.location.href='/batch/5/details/'">
+              <td class="td">
+                <div class="flex items-center gap-2">
+                  <div style="width:28px;height:28px;border-radius:6px;background:linear-gradient(to bottom right, #059669, #047857);color:#fff;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;flex-shrink:0;box-shadow:0 1px 3px rgba(0,0,0,0.15);">VP</div>
+                  <div>
+                    <div style="font-size:11px;font-weight:600;color:#111827;" class="dark:text-white">Vendor Payments — Q2</div>
+                    <div style="font-size:9px;color:#9ca3af;">Supplier payment</div>
+                  </div>
+                </div>
+              </td>
+              <td class="td" style="font-family:monospace;font-size:10px;color:#9ca3af;">BT-2406-002</td>
+              <td class="td text-right" style="font-weight:600;color:#111827;" class="dark:text-white">MWK 287.3K</td>
+              <td class="td"><span class="badge badge-pending">Pending</span></td>
+              <td class="td" style="color:#9ca3af;">05 Jun 2026</td>
+              <td class="td"><a href="/batch/5/details/" style="font-size:10px;color:#ea580c;" onclick="event.stopPropagation()">View</a></td>
+            </tr>
+            <tr class="batch-row" onclick="window.location.href='/batch/6/details/'">
+              <td class="td">
+                <div class="flex items-center gap-2">
+                  <div style="width:28px;height:28px;border-radius:6px;background:linear-gradient(to bottom right, #7c3aed, #6d28d9);color:#fff;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;flex-shrink:0;box-shadow:0 1px 3px rgba(0,0,0,0.15);">SL</div>
+                  <div>
+                    <div style="font-size:11px;font-weight:600;color:#111827;" class="dark:text-white">Staff Loan Disbursements</div>
+                    <div style="font-size:9px;color:#9ca3af;">Staff loan</div>
+                  </div>
+                </div>
+              </td>
+              <td class="td" style="font-family:monospace;font-size:10px;color:#9ca3af;">BT-2405-089</td>
+              <td class="td text-right" style="font-weight:600;color:#111827;" class="dark:text-white">MWK 56.2K</td>
+              <td class="td"><span class="badge badge-processed">Processed</span></td>
+              <td class="td" style="color:#9ca3af;">28 May 2026</td>
+              <td class="td"><a href="/batch/6/details/" style="font-size:10px;color:#ea580c;" onclick="event.stopPropagation()">View</a></td>
+            </tr>
+            <tr class="batch-row" onclick="window.location.href='/batch/7/details/'">
+              <td class="td">
+                <div class="flex items-center gap-2">
+                  <div style="width:28px;height:28px;border-radius:6px;background:linear-gradient(to bottom right, #dc2626, #b91c1c);color:#fff;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;flex-shrink:0;box-shadow:0 1px 3px rgba(0,0,0,0.15);">CR</div>
+                  <div>
+                    <div style="font-size:11px;font-weight:600;color:#111827;" class="dark:text-white">Client Refund Batch</div>
+                    <div style="font-size:9px;color:#9ca3af;">Refund</div>
+                  </div>
+                </div>
+              </td>
+              <td class="td" style="font-family:monospace;font-size:10px;color:#9ca3af;">BT-2405-081</td>
+              <td class="td text-right" style="font-weight:600;color:#111827;" class="dark:text-white">MWK 34.0K</td>
+              <td class="td"><span class="badge badge-failed">Failed</span></td>
+              <td class="td" style="color:#9ca3af;">22 May 2026</td>
+              <td class="td"><a href="/batch/7/details/" style="font-size:10px;color:#ea580c;" onclick="event.stopPropagation()">View</a></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ACTIVITY FEED -->
+    <div class="card p-4 fade-up delay-4">
+      <div class="flex items-center justify-between mb-4">
+        <div class="section-title">
+          <div class="section-icon" style="background:#fff7ed;margin-right:-2px;">
+            <svg class="w-3.5 h-3.5" style="color:#ea580c;" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>
+          </div>
+          Audit trail
+        </div>
+        <span style="font-size:10px;color:#9ca3af;">Last 7 days</span>
+      </div>
+      <div class="space-y-3">
+        <div class="activity-line pb-3">
+          <div style="font-size:10px;color:#9ca3af;margin-bottom:2px;">2 hours ago</div>
+          <p style="font-size:11px;color:#374151;" class="dark:text-zinc-300"><span style="font-weight:600;">Monthly Payroll — June</span> approved by Finance Director</p>
+        </div>
+        <div class="activity-line pb-3">
+          <div style="font-size:10px;color:#9ca3af;margin-bottom:2px;">5 hours ago</div>
+          <p style="font-size:11px;color:#374151;" class="dark:text-zinc-300"><span style="font-weight:600;">Vendor Payments — Q2</span> submitted for approval by S. Chisale</p>
+        </div>
+        <div class="activity-line pb-3">
+          <div style="font-size:10px;color:#9ca3af;margin-bottom:2px;">Yesterday, 14:22</div>
+          <p style="font-size:11px;color:#374151;" class="dark:text-zinc-300">New batch <span style="font-weight:600;">Client Refund Batch</span> created by D. Phiri</p>
+        </div>
+        <div class="activity-line pb-1">
+          <div style="font-size:10px;color:#9ca3af;margin-bottom:2px;">2 days ago</div>
+          <p style="font-size:11px;color:#374151;" class="dark:text-zinc-300"><span style="font-weight:600;">Staff Loan Disbursements</span> processed successfully — 42 recipients</p>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ======== RIGHT SIDEBAR ======== -->
+  <div class="w-full lg:w-72 flex-shrink-0 space-y-4">
+
+    <!-- APPROVAL PROGRESS -->
+    <div class="card p-4 fade-up delay-1">
+      <div class="flex items-center justify-between mb-3">
+        <span style="font-size:12px;font-weight:600;color:#111827;" class="dark:text-white">Approval pipeline</span>
+        <span style="font-size:11px;font-weight:600;color:#ea580c;">54%</span>
+      </div>
+      <!-- Circular SVG -->
+      <div style="display:flex;justify-content:center;margin-bottom:16px;">
+        <div style="position:relative;width:100px;height:100px;">
+          <svg width="100" height="100" viewBox="0 0 100 100">
+            <circle cx="50" cy="50" r="42" fill="none" stroke="#e5e7eb" stroke-width="7" class="circ-bg"/>
+            <circle cx="50" cy="50" r="42" fill="none" stroke="#ea580c" stroke-width="7"
+              stroke-dasharray="263.9" stroke-dashoffset="121" stroke-linecap="round"
+              transform="rotate(-90 50 50)" class="circ-fill"/>
+          </svg>
+          <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;">
+            <span style="font-size:18px;font-weight:700;color:#111827;" class="dark:text-white">13/24</span>
+            <span style="font-size:9px;color:#9ca3af;">complete</span>
+          </div>
+        </div>
+      </div>
+      <div class="space-y-2.5">
+        <div>
+          <div style="display:flex;justify-content:space-between;font-size:10px;color:#6b7280;margin-bottom:4px;">
+            <span>Stage 1 — Initiator review</span><span style="color:#15803d;font-weight:600;">8/8</span>
+          </div>
+          <div class="progress-track"><div class="progress-fill" style="width:100%;background:#15803d;"></div></div>
+        </div>
+        <div>
+          <div style="display:flex;justify-content:space-between;font-size:10px;color:#6b7280;margin-bottom:4px;">
+            <span>Stage 2 — Department head</span><span style="color:#b45309;font-weight:600;">6/8</span>
+          </div>
+          <div class="progress-track"><div class="progress-fill" style="width:75%;background:#f59e0b;"></div></div>
+        </div>
+        <div>
+          <div style="display:flex;justify-content:space-between;font-size:10px;color:#6b7280;margin-bottom:4px;">
+            <span>Stage 3 — Finance director</span><span style="color:#ea580c;font-weight:600;">3/8</span>
+          </div>
+          <div class="progress-track"><div class="progress-fill" style="width:37.5%;background:#ea580c;"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- BATCH TYPE BREAKDOWN -->
+    <div class="card fade-up delay-2">
+      <div class="section-header">
+        <div class="section-title">
+          <div class="section-icon" style="background:#f0fdf4;">
+            <svg class="w-3.5 h-3.5" style="color:#15803d;" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 6a7.5 7.5 0 1 0 7.5 7.5h-7.5V6Z"/><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 10.5H21A7.5 7.5 0 0 0 13.5 3v7.5Z"/></svg>
+          </div>
+          Batch type breakdown
+        </div>
+      </div>
+      <div class="p-4">
+        <div style="position:relative;height:110px;width:100%;">
+          <canvas id="batchTypeChart" role="img" aria-label="Batch type donut chart: payroll 38%, supplier 29%, staff loan 21%, other 12%">Batch types breakdown.</canvas>
+        </div>
+        <div class="grid grid-cols-2 gap-x-3 gap-y-1.5 mt-3">
+          <span style="display:flex;align-items:center;gap:5px;font-size:10px;color:#6b7280;"><span style="width:8px;height:8px;border-radius:2px;background:#ea580c;display:inline-block;"></span>Payroll 38%</span>
+          <span style="display:flex;align-items:center;gap:5px;font-size:10px;color:#6b7280;"><span style="width:8px;height:8px;border-radius:2px;background:#059669;display:inline-block;"></span>Supplier 29%</span>
+          <span style="display:flex;align-items:center;gap:5px;font-size:10px;color:#6b7280;"><span style="width:8px;height:8px;border-radius:2px;background:#7c3aed;display:inline-block;"></span>Staff loan 21%</span>
+          <span style="display:flex;align-items:center;gap:5px;font-size:10px;color:#6b7280;"><span style="width:8px;height:8px;border-radius:2px;background:#64748b;display:inline-block;"></span>Other 12%</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- STATUS DISTRIBUTION -->
+    <div class="card p-4 fade-up delay-2">
+      <div style="font-size:12px;font-weight:600;color:#111827;margin-bottom:12px;" class="dark:text-white">Status distribution</div>
+      <div class="space-y-2">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span style="font-size:10px;color:#6b7280;width:70px;flex-shrink:0;">Approved</span>
+          <div style="flex:1;margin:0 8px;" class="progress-track"><div class="progress-fill" style="width:50%;background:#15803d;"></div></div>
+          <span style="font-size:10px;font-weight:500;color:#374151;min-width:52px;text-align:right;" class="dark:text-zinc-300">12 (50%)</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span style="font-size:10px;color:#6b7280;width:70px;flex-shrink:0;">Pending</span>
+          <div style="flex:1;margin:0 8px;" class="progress-track"><div class="progress-fill" style="width:29%;background:#f59e0b;"></div></div>
+          <span style="font-size:10px;font-weight:500;color:#374151;min-width:52px;text-align:right;" class="dark:text-zinc-300">7 (29%)</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span style="font-size:10px;color:#6b7280;width:70px;flex-shrink:0;">Processed</span>
+          <div style="flex:1;margin:0 8px;" class="progress-track"><div class="progress-fill" style="width:75%;background:#ea580c;"></div></div>
+          <span style="font-size:10px;font-weight:500;color:#374151;min-width:52px;text-align:right;" class="dark:text-zinc-300">18 (75%)</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span style="font-size:10px;color:#6b7280;width:70px;flex-shrink:0;">Failed</span>
+          <div style="flex:1;margin:0 8px;" class="progress-track"><div class="progress-fill" style="width:13%;background:#dc2626;"></div></div>
+          <span style="font-size:10px;font-weight:500;color:#374151;min-width:52px;text-align:right;" class="dark:text-zinc-300">3 (13%)</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- PENDING YOUR ACTION -->
+    <div class="card fade-up delay-3">
+      <div class="section-header">
+        <div class="section-title">
+          <div class="section-icon" style="background:#fffbeb;">
+            <svg class="w-3.5 h-3.5" style="color:#b45309;" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>
+          </div>
+          Pending your action
+        </div>
+        <span style="font-size:10px;font-weight:700;color:#fff;background:linear-gradient(to bottom, #ef4444, #dc2626);padding:2px 8px;border-radius:4px;box-shadow:0 1px 0 #991b1b;">3</span>
+      </div>
+      <div class="p-3 space-y-2">
+        <div style="padding:10px;border-radius:8px;border:1px solid #fde68a;background:#fffbeb;cursor:pointer;transition:background 120ms;" class="dark:bg-amber-950/20 dark:border-amber-900/40" onclick="window.location.href='/batch/approve/1/'">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+            <div>
+              <p style="font-size:11px;font-weight:600;color:#111827;margin:0;" class="dark:text-white">Monthly Payroll — June</p>
+              <p style="font-size:9px;color:#9ca3af;margin:2px 0 0;">Due tomorrow</p>
+            </div>
+            <a href="/batch/approve/1/" class="btn-approve" onclick="event.stopPropagation()">
+              <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>
+              Approve
+            </a>
+          </div>
+        </div>
+        <div style="padding:10px;border-radius:8px;border:1px solid #fde68a;background:#fffbeb;cursor:pointer;transition:background 120ms;" class="dark:bg-amber-950/20 dark:border-amber-900/40" onclick="window.location.href='/batch/approve/2/'">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+            <div>
+              <p style="font-size:11px;font-weight:600;color:#111827;margin:0;" class="dark:text-white">Vendor Payments — Q2</p>
+              <p style="font-size:9px;color:#9ca3af;margin:2px 0 0;">Submitted 2 days ago</p>
+            </div>
+            <a href="/batch/approve/2/" class="btn-approve" onclick="event.stopPropagation()">
+              <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>
+              Approve
+            </a>
+          </div>
+        </div>
+        <div style="padding:10px;border-radius:8px;border:1px solid #fde68a;background:#fffbeb;cursor:pointer;transition:background 120ms;" class="dark:bg-amber-950/20 dark:border-amber-900/40" onclick="window.location.href='/batch/approve/3/'">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+            <div>
+              <p style="font-size:11px;font-weight:600;color:#111827;margin:0;" class="dark:text-white">Staff Loan Disbursements</p>
+              <p style="font-size:9px;color:#9ca3af;margin:2px 0 0;">Awaiting your review</p>
+            </div>
+            <a href="/batch/approve/3/" class="btn-approve" onclick="event.stopPropagation()">
+              <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>
+              Approve
+            </a>
+          </div>
+        </div>
+      </div>
+      <div style="padding:8px 12px;text-align:center;border-top:1px solid #f3f4f6;" class="dark:border-zinc-800">
+        <a href="{% url 'vfmBatchProcessing:batch_transactions' %}?status=pending_approval" style="font-size:10px;color:#ea580c;font-weight:500;text-decoration:none;">View all pending &rarr;</a>
+      </div>
+    </div>
+
+    <!-- SYSTEM STATUS -->
+    <div class="card p-4 fade-up delay-4">
+      <div style="font-size:12px;font-weight:600;color:#111827;margin-bottom:12px;" class="dark:text-white">System status</div>
+      <div class="space-y-2">
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid #f3f4f6;" class="dark:border-zinc-800">
+          <span style="font-size:10px;color:#6b7280;">Batch processing</span>
+          <span style="font-size:10px;font-weight:500;color:#15803d;display:flex;align-items:center;gap:4px;">
+            <span style="width:6px;height:6px;border-radius:50%;background:#22c55e;display:inline-block;animation:pulse 2s infinite;"></span>Operational
+          </span>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid #f3f4f6;" class="dark:border-zinc-800">
+          <span style="font-size:10px;color:#6b7280;">API connectivity</span>
+          <span style="font-size:10px;font-weight:500;color:#15803d;display:flex;align-items:center;gap:4px;">
+            <span style="width:6px;height:6px;border-radius:50%;background:#22c55e;display:inline-block;"></span>Connected
+          </span>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid #f3f4f6;" class="dark:border-zinc-800">
+          <span style="font-size:10px;color:#6b7280;">Last sync</span>
+          <span style="font-size:10px;font-family:monospace;color:#374151;" class="dark:text-zinc-400">2 min ago</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;">
+          <span style="font-size:10px;color:#6b7280;">Pending actions</span>
+          <span style="font-size:10px;font-weight:600;color:#92400e;background:#fef3c7;border:1px solid #fde68a;padding:1px 8px;border-radius:4px;">5</span>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 <script>
-  const chartLabels = {{ chart_labels|default:"['Jan','Feb','Mar','Apr','May','Jun']"|safe }};
-  const txCtx = document.getElementById('transactionsChart');
-  if (txCtx) {
-    new Chart(txCtx, {
-      type: 'line',
-      data: {
-        labels: chartLabels,
-        datasets: [{
-          data: {{ chart_tx_data|default:"[0,0,51.5,0,0,0]"|safe }},
-          borderColor: '#6C5DD3',
-          backgroundColor: 'rgba(108,93,211,0.12)',
-          borderWidth: 3,
-          pointBackgroundColor: '#6C5DD3',
-          pointRadius: 4,
-          fill: true,
-          tension: 0.4,
-        }]
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: { legend: { display: false } },
-        scales: {
-          x: { grid: { display: false }, ticks: { color: '#a1a1aa', font: { size: 11 } } },
-          y: { display: false, beginAtZero: true }
-        }
-      }
-    });
-  }
+  /* Greeting */
+  const h = new Date().getHours();
+  const tod = h < 12 ? 'morning' : h < 18 ? 'afternoon' : 'evening';
+  const gel = document.getElementById('greeting-line');
+  if (gel) gel.textContent = gel.textContent.replace('morning', tod);
 
-  const stCtx = document.getElementById('settlementsChart');
-  if (stCtx) {
-    new Chart(stCtx, {
-      type: 'bar',
-      data: {
-        labels: chartLabels,
-        datasets: [{
-          data: {{ chart_st_data|default:"[0,0,0,103,0,0]"|safe }},
-          backgroundColor: 'rgba(255,87,51,0.85)',
-          borderRadius: 4,
-          borderSkipped: false,
-        }]
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: { legend: { display: false } },
-        scales: {
-          x: { grid: { display: false }, ticks: { color: '#a1a1aa', font: { size: 11 } } },
-          y: { display: false, beginAtZero: true }
+  const gridColor = 'rgba(0,0,0,0.05)';
+  const tickColor = '#9ca3af';
+  const baseOpts = {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false }, tooltip: { mode: 'index', intersect: false } },
+    scales: {
+      y: { beginAtZero: true, grid: { color: gridColor }, ticks: { color: tickColor, font: { size: 9 } } },
+      x: { grid: { display: false }, ticks: { color: tickColor, font: { size: 9 } } }
+    }
+  };
+
+  /* Transaction Volume */
+  new Chart(document.getElementById('transactionsMiniChart'), {
+    type: 'line',
+    data: {
+      labels: ['Jan','Feb','Mar','Apr','May','Jun'],
+      datasets: [{
+        data: [42,58,67,83,94,112],
+        borderColor: '#ea580c',
+        backgroundColor: 'rgba(234,88,12,0.07)',
+        borderWidth: 2,
+        pointBackgroundColor: '#ea580c',
+        pointBorderColor: '#fff',
+        pointBorderWidth: 1.5,
+        pointRadius: 3,
+        fill: true, tension: 0.35
+      }]
+    },
+    options: { ...baseOpts }
+  });
+
+  /* Batch Value Trend */
+  new Chart(document.getElementById('batchValueChart'), {
+    type: 'bar',
+    data: {
+      labels: ['Jan','Feb','Mar','Apr','May','Jun'],
+      datasets: [{
+        data: [28,35,42,51,63,78],
+        backgroundColor: 'rgba(234,88,12,0.12)',
+        borderColor: '#ea580c',
+        borderWidth: 1.5,
+        borderRadius: 4,
+        barPercentage: 0.6
+      }]
+    },
+    options: { ...baseOpts }
+  });
+
+  /* Monthly Disbursement — Budget vs Actual */
+  new Chart(document.getElementById('disbursementChart'), {
+    type: 'bar',
+    data: {
+      labels: ['Jan','Feb','Mar','Apr','May','Jun'],
+      datasets: [
+        {
+          label: 'Budgeted',
+          data: [90,90,90,90,90,90],
+          backgroundColor: 'rgba(234,88,12,0.08)',
+          borderColor: '#ea580c',
+          borderWidth: 1.5,
+          borderRadius: 3,
+          barPercentage: 0.85,
+          categoryPercentage: 0.5
+        },
+        {
+          label: 'Actual',
+          data: [72,80,68,85,88,28],
+          backgroundColor: 'rgba(34,197,94,0.65)',
+          borderColor: '#15803d',
+          borderWidth: 1,
+          borderRadius: 3,
+          barPercentage: 0.85,
+          categoryPercentage: 0.5
         }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          mode: 'index', intersect: false,
+          callbacks: { label: (c) => ' MWK ' + c.parsed.y + 'M' }
+        }
+      },
+      scales: {
+        y: { beginAtZero: true, grid: { color: gridColor }, ticks: { color: tickColor, font: { size: 9 }, callback: (v) => 'MWK ' + v + 'M' } },
+        x: { grid: { display: false }, ticks: { color: tickColor, font: { size: 9 } } }
       }
-    });
-  }
+    }
+  });
+
+  /* Batch Type Donut */
+  new Chart(document.getElementById('batchTypeChart'), {
+    type: 'doughnut',
+    data: {
+      labels: ['Payroll','Supplier','Staff Loan','Other'],
+      datasets: [{
+        data: [38,29,21,12],
+        backgroundColor: ['#ea580c','#059669','#7c3aed','#64748b'],
+        borderWidth: 2,
+        borderColor: '#ffffff',
+        hoverOffset: 4
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      cutout: '65%',
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: (c) => ' ' + c.label + ': ' + c.parsed + '%' } }
+      }
+    }
+  });
+
+  /* Refresh button */
+  document.getElementById('refreshDashboardBtn').addEventListener('click', function(e) {
+    e.preventDefault();
+    const orig = this.innerHTML;
+    this.innerHTML = '<svg class="w-3.5 h-3.5" style="animation:spin 0.7s linear infinite" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99"/></svg> Refreshing…';
+    this.disabled = true;
+    setTimeout(() => { this.innerHTML = orig; this.disabled = false; }, 900);
+  });
 </script>
+
+<style>
+  @keyframes spin { from{transform:rotate(0deg)} to{transform:rotate(360deg)} }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+</style>
+
 {% endblock %}
