@@ -81,7 +81,9 @@ def get_batch_list_queryset(user, *, is_approver: bool):
 
     if is_approver:
         qs = Batch.objects.filter(
-            approval_groups__members__user=user,
+            Q(status=Batch.Status.DRAFT)
+            | Q(approval_groups__members__user=user)
+            | Q(created_by=user),
         ).distinct()
     else:
         qs = Batch.objects.filter(created_by=user)
@@ -270,9 +272,12 @@ def serialize_batch_list_item(batch: Batch) -> Dict[str, Any]:
 
 def sync_approval_groups(batch: Batch, approval_groups: List[Dict], user) -> None:
     batch.approval_groups.all().delete()
-    valid_groups = [g for g in approval_groups if (g.get('name') or '').strip()]
+    valid_groups = [
+        g for g in approval_groups
+        if (g.get('name') or '').strip() or (g.get('members') or [])
+    ]
     for index, group_data in enumerate(valid_groups):
-        group_name = (group_data.get('name') or '').strip()
+        group_name = (group_data.get('name') or '').strip() or f'Group {index + 1}'
         approval_group = BatchApprovalGroup.objects.create(
             batch=batch,
             group_order=index + 1,

@@ -104,6 +104,13 @@ DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
         "NAME": BASE_DIR / "db.sqlite3",
+        # SQLite allows only one writer at a time. Give concurrent requests
+        # enough time to wait for short writes instead of immediately failing
+        # with: django.db.utils.OperationalError: database is locked.
+        "OPTIONS": {
+            "timeout": int(os.environ.get("SQLITE_TIMEOUT", "20")),
+            "init_command": "PRAGMA journal_mode=WAL; PRAGMA busy_timeout=20000;",
+        },
     }
 }
 

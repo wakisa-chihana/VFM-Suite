@@ -7,11 +7,11 @@ import re
 import zipfile
 from decimal import Decimal
 
-from django.contrib import admin
+from django.contrib import admin, messages
 from django.contrib.admin import SimpleListFilter
 from django.contrib.auth import get_user_model
 from django.db.models import Count, Q
-from django.http import HttpResponse
+from django.http import HttpResponse, HttpResponseRedirect
 from django.urls import NoReverseMatch, reverse
 from django.utils import timezone
 from django.utils.html import format_html
@@ -91,6 +91,10 @@ STATUS_COLORS: dict[str, str] = {
     "rejected":         "#dc2626",
     "processed":        "#2563eb",
     "cancelled":        "#9ca3af",
+    "uploaded":         "#2563eb",
+    "results_applied":  "#059669",
+    "manual_review":    "#d97706",
+    "created":          "#6b7280",
     # Transaction
     "pending":          "#6b7280",
     "processing":       "#2563eb",
@@ -264,6 +268,24 @@ def action_cancel(modeladmin, request, queryset):
     modeladmin.message_user(request, f"{n} batch(es) cancelled.")
 
 
+@admin.action(description="Delete selected batches and all related batch records")
+def delete_batch_tree(batch):
+    batch.comments.all().delete()
+    batch.audit_logs.all().delete()
+    batch.supporting_documents.all().delete()
+    batch.t24_submissions.all().delete()
+    batch.approval_groups.all().delete()
+    batch.transactions.all().delete()
+    batch.delete()
+
+
+def action_force_delete_batches(modeladmin, request, queryset):
+    count = queryset.count()
+    for batch in queryset:
+        delete_batch_tree(batch)
+    modeladmin.message_user(request, f"{count} batch(es) and their related records were deleted.")
+
+
 @admin.action(description="Download CSV files for selected batches (.zip)")
 def action_download_csv(modeladmin, request, queryset):
     buf = io.BytesIO()
@@ -368,6 +390,13 @@ class BatchAuditLogInline(admin.TabularInline):
 # BATCH ADMIN
 # ═══════════════════════════════════════════════════════════════
 
+class AllowBatchTestDeleteMixin:
+    """Temporarily allow staff to delete batch-related records from admin for testing."""
+
+    def has_delete_permission(self, request, obj=None):
+        return request.user.is_active and request.user.is_staff
+
+
 @admin.register(models.Batch)
 class BatchAdmin(admin.ModelAdmin):
     list_display = [
@@ -396,6 +425,7 @@ class BatchAdmin(admin.ModelAdmin):
     actions = [
         action_submit, action_approve, action_reject,
         action_process, action_cancel, action_download_csv,
+        action_force_delete_batches,
     ]
     fieldsets = (
         ("Basic information", {
@@ -428,6 +458,20 @@ class BatchAdmin(admin.ModelAdmin):
             .select_related("created_by")
             .prefetch_related("approval_groups", "transactions")
         )
+
+    def has_delete_permission(self, request, obj=None):
+        return request.user.is_active and request.user.is_staff
+
+    def delete_model(self, request, obj):
+        delete_batch_tree(obj)
+
+    def delete_queryset(self, request, queryset):
+        for batch in queryset:
+            delete_batch_tree(batch)
+
+    def response_delete(self, request, obj_display, obj_id):
+        self.message_user(request, f"Batch {obj_display} was deleted with related records.", messages.SUCCESS)
+        return HttpResponseRedirect("../../")
 
     def save_model(self, request, obj, form, change):
         if not change:
@@ -508,7 +552,7 @@ class BatchAdmin(admin.ModelAdmin):
 # ═══════════════════════════════════════════════════════════════
 
 @admin.register(models.BatchTransaction)
-class BatchTransactionAdmin(admin.ModelAdmin):
+class BatchTransactionAdmin(AllowBatchTestDeleteMixin, admin.ModelAdmin):
     list_display = [
         "batch_link", "row_number", "source_account", "beneficiary_account",
         "amount_display", "reference", "validity_display",
@@ -604,7 +648,7 @@ class BatchTransactionAdmin(admin.ModelAdmin):
 # ═══════════════════════════════════════════════════════════════
 
 @admin.register(models.BatchApprovalGroup)
-class BatchApprovalGroupAdmin(admin.ModelAdmin):
+class BatchApprovalGroupAdmin(AllowBatchTestDeleteMixin, admin.ModelAdmin):
     list_display = [
         "batch_link", "group_order", "group_name",
         "required_approvals", "approvals_count_display", "status_display",
@@ -638,7 +682,7 @@ class BatchApprovalGroupAdmin(admin.ModelAdmin):
 # ═══════════════════════════════════════════════════════════════
 
 @admin.register(models.BatchApprovalMember)
-class BatchApprovalMemberAdmin(admin.ModelAdmin):
+class BatchApprovalMemberAdmin(AllowBatchTestDeleteMixin, admin.ModelAdmin):
     list_display = [
         "group_link",           # ← safe helper; no hard-coded URL string
         "member_name",
@@ -731,7 +775,7 @@ class BatchApprovalMemberAdmin(admin.ModelAdmin):
 # ═══════════════════════════════════════════════════════════════
 
 @admin.register(models.BatchSupportingDocument)
-class BatchSupportingDocumentAdmin(admin.ModelAdmin):
+class BatchSupportingDocumentAdmin(AllowBatchTestDeleteMixin, admin.ModelAdmin):
     list_display = [
         "batch_link", "label", "filename_truncated",
         "file_size_display", "uploaded_by", "uploaded_at_display", "storage_note",
@@ -786,7 +830,7 @@ class BatchSupportingDocumentAdmin(admin.ModelAdmin):
 # ═══════════════════════════════════════════════════════════════
 
 @admin.register(models.BatchAuditLog)
-class BatchAuditLogAdmin(admin.ModelAdmin):
+class BatchAuditLogAdmin(AllowBatchTestDeleteMixin, admin.ModelAdmin):
     list_display = [
         "batch_link", "action_display", "performed_by",
         "performed_at_display", "ip_address", "request_id_short",
@@ -875,7 +919,7 @@ class BatchAuditLogAdmin(admin.ModelAdmin):
 # ═══════════════════════════════════════════════════════════════
 
 @admin.register(models.BatchComment)
-class BatchCommentAdmin(admin.ModelAdmin):
+class BatchCommentAdmin(AllowBatchTestDeleteMixin, admin.ModelAdmin):
     list_display = [
         "batch_link", "user", "comment_preview",
         "created_at_display", "status_display", "reply_count",
@@ -966,3 +1010,76 @@ class BatchApproverAdmin(admin.ModelAdmin):
 
     def get_queryset(self, request):
         return super().get_queryset(request).select_related("user")
+
+@admin.register(models.BatchT24Submission)
+class BatchT24SubmissionAdmin(AllowBatchTestDeleteMixin, admin.ModelAdmin):
+    list_display = [
+        "batch_link", "ofs_filename", "status_display", "transaction_count",
+        "uploaded_at", "completed_at", "ofs_hash_short",
+    ]
+    list_filter = ["status", "uploaded_at", "completed_at", "created_at"]
+    search_fields = [
+        "batch__reference_number", "ofs_filename", "remote_path",
+        "ofs_sha256", "error_message",
+    ]
+    list_select_related = ["batch"]
+    readonly_fields = [
+        "id", "batch", "ofs_filename", "remote_path", "ofs_sha256",
+        "ofs_message_display", "transaction_count", "status", "uploaded_at",
+        "results_received_at", "completed_at", "last_checked_at",
+        "error_message", "results_content_display", "created_at", "updated_at",
+    ]
+    fieldsets = (
+        ("Submission", {
+            "fields": ("id", "batch", "status", "ofs_filename", "remote_path", "transaction_count"),
+        }),
+        ("OFS audit payload", {
+            "fields": ("ofs_sha256", "ofs_message_display"),
+            "classes": ("wide",),
+        }),
+        ("T24 result", {
+            "fields": ("results_content_display", "error_message"),
+            "classes": ("wide",),
+        }),
+        ("Timeline", {
+            "fields": (
+                "uploaded_at", "results_received_at", "completed_at",
+                "last_checked_at", "created_at", "updated_at",
+            ),
+            "classes": ("collapse",),
+        }),
+    )
+
+    def has_add_permission(self, request):
+        return False
+
+    @admin.display(description="Batch")
+    def batch_link(self, obj):
+        url = _admin_url("batch", obj.batch_id)
+        if url:
+            return format_html('<a href="{}">{}</a>', url, obj.batch.reference_number)
+        return obj.batch.reference_number
+
+    @admin.display(description="Status", ordering="status")
+    def status_display(self, obj):
+        return pill(obj.get_status_display(), STATUS_COLORS.get(obj.status, "#6b7280"))
+
+    @admin.display(description="SHA-256")
+    def ofs_hash_short(self, obj):
+        return obj.ofs_sha256[:12] + "…" if obj.ofs_sha256 else "—"
+
+    @admin.display(description="OFS message submitted")
+    def ofs_message_display(self, obj):
+        return mark_safe(
+            "<pre style='white-space:pre-wrap;font-size:11px;line-height:1.4;"
+            "background:#f9fafb;border:1px solid #e5e7eb;border-radius:6px;"
+            f"padding:10px;max-height:420px;overflow:auto;'>{obj.ofs_message}</pre>"
+        ) if obj.ofs_message else "—"
+
+    @admin.display(description="T24 results content")
+    def results_content_display(self, obj):
+        return mark_safe(
+            "<pre style='white-space:pre-wrap;font-size:11px;line-height:1.4;"
+            "background:#f9fafb;border:1px solid #e5e7eb;border-radius:6px;"
+            f"padding:10px;max-height:420px;overflow:auto;'>{obj.results_content}</pre>"
+        ) if obj.results_content else "—"

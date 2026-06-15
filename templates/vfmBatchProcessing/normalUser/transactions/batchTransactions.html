@@ -300,6 +300,39 @@ function statusBadgeClass(status) {
   return map[status] || map.draft;
 }
 
+function getCsrfToken() {
+  const match = document.cookie.match(/(?:^|; )csrftoken=([^;]*)/);
+  return match ? decodeURIComponent(match[1]) : '';
+}
+
+async function deleteDraftBatch(batchId) {
+  const batch = window.batchDataCache?.[batchId];
+  if (!batch || !batch.is_editable) return;
+
+  const confirmed = window.confirm(`Delete draft batch ${batch.reference_number}? This cannot be undone.`);
+  if (!confirmed) return;
+
+  try {
+    const response = await fetch(`/vfmBatchProcessing/api/v1/batches/${batchId}/delete/`, {
+      method: 'POST',
+      headers: {
+        'Accept': 'application/json',
+        'X-CSRFToken': getCsrfToken(),
+      },
+    });
+    const payload = await response.json();
+    if (!response.ok || !payload.success) {
+      throw new Error(payload.error || 'Unable to delete draft batch.');
+    }
+
+    showToast(payload.message || 'Draft deleted successfully.', 'success');
+    loadBatchStats();
+    loadBatchList();
+  } catch (error) {
+    showToast(error.message || 'Delete failed.', 'error');
+  }
+}
+
 // ═══════════════════════════════════════════════════════════════
 // AUTH POPOVER
 // ═══════════════════════════════════════════════════════════════
@@ -630,7 +663,10 @@ document.addEventListener('DOMContentLoaded', function () {
             ${b.is_editable ? `
             <a href="${b.edit_url}" class="size-6 rounded-md text-zinc-400 hover:text-orange-600 hover:bg-orange-50 dark:hover:bg-orange-950/20 flex items-center justify-center transition-all" title="Edit" onclick="event.stopPropagation()">
               <svg class="size-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Z"/></svg>
-            </a>` : ''}
+            </a>
+            <button type="button" class="size-6 rounded-md text-zinc-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/20 flex items-center justify-center transition-all" title="Delete draft" onclick="event.stopPropagation(); deleteDraftBatch('${b.id}')">
+              <svg class="size-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 7h12M10 11v6m4-6v6M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m-7 0h8m-9 0 1 12h6l1-12"/></svg>
+            </button>` : ''}
           </td>
         </tr>`;
     }).join('');
@@ -692,7 +728,7 @@ document.addEventListener('DOMContentLoaded', function () {
           </div>
           <div class="mt-2 pt-2 border-t border-zinc-100 dark:border-zinc-800 flex justify-end gap-2">
             <a href="${detailsUrl}" class="px-2 py-0.5 text-[9px] font-medium rounded text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/20 transition-colors" onclick="event.stopPropagation()">View</a>
-            ${b.is_editable ? `<a href="${b.edit_url}" class="px-2 py-0.5 text-[9px] font-medium rounded text-orange-600 hover:bg-orange-50 dark:hover:bg-orange-950/20 transition-colors" onclick="event.stopPropagation()">Edit</a>` : ''}
+            ${b.is_editable ? `<a href="${b.edit_url}" class="px-2 py-0.5 text-[9px] font-medium rounded text-orange-600 hover:bg-orange-50 dark:hover:bg-orange-950/20 transition-colors" onclick="event.stopPropagation()">Edit</a><button type="button" class="px-2 py-0.5 text-[9px] font-medium rounded text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/20 transition-colors" onclick="event.stopPropagation(); deleteDraftBatch('${b.id}')">Delete</button>` : ''}
           </div>
         </div>`;
     }).join('');

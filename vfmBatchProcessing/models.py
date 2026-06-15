@@ -13,66 +13,72 @@ from django.utils import timezone
 logger = logging.getLogger(__name__)
 
 
-# Add to your models.py
-
 class BatchApprover(models.Model):
     """
     Simple model to track which users are approvers.
     If a user is in this table, they go to approver dashboard.
     If not, they go to normal user dashboard.
     """
-    
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     user = models.OneToOneField(
-        settings.AUTH_USER_MODEL, 
-        on_delete=models.CASCADE, 
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
         related_name='approver_profile'
     )
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
     created_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL, 
-        on_delete=models.PROTECT, 
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
         related_name='created_approvers',
         null=True,
         blank=True
     )
-    
+
     class Meta:
         db_table = 'batch_approvers'
         verbose_name = "Batch Approver"
         verbose_name_plural = "Batch Approvers"
-    
+
     def __str__(self):
         return f"Approver: {self.user.get_full_name() or self.user.username}"
+
+
 class Batch(models.Model):
     """
     Represents a batch of financial transactions.
     """
-    
+
     class PaymentType(models.TextChoices):
-        SALARY = 'salary', 'Salary & Wages Payment'
-        STAFF_LOAN = 'staff_loan', 'Staff Loan Disbursement'
-        LOAN_DISBURSEMENT = 'loan_disbursement', 'Client Loan Disbursement'
-        GROUP_LOAN = 'group_loan', 'Group Loan Disbursement'
-        BUSINESS_LOAN = 'business_loan', 'Business Loan Disbursement'
-        SUPPLIER = 'supplier', 'Supplier & Vendor Payment'
-        COMMISSION = 'commission', 'Commission & Incentive Payment'
-        REFUND = 'refund', 'Customer Refund'
-        SAVINGS_WITHDRAWAL = 'savings_withdrawal', 'Savings Withdrawal Payment'
+        SALARY              = 'salary',              'Salary & Wages Payment'
+        STAFF_LOAN          = 'staff_loan',          'Staff Loan Disbursement'
+        LOAN_DISBURSEMENT   = 'loan_disbursement',   'Client Loan Disbursement'
+        GROUP_LOAN          = 'group_loan',          'Group Loan Disbursement'
+        BUSINESS_LOAN       = 'business_loan',       'Business Loan Disbursement'
+        SUPPLIER            = 'supplier',            'Supplier & Vendor Payment'
+        COMMISSION          = 'commission',          'Commission & Incentive Payment'
+        REFUND              = 'refund',              'Customer Refund'
+        SAVINGS_WITHDRAWAL  = 'savings_withdrawal',  'Savings Withdrawal Payment'
         CUSTOMER_SETTLEMENT = 'customer_settlement', 'Customer Settlement Payment'
-        OPERATIONAL = 'operational', 'Operational Expense Payment'
-        UTILITY = 'utility', 'Utility & Bills Payment'
-        OTHER = 'other', 'Other Payment Type'
-    
+        OPERATIONAL         = 'operational',         'Operational Expense Payment'
+        UTILITY             = 'utility',             'Utility & Bills Payment'
+        OTHER               = 'other',               'Other Payment Type'
+
     class Status(models.TextChoices):
-        DRAFT = 'draft', 'Draft'
+        DRAFT            = 'draft',            'Draft'
         PENDING_APPROVAL = 'pending_approval', 'Pending Approval'
-        APPROVED = 'approved', 'Approved'
-        REJECTED = 'rejected', 'Rejected'
-        PROCESSED = 'processed', 'Processed'
-        CANCELLED = 'cancelled', 'Cancelled'
-    
+        # PROCESSING is the intermediate state set atomically by
+        # send_batch_to_t24() before any network call is made.
+        # It acts as the DB-level lock that prevents double-sending:
+        # any concurrent request that reads PROCESSING will be rejected
+        # immediately by _claim_batch_for_processing().
+        PROCESSING       = 'processing',       'Processing'
+        APPROVED         = 'approved',         'Approved'
+        REJECTED         = 'rejected',         'Rejected'
+        PROCESSED        = 'processed',        'Processed'
+        CANCELLED        = 'cancelled',        'Cancelled'
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     name = models.CharField(max_length=200, default='Untitled Batch')
     reference_number = models.CharField(max_length=50, unique=True, blank=True)
@@ -84,7 +90,7 @@ class Batch(models.Model):
     )
     total_amount = models.DecimalField(max_digits=20, decimal_places=2, default=Decimal('0.00'))
     description = models.TextField(blank=True)
-    
+
     original_filename = models.CharField(max_length=255, blank=True)
     file_size = models.PositiveIntegerField(default=0)
     file_hash = models.CharField(max_length=64, blank=True)
@@ -93,21 +99,51 @@ class Batch(models.Model):
     total_transactions = models.PositiveIntegerField(default=0)
     valid_transactions = models.PositiveIntegerField(default=0)
     invalid_transactions = models.PositiveIntegerField(default=0)
-    
+
     status = models.CharField(max_length=50, choices=Status.choices, default=Status.DRAFT)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='batches')
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     submitted_at = models.DateTimeField(null=True, blank=True)
     processed_at = models.DateTimeField(null=True, blank=True)
-    
+
+    # -------------------------------------------------------------------------
+    # T24 tracking fields
+    # -------------------------------------------------------------------------
+    # t24_ofs_filename: the exact filename written to BATCHPROCESS/ on the T24
+    #   server. Persisted to the DB BEFORE the SFTP upload fires so it is always
+    #   recoverable if results polling times out.  If you see a batch stuck in
+    #   PROCESSING, check this field to find the file on the server.
+    #
+    # t24_submitted_at: timestamp of when the OFS file was generated and sent.
+    #   Useful for audit and for diagnosing stuck batches.
+    #
+    # Both fields are written by t24_integration._save_ofs_filename().
+    # Add them to your database with the migration file supplied separately
+    # (0002_batch_t24_fields.py).
+    # -------------------------------------------------------------------------
+    t24_ofs_filename = models.CharField(
+        max_length=255,
+        blank=True,
+        default='',
+        help_text=(
+            'OFS filename uploaded to T24 BATCHPROCESS/. '
+            'Recorded before upload so it is recoverable on timeout.'
+        ),
+    )
+    t24_submitted_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text='Timestamp when the OFS file was submitted to T24.',
+    )
+
     class Meta:
         db_table = 'batches'
         ordering = ['-created_at']
-    
+
     def __str__(self):
         return f"{self.reference_number} - {self.name}"
-    
+
     def save(self, *args, **kwargs):
         if not self.reference_number:
             import random
@@ -115,112 +151,267 @@ class Batch(models.Model):
             date_str = timezone.now().strftime('%Y%m%d')
             random_suffix = ''.join(random.choices(string.digits, k=6))
             self.reference_number = f"BATCH-{date_str}-{random_suffix}"
-        
+
         if self.csv_content and not self.file_size:
             self.file_size = len(self.csv_content)
-        
+
         super().save(*args, **kwargs)
-    
+
     def update_statistics(self):
-        """Update batch statistics from related transactions"""
+        """Update batch statistics from related transactions."""
         self.total_transactions = self.transactions.count()
-        self.total_amount = self.transactions.aggregate(total=models.Sum('amount'))['total'] or Decimal('0.00')
+        self.total_amount = self.transactions.aggregate(
+            total=models.Sum('amount')
+        )['total'] or Decimal('0.00')
         self.valid_transactions = self.transactions.filter(is_valid=True).count()
         self.invalid_transactions = self.transactions.filter(is_valid=False).count()
-        self.save(update_fields=['total_transactions', 'total_amount', 'valid_transactions', 'invalid_transactions'])
-    
+        self.save(update_fields=[
+            'total_transactions', 'total_amount',
+            'valid_transactions', 'invalid_transactions',
+        ])
+
     def can_user_approve(self, user):
-        """Check if user is in approval members for this batch"""
+        """Check if user is in approval members for this batch."""
         return BatchApprovalMember.objects.filter(
             approval_group__batch=self,
             user=user,
             has_approved=False
         ).exists()
-    
+
     def submit_for_approval(self, user):
-        """Submit batch for approval"""
+        """Submit batch for approval."""
         if self.status != self.Status.DRAFT:
             raise ValueError(f"Cannot submit batch with status {self.status}")
-        
         self.status = self.Status.PENDING_APPROVAL
         self.submitted_at = timezone.now()
         self.save()
-    
+
     def approve(self, user):
-        """Approve batch"""
-        if self.status != self.Status.PENDING_APPROVAL:
+        """
+        Direct approve (bypasses T24 gate — use only for admin overrides).
+        Normal approval flow goes through update_approval_status().
+        """
+        if self.status not in (self.Status.PENDING_APPROVAL, self.Status.PROCESSING):
             raise ValueError(f"Cannot approve batch with status {self.status}")
-        
         self.status = self.Status.APPROVED
         self.save()
 
     def update_approval_status(self):
-        """Promote the batch to approved once every approval group is complete."""
-        with transaction.atomic():
+        """
+        Promote the batch to APPROVED once every approval group is complete.
+
+        T24 Integration Gate
+        --------------------
+        send_batch_to_t24() is called once all groups are approved. It:
+          1. Atomically transitions the batch PENDING_APPROVAL → PROCESSING
+             using SELECT FOR UPDATE before any network call. This is the
+             primary guard against double-sending — any concurrent call that
+             reaches this point will find status=PROCESSING and raise
+             T24SendError immediately.
+          2. Persists the OFS filename to batch.t24_ofs_filename BEFORE
+             uploading so it is recoverable if results polling times out.
+          3. Uploads the OFS file to T24's BATCHPROCESS/ directory.
+          4. Polls BATCHPROCESSED/ for the results file.
+          5. Parses OFS results and writes FT IDs to BatchTransaction rows.
+          6. Archives the OFS file from BATCHPROCESS/ → BATCHARCHIVE/.
+
+        This method then sets the final status:
+          PROCESSING → APPROVED   (all transactions succeeded)
+          PROCESSING → REJECTED   (any transaction failed or T24 error)
+
+        The batch is marked APPROVED after the OFS file is successfully uploaded
+        to T24. Result polling is handled separately by the recovery/background
+        command so the user approval request does not remain loading.
+        """
+        from django.db import transaction as db_transaction
+
+        with db_transaction.atomic():
             batch = Batch.objects.select_for_update().get(pk=self.pk)
-            
-            # Re-lock all groups to ensure we have the latest state
-            groups = list(BatchApprovalGroup.objects.filter(batch=batch).select_for_update())
-            
-            logger.info(f"Batch {batch.id} update_approval_status: {len(groups)} groups | current status={batch.status}")
+            groups = list(
+                BatchApprovalGroup.objects.filter(batch=batch).select_for_update()
+            )
+
+            logger.info(
+                "Batch %s update_approval_status: %d groups | current status=%s",
+                batch.id, len(groups), batch.status,
+            )
 
             if not groups:
-                logger.warning(f"Batch {batch.id} has no approval groups")
+                logger.warning("Batch %s has no approval groups", batch.id)
                 return False
 
-            # Check if all groups have their required approvals
-            group_statuses = [(g.id, g.is_approved) for g in groups]
-            logger.info(f"Batch {batch.id} group statuses: {group_statuses}")
-            
-            all_groups_approved = all(group.is_approved for group in groups)
-            
-            logger.info(f"Batch {batch.id} all_groups_approved={all_groups_approved}")
-            
+            # Repair stale group flags from actual approval counts.
+            for group in groups:
+                group_complete = group.approvals_count >= group.required_approvals
+                if group.is_approved != group_complete:
+                    group.is_approved = group_complete
+                    group.approved_at = timezone.now() if group_complete else None
+                    group.save(update_fields=['is_approved', 'approved_at'])
+
+            all_groups_approved = all(
+                g.approvals_count >= g.required_approvals for g in groups
+            )
+
+            logger.info("Batch %s all_groups_approved=%s", batch.id, all_groups_approved)
+
             if not all_groups_approved:
-                logger.info(f"Batch {batch.id} not all groups approved, returning")
+                logger.info("Batch %s not all groups approved, returning", batch.id)
                 return False
 
-            # If batch is pending approval and all groups are done, approve it
-            if batch.status == Batch.Status.PENDING_APPROVAL:
+            if batch.status != Batch.Status.PENDING_APPROVAL:
+                # Could be PROCESSING (concurrent call already claimed it) or
+                # any terminal status.  Either way — do nothing.
+                logger.info(
+                    "Batch %s not in PENDING_APPROVAL (current=%s), skipping",
+                    batch.id, batch.status,
+                )
+                return False
+
+            batch_id        = batch.id
+            batch_reference = batch.reference_number
+
+        # Release the DB lock before the T24 network call.
+        # send_batch_to_t24() re-acquires its own SELECT FOR UPDATE lock
+        # atomically before doing anything — that is the real double-send guard.
+        logger.info("Batch %s: all groups approved — submitting to T24.", batch_id)
+
+        try:
+            from .t24_integration import send_batch_to_t24, T24SendError
+        except ImportError:
+            # T24 module not installed — approve without the gate (dev / test).
+            logger.warning(
+                "Batch %s: t24_integration module not found; skipping T24 gate.",
+                batch_id,
+            )
+            with db_transaction.atomic():
+                batch = Batch.objects.select_for_update().get(pk=batch_id)
+                if batch.status != Batch.Status.PENDING_APPROVAL:
+                    return False
                 batch.status = Batch.Status.APPROVED
                 batch.save(update_fields=['status', 'updated_at'])
-                logger.info(f"Batch {batch.id} TRANSITIONED to APPROVED")
-                return True
-            else:
-                logger.info(f"Batch {batch.id} not in PENDING_APPROVAL status, current={batch.status}")
+            logger.info("Batch %s TRANSITIONED to APPROVED (no T24 gate)", batch_id)
+            return True
+
+        try:
+            batch_for_t24 = Batch.objects.get(pk=batch_id)
+            # send_batch_to_t24 atomically claims PENDING_APPROVAL → PROCESSING,
+            # uploads the OFS file, and returns immediately. Result polling is
+            # handled by recover_t24_processing_batches/background operations.
+            success_count, failure_count = send_batch_to_t24(batch_for_t24, wait_for_results=False)
+
+        except Exception as exc:
+            logger.exception("Batch %s: T24 submission failed: %s", batch_id, exc)
+            with db_transaction.atomic():
+                batch = Batch.objects.select_for_update().get(pk=batch_id)
+                batch.status = Batch.Status.REJECTED
+                batch.save(update_fields=['status', 'updated_at'])
+            raise ValueError(
+                f"T24 submission failed for batch {batch_reference}: {exc}"
+            ) from exc
+
+        if failure_count > 0:
+            logger.error(
+                "Batch %s: %d T24 transaction(s) failed — batch REJECTED.",
+                batch_id, failure_count,
+            )
+            with db_transaction.atomic():
+                batch = Batch.objects.select_for_update().get(pk=batch_id)
+                batch.status = Batch.Status.REJECTED
+                batch.save(update_fields=['status', 'updated_at'])
+            raise ValueError(
+                f"{failure_count} transaction(s) failed in T24 for batch "
+                f"{batch_reference}. Batch has been rejected."
+            )
+
+        # All transactions succeeded — set final status to APPROVED.
+        # Guard: only overwrite PROCESSING; if something else changed the
+        # status during the T24 call (manual intervention etc.) do not clobber it.
+        with db_transaction.atomic():
+            batch = Batch.objects.select_for_update().get(pk=batch_id)
+            if batch.status != Batch.Status.PROCESSING:
+                logger.warning(
+                    "Batch %s: expected PROCESSING before setting APPROVED, "
+                    "found '%s' — not overwriting.",
+                    batch_id, batch.status,
+                )
                 return False
-    
+            batch.status       = Batch.Status.APPROVED
+            batch.processed_at = timezone.now()
+            batch.save(update_fields=['status', 'processed_at', 'updated_at'])
+
+        logger.info(
+            "Batch %s TRANSITIONED to APPROVED — %d transaction(s) succeeded.",
+            batch_id, success_count,
+        )
+        return True
+
     def reject(self, user):
-        """Reject batch"""
-        if self.status != self.Status.PENDING_APPROVAL:
+        """Reject batch."""
+        if self.status not in (self.Status.PENDING_APPROVAL, self.Status.PROCESSING):
             raise ValueError(f"Cannot reject batch with status {self.status}")
-        
         self.status = self.Status.REJECTED
         self.save()
-    
+
     def process_batch(self, user):
-        """Process batch"""
+        """Mark batch as processed after APPROVED."""
         if self.status != self.Status.APPROVED:
             raise ValueError(f"Cannot process batch with status {self.status}")
-        
         self.status = self.Status.PROCESSED
         self.processed_at = timezone.now()
         self.save()
-    
+
     @property
     def approval_progress(self):
         groups = self.approval_groups.all()
         if not groups:
             return None
-        
-        total_groups = groups.count()
+        total_groups     = groups.count()
         completed_groups = groups.filter(is_approved=True).count()
-        
         return {
-            'total_groups': total_groups,
+            'total_groups':     total_groups,
             'completed_groups': completed_groups,
-            'percentage': (completed_groups / total_groups * 100) if total_groups > 0 else 0
+            'percentage':       (completed_groups / total_groups * 100) if total_groups > 0 else 0,
         }
+
+
+class BatchT24Submission(models.Model):
+    """Durable audit record for each OFS submission attempt sent to T24."""
+
+    class Status(models.TextChoices):
+        CREATED = 'created', 'Created'
+        UPLOADED = 'uploaded', 'Uploaded'
+        RESULTS_APPLIED = 'results_applied', 'Results Applied'
+        FAILED = 'failed', 'Failed'
+        MANUAL_REVIEW = 'manual_review', 'Manual Review Required'
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    batch = models.ForeignKey(Batch, on_delete=models.CASCADE, related_name='t24_submissions')
+    ofs_filename = models.CharField(max_length=255, db_index=True)
+    remote_path = models.CharField(max_length=500, blank=True)
+    ofs_sha256 = models.CharField(max_length=64, db_index=True)
+    ofs_message = models.TextField(help_text='Exact OFS payload submitted to T24.')
+    transaction_count = models.PositiveIntegerField(default=0)
+    status = models.CharField(max_length=30, choices=Status.choices, default=Status.CREATED)
+    uploaded_at = models.DateTimeField(null=True, blank=True)
+    results_received_at = models.DateTimeField(null=True, blank=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+    last_checked_at = models.DateTimeField(null=True, blank=True)
+    error_message = models.TextField(blank=True)
+    results_content = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'batch_t24_submissions'
+        ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['batch', '-created_at']),
+            models.Index(fields=['status', 'uploaded_at']),
+            models.Index(fields=['ofs_filename']),
+        ]
+
+    def __str__(self):
+        return f"{self.batch.reference_number} - {self.ofs_filename} ({self.status})"
 
 
 class BatchTransaction(models.Model):
@@ -228,46 +419,55 @@ class BatchTransaction(models.Model):
     Individual transaction from CSV.
     Format: source_account, beneficiary_account, amount, reference
     """
-    
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     batch = models.ForeignKey(Batch, on_delete=models.CASCADE, related_name='transactions')
-    
-    source_account = models.CharField(max_length=50, db_index=True)
+
+    source_account      = models.CharField(max_length=50, db_index=True)
     beneficiary_account = models.CharField(max_length=50, db_index=True)
-    amount = models.DecimalField(max_digits=20, decimal_places=2, validators=[MinValueValidator(Decimal('0.01'))])
+    amount              = models.DecimalField(
+        max_digits=20, decimal_places=2,
+        validators=[MinValueValidator(Decimal('0.01'))],
+    )
     reference = models.CharField(max_length=100, db_index=True)
-    
+
     beneficiary_name = models.CharField(max_length=200, blank=True)
-    narration = models.TextField(blank=True)
-    
-    row_number = models.PositiveIntegerField()
-    is_valid = models.BooleanField(default=True)
+    narration        = models.TextField(blank=True)
+
+    row_number        = models.PositiveIntegerField()
+    is_valid          = models.BooleanField(default=True)
     validation_errors = models.JSONField(default=list, blank=True)
-    
-    validated_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name='validated_transactions')
+
+    validated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        null=True, blank=True, related_name='validated_transactions',
+    )
     validated_at = models.DateTimeField(null=True, blank=True)
-    
+
     status = models.CharField(max_length=20, default='pending', choices=[
-        ('pending', 'Pending'),
+        ('pending',    'Pending'),
         ('processing', 'Processing'),
-        ('completed', 'Completed'),
-        ('failed', 'Failed'),
+        ('completed',  'Completed'),
+        ('failed',     'Failed'),
     ])
     processing_message = models.CharField(max_length=500, blank=True)
-    processed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name='processed_transactions')
+    processed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        null=True, blank=True, related_name='processed_transactions',
+    )
     processed_at = models.DateTimeField(null=True, blank=True)
-    
-    external_reference = models.CharField(max_length=100, blank=True)
+
+    external_reference   = models.CharField(max_length=100, blank=True)
     reconciliation_status = models.CharField(max_length=20, default='pending', choices=[
-        ('pending', 'Pending'),
-        ('matched', 'Matched'),
+        ('pending',    'Pending'),
+        ('matched',    'Matched'),
         ('reconciled', 'Reconciled'),
-        ('failed', 'Failed')
+        ('failed',     'Failed'),
     ])
-    
+
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
-    
+
     class Meta:
         db_table = 'batch_transactions'
         ordering = ['batch', 'row_number']
@@ -280,25 +480,20 @@ class BatchTransaction(models.Model):
             models.Index(fields=['reference']),
             models.Index(fields=['reconciliation_status']),
         ]
-    
+
     def __str__(self):
         return f"{self.batch.reference_number} - Row {self.row_number}: {self.reference}"
-    
+
     def validate_transaction(self):
         errors = []
-        
         if self.amount <= 0:
             errors.append("Amount must be greater than zero")
-        
         if not self.source_account:
             errors.append("Source account is required")
-        
         if not self.beneficiary_account:
             errors.append("Beneficiary account is required")
-        
         if not self.reference:
             errors.append("Reference is required")
-        
         self.validation_errors = errors
         self.is_valid = len(errors) == 0
         self.save(update_fields=['is_valid', 'validation_errors'])
@@ -309,80 +504,99 @@ class BatchApprovalGroup(models.Model):
     """
     Approval group (e.g., "Finance Team", "Management Team")
     """
-    
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     batch = models.ForeignKey(Batch, on_delete=models.CASCADE, related_name='approval_groups')
     group_order = models.PositiveIntegerField()
-    group_name = models.CharField(max_length=100)
-    required_approvals = models.PositiveIntegerField(default=1, validators=[MinValueValidator(1), MaxValueValidator(10)])
-    
+    group_name  = models.CharField(max_length=100)
+    required_approvals = models.PositiveIntegerField(
+        default=1, validators=[MinValueValidator(1), MaxValueValidator(10)]
+    )
+
     is_approved = models.BooleanField(default=False)
     approved_at = models.DateTimeField(null=True, blank=True)
-    approved_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name='approved_groups')
-    
+    approved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        null=True, blank=True, related_name='approved_groups',
+    )
+
     created_at = models.DateTimeField(auto_now_add=True)
-    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='created_approval_groups')
-    
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name='created_approval_groups',
+    )
+
     class Meta:
         db_table = 'batch_approval_groups'
         ordering = ['batch', 'group_order']
         unique_together = [['batch', 'group_order']]
-    
+
     def __str__(self):
         return f"{self.batch.reference_number} - {self.group_name}"
-    
+
     @property
     def approvals_count(self):
         return self.members.filter(has_approved=True).count()
-    
+
     @property
     def can_proceed(self):
         return self.approvals_count >= self.required_approvals
-    
+
     def check_and_update_status(self):
-        """Check if this group has met its approval requirement and mark as approved if so.
-        Always calls batch.update_approval_status() to check if batch can transition to approved."""
+        """
+        Mark this group approved if it has reached its minimum, then ask the
+        batch whether it can now transition to APPROVED (via T24).
+        """
         with transaction.atomic():
-            group = BatchApprovalGroup.objects.select_for_update().get(pk=self.pk)
+            group    = BatchApprovalGroup.objects.select_for_update().get(pk=self.pk)
             approvals = group.approvals_count
-            required = group.required_approvals
-            
-            logger.info(f"Group {group.id} check_and_update_status: {approvals}/{required} | is_approved={group.is_approved}")
-            
-            # If this group hasn't reached its minimum yet, mark it as approved now if it does
+            required  = group.required_approvals
+
+            logger.info(
+                "Group %s check_and_update_status: %s/%s | is_approved=%s",
+                group.id, approvals, required, group.is_approved,
+            )
+
             if not group.is_approved and approvals >= required:
                 group.is_approved = True
                 group.approved_at = timezone.now()
                 group.save(update_fields=['is_approved', 'approved_at'])
-                logger.info(f"Group {group.id} marked as APPROVED")
-            
-            # Always check if the batch can transition to approved
-            # This handles the case where one group just reached its minimum,
-            # and now all groups might be complete
-            logger.info(f"Group {group.id} calling batch.update_approval_status()")
+                logger.info("Group %s marked as APPROVED", group.id)
+
+            logger.info("Group %s calling batch.update_approval_status()", group.id)
             group.batch.update_approval_status()
 
 
 class BatchApprovalMember(models.Model):
     """
     Individual approver within a group.
-    If a user is in this table, they can approve the batch.
     """
-    
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    approval_group = models.ForeignKey(BatchApprovalGroup, on_delete=models.CASCADE, related_name='members')
-    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='batch_approval_members')
-    
+    approval_group = models.ForeignKey(
+        BatchApprovalGroup, on_delete=models.CASCADE, related_name='members'
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+        related_name='batch_approval_members',
+    )
+
     has_approved = models.BooleanField(default=False)
-    approved_at = models.DateTimeField(null=True, blank=True)
-    comments = models.TextField(blank=True)
-    
-    delegated_to = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name='delegated_approvals')
+    approved_at  = models.DateTimeField(null=True, blank=True)
+    comments     = models.TextField(blank=True)
+
+    delegated_to = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        null=True, blank=True, related_name='delegated_approvals',
+    )
     delegated_at = models.DateTimeField(null=True, blank=True)
-    delegated_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name='delegations_made')
-    
+    delegated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        null=True, blank=True, related_name='delegations_made',
+    )
+
     created_at = models.DateTimeField(auto_now_add=True)
-    
+
     class Meta:
         db_table = 'batch_approval_members'
         unique_together = [['approval_group', 'user']]
@@ -390,7 +604,7 @@ class BatchApprovalMember(models.Model):
             models.Index(fields=['user', 'has_approved']),
             models.Index(fields=['approval_group', 'has_approved']),
         ]
-    
+
     def __str__(self):
         return f"{self.approval_group.group_name} - {self.user.get_full_name()}"
 
@@ -400,7 +614,7 @@ class BatchApprovalMember(models.Model):
 
     @property
     def initials(self):
-        full_name = self.full_name
+        full_name  = self.full_name
         name_parts = full_name.split() if full_name else []
         return ''.join(p[0] for p in name_parts if p) if name_parts else ''
 
@@ -417,57 +631,77 @@ class BatchApprovalMember(models.Model):
                 return active_role.role.name
         except Exception:
             pass
-
         role_obj = self.user.roles.first()
         return role_obj.name if role_obj else ''
 
     def save(self, *args, **kwargs):
         super().save(*args, **kwargs)
-    
+
     def approve(self, user, comments=''):
-        """Record approval from this member"""
+        """
+        Record approval from this member.
+
+        The member row is saved inside a short atomic block so the DB writer
+        lock (critical on SQLite) is released before the group/batch status
+        checks and the T24 network call.
+        """
         with transaction.atomic():
-            member = BatchApprovalMember.objects.select_for_update().select_related('approval_group__batch', 'user').get(pk=self.pk)
+            member = (
+                BatchApprovalMember.objects
+                .select_for_update()
+                .select_related('approval_group__batch', 'user')
+                .get(pk=self.pk)
+            )
 
             if member.has_approved:
-                logger.info(f"Member {member.id} already approved, skipping")
+                logger.info("Member %s already approved, skipping", member.id)
                 return False
 
             if user != member.user:
-                raise PermissionError(f"User {user} is not authorized to approve for {member.user}")
+                raise PermissionError(
+                    f"User {user} is not authorized to approve for {member.user}"
+                )
 
             member.has_approved = True
-            member.approved_at = timezone.now()
-            member.comments = comments
+            member.approved_at  = timezone.now()
+            member.comments     = comments
             member.save(update_fields=['has_approved', 'approved_at', 'comments'])
-            
-            logger.info(f"Member {member.id} approved | Group: {member.approval_group.id} | Batch: {member.approval_group.batch.id}")
 
-            # Get the approval group and check if group is complete
-            group = member.approval_group
-            group.check_and_update_status()
-            return True
+            group    = member.approval_group
+            batch_id = group.batch_id
+            logger.info(
+                "Member %s approved | Group: %s | Batch: %s",
+                member.id, group.id, batch_id,
+            )
+
+        # Short transaction committed — now check group / batch status.
+        # update_approval_status() will make its own atomic claim on the batch.
+        group.check_and_update_status()
+        return True
 
 
 class BatchSupportingDocument(models.Model):
     """
-    Supporting documents attached to a batch
+    Supporting documents attached to a batch.
     """
-    
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     batch = models.ForeignKey(Batch, on_delete=models.CASCADE, related_name='supporting_documents')
-    label = models.CharField(max_length=200)
+    label             = models.CharField(max_length=200)
     original_filename = models.CharField(max_length=255)
-    file_size = models.PositiveIntegerField(default=0)
-    file_type = models.CharField(max_length=20)
-    file_hash = models.CharField(max_length=64, blank=True)
-    document_data = models.BinaryField(blank=True, null=True)
-    
+    file_size         = models.PositiveIntegerField(default=0)
+    file_type         = models.CharField(max_length=20)
+    file_hash         = models.CharField(max_length=64, blank=True)
+    document_data     = models.BinaryField(blank=True, null=True)
+
     version = models.PositiveIntegerField(default=1)
-    
-    uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='uploaded_documents')
+
+    uploaded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name='uploaded_documents',
+    )
     uploaded_at = models.DateTimeField(auto_now_add=True)
-    
+
     class Meta:
         db_table = 'batch_supporting_documents'
         ordering = ['-uploaded_at']
@@ -475,10 +709,10 @@ class BatchSupportingDocument(models.Model):
             models.Index(fields=['batch', 'uploaded_at']),
             models.Index(fields=['uploaded_by']),
         ]
-    
+
     def __str__(self):
         return f"{self.batch.reference_number} - {self.label}"
-    
+
     def save(self, *args, **kwargs):
         if self.document_data and not self.file_size:
             self.file_size = len(self.document_data)
@@ -489,43 +723,49 @@ class BatchSupportingDocument(models.Model):
 
 class BatchAuditLog(models.Model):
     """
-    Audit trail for all batch actions
+    Audit trail for all batch actions.
     """
-    
+
     class Action(models.TextChoices):
-        CREATE = 'create', 'Batch Created'
-        UPDATE = 'update', 'Batch Updated'
-        SUBMIT = 'submit', 'Batch Submitted'
-        APPROVE_GROUP = 'approve_group', 'Group Approved'
-        APPROVE_MEMBER = 'approve_member', 'Member Approved'
-        APPROVE = 'approve', 'Batch Approved'
-        REJECT = 'reject', 'Batch Rejected'
-        PROCESS = 'process', 'Batch Processed'
-        UPLOAD_DOCUMENT = 'upload_document', 'Document Uploaded'
-        DELETE_DOCUMENT = 'delete_document', 'Document Deleted'
-        DOWNLOAD_CSV = 'download_csv', 'CSV Downloaded'
+        CREATE               = 'create',               'Batch Created'
+        UPDATE               = 'update',               'Batch Updated'
+        SUBMIT               = 'submit',               'Batch Submitted'
+        APPROVE_GROUP        = 'approve_group',        'Group Approved'
+        APPROVE_MEMBER       = 'approve_member',       'Member Approved'
+        APPROVE              = 'approve',              'Batch Approved'
+        REJECT               = 'reject',               'Batch Rejected'
+        PROCESS              = 'process',              'Batch Processed'
+        UPLOAD_DOCUMENT      = 'upload_document',      'Document Uploaded'
+        DELETE_DOCUMENT      = 'delete_document',      'Document Deleted'
+        DOWNLOAD_CSV         = 'download_csv',         'CSV Downloaded'
         VALIDATE_TRANSACTION = 'validate_transaction', 'Transaction Validated'
-        PROCESS_TRANSACTION = 'process_transaction', 'Transaction Processed'
-        CANCEL = 'cancel', 'Batch Cancelled'
-    
+        PROCESS_TRANSACTION  = 'process_transaction',  'Transaction Processed'
+        CANCEL               = 'cancel',               'Batch Cancelled'
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    batch = models.ForeignKey(Batch, on_delete=models.CASCADE, related_name='audit_logs')
-    action = models.CharField(max_length=50, choices=Action.choices)
-    performed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='batch_audit_logs')
+    batch        = models.ForeignKey(Batch, on_delete=models.CASCADE, related_name='audit_logs')
+    action       = models.CharField(max_length=50, choices=Action.choices)
+    performed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name='batch_audit_logs',
+    )
     performed_at = models.DateTimeField(auto_now_add=True)
-    ip_address = models.GenericIPAddressField(null=True, blank=True)
-    user_agent = models.CharField(max_length=500, blank=True)
-    session_id = models.CharField(max_length=100, blank=True)
-    request_id = models.UUIDField(default=uuid.uuid4, editable=False)
-    details = models.JSONField(default=dict, blank=True)
+    ip_address   = models.GenericIPAddressField(null=True, blank=True)
+    user_agent   = models.CharField(max_length=500, blank=True)
+    session_id   = models.CharField(max_length=100, blank=True)
+    request_id   = models.UUIDField(default=uuid.uuid4, editable=False)
+    details        = models.JSONField(default=dict, blank=True)
     previous_state = models.JSONField(default=dict, blank=True)
-    new_state = models.JSONField(default=dict, blank=True)
-    
-    is_reviewed = models.BooleanField(default=False)
-    reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name='reviewed_logs')
-    reviewed_at = models.DateTimeField(null=True, blank=True)
-    review_comments = models.TextField(blank=True)
-    
+    new_state      = models.JSONField(default=dict, blank=True)
+
+    is_reviewed     = models.BooleanField(default=False)
+    reviewed_by     = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        null=True, blank=True, related_name='reviewed_logs',
+    )
+    reviewed_at      = models.DateTimeField(null=True, blank=True)
+    review_comments  = models.TextField(blank=True)
+
     class Meta:
         db_table = 'batch_audit_logs'
         ordering = ['-performed_at']
@@ -536,47 +776,63 @@ class BatchAuditLog(models.Model):
             models.Index(fields=['request_id']),
             models.Index(fields=['performed_at']),
         ]
-    
+
     def __str__(self):
-        return f"{self.batch.reference_number} - {self.get_action_display()} by {self.performed_by}"
-    
+        return (
+            f"{self.batch.reference_number} - "
+            f"{self.get_action_display()} by {self.performed_by}"
+        )
+
     @classmethod
-    def log_action(cls, batch, action, performed_by, ip_address=None, user_agent=None, 
+    def log_action(cls, batch, action, performed_by, ip_address=None, user_agent=None,
                    session_id=None, details=None, previous_state=None, new_state=None):
         return cls.objects.create(
-            batch=batch,
-            action=action,
-            performed_by=performed_by,
-            ip_address=ip_address or '',
-            user_agent=user_agent or '',
-            session_id=session_id or '',
-            details=details or {},
-            previous_state=previous_state or {},
-            new_state=new_state or {}
+            batch          = batch,
+            action         = action,
+            performed_by   = performed_by,
+            ip_address     = ip_address or '',
+            user_agent     = user_agent or '',
+            session_id     = session_id or '',
+            details        = details or {},
+            previous_state = previous_state or {},
+            new_state      = new_state or {},
         )
 
 
 class BatchComment(models.Model):
     """
-    Comments and discussions on batches
+    Comments and discussions on batches.
     """
-    
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+
+    id    = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     batch = models.ForeignKey(Batch, on_delete=models.CASCADE, related_name='comments')
-    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='batch_comments')
+    user  = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name='batch_comments',
+    )
     comment = models.TextField()
-    
-    parent = models.ForeignKey('self', on_delete=models.CASCADE, null=True, blank=True, related_name='replies')
-    mentioned_users = models.ManyToManyField(settings.AUTH_USER_MODEL, blank=True, related_name='mentioned_in_comments')
-    
+
+    parent = models.ForeignKey(
+        'self', on_delete=models.CASCADE, null=True, blank=True, related_name='replies'
+    )
+    mentioned_users = models.ManyToManyField(
+        settings.AUTH_USER_MODEL, blank=True, related_name='mentioned_in_comments'
+    )
+
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
-    edited_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name='edited_comments')
-    edited_at = models.DateTimeField(null=True, blank=True)
+    edited_by  = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        null=True, blank=True, related_name='edited_comments',
+    )
+    edited_at  = models.DateTimeField(null=True, blank=True)
     is_deleted = models.BooleanField(default=False)
-    deleted_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name='deleted_comments')
+    deleted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        null=True, blank=True, related_name='deleted_comments',
+    )
     deleted_at = models.DateTimeField(null=True, blank=True)
-    
+
     class Meta:
         db_table = 'batch_comments'
         ordering = ['created_at']
@@ -585,17 +841,16 @@ class BatchComment(models.Model):
             models.Index(fields=['user', 'created_at']),
             models.Index(fields=['parent']),
         ]
-    
+
     def __str__(self):
         return f"Comment by {self.user} on {self.batch.reference_number}"
-    
+
     def edit(self, new_comment, user):
-        old_comment = self.comment
-        self.comment = new_comment
+        self.comment   = new_comment
         self.edited_by = user
         self.edited_at = timezone.now()
         self.save()
-    
+
     def soft_delete(self, user):
         self.is_deleted = True
         self.deleted_by = user

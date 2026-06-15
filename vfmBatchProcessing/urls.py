@@ -24,6 +24,7 @@ urlpatterns = [
     #authoriser urls
     path('authoriser/dashboard/', views.dashboardAuthorisers, name='authoriser_dashboard'),
     path('authoriser/transactions/batch/', views.authoriseBatchTransaction, name='authoriser_batch_transactions'),
+    path('authoriser/transactions/batch/data/', views.api_authoriser_batch_payload, name='authoriser_batch_transactions_data'),
 
 
     # Shared API
@@ -45,4 +46,6 @@ urlpatterns = [
     path('batches/', views.BatchListView.as_view(), name='batch_list'),
     path('batches/<uuid:batch_id>/', views.BatchDetailView.as_view(), name='batch_detail'),
     path('normal/<path:path>/', RedirectView.as_view(url='/vfmBatchProcessing/%(path)s', permanent=True)),
+    
+
 ]

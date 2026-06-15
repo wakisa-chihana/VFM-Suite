@@ -1,0 +1,951 @@
+{% extends "vfmBatchProcessing/Athorisers/includes/base.html" %}
+
+{% block title %}Batch Processing Logs - BT-0001{% endblock %}
+
+{% block content %}
+<div class="min-h-screen dark:bg-zinc-950 px-4 py-6 md:px-8 max-w-[1400px] mx-auto transition-colors duration-300">
+
+<style>
+  /* Enhanced Animations */
+  @keyframes highEndPanelEntrance {
+    0% { opacity: 0; transform: translateY(24px) scale(0.985); filter: blur(6px); }
+    100% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+  }
+  @keyframes complexElementReveal {
+    0% { opacity: 0; transform: translateY(10px); }
+    100% { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes tabFadeIn {
+    0% { opacity: 0; transform: translateY(6px); }
+    100% { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes rowEntrance {
+    0% { opacity: 0; transform: translateX(-20px); }
+    100% { opacity: 1; transform: translateX(0); }
+  }
+  @keyframes copySuccessPulse {
+    0% { transform: scale(1); }
+    50% { transform: scale(1.3); }
+    100% { transform: scale(1); }
+  }
+  @keyframes checkmarkDraw {
+    0% { stroke-dashoffset: 20; opacity: 0; }
+    100% { stroke-dashoffset: 0; opacity: 1; }
+  }
+  @keyframes slideInRight {
+    0% { opacity: 0; transform: translateX(30px); }
+    100% { opacity: 1; transform: translateX(0); }
+  }
+  @keyframes fadeInScale {
+    0% { opacity: 0; transform: scale(0.9); }
+    100% { opacity: 1; transform: scale(1); }
+  }
+  @keyframes tabIndicatorSlide {
+    0% { transform: scaleX(0); }
+    100% { transform: scaleX(1); }
+  }
+  
+  .animate-panel-run { animation: highEndPanelEntrance 800ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+  .animate-element-run { animation: complexElementReveal 600ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+  .animate-tab-content { animation: tabFadeIn 400ms ease-out both; }
+  .animate-row { animation: rowEntrance 800ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+  .animate-copy-success { animation: copySuccessPulse 0.6s ease-out; }
+  .animate-checkmark { animation: checkmarkDraw 0.4s ease-out forwards; }
+  .animate-slide-in { animation: slideInRight 800ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+  .animate-fade-scale { animation: fadeInScale 800ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+  
+  .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+  .custom-scroll::-webkit-scrollbar-track { background: transparent; }
+  .custom-scroll::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 3px; }
+  .dark .custom-scroll::-webkit-scrollbar-thumb { background: #4b5563; }
+  
+  .copy-icon-btn {
+    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    cursor: pointer;
+    opacity: 0;
+  }
+  tr:hover .copy-icon-btn, tr:focus-within .copy-icon-btn {
+    opacity: 1;
+  }
+  .copy-icon-btn:hover {
+    transform: scale(1.15);
+  }
+  .copy-icon-btn:active {
+    transform: scale(0.95);
+  }
+  
+  .table-row-transition {
+    transition: all 300ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  
+  .tab-content {
+    transition: opacity 300ms ease-out, transform 300ms ease-out;
+  }
+  .tab-content.hidden {
+    display: none;
+  }
+  
+  .header-line {
+    border-bottom: 2px solid #e5e7eb;
+    transition: border-color 300ms ease;
+  }
+  .dark .header-line {
+    border-bottom: 2px solid #3f3f46;
+  }
+  
+  .row-line {
+    border-bottom: 1px solid #f3f4f6;
+    transition: border-color 300ms ease;
+  }
+  .dark .row-line {
+    border-bottom: 1px solid #27272a;
+  }
+  
+  .row-line-error {
+    border-bottom: 1px solid #fee2e2;
+    transition: border-color 300ms ease;
+  }
+  .dark .row-line-error {
+    border-bottom: 1px solid #3b1111;
+  }
+  
+  .row-line-success {
+    border-bottom: 1px solid #d1fae5;
+    transition: border-color 300ms ease;
+  }
+  .dark .row-line-success {
+    border-bottom: 1px solid #064e3b;
+  }
+
+  /* Focus visible styles for keyboard navigation */
+  .tab-btn:focus-visible, button:focus-visible, a:focus-visible {
+    outline: 2px solid #f97316;
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  tr:focus-within {
+    background-color: rgba(249, 115, 22, 0.05);
+  }
+
+  /* Enhanced table sizing */
+  .table-text-lg {
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+  }
+  
+  .table-padding-lg {
+    padding-top: 0.75rem;
+    padding-bottom: 0.75rem;
+  }
+</style>
+
+<!-- ═══ TOP BAR ═══ -->
+<div class="animate-element-run [animation-delay:50ms] flex items-center justify-between mb-4">
+  <div class="flex items-center gap-3">
+    <a href="/vfmBatchProcessing/transactions/batch/1/details/" class="size-8 rounded-lg bg-gradient-to-b from-white to-zinc-50 dark:from-zinc-800 dark:to-zinc-850 border border-zinc-300 dark:border-zinc-700 flex items-center justify-center shadow-[0_1px_2px_rgba(0,0,0,0.05),inset_0_1px_0_rgba(255,255,255,0.8)] dark:shadow-[0_1px_2px_rgba(0,0,0,0.3),inset_0_1px_0_rgba(255,255,255,0.05)] transition-all duration-75 hover:-translate-y-[0.5px] active:translate-y-[1.5px] cursor-pointer select-none">
+      <svg class="size-4 text-zinc-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18"/></svg>
+    </a>
+    <div>
+      <div class="flex items-center gap-2 text-[10px] text-zinc-500 uppercase tracking-wider font-semibold">BATCH PROCESSING LOGS</div>
+      <h1 class="text-sm font-bold text-zinc-900 dark:text-white tracking-tight">Monthly Payroll — BT-0001</h1>
+    </div>
+  </div>
+  <div class="flex items-center gap-2">
+    <button onclick="copyAllRecords()" id="copyAllBtn" class="copy-icon-btn inline-flex items-center justify-center size-8 rounded-lg bg-gradient-to-b from-white to-zinc-50 dark:from-zinc-800 dark:to-zinc-850 text-zinc-600 dark:text-zinc-300 border border-zinc-300 dark:border-zinc-700 shadow-[0_1.5px_2px_rgba(0,0,0,0.06),inset_0_1px_0_rgba(255,255,255,0.8)] dark:shadow-[0_1.5px_2px_rgba(0,0,0,0.3),inset_0_1px_0_rgba(255,255,255,0.05)] transition-all duration-75 hover:-translate-y-[0.5px] active:translate-y-[1.5px] cursor-pointer select-none relative" title="Copy All Records">
+      <svg id="copyAllIcon" class="size-4 transition-all duration-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0 0 13.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 0 1-.75.75H9a.75.75 0 0 1-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 0 1-2.25 2.25H6.75A2.25 2.25 0 0 1 4.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 0 1 1.927-.184"/>
+      </svg>
+      <svg id="copyAllCheck" class="size-4 absolute transition-all duration-300 hidden" fill="none" stroke="#10b981" stroke-width="2.5" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/>
+      </svg>
+    </button>
+    <button class="inline-flex items-center gap-1.5 h-8 px-3 text-[10px] font-medium bg-gradient-to-b from-orange-400 via-orange-500 to-orange-600 text-white rounded-lg border border-orange-500/80 border-t-orange-400/30 shadow-[0_2px_4px_rgba(234,88,12,0.25),inset_0_1px_0_rgba(255,255,255,0.25)] transition-all duration-75 hover:brightness-[1.03] hover:-translate-y-[0.5px] active:translate-y-[1.5px] cursor-pointer select-none">Download Full Log</button>
+  </div>
+</div>
+
+<!-- ═══ SUMMARY CARDS ═══ -->
+<div class="animate-element-run [animation-delay:100ms] grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
+  <div class="bg-white dark:bg-zinc-900 border border-zinc-200/90 dark:border-zinc-800/90 rounded-xl p-3 shadow-sm transition-all duration-2000 hover:shadow-md">
+    <div class="flex items-center gap-2.5">
+      <div class="w-8 h-8 rounded-lg bg-zinc-200 dark:bg-zinc-700 text-zinc-600 dark:text-zinc-400 flex items-center justify-center flex-shrink-0 transition-all duration-2000">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 12h16.5m-16.5 3.75h16.5M3.75 19.5h16.5M5.625 4.5h12.75a1.875 1.875 0 0 1 0 3.75H5.625a1.875 1.875 0 0 1 0-3.75Z"/></svg>
+      </div>
+      <div>
+        <div class="text-[8px] text-zinc-400 uppercase tracking-wider font-semibold">Total Records</div>
+        <div class="text-sm font-bold text-zinc-900 dark:text-white">51</div>
+      </div>
+    </div>
+  </div>
+  <div class="bg-white dark:bg-zinc-900 border border-zinc-200/90 dark:border-zinc-800/90 rounded-xl p-3 shadow-sm transition-all duration-2000 hover:shadow-md">
+    <div class="flex items-center gap-2.5">
+      <div class="w-8 h-8 rounded-lg bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center flex-shrink-0 transition-all duration-2000">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg>
+      </div>
+      <div>
+        <div class="text-[8px] text-zinc-400 uppercase tracking-wider font-semibold">Successful</div>
+        <div class="text-sm font-bold text-emerald-700 dark:text-emerald-400">48</div>
+      </div>
+    </div>
+  </div>
+  <div class="bg-white dark:bg-zinc-900 border border-red-200/90 dark:border-red-800/90 rounded-xl p-3 shadow-sm transition-all duration-2000 hover:shadow-md">
+    <div class="flex items-center gap-2.5">
+      <div class="w-8 h-8 rounded-lg bg-red-100 dark:bg-red-900/40 text-red-600 dark:text-red-400 flex items-center justify-center flex-shrink-0 animate-pulse transition-all duration-2000">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z"/></svg>
+      </div>
+      <div>
+        <div class="text-[8px] text-zinc-400 uppercase tracking-wider font-semibold">Failed</div>
+        <div class="text-sm font-bold text-red-700 dark:text-red-400">3</div>
+      </div>
+    </div>
+  </div>
+  <div class="bg-white dark:bg-zinc-900 border border-zinc-200/90 dark:border-zinc-800/90 rounded-xl p-3 shadow-sm transition-all duration-2000 hover:shadow-md">
+    <div class="flex items-center gap-2.5">
+      <div class="w-8 h-8 rounded-lg bg-amber-100 dark:bg-amber-900/40 text-amber-600 dark:text-amber-400 flex items-center justify-center flex-shrink-0 transition-all duration-2000">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v12m-3-2.818.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>
+      </div>
+      <div>
+        <div class="text-[8px] text-zinc-400 uppercase tracking-wider font-semibold">Total Value</div>
+        <div class="text-sm font-bold text-zinc-900 dark:text-white">MWK 163.9M</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+
+
+<!-- ═══ MAIN CONTENT WITH TABS ═══ -->
+<div class="animate-panel-run relative overflow-hidden rounded-xl bg-white dark:bg-zinc-900 shadow-[0_4px_12px_-4px_rgba(0,0,0,0.03),inset_0_1px_0_rgba(255,255,255,0.9)] dark:shadow-[0_4px_12px_-4px_rgba(0,0,0,0.2),inset_0_1px_0_rgba(255,255,255,0.04)] transition-all duration-300">
+  
+  <!-- Tab Navigation -->
+  <div class="bg-zinc-50/80 dark:bg-zinc-800/30 transition-all duration-300" role="tablist" aria-label="Batch log tabs">
+    <div class="flex items-center px-4">
+      <button onclick="switchTab('all')" id="tab-all" role="tab" aria-selected="true" aria-controls="content-all"
+              class="tab-btn px-5 py-3.5 text-[11px] font-semibold border-b-2 border-orange-500 text-orange-600 dark:text-orange-400 transition-all duration-300">
+        <span class="flex items-center gap-1.5">All Records <span class="tab-count bg-zinc-200 dark:bg-zinc-700 text-zinc-600 dark:text-zinc-400 px-1.5 py-0.5 rounded text-[10px] transition-all duration-300">51</span></span>
+      </button>
+      <button onclick="switchTab('successful')" id="tab-successful" role="tab" aria-selected="false" aria-controls="content-successful"
+              class="tab-btn px-5 py-3.5 text-[11px] font-semibold border-b-2 border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-300 transition-all duration-300">
+        <span class="flex items-center gap-1.5">Successful <span class="tab-count bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-400 px-1.5 py-0.5 rounded text-[10px] transition-all duration-300">48</span></span>
+      </button>
+      <button onclick="switchTab('errors')" id="tab-errors" role="tab" aria-selected="false" aria-controls="content-errors"
+              class="tab-btn px-5 py-3.5 text-[11px] font-semibold border-b-2 border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-300 transition-all duration-300">
+        <span class="flex items-center gap-1.5">Failed <span class="tab-count bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-400 px-1.5 py-0.5 rounded text-[10px] transition-all duration-300">3</span></span>
+      </button>
+      <button onclick="switchTab('raw')" id="tab-raw" role="tab" aria-selected="false" aria-controls="content-raw"
+              class="tab-btn px-5 py-3.5 text-[11px] font-semibold border-b-2 border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-300 transition-all duration-300">
+        <span class="flex items-center gap-1.5">Raw Output <span class="tab-count bg-zinc-200 dark:bg-zinc-700 text-zinc-600 dark:text-zinc-400 px-1.5 py-0.5 rounded text-[10px] transition-all duration-300">51</span></span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ═══ TAB CONTENT: ALL RECORDS ═══ -->
+  <div id="content-all" role="tabpanel" aria-labelledby="tab-all" class="tab-content transition-all duration-300">
+    <div class="custom-scroll overflow-auto" style="max-height: 700px;">
+      <table class="w-full text-left transition-all duration-300">
+        <thead class="sticky top-0 z-10 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-sm transition-all duration-300">
+          <tr class="text-[10px] text-zinc-500 dark:text-zinc-400 uppercase tracking-wider font-semibold header-line transition-all duration-300">
+            <th class="py-3 px-4 w-12">#</th>
+            <th class="py-3 px-4">FT Reference</th>
+            <th class="py-3 px-4">Beneficiary</th>
+            <th class="py-3 px-4">Account No</th>
+            <th class="py-3 px-4 text-right">Amount</th>
+            <th class="py-3 px-4">Status</th>
+            <th class="py-3 px-4">Date/Time</th>
+            <th class="py-3 px-4 w-12"></th>
+          </tr>
+        </thead>
+        <tbody class="text-[11px]">
+          <!-- Error Row 1 -->
+          <tr class="animate-row [animation-delay:200ms] table-row-transition hover:bg-zinc-50/50 dark:hover:bg-zinc-800/10 transition-all duration-300 row-line row-line-error" tabindex="0">
+            <td class="py-3 px-4 text-red-500 font-mono font-semibold">1</td>
+            <td class="py-3 px-4"><span class="font-mono font-semibold text-red-600 dark:text-red-400">FT26153YJ12T</span></td>
+            <td class="py-3 px-4"><span class="text-red-500 italic">— Missing Account —</span></td>
+            <td class="py-3 px-4"><span class="font-mono text-red-500">2573666</span></td>
+            <td class="py-3 px-4 text-right"><span class="text-zinc-400">—</span></td>
+            <td class="py-3 px-4"><span class="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-semibold rounded bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-400">✕ Failed</span></td>
+            <td class="py-3 px-4 text-zinc-400">02 Jun 2026 14:24</td>
+            <td class="py-3 px-4">
+              <button onclick="copyRow(this, '1 | FT26153YJ12T | Missing Account | 2573666 | — | Failed | 02 Jun 2026 14:24')" 
+                      class="copy-icon-btn inline-flex items-center justify-center size-7 rounded hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-all duration-300" 
+                      title="Copy row (Ctrl+C)" tabindex="0" aria-label="Copy row 1">
+                <svg class="copy-icon size-4 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300 transition-all duration-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0 0 13.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 0 1-.75.75H9a.75.75 0 0 1-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 0 1-2.25 2.25H6.75A2.25 2.25 0 0 1 4.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 0 1 1.927-.184"/>
+                </svg>
+                <svg class="check-icon size-4 text-emerald-500 hidden transition-all duration-300" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/>
+                </svg>
+              </button>
+            </td>
+          </tr>
+          <!-- Success Row 2 -->
+          <tr class="animate-row [animation-delay:400ms] table-row-transition hover:bg-zinc-50/50 dark:hover:bg-zinc-800/10 transition-all duration-300 row-line row-line-success" tabindex="0">
+            <td class="py-3 px-4 text-zinc-400 font-mono">2</td>
+            <td class="py-3 px-4"><span class="font-mono font-medium text-zinc-600 dark:text-zinc-400">FT26153BD3C1</span></td>
+            <td class="py-3 px-4"><span class="font-medium text-zinc-700 dark:text-zinc-300">MITAWA KANJEZA FAST-KINGSLEY</span></td>
+            <td class="py-3 px-4"><span class="font-mono text-zinc-500">8726817</span></td>
+            <td class="py-3 px-4 text-right"><span class="font-semibold text-zinc-900 dark:text-white">MWK 500,000.00</span></td>
+            <td class="py-3 px-4"><span class="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-semibold rounded bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-400">✓ Success</span></td>
+            <td class="py-3 px-4 text-zinc-400">02 Jun 2026 14:24</td>
+            <td class="py-3 px-4">
+              <button onclick="copyRow(this, '2 | FT26153BD3C1 | MITAWA KANJEZA FAST-KINGSLEY | 8726817 | MWK 500,000.00 | Success | 02 Jun 2026 14:24')" 
+                      class="copy-icon-btn inline-flex items-center justify-center size-7 rounded hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-all duration-300" 
+                      title="Copy row (Ctrl+C)" tabindex="0" aria-label="Copy row 2">
+                <svg class="copy-icon size-4 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300 transition-all duration-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0 0 13.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 0 1-.75.75H9a.75.75 0 0 1-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 0 1-2.25 2.25H6.75A2.25 2.25 0 0 1 4.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 0 1 1.927-.184"/>
+                </svg>
+                <svg class="check-icon size-4 text-emerald-500 hidden transition-all duration-300" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/>
+                </svg>
+              </button>
+            </td>
+          </tr>
+          <!-- Success Row 3 -->
+          <tr class="animate-row [animation-delay:600ms] table-row-transition hover:bg-zinc-50/50 dark:hover:bg-zinc-800/10 transition-all duration-300 row-line row-line-success" tabindex="0">
+            <td class="py-3 px-4 text-zinc-400 font-mono">3</td>
+            <td class="py-3 px-4"><span class="font-mono font-medium text-zinc-600 dark:text-zinc-400">FT26153JRWDZ</span></td>
+            <td class="py-3 px-4"><span class="font-medium text-zinc-700 dark:text-zinc-300">TAKUMANA MPHENZI --KINGSLEY</span></td>
+            <td class="py-3 px-4"><span class="font-mono text-zinc-500">8726825</span></td>
+            <td class="py-3 px-4 text-right"><span class="font-semibold text-zinc-900 dark:text-white">MWK 500,000.00</span></td>
+            <td class="py-3 px-4"><span class="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-semibold rounded bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-400">✓ Success</span></td>
+            <td class="py-3 px-4 text-zinc-400">02 Jun 2026 14:24</td>
+            <td class="py-3 px-4">
+              <button onclick="copyRow(this, '3 | FT26153JRWDZ | TAKUMANA MPHENZI --KINGSLEY | 8726825 | MWK 500,000.00 | Success | 02 Jun 2026 14:24')" 
+                      class="copy-icon-btn inline-flex items-center justify-center size-7 rounded hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-all duration-300" 
+                      title="Copy row (Ctrl+C)" tabindex="0" aria-label="Copy row 3">
+                <svg class="copy-icon size-4 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300 transition-all duration-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0 0 13.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 0 1-.75.75H9a.75.75 0 0 1-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 0 1-2.25 2.25H6.75A2.25 2.25 0 0 1 4.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 0 1 1.927-.184"/>
+                </svg>
+                <svg class="check-icon size-4 text-emerald-500 hidden transition-all duration-300" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/>
+                </svg>
+              </button>
+            </td>
+          </tr>
+          <!-- Success Row 4 -->
+          <tr class="animate-row [animation-delay:800ms] table-row-transition hover:bg-zinc-50/50 dark:hover:bg-zinc-800/10 transition-all duration-300 row-line row-line-success" tabindex="0">
+            <td class="py-3 px-4 text-zinc-400 font-mono">4</td>
+            <td class="py-3 px-4"><span class="font-mono font-medium text-zinc-600 dark:text-zinc-400">FT261533DPSW</span></td>
+            <td class="py-3 px-4"><span class="font-medium text-zinc-700 dark:text-zinc-300">NTHEMBE KWALE FAST</span></td>
+            <td class="py-3 px-4"><span class="font-mono text-zinc-500">8232105</span></td>
+            <td class="py-3 px-4 text-right"><span class="font-semibold text-zinc-900 dark:text-white">MWK 1,100,000.00</span></td>
+            <td class="py-3 px-4"><span class="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-semibold rounded bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-400">✓ Success</span></td>
+            <td class="py-3 px-4 text-zinc-400">02 Jun 2026 14:24</td>
+            <td class="py-3 px-4">
+              <button onclick="copyRow(this, '4 | FT261533DPSW | NTHEMBE KWALE FAST | 8232105 | MWK 1,100,000.00 | Success | 02 Jun 2026 14:24')" 
+                      class="copy-icon-btn inline-flex items-center justify-center size-7 rounded hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-all duration-300" 
+                      title="Copy row (Ctrl+C)" tabindex="0" aria-label="Copy row 4">
+                <svg class="copy-icon size-4 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300 transition-all duration-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0 0 13.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 0 1-.75.75H9a.75.75 0 0 1-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 0 1-2.25 2.25H6.75A2.25 2.25 0 0 1 4.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 0 1 1.927-.184"/>
+                </svg>
+                <svg class="check-icon size-4 text-emerald-500 hidden transition-all duration-300" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/>
+                </svg>
+              </button>
+            </td>
+          </tr>
+          <!-- Success Row 5 -->
+          <tr class="animate-row [animation-delay:1000ms] table-row-transition hover:bg-zinc-50/50 dark:hover:bg-zinc-800/10 transition-all duration-300 row-line row-line-success" tabindex="0">
+            <td class="py-3 px-4 text-zinc-400 font-mono">5</td>
+            <td class="py-3 px-4"><span class="font-mono font-medium text-zinc-600 dark:text-zinc-400">FT26153K9LM2</span></td>
+            <td class="py-3 px-4"><span class="font-medium text-zinc-700 dark:text-zinc-300">CHIMWEMWE BANDA</span></td>
+            <td class="py-3 px-4"><span class="font-mono text-zinc-500">7734192</span></td>
+            <td class="py-3 px-4 text-right"><span class="font-semibold text-zinc-900 dark:text-white">MWK 750,000.00</span></td>
+            <td class="py-3 px-4"><span class="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-semibold rounded bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-400">✓ Success</span></td>
+            <td class="py-3 px-4 text-zinc-400">02 Jun 2026 14:24</td>
+            <td class="py-3 px-4">
+              <button onclick="copyRow(this, '5 | FT26153K9LM2 | CHIMWEMWE BANDA | 7734192 | MWK 750,000.00 | Success | 02 Jun 2026 14:24')" 
+                      class="copy-icon-btn inline-flex items-center justify-center size-7 rounded hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-all duration-300" 
+                      title="Copy row (Ctrl+C)" tabindex="0" aria-label="Copy row 5">
+                <svg class="copy-icon size-4 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300 transition-all duration-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0 0 13.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 0 1-.75.75H9a.75.75 0 0 1-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 0 1-2.25 2.25H6.75A2.25 2.25 0 0 1 4.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 0 1 1.927-.184"/>
+                </svg>
+                <svg class="check-icon size-4 text-emerald-500 hidden transition-all duration-300" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/>
+                </svg>
+              </button>
+            </td>
+          </tr>
+          <!-- Success Row 6 -->
+          <tr class="animate-row [animation-delay:1200ms] table-row-transition hover:bg-zinc-50/50 dark:hover:bg-zinc-800/10 transition-all duration-300 row-line row-line-success" tabindex="0">
+            <td class="py-3 px-4 text-zinc-400 font-mono">6</td>
+            <td class="py-3 px-4"><span class="font-mono font-medium text-zinc-600 dark:text-zinc-400">FT26153P7QN4</span></td>
+            <td class="py-3 px-4"><span class="font-medium text-zinc-700 dark:text-zinc-300">GRACE PHIRI</span></td>
+            <td class="py-3 px-4"><span class="font-mono text-zinc-500">6612847</span></td>
+            <td class="py-3 px-4 text-right"><span class="font-semibold text-zinc-900 dark:text-white">MWK 320,000.00</span></td>
+            <td class="py-3 px-4"><span class="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-semibold rounded bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-400">✓ Success</span></td>
+            <td class="py-3 px-4 text-zinc-400">02 Jun 2026 14:24</td>
+            <td class="py-3 px-4">
+              <button onclick="copyRow(this, '6 | FT26153P7QN4 | GRACE PHIRI | 6612847 | MWK 320,000.00 | Success | 02 Jun 2026 14:24')" 
+                      class="copy-icon-btn inline-flex items-center justify-center size-7 rounded hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-all duration-300" 
+                      title="Copy row (Ctrl+C)" tabindex="0" aria-label="Copy row 6">
+                <svg class="copy-icon size-4 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300 transition-all duration-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0 0 13.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 0 1-.75.75H9a.75.75 0 0 1-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 0 1-2.25 2.25H6.75A2.25 2.25 0 0 1 4.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 0 1 1.927-.184"/>
+                </svg>
+                <svg class="check-icon size-4 text-emerald-500 hidden transition-all duration-300" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/>
+                </svg>
+              </button>
+            </td>
+          </tr>
+          <!-- Success Row 7 -->
+          <tr class="animate-row [animation-delay:1400ms] table-row-transition hover:bg-zinc-50/50 dark:hover:bg-zinc-800/10 transition-all duration-300 row-line row-line-success" tabindex="0">
+            <td class="py-3 px-4 text-zinc-400 font-mono">7</td>
+            <td class="py-3 px-4"><span class="font-mono font-medium text-zinc-600 dark:text-zinc-400">FT26153W2ER8</span></td>
+            <td class="py-3 px-4"><span class="font-medium text-zinc-700 dark:text-zinc-300">PETER KAMANGA</span></td>
+            <td class="py-3 px-4"><span class="font-mono text-zinc-500">9912345</span></td>
+            <td class="py-3 px-4 text-right"><span class="font-semibold text-zinc-900 dark:text-white">MWK 1,450,000.00</span></td>
+            <td class="py-3 px-4"><span class="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-semibold rounded bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-400">✓ Success</span></td>
+            <td class="py-3 px-4 text-zinc-400">02 Jun 2026 14:24</td>
+            <td class="py-3 px-4">
+              <button onclick="copyRow(this, '7 | FT26153W2ER8 | PETER KAMANGA | 9912345 | MWK 1,450,000.00 | Success | 02 Jun 2026 14:24')" 
+                      class="copy-icon-btn inline-flex items-center justify-center size-7 rounded hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-all duration-300" 
+                      title="Copy row (Ctrl+C)" tabindex="0" aria-label="Copy row 7">
+                <svg class="copy-icon size-4 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300 transition-all duration-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0 0 13.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 0 1-.75.75H9a.75.75 0 0 1-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 0 1-2.25 2.25H6.75A2.25 2.25 0 0 1 4.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 0 1 1.927-.184"/>
+                </svg>
+                <svg class="check-icon size-4 text-emerald-500 hidden transition-all duration-300" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/>
+                </svg>
+              </button>
+            </td>
+          </tr>
+          <!-- Success Row 8 -->
+          <tr class="animate-row [animation-delay:1600ms] table-row-transition hover:bg-zinc-50/50 dark:hover:bg-zinc-800/10 transition-all duration-300 row-line row-line-success" tabindex="0">
+            <td class="py-3 px-4 text-zinc-400 font-mono">8</td>
+            <td class="py-3 px-4"><span class="font-mono font-medium text-zinc-600 dark:text-zinc-400">FT26153T6HY1</span></td>
+            <td class="py-3 px-4"><span class="font-medium text-zinc-700 dark:text-zinc-300">MARY NYIRENDA</span></td>
+            <td class="py-3 px-4"><span class="font-mono text-zinc-500">5543218</span></td>
+            <td class="py-3 px-4 text-right"><span class="font-semibold text-zinc-900 dark:text-white">MWK 890,000.00</span></td>
+            <td class="py-3 px-4"><span class="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-semibold rounded bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-400">✓ Success</span></td>
+            <td class="py-3 px-4 text-zinc-400">02 Jun 2026 14:24</td>
+            <td class="py-3 px-4">
+              <button onclick="copyRow(this, '8 | FT26153T6HY1 | MARY NYIRENDA | 5543218 | MWK 890,000.00 | Success | 02 Jun 2026 14:24')" 
+                      class="copy-icon-btn inline-flex items-center justify-center size-7 rounded hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-all duration-300" 
+                      title="Copy row (Ctrl+C)" tabindex="0" aria-label="Copy row 8">
+                <svg class="copy-icon size-4 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300 transition-all duration-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0 0 13.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 0 1-.75.75H9a.75.75 0 0 1-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 0 1-2.25 2.25H6.75A2.25 2.25 0 0 1 4.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 0 1 1.927-.184"/>
+                </svg>
+                <svg class="check-icon size-4 text-emerald-500 hidden transition-all duration-300" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/>
+                </svg>
+              </button>
+            </td>
+          </tr>
+          <!-- NEW: Success Row 9 -->
+          <tr class="animate-row [animation-delay:1800ms] table-row-transition hover:bg-zinc-50/50 dark:hover:bg-zinc-800/10 transition-all duration-300 row-line row-line-success" tabindex="0">
+            <td class="py-3 px-4 text-zinc-400 font-mono">9</td>
+            <td class="py-3 px-4"><span class="font-mono font-medium text-zinc-600 dark:text-zinc-400">FT26153A8KL3</span></td>
+            <td class="py-3 px-4"><span class="font-medium text-zinc-700 dark:text-zinc-300">JOHN TEMBO</span></td>
+            <td class="py-3 px-4"><span class="font-mono text-zinc-500">4421567</span></td>
+            <td class="py-3 px-4 text-right"><span class="font-semibold text-zinc-900 dark:text-white">MWK 2,100,000.00</span></td>
+            <td class="py-3 px-4"><span class="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-semibold rounded bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-400">✓ Success</span></td>
+            <td class="py-3 px-4 text-zinc-400">02 Jun 2026 14:25</td>
+            <td class="py-3 px-4">
+              <button onclick="copyRow(this, '9 | FT26153A8KL3 | JOHN TEMBO | 4421567 | MWK 2,100,000.00 | Success | 02 Jun 2026 14:25')" 
+                      class="copy-icon-btn inline-flex items-center justify-center size-7 rounded hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-all duration-300" 
+                      title="Copy row (Ctrl+C)" tabindex="0" aria-label="Copy row 9">
+                <svg class="copy-icon size-4 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300 transition-all duration-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0 0 13.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 0 1-.75.75H9a.75.75 0 0 1-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 0 1-2.25 2.25H6.75A2.25 2.25 0 0 1 4.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 0 1 1.927-.184"/>
+                </svg>
+                <svg class="check-icon size-4 text-emerald-500 hidden transition-all duration-300" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/>
+                </svg>
+              </button>
+            </td>
+          </tr>
+          <!-- NEW: Success Row 10 -->
+          <tr class="animate-row [animation-delay:2000ms] table-row-transition hover:bg-zinc-50/50 dark:hover:bg-zinc-800/10 transition-all duration-300 row-line row-line-success" tabindex="0">
+            <td class="py-3 px-4 text-zinc-400 font-mono">10</td>
+            <td class="py-3 px-4"><span class="font-mono font-medium text-zinc-600 dark:text-zinc-400">FT26153B2MN5</span></td>
+            <td class="py-3 px-4"><span class="font-medium text-zinc-700 dark:text-zinc-300">SARAH CHILIMA</span></td>
+            <td class="py-3 px-4"><span class="font-mono text-zinc-500">3389712</span></td>
+            <td class="py-3 px-4 text-right"><span class="font-semibold text-zinc-900 dark:text-white">MWK 670,000.00</span></td>
+            <td class="py-3 px-4"><span class="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-semibold rounded bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-400">✓ Success</span></td>
+            <td class="py-3 px-4 text-zinc-400">02 Jun 2026 14:25</td>
+            <td class="py-3 px-4">
+              <button onclick="copyRow(this, '10 | FT26153B2MN5 | SARAH CHILIMA | 3389712 | MWK 670,000.00 | Success | 02 Jun 2026 14:25')" 
+                      class="copy-icon-btn inline-flex items-center justify-center size-7 rounded hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-all duration-300" 
+                      title="Copy row (Ctrl+C)" tabindex="0" aria-label="Copy row 10">
+                <svg class="copy-icon size-4 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300 transition-all duration-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0 0 13.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 0 1-.75.75H9a.75.75 0 0 1-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 0 1-2.25 2.25H6.75A2.25 2.25 0 0 1 4.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 0 1 1.927-.184"/>
+                </svg>
+                <svg class="check-icon size-4 text-emerald-500 hidden transition-all duration-300" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/>
+                </svg>
+              </button>
+            </td>
+          </tr>
+          <!-- Summary Row -->
+          <tr>
+            <td colspan="8" class="py-4 text-center text-zinc-400 text-[11px] transition-all duration-300">
+              Showing 1–10 of 51 records · 
+              <a href="#" class="text-orange-600 dark:text-orange-400 hover:underline font-medium transition-all duration-300" tabindex="0">Load all records</a>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ═══ TAB CONTENT: SUCCESSFUL ═══ -->
+  <div id="content-successful" role="tabpanel" aria-labelledby="tab-successful" class="tab-content hidden transition-all duration-300">
+    <div class="px-5 py-4 bg-emerald-50/50 dark:bg-emerald-950/10 transition-all duration-300">
+      <div class="flex items-center gap-2">
+        <svg class="size-4 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg>
+        <span class="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">48 transactions processed successfully — All funds disbursed</span>
+      </div>
+    </div>
+    <div class="custom-scroll overflow-auto" style="max-height: 650px;">
+      <table class="w-full text-left transition-all duration-300">
+        <thead class="sticky top-0 z-10 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-sm transition-all duration-300">
+          <tr class="text-[10px] text-zinc-500 dark:text-zinc-400 uppercase tracking-wider font-semibold header-line transition-all duration-300">
+            <th class="py-3 px-4 w-12">#</th>
+            <th class="py-3 px-4">FT Reference</th>
+            <th class="py-3 px-4">Beneficiary</th>
+            <th class="py-3 px-4">Account No</th>
+            <th class="py-3 px-4">Customer ID</th>
+            <th class="py-3 px-4 text-right">Amount</th>
+            <th class="py-3 px-4">Auth Date</th>
+            <th class="py-3 px-4 w-12"></th>
+          </tr>
+        </thead>
+        <tbody class="text-[11px]">
+          <tr class="animate-row [animation-delay:200ms] table-row-transition hover:bg-zinc-50/50 dark:hover:bg-zinc-800/10 transition-all duration-300 row-line row-line-success" tabindex="0">
+            <td class="py-3 px-4 text-zinc-400 font-mono">1</td>
+            <td class="py-3 px-4"><span class="font-mono font-medium text-zinc-600 dark:text-zinc-400">FT26153BD3C1</span></td>
+            <td class="py-3 px-4"><span class="font-medium text-zinc-700 dark:text-zinc-300">MITAWA KANJEZA FAST-KINGSLEY</span></td>
+            <td class="py-3 px-4"><span class="font-mono text-zinc-500">8726817</span></td>
+            <td class="py-3 px-4"><span class="font-mono text-zinc-400">321299</span></td>
+            <td class="py-3 px-4 text-right"><span class="font-semibold text-zinc-900 dark:text-white">MWK 500,000</span></td>
+            <td class="py-3 px-4 text-zinc-400">02 Jun 2026</td>
+            <td class="py-3 px-4">
+              <button onclick="copyRow(this, '1 | FT26153BD3C1 | MITAWA KANJEZA FAST-KINGSLEY | 8726817 | 321299 | MWK 500,000 | 02 Jun 2026')" 
+                      class="copy-icon-btn inline-flex items-center justify-center size-7 rounded hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-all duration-300" 
+                      title="Copy row (Ctrl+C)" tabindex="0" aria-label="Copy row 1">
+                <svg class="copy-icon size-4 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300 transition-all duration-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0 0 13.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 0 1-.75.75H9a.75.75 0 0 1-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 0 1-2.25 2.25H6.75A2.25 2.25 0 0 1 4.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 0 1 1.927-.184"/>
+                </svg>
+                <svg class="check-icon size-4 text-emerald-500 hidden transition-all duration-300" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/>
+                </svg>
+              </button>
+            </td>
+          </tr>
+          <tr class="animate-row [animation-delay:400ms] table-row-transition hover:bg-zinc-50/50 dark:hover:bg-zinc-800/10 transition-all duration-300 row-line row-line-success" tabindex="0">
+            <td class="py-3 px-4 text-zinc-400 font-mono">2</td>
+            <td class="py-3 px-4"><span class="font-mono font-medium text-zinc-600 dark:text-zinc-400">FT26153JRWDZ</span></td>
+            <td class="py-3 px-4"><span class="font-medium text-zinc-700 dark:text-zinc-300">TAKUMANA MPHENZI --KINGSLEY</span></td>
+            <td class="py-3 px-4"><span class="font-mono text-zinc-500">8726825</span></td>
+            <td class="py-3 px-4"><span class="font-mono text-zinc-400">321300</span></td>
+            <td class="py-3 px-4 text-right"><span class="font-semibold text-zinc-900 dark:text-white">MWK 500,000</span></td>
+            <td class="py-3 px-4 text-zinc-400">02 Jun 2026</td>
+            <td class="py-3 px-4">
+              <button onclick="copyRow(this, '2 | FT26153JRWDZ | TAKUMANA MPHENZI --KINGSLEY | 8726825 | 321300 | MWK 500,000 | 02 Jun 2026')" 
+                      class="copy-icon-btn inline-flex items-center justify-center size-7 rounded hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-all duration-300" 
+                      title="Copy row (Ctrl+C)" tabindex="0" aria-label="Copy row 2">
+                <svg class="copy-icon size-4 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300 transition-all duration-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0 0 13.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 0 1-.75.75H9a.75.75 0 0 1-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 0 1-2.25 2.25H6.75A2.25 2.25 0 0 1 4.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 0 1 1.927-.184"/>
+                </svg>
+                <svg class="check-icon size-4 text-emerald-500 hidden transition-all duration-300" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/>
+                </svg>
+              </button>
+            </td>
+          </tr>
+          <tr class="animate-row [animation-delay:600ms] table-row-transition hover:bg-zinc-50/50 dark:hover:bg-zinc-800/10 transition-all duration-300 row-line row-line-success" tabindex="0">
+            <td class="py-3 px-4 text-zinc-400 font-mono">3</td>
+            <td class="py-3 px-4"><span class="font-mono font-medium text-zinc-600 dark:text-zinc-400">FT261533DPSW</span></td>
+            <td class="py-3 px-4"><span class="font-medium text-zinc-700 dark:text-zinc-300">NTHEMBE KWALE FAST</span></td>
+            <td class="py-3 px-4"><span class="font-mono text-zinc-500">8232105</span></td>
+            <td class="py-3 px-4"><span class="font-mono text-zinc-400">298452</span></td>
+            <td class="py-3 px-4 text-right"><span class="font-semibold text-zinc-900 dark:text-white">MWK 1,100,000</span></td>
+            <td class="py-3 px-4 text-zinc-400">02 Jun 2026</td>
+            <td class="py-3 px-4">
+              <button onclick="copyRow(this, '3 | FT261533DPSW | NTHEMBE KWALE FAST | 8232105 | 298452 | MWK 1,100,000 | 02 Jun 2026')" 
+                      class="copy-icon-btn inline-flex items-center justify-center size-7 rounded hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-all duration-300" 
+                      title="Copy row (Ctrl+C)" tabindex="0" aria-label="Copy row 3">
+                <svg class="copy-icon size-4 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300 transition-all duration-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0 0 13.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 0 1-.75.75H9a.75.75 0 0 1-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 0 1-2.25 2.25H6.75A2.25 2.25 0 0 1 4.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 0 1 1.927-.184"/>
+                </svg>
+                <svg class="check-icon size-4 text-emerald-500 hidden transition-all duration-300" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/>
+                </svg>
+              </button>
+            </td>
+          </tr>
+          <!-- NEW: Success Row 4 in Successful tab -->
+          <tr class="animate-row [animation-delay:800ms] table-row-transition hover:bg-zinc-50/50 dark:hover:bg-zinc-800/10 transition-all duration-300 row-line row-line-success" tabindex="0">
+            <td class="py-3 px-4 text-zinc-400 font-mono">4</td>
+            <td class="py-3 px-4"><span class="font-mono font-medium text-zinc-600 dark:text-zinc-400">FT26153K9LM2</span></td>
+            <td class="py-3 px-4"><span class="font-medium text-zinc-700 dark:text-zinc-300">CHIMWEMWE BANDA</span></td>
+            <td class="py-3 px-4"><span class="font-mono text-zinc-500">7734192</span></td>
+            <td class="py-3 px-4"><span class="font-mono text-zinc-400">409821</span></td>
+            <td class="py-3 px-4 text-right"><span class="font-semibold text-zinc-900 dark:text-white">MWK 750,000</span></td>
+            <td class="py-3 px-4 text-zinc-400">02 Jun 2026</td>
+            <td class="py-3 px-4">
+              <button onclick="copyRow(this, '4 | FT26153K9LM2 | CHIMWEMWE BANDA | 7734192 | 409821 | MWK 750,000 | 02 Jun 2026')" 
+                      class="copy-icon-btn inline-flex items-center justify-center size-7 rounded hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-all duration-300" 
+                      title="Copy row (Ctrl+C)" tabindex="0" aria-label="Copy row 4">
+                <svg class="copy-icon size-4 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300 transition-all duration-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0 0 13.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 0 1-.75.75H9a.75.75 0 0 1-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 0 1-2.25 2.25H6.75A2.25 2.25 0 0 1 4.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 0 1 1.927-.184"/>
+                </svg>
+                <svg class="check-icon size-4 text-emerald-500 hidden transition-all duration-300" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/>
+                </svg>
+              </button>
+            </td>
+          </tr>
+          <tr>
+            <td colspan="8" class="py-4 text-center text-zinc-400 text-[11px] transition-all duration-300">Showing 1–4 of 48 records · <a href="#" class="text-orange-600 dark:text-orange-400 hover:underline font-medium transition-all duration-300">View all 48</a></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ═══ TAB CONTENT: FAILED ═══ -->
+  <div id="content-errors" role="tabpanel" aria-labelledby="tab-errors" class="tab-content hidden transition-all duration-300">
+    <div class="px-5 py-4 bg-red-50/50 dark:bg-red-950/10 transition-all duration-300">
+      <div class="flex items-center gap-2">
+        <svg class="size-4 text-red-600 dark:text-red-400" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z"/></svg>
+        <span class="text-[11px] font-semibold text-red-700 dark:text-red-400">3 transactions failed — Account records missing</span>
+      </div>
+    </div>
+    
+    <div class="p-5">
+      <!-- Failed Transactions Table -->
+      <div class="rounded-lg overflow-hidden mb-5 transition-all duration-300">
+        <table class="w-full transition-all duration-300">
+          <thead>
+            <tr class="text-[10px] text-red-600 dark:text-red-400 uppercase tracking-wider font-semibold header-line transition-all duration-300">
+              <th class="py-3 px-4 text-left w-10">#</th>
+              <th class="py-3 px-4 text-left">FT Reference</th>
+              <th class="py-3 px-4 text-left">Error Type</th>
+              <th class="py-3 px-4 text-left">Missing Account</th>
+              <th class="py-3 px-4 text-left">Error Code</th>
+              <th class="py-3 px-4 text-center w-28">Action</th>
+              <th class="py-3 px-4 w-12"></th>
+            </tr>
+          </thead>
+          <tbody class="text-[11px]">
+            <tr class="animate-row [animation-delay:200ms] table-row-transition hover:bg-red-50/30 dark:hover:bg-red-950/10 transition-all duration-300 row-line row-line-error" tabindex="0">
+              <td class="py-3 px-4 text-red-500 font-mono font-semibold">1</td>
+              <td class="py-3 px-4"><span class="font-mono font-semibold text-red-700 dark:text-red-400">FT26153YJ12T</span></td>
+              <td class="py-3 px-4"><span class="inline-flex items-center px-2 py-0.5 text-[10px] font-semibold rounded bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-400 transition-all duration-300">Account Not Found</span></td>
+              <td class="py-3 px-4"><span class="font-mono text-red-600 dark:text-red-400 font-semibold">2573666</span></td>
+              <td class="py-3 px-4"><span class="font-mono text-red-500">-1/NO</span></td>
+              <td class="py-3 px-4 text-center">
+                <button class="text-[10px] font-semibold text-orange-600 dark:text-orange-400 hover:underline transition-all duration-300" tabindex="0">Investigate</button>
+              </td>
+              <td class="py-3 px-4">
+                <button onclick="copyRow(this, '1 | FT26153YJ12T | Account Not Found | 2573666 | -1/NO')" 
+                        class="copy-icon-btn inline-flex items-center justify-center size-7 rounded hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-all duration-300" 
+                        title="Copy row (Ctrl+C)" tabindex="0" aria-label="Copy row 1">
+                  <svg class="copy-icon size-4 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300 transition-all duration-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0 0 13.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 0 1-.75.75H9a.75.75 0 0 1-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 0 1-2.25 2.25H6.75A2.25 2.25 0 0 1 4.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 0 1 1.927-.184"/>
+                  </svg>
+                  <svg class="check-icon size-4 text-emerald-500 hidden transition-all duration-300" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/>
+                  </svg>
+                </button>
+              </td>
+            </tr>
+            <tr class="animate-row [animation-delay:400ms] table-row-transition hover:bg-red-50/30 dark:hover:bg-red-950/10 transition-all duration-300 row-line row-line-error" tabindex="0">
+              <td class="py-3 px-4 text-red-500 font-mono font-semibold">2</td>
+              <td class="py-3 px-4"><span class="font-mono font-semibold text-red-700 dark:text-red-400">FT261532C4QQ</span></td>
+              <td class="py-3 px-4"><span class="inline-flex items-center px-2 py-0.5 text-[10px] font-semibold rounded bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-400 transition-all duration-300">Account Not Found</span></td>
+              <td class="py-3 px-4"><span class="font-mono text-red-600 dark:text-red-400 font-semibold">8442151</span></td>
+              <td class="py-3 px-4"><span class="font-mono text-red-500">-1/NO</span></td>
+              <td class="py-3 px-4 text-center">
+                <button class="text-[10px] font-semibold text-orange-600 dark:text-orange-400 hover:underline transition-all duration-300" tabindex="0">Investigate</button>
+              </td>
+              <td class="py-3 px-4">
+                <button onclick="copyRow(this, '2 | FT261532C4QQ | Account Not Found | 8442151 | -1/NO')" 
+                        class="copy-icon-btn inline-flex items-center justify-center size-7 rounded hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-all duration-300" 
+                        title="Copy row (Ctrl+C)" tabindex="0" aria-label="Copy row 2">
+                  <svg class="copy-icon size-4 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300 transition-all duration-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0 0 13.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 0 1-.75.75H9a.75.75 0 0 1-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 0 1-2.25 2.25H6.75A2.25 2.25 0 0 1 4.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 0 1 1.927-.184"/>
+                  </svg>
+                  <svg class="check-icon size-4 text-emerald-500 hidden transition-all duration-300" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/>
+                  </svg>
+                </button>
+              </td>
+            </tr>
+            <tr class="animate-row [animation-delay:600ms] table-row-transition hover:bg-red-50/30 dark:hover:bg-red-950/10 transition-all duration-300 row-line row-line-error" tabindex="0">
+              <td class="py-3 px-4 text-red-500 font-mono font-semibold">3</td>
+              <td class="py-3 px-4"><span class="font-mono font-semibold text-red-700 dark:text-red-400">FT261530R5RZ</span></td>
+              <td class="py-3 px-4"><span class="inline-flex items-center px-2 py-0.5 text-[10px] font-semibold rounded bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-400 transition-all duration-300">Account Not Found</span></td>
+              <td class="py-3 px-4"><span class="font-mono text-red-600 dark:text-red-400 font-semibold">8359173</span></td>
+              <td class="py-3 px-4"><span class="font-mono text-red-500">-1/NO</span></td>
+              <td class="py-3 px-4 text-center">
+                <button class="text-[10px] font-semibold text-orange-600 dark:text-orange-400 hover:underline transition-all duration-300" tabindex="0">Investigate</button>
+              </td>
+              <td class="py-3 px-4">
+                <button onclick="copyRow(this, '3 | FT261530R5RZ | Account Not Found | 8359173 | -1/NO')" 
+                        class="copy-icon-btn inline-flex items-center justify-center size-7 rounded hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-all duration-300" 
+                        title="Copy row (Ctrl+C)" tabindex="0" aria-label="Copy row 3">
+                  <svg class="copy-icon size-4 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300 transition-all duration-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0 0 13.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 0 1-.75.75H9a.75.75 0 0 1-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 0 1-2.25 2.25H6.75A2.25 2.25 0 0 1 4.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 0 1 1.927-.184"/>
+                  </svg>
+                  <svg class="check-icon size-4 text-emerald-500 hidden transition-all duration-300" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/>
+                  </svg>
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Resolution Steps -->
+      <div class="p-5 rounded-xl bg-amber-50 dark:bg-amber-950/20 transition-all duration-300">
+        <div class="flex items-center gap-2 mb-4">
+          <svg class="size-4 text-amber-600 dark:text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9.879 7.519c1.171-1.025 3.071-1.025 4.242 0 1.172 1.025 1.172 2.687 0 3.712-.203.179-.43.326-.67.442-.745.361-1.45.999-1.45 1.827v.75M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9 5.25h.008v.008H12v-.008z"/></svg>
+          <span class="text-[11px] font-bold text-amber-700 dark:text-amber-400 uppercase tracking-wider">Resolution Required</span>
+        </div>
+        <div class="space-y-3 ml-6">
+          <div class="flex items-start gap-3 transition-all duration-300 hover:translate-x-1">
+            <span class="w-6 h-6 rounded-full bg-amber-200 dark:bg-amber-800/60 text-amber-700 dark:text-amber-400 flex items-center justify-center text-[9px] font-bold flex-shrink-0 mt-0.5 transition-all duration-300">1</span>
+            <p class="text-[11px] text-zinc-600 dark:text-zinc-400"><span class="font-semibold">Verify missing accounts</span> — Check 2573666, 8442151, 8359173 in CUSTOMER.ACCOUNT</p>
+          </div>
+          <div class="flex items-start gap-3 transition-all duration-300 hover:translate-x-1">
+            <span class="w-6 h-6 rounded-full bg-amber-200 dark:bg-amber-800/60 text-amber-700 dark:text-amber-400 flex items-center justify-center text-[9px] font-bold flex-shrink-0 mt-0.5 transition-all duration-300">2</span>
+            <p class="text-[11px] text-zinc-600 dark:text-zinc-400"><span class="font-semibold">Correct account records</span> — Update CSV with valid account numbers</p>
+          </div>
+          <div class="flex items-start gap-3 transition-all duration-300 hover:translate-x-1">
+            <span class="w-6 h-6 rounded-full bg-amber-200 dark:bg-amber-800/60 text-amber-700 dark:text-amber-400 flex items-center justify-center text-[9px] font-bold flex-shrink-0 mt-0.5 transition-all duration-300">3</span>
+            <p class="text-[11px] text-zinc-600 dark:text-zinc-400"><span class="font-semibold">Re-process</span> — Create new batch with corrected records only</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ TAB CONTENT: RAW OUTPUT ═══ -->
+  <div id="content-raw" role="tabpanel" aria-labelledby="tab-raw" class="tab-content hidden transition-all duration-300">
+    <div class="bg-zinc-950 dark:bg-black overflow-hidden transition-all duration-300">
+      <div class="flex items-center justify-between px-5 py-3 bg-zinc-900 dark:bg-zinc-950 transition-all duration-300">
+        <div class="flex items-center gap-2">
+          <div class="flex items-center gap-1.5">
+            <div class="w-3 h-3 rounded-full bg-red-500 shadow-[0_0_4px_rgba(239,68,68,0.5)] transition-all duration-300"></div>
+            <div class="w-3 h-3 rounded-full bg-amber-500 shadow-[0_0_4px_rgba(245,158,11,0.5)] transition-all duration-300"></div>
+            <div class="w-3 h-3 rounded-full bg-emerald-500 shadow-[0_0_4px_rgba(16,185,129,0.5)] transition-all duration-300"></div>
+          </div>
+          <span class="text-[10px] text-zinc-500 font-mono ml-2">t24_batch_output.log</span>
+        </div>
+        <span class="text-[10px] text-zinc-500 font-mono">2026-06-02 14:24 · 51 lines</span>
+      </div>
+      <div class="custom-scroll overflow-auto p-5 font-mono text-[11px] leading-relaxed max-h-[550px]" style="font-family: 'SF Mono', 'Fira Code', 'Fira Mono', Menlo, Consolas, monospace;">
+        <div class="space-y-0">
+          <div class="flex bg-red-500/10 border-l-2 border-red-500 pl-4 py-0.5 -mx-1 transition-all duration-300 hover:bg-red-500/20">
+            <span class="text-zinc-600 select-none w-10 flex-shrink-0">001</span>
+            <span class="text-red-400">FT26153YJ12T//-1/NO,CREDIT.ACCT.NO:1:1=<span class="text-red-300 font-semibold">ACCOUNT RECORD MISSING 2573666</span></span>
+          </div>
+          <div class="flex hover:bg-zinc-800/50 px-1 py-0.5 -mx-1 transition-all duration-300">
+            <span class="text-zinc-600 select-none w-10 flex-shrink-0">002</span>
+            <span class="text-zinc-400">FT26153BD3C1//1,TRANSACTION.TYPE:1:1=AC,DEBIT.ACCT.NO:1:1=10049,<span class="text-amber-400/80">DEBIT.AMOUNT:1:1=500000.00</span>,CREDIT.ACCT.NO:1:1=8726817,<span class="text-emerald-400/80">CR.FULL.NAME:1:1=MITAWA KANJEZA FAST-KINGSLEY</span></span>
+          </div>
+          <div class="flex hover:bg-zinc-800/50 px-1 py-0.5 -mx-1 transition-all duration-300">
+            <span class="text-zinc-600 select-none w-10 flex-shrink-0">003</span>
+            <span class="text-zinc-400">FT26153JRWDZ//1,TRANSACTION.TYPE:1:1=AC,DEBIT.ACCT.NO:1:1=10049,<span class="text-amber-400/80">DEBIT.AMOUNT:1:1=500000.00</span>,CREDIT.ACCT.NO:1:1=8726825,<span class="text-emerald-400/80">CR.FULL.NAME:1:1=TAKUMANA MPHENZI --KINGSLEY</span></span>
+          </div>
+          <div class="text-zinc-600 text-[10px] py-1.5 mt-1 pt-1.5 px-1 transition-all duration-300">··· 45 more lines ···</div>
+          <div class="flex bg-red-500/10 border-l-2 border-red-500 pl-4 py-0.5 -mx-1 transition-all duration-300 hover:bg-red-500/20">
+            <span class="text-zinc-600 select-none w-10 flex-shrink-0">048</span>
+            <span class="text-red-400">FT261532C4QQ//-1/NO,CREDIT.ACCT.NO:1:1=<span class="text-red-300 font-semibold">ACCOUNT RECORD MISSING 8442151</span></span>
+          </div>
+          <div class="text-zinc-600 text-[10px] py-1.5 mt-1 pt-1.5 px-1 transition-all duration-300">···</div>
+          <div class="flex bg-red-500/10 border-l-2 border-red-500 pl-4 py-0.5 -mx-1 transition-all duration-300 hover:bg-red-500/20">
+            <span class="text-zinc-600 select-none w-10 flex-shrink-0">050</span>
+            <span class="text-red-400">FT261530R5RZ//-1/NO,CREDIT.ACCT.NO:1:1=<span class="text-red-300 font-semibold">ACCOUNT RECORD MISSING 8359173</span></span>
+          </div>
+          <div class="flex hover:bg-zinc-800/50 px-1 py-0.5 -mx-1 transition-all duration-300">
+            <span class="text-zinc-600 select-none w-10 flex-shrink-0">051</span>
+            <span class="text-zinc-400">FT26153D1CS3//1,TRANSACTION.TYPE:1:1=AC,DEBIT.ACCT.NO:1:1=10049,<span class="text-amber-400/80 font-semibold">DEBIT.AMOUNT:1:1=15000000.00</span>,<span class="text-emerald-400/80">CR.FULL.NAME:1:1=BEZA,Mr. RAMZY</span></span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// Keyboard shortcuts
+document.addEventListener('keydown', function(e) {
+  // Ctrl+Shift+C to copy all records
+  if (e.ctrlKey && e.shiftKey && e.key === 'C') {
+    e.preventDefault();
+    copyAllRecords();
+  }
+  
+  // Tab navigation with keyboard
+  if (e.ctrlKey && !e.shiftKey) {
+    switch(e.key) {
+      case '1':
+        e.preventDefault();
+        switchTab('all');
+        break;
+      case '2':
+        e.preventDefault();
+        switchTab('successful');
+        break;
+      case '3':
+        e.preventDefault();
+        switchTab('errors');
+        break;
+      case '4':
+        e.preventDefault();
+        switchTab('raw');
+        break;
+    }
+  }
+  
+  // Arrow keys for tab navigation
+  if (e.altKey) {
+    const tabs = ['all', 'successful', 'errors', 'raw'];
+    const currentTab = document.querySelector('.tab-btn.border-orange-500');
+    if (currentTab) {
+      const currentIndex = tabs.indexOf(currentTab.id.replace('tab-', ''));
+      if (e.key === 'ArrowRight' && currentIndex < tabs.length - 1) {
+        e.preventDefault();
+        switchTab(tabs[currentIndex + 1]);
+      } else if (e.key === 'ArrowLeft' && currentIndex > 0) {
+        e.preventDefault();
+        switchTab(tabs[currentIndex - 1]);
+      }
+    }
+  }
+});
+
+function switchTab(tab) {
+  // Hide all tab contents with transition
+  document.querySelectorAll('.tab-content').forEach(el => {
+    el.style.opacity = '0';
+    el.style.transform = 'translateY(8px)';
+    setTimeout(() => {
+      el.classList.add('hidden');
+    }, 250);
+  });
+  
+  // Show selected tab content with animation
+  setTimeout(() => {
+    const selectedTab = document.getElementById('content-' + tab);
+    selectedTab.classList.remove('hidden');
+    selectedTab.style.opacity = '0';
+    selectedTab.style.transform = 'translateY(8px)';
+    
+    // Trigger reflow
+    selectedTab.offsetHeight;
+    
+    selectedTab.style.opacity = '1';
+    selectedTab.style.transform = 'translateY(0)';
+    selectedTab.style.transition = 'opacity 300ms ease-out, transform 300ms ease-out';
+  }, 280);
+  
+  // Reset all tab buttons
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.classList.remove('border-orange-500', 'text-orange-600', 'dark:text-orange-400');
+    btn.classList.add('border-transparent', 'text-zinc-500', 'dark:text-zinc-400');
+    btn.setAttribute('aria-selected', 'false');
+  });
+  
+  // Activate selected tab
+  const activeBtn = document.getElementById('tab-' + tab);
+  activeBtn.classList.remove('border-transparent', 'text-zinc-500', 'dark:text-zinc-400');
+  activeBtn.classList.add('border-orange-500', 'text-orange-600', 'dark:text-orange-400');
+  activeBtn.setAttribute('aria-selected', 'true');
+  
+  // Animate tab indicator
+  activeBtn.style.setProperty('--tab-indicator', 'scaleX(1)');
+}
+
+function copyRow(button, text) {
+  // Copy to clipboard
+  navigator.clipboard.writeText(text).then(() => {
+    const copyIcon = button.querySelector('.copy-icon');
+    const checkIcon = button.querySelector('.check-icon');
+    
+    // Hide copy icon, show checkmark
+    copyIcon.classList.add('hidden');
+    checkIcon.classList.remove('hidden');
+    checkIcon.style.animation = 'none';
+    checkIcon.offsetHeight;
+    checkIcon.style.animation = 'copySuccessPulse 0.6s ease-out';
+    
+    // Add success background briefly
+    button.classList.add('bg-emerald-50', 'dark:bg-emerald-900/20');
+    
+    // Reset after 1.5 seconds
+    setTimeout(() => {
+      checkIcon.classList.add('hidden');
+      copyIcon.classList.remove('hidden');
+      button.classList.remove('bg-emerald-50', 'dark:bg-emerald-900/20');
+    }, 1500);
+  }).catch(err => {
+    console.error('Failed to copy: ', err);
+  });
+}
+
+function copyAllRecords() {
+  // Collect all visible row data
+  const allData = [
+    'BATCH PROCESSING LOGS - BT-0001',
+    'Monthly Payroll',
+    'Total Records: 51 | Successful: 48 | Failed: 3 | Total Value: MWK 163.9M',
+    '',
+    '--- ALL RECORDS ---',
+    '1 | FT26153YJ12T | Missing Account | 2573666 | — | Failed | 02 Jun 2026 14:24',
+    '2 | FT26153BD3C1 | MITAWA KANJEZA FAST-KINGSLEY | 8726817 | MWK 500,000.00 | Success | 02 Jun 2026 14:24',
+    '3 | FT26153JRWDZ | TAKUMANA MPHENZI --KINGSLEY | 8726825 | MWK 500,000.00 | Success | 02 Jun 2026 14:24',
+    '4 | FT261533DPSW | NTHEMBE KWALE FAST | 8232105 | MWK 1,100,000.00 | Success | 02 Jun 2026 14:24',
+    '5 | FT26153K9LM2 | CHIMWEMWE BANDA | 7734192 | MWK 750,000.00 | Success | 02 Jun 2026 14:24',
+    '6 | FT26153P7QN4 | GRACE PHIRI | 6612847 | MWK 320,000.00 | Success | 02 Jun 2026 14:24',
+    '7 | FT26153W2ER8 | PETER KAMANGA | 9912345 | MWK 1,450,000.00 | Success | 02 Jun 2026 14:24',
+    '8 | FT26153T6HY1 | MARY NYIRENDA | 5543218 | MWK 890,000.00 | Success | 02 Jun 2026 14:24',
+    '9 | FT26153A8KL3 | JOHN TEMBO | 4421567 | MWK 2,100,000.00 | Success | 02 Jun 2026 14:25',
+    '10 | FT26153B2MN5 | SARAH CHILIMA | 3389712 | MWK 670,000.00 | Success | 02 Jun 2026 14:25'
+  ].join('\n');
+  
+  navigator.clipboard.writeText(allData).then(() => {
+    const copyAllIcon = document.getElementById('copyAllIcon');
+    const copyAllCheck = document.getElementById('copyAllCheck');
+    const copyAllBtn = document.getElementById('copyAllBtn');
+    
+    // Show checkmark
+    copyAllIcon.classList.add('hidden');
+    copyAllCheck.classList.remove('hidden');
+    copyAllCheck.style.animation = 'none';
+    copyAllCheck.offsetHeight;
+    copyAllCheck.style.animation = 'copySuccessPulse 0.6s ease-out';
+    
+    // Add success styling
+    copyAllBtn.classList.add('bg-emerald-50', 'dark:bg-emerald-900/30', 'border-emerald-300', 'dark:border-emerald-700');
+    
+    // Reset after 1.5 seconds
+    setTimeout(() => {
+      copyAllCheck.classList.add('hidden');
+      copyAllIcon.classList.remove('hidden');
+      copyAllBtn.classList.remove('bg-emerald-50', 'dark:bg-emerald-900/30', 'border-emerald-300', 'dark:border-emerald-700');
+    }, 1500);
+  }).catch(err => {
+    console.error('Failed to copy all records: ', err);
+  });
+}
+
+// Initialize tab content opacity for transitions
+document.addEventListener('DOMContentLoaded', function() {
+  const activeTab = document.getElementById('content-all');
+  if (activeTab) {
+    activeTab.style.opacity = '1';
+    activeTab.style.transform = 'translateY(0)';
+    activeTab.style.transition = 'opacity 300ms ease-out, transform 300ms ease-out';
+  }
+});
+</script>
+
+</div>
+{% endblock %}

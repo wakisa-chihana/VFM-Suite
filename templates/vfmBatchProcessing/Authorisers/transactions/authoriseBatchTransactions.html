@@ -49,6 +49,15 @@
     from { transform: scale(0.95); opacity: 0; }
     to { transform: scale(1); opacity: 1; }
   }
+  @keyframes approveRingPulse {
+    0% { transform: scale(0.82); opacity: .85; }
+    70% { transform: scale(1.28); opacity: 0; }
+    100% { transform: scale(1.28); opacity: 0; }
+  }
+  @keyframes approveDotBounce {
+    0%, 80%, 100% { transform: translateY(0) scale(.55); opacity: .45; }
+    40% { transform: translateY(-5px) scale(1); opacity: 1; }
+  }
   @keyframes gridCardReveal {
     0% { opacity: 0; transform: translateY(12px); }
     100% { opacity: 1; transform: translateY(0); }
@@ -332,6 +341,48 @@
     background: #b91c1c;
   }
 
+  /* Blocking approval progress popup */
+  .approval-progress-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 10050;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+    background: rgba(24, 24, 27, 0.46);
+    backdrop-filter: blur(8px);
+    animation: modalFadeIn 0.18s ease-out;
+  }
+  .approval-progress-card {
+    border-radius: 999px;
+    background: rgba(255,255,255,.92);
+    border: 1px solid rgba(228,228,231,.9);
+    box-shadow: 0 18px 45px rgba(0,0,0,.18), inset 0 1px 0 rgba(255,255,255,.9);
+    padding: 14px 18px;
+    animation: modalScaleIn .2s ease-out;
+  }
+  .dark .approval-progress-card {
+    background: rgba(24,24,27,.92);
+    border-color: rgba(63,63,70,.9);
+    box-shadow: 0 18px 45px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.06);
+  }
+  .approval-progress-dots {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+  }
+  .approval-progress-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    background: #16a34a;
+    animation: approveDotBounce 1.15s infinite ease-in-out;
+  }
+  .approval-progress-overlay.is-visible { display: flex; }
+  .approval-progress-dot:nth-child(2) { animation-delay: .16s; }
+  .approval-progress-dot:nth-child(3) { animation-delay: .32s; }
+
   /* Grid Card Styles */
   .grid-card {
     transition: transform 0.15s ease, box-shadow 0.2s ease;
@@ -596,6 +647,13 @@
 <!-- Toast Container -->
 <div id="toast-container"></div>
 
+<!-- Approval Loading Popup -->
+<div id="approvalProgressOverlay" class="approval-progress-overlay" role="status" aria-live="polite" aria-label="Approving batch" aria-busy="true">
+  <div class="approval-progress-card">
+    <div class="approval-progress-dots" aria-hidden="true"><span class="approval-progress-dot"></span><span class="approval-progress-dot"></span><span class="approval-progress-dot"></span></div>
+  </div>
+</div>
+
 <!-- Confirmation Modal Template (hidden) -->
 <div id="confirmationModalTemplate" style="display: none;">
   <div class="modal-overlay">
@@ -656,6 +714,45 @@ document.addEventListener('DOMContentLoaded', function () {
   }
 
   // ========================
+  // Blocking Approval Loading Popup
+  // ========================
+  const approvalProgressOverlay = document.getElementById('approvalProgressOverlay');
+  let activeApprovalButton = null;
+
+  function setApprovalButtonsDisabled(disabled) {
+    document.querySelectorAll('.approve-btn, .grid-approve-btn, #bulkApproveBtn').forEach((btn) => {
+      btn.disabled = disabled;
+      btn.classList.toggle('opacity-60', disabled);
+      btn.classList.toggle('cursor-not-allowed', disabled);
+    });
+  }
+
+  function showApprovalProgress(triggerButton = null) {
+    activeApprovalButton = triggerButton;
+    if (approvalProgressOverlay) approvalProgressOverlay.classList.add('is-visible');
+    document.body.style.overflow = 'hidden';
+    setApprovalButtonsDisabled(true);
+  }
+
+  function hideApprovalProgress() {
+    if (approvalProgressOverlay) approvalProgressOverlay.classList.remove('is-visible');
+    document.body.style.overflow = '';
+    setApprovalButtonsDisabled(false);
+    activeApprovalButton = null;
+  }
+
+  function showApprovalSuccess(message) {
+    showConfirmationModal({
+      title: 'Approval completed',
+      message: message || 'Your approval was recorded successfully.',
+      confirmText: 'Done',
+      cancelText: '',
+      type: 'success',
+      hideCancel: true
+    });
+  }
+
+  // ========================
   // Confirmation Modal System
   // ========================
   function showConfirmationModal(options) {
@@ -689,6 +786,7 @@ document.addEventListener('DOMContentLoaded', function () {
       bodyDiv.textContent = options.message || 'Are you sure?';
       confirmBtn.textContent = options.confirmText || 'Confirm';
       cancelBtn.textContent = options.cancelText || 'Cancel';
+      if (options.hideCancel) cancelBtn.style.display = 'none';
       
       document.body.appendChild(modalDiv);
       document.body.style.overflow = 'hidden';
@@ -725,8 +823,7 @@ document.addEventListener('DOMContentLoaded', function () {
     return name.split(' ').map(word => word[0]).join('').substring(0, 2).toUpperCase();
   }
   
-  // Transform backend data to frontend format
-  const allBatches = rawBatches.map((batch) => {
+  function normalizeBatch(batch) {
     const normalized = {
       id: batch.id,
       ref: batch.ref,
@@ -745,10 +842,12 @@ document.addEventListener('DOMContentLoaded', function () {
       approval_groups: batch.approval_groups,
       reference_number: batch.reference_number,
     };
-
     window.batchDataCache[normalized.id] = normalized;
     return normalized;
-  });
+  }
+
+  // Transform backend data to frontend format
+  let allBatches = rawBatches.map(normalizeBatch);
 
   // ========================
   // State Variables
@@ -819,6 +918,9 @@ document.addEventListener('DOMContentLoaded', function () {
     if (!confirmed) return;
 
     try {
+      const triggerButton = document.querySelector(`.approve-btn[data-batch-id="${batchId}"], .grid-approve-btn[data-batch-id="${batchId}"]`);
+      showApprovalProgress(triggerButton);
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       const response = await fetch(`/vfmBatchProcessing/api/batches/${batchId}/approve/`, {
         method: 'POST',
         headers: {
@@ -831,10 +933,17 @@ document.addEventListener('DOMContentLoaded', function () {
         throw new Error(payload.error || 'Unable to approve batch.');
       }
 
-      showToast(payload.message || `Batch "${batch.name}" approved successfully!`, 'success');
-      window.location.reload();
+      hideApprovalProgress();
+      const successMessage = payload.message || `Batch "${batch.name}" approved successfully.`;
+      if (payload.batch) replaceBatchRow(payload.batch);
+      showToast(successMessage, 'success');
+      refreshAuthoriserBatches().catch((refreshError) => {
+        console.warn('Batch list refresh failed:', refreshError);
+      });
+      showApprovalSuccess(successMessage);
     } catch (error) {
-      showToast(error.message || 'Approval failed.', 'error');
+      hideApprovalProgress();
+      showToast(error.message || 'Approval failed. Please try again or contact Operations.', 'error', 7000);
     }
   }
   
@@ -870,7 +979,31 @@ document.addEventListener('DOMContentLoaded', function () {
     }
   }
   
-  function applyFilters() {
+  function replaceBatchRow(batchPayload) {
+    if (!batchPayload || !batchPayload.id) return;
+    const normalized = normalizeBatch(batchPayload);
+    const existingIndex = allBatches.findIndex(batch => batch.id === normalized.id);
+    if (existingIndex >= 0) allBatches[existingIndex] = normalized;
+    else allBatches.unshift(normalized);
+    filteredBatches = [...allBatches];
+    applyFilters({ preservePage: true });
+  }
+
+  async function refreshAuthoriserBatches() {
+    const response = await fetch('/vfmBatchProcessing/authoriser/transactions/batch/data/', {
+      headers: { 'Accept': 'application/json' },
+    });
+    const payload = await response.json();
+    if (!response.ok || !payload.success) {
+      throw new Error(payload.error || 'Could not refresh the batch list.');
+    }
+    window.batchDataCache = {};
+    allBatches = (payload.batches || []).map(normalizeBatch);
+    filteredBatches = [...allBatches];
+    applyFilters({ preservePage: true });
+  }
+
+  function applyFilters(options = {}) {
     const searchTerm = document.getElementById('searchInput')?.value.toLowerCase() || '';
     const typeFilter = document.getElementById('typeFilter')?.value || 'all';
     const authStatusFilter = document.getElementById('authStatusFilter')?.value || 'all';
@@ -889,7 +1022,7 @@ document.addEventListener('DOMContentLoaded', function () {
       }
       return true;
     });
-    currentPage = 1;
+    if (!options.preservePage) currentPage = 1;
     setEmptyStateVisible(filteredBatches.length === 0);
     renderCurrentView();
     updateStats();
@@ -909,6 +1042,9 @@ document.addEventListener('DOMContentLoaded', function () {
     pageBatches.forEach((batch, visibleIdx) => {
       const actualIdx = filteredBatches.indexOf(batch);
       const isDisabled = batch.myActionStatus !== 'awaiting-me';
+      const totalGroups = (batch.approval_groups || []).length;
+      const approvedGroups = (batch.approval_groups || []).filter(group => group.approvals_count >= group.required_approvals).length;
+      const groupProgress = totalGroups > 0 ? `${approvedGroups}/${totalGroups}` : (batch.authorizersCount || '0/0');
       const tr = document.createElement('tr');
       tr.className = 'group hover:bg-zinc-50 dark:hover:bg-white/5 transition-colors duration-150';
       tr.innerHTML = `
@@ -916,7 +1052,7 @@ document.addEventListener('DOMContentLoaded', function () {
         <td class="py-2 px-2"><div class="flex items-center gap-2"><div class="w-6 h-6 rounded-md flex-shrink-0 ${batch.iconBg} text-orange-700 dark:text-orange-400 flex items-center justify-center text-[10px] font-semibold group-hover:scale-110 transition-transform duration-200">${batch.iconText}</div><div><div class="text-xs font-medium text-zinc-900 dark:text-white">${batch.name}</div><div class="text-[10px] text-zinc-500 dark:text-zinc-400 mt-0.5">${batch.creator}</div></div></div></td>
         <td class="py-2 px-2"><span class="text-[10px] font-mono text-zinc-500 dark:text-zinc-400">${batch.ref}</span></td>
         <td class="py-2 px-2"><span class="text-[10px] font-semibold text-zinc-900 dark:text-white">${batch.amount}</span></td>
-        <td class="py-2 px-2"><div class="flex items-center gap-1 auth-trigger cursor-pointer hover:bg-orange-50 dark:hover:bg-orange-900/10 rounded p-0.5 transition-colors" data-batch-id="${batch.id}"><div class="flex -space-x-1"><div class="w-5 h-5 rounded-full border-2 border-white dark:border-zinc-900 bg-green-100 dark:bg-green-900/50 text-green-700 dark:text-green-400 flex items-center justify-center text-[8px] font-bold">A</div><div class="w-5 h-5 rounded-full border-2 border-white dark:border-zinc-900 bg-green-100 dark:bg-green-900/50 text-green-700 dark:text-green-400 flex items-center justify-center text-[8px] font-bold">B</div><div class="w-5 h-5 rounded-full border-2 border-white dark:border-zinc-900 bg-zinc-200 dark:bg-zinc-700 text-zinc-500 dark:text-zinc-400 flex items-center justify-center text-[8px] font-bold">C</div></div><span class="text-[10px] text-zinc-400 dark:text-zinc-500 font-medium">${batch.authorizersCount}</span></div></td>
+        <td class="py-2 px-2"><div class="flex items-center gap-1 auth-trigger cursor-pointer hover:bg-orange-50 dark:hover:bg-orange-900/10 rounded p-0.5 transition-colors" data-batch-id="${batch.id}"><div class="flex -space-x-1"><div class="w-5 h-5 rounded-full border-2 border-white dark:border-zinc-900 bg-green-100 dark:bg-green-900/50 text-green-700 dark:text-green-400 flex items-center justify-center text-[8px] font-bold">A</div><div class="w-5 h-5 rounded-full border-2 border-white dark:border-zinc-900 bg-green-100 dark:bg-green-900/50 text-green-700 dark:text-green-400 flex items-center justify-center text-[8px] font-bold">B</div><div class="w-5 h-5 rounded-full border-2 border-white dark:border-zinc-900 bg-zinc-200 dark:bg-zinc-700 text-zinc-500 dark:text-zinc-400 flex items-center justify-center text-[8px] font-bold">C</div></div><span class="text-[10px] text-zinc-400 dark:text-zinc-500 font-medium">${groupProgress}</span></div></td>
         <td class="py-2 px-2">${getMyActionDisplay(batch.myActionStatus)}</td>
         <td class="py-2 px-2">${getBatchStatusDisplay(batch.batchStatus)}</td>
         <td class="py-2 px-2"><span class="text-[10px] text-zinc-500 dark:text-zinc-400">${batch.date}</span></td>
@@ -974,6 +1110,9 @@ document.addEventListener('DOMContentLoaded', function () {
     pageBatches.forEach((batch, visibleIdx) => {
       const actualIdx = filteredBatches.indexOf(batch);
       const isDisabled = batch.myActionStatus !== 'awaiting-me';
+      const totalGroups = (batch.approval_groups || []).length;
+      const approvedGroups = (batch.approval_groups || []).filter(group => group.approvals_count >= group.required_approvals).length;
+      const groupProgress = totalGroups > 0 ? `${approvedGroups}/${totalGroups}` : (batch.authorizersCount || '0/0');
       const card = document.createElement('div');
       card.className = 'grid-card bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3 shadow-sm transition-all grid-card-visible';
       card.style.animationDelay = `${visibleIdx * 0.03}s`;
@@ -993,7 +1132,7 @@ document.addEventListener('DOMContentLoaded', function () {
         </div>
         <div class="mt-2 flex justify-between items-center gap-2">
           <div>${getMyActionDisplay(batch.myActionStatus)}</div>
-          <div class="flex items-center gap-1 auth-trigger cursor-pointer hover:bg-orange-50 dark:hover:bg-orange-900/10 rounded p-0.5 transition-colors" data-batch-id="${batch.id}"><div class="flex -space-x-1"><div class="w-5 h-5 rounded-full border-2 border-white dark:border-zinc-900 bg-green-100 dark:bg-green-900/50 text-green-700 dark:text-green-400 flex items-center justify-center text-[8px] font-bold">A</div><div class="w-5 h-5 rounded-full border-2 border-white dark:border-zinc-900 bg-green-100 dark:bg-green-900/50 text-green-700 dark:text-green-400 flex items-center justify-center text-[8px] font-bold">B</div><div class="w-5 h-5 rounded-full border-2 border-white dark:border-zinc-900 bg-zinc-200 dark:bg-zinc-700 text-zinc-500 dark:text-zinc-400 flex items-center justify-center text-[8px] font-bold">C</div></div><span class="text-[10px] text-zinc-400 dark:text-zinc-500 font-medium">${batch.authorizersCount}</span></div>
+          <div class="flex items-center gap-1 auth-trigger cursor-pointer hover:bg-orange-50 dark:hover:bg-orange-900/10 rounded p-0.5 transition-colors" data-batch-id="${batch.id}"><div class="flex -space-x-1"><div class="w-5 h-5 rounded-full border-2 border-white dark:border-zinc-900 bg-green-100 dark:bg-green-900/50 text-green-700 dark:text-green-400 flex items-center justify-center text-[8px] font-bold">A</div><div class="w-5 h-5 rounded-full border-2 border-white dark:border-zinc-900 bg-green-100 dark:bg-green-900/50 text-green-700 dark:text-green-400 flex items-center justify-center text-[8px] font-bold">B</div><div class="w-5 h-5 rounded-full border-2 border-white dark:border-zinc-900 bg-zinc-200 dark:bg-zinc-700 text-zinc-500 dark:text-zinc-400 flex items-center justify-center text-[8px] font-bold">C</div></div><span class="text-[10px] text-zinc-400 dark:text-zinc-500 font-medium">${groupProgress}</span></div>
         </div>
         <div class="mt-2 flex gap-2 justify-end">
           ${batch.myActionStatus === 'awaiting-me' ? `<button class="grid-approve-btn px-3 py-1 text-[10px] font-medium rounded bg-green-600 hover:bg-green-700 text-white" data-batch-id="${batch.id}">Approve</button><button class="grid-reject-btn px-3 py-1 text-[10px] font-medium rounded bg-red-600 hover:bg-red-700 text-white" data-batch-id="${batch.id}">Reject</button>` : `<button class="px-3 py-1 text-[10px] rounded bg-zinc-200 text-zinc-500 dark:bg-zinc-700 dark:text-zinc-400 cursor-default">${batch.myActionStatus === 'approved' ? 'Approved' : (batch.myActionStatus === 'draft' ? 'Draft' : 'Pending')}</button>`}
@@ -1076,19 +1215,7 @@ document.addEventListener('DOMContentLoaded', function () {
       });
       if (!confirmed) return;
       
-      let successCount = 0;
-      for (const cb of selected) {
-        const batchId = cb.getAttribute('data-batch-id');
-        const batch = filteredBatches.find(b => b.ref === batchId);
-        if (batch && batch.myActionStatus === 'awaiting-me') {
-          batch.myActionStatus = 'approved';
-          batch.batchStatus = 'Approved';
-          successCount++;
-        }
-      }
-      renderCurrentView();
-      updateStats();
-      showToast(`${successCount} batch(es) approved successfully.`, 'success');
+      showToast('Bulk approval must be completed one batch at a time so each server response can be verified. Please use the Approve button on each batch.', 'warning', 6000);
     });
   }
   
