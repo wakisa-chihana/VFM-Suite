@@ -28,7 +28,7 @@ Flow
 
 CSV format sent to T24 (one line per transaction, NO heading row)
 -----------------------------------------------------------------
-source_account,beneficiary_account,amount,reference
+source_account,credited_account,amount,reference
 e.g.:  10049,7068581,300000,DIS-LO2614586552
 
 Double-processing protection (5 layers)
@@ -206,7 +206,7 @@ def _get_ssh_client():
 # ---------------------------------------------------------------------------
 
 # The exact 4 columns T24 expects — in this order, no others.
-T24_COLUMNS = ('source_account', 'beneficiary_account', 'amount', 'reference')
+T24_COLUMNS = ('source_account', 'credited_account', 'amount', 'reference')
 
 
 def _clean_cell(value: str) -> str:
@@ -224,7 +224,7 @@ def build_csv_payload(batch) -> str:
     """
     Build the exact headerless 4-column CSV sent to T24:
 
-        source_account,beneficiary_account,amount,reference
+        source_account,credited_account,amount,reference
 
     Rules:
     - NO heading row.
@@ -290,7 +290,7 @@ def build_csv_payload(batch) -> str:
                     raise T24SendError(
                         f"Batch {batch.reference_number}: CSV row has only "
                         f"{len(cleaned)} column(s); expected 4 "
-                        f"(source_account, beneficiary_account, amount, reference)."
+                        f"(source_account, credited_account, amount, reference)."
                     )
                 data_row = cleaned[:4]  # take exactly the first 4, drop any extras
 
@@ -331,7 +331,7 @@ def build_csv_payload(batch) -> str:
             )
         writer.writerow([
             _clean_cell(txn.source_account),
-            _clean_cell(txn.beneficiary_account),
+            _clean_cell(txn.credited_account),
             _clean_cell(str(txn.amount)),
             ref,
         ])
@@ -637,7 +637,7 @@ def send_batch_to_t24(batch, wait_for_results: bool = False) -> Tuple[int, int]:
     """
     Full T24 CSV submission pipeline.
 
-    Sends a headerless 4-column CSV (source_account, beneficiary_account,
+    Sends a headerless 4-column CSV (source_account, credited_account,
     amount, reference) to T24's BATCHPROCESS directory via SFTP.
     No OFS formatting — the raw data CSV is what T24 receives.
 

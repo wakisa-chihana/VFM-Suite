@@ -425,7 +425,7 @@
 
 .cbp-manual-inputs {
   display: grid;
-  grid-template-columns: 1fr 1fr 110px 1fr auto;
+  grid-template-columns: 1fr 1fr 1fr 110px 1fr auto;
   gap: 10px;
   margin-bottom: 12px;
 }
@@ -1369,16 +1369,17 @@
         <div class="cbp-manual-head">
           <div>
             <h3>Batch Transactions</h3>
-            <p>Enter rows manually or review current transactions</p>
+            <p>Add transactions manually or review uploaded transaction records</p>
           </div>
           <span id="manualTxnCount" style="font-size:11px;color:#888;">0 transactions</span>
         </div>
         <div class="cbp-manual-body">
           <div class="cbp-manual-inputs">
-            <input id="manualSourceAccount" type="text" placeholder="Source account" class="cbp-input">
-            <input id="manualBeneficiaryAccount" type="text" placeholder="Beneficiary account" class="cbp-input">
-            <input id="manualAmount" type="number" step="0.01" min="0" placeholder="Amount" class="cbp-input">
-            <input id="manualReference" type="text" placeholder="Reference" class="cbp-input">
+            <input id="manualSourceAccount" type="text" maxlength="50" placeholder="Source account" class="cbp-input">
+            <input id="manualBeneficiaryAccount" type="text" maxlength="50" placeholder="Credited account number" title="Account number to be credited" class="cbp-input">
+            <input id="manualBeneficiaryAccountName" type="text" maxlength="200" pattern="[A-Za-z][A-Za-z .'-]*" placeholder="Credited account holder name" title="Name of the credited account holder" class="cbp-input">
+            <input id="manualAmount" type="number" step="0.01" min="0.01" placeholder="Amount" class="cbp-input">
+            <input id="manualReference" type="text" maxlength="100" placeholder="Reference" class="cbp-input">
             <button type="button" id="addManualTransactionBtn" class="cbp-btn cbp-btn-orange">Add Row</button>
           </div>
           <div id="manualTransactionErrors" style="display:none;font-size:11px;color:#c02020;margin-bottom:8px;"></div>
@@ -1387,7 +1388,7 @@
               <table class="cbp-manual-tbl">
                 <thead>
                   <tr>
-                    <th>#</th><th>Source Account</th><th>Beneficiary Account</th>
+                    <th>#</th><th>Source Account</th><th>Credited Account</th><th>Credited Account Name</th>
                     <th>Amount</th><th>Reference</th><th>Status</th><th>Action</th>
                   </tr>
                 </thead>
@@ -1735,7 +1736,9 @@ function collectDraftPayload(autosave = true) {
   const transactions = draftTransactions.map(txn => ({
     row_number: txn.row_number,
     source_account: txn.source_account || '',
-    beneficiary_account: txn.beneficiary_account || '',
+    credited_account: txn.credited_account || '',
+    credited_account_name: txn.credited_account_name || txn.beneficiary_name || '',
+    beneficiary_name: txn.credited_account_name || txn.beneficiary_name || '',
     amount: txn.amount || '0.00',
     reference: txn.reference || '',
     is_valid: txn.is_valid !== false,
@@ -1872,7 +1875,9 @@ async function loadDraftFromDatabase() {
       draftTransactions = data.transactions.map((txn, index) => ({
         row_number: txn.row_number || index + 1,
         source_account: txn.source_account || '',
-        beneficiary_account: txn.beneficiary_account || '',
+        credited_account: txn.credited_account || '',
+        credited_account_name: txn.credited_account_name || txn.beneficiary_name || '',
+        beneficiary_name: txn.beneficiary_name || txn.credited_account_name || '',
         amount: txn.amount || '0.00',
         reference: txn.reference || '',
         is_valid: txn.is_valid !== false,
@@ -1946,7 +1951,8 @@ function renderManualTransactions() {
     <tr class="new-row">
       <td style="color:#888;font-size:10px;">${i + 1}</td>
       <td>${escapeHtml(txn.source_account)}</td>
-      <td>${escapeHtml(txn.beneficiary_account)}</td>
+      <td>${escapeHtml(txn.credited_account)}</td>
+      <td>${escapeHtml(txn.credited_account_name || txn.beneficiary_name || '')}</td>
       <td>MWK ${parseFloat(txn.amount).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
       <td>${escapeHtml(txn.reference)}</td>
       <td class="${txn.is_valid ? 'cbp-badge-valid' : 'cbp-badge-invalid'}">${txn.is_valid ? 'Valid' : 'Invalid'}</td>
@@ -1971,22 +1977,51 @@ function renderManualTransactions() {
 function addManualTransaction() {
   const sourceInput = document.getElementById('manualSourceAccount');
   const beneficiaryInput = document.getElementById('manualBeneficiaryAccount');
+  const beneficiaryNameInput = document.getElementById('manualBeneficiaryAccountName');
   const amountInput = document.getElementById('manualAmount');
   const referenceInput = document.getElementById('manualReference');
   const errorContainer = document.getElementById('manualTransactionErrors');
 
-  if (!sourceInput || !beneficiaryInput || !amountInput || !referenceInput || !errorContainer) return;
+  if (!sourceInput || !beneficiaryInput || !beneficiaryNameInput || !amountInput || !referenceInput || !errorContainer) return;
 
   const source = sourceInput.value.trim();
   const beneficiary = beneficiaryInput.value.trim();
+  const beneficiaryName = beneficiaryNameInput.value.trim();
   const amount = parseFloat(amountInput.value);
   const reference = referenceInput.value.trim();
 
   const errors = [];
   if (!source) errors.push('Source account is required.');
-  if (!beneficiary) errors.push('Beneficiary account is required.');
+  if (source.length > 50) errors.push('Source account must not exceed 50 characters.');
+  if (!beneficiary) errors.push('Credited account is required.');
+  if (beneficiary.length > 50) errors.push('Credited account must not exceed 50 characters.');
+  if (source && beneficiary && source === beneficiary) errors.push('Source account and credited account cannot be the same.');
+  if (!beneficiaryName) errors.push('Credited account name is required.');
+  if (beneficiaryName.length > 200) errors.push('Credited account name must not exceed 200 characters.');
+  if (beneficiaryName && !/^[A-Za-z][A-Za-z .'-]*$/.test(beneficiaryName)) {
+    errors.push('Credited account name must contain letters only; spaces, apostrophes, hyphens, and full stops are allowed.');
+  }
   if (isNaN(amount) || amount <= 0) errors.push('Amount must be greater than zero.');
   if (!reference) errors.push('Reference is required.');
+  if (reference.length > 100) errors.push('Reference must not exceed 100 characters.');
+
+  const duplicateReference = draftTransactions.find(txn =>
+    (txn.reference || '').trim().toLowerCase() === reference.toLowerCase()
+  );
+  if (duplicateReference) {
+    errors.push('Duplicate reference detected. References must be unique within a batch.');
+  }
+
+  const amountKey = isNaN(amount) ? '' : amount.toFixed(2);
+  const duplicateRow = draftTransactions.find(txn =>
+    (txn.source_account || '').trim() === source &&
+    (txn.credited_account || '').trim() === beneficiary &&
+    parseFloat(txn.amount || 0).toFixed(2) === amountKey &&
+    (txn.reference || '').trim() === reference
+  );
+  if (duplicateRow) {
+    errors.push('Duplicate transaction detected. This source account, credited account, amount, and reference already exists.');
+  }
 
   if (errors.length > 0) {
     errorContainer.style.display = 'block';
@@ -1999,7 +2034,9 @@ function addManualTransaction() {
   draftTransactions.push({
     row_number: draftTransactions.length + 1,
     source_account: source,
-    beneficiary_account: beneficiary,
+    credited_account: beneficiary,
+    credited_account: beneficiary,
+    credited_account_name: beneficiaryName,
     amount: amount.toFixed(2),
     reference: reference,
     is_valid: true,
@@ -2009,6 +2046,7 @@ function addManualTransaction() {
   // Clear inputs
   sourceInput.value = '';
   beneficiaryInput.value = '';
+  beneficiaryNameInput.value = '';
   amountInput.value = '';
   referenceInput.value = '';
 

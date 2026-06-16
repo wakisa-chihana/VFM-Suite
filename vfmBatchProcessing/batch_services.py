@@ -2,6 +2,7 @@
 
 import hashlib
 import io
+import re
 from datetime import timedelta
 from decimal import Decimal
 from typing import Any, Dict, List, Optional
@@ -20,6 +21,8 @@ from .models import (
     BatchTransaction,
 )
 from .utils import BatchCSVParser
+
+ACCOUNT_NAME_PATTERN = re.compile(r"^[A-Za-z][A-Za-z .'-]*$")
 
 User = get_user_model()
 
@@ -196,7 +199,9 @@ def serialize_batch_draft(batch: Batch) -> Dict[str, Any]:
             {
                 'row_number': txn.row_number,
                 'source_account': txn.source_account,
-                'beneficiary_account': txn.beneficiary_account,
+                'credited_account': txn.credited_account,
+                'credited_account_name': txn.beneficiary_name,
+                'beneficiary_name': txn.beneficiary_name,
                 'amount': str(txn.amount),
                 'reference': txn.reference,
                 'is_valid': txn.is_valid,
@@ -369,16 +374,65 @@ def replace_batch_transactions(batch: Batch, transactions: List[Dict], user) -> 
     batch = Batch.objects.select_for_update().get(pk=batch.pk)
     batch.transactions.all().delete()
 
-    for trans_data in transactions:
+    seen_transaction_keys = {}
+    seen_references = {}
+
+    for index, trans_data in enumerate(transactions, start=1):
+        source_account = (trans_data.get('source_account') or '').strip()
+        credited_account = (trans_data.get('credited_account') or '').strip()
+        credited_account_name = (trans_data.get('beneficiary_name') or trans_data.get('credited_account_name') or '').strip()
+        reference = (trans_data.get('reference') or '').strip()
+        validation_errors = list(trans_data.get('validation_errors') or [])
+
+        if not source_account:
+            validation_errors.append('Source account is required')
+        if not credited_account:
+            validation_errors.append('Credited account is required')
+        if source_account and credited_account and source_account == credited_account:
+            validation_errors.append('Source account and credited account cannot be the same')
+        if not credited_account_name:
+            validation_errors.append('Credited account name is required')
+        elif not ACCOUNT_NAME_PATTERN.fullmatch(credited_account_name):
+            validation_errors.append('Credited account name must contain letters only; spaces, apostrophes, hyphens, and full stops are allowed')
+        if not reference:
+            validation_errors.append('Reference is required')
+
+        try:
+            amount = Decimal(str(trans_data.get('amount', '0')))
+            if amount <= 0:
+                validation_errors.append('Amount must be greater than zero')
+        except Exception:
+            amount = Decimal('0.00')
+            validation_errors.append('Invalid amount format')
+
+        reference_key = reference.lower()
+        if reference_key:
+            first_seen_row = seen_references.get(reference_key)
+            if first_seen_row:
+                validation_errors.append(f'Duplicate reference detected; reference already used on row {first_seen_row}')
+            else:
+                seen_references[reference_key] = trans_data.get('row_number') or index
+
+        transaction_key = (source_account, credited_account, str(amount), reference)
+        if all(transaction_key):
+            first_seen_row = seen_transaction_keys.get(transaction_key)
+            if first_seen_row:
+                validation_errors.append(
+                    f'Duplicate transaction detected; same source, credited account, amount, and reference as row {first_seen_row}'
+                )
+            else:
+                seen_transaction_keys[transaction_key] = trans_data.get('row_number') or index
+
         BatchTransaction.objects.create(
             batch=batch,
-            source_account=trans_data['source_account'],
-            beneficiary_account=trans_data['beneficiary_account'],
-            amount=Decimal(str(trans_data['amount'])),
-            reference=trans_data['reference'],
-            row_number=trans_data['row_number'],
-            is_valid=trans_data['is_valid'],
-            validation_errors=trans_data.get('validation_errors', []),
+            source_account=source_account[:50],
+            credited_account=credited_account[:50],
+            beneficiary_name=credited_account_name[:200],
+            amount=amount,
+            reference=reference[:100],
+            row_number=trans_data.get('row_number') or index,
+            is_valid=trans_data.get('is_valid') is not False and len(validation_errors) == 0,
+            validation_errors=validation_errors,
         )
 
     batch.update_statistics()

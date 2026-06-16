@@ -417,14 +417,14 @@ class BatchT24Submission(models.Model):
 class BatchTransaction(models.Model):
     """
     Individual transaction from CSV.
-    Format: source_account, beneficiary_account, amount, reference
+    Format: source_account, credited_account, amount, reference
     """
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     batch = models.ForeignKey(Batch, on_delete=models.CASCADE, related_name='transactions')
 
     source_account      = models.CharField(max_length=50, db_index=True)
-    beneficiary_account = models.CharField(max_length=50, db_index=True)
+    credited_account = models.CharField(max_length=50, db_index=True, db_column='beneficiary_account')
     amount              = models.DecimalField(
         max_digits=20, decimal_places=2,
         validators=[MinValueValidator(Decimal('0.01'))],
@@ -476,7 +476,7 @@ class BatchTransaction(models.Model):
             models.Index(fields=['batch', 'is_valid']),
             models.Index(fields=['batch', 'status']),
             models.Index(fields=['source_account']),
-            models.Index(fields=['beneficiary_account']),
+            models.Index(fields=['credited_account']),
             models.Index(fields=['reference']),
             models.Index(fields=['reconciliation_status']),
         ]
@@ -490,8 +490,8 @@ class BatchTransaction(models.Model):
             errors.append("Amount must be greater than zero")
         if not self.source_account:
             errors.append("Source account is required")
-        if not self.beneficiary_account:
-            errors.append("Beneficiary account is required")
+        if not self.credited_account:
+            errors.append("Credited account is required")
         if not self.reference:
             errors.append("Reference is required")
         self.validation_errors = errors

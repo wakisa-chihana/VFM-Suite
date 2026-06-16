@@ -1,5 +1,6 @@
 import csv
 import io
+import re
 from decimal import Decimal, InvalidOperation
 from typing import Dict, List, Tuple, Any, Union
 from pathlib import Path
@@ -15,7 +16,12 @@ class BatchCSVParser:
     """
     
     # Class constants for better maintainability
-    REQUIRED_HEADERS = ['source_account', 'beneficiary_account', 'amount', 'reference']
+    REQUIRED_HEADERS = ['source_account', 'credited_account', 'credited_account_name', 'amount', 'reference']
+    MAX_ACCOUNT_LENGTH = 50
+    MAX_ACCOUNT_NAME_LENGTH = 200
+    MAX_REFERENCE_LENGTH = 100
+    MAX_TRANSACTIONS = 10000
+    ACCOUNT_NAME_PATTERN = re.compile(r"^[A-Za-z][A-Za-z .'-]*$")
     ALLOWED_ENCODINGS = ['utf-8-sig', 'utf-8', 'cp1252']
     PREVIEW_ROWS = 5
     
@@ -111,10 +117,12 @@ class BatchCSVParser:
             # Parse and clean headers
             headers = [cls.clean_text(h) for h in next(reader, [])]
             
-            # Validate required headers exist
-            missing_headers = [h for h in cls.REQUIRED_HEADERS if h not in headers]
-            if missing_headers:
-                return False, f"Missing required headers: {', '.join(missing_headers)}", []
+            # Validate exact required headers and order for predictable downstream processing.
+            if headers != cls.REQUIRED_HEADERS:
+                return False, (
+                    "Invalid CSV headers. Expected exactly: "
+                    f"{', '.join(cls.REQUIRED_HEADERS)}"
+                ), []
             
             # Extract preview rows
             preview_data = []
@@ -145,12 +153,16 @@ class BatchCSVParser:
         reader = csv.DictReader(io.StringIO(text_content))
         transactions = []
         
+        seen_transaction_keys = {}
+        seen_references = {}
+
         for idx, row in enumerate(reader, start=2):  # start=2 because row 1 is headers
             errors = []
             
             # Extract and clean fields
             src = cls.clean_text(row.get('source_account', ''))
-            dest = cls.clean_text(row.get('beneficiary_account', ''))
+            dest = cls.clean_text(row.get('credited_account', ''))
+            credited_name = cls.clean_text(row.get('credited_account_name', ''))
             amt_str = cls.clean_text(row.get('amount', '0'))
             ref = cls.clean_text(row.get('reference', ''))
             
@@ -160,8 +172,24 @@ class BatchCSVParser:
             # Validate required fields
             if not src:
                 errors.append("Source account is required")
+            elif len(src) > cls.MAX_ACCOUNT_LENGTH:
+                errors.append(f"Source account must not exceed {cls.MAX_ACCOUNT_LENGTH} characters")
             if not dest:
-                errors.append("Beneficiary account is required")
+                errors.append("Credited account is required")
+            elif len(dest) > cls.MAX_ACCOUNT_LENGTH:
+                errors.append(f"Credited account must not exceed {cls.MAX_ACCOUNT_LENGTH} characters")
+            if src and dest and src == dest:
+                errors.append("Source account and credited account cannot be the same")
+            if not credited_name:
+                errors.append("Credited account name is required")
+            elif len(credited_name) > cls.MAX_ACCOUNT_NAME_LENGTH:
+                errors.append(f"Credited account name must not exceed {cls.MAX_ACCOUNT_NAME_LENGTH} characters")
+            elif not cls.ACCOUNT_NAME_PATTERN.fullmatch(credited_name):
+                errors.append("Credited account name must contain letters only; spaces, apostrophes, hyphens, and full stops are allowed")
+            if not ref:
+                errors.append("Reference is required")
+            elif len(ref) > cls.MAX_REFERENCE_LENGTH:
+                errors.append(f"Reference must not exceed {cls.MAX_REFERENCE_LENGTH} characters")
             
             # Validate and parse amount
             try:
@@ -171,17 +199,38 @@ class BatchCSVParser:
             except (InvalidOperation, ValueError):
                 amount = Decimal('0.00')
                 errors.append(f"Invalid amount format: '{row.get('amount', '')}'")
+
+            reference_key = ref.lower()
+            if reference_key:
+                first_seen_row = seen_references.get(reference_key)
+                if first_seen_row:
+                    errors.append(f"Duplicate reference detected; reference already used on row {first_seen_row}")
+                else:
+                    seen_references[reference_key] = idx
+
+            transaction_key = (src, dest, str(amount), ref)
+            if all(transaction_key):
+                first_seen_row = seen_transaction_keys.get(transaction_key)
+                if first_seen_row:
+                    errors.append(f"Duplicate transaction detected; same source, credited account, amount, and reference as row {first_seen_row}")
+                else:
+                    seen_transaction_keys[transaction_key] = idx
             
             transactions.append({
                 'row_number': idx,
                 'source_account': src,
-                'beneficiary_account': dest,
+                'credited_account': dest,
+                'credited_account_name': credited_name,
+                'beneficiary_name': credited_name,
                 'amount': str(amount),
                 'reference': ref,
                 'is_valid': len(errors) == 0,
                 'validation_errors': errors
             })
         
+        if len(transactions) > cls.MAX_TRANSACTIONS:
+            raise ValueError(f"CSV contains {len(transactions)} transactions; maximum allowed is {cls.MAX_TRANSACTIONS}")
+
         return transactions
 
     @classmethod

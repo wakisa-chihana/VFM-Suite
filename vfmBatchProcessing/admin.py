@@ -309,11 +309,11 @@ def action_download_csv(modeladmin, request, queryset):
 class BatchTransactionInline(admin.TabularInline):
     model = models.BatchTransaction
     fields = [
-        "row_number", "source_account", "beneficiary_account",
+        "row_number", "source_account", "credited_account",
         "amount", "reference", "is_valid", "status",
     ]
     readonly_fields = [
-        "row_number", "source_account", "beneficiary_account",
+        "row_number", "source_account", "credited_account",
         "amount", "reference",
     ]
     extra = 0
@@ -554,13 +554,13 @@ class BatchAdmin(admin.ModelAdmin):
 @admin.register(models.BatchTransaction)
 class BatchTransactionAdmin(AllowBatchTestDeleteMixin, admin.ModelAdmin):
     list_display = [
-        "batch_link", "row_number", "source_account", "beneficiary_account",
+        "batch_link", "row_number", "source_account", "credited_account",
         "amount_display", "reference", "validity_display",
         "status_display", "reconciliation_display",
     ]
     list_filter = ["is_valid", "status", "reconciliation_status", TransactionValidityFilter]
     search_fields = [
-        "source_account", "beneficiary_account", "reference",
+        "source_account", "credited_account", "reference",
         "batch__reference_number",
     ]
     readonly_fields = ["created_at", "updated_at", "validation_errors_display"]
@@ -569,7 +569,7 @@ class BatchTransactionAdmin(AllowBatchTestDeleteMixin, admin.ModelAdmin):
         ("Transaction", {
             "fields": (
                 "batch", "row_number", "source_account",
-                "beneficiary_account", "amount", "reference",
+                "credited_account", "amount", "reference",
             ),
         }),
         ("Additional details", {
