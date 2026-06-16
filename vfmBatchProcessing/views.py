@@ -55,10 +55,19 @@ def batch_document_preview(request, doc_id):
         return HttpResponse('Document content not found', status=404)
 
     content_type = mimetypes.guess_type(document.original_filename)[0] or 'application/octet-stream'
+    if document.file_type.lower().lstrip('.') == 'pdf' or document.original_filename.lower().endswith('.pdf'):
+        content_type = 'application/pdf'
     response = HttpResponse(bytes(document.document_data), content_type=content_type)
     response['Content-Disposition'] = f'inline; filename="{document.original_filename}"'
-    response['X-Content-Type-Options'] = 'nosniff'
     return response
+
+
+@login_required
+def batch_document_viewer(request, doc_id):
+    document = get_object_or_404(BatchSupportingDocument.objects.select_related('batch'), id=doc_id)
+    if not _user_can_view_batch_document(request.user, document):
+        return HttpResponseForbidden("You don't have permission to view this document")
+    return render(request, 'vfmBatchProcessing/shared/documentViewer.html', {'document': document})
 
 
 def require_approver(view_func):
