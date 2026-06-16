@@ -11,6 +11,7 @@ from django.db.models import Q
 from django.views import View
 from django.utils.decorators import method_decorator
 from django.views.decorators.http import require_http_methods
+from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.core.serializers.json import DjangoJSONEncoder
 
 from userManagement.decorators import app_view
@@ -19,6 +20,7 @@ from .models import (
     BatchSupportingDocument, BatchAuditLog, BatchApprover,
 )
 from . import batch_services
+from .document_extractors import PreviewExtractionError, render_document_preview_html
 
 
 def _user_can_view_batch_document(user, document):
@@ -47,6 +49,7 @@ def batch_document_download(request, doc_id):
 
 
 @login_required
+@xframe_options_sameorigin
 def batch_document_preview(request, doc_id):
     document = get_object_or_404(BatchSupportingDocument.objects.select_related('batch'), id=doc_id)
     if not _user_can_view_batch_document(request.user, document):
@@ -54,15 +57,28 @@ def batch_document_preview(request, doc_id):
     if not document.document_data:
         return HttpResponse('Document content not found', status=404)
 
+    ext = (document.file_type or '').lower().lstrip('.')
+    if ext in {'docx', 'xlsx', 'xlsm', 'xltx', 'xltm', 'pptx', 'csv', 'txt', 'log'}:
+        try:
+            html_preview = render_document_preview_html(document)
+            response = HttpResponse(html_preview, content_type='text/html; charset=utf-8')
+            response['Content-Disposition'] = f'inline; filename="{document.original_filename}.html"'
+            response['X-Content-Type-Options'] = 'nosniff'
+            return response
+        except PreviewExtractionError:
+            pass
+
     content_type = mimetypes.guess_type(document.original_filename)[0] or 'application/octet-stream'
-    if document.file_type.lower().lstrip('.') == 'pdf' or document.original_filename.lower().endswith('.pdf'):
+    if ext == 'pdf' or document.original_filename.lower().endswith('.pdf'):
         content_type = 'application/pdf'
     response = HttpResponse(bytes(document.document_data), content_type=content_type)
     response['Content-Disposition'] = f'inline; filename="{document.original_filename}"'
+    response['X-Content-Type-Options'] = 'nosniff'
     return response
 
 
 @login_required
+@xframe_options_sameorigin
 def batch_document_viewer(request, doc_id):
     document = get_object_or_404(BatchSupportingDocument.objects.select_related('batch'), id=doc_id)
     if not _user_can_view_batch_document(request.user, document):
@@ -404,13 +420,16 @@ class BatchUploadDocumentView(View):
 
         label = request.POST.get('label', '') or uploaded_file.name.rsplit('.', 1)[0].replace('_', ' ')
 
+        file_data = uploaded_file.read()
+        file_type = uploaded_file.name.rsplit('.', 1)[-1].lower()
+
         doc = BatchSupportingDocument.objects.create(
             batch=batch,
-            document_data=uploaded_file.read(),
+            document_data=file_data,
             label=label,
             original_filename=uploaded_file.name,
             file_size=uploaded_file.size,
-            file_type=uploaded_file.name.rsplit('.', 1)[-1].lower(),
+            file_type=file_type,
             uploaded_by=request.user,
         )
         meta = batch_services.get_client_meta(request)
