@@ -353,11 +353,16 @@ def build_csv_payload(batch) -> str:
 def csv_filename(batch) -> str:
     """
     Unique filename for the CSV sent to T24.
-    Format:  <batch_ref>_<timestamp>.csv
-    e.g.     Loans_20260601_1_20260615143022.csv
+
+    The user-facing batch name is the intended T24 file name stem. It is
+    sanitised before use so the remote filename is safe and predictable.
     """
-    ts = datetime.now().strftime('%Y%m%d%H%M%S')
-    return f"{batch.reference_number}_{ts}.csv"
+    stem = re.sub(r'[^A-Za-z0-9._-]+', '_', (batch.name or batch.reference_number).strip()).strip('._-')
+    if not stem:
+        stem = str(batch.reference_number)
+    if not stem.lower().endswith('.csv'):
+        stem = f'{stem}.csv'
+    return stem
 
 
 # ---------------------------------------------------------------------------

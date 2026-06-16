@@ -841,6 +841,7 @@ document.addEventListener('DOMContentLoaded', function () {
       authorizers: batch.authorizers,
       approval_groups: batch.approval_groups,
       reference_number: batch.reference_number,
+      details_url: batch.authoriser_details_url || `/vfmBatchProcessing/authoriser/transactions/batch/${batch.id}/details/`,
     };
     window.batchDataCache[normalized.id] = normalized;
     return normalized;
@@ -1046,10 +1047,12 @@ document.addEventListener('DOMContentLoaded', function () {
       const approvedGroups = (batch.approval_groups || []).filter(group => group.approvals_count >= group.required_approvals).length;
       const groupProgress = totalGroups > 0 ? `${approvedGroups}/${totalGroups}` : (batch.authorizersCount || '0/0');
       const tr = document.createElement('tr');
-      tr.className = 'group hover:bg-zinc-50 dark:hover:bg-white/5 transition-colors duration-150';
+      tr.className = 'group hover:bg-zinc-50 dark:hover:bg-white/5 transition-colors duration-150 cursor-pointer';
+      tr.dataset.detailsUrl = batch.details_url;
+      tr.title = 'Click to view full batch details';
       tr.innerHTML = `
         <td class="py-2 px-2 pl-0"><input type="checkbox" class="batch-checkbox checkbox-custom rounded" data-batch-id="${batch.ref}" ${isDisabled ? 'disabled' : ''}></td>
-        <td class="py-2 px-2"><div class="flex items-center gap-2"><div class="w-6 h-6 rounded-md flex-shrink-0 ${batch.iconBg} text-orange-700 dark:text-orange-400 flex items-center justify-center text-[10px] font-semibold group-hover:scale-110 transition-transform duration-200">${batch.iconText}</div><div><div class="text-xs font-medium text-zinc-900 dark:text-white">${batch.name}</div><div class="text-[10px] text-zinc-500 dark:text-zinc-400 mt-0.5">${batch.creator}</div></div></div></td>
+        <td class="py-2 px-2"><div class="flex items-center gap-2"><div class="w-6 h-6 rounded-md flex-shrink-0 ${batch.iconBg} text-orange-700 dark:text-orange-400 flex items-center justify-center text-[10px] font-semibold group-hover:scale-110 transition-transform duration-200">${batch.iconText}</div><div><a href="${batch.details_url}" class="text-xs font-medium text-zinc-900 dark:text-white hover:text-orange-600 dark:hover:text-orange-400" onclick="event.stopPropagation()">${batch.name}</a><div class="text-[10px] text-zinc-500 dark:text-zinc-400 mt-0.5">${batch.creator}</div></div></div></td>
         <td class="py-2 px-2"><span class="text-[10px] font-mono text-zinc-500 dark:text-zinc-400">${batch.ref}</span></td>
         <td class="py-2 px-2"><span class="text-[10px] font-semibold text-zinc-900 dark:text-white">${batch.amount}</span></td>
         <td class="py-2 px-2"><div class="flex items-center gap-1 auth-trigger cursor-pointer hover:bg-orange-50 dark:hover:bg-orange-900/10 rounded p-0.5 transition-colors" data-batch-id="${batch.id}"><div class="flex -space-x-1"><div class="w-5 h-5 rounded-full border-2 border-white dark:border-zinc-900 bg-green-100 dark:bg-green-900/50 text-green-700 dark:text-green-400 flex items-center justify-center text-[8px] font-bold">A</div><div class="w-5 h-5 rounded-full border-2 border-white dark:border-zinc-900 bg-green-100 dark:bg-green-900/50 text-green-700 dark:text-green-400 flex items-center justify-center text-[8px] font-bold">B</div><div class="w-5 h-5 rounded-full border-2 border-white dark:border-zinc-900 bg-zinc-200 dark:bg-zinc-700 text-zinc-500 dark:text-zinc-400 flex items-center justify-center text-[8px] font-bold">C</div></div><span class="text-[10px] text-zinc-400 dark:text-zinc-500 font-medium">${groupProgress}</span></div></td>
@@ -1082,8 +1085,14 @@ document.addEventListener('DOMContentLoaded', function () {
     document.getElementById('nextPageBtn').onclick = () => { if (currentPage < totalPages) { currentPage++; renderTable(); } };
     
     // Attach event listeners
-    document.querySelectorAll('.approve-btn').forEach(btn => btn.onclick = () => handleApprove(btn.getAttribute('data-batch-id')));
-    document.querySelectorAll('.reject-btn').forEach(btn => btn.onclick = () => handleReject(btn.getAttribute('data-batch-id')));
+    tbody.querySelectorAll('tr[data-details-url]').forEach(row => {
+      row.addEventListener('click', (event) => {
+        if (event.target.closest('button, input, a, .auth-trigger')) return;
+        window.location.href = row.dataset.detailsUrl;
+      });
+    });
+    document.querySelectorAll('.approve-btn').forEach(btn => btn.onclick = (event) => { event.stopPropagation(); handleApprove(btn.getAttribute('data-batch-id')); });
+    document.querySelectorAll('.reject-btn').forEach(btn => btn.onclick = (event) => { event.stopPropagation(); handleReject(btn.getAttribute('data-batch-id')); });
     
     // Select All logic
     const selectAll = document.getElementById('selectAllCheckbox');
@@ -1114,13 +1123,15 @@ document.addEventListener('DOMContentLoaded', function () {
       const approvedGroups = (batch.approval_groups || []).filter(group => group.approvals_count >= group.required_approvals).length;
       const groupProgress = totalGroups > 0 ? `${approvedGroups}/${totalGroups}` : (batch.authorizersCount || '0/0');
       const card = document.createElement('div');
-      card.className = 'grid-card bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3 shadow-sm transition-all grid-card-visible';
+      card.className = 'grid-card bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3 shadow-sm transition-all grid-card-visible cursor-pointer hover:border-orange-300 dark:hover:border-orange-700';
+      card.dataset.detailsUrl = batch.details_url;
+      card.title = 'Click to view full batch details';
       card.style.animationDelay = `${visibleIdx * 0.03}s`;
       card.innerHTML = `
         <div class="flex justify-between items-start">
           <div class="flex items-center gap-2">
             <div class="w-8 h-8 rounded-md ${batch.iconBg} flex items-center justify-center text-sm font-bold text-orange-700 dark:text-orange-400">${batch.iconText}</div>
-            <div><div class="font-semibold text-sm text-zinc-900 dark:text-white">${batch.name}</div><div class="text-[10px] text-zinc-500">${batch.ref}</div></div>
+            <div><a href="${batch.details_url}" class="font-semibold text-sm text-zinc-900 dark:text-white hover:text-orange-600 dark:hover:text-orange-400" onclick="event.stopPropagation()">${batch.name}</a><div class="text-[10px] text-zinc-500">${batch.ref}</div></div>
           </div>
           <input type="checkbox" class="grid-batch-checkbox checkbox-custom mt-1" data-batch-id="${batch.ref}" ${isDisabled ? 'disabled' : ''}>
         </div>
@@ -1160,8 +1171,14 @@ document.addEventListener('DOMContentLoaded', function () {
     document.getElementById('gridNextPageBtn').onclick = () => { if (currentPage < totalPages) { currentPage++; renderGrid(); } };
     
     // Attach event listeners
-    document.querySelectorAll('.grid-approve-btn').forEach(btn => btn.onclick = () => handleApprove(btn.getAttribute('data-batch-id')));
-    document.querySelectorAll('.grid-reject-btn').forEach(btn => btn.onclick = () => handleReject(btn.getAttribute('data-batch-id')));
+    container.querySelectorAll('.grid-card[data-details-url]').forEach(card => {
+      card.addEventListener('click', (event) => {
+        if (event.target.closest('button, input, a, .auth-trigger')) return;
+        window.location.href = card.dataset.detailsUrl;
+      });
+    });
+    document.querySelectorAll('.grid-approve-btn').forEach(btn => btn.onclick = (event) => { event.stopPropagation(); handleApprove(btn.getAttribute('data-batch-id')); });
+    document.querySelectorAll('.grid-reject-btn').forEach(btn => btn.onclick = (event) => { event.stopPropagation(); handleReject(btn.getAttribute('data-batch-id')); });
   }
   
   function renderCurrentView() {

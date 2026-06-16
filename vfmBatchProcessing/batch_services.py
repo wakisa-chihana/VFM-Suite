@@ -23,6 +23,9 @@ from .models import (
 from .utils import BatchCSVParser
 
 ACCOUNT_NAME_PATTERN = re.compile(r"^[A-Za-z][A-Za-z .'-]*$")
+BATCH_BASE_NAME_PATTERN = re.compile(r"^[A-Za-z][A-Za-z0-9 -]*$")
+GENERATED_BATCH_NAME_PATTERN = re.compile(r"^(?P<base>.+)_(?P<date>\d{8})_(?P<number>\d{4})$")
+T24_FILE_NAME_PATTERN = re.compile(r"^[A-Za-z0-9._-]+(?:\.csv)?$")
 
 User = get_user_model()
 
@@ -320,6 +323,36 @@ def sync_document_labels(batch: Batch, labels: List[Dict]) -> None:
 
 
 @transaction.atomic
+def generate_unique_batch_name(base_name: str, *, current_batch: Optional[Batch] = None) -> str:
+    base_name = re.sub(r'\s+', ' ', (base_name or '').strip())
+    if not base_name:
+        raise ValueError('Batch name is required')
+    if len(base_name) > 150:
+        raise ValueError('Batch name must not exceed 150 characters')
+    if not BATCH_BASE_NAME_PATTERN.fullmatch(base_name):
+        raise ValueError('Batch name must start with a letter and may only contain letters, numbers, spaces, and hyphens')
+
+    safe_base = re.sub(r'[^A-Za-z0-9-]+', '_', base_name).strip('_')
+    date_part = timezone.localdate().strftime('%Y%m%d')
+    prefix = f'{safe_base}_{date_part}_'
+    existing = Batch.objects.filter(name__startswith=prefix).values_list('name', flat=True)
+    if current_batch is not None:
+        existing = existing.exclude(pk=current_batch.pk)
+
+    used_numbers = set()
+    for name in existing:
+        match = GENERATED_BATCH_NAME_PATTERN.fullmatch(name)
+        if match and name.startswith(prefix):
+            used_numbers.add(int(match.group('number')))
+
+    for number in range(1, 10000):
+        candidate = f'{prefix}{number:04d}'
+        if number not in used_numbers and not Batch.objects.filter(name=candidate).exclude(pk=getattr(current_batch, 'pk', None)).exists():
+            return candidate
+
+    raise ValueError(f'No available batch sequence remains today for "{base_name}"')
+
+
 def save_batch_draft(batch: Batch, data: Dict[str, Any], user, *, request=None) -> Batch:
     batch = Batch.objects.select_for_update().get(pk=batch.pk)
 
@@ -331,7 +364,10 @@ def save_batch_draft(batch: Batch, data: Dict[str, Any], user, *, request=None) 
 
     batch_name = (data.get('batch_name') or data.get('name') or '').strip()
     if batch_name:
-        batch.name = batch_name
+        match = GENERATED_BATCH_NAME_PATTERN.fullmatch(batch.name or '')
+        current_base = match.group('base').replace('_', ' ') if match else (batch.name or '')
+        if batch_name != current_base:
+            batch.name = generate_unique_batch_name(batch_name, current_batch=batch)
 
     payment_type = data.get('payment_type')
     if payment_type is not None:
@@ -494,6 +530,8 @@ def validate_batch_for_submit(batch: Batch) -> List[str]:
     errors = []
     if not (batch.name or '').strip():
         errors.append('Batch name is required')
+    elif not GENERATED_BATCH_NAME_PATTERN.fullmatch(batch.name):
+        errors.append('Batch name must be generated as BatchName_YYYYMMDD_0001')
     if not batch.payment_type:
         errors.append('Payment type is required')
     if batch.total_transactions == 0:

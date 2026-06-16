@@ -1290,7 +1290,8 @@
       <div class="cbp-field-grid">
         <div class="cbp-field col-4">
           <label>Batch Name <span class="req">*</span></label>
-          <input type="text" id="batchName" required placeholder="e.g., Monthly Payroll – March 2025" class="cbp-input">
+          <input type="text" id="batchName" required maxlength="150" pattern="[A-Za-z][A-Za-z0-9 -]*" placeholder="e.g., Loans" class="cbp-input">
+          <div class="cbp-hint">Enter the base name only. The system generates the T24 file name: <span id="generatedBatchNamePreview">BatchName_YYYYMMDD_0001</span></div>
         </div>
         <div class="cbp-field col-2">
           <label>Reference Number</label>
@@ -1725,6 +1726,23 @@ function collectApprovalGroups() {
   return groups;
 }
 
+function getBatchBaseNameFromGenerated(value) {
+  const match = (value || '').match(/^(.+)_\d{8}_\d{4}$/);
+  return match ? match[1].replace(/_/g, ' ') : value;
+}
+
+function updateGeneratedBatchNamePreview() {
+  const input = document.getElementById('batchName');
+  const preview = document.getElementById('generatedBatchNamePreview');
+  if (!input || !preview) return;
+  const base = input.value.trim().replace(/\s+/g, '_').replace(/[^A-Za-z0-9_-]/g, '');
+  const now = new Date();
+  const yyyy = now.getFullYear();
+  const mm = String(now.getMonth() + 1).padStart(2, '0');
+  const dd = String(now.getDate()).padStart(2, '0');
+  preview.textContent = base ? `${base}_${yyyy}${mm}${dd}_0001` : 'BatchName_YYYYMMDD_0001';
+}
+
 function collectDraftPayload(autosave = true) {
   const batchName = document.getElementById('batchName')?.value?.trim() || '';
   const paymentType = document.getElementById('paymentType')?.value || '';
@@ -1844,7 +1862,7 @@ async function loadDraftFromDatabase() {
     console.log('Draft data loaded:', data);
 
     // Populate basic fields
-    if (data.batch_name) document.getElementById('batchName').value = data.batch_name;
+    if (data.batch_name) document.getElementById('batchName').value = getBatchBaseNameFromGenerated(data.batch_name);
     if (data.reference_number) document.getElementById('referenceNumber').value = data.reference_number;
     if (data.payment_type) document.getElementById('paymentType').value = data.payment_type;
     if (data.description) document.getElementById('description').value = data.description;
@@ -2657,6 +2675,12 @@ document.getElementById('batchForm')?.addEventListener('submit', async function 
     return;
   }
 
+  if (!/^[A-Za-z0-9._-]+(\.csv)?$/.test(payload.batch_name)) {
+    showToast('T24 file name may only contain letters, numbers, dash, underscore, dot, and optional .csv extension', 'error');
+    document.getElementById('batchName')?.focus();
+    return;
+  }
+
   if (!payload.payment_type) {
     showToast('Please select a payment type', 'error');
     document.getElementById('paymentType')?.focus();
@@ -2747,6 +2771,8 @@ document.addEventListener('keydown', (e) => {
 
 // ── Start Application ──
 initialize().then(() => {
+  updateGeneratedBatchNamePreview();
+  document.getElementById('batchName')?.addEventListener('input', updateGeneratedBatchNamePreview);
   trackFormChanges();
   console.log('Batch form ready');
 });

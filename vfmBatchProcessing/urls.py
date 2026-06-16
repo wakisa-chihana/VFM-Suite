@@ -19,11 +19,14 @@ urlpatterns = [
     path('api/v1/batches/<uuid:batch_id>/upload-csv/', views.BatchUploadCSVView.as_view(), name='batch_upload_csv'),
     path('api/v1/batches/<uuid:batch_id>/upload-document/', views.BatchUploadDocumentView.as_view(), name='batch_upload_document'),
     path('api/v1/batches/<uuid:batch_id>/remove-document/', views.BatchRemoveDocumentView.as_view(), name='batch_remove_document'),
+    path('documents/<uuid:doc_id>/download/', views.batch_document_download, name='batch_document_download'),
+    path('documents/<uuid:doc_id>/preview/', views.batch_document_preview, name='batch_document_preview'),
     path('api/v1/batches/<uuid:batch_id>/submit/', views.BatchSubmitView.as_view(), name='batch_submit'),
     path('api/v1/batches/<uuid:batch_id>/delete/', views.BatchDeleteDraftView.as_view(), name='batch_delete_draft'),
     #authoriser urls
     path('authoriser/dashboard/', views.dashboardAuthorisers, name='authoriser_dashboard'),
     path('authoriser/transactions/batch/', views.authoriseBatchTransaction, name='authoriser_batch_transactions'),
+    path('authoriser/transactions/batch/<uuid:batch_id>/details/', views.authoriser_batch_transaction_details, name='authoriser_batch_transaction_details'),
     path('authoriser/transactions/batch/data/', views.api_authoriser_batch_payload, name='authoriser_batch_transactions_data'),
 
 

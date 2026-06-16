@@ -1,5 +1,6 @@
 import csv
 import json
+import mimetypes
 from decimal import Decimal
 from functools import wraps
 
@@ -18,6 +19,46 @@ from .models import (
     BatchSupportingDocument, BatchAuditLog, BatchApprover,
 )
 from . import batch_services
+
+
+def _user_can_view_batch_document(user, document):
+    batch = document.batch
+    if batch.created_by_id == user.id:
+        return True
+    return BatchApprovalMember.objects.filter(
+        approval_group__batch=batch,
+        user=user,
+    ).exists()
+
+
+@login_required
+def batch_document_download(request, doc_id):
+    document = get_object_or_404(BatchSupportingDocument.objects.select_related('batch'), id=doc_id)
+    if not _user_can_view_batch_document(request.user, document):
+        return HttpResponseForbidden("You don't have permission to view this document")
+    if not document.document_data:
+        return HttpResponse('Document content not found', status=404)
+
+    content_type = mimetypes.guess_type(document.original_filename)[0] or 'application/octet-stream'
+    response = HttpResponse(bytes(document.document_data), content_type=content_type)
+    response['Content-Disposition'] = f'attachment; filename="{document.original_filename}"'
+    response['X-Content-Type-Options'] = 'nosniff'
+    return response
+
+
+@login_required
+def batch_document_preview(request, doc_id):
+    document = get_object_or_404(BatchSupportingDocument.objects.select_related('batch'), id=doc_id)
+    if not _user_can_view_batch_document(request.user, document):
+        return HttpResponseForbidden("You don't have permission to view this document")
+    if not document.document_data:
+        return HttpResponse('Document content not found', status=404)
+
+    content_type = mimetypes.guess_type(document.original_filename)[0] or 'application/octet-stream'
+    response = HttpResponse(bytes(document.document_data), content_type=content_type)
+    response['Content-Disposition'] = f'inline; filename="{document.original_filename}"'
+    response['X-Content-Type-Options'] = 'nosniff'
+    return response
 
 
 def require_approver(view_func):
@@ -525,8 +566,7 @@ class BatchDetailView(View):
 # FRONTEND ONLY DEV VIEWS & RE-ADDED LOGS TARGET
 #========================================================================================================
 
-@login_required
-def batch_transaction_details(request, batch_id):
+def _render_batch_transaction_details(request, batch_id, template_name):
     batch = get_object_or_404(Batch, id=batch_id)
     if not is_batch_approver(request.user) and batch.created_by != request.user:
         return HttpResponseForbidden("You don't have permission to view this batch")
@@ -543,13 +583,31 @@ def batch_transaction_details(request, batch_id):
     supporting_docs = batch.supporting_documents.all()
     audit_logs = batch.audit_logs.order_by('-performed_at')[:20]
 
-    return render(request, 'vfmBatchProcessing/normalUser/transactions/components/batchTransactionsDetails.html', {
+    return render(request, template_name, {
         'batch': batch,
         'transactions': transactions,
         'approval_groups': approval_groups,
         'supporting_docs': supporting_docs,
         'audit_logs': audit_logs,
     })
+
+
+@login_required
+def authoriser_batch_transaction_details(request, batch_id):
+    return _render_batch_transaction_details(
+        request,
+        batch_id,
+        'vfmBatchProcessing/Authorisers/transactions/components/authoriserbatchTransactionsDetails.html',
+    )
+
+
+@login_required
+def batch_transaction_details(request, batch_id):
+    return _render_batch_transaction_details(
+        request,
+        batch_id,
+        'vfmBatchProcessing/normalUser/transactions/components/batchTransactionsDetails.html',
+    )
 
 
 @login_required
