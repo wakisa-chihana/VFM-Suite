@@ -110,7 +110,7 @@ class Batch(models.Model):
     # -------------------------------------------------------------------------
     # T24 tracking fields
     # -------------------------------------------------------------------------
-    # t24_ofs_filename: the exact filename written to BATCHPROCESS/ on the T24
+    # t24_csv_filename: the exact CSV filename written to BATCHPROCESS/ on the T24
     #   server. Persisted to the DB BEFORE the SFTP upload fires so it is always
     #   recoverable if results polling times out.  If you see a batch stuck in
     #   PROCESSING, check this field to find the file on the server.
@@ -118,16 +118,16 @@ class Batch(models.Model):
     # t24_submitted_at: timestamp of when the OFS file was generated and sent.
     #   Useful for audit and for diagnosing stuck batches.
     #
-    # Both fields are written by t24_integration._save_ofs_filename().
+    # Both fields are written by t24_integration._save_csv_filename().
     # Add them to your database with the migration file supplied separately
     # (0002_batch_t24_fields.py).
     # -------------------------------------------------------------------------
-    t24_ofs_filename = models.CharField(
+    t24_csv_filename = models.CharField(
         max_length=255,
         blank=True,
         default='',
         help_text=(
-            'OFS filename uploaded to T24 BATCHPROCESS/. '
+            'CSV filename uploaded to T24 BATCHPROCESS/. '
             'Recorded before upload so it is recoverable on timeout.'
         ),
     )
@@ -208,7 +208,7 @@ class Batch(models.Model):
              primary guard against double-sending — any concurrent call that
              reaches this point will find status=PROCESSING and raise
              T24SendError immediately.
-          2. Persists the OFS filename to batch.t24_ofs_filename BEFORE
+          2. Persists the CSV filename to batch.t24_csv_filename BEFORE
              uploading so it is recoverable if results polling times out.
           3. Uploads the OFS file to T24's BATCHPROCESS/ directory.
           4. Polls BATCHPROCESSED/ for the results file.

@@ -64,7 +64,7 @@ class Command(BaseCommand):
         try:
             for batch in batches:
                 submission = batch.t24_submissions.order_by("-created_at").first()
-                filename = batch.t24_ofs_filename or (submission.ofs_filename if submission else "")
+                filename = batch.t24_csv_filename or (submission.ofs_filename if submission else "")
                 self.stdout.write(
                     f"- {batch.reference_number}: submitted={batch.t24_submitted_at}, ofs={filename or 'UNKNOWN'}"
                 )
