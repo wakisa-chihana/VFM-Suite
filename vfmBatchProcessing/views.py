@@ -1,4 +1,5 @@
 import csv
+import base64
 import json
 import mimetypes
 from decimal import Decimal
@@ -20,7 +21,6 @@ from .models import (
     BatchSupportingDocument, BatchAuditLog, BatchApprover,
 )
 from . import batch_services
-from .document_extractors import PreviewExtractionError, render_document_preview_html
 
 
 def _user_can_view_batch_document(user, document):
@@ -33,19 +33,58 @@ def _user_can_view_batch_document(user, document):
     ).exists()
 
 
+
+ALLOWED_SUPPORTING_DOCUMENT_EXTENSIONS = {'pdf', 'jpg', 'jpeg', 'png', 'gif', 'webp', 'xlsx', 'xlsm', 'xltx', 'xltm', 'csv'}
+ALLOWED_SUPPORTING_DOCUMENT_TYPES_LABEL = 'PDF, images, and Excel/CSV files only'
+
+
+def _document_inline_response(document, as_attachment=False):
+    if not document.document_data:
+        return HttpResponse('Document content not found', status=404)
+    content_type = mimetypes.guess_type(document.original_filename)[0] or 'application/octet-stream'
+    response = HttpResponse(bytes(document.document_data), content_type=content_type)
+    disposition = 'attachment' if as_attachment else 'inline'
+    response['Content-Disposition'] = f'{disposition}; filename="{document.original_filename}"'
+    response['X-Content-Type-Options'] = 'nosniff'
+    return response
+
+
 @login_required
 def batch_document_download(request, doc_id):
+    document = get_object_or_404(BatchSupportingDocument.objects.select_related('batch'), id=doc_id)
+    if not _user_can_view_batch_document(request.user, document):
+        return HttpResponseForbidden("You don't have permission to view this document")
+    return _document_inline_response(document, as_attachment=True)
+
+
+@login_required
+@xframe_options_sameorigin
+def batch_document_thumbnail(request, doc_id):
     document = get_object_or_404(BatchSupportingDocument.objects.select_related('batch'), id=doc_id)
     if not _user_can_view_batch_document(request.user, document):
         return HttpResponseForbidden("You don't have permission to view this document")
     if not document.document_data:
         return HttpResponse('Document content not found', status=404)
 
-    content_type = mimetypes.guess_type(document.original_filename)[0] or 'application/octet-stream'
-    response = HttpResponse(bytes(document.document_data), content_type=content_type)
-    response['Content-Disposition'] = f'attachment; filename="{document.original_filename}"'
-    response['X-Content-Type-Options'] = 'nosniff'
-    return response
+    ext = (document.file_type or '').lower().lstrip('.')
+    data = bytes(document.document_data)
+
+    if ext in {'jpg', 'jpeg', 'png', 'gif', 'webp'}:
+        return _document_inline_response(document, as_attachment=False)
+
+    if ext == 'pdf':
+        try:
+            import fitz
+            pdf = fitz.open(stream=data, filetype='pdf')
+            page = pdf[0]
+            pix = page.get_pixmap(matrix=fitz.Matrix(0.45, 0.45), alpha=False)
+            response = HttpResponse(pix.tobytes('png'), content_type='image/png')
+            response['X-Content-Type-Options'] = 'nosniff'
+            return response
+        except Exception:
+            pass
+
+    return HttpResponse(status=204)
 
 
 @login_required
@@ -58,32 +97,34 @@ def batch_document_preview(request, doc_id):
         return HttpResponse('Document content not found', status=404)
 
     ext = (document.file_type or '').lower().lstrip('.')
-    if ext in {'docx', 'xlsx', 'xlsm', 'xltx', 'xltm', 'pptx', 'csv', 'txt', 'log'}:
+    if ext == 'pdf' or document.original_filename.lower().endswith('.pdf'):
         try:
-            html_preview = render_document_preview_html(document)
-            response = HttpResponse(html_preview, content_type='text/html; charset=utf-8')
+            import fitz
+            pdf = fitz.open(stream=bytes(document.document_data), filetype='pdf')
+            pages = []
+            for page in pdf[:20]:
+                pix = page.get_pixmap(matrix=fitz.Matrix(1.5, 1.5), alpha=False)
+                encoded = base64.b64encode(pix.tobytes('png')).decode('ascii')
+                pages.append(f'<img class="pdf-page" src="data:image/png;base64,{encoded}" alt="PDF page">')
+            html = f'''<!doctype html><html><head><meta charset="utf-8"><style>
+                html,body{{margin:0;background:#f1f3f4;font-family:Arial,sans-serif;}}
+                .pdf-pages{{padding:18px;display:flex;flex-direction:column;align-items:center;gap:16px;}}
+                .pdf-page{{max-width:100%;width:min(980px,100%);height:auto;background:white;box-shadow:0 10px 30px rgba(0,0,0,.18);border-radius:2px;}}
+                .note{{font-size:12px;color:#5f6368;margin:0 0 4px;}}
+            </style></head><body><main class="pdf-pages">{''.join(pages)}{('<p class="note">Preview limited to first 20 pages.</p>' if len(pdf) > 20 else '')}</main></body></html>'''
+            response = HttpResponse(html, content_type='text/html; charset=utf-8')
             response['Content-Disposition'] = f'inline; filename="{document.original_filename}.html"'
             response['X-Content-Type-Options'] = 'nosniff'
             return response
-        except PreviewExtractionError:
-            pass
-
-    content_type = mimetypes.guess_type(document.original_filename)[0] or 'application/octet-stream'
-    if ext == 'pdf' or document.original_filename.lower().endswith('.pdf'):
-        content_type = 'application/pdf'
+        except Exception:
+            content_type = 'application/pdf'
+    else:
+        content_type = mimetypes.guess_type(document.original_filename)[0] or 'application/octet-stream'
     response = HttpResponse(bytes(document.document_data), content_type=content_type)
     response['Content-Disposition'] = f'inline; filename="{document.original_filename}"'
     response['X-Content-Type-Options'] = 'nosniff'
     return response
 
-
-@login_required
-@xframe_options_sameorigin
-def batch_document_viewer(request, doc_id):
-    document = get_object_or_404(BatchSupportingDocument.objects.select_related('batch'), id=doc_id)
-    if not _user_can_view_batch_document(request.user, document):
-        return HttpResponseForbidden("You don't have permission to view this document")
-    return render(request, 'vfmBatchProcessing/shared/documentViewer.html', {'document': document})
 
 
 def require_approver(view_func):
@@ -420,8 +461,14 @@ class BatchUploadDocumentView(View):
 
         label = request.POST.get('label', '') or uploaded_file.name.rsplit('.', 1)[0].replace('_', ' ')
 
-        file_data = uploaded_file.read()
+        if '.' not in uploaded_file.name:
+            return JsonResponse({'success': False, 'error': ALLOWED_SUPPORTING_DOCUMENT_TYPES_LABEL}, status=400)
+
         file_type = uploaded_file.name.rsplit('.', 1)[-1].lower()
+        if file_type not in ALLOWED_SUPPORTING_DOCUMENT_EXTENSIONS:
+            return JsonResponse({'success': False, 'error': ALLOWED_SUPPORTING_DOCUMENT_TYPES_LABEL}, status=400)
+
+        file_data = uploaded_file.read()
 
         doc = BatchSupportingDocument.objects.create(
             batch=batch,
