@@ -459,7 +459,12 @@ class BatchUploadDocumentView(View):
         if not uploaded_file:
             return JsonResponse({'success': False, 'error': 'No file uploaded'}, status=400)
 
-        label = request.POST.get('label', '') or uploaded_file.name.rsplit('.', 1)[0].replace('_', ' ')
+        label = (request.POST.get('label') or '').strip()
+        if not label:
+            label = uploaded_file.name.rsplit('.', 1)[0].replace('_', ' ').replace('-', ' ').strip()
+        if not label:
+            label = 'Supporting Document'
+        label = label[:200]
 
         if '.' not in uploaded_file.name:
             return JsonResponse({'success': False, 'error': ALLOWED_SUPPORTING_DOCUMENT_TYPES_LABEL}, status=400)
@@ -658,12 +663,22 @@ def _render_batch_transaction_details(request, batch_id, template_name):
     supporting_docs = batch.supporting_documents.all()
     audit_logs = batch.audit_logs.order_by('-performed_at')[:20]
 
+    user_can_approve = (
+        batch.status == Batch.Status.PENDING_APPROVAL
+        and BatchApprovalMember.objects.filter(
+            approval_group__batch=batch,
+            user=request.user,
+            has_approved=False,
+        ).exists()
+    )
+
     return render(request, template_name, {
         'batch': batch,
         'transactions': transactions,
         'approval_groups': approval_groups,
         'supporting_docs': supporting_docs,
         'audit_logs': audit_logs,
+        'user_can_approve': user_can_approve,
     })
 
 

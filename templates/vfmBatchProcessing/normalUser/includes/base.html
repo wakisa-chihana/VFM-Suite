@@ -13,6 +13,18 @@
   <link rel="preconnect" href="https://fonts.gstatic.com/" crossorigin/>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
 
+  <script>
+    (function () {
+      try {
+        const saved = localStorage.getItem('app_dark_mode');
+        const cookieDark = document.cookie.includes('app_dark_mode=1');
+        const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        if (saved === '1' || (!saved && cookieDark) || (!saved && !document.cookie.includes('app_dark_mode=') && prefersDark)) {
+          document.documentElement.classList.add('dark');
+        }
+      } catch (_) {}
+    })();
+  </script>
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -107,7 +119,7 @@
   {% block extra_head %}{% endblock %}
 </head>
 
-<body class="font-sans text-zinc-400 antialiased bg-[#e6edf5] ">
+<body class="font-sans text-zinc-400 antialiased bg-[#e6edf5] dark:bg-zinc-950 transition-colors duration-200">
 
 <div id="app" class="flex w-full min-h-screen">
 
@@ -115,7 +127,7 @@
 
   <!-- Gray page gutter; white panel scrolls as one unit (header + content) -->
   <div class="flex-1 min-w-0 flex flex-col p-3 sm:p-4 lg:p-5 overflow-hidden">
-    <div class="flex-1 min-h-0 bg-white dark:bg-zinc-900 rounded-2xl lg:rounded-3xl shadow-sm overflow-y-auto overflow-x-hidden">
+    <div class="flex-1 min-h-0 bg-white dark:bg-zinc-900 rounded-2xl lg:rounded-3xl shadow-sm overflow-y-auto overflow-x-hidden transition-colors duration-200">
 
       {% include "vfmBatchProcessing/normalUser/includes/header.html" %}
 
@@ -128,9 +140,11 @@
 </div>
 
 <script>
-  if (document.cookie.includes('app_dark_mode=1')) {
-    document.documentElement.classList.add('dark');
-  }
+  (function syncDarkModeState() {
+    const isDark = document.documentElement.classList.contains('dark');
+    document.cookie = 'app_dark_mode=' + (isDark ? '1' : '0') + ';path=/;max-age=31536000;SameSite=Lax';
+    try { localStorage.setItem('app_dark_mode', isDark ? '1' : '0'); } catch (_) {}
+  })();
 
   function toggleDisclosure(btnId, panelId) {
     const panel = document.getElementById(panelId);

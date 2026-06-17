@@ -27,9 +27,14 @@ def load_env_file(env_path):
             continue
 
         key, value = line.split("=", 1)
-        os.environ.setdefault(key.strip(), value.strip())
+        key = key.strip()
+        value = value.strip()
+        if key.startswith('EMAIL_') and value.lower() in {'smtp.company.com', 'your_password', 'noreply@company.com'}:
+            continue
+        os.environ.setdefault(key, value)
 
 
+load_env_file(BASE_DIR / ".env")
 load_env_file(BASE_DIR / ".ENV")
 
 
@@ -176,3 +181,19 @@ AUTH_USER_MODEL = 'userManagement.User'
 
 # Auth redirects
 LOGIN_URL = 'signin'
+
+# DEMO MAIL SETTINGS
+# These values are read from the DEMO MAIL SETTINGS block in .env by default.
+EMAIL_BACKEND = os.environ.get('EMAIL_BACKEND', 'django.core.mail.backends.smtp.EmailBackend')
+EMAIL_HOST = os.environ.get('EMAIL_HOST', 'smtp.gmail.com')
+EMAIL_PORT = int(os.environ.get('EMAIL_PORT', '587'))
+EMAIL_HOST_USER = os.environ.get('EMAIL_HOST_USER', 'wakisachihana422@gmail.com')
+EMAIL_HOST_PASSWORD = os.environ.get('EMAIL_HOST_PASSWORD', '')
+EMAIL_USE_TLS = os.environ.get('EMAIL_USE_TLS', 'True').lower() in {'1', 'true', 'yes', 'on'}
+EMAIL_USE_SSL = os.environ.get('EMAIL_USE_SSL', 'False').lower() in {'1', 'true', 'yes', 'on'}
+DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', EMAIL_HOST_USER)
+EMAIL_TIMEOUT = int(os.environ.get('EMAIL_TIMEOUT', '10'))
+EMAIL_NOTIFICATIONS = os.environ.get('EMAIL_NOTIFICATIONS', 'True').lower() in {'1', 'true', 'yes', 'on'}
+BATCH_APPROVAL_EMAILS_ENABLED = os.environ.get('BATCH_APPROVAL_EMAILS_ENABLED', 'True').lower() in {'1', 'true', 'yes', 'on'}
+SITE_URL = os.environ.get('SITE_URL', os.environ.get('APP_BASE_URL', '')).rstrip('/')
+APP_BASE_URL = SITE_URL

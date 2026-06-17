@@ -21,6 +21,8 @@ from .models import (
     BatchTransaction,
 )
 from .utils import BatchCSVParser
+from .notifications import notify_assigned_approvers
+
 
 ACCOUNT_NAME_PATTERN = re.compile(r"^[A-Za-z][A-Za-z .'-]*$")
 BATCH_BASE_NAME_PATTERN = re.compile(r"^[A-Za-z][A-Za-z0-9 -]*$")
@@ -311,9 +313,9 @@ def sync_approval_groups(batch: Batch, approval_groups: List[Dict], user) -> Non
 
 def sync_document_labels(batch: Batch, labels: List[Dict]) -> None:
     label_map = {
-        str(item.get('id')): (item.get('label') or '').strip()
+        str(item.get('id')): (item.get('label') or '').strip()[:200]
         for item in labels
-        if item.get('id')
+        if item.get('id') and (item.get('label') or '').strip()
     }
     if not label_map:
         return
@@ -567,6 +569,17 @@ def submit_batch(batch: Batch, user, *, request=None) -> Batch:
         user_agent=meta.get('user_agent'),
         details={'reference_number': batch.reference_number},
     )
+
+    def send_notifications_after_commit():
+        try:
+            notify_assigned_approvers(batch, request=request)
+        except Exception:
+            logger.exception(
+                'Batch %s was submitted successfully, but approval email notification failed.',
+                batch.id,
+            )
+
+    transaction.on_commit(send_notifications_after_commit)
     return batch
 
 
