@@ -21,7 +21,7 @@ from django.core.serializers.json import DjangoJSONEncoder
 from userManagement.decorators import app_view
 from .models import (
     Batch, BatchApprovalMember, BatchApprovalGroup,
-    BatchSupportingDocument, BatchAuditLog, BatchApprover,
+    BatchSupportingDocument, BatchAuditLog, BatchApprover, BatchNotification,
 )
 from . import batch_services
 
@@ -375,6 +375,13 @@ def get_dashboard_context(user=None):
 
 @login_required
 @require_POST
+def api_mark_notifications_read(request):
+    BatchNotification.objects.filter(user=request.user, is_read=False).update(is_read=True, read_at=timezone.now())
+    return JsonResponse({'success': True})
+
+
+@login_required
+@require_POST
 def api_send_approval_reminder(request, batch_id):
     """Send approval reminder emails to pending approvers for a user-created batch."""
     batch = get_object_or_404(Batch, id=batch_id, created_by=request.user)
@@ -403,6 +410,14 @@ def api_send_approval_reminder(request, batch_id):
         action=BatchAuditLog.Action.UPDATE,
         performed_by=request.user,
         details={'approval_reminder_sent': True, 'recipient_count': sent_count},
+    )
+    BatchNotification.objects.create(
+        user=request.user,
+        batch=batch,
+        notification_type=BatchNotification.NotificationType.REMINDER,
+        title='Approval reminder sent',
+        message=f'Reminder email sent to {sent_count} pending approver(s) for {batch.reference_number}.',
+        url=f'/vfmBatchProcessing/transactions/batch/{batch.id}/details/',
     )
     return JsonResponse({
         'success': True,
