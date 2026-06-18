@@ -855,6 +855,9 @@ def api_batch_approve(request, batch_id):
         # Reload the batch to get updated status
         batch.refresh_from_db()
         logger.info(f"api_batch_approve: Batch refreshed, new status={batch.status}")
+        if batch.status == Batch.Status.APPROVED:
+            from .notifications import notify_batch_status_to_creator
+            notify_batch_status_to_creator(batch, 'approved', request=request)
         
         return JsonResponse({
             'success': True,
@@ -906,6 +909,8 @@ def api_batch_reject(request, batch_id):
         
         # Reload the batch to get updated status
         batch.refresh_from_db()
+        from .notifications import notify_batch_status_to_creator
+        notify_batch_status_to_creator(batch, 'rejected', request=request)
         return JsonResponse({
             'success': True, 
             'message': 'Batch rejected successfully',

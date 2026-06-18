@@ -1,0 +1,36 @@
+{% extends "emails/vfmBatchProcessing/includes/base.html" %}
+
+{% block subject %}Approval reminder{% endblock %}
+{% block preheader %}{{ batch.reference_number }} is still waiting for your approval.{% endblock %}
+
+{% block content %}
+  <p style="margin:0 0 14px;font-size:14px;line-height:1.6;color:#1a1a1a;">
+    Dear {{ approver_name }},
+  </p>
+
+  <p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:#1a1a1a;">
+    This is a reminder that <strong>{{ batch.reference_number }}</strong>, submitted by {{ creator_name }}, is still pending your approval.
+  </p>
+
+  <p style="margin:0 0 5px;font-size:14px;line-height:1.6;color:#1a1a1a;"><strong>Approval group:</strong> {{ approval_group.group_name }}</p>
+  <p style="margin:0 0 5px;font-size:14px;line-height:1.6;color:#1a1a1a;"><strong>Batch name:</strong> {{ batch.name }}</p>
+  <p style="margin:0 0 5px;font-size:14px;line-height:1.6;color:#1a1a1a;"><strong>Transactions:</strong> {{ batch.total_transactions }}</p>
+  <p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:#1a1a1a;"><strong>Total amount:</strong> MWK {{ batch.total_amount|floatformat:2 }}</p>
+
+  <p style="margin:0 0 4px;font-size:14px;line-height:1.6;color:#1a1a1a;">
+    Regards,
+  </p>
+{% endblock %}
+
+{% block cta_row %}
+{% if batch_url %}
+<tr>
+  <td class="content-pad" align="left" style="padding:0 40px 24px;">
+    <table role="presentation" cellspacing="0" cellpadding="0" border="0"><tr><td style="border-radius:7px;background-color:#ea580c;border:1px solid #c2410c;"><a href="{{ batch_url }}" style="display:inline-block;font-family:Arial,Helvetica,sans-serif;font-size:11px;font-weight:500;color:#ffffff;text-decoration:none;padding:0 20px;height:30px;line-height:30px;">Review batch</a></td></tr></table>
+  </td>
+</tr>
+{% endif %}
+{% endblock %}
+
+{% block sig_title %}Automated Approval Reminder{% endblock %}
+{% block footer_note %}This is an automated message from VFM Suite. Please do not reply to this email.{% endblock %}

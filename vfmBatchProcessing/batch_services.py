@@ -21,7 +21,7 @@ from .models import (
     BatchTransaction,
 )
 from .utils import BatchCSVParser
-from .notifications import notify_assigned_approvers
+from .notifications import notify_assigned_approvers, notify_suspicious_duplicate_batch
 
 
 ACCOUNT_NAME_PATTERN = re.compile(r"^[A-Za-z][A-Za-z .'-]*$")
@@ -482,6 +482,29 @@ def replace_batch_transactions(batch: Batch, transactions: List[Dict], user) -> 
     }
 
 
+def find_similar_existing_batches(batch: Batch, *, limit: int = 5) -> List[Dict[str, Any]]:
+    """Find existing batches whose uploaded transaction file or summary matches this batch."""
+    candidates = Batch.objects.exclude(pk=batch.pk).exclude(status=Batch.Status.DRAFT)
+    matches = []
+
+    if batch.file_hash:
+        for existing in candidates.filter(file_hash=batch.file_hash)[:limit]:
+            matches.append({'batch': existing, 'reason': 'same uploaded file hash'})
+
+    remaining = limit - len(matches)
+    if remaining > 0 and batch.total_transactions and batch.total_amount:
+        seen_ids = {match['batch'].pk for match in matches}
+        summary_matches = candidates.filter(
+            total_transactions=batch.total_transactions,
+            total_amount=batch.total_amount,
+            payment_type=batch.payment_type,
+        ).exclude(pk__in=seen_ids)[:remaining]
+        for existing in summary_matches:
+            matches.append({'batch': existing, 'reason': 'same payment type, transaction count, and total amount'})
+
+    return matches
+
+
 def save_csv_to_batch(batch: Batch, csv_text: str, filename: str) -> None:
     csv_bytes = csv_text.encode('utf-8-sig')
     batch.csv_content = csv_bytes
@@ -559,6 +582,7 @@ def submit_batch(batch: Batch, user, *, request=None) -> Batch:
     if validation_errors:
         raise ValueError('; '.join(validation_errors))
 
+    similar_batches = find_similar_existing_batches(batch)
     batch.submit_for_approval(user)
     meta = get_client_meta(request)
     BatchAuditLog.log_action(
@@ -567,12 +591,24 @@ def submit_batch(batch: Batch, user, *, request=None) -> Batch:
         performed_by=user,
         ip_address=meta.get('ip_address'),
         user_agent=meta.get('user_agent'),
-        details={'reference_number': batch.reference_number},
+        details={
+            'reference_number': batch.reference_number,
+            'suspicious_duplicate_matches': [
+                {
+                    'batch_id': str(match['batch'].id),
+                    'reference_number': match['batch'].reference_number,
+                    'reason': match['reason'],
+                }
+                for match in similar_batches
+            ],
+        },
     )
 
     def send_notifications_after_commit():
         try:
             notify_assigned_approvers(batch, request=request)
+            if similar_batches:
+                notify_suspicious_duplicate_batch(batch, similar_batches, request=request)
         except Exception:
             logger.exception(
                 'Batch %s was submitted successfully, but approval email notification failed.',

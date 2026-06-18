@@ -70,6 +70,10 @@
   0% { opacity: 0; transform: translateY(20px) scale(0.96); }
   100% { opacity: 1; transform: translateY(0) scale(1); }
 }
+@keyframes approveDotBounce {
+  0%, 80%, 100% { transform: translateY(0) scale(.55); opacity: .45; }
+  40% { transform: translateY(-5px) scale(1); opacity: 1; }
+}
 
 .animate-panel-run { animation: highEndPanelEntrance 2000ms cubic-bezier(0.16, 1, 0.3, 1) both; }
 .animate-element-run { animation: complexElementReveal 1400ms cubic-bezier(0.16, 1, 0.3, 1) both; }
@@ -867,6 +871,48 @@
   font-weight: 500 !important;
 }
 
+/* Blocking submit progress popup — copied from approval loading */
+.approval-progress-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10050;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(24, 24, 27, 0.46);
+  backdrop-filter: blur(8px);
+  animation: modalOverlayIn 0.18s ease-out;
+}
+.approval-progress-card {
+  border-radius: 999px;
+  background: rgba(255,255,255,.92);
+  border: 1px solid rgba(228,228,231,.9);
+  box-shadow: 0 18px 45px rgba(0,0,0,.18), inset 0 1px 0 rgba(255,255,255,.9);
+  padding: 14px 18px;
+  animation: modalContentIn .2s ease-out;
+}
+.dark .approval-progress-card {
+  background: rgba(24,24,27,.92);
+  border-color: rgba(63,63,70,.9);
+  box-shadow: 0 18px 45px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.06);
+}
+.approval-progress-dots {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+.approval-progress-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #16a34a;
+  animation: approveDotBounce 1.15s infinite ease-in-out;
+}
+.approval-progress-overlay.is-visible { display: flex; }
+.approval-progress-dot:nth-child(2) { animation-delay: .16s; }
+.approval-progress-dot:nth-child(3) { animation-delay: .32s; }
+
 /* ═══════════════════════════════════════════════════════════════════
    ACTION FOOTER
    ═══════════════════════════════════════════════════════════════════ */
@@ -1499,6 +1545,13 @@
      ═══════════════════════════════════════════════════════════════════ -->
 <div id="confirmationModalContainer"></div>
 
+<!-- Submit Loading Popup -->
+<div id="submitProgressOverlay" class="approval-progress-overlay" role="status" aria-live="polite" aria-label="Submitting batch" aria-busy="true">
+  <div class="approval-progress-card">
+    <div class="approval-progress-dots" aria-hidden="true"><span class="approval-progress-dot"></span><span class="approval-progress-dot"></span><span class="approval-progress-dot"></span></div>
+  </div>
+</div>
+
 </div>
 
 <script>
@@ -1532,6 +1585,8 @@ const DELETE_DRAFT_URL = `/vfmBatchProcessing/api/v1/batches/${BATCH_ID}/delete/
 const APPROVERS_URL = "{% url 'vfmBatchProcessing:get_approvers_list' %}";
 
 // ── Application State ──
+const submitProgressOverlay = document.getElementById('submitProgressOverlay');
+let activeSubmitButton = null;
 let uploadedDocs = [];
 let csvStatistics = null;
 let approversList = [];
@@ -1542,6 +1597,28 @@ let autosaveTimeout = null;
 let autosaveInFlight = false;
 let pendingAutosave = false;
 let modalResolve = null;
+
+function setSubmitButtonsDisabled(disabled) {
+  document.querySelectorAll('#submitBtn').forEach((btn) => {
+    btn.disabled = disabled;
+    btn.classList.toggle('opacity-60', disabled);
+    btn.classList.toggle('cursor-not-allowed', disabled);
+  });
+}
+
+function showSubmitProgress(triggerButton = null) {
+  activeSubmitButton = triggerButton;
+  if (submitProgressOverlay) submitProgressOverlay.classList.add('is-visible');
+  document.body.style.overflow = 'hidden';
+  setSubmitButtonsDisabled(true);
+}
+
+function hideSubmitProgress() {
+  if (submitProgressOverlay) submitProgressOverlay.classList.remove('is-visible');
+  document.body.style.overflow = '';
+  setSubmitButtonsDisabled(false);
+  activeSubmitButton = null;
+}
 
 // ── Utility Functions ──
 function escapeHtml(str) {
@@ -2713,13 +2790,9 @@ document.getElementById('batchForm')?.addEventListener('submit', async function 
 
   if (!confirmed) return;
 
-  // Disable submit button
   const submitBtn = document.getElementById('submitBtn');
-  const originalHTML = submitBtn?.innerHTML;
-  if (submitBtn) {
-    submitBtn.disabled = true;
-    submitBtn.innerHTML = '<svg class="cbp-spin" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg> Submitting…';
-  }
+  showSubmitProgress(submitBtn);
+  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
   try {
     console.log('Submitting batch payload:', JSON.stringify(payload, null, 2));
@@ -2743,18 +2816,12 @@ document.getElementById('batchForm')?.addEventListener('submit', async function 
       }, 1500);
     } else {
       showToast(data.error || 'Error submitting batch', 'error');
-      if (submitBtn) {
-        submitBtn.disabled = false;
-        submitBtn.innerHTML = originalHTML;
-      }
+      hideSubmitProgress();
     }
   } catch (error) {
     console.error('Submit error:', error);
     showToast('Error submitting batch - network error', 'error');
-    if (submitBtn) {
-      submitBtn.disabled = false;
-      submitBtn.innerHTML = originalHTML;
-    }
+    hideSubmitProgress();
   }
 });
 

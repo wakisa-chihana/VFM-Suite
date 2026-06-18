@@ -195,5 +195,10 @@ DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', EMAIL_HOST_USER)
 EMAIL_TIMEOUT = int(os.environ.get('EMAIL_TIMEOUT', '10'))
 EMAIL_NOTIFICATIONS = os.environ.get('EMAIL_NOTIFICATIONS', 'True').lower() in {'1', 'true', 'yes', 'on'}
 BATCH_APPROVAL_EMAILS_ENABLED = os.environ.get('BATCH_APPROVAL_EMAILS_ENABLED', 'True').lower() in {'1', 'true', 'yes', 'on'}
+EMAIL_TEST_RECIPIENTS = [
+    email.strip()
+    for email in os.environ.get('EMAIL_TEST_RECIPIENTS', '').split(',')
+    if email.strip()
+]
 SITE_URL = os.environ.get('SITE_URL', os.environ.get('APP_BASE_URL', '')).rstrip('/')
 APP_BASE_URL = SITE_URL
