@@ -106,6 +106,8 @@ class Batch(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
     submitted_at = models.DateTimeField(null=True, blank=True)
     processed_at = models.DateTimeField(null=True, blank=True)
+    last_approval_reminder_sent_at = models.DateTimeField(null=True, blank=True)
+    approval_reminder_count = models.PositiveIntegerField(default=0)
 
     # -------------------------------------------------------------------------
     # T24 tracking fields

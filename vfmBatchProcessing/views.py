@@ -2,16 +2,19 @@ import csv
 import base64
 import json
 import mimetypes
+from collections import Counter, defaultdict
+from datetime import timedelta
 from decimal import Decimal
 from functools import wraps
 
 from django.shortcuts import render, get_object_or_404, redirect
 from django.http import HttpResponse, JsonResponse, HttpResponseForbidden
 from django.contrib.auth.decorators import login_required
-from django.db.models import Q
+from django.db.models import Count, Q, Sum
 from django.views import View
+from django.utils import timezone
 from django.utils.decorators import method_decorator
-from django.views.decorators.http import require_http_methods
+from django.views.decorators.http import require_POST, require_http_methods
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.core.serializers.json import DjangoJSONEncoder
 
@@ -142,24 +145,276 @@ def require_approver(view_func):
     return wrapper
 
 
-def get_dashboard_context():
+def _batch_initials(batch):
+    words = [word for word in (batch.name or batch.reference_number or 'Batch').replace('_', ' ').split() if word]
+    return ''.join(word[0] for word in words[:2]).upper() or 'BT'
+
+
+def _money_short(value):
+    value = Decimal(value or 0)
+    if value >= Decimal('1000000'):
+        return f'MWK {value / Decimal("1000000"):.1f}M'
+    if value >= Decimal('1000'):
+        return f'MWK {value / Decimal("1000"):.1f}K'
+    return f'MWK {value:.2f}'
+
+
+def _batch_card(batch):
+    return {
+        'id': batch.id,
+        'name': batch.name,
+        'initials': _batch_initials(batch),
+        'reference_number': batch.reference_number,
+        'payment_type': batch.get_payment_type_display() if batch.payment_type else 'Not selected',
+        'amount': batch.total_amount,
+        'amount_display': _money_short(batch.total_amount),
+        'status': batch.status,
+        'status_label': batch.get_status_display(),
+        'total_transactions': batch.total_transactions,
+        'invalid_transactions': batch.invalid_transactions,
+        'created_at': batch.created_at,
+        'updated_at': batch.updated_at,
+        'days_old': max((timezone.now() - batch.created_at).days, 0),
+        'edit_url': f'/vfmBatchProcessing/transactions/batch/{batch.id}/edit/',
+        'details_url': f'/vfmBatchProcessing/transactions/batch/{batch.id}/details/',
+        'has_csv': bool(batch.csv_content),
+        'has_approval_groups': batch.approval_groups.exists(),
+    }
+
+
+def get_dashboard_context(user=None):
+    now = timezone.now()
+    if user is None or not getattr(user, 'is_authenticated', False):
+        return {
+            'levy_notice': True,
+            'stats': {'transactions': 0, 'invoices': 0, 'payment_links': 0, 'products': 0},
+            'business_name': 'My-investment',
+            'current_datetime': now.strftime('%A, %B %d, %Y'),
+        }
+
+    batches = Batch.objects.filter(created_by=user).prefetch_related('approval_groups__members__user')
+    month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    previous_month_start = (month_start - timedelta(days=1)).replace(day=1)
+    current_month = batches.filter(created_at__gte=month_start)
+    previous_month = batches.filter(created_at__gte=previous_month_start, created_at__lt=month_start)
+
+    total_batches = batches.count()
+    total_value = batches.aggregate(total=Sum('total_amount'))['total'] or Decimal('0')
+    month_value = current_month.aggregate(total=Sum('total_amount'))['total'] or Decimal('0')
+    previous_value = previous_month.aggregate(total=Sum('total_amount'))['total'] or Decimal('0')
+    month_change = 0 if previous_value == 0 else round(((month_value - previous_value) / previous_value) * 100, 1)
+
+    status_counts = {row['status']: row['count'] for row in batches.values('status').annotate(count=Count('id'))}
+    draft_qs = batches.filter(status=Batch.Status.DRAFT).order_by('created_at')
+    pending_qs = batches.filter(status=Batch.Status.PENDING_APPROVAL).order_by('submitted_at', 'created_at')
+    rejected_qs = batches.filter(status=Batch.Status.REJECTED).order_by('-updated_at')
+    processing_qs = batches.filter(status__in=[Batch.Status.PROCESSING, Batch.Status.APPROVED]).order_by('-updated_at')
+    processed_week_qs = batches.filter(status=Batch.Status.PROCESSED, processed_at__gte=now - timedelta(days=7))
+
+    draft_cards = [_batch_card(batch) for batch in draft_qs[:5]]
+    for card in draft_cards:
+        issues = []
+        if not card['has_csv']:
+            issues.append('Missing CSV')
+        if not card['has_approval_groups']:
+            issues.append('Missing approvers')
+        if card['invalid_transactions']:
+            issues.append(f"{card['invalid_transactions']} invalid row(s)")
+        card['issues'] = issues or ['Ready to continue']
+
+    pending_cards = []
+    bottleneck_counter = Counter()
+    bottleneck_days = defaultdict(list)
+    for batch in pending_qs[:8]:
+        groups = []
+        submitted_at = batch.submitted_at or batch.created_at
+        pending_days = max((now - submitted_at).days, 0)
+        for group in batch.approval_groups.all():
+            approvals = group.approvals_count
+            pending_members = [m.user.get_full_name() or m.user.username for m in group.members.all() if not m.has_approved]
+            if pending_members:
+                bottleneck_counter[group.group_name] += 1
+                bottleneck_days[group.group_name].append(pending_days)
+            groups.append({
+                'name': group.group_name,
+                'approvals': approvals,
+                'required': group.required_approvals,
+                'pending_members': pending_members,
+                'complete': approvals >= group.required_approvals,
+            })
+        card = _batch_card(batch)
+        reminder_anchor = batch.last_approval_reminder_sent_at or submitted_at
+        next_reminder_at = reminder_anchor + timedelta(days=1)
+        reminder_due = now >= next_reminder_at
+        remaining = next_reminder_at - now
+        wait_hours = max(0, int((remaining.total_seconds() + 3599) // 3600))
+        card.update({
+            'pending_days': pending_days,
+            'groups': groups,
+            'reminder_due': reminder_due,
+            'next_reminder_at': next_reminder_at,
+            'reminder_wait_hours': wait_hours,
+            'reminder_count': batch.approval_reminder_count,
+        })
+        pending_cards.append(card)
+
+    rejected_cards = []
+    for batch in rejected_qs[:5]:
+        card = _batch_card(batch)
+        latest_reject = batch.audit_logs.filter(action=BatchAuditLog.Action.REJECT).select_related('performed_by').first()
+        card['rejected_by'] = latest_reject.performed_by.get_full_name() or latest_reject.performed_by.username if latest_reject else 'Approver'
+        card['rejection_reason'] = (latest_reject.details or {}).get('reason') if latest_reject else ''
+        rejected_cards.append(card)
+
+    validation_summary = batches.aggregate(
+        invalid_rows=Sum('invalid_transactions'),
+        total_rows=Sum('total_transactions'),
+    )
+    invalid_rows = validation_summary['invalid_rows'] or 0
+    total_rows = validation_summary['total_rows'] or 0
+    valid_percent = round(((total_rows - invalid_rows) / total_rows) * 100, 1) if total_rows else 100
+
+    duplicate_warnings = []
+    for log in BatchAuditLog.objects.filter(batch__created_by=user, action=BatchAuditLog.Action.SUBMIT).select_related('batch').order_by('-performed_at')[:20]:
+        matches = (log.details or {}).get('suspicious_duplicate_matches') or []
+        if matches:
+            duplicate_warnings.append({'batch': _batch_card(log.batch), 'matches': matches, 'performed_at': log.performed_at})
+        if len(duplicate_warnings) >= 3:
+            break
+
+    activity = BatchAuditLog.objects.filter(batch__created_by=user).select_related('batch', 'performed_by').order_by('-performed_at')[:6]
+
+    month_labels = []
+    transaction_series = []
+    value_series = []
+    for offset in range(5, -1, -1):
+        month = (month_start - timedelta(days=offset * 31)).replace(day=1)
+        next_month = (month + timedelta(days=32)).replace(day=1)
+        month_labels.append(month.strftime('%b'))
+        month_batches = batches.filter(created_at__gte=month, created_at__lt=next_month)
+        transaction_series.append(month_batches.aggregate(total=Sum('total_transactions'))['total'] or 0)
+        value_series.append(float((month_batches.aggregate(total=Sum('total_amount'))['total'] or Decimal('0')) / Decimal('1000000')))
+
+    type_rows = batches.exclude(payment_type='').values('payment_type').annotate(count=Count('id')).order_by('-count')[:4]
+    type_breakdown = [{'label': dict(Batch.PaymentType.choices).get(row['payment_type'], row['payment_type']), 'count': row['count']} for row in type_rows]
+
+    status_distribution = []
+    for status, label in Batch.Status.choices:
+        count = status_counts.get(status, 0)
+        percent = round((count / total_batches) * 100) if total_batches else 0
+        status_distribution.append({'status': status, 'label': label, 'count': count, 'percent': percent})
+
+    bottlenecks = []
+    for name, count in bottleneck_counter.most_common(5):
+        days = bottleneck_days[name]
+        bottlenecks.append({'name': name, 'count': count, 'avg_days': round(sum(days) / len(days), 1) if days else 0})
+
     return {
         'levy_notice': True,
-        'stats': {
-            'transactions': 17,
-            'invoices': 0,
-            'payment_links': 0,
-            'products': 0,
-        },
-        'demo_transactions': [],
         'business_name': 'My-investment',
+        'current_datetime': now.strftime('%A, %B %d, %Y'),
+        'stats': {
+            'total_batches': total_batches,
+            'total_value': total_value,
+            'total_value_display': _money_short(total_value),
+            'month_value_display': _money_short(month_value),
+            'month_change': month_change,
+            'pending': status_counts.get(Batch.Status.PENDING_APPROVAL, 0),
+            'approved': status_counts.get(Batch.Status.APPROVED, 0),
+            'processed': status_counts.get(Batch.Status.PROCESSED, 0),
+            'failed': status_counts.get(Batch.Status.REJECTED, 0),
+            'drafts': status_counts.get(Batch.Status.DRAFT, 0),
+            'transactions_this_month': current_month.aggregate(total=Sum('total_transactions'))['total'] or 0,
+            'avg_batch_value_display': _money_short(month_value / current_month.count()) if current_month.count() else 'MWK 0.00',
+        },
+        'draft_health': {
+            'total': draft_qs.count(),
+            'missing_csv': draft_qs.filter(csv_content__isnull=True).count(),
+            'missing_approvers': sum(1 for batch in draft_qs if not batch.approval_groups.exists()),
+            'with_invalid_rows': draft_qs.filter(invalid_transactions__gt=0).count(),
+            'older_7': draft_qs.filter(created_at__lt=now - timedelta(days=7)).count(),
+            'older_14': draft_qs.filter(created_at__lt=now - timedelta(days=14)).count(),
+            'older_30': draft_qs.filter(created_at__lt=now - timedelta(days=30)).count(),
+            'oldest_days': max([max((now - batch.created_at).days, 0) for batch in draft_qs], default=0),
+        },
+        'draft_batches': draft_cards,
+        'pending_batches': pending_cards,
+        'rejected_batches': rejected_cards,
+        'processing_batches': [_batch_card(batch) for batch in processing_qs[:5]],
+        'processed_week': {
+            'count': processed_week_qs.count(),
+            'value_display': _money_short(processed_week_qs.aggregate(total=Sum('total_amount'))['total'] or Decimal('0')),
+            'transactions': processed_week_qs.aggregate(total=Sum('total_transactions'))['total'] or 0,
+        },
+        'validation_quality': {
+            'valid_percent': valid_percent,
+            'invalid_rows': invalid_rows,
+            'total_rows': total_rows,
+            'top_issue': 'Review row-level validation errors' if invalid_rows else 'No recurring validation issue',
+        },
+        'duplicate_warnings': duplicate_warnings,
+        'activity_logs': activity,
+        'chart_data': {
+            'month_labels': month_labels,
+            'transaction_series': transaction_series,
+            'value_series': value_series,
+        },
+        'type_breakdown': type_breakdown,
+        'status_distribution': status_distribution,
+        'aging_alerts': {
+            'old_drafts': draft_qs.filter(created_at__lt=now - timedelta(days=7)).count(),
+            'old_pending': pending_qs.filter(submitted_at__lt=now - timedelta(days=2)).count(),
+            'processing_delays': batches.filter(status=Batch.Status.PROCESSING, updated_at__lt=now - timedelta(hours=2)).count(),
+            'uncorrected_rejections': rejected_qs.count(),
+        },
+        'bottlenecks': bottlenecks,
+        'quick_actions': True,
+        'sample_csv_url': '',
     }
+
+
+@login_required
+@require_POST
+def api_send_approval_reminder(request, batch_id):
+    """Send approval reminder emails to pending approvers for a user-created batch."""
+    batch = get_object_or_404(Batch, id=batch_id, created_by=request.user)
+    if batch.status != Batch.Status.PENDING_APPROVAL:
+        return JsonResponse({'success': False, 'error': 'Only pending approval batches can receive reminders.'}, status=400)
+
+    reminder_anchor = batch.last_approval_reminder_sent_at or batch.submitted_at or batch.created_at
+    next_reminder_at = reminder_anchor + timedelta(days=1)
+    if timezone.now() < next_reminder_at:
+        remaining = next_reminder_at - timezone.now()
+        wait_hours = max(1, int((remaining.total_seconds() + 3599) // 3600))
+        return JsonResponse({
+            'success': False,
+            'error': f'Reminder is not due yet. Please wait about {wait_hours} hour(s).',
+            'next_reminder_at': next_reminder_at.isoformat(),
+        }, status=429)
+
+    from .notifications import notify_pending_approvers_reminder
+
+    sent_count = notify_pending_approvers_reminder(batch, request=request)
+    batch.last_approval_reminder_sent_at = timezone.now()
+    batch.approval_reminder_count = (batch.approval_reminder_count or 0) + 1
+    batch.save(update_fields=['last_approval_reminder_sent_at', 'approval_reminder_count', 'updated_at'])
+    BatchAuditLog.log_action(
+        batch=batch,
+        action=BatchAuditLog.Action.UPDATE,
+        performed_by=request.user,
+        details={'approval_reminder_sent': True, 'recipient_count': sent_count},
+    )
+    return JsonResponse({
+        'success': True,
+        'message': f'Reminder sent to {sent_count} pending approver(s).',
+        'sent_count': sent_count,
+    })
 
 
 @login_required
 @require_approver
 def dashboardAuthorisers(request):
-    return render(request, 'vfmBatchProcessing/Authorisers/dashboard.html', get_dashboard_context())
+    return render(request, 'vfmBatchProcessing/Authorisers/dashboard.html', get_dashboard_context(request.user))
 
 def is_batch_approver(user):
     """Check if user is a batch approver"""
@@ -182,8 +437,8 @@ def is_batch_approver(user):
 def dashboard(request):
     """Render the correct dashboard based on approver status."""
     if is_batch_approver(request.user):
-        return render(request, 'vfmBatchProcessing/Authorisers/dashboard.html', get_dashboard_context())
-    return render(request, 'vfmBatchProcessing/normalUser/dashboard.html', get_dashboard_context())
+        return render(request, 'vfmBatchProcessing/Authorisers/dashboard.html', get_dashboard_context(request.user))
+    return render(request, 'vfmBatchProcessing/normalUser/dashboard.html', get_dashboard_context(request.user))
 
 
 def serialize_authoriser_batch(batch, user):
