@@ -46,6 +46,18 @@
   .empty { padding:18px; text-align:center; font-size:11px; color:#9ca3af; }
   .toast { position:fixed; right:20px; bottom:20px; z-index:9999; max-width:360px; padding:12px 14px; border-radius:10px; font-size:12px; font-weight:700; box-shadow:0 12px 35px rgba(0,0,0,.16); background:#fff; border:1px solid #e4e4e7; color:#18181b; }
   .toast-success { border-color:#bbf7d0; background:#f0fdf4; color:#166534; } .toast-error { border-color:#fecaca; background:#fef2f2; color:#991b1b; }
+  @keyframes skeletonShimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+  .chart-loading { position:absolute; inset:1rem; z-index:5; display:flex; align-items:flex-end; gap:10px; padding:10px; border-radius:14px; background:rgba(255,255,255,.72); backdrop-filter:blur(2px); transition:opacity .22s ease, visibility .22s ease; }
+  .dark .chart-loading { background:rgba(24,24,27,.72); }
+  .chart-loading.is-hidden { opacity:0; visibility:hidden; pointer-events:none; }
+  .skel-bar, .skel-line-block, .skel-ring { background:linear-gradient(90deg,#e4e4e7 25%,#f4f4f5 50%,#e4e4e7 75%); background-size:200% 100%; animation:skeletonShimmer 1.4s ease-in-out infinite; }
+  .dark .skel-bar, .dark .skel-line-block, .dark .skel-ring { background:linear-gradient(90deg,#3f3f46 25%,#52525b 50%,#3f3f46 75%); background-size:200% 100%; }
+  .skel-bar { flex:1; border-radius:8px 8px 3px 3px; min-height:22px; }
+  .skel-line-stack { align-items:stretch; flex-direction:column; justify-content:center; }
+  .skel-line-block { height:12px; border-radius:999px; }
+  .skel-ring { width:96px; height:96px; border-radius:999px; margin:auto; position:relative; }
+  .skel-ring::after { content:''; position:absolute; inset:24px; border-radius:999px; background:rgba(255,255,255,.9); }
+  .dark .skel-ring::after { background:rgba(24,24,27,.9); }
 </style>
 
 <div class="animate-panel-run relative overflow-hidden rounded-[22px] p-5 mb-5 shadow-[0_22px_55px_rgba(234,88,12,0.08)]">
@@ -104,8 +116,8 @@
 <div class="flex flex-col lg:flex-row gap-5">
   <div class="flex-1 min-w-0 space-y-5">
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4 fade-up delay-2">
-      <div class="card"><div class="section-header"><div class="section-title">Transaction volume</div></div><div class="p-4" style="height:150px"><canvas id="transactionsMiniChart"></canvas></div></div>
-      <div class="card"><div class="section-header"><div class="section-title">Batch value trend</div><span class="text-[10px] text-orange-600">MWK millions</span></div><div class="p-4" style="height:150px"><canvas id="batchValueChart"></canvas></div></div>
+      <div class="card"><div class="section-header"><div class="section-title">Transaction volume</div><span class="text-[10px] text-zinc-400">3D trend</span></div><div class="p-4 relative" style="height:190px"><div id="transactionsChartSkeleton" class="chart-loading skel-line-stack"><div class="skel-line-block w-3/4"></div><div class="skel-line-block w-full"></div><div class="skel-line-block w-5/6"></div><div class="skel-line-block w-2/3"></div></div><div class="absolute inset-x-6 bottom-4 h-10 bg-orange-500/10 blur-xl rounded-full pointer-events-none"></div><canvas id="transactionsMiniChart"></canvas></div></div>
+      <div class="card"><div class="section-header"><div class="section-title">Batch value trend</div><span class="text-[10px] text-orange-600">MWK millions · 3D</span></div><div class="p-4 relative" style="height:190px"><div id="batchValueChartSkeleton" class="chart-loading"><div class="skel-bar" style="height:34%"></div><div class="skel-bar" style="height:58%"></div><div class="skel-bar" style="height:45%"></div><div class="skel-bar" style="height:72%"></div><div class="skel-bar" style="height:63%"></div><div class="skel-bar" style="height:82%"></div></div><div class="absolute inset-x-8 bottom-5 h-12 bg-orange-600/10 blur-xl rounded-full pointer-events-none"></div><canvas id="batchValueChart"></canvas></div></div>
     </div>
 
     <div class="card fade-up delay-3"><div class="section-header"><div class="section-title">Pending approval tracker</div><span class="badge badge-pending">{{ stats.pending }} pending</span></div><div class="overflow-x-auto"><table class="w-full"><thead><tr><th class="th text-left">Batch</th><th class="th text-left">Approval progress</th><th class="th text-left">Reminder</th><th class="th text-left">Sent</th><th class="th"></th></tr></thead><tbody>{% for batch in pending_batches %}<tr class="batch-row"><td class="td"><b>{{ batch.name }}</b><div class="text-[9px] text-zinc-400 font-mono">{{ batch.reference_number }} · waiting {{ batch.pending_days }} day(s)</div></td><td class="td">{% for group in batch.groups %}<div class="mb-2"><div class="flex justify-between text-[10px] text-zinc-500"><span>{{ group.name }}{% if group.pending_members %} · Pending: {{ group.pending_members|join:', ' }}{% endif %}</span><b>{{ group.approvals }}/{{ group.required }}</b></div><div class="progress-track mt-1"><div class="progress-fill" style="width:{% widthratio group.approvals group.required 100 %}%;background:#f59e0b"></div></div></div>{% endfor %}</td><td class="td">{% if batch.reminder_due %}<button type="button" class="btn-warn-3d reminder-btn" data-reminder-url="{% url 'vfmBatchProcessing:batch_send_approval_reminder' batch.id %}">Send reminder</button>{% else %}<button type="button" class="btn-ghost-3d" disabled>Due in {{ batch.reminder_wait_hours }}h</button>{% endif %}</td><td class="td">{{ batch.reminder_count }} time(s)</td><td class="td"><a class="btn-ghost-3d" href="{{ batch.details_url }}">View</a></td></tr>{% empty %}<tr><td colspan="5" class="empty">No batches are pending approval.</td></tr>{% endfor %}</tbody></table></div></div>
@@ -119,7 +131,7 @@
 
   <div class="w-full lg:w-80 flex-shrink-0 space-y-4">
     <div class="card p-4"><div class="section-title mb-3">Aging alerts</div><div class="space-y-2 text-[11px]"><div class="flex justify-between"><span>Drafts older than 7 days</span><b>{{ aging_alerts.old_drafts }}</b></div><div class="flex justify-between"><span>Approvals older than 2 days</span><b>{{ aging_alerts.old_pending }}</b></div><div class="flex justify-between"><span>Processing delays</span><b>{{ aging_alerts.processing_delays }}</b></div><div class="flex justify-between"><span>Uncorrected rejections</span><b>{{ aging_alerts.uncorrected_rejections }}</b></div></div></div>
-    <div class="card"><div class="section-header"><div class="section-title">Batch type breakdown</div></div><div class="p-4"><div style="height:120px"><canvas id="batchTypeChart"></canvas></div><div class="mt-3 space-y-1">{% for item in type_breakdown %}<div class="flex justify-between text-[10px]"><span>{{ item.label }}</span><b>{{ item.count }}</b></div>{% empty %}<div class="empty">No batch types yet.</div>{% endfor %}</div></div></div>
+    <div class="card"><div class="section-header"><div class="section-title">Batch type breakdown</div><span class="text-[10px] text-zinc-400">3D mix</span></div><div class="p-4"><div class="relative" style="height:150px"><div id="batchTypeChartSkeleton" class="chart-loading"><div class="skel-ring"></div></div><div class="absolute inset-x-10 bottom-4 h-8 bg-zinc-900/10 dark:bg-black/30 blur-xl rounded-full pointer-events-none"></div><canvas id="batchTypeChart"></canvas></div><div class="mt-3 space-y-1">{% for item in type_breakdown %}<div class="flex justify-between text-[10px]"><span>{{ item.label }}</span><b>{{ item.count }}</b></div>{% empty %}<div class="empty">No batch types yet.</div>{% endfor %}</div></div></div>
     <div class="card p-4"><div class="section-title mb-3">Status distribution</div><div class="space-y-2">{% for item in status_distribution %}<div class="flex items-center justify-between gap-2"><span class="text-[10px] text-zinc-500 w-20">{{ item.label }}</span><div class="progress-track flex-1"><div class="progress-fill" style="width:{{ item.percent }}%;background:#ea580c"></div></div><span class="text-[10px] w-14 text-right">{{ item.count }} ({{ item.percent }}%)</span></div>{% endfor %}</div></div>
     <div class="card p-4"><div class="section-title mb-3">Approval bottlenecks</div><div class="space-y-2">{% for item in bottlenecks %}<div class="text-[11px]"><div class="flex justify-between"><span>{{ item.name }}</span><b>{{ item.avg_days }}d avg</b></div><div class="text-[10px] text-zinc-500">{{ item.count }} pending batch(es)</div></div>{% empty %}<div class="empty">No current approval bottlenecks.</div>{% endfor %}</div></div>
     <div class="card p-4"><div class="section-title mb-3">Processing / T24 status</div><div class="space-y-2">{% for batch in processing_batches %}<div class="flex justify-between gap-2 text-[11px]"><span>{{ batch.name }}<br><small class="text-zinc-500">{{ batch.status_label }}</small></span><a class="text-orange-600" href="{{ batch.details_url }}">Open</a></div>{% empty %}<div class="empty">No active processing batches.</div>{% endfor %}</div></div>
@@ -138,9 +150,121 @@
   function showToast(message, type = 'success') { const toast = document.createElement('div'); toast.className = `toast toast-${type}`; toast.textContent = message; document.body.appendChild(toast); setTimeout(() => toast.remove(), 4500); }
   document.querySelectorAll('.reminder-btn').forEach((button) => { button.addEventListener('click', async () => { const original = button.textContent; button.disabled = true; button.textContent = 'Sending…'; try { const response = await fetch(button.dataset.reminderUrl, { method: 'POST', headers: {'X-CSRFToken': getCookie('csrftoken'), 'Accept': 'application/json'} }); const payload = await response.json(); if (!response.ok || !payload.success) throw new Error(payload.error || 'Failed to send reminder.'); showToast(payload.message || 'Reminder sent.'); } catch (error) { showToast(error.message || 'Failed to send reminder.', 'error'); } finally { button.disabled = false; button.textContent = original; } }); });
   const chartData = JSON.parse(document.getElementById('dashboard-chart-data').textContent); const typeData = JSON.parse(document.getElementById('dashboard-type-data').textContent);
-  const baseOpts = { responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{ y:{beginAtZero:true, ticks:{font:{size:9}}}, x:{grid:{display:false}, ticks:{font:{size:9}}} } };
-  new Chart(document.getElementById('transactionsMiniChart'), { type:'line', data:{ labels:chartData.month_labels, datasets:[{ data:chartData.transaction_series, borderColor:'#ea580c', backgroundColor:'rgba(234,88,12,.08)', fill:true, tension:.35 }] }, options:baseOpts });
-  new Chart(document.getElementById('batchValueChart'), { type:'bar', data:{ labels:chartData.month_labels, datasets:[{ data:chartData.value_series, backgroundColor:'rgba(234,88,12,.14)', borderColor:'#ea580c', borderWidth:1.5, borderRadius:4 }] }, options:baseOpts });
-  new Chart(document.getElementById('batchTypeChart'), { type:'doughnut', data:{ labels:typeData.map(i => i.label), datasets:[{ data:typeData.map(i => i.count), backgroundColor:['#ea580c','#059669','#7c3aed','#64748b'], borderWidth:2 }] }, options:{ responsive:true, maintainAspectRatio:false, cutout:'65%', plugins:{legend:{display:false}} } });
+  function hideChartSkeleton(id) { const el = document.getElementById(id); if (el) el.classList.add('is-hidden'); }
+  const chartFont = { size: 9, family: 'Inter, system-ui, sans-serif', weight: '600' };
+  const chartShadowPlugin = {
+    id: 'chartShadow3d',
+    beforeDatasetDraw(chart, args, pluginOptions) {
+      const {ctx} = chart;
+      ctx.save();
+      pluginOptions = pluginOptions || {};
+      ctx.shadowColor = pluginOptions.color || 'rgba(15, 23, 42, 0.22)';
+      ctx.shadowBlur = pluginOptions.blur || 14;
+      ctx.shadowOffsetX = pluginOptions.offsetX || 0;
+      ctx.shadowOffsetY = pluginOptions.offsetY || 8;
+    },
+    afterDatasetDraw(chart) { chart.ctx.restore(); }
+  };
+  const barDepthPlugin = {
+    id: 'barDepth3d',
+    afterDatasetDraw(chart) {
+      if (chart.config.type !== 'bar') return;
+      const {ctx} = chart;
+      const meta = chart.getDatasetMeta(0);
+      ctx.save();
+      meta.data.forEach((bar) => {
+        const p = bar.getProps(['x','y','base','width'], true);
+        const left = p.x - p.width / 2;
+        const right = p.x + p.width / 2;
+        const top = p.y;
+        const bottom = p.base;
+        const depth = 7;
+        ctx.fillStyle = 'rgba(154, 52, 18, 0.32)';
+        ctx.beginPath();
+        ctx.moveTo(right, top + 5);
+        ctx.lineTo(right + depth, top);
+        ctx.lineTo(right + depth, bottom - depth);
+        ctx.lineTo(right, bottom);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = 'rgba(251, 146, 60, 0.38)';
+        ctx.beginPath();
+        ctx.moveTo(left + 4, top);
+        ctx.lineTo(right + depth, top);
+        ctx.lineTo(right, top + 5);
+        ctx.lineTo(left, top + 5);
+        ctx.closePath();
+        ctx.fill();
+      });
+      ctx.restore();
+    }
+  };
+  const doughnutDepthPlugin = {
+    id: 'doughnutDepth3d',
+    beforeDatasetDraw(chart) {
+      if (chart.config.type !== 'doughnut') return;
+      const {ctx} = chart;
+      const meta = chart.getDatasetMeta(0);
+      ctx.save();
+      ctx.globalCompositeOperation = 'destination-over';
+      meta.data.forEach((arc) => {
+        const p = arc.getProps(['x','y','startAngle','endAngle','innerRadius','outerRadius'], true);
+        for (let i = 10; i >= 1; i--) {
+          ctx.beginPath();
+          ctx.arc(p.x, p.y + i, p.outerRadius, p.startAngle, p.endAngle);
+          ctx.arc(p.x, p.y + i, p.innerRadius, p.endAngle, p.startAngle, true);
+          ctx.closePath();
+          ctx.fillStyle = `rgba(15, 23, 42, ${0.018 * i})`;
+          ctx.fill();
+        }
+      });
+      ctx.restore();
+    }
+  };
+  Chart.register(chartShadowPlugin, barDepthPlugin, doughnutDepthPlugin);
+  function lineGradient(ctx, area) {
+    const g = ctx.createLinearGradient(0, area.top, 0, area.bottom);
+    g.addColorStop(0, 'rgba(249,115,22,.34)');
+    g.addColorStop(.55, 'rgba(234,88,12,.10)');
+    g.addColorStop(1, 'rgba(234,88,12,0)');
+    return g;
+  }
+  function barGradient(ctx, area) {
+    const g = ctx.createLinearGradient(0, area.top, 0, area.bottom);
+    g.addColorStop(0, '#fb923c');
+    g.addColorStop(.45, '#ea580c');
+    g.addColorStop(1, '#9a3412');
+    return g;
+  }
+  const basePlugins = {legend:{display:false}, tooltip:{backgroundColor:'rgba(24,24,27,.94)', padding:10, cornerRadius:10, titleFont:{size:11, weight:'800'}, bodyFont:{size:11}}};
+  const baseScales = {
+    y:{beginAtZero:true, border:{display:false}, grid:{color:'rgba(120,113,108,.12)'}, ticks:{font:chartFont, color:'#a1a1aa'}},
+    x:{border:{display:false}, grid:{display:false}, ticks:{font:chartFont, color:'#a1a1aa'}}
+  };
+  const baseOpts = {
+    responsive:true,
+    maintainAspectRatio:false,
+    interaction:{mode:'index', intersect:false},
+    plugins:basePlugins,
+    scales:baseScales
+  };
+  new Chart(document.getElementById('transactionsMiniChart'), {
+    type:'line',
+    data:{labels:chartData.month_labels,datasets:[{data:chartData.transaction_series,borderColor:'#ea580c',backgroundColor:(c)=>{const a=c.chart.chartArea;return a?lineGradient(c.chart.ctx,a):'rgba(234,88,12,.08)'},borderWidth:3,pointRadius:4,pointHoverRadius:6,pointBackgroundColor:'#fff7ed',pointBorderColor:'#ea580c',pointBorderWidth:2,fill:true,tension:.42}]},
+    options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:Object.assign({}, basePlugins, {chartShadow3d:{color:'rgba(234,88,12,.28)', blur:15, offsetY:7}}),scales:baseScales}
+  });
+  hideChartSkeleton('transactionsChartSkeleton');
+  new Chart(document.getElementById('batchValueChart'), {
+    type:'bar',
+    data:{labels:chartData.month_labels,datasets:[{data:chartData.value_series,backgroundColor:(c)=>{const a=c.chart.chartArea;return a?barGradient(c.chart.ctx,a):'#ea580c'},borderColor:'rgba(255,255,255,.55)',borderWidth:1,borderRadius:8,borderSkipped:false,barPercentage:.58,categoryPercentage:.68}]},
+    options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:Object.assign({}, basePlugins, {chartShadow3d:{color:'rgba(154,52,18,.25)', blur:16, offsetY:9}}),scales:baseScales}
+  });
+  hideChartSkeleton('batchValueChartSkeleton');
+  new Chart(document.getElementById('batchTypeChart'), {
+    type:'doughnut',
+    data:{labels:typeData.map(i=>i.label),datasets:[{data:typeData.map(i=>i.count),backgroundColor:['#f97316','#059669','#7c3aed','#64748b'],hoverBackgroundColor:['#fb923c','#10b981','#8b5cf6','#94a3b8'],borderWidth:3,borderColor:'#ffffff',hoverOffset:8,spacing:2}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:'62%',rotation:-70,plugins:{legend:{display:false},tooltip:{backgroundColor:'rgba(24,24,27,.94)',padding:10,cornerRadius:10}},chartShadow3d:{color:'rgba(15,23,42,.25)',blur:18,offsetY:9}}
+  });
+  hideChartSkeleton('batchTypeChartSkeleton');
 </script>
 {% endblock %}
