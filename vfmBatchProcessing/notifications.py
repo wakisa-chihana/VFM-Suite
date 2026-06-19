@@ -6,6 +6,7 @@ from pathlib import Path
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.mail import EmailMultiAlternatives, get_connection
+from django.core.mail.backends.smtp import EmailBackend
 from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils.html import strip_tags
@@ -49,7 +50,44 @@ def _attach_inline_images(message):
         message.attach(image)
 
 
-def notify_assigned_approvers(batch, *, request=None):
+class EmailDeliveryError(RuntimeError):
+    """Raised when notification email delivery fails and Celery should retry."""
+
+
+class IPv4SMTPEmailBackend(EmailBackend):
+    """SMTP backend that prefers IPv4 addresses for hosts with broken IPv6 paths."""
+
+    def open(self):
+        original_getaddrinfo = socket.getaddrinfo
+
+        def ipv4_getaddrinfo(*args, **kwargs):
+            results = original_getaddrinfo(*args, **kwargs)
+            ipv4_results = [result for result in results if result[0] == socket.AF_INET]
+            return ipv4_results or results
+
+        socket.getaddrinfo = ipv4_getaddrinfo
+        try:
+            return super().open()
+        finally:
+            socket.getaddrinfo = original_getaddrinfo
+
+
+def _get_email_connection():
+    if getattr(settings, 'EMAIL_FORCE_IPV4', True):
+        return IPv4SMTPEmailBackend(
+            host=getattr(settings, 'EMAIL_HOST', None),
+            port=getattr(settings, 'EMAIL_PORT', None),
+            username=getattr(settings, 'EMAIL_HOST_USER', None),
+            password=getattr(settings, 'EMAIL_HOST_PASSWORD', None),
+            use_tls=getattr(settings, 'EMAIL_USE_TLS', None),
+            use_ssl=getattr(settings, 'EMAIL_USE_SSL', None),
+            timeout=getattr(settings, 'EMAIL_TIMEOUT', None),
+            fail_silently=False,
+        )
+    return get_connection(fail_silently=False)
+
+
+def notify_assigned_approvers(batch, *, request=None, raise_on_failure=False):
     """Email every assigned approver when a batch is submitted for approval."""
     if not getattr(settings, 'EMAIL_NOTIFICATIONS', True):
         logger.info('Email notifications are disabled by EMAIL_NOTIFICATIONS=False')
@@ -102,22 +140,31 @@ def notify_assigned_approvers(batch, *, request=None):
         return 0
 
     try:
-        connection = get_connection(fail_silently=False)
-        return connection.send_messages([message for message, _recipient in messages]) or 0
-    except socket.gaierror:
+        connection = _get_email_connection()
+        sent_count = connection.send_messages([message for message, _recipient in messages]) or 0
+    except socket.gaierror as exc:
         logger.exception(
             'Failed to resolve EMAIL_HOST=%r while sending batch approval emails for batch %s. '
             'Check .env EMAIL_HOST, DNS/network access, or set BATCH_APPROVAL_EMAILS_ENABLED=False to disable notifications.',
             getattr(settings, 'EMAIL_HOST', ''),
             batch.id,
         )
-    except Exception:
+        if raise_on_failure:
+            raise EmailDeliveryError(f'Could not resolve email host {getattr(settings, "EMAIL_HOST", "")}') from exc
+        return 0
+    except Exception as exc:
         logger.exception(
             'Failed to send batch approval emails for batch %s using EMAIL_HOST=%r',
             batch.id,
             getattr(settings, 'EMAIL_HOST', ''),
         )
-    return 0
+        if raise_on_failure:
+            raise EmailDeliveryError(f'Could not send batch approval emails for batch {batch.id}') from exc
+        return 0
+
+    if sent_count == 0 and raise_on_failure:
+        raise EmailDeliveryError(f'No batch approval emails were sent for batch {batch.id}')
+    return sent_count
 
 
 def _resolve_recipients(recipients):

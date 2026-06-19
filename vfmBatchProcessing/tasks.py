@@ -45,7 +45,7 @@ def send_batch_submission_notifications(self, batch_id, similar_batch_ids=None):
             if batch_pk in existing_by_id
         ]
 
-    approval_count = notify_assigned_approvers(batch)
+    approval_count = notify_assigned_approvers(batch, raise_on_failure=True)
     duplicate_count = 0
     if similar_batches:
         duplicate_count = notify_suspicious_duplicate_batch(batch, similar_batches)
