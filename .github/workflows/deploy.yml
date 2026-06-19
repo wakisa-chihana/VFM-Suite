@@ -1,0 +1,32 @@
+name: CI/CD Deploy
+
+on:
+  push:
+    branches: ["main", "master"]
+  workflow_dispatch:
+
+jobs:
+  test-and-deploy:
+    runs-on: self-hosted
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build containers
+        run: docker compose build
+
+      - name: Run Django checks
+        run: docker compose run --rm web python manage.py check --deploy
+
+      - name: Run migrations
+        run: docker compose run --rm web python manage.py migrate --noinput
+
+      - name: Deploy app and worker
+        run: docker compose up -d --remove-orphans web worker redis
+
+      - name: Show running containers
+        run: docker compose ps

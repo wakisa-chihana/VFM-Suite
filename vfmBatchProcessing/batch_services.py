@@ -23,6 +23,11 @@ from .models import (
 from .utils import BatchCSVParser
 from .notifications import notify_assigned_approvers, notify_suspicious_duplicate_batch
 
+try:
+    from .tasks import send_batch_submission_notifications
+except Exception:  # pragma: no cover - allows management commands to run if Celery is not installed yet.
+    send_batch_submission_notifications = None
+
 
 ACCOUNT_NAME_PATTERN = re.compile(r"^[A-Za-z][A-Za-z .'-]*$")
 BATCH_BASE_NAME_PATTERN = re.compile(r"^[A-Za-z][A-Za-z0-9 -]*$")
@@ -610,14 +615,20 @@ def submit_batch(batch: Batch, user, *, request=None) -> Batch:
         },
     )
 
+    similar_batch_ids = [str(match['batch'].id) for match in similar_batches]
+
     def send_notifications_after_commit():
+        if send_batch_submission_notifications is None:
+            logger.error(
+                'Celery is not available; batch %s was submitted but notification task could not be queued.',
+                batch.id,
+            )
+            return
         try:
-            notify_assigned_approvers(batch, request=request)
-            if similar_batches:
-                notify_suspicious_duplicate_batch(batch, similar_batches, request=request)
+            send_batch_submission_notifications.delay(str(batch.id), similar_batch_ids)
         except Exception:
             logger.exception(
-                'Batch %s was submitted successfully, but approval email notification failed.',
+                'Batch %s was submitted successfully, but approval notification task could not be queued.',
                 batch.id,
             )
 

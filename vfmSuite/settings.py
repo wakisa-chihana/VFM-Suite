@@ -107,19 +107,60 @@ WSGI_APPLICATION = "vfmSuite.wsgi.application"
 # Database
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
 
+import os
+
+# Try PostgreSQL first
 DATABASES = {
     "default": {
-        "ENGINE": "django.db.backends.sqlite3",
-        "NAME": BASE_DIR / "db.sqlite3",
-        # SQLite allows only one writer at a time. Give concurrent requests
-        # enough time to wait for short writes instead of immediately failing
-        # with: django.db.utils.OperationalError: database is locked.
-        "OPTIONS": {
-            "timeout": int(os.environ.get("SQLITE_TIMEOUT", "20")),
-            "init_command": "PRAGMA journal_mode=WAL; PRAGMA busy_timeout=20000;",
-        },
+        "ENGINE": "django.db.backends.postgresql",
+        "NAME": os.environ.get("DB_NAME", "vfmSuite"),
+        "USER": os.environ.get("DB_USER", "postgres"),
+        "PASSWORD": os.environ.get("DB_PASSWORD", "YOUR_POSTGRES_PASSWORD"),
+        "HOST": os.environ.get("DB_HOST", "localhost"),
+        "PORT": os.environ.get("DB_PORT", "5432"),
     }
 }
+
+
+# ======================================================
+# SQLITE FALLBACK
+# If PostgreSQL is not available, use SQLite instead
+# ======================================================
+
+try:
+    import psycopg2
+
+    # Test PostgreSQL connection
+    psycopg2.connect(
+        database=DATABASES["default"]["NAME"],
+        user=DATABASES["default"]["USER"],
+        password=DATABASES["default"]["PASSWORD"],
+        host=DATABASES["default"]["HOST"],
+        port=DATABASES["default"]["PORT"],
+    ).close()
+
+    print(" Using PostgreSQL database")
+
+except Exception as e:
+
+    print(" PostgreSQL unavailable, switching to SQLite")
+    print(e)
+
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": BASE_DIR / "db.sqlite3",
+
+            # SQLite performance settings
+            "OPTIONS": {
+                "timeout": int(os.environ.get("SQLITE_TIMEOUT", "20")),
+                "init_command": (
+                    "PRAGMA journal_mode=WAL;"
+                    "PRAGMA busy_timeout=20000;"
+                ),
+            },
+        }
+    }
 
 
 # Password validation
@@ -203,3 +244,16 @@ EMAIL_TEST_RECIPIENTS = [
 ]
 SITE_URL = os.environ.get('SITE_URL', os.environ.get('APP_BASE_URL', '')).rstrip('/')
 APP_BASE_URL = SITE_URL
+
+# Celery / background jobs
+# Use Redis by default. In production set CELERY_BROKER_URL and CELERY_RESULT_BACKEND
+# explicitly, for example: redis://redis:6379/0 or amqp://user:pass@rabbitmq:5672//
+CELERY_BROKER_URL = os.environ.get('CELERY_BROKER_URL', 'redis://127.0.0.1:6379/0')
+CELERY_RESULT_BACKEND = os.environ.get('CELERY_RESULT_BACKEND', CELERY_BROKER_URL)
+CELERY_TASK_ACKS_LATE = True
+CELERY_TASK_REJECT_ON_WORKER_LOST = True
+CELERY_TASK_TRACK_STARTED = True
+CELERY_TASK_TIME_LIMIT = int(os.environ.get('CELERY_TASK_TIME_LIMIT', '300'))
+CELERY_TASK_SOFT_TIME_LIMIT = int(os.environ.get('CELERY_TASK_SOFT_TIME_LIMIT', '240'))
+CELERY_WORKER_PREFETCH_MULTIPLIER = int(os.environ.get('CELERY_WORKER_PREFETCH_MULTIPLIER', '1'))
+CELERY_TASK_DEFAULT_QUEUE = os.environ.get('CELERY_TASK_DEFAULT_QUEUE', 'default')
