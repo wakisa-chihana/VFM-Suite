@@ -5,7 +5,7 @@ from pathlib import Path
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.core.mail import EmailMultiAlternatives
+from django.core.mail import EmailMultiAlternatives, get_connection
 from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils.html import strip_tags
@@ -65,7 +65,7 @@ def notify_assigned_approvers(batch, *, request=None):
         'approval_group',
     ).filter(approval_group__batch=batch)
 
-    sent_count = 0
+    messages = []
     batch_url = _absolute_batch_url(request, batch)
     creator_name = batch.created_by.get_full_name() or batch.created_by.username
 
@@ -88,34 +88,36 @@ def notify_assigned_approvers(batch, *, request=None):
         subject = f'Approval required: {batch.reference_number}'
         html_body = render_to_string(BATCH_APPROVAL_REQUEST_TEMPLATE, context)
         text_body = strip_tags(html_body)
+        message = EmailMultiAlternatives(
+            subject=subject,
+            body=text_body,
+            from_email=getattr(settings, 'DEFAULT_FROM_EMAIL', None),
+            to=_resolve_recipients([recipient]),
+        )
+        message.attach_alternative(html_body, 'text/html')
+        _attach_inline_images(message)
+        messages.append((message, recipient))
 
-        try:
-            message = EmailMultiAlternatives(
-                subject=subject,
-                body=text_body,
-                from_email=getattr(settings, 'DEFAULT_FROM_EMAIL', None),
-                to=_resolve_recipients([recipient]),
-            )
-            message.attach_alternative(html_body, 'text/html')
-            _attach_inline_images(message)
-            message.send(fail_silently=False)
-            sent_count += 1
-        except socket.gaierror:
-            logger.exception(
-                'Failed to resolve EMAIL_HOST=%r while sending batch approval email for batch %s. '
-                'Check .env EMAIL_HOST, DNS/network access, or set BATCH_APPROVAL_EMAILS_ENABLED=False to disable notifications.',
-                getattr(settings, 'EMAIL_HOST', ''),
-                batch.id,
-            )
-        except Exception:
-            logger.exception(
-                'Failed to send batch approval email to %s for batch %s using EMAIL_HOST=%r',
-                recipient,
-                batch.id,
-                getattr(settings, 'EMAIL_HOST', ''),
-            )
+    if not messages:
+        return 0
 
-    return sent_count
+    try:
+        connection = get_connection(fail_silently=False)
+        return connection.send_messages([message for message, _recipient in messages]) or 0
+    except socket.gaierror:
+        logger.exception(
+            'Failed to resolve EMAIL_HOST=%r while sending batch approval emails for batch %s. '
+            'Check .env EMAIL_HOST, DNS/network access, or set BATCH_APPROVAL_EMAILS_ENABLED=False to disable notifications.',
+            getattr(settings, 'EMAIL_HOST', ''),
+            batch.id,
+        )
+    except Exception:
+        logger.exception(
+            'Failed to send batch approval emails for batch %s using EMAIL_HOST=%r',
+            batch.id,
+            getattr(settings, 'EMAIL_HOST', ''),
+        )
+    return 0
 
 
 def _resolve_recipients(recipients):

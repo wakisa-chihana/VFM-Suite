@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Optional
 from django.contrib.auth import get_user_model
 from django.utils import timezone
 from django.db import transaction
-from django.db.models import Prefetch, Q, Sum
+from django.db.models import Prefetch, Q, Sum, Count
 
 from .models import (
     Batch,
@@ -563,11 +563,17 @@ def validate_batch_for_submit(batch: Batch) -> List[str]:
         errors.append('At least one transaction is required')
     if batch.invalid_transactions > 0:
         errors.append(f'{batch.invalid_transactions} invalid transaction(s) must be resolved')
-    if not batch.approval_groups.exists():
+
+    groups = list(
+        batch.approval_groups
+        .annotate(member_count=Count('members'))
+        .only('id', 'group_name')
+    )
+    if not groups:
         errors.append('At least one approval group is required')
     else:
-        for group in batch.approval_groups.all():
-            if group.members.count() == 0:
+        for group in groups:
+            if group.member_count == 0:
                 errors.append(f'Approval group "{group.group_name}" has no members')
     return errors
 
