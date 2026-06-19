@@ -847,10 +847,10 @@
 
 <!-- BOTTOM ACTION BAR -->
 <div class="animate-element-run flex flex-wrap items-center justify-between gap-2 pt-1.5">
-  <a href="{% url 'vfmBatchProcessing:batch_transactions' %}" class="btn-secondary btn-secondary-lg">
+  <button type="button" id="backToPreviousPageBtn" class="btn-secondary btn-secondary-lg">
     <svg class="w-2 h-2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18"/></svg>
-    Back to Batch List
-  </a>
+    Back
+  </button>
   {% if user_can_approve %}
   <div class="flex items-center gap-2">
     <button id="rejectBatchBtn" class="btn-secondary btn-secondary-lg" style="background:#fef2f2;color:#b91c1c;border-color:#fecaca;">
@@ -1102,6 +1102,15 @@ function toggleFullscreen() {
 }
 function refreshPage() { showLoading(true); setTimeout(() => location.reload(), 500); }
 function copyPageLink() { copyToClipboard(window.location.href, 'Page link copied'); }
+function goBackToPreviousPage() {
+  if (window.history.length > 1) {
+    window.history.back();
+    return;
+  }
+  window.location.href = BATCH_LIST_URL;
+}
+
+document.getElementById('backToPreviousPageBtn')?.addEventListener('click', goBackToPreviousPage);
 
 document.getElementById('shareBatchBtn')?.addEventListener('click', () => {
   if (navigator.share) {
