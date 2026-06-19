@@ -2402,7 +2402,7 @@ function createApproverSelect(selectedUserId = null) {
     const name = approver.name || approver.full_name || approver.username || 'Unknown';
     const email = approver.email || '';
     option.textContent = `${name}${email ? ` (${email})` : ''}`;
-    if (selectedUserId && option.value == selectedUserId) {
+    if (selectedUserId && String(option.value) === String(selectedUserId)) {
       option.selected = true;
     }
     select.appendChild(option);
@@ -2441,9 +2441,12 @@ function addMemberElement(container, selectedUserId = null) {
   const select = createApproverSelect(selectedUserId);
 
   if (selectedUserId) {
-    avatar.classList.add('set');
-    const matchedOption = select.querySelector(`option[value="${selectedUserId}"]`);
+    const selectedValue = String(selectedUserId);
+    select.value = selectedValue;
+    const matchedOption = Array.from(select.options).find(option => String(option.value) === selectedValue);
     if (matchedOption) {
+      matchedOption.selected = true;
+      avatar.classList.add('set');
       const nameParts = matchedOption.textContent.split(' (')[0].split(' ');
       avatar.textContent = nameParts.map(n => n[0]).join('').toUpperCase().substring(0, 2);
     }
@@ -2742,6 +2745,11 @@ document.getElementById('draftBtn')?.addEventListener('click', async function (e
 // Form Submit - WITH CONFIRMATION MODAL
 document.getElementById('batchForm')?.addEventListener('submit', async function (e) {
   e.preventDefault();
+
+  if (document.activeElement && document.activeElement.matches('.member-select')) {
+    document.activeElement.blur();
+  }
+  await new Promise(resolve => setTimeout(resolve, 0));
 
   const payload = collectDraftPayload(false);
 
