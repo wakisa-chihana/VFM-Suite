@@ -1049,7 +1049,7 @@ class BatchT24SubmissionAdmin(AllowBatchTestDeleteMixin, admin.ModelAdmin):
         "id", "batch", "csv_filename", "remote_path", "csv_sha256",
         "csv_message_display", "transaction_count", "status", "uploaded_at",
         "results_received_at", "completed_at", "last_checked_at",
-        "error_message", "results_content_display", "created_at", "updated_at",
+        "error_message", "results_file", "results_filename", "results_sha256", "results_content_display", "created_at", "updated_at",
     ]
     fieldsets = (
         ("Submission", {
@@ -1060,7 +1060,7 @@ class BatchT24SubmissionAdmin(AllowBatchTestDeleteMixin, admin.ModelAdmin):
             "classes": ("wide",),
         }),
         ("T24 result", {
-            "fields": ("results_content_display", "error_message"),
+            "fields": ("results_file", "results_filename", "results_sha256", "results_content_display", "error_message"),
             "classes": ("wide",),
         }),
         ("Timeline", {

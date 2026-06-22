@@ -402,6 +402,9 @@ class BatchT24Submission(models.Model):
     last_checked_at = models.DateTimeField(null=True, blank=True)
     error_message = models.TextField(blank=True)
     results_content = models.TextField(blank=True)
+    results_file = models.FileField(upload_to='t24_results/%Y/%m/%d/', blank=True, null=True)
+    results_filename = models.CharField(max_length=255, blank=True)
+    results_sha256 = models.CharField(max_length=64, blank=True, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

@@ -972,6 +972,16 @@ def batch_transaction_details(request, batch_id):
 
 
 @login_required
+def authoriser_batch_transaction_details_logs(request, batch_id):
+    batch = get_object_or_404(Batch, id=batch_id)
+    if not is_batch_approver(request.user):
+        return HttpResponseForbidden("You don't have permission to view this batch")
+    return render(request, 'vfmBatchProcessing/Authorisers/transactions/components/batchTransactionsDetailsLogs.html', {
+        'batch': batch,
+    })
+
+
+@login_required
 def batch_transaction_details_logs(request, batch_id):
     batch = get_object_or_404(Batch, id=batch_id)
     if not is_batch_approver(request.user) and batch.created_by != request.user:
