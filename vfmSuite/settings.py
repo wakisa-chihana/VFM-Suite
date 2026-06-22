@@ -250,6 +250,8 @@ APP_BASE_URL = SITE_URL
 # explicitly, for example: redis://redis:6379/0 or amqp://user:pass@rabbitmq:5672//
 CELERY_BROKER_URL = os.environ.get('CELERY_BROKER_URL', 'redis://127.0.0.1:6379/0')
 CELERY_RESULT_BACKEND = os.environ.get('CELERY_RESULT_BACKEND', CELERY_BROKER_URL)
+# Keep Celery's existing startup behavior explicit for Celery 6.0+.
+CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
 CELERY_TASK_ACKS_LATE = True
 CELERY_TASK_REJECT_ON_WORKER_LOST = True
 CELERY_TASK_TRACK_STARTED = True
