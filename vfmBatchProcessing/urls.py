@@ -30,6 +30,7 @@ urlpatterns = [
     path('authoriser/dashboard/', views.dashboardAuthorisers, name='authoriser_dashboard'),
     path('authoriser/transactions/batch/', views.authoriseBatchTransaction, name='authoriser_batch_transactions'),
     path('authoriser/transactions/batch/<uuid:batch_id>/details/', views.authoriser_batch_transaction_details, name='authoriser_batch_transaction_details'),
+    path('authoriser/transactions/batch/<uuid:batch_id>/details/logs/', views.authoriser_batch_transaction_details_logs, name='authoriser_batch_logs'),
     path('authoriser/transactions/batch/data/', views.api_authoriser_batch_payload, name='authoriser_batch_transactions_data'),
 
 

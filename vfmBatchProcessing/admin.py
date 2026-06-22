@@ -90,6 +90,8 @@ STATUS_COLORS: dict[str, str] = {
     "approved":         "#059669",
     "rejected":         "#dc2626",
     "processed":        "#2563eb",
+    "completed":        "#059669",
+    "failed":           "#dc2626",
     "cancelled":        "#9ca3af",
     "uploaded":         "#2563eb",
     "results_applied":  "#059669",
@@ -348,6 +350,25 @@ class BatchApprovalMemberInline(admin.TabularInline):
         return super().formfield_for_foreignkey(db_field, request, **kwargs)
 
 
+class BatchT24ResultRecordInline(admin.TabularInline):
+    model = models.BatchT24ResultRecord
+    fields = [
+        "row_number", "status_display", "ft_id", "debit_acct_no",
+        "credit_acct_no", "debit_amount", "credit_currency", "credit_customer",
+    ]
+    readonly_fields = fields
+    extra = 0
+    can_delete = False
+    show_change_link = True
+    classes = ["collapse"]
+    verbose_name = "T24 result record"
+    verbose_name_plural = "T24 result records"
+
+    @admin.display(description="Status", ordering="status")
+    def status_display(self, obj):
+        return pill(obj.status.title(), STATUS_COLORS.get(obj.status, "#6b7280"))
+
+
 class BatchSupportingDocumentInline(admin.TabularInline):
     model = models.BatchSupportingDocument
     fields = ["label", "original_filename", "file_size_display", "uploaded_at", "storage_note"]
@@ -420,6 +441,7 @@ class BatchAdmin(admin.ModelAdmin):
         BatchTransactionInline,
         BatchApprovalGroupInline,
         BatchSupportingDocumentInline,
+        BatchT24ResultRecordInline,
         BatchAuditLogInline,
     ]
     actions = [
@@ -1014,31 +1036,31 @@ class BatchApproverAdmin(admin.ModelAdmin):
 @admin.register(models.BatchT24Submission)
 class BatchT24SubmissionAdmin(AllowBatchTestDeleteMixin, admin.ModelAdmin):
     list_display = [
-        "batch_link", "ofs_filename", "status_display", "transaction_count",
-        "uploaded_at", "completed_at", "ofs_hash_short",
+        "batch_link", "csv_filename", "status_display", "transaction_count",
+        "uploaded_at", "completed_at", "csv_hash_short",
     ]
     list_filter = ["status", "uploaded_at", "completed_at", "created_at"]
     search_fields = [
-        "batch__reference_number", "ofs_filename", "remote_path",
-        "ofs_sha256", "error_message",
+        "batch__reference_number", "csv_filename", "remote_path",
+        "csv_sha256", "error_message",
     ]
     list_select_related = ["batch"]
     readonly_fields = [
-        "id", "batch", "ofs_filename", "remote_path", "ofs_sha256",
-        "ofs_message_display", "transaction_count", "status", "uploaded_at",
+        "id", "batch", "csv_filename", "remote_path", "csv_sha256",
+        "csv_message_display", "transaction_count", "status", "uploaded_at",
         "results_received_at", "completed_at", "last_checked_at",
-        "error_message", "results_content_display", "created_at", "updated_at",
+        "error_message", "results_file", "results_filename", "results_sha256", "results_content_display", "created_at", "updated_at",
     ]
     fieldsets = (
         ("Submission", {
-            "fields": ("id", "batch", "status", "ofs_filename", "remote_path", "transaction_count"),
+            "fields": ("id", "batch", "status", "csv_filename", "remote_path", "transaction_count"),
         }),
-        ("OFS audit payload", {
-            "fields": ("ofs_sha256", "ofs_message_display"),
+        ("CSV audit payload", {
+            "fields": ("csv_sha256", "csv_message_display"),
             "classes": ("wide",),
         }),
         ("T24 result", {
-            "fields": ("results_content_display", "error_message"),
+            "fields": ("results_file", "results_filename", "results_sha256", "results_content_display", "error_message"),
             "classes": ("wide",),
         }),
         ("Timeline", {
@@ -1065,16 +1087,16 @@ class BatchT24SubmissionAdmin(AllowBatchTestDeleteMixin, admin.ModelAdmin):
         return pill(obj.get_status_display(), STATUS_COLORS.get(obj.status, "#6b7280"))
 
     @admin.display(description="SHA-256")
-    def ofs_hash_short(self, obj):
-        return obj.ofs_sha256[:12] + "…" if obj.ofs_sha256 else "—"
+    def csv_hash_short(self, obj):
+        return obj.csv_sha256[:12] + "…" if obj.csv_sha256 else "—"
 
-    @admin.display(description="OFS message submitted")
-    def ofs_message_display(self, obj):
+    @admin.display(description="CSV payload submitted")
+    def csv_message_display(self, obj):
         return mark_safe(
             "<pre style='white-space:pre-wrap;font-size:11px;line-height:1.4;"
             "background:#f9fafb;border:1px solid #e5e7eb;border-radius:6px;"
-            f"padding:10px;max-height:420px;overflow:auto;'>{obj.ofs_message}</pre>"
-        ) if obj.ofs_message else "—"
+            f"padding:10px;max-height:420px;overflow:auto;'>{obj.csv_message}</pre>"
+        ) if obj.csv_message else "—"
 
     @admin.display(description="T24 results content")
     def results_content_display(self, obj):
@@ -1083,3 +1105,150 @@ class BatchT24SubmissionAdmin(AllowBatchTestDeleteMixin, admin.ModelAdmin):
             "background:#f9fafb;border:1px solid #e5e7eb;border-radius:6px;"
             f"padding:10px;max-height:420px;overflow:auto;'>{obj.results_content}</pre>"
         ) if obj.results_content else "—"
+
+
+@admin.register(models.BatchT24ResultRecord)
+class BatchT24ResultRecordAdmin(AllowBatchTestDeleteMixin, admin.ModelAdmin):
+    list_display = [
+        "batch_link", "row_number", "status_display", "ft_id",
+        "debit_acct_no", "credit_acct_no", "debit_amount",
+        "credit_currency", "credit_customer", "result_file_name", "created_at",
+    ]
+    list_filter = ["status", "success", "result_file_name", "credit_currency", "debit_currency", "created_at"]
+    search_fields = [
+        "batch__reference_number", "result_file_name", "ft_id",
+        "debit_acct_no", "credit_acct_no", "debit_their_ref",
+        "credit_their_ref", "credit_customer", "cr_full_name",
+        "dr_full_name", "error_message", "raw_line",
+    ]
+    list_select_related = ["batch", "submission", "source_transaction"]
+    list_per_page = 50
+    date_hierarchy = "created_at"
+    readonly_fields = [
+        "id", "batch", "submission", "source_transaction", "result_file_name",
+        "row_number", "raw_line_display", "ft_id", "status", "success",
+        "error_message_display", "extra_fields_display", "created_at",
+        "transaction_type", "debit_acct_no", "currency_mkt_dr", "debit_currency",
+        "debit_amount", "debit_value_date", "debit_their_ref", "credit_their_ref",
+        "credit_acct_no", "currency_mkt_cr", "credit_currency", "credit_amount",
+        "credit_value_date", "processing_date", "ordering_bank", "charge_com_display",
+        "commission_code", "charge_code", "profit_centre_dept", "return_to_dept",
+        "fed_funds", "position_type", "dr_full_name", "dr_work_bal", "cr_full_name",
+        "cr_work_bal", "acct_type", "amount_debited", "amount_credited",
+        "credit_comp_code", "debit_comp_code", "loc_amt_debited", "loc_amt_credited",
+        "cust_group_level", "credit_customer", "dr_advice_reqd_y_n", "cr_advice_reqd_y_n",
+        "tot_rec_comm", "tot_rec_comm_lcl", "tot_rec_chg", "tot_rec_chg_lcl",
+        "rate_fixing", "tot_rec_chg_crccy", "tot_snd_chg_crccy", "auth_date",
+        "stmt_nos", "stmt_nos_2", "curr_no", "inputter", "date_time",
+        "authoriser", "co_code", "dept_code",
+    ]
+    fieldsets = (
+        ("Result identity", {
+            "fields": (
+                "id", "batch", "submission", "source_transaction", "result_file_name",
+                "row_number", "ft_id", "status", "success", "created_at",
+            ),
+        }),
+        ("Debit / credit details", {
+            "fields": (
+                "transaction_type", "debit_acct_no", "debit_currency", "debit_amount",
+                "debit_value_date", "debit_their_ref", "credit_acct_no", "credit_currency",
+                "credit_amount", "credit_value_date", "credit_their_ref", "credit_customer",
+                "dr_full_name", "cr_full_name", "acct_type",
+            ),
+            "classes": ("wide",),
+        }),
+        ("T24 processing fields", {
+            "fields": (
+                "processing_date", "ordering_bank", "charge_com_display", "commission_code",
+                "charge_code", "profit_centre_dept", "return_to_dept", "fed_funds",
+                "position_type", "dr_work_bal", "cr_work_bal", "amount_debited",
+                "amount_credited", "credit_comp_code", "debit_comp_code", "loc_amt_debited",
+                "loc_amt_credited", "cust_group_level", "dr_advice_reqd_y_n",
+                "cr_advice_reqd_y_n", "tot_rec_comm", "tot_rec_comm_lcl", "tot_rec_chg",
+                "tot_rec_chg_lcl", "rate_fixing", "tot_rec_chg_crccy", "tot_snd_chg_crccy",
+                "auth_date", "stmt_nos", "stmt_nos_2", "curr_no", "inputter",
+                "date_time", "authoriser", "co_code", "dept_code",
+            ),
+            "classes": ("collapse",),
+        }),
+        ("Raw / error details", {
+            "fields": ("error_message_display", "extra_fields_display", "raw_line_display"),
+            "classes": ("wide",),
+        }),
+    )
+
+    def has_add_permission(self, request):
+        return False
+
+    @admin.display(description="Batch", ordering="batch__reference_number")
+    def batch_link(self, obj):
+        url = _admin_url("batch", obj.batch_id)
+        if url:
+            return format_html('<a href="{}">{}</a>', url, obj.batch.reference_number)
+        return obj.batch.reference_number
+
+    @admin.display(description="Status", ordering="status")
+    def status_display(self, obj):
+        return pill(obj.status.title(), STATUS_COLORS.get(obj.status, "#6b7280"))
+
+    @admin.display(description="Error message")
+    def error_message_display(self, obj):
+        return mark_safe(
+            "<pre style='white-space:pre-wrap;font-size:11px;line-height:1.4;"
+            "background:#fef2f2;border:1px solid #fecaca;border-radius:6px;"
+            f"padding:10px;max-height:220px;overflow:auto;'>{obj.error_message}</pre>"
+        ) if obj.error_message else "—"
+
+    @admin.display(description="Extra / repeated fields")
+    def extra_fields_display(self, obj):
+        if not obj.extra_fields:
+            return "—"
+        return mark_safe(
+            "<pre style='white-space:pre-wrap;font-size:11px;line-height:1.4;"
+            "background:#f9fafb;border:1px solid #e5e7eb;border-radius:6px;"
+            f"padding:10px;max-height:260px;overflow:auto;'>{json.dumps(obj.extra_fields, indent=2)}</pre>"
+        )
+
+    @admin.display(description="Raw result line")
+    def raw_line_display(self, obj):
+        return mark_safe(
+            "<pre style='white-space:pre-wrap;font-size:11px;line-height:1.4;"
+            "background:#f9fafb;border:1px solid #e5e7eb;border-radius:6px;"
+            f"padding:10px;max-height:260px;overflow:auto;'>{obj.raw_line}</pre>"
+        ) if obj.raw_line else "—"
+
+
+@admin.register(models.BatchNotification)
+class BatchNotificationAdmin(AllowBatchTestDeleteMixin, admin.ModelAdmin):
+    list_display = ["title", "user_link", "batch_link", "notification_type_display", "read_display", "created_at"]
+    list_filter = ["notification_type", "is_read", "created_at", "read_at"]
+    search_fields = ["title", "message", "user__username", "user__email", "batch__reference_number"]
+    list_select_related = ["user", "batch"]
+    readonly_fields = ["id", "user", "batch", "notification_type", "title", "message", "url", "is_read", "created_at", "read_at"]
+    date_hierarchy = "created_at"
+
+    def has_add_permission(self, request):
+        return False
+
+    @admin.display(description="User", ordering="user__username")
+    def user_link(self, obj):
+        return obj.user.get_full_name() or obj.user.username
+
+    @admin.display(description="Batch", ordering="batch__reference_number")
+    def batch_link(self, obj):
+        if not obj.batch_id:
+            return "—"
+        url = _admin_url("batch", obj.batch_id)
+        if url:
+            return format_html('<a href="{}">{}</a>', url, obj.batch.reference_number)
+        return obj.batch.reference_number
+
+    @admin.display(description="Type", ordering="notification_type")
+    def notification_type_display(self, obj):
+        color = ACTION_COLORS.get(obj.notification_type, STATUS_COLORS.get(obj.notification_type, "#6b7280"))
+        return pill(obj.get_notification_type_display(), color)
+
+    @admin.display(description="Read", boolean=True, ordering="is_read")
+    def read_display(self, obj):
+        return obj.is_read

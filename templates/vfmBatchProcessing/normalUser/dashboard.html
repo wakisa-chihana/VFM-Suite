@@ -4,7 +4,7 @@
 {% block title %}Dashboard Batch Processing{% endblock %}
 
 {% block content %}
-<div class="max-w-[1600px] mx-auto px-1 pb-8 dashboard-shell">
+<div class="max-w-[1600px] mx-auto px-1 pb-8 dashboard-shell skeleton-ready" id="dashboardShell">
 <style>
   .dashboard-shell { --brand:#ea580c; --brand-dark:#c2410c; --ink:#18181b; --muted:#71717a; --line:#e7e5e4; }
   @keyframes highEndPanelEntrance { 0% { opacity: 0; transform: translateY(24px) scale(.985); filter: blur(6px); } 100% { opacity: 1; transform: none; filter: blur(0); } }
@@ -47,11 +47,19 @@
   .toast { position:fixed; right:20px; bottom:20px; z-index:9999; max-width:360px; padding:12px 14px; border-radius:10px; font-size:12px; font-weight:700; box-shadow:0 12px 35px rgba(0,0,0,.16); background:#fff; border:1px solid #e4e4e7; color:#18181b; }
   .toast-success { border-color:#bbf7d0; background:#f0fdf4; color:#166534; } .toast-error { border-color:#fecaca; background:#fef2f2; color:#991b1b; }
   @keyframes skeletonShimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+  @keyframes skeletonFadeOut { to { opacity:0; transform:translateY(-4px); visibility:hidden; } }
+  .main-content-skeleton { position:absolute; inset:0; z-index:8; display:grid; gap:14px; padding:2px 0 0; background:linear-gradient(180deg,rgba(255,255,255,.94),rgba(255,255,255,.78)); backdrop-filter:blur(1px); transition:opacity .28s ease, visibility .28s ease; }
+  .dark .main-content-skeleton { background:linear-gradient(180deg,rgba(9,9,11,.9),rgba(9,9,11,.7)); }
+  .dashboard-loaded .main-content-skeleton { animation:skeletonFadeOut .28s ease forwards; pointer-events:none; }
+  .skeleton-ready .main-dashboard-content { opacity:.22; filter:blur(.8px); }
+  .dashboard-loaded .main-dashboard-content { opacity:1; filter:none; transition:opacity .32s ease, filter .32s ease; }
+  .skeleton-block { position:relative; min-height:18px; border-radius:16px; overflow:hidden; border:1px solid rgba(231,229,228,.7); }
+  .skeleton-block::after, .skel-bar, .skel-line-block, .skel-ring { background:linear-gradient(110deg,#e7e5e4 8%,#fafaf9 18%,#e7e5e4 33%); background-size:220% 100%; animation:skeletonShimmer 1.15s ease-in-out infinite; }
+  .dark .skeleton-block::after, .dark .skel-bar, .dark .skel-line-block, .dark .skel-ring { background:linear-gradient(110deg,#27272a 8%,#3f3f46 18%,#27272a 33%); background-size:220% 100%; }
+  .skeleton-block::after { content:''; position:absolute; inset:0; border-radius:inherit; }
   .chart-loading { position:absolute; inset:1rem; z-index:5; display:flex; align-items:flex-end; gap:10px; padding:10px; border-radius:14px; background:rgba(255,255,255,.72); backdrop-filter:blur(2px); transition:opacity .22s ease, visibility .22s ease; }
   .dark .chart-loading { background:rgba(24,24,27,.72); }
   .chart-loading.is-hidden { opacity:0; visibility:hidden; pointer-events:none; }
-  .skel-bar, .skel-line-block, .skel-ring { background:linear-gradient(90deg,#e4e4e7 25%,#f4f4f5 50%,#e4e4e7 75%); background-size:200% 100%; animation:skeletonShimmer 1.4s ease-in-out infinite; }
-  .dark .skel-bar, .dark .skel-line-block, .dark .skel-ring { background:linear-gradient(90deg,#3f3f46 25%,#52525b 50%,#3f3f46 75%); background-size:200% 100%; }
   .skel-bar { flex:1; border-radius:8px 8px 3px 3px; min-height:22px; }
   .skel-line-stack { align-items:stretch; flex-direction:column; justify-content:center; }
   .skel-line-block { height:12px; border-radius:999px; }
@@ -127,7 +135,19 @@
   </div>
 </div>
 
-<div class="flex flex-col lg:flex-row gap-5">
+<div class="relative">
+  <div class="main-content-skeleton" aria-hidden="true">
+    <div class="grid grid-cols-1 lg:grid-cols-[1fr_20rem] gap-5">
+      <div class="space-y-5">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4"><div class="skeleton-block h-48"></div><div class="skeleton-block h-48"></div></div>
+        <div class="skeleton-block h-64"></div>
+        <div class="skeleton-block h-64"></div>
+        <div class="grid grid-cols-1 xl:grid-cols-2 gap-4"><div class="skeleton-block h-40"></div><div class="skeleton-block h-40"></div></div>
+      </div>
+      <div class="space-y-4"><div class="skeleton-block h-32"></div><div class="skeleton-block h-56"></div><div class="skeleton-block h-44"></div><div class="skeleton-block h-40"></div></div>
+    </div>
+  </div>
+  <div class="main-dashboard-content flex flex-col lg:flex-row gap-5">
   <div class="flex-1 min-w-0 space-y-5">
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4 fade-up delay-2">
       <div class="card"><div class="section-header"><div class="section-title">Transaction volume</div><span class="text-[10px] text-zinc-400">3D trend</span></div><div class="p-4 relative" style="height:190px"><div id="transactionsChartSkeleton" class="chart-loading skel-line-stack"><div class="skel-line-block w-3/4"></div><div class="skel-line-block w-full"></div><div class="skel-line-block w-5/6"></div><div class="skel-line-block w-2/3"></div></div><div class="absolute inset-x-6 bottom-4 h-10 bg-orange-500/10 blur-xl rounded-full pointer-events-none"></div><canvas id="transactionsMiniChart"></canvas></div></div>
@@ -152,6 +172,7 @@
     <div class="card p-4"><div class="section-title mb-3">Quick actions</div><div class="grid grid-cols-1 gap-2"><a class="btn-primary-3d" href="{% url 'vfmBatchProcessing:create_batch_transaction' %}">Create batch</a><a class="btn-ghost-3d" href="{% url 'vfmBatchProcessing:batch_transactions' %}?status=draft">Continue draft</a><a class="btn-ghost-3d" href="{% url 'vfmBatchProcessing:batch_transactions' %}?status=rejected">View rejected</a><a class="btn-ghost-3d" href="{% url 'vfmBatchProcessing:batch_transactions' %}?status=pending_approval">View pending</a>{% if sample_csv_url %}<a class="btn-ghost-3d" href="{{ sample_csv_url }}">Download sample CSV</a>{% else %}<button type="button" class="btn-ghost-3d" disabled title="Sample CSV file has not been configured yet">Download sample CSV</button>{% endif %}</div></div>
     <div class="card p-4"><div class="section-title mb-3">System status</div><div class="space-y-2 text-[11px]"><div class="flex justify-between"><span>Batch processing</span><b class="text-green-600">Operational</b></div><div class="flex justify-between"><span>T24 / API status</span><b class="text-green-600">Connected</b></div><div class="flex justify-between"><span>Pending actions</span><b>{{ stats.drafts|add:stats.failed }}</b></div></div></div>
   </div>
+  </div>
 </div>
 </div>
 
@@ -159,6 +180,10 @@
 {{ type_breakdown|json_script:"dashboard-type-data" }}
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 <script>
+  const dashboardShell = document.getElementById('dashboardShell');
+  function revealDashboardMain() { if (dashboardShell) dashboardShell.classList.add('dashboard-loaded'); }
+  window.addEventListener('load', () => setTimeout(revealDashboardMain, 180));
+  setTimeout(revealDashboardMain, 1200);
   const h = new Date().getHours(); const tod = h < 12 ? 'morning' : h < 18 ? 'afternoon' : 'evening'; const gel = document.getElementById('greeting-line'); if (gel) gel.textContent = gel.textContent.replace('morning', tod);
   function getCookie(name) { const match = document.cookie.match(new RegExp('(^| )' + name + '=([^;]+)')); return match ? decodeURIComponent(match[2]) : ''; }
   function showToast(message, type = 'success') { const toast = document.createElement('div'); toast.className = `toast toast-${type}`; toast.textContent = message; document.body.appendChild(toast); setTimeout(() => toast.remove(), 4500); }

@@ -1,10 +1,21 @@
+import hashlib
 import logging
 
 from celery import shared_task
+from django.core.files.base import ContentFile
+from django.db import transaction
 from django.db.models import Prefetch
+from django.utils import timezone
 
-from .models import Batch, BatchApprovalGroup, BatchApprovalMember
+from .models import Batch, BatchApprovalGroup, BatchApprovalMember, BatchT24ResultRecord, BatchT24Submission
 from .notifications import notify_assigned_approvers, notify_suspicious_duplicate_batch
+from .t24_integration import (
+    _get_ssh_client,
+    apply_results_to_transactions,
+    fetch_result_file_sftp,
+    insert_t24_result_records,
+    parse_results_file,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -45,7 +56,7 @@ def send_batch_submission_notifications(self, batch_id, similar_batch_ids=None):
             if batch_pk in existing_by_id
         ]
 
-    approval_count = notify_assigned_approvers(batch)
+    approval_count = notify_assigned_approvers(batch, raise_on_failure=True)
     duplicate_count = 0
     if similar_batches:
         duplicate_count = notify_suspicious_duplicate_batch(batch, similar_batches)
@@ -57,3 +68,165 @@ def send_batch_submission_notifications(self, batch_id, similar_batch_ids=None):
         duplicate_count,
     )
     return {'approval_emails': approval_count, 'duplicate_emails': duplicate_count}
+
+
+@shared_task(bind=True)
+def process_approved_t24_batch_results(self):
+    """
+    Periodically check T24 result files for every submitted batch.
+
+    This is intentionally one sweep task instead of one Celery task per batch:
+    each run claims APPROVED batches as PROCESSING, re-checks existing
+    PROCESSING batches, and only completes a batch when its own
+    Results_for__<submitted_csv_filename> file is available.
+    """
+    candidate_ids = list(
+        Batch.objects
+        .filter(status__in=[Batch.Status.APPROVED, Batch.Status.PROCESSING])
+        .exclude(t24_csv_filename='')
+        .values_list('id', flat=True)
+    )
+
+    summary = {'checked': 0, 'completed': 0, 'failed': 0, 'pending': 0, 'skipped': 0}
+    if not candidate_ids:
+        logger.info('T24 result sweep: no APPROVED/PROCESSING batches found.')
+        return summary
+
+    try:
+        ssh = _get_ssh_client()
+    except Exception as exc:
+        logger.exception('T24 result sweep: cannot connect to T24 server: %s', exc)
+        raise
+
+    try:
+        for batch_id in candidate_ids:
+            try:
+                with transaction.atomic():
+                    batch = Batch.objects.select_for_update().get(pk=batch_id)
+                    if batch.status == Batch.Status.APPROVED:
+                        batch.status = Batch.Status.PROCESSING
+                        batch.save(update_fields=['status', 'updated_at'])
+                    elif batch.status != Batch.Status.PROCESSING:
+                        summary['skipped'] += 1
+                        continue
+
+                    filename = batch.t24_csv_filename
+                    if not filename:
+                        batch.status = Batch.Status.FAILED
+                        batch.save(update_fields=['status', 'updated_at'])
+                        summary['failed'] += 1
+                        logger.error('Batch %s has no stored T24 CSV filename.', batch.reference_number)
+                        continue
+
+                summary['checked'] += 1
+                result_file = fetch_result_file_sftp(batch, filename, ssh)
+                if result_file is None:
+                    summary['pending'] += 1
+                    logger.info(
+                        'Batch %s: T24 result file not available yet for %s.',
+                        batch.reference_number,
+                        filename,
+                    )
+                    continue
+
+                result_path, results_content = result_file
+                results = parse_results_file(results_content)
+                if not results:
+                    raise ValueError(f'T24 result file {result_path} is empty or could not be parsed.')
+
+                with transaction.atomic():
+                    locked = Batch.objects.select_for_update().get(pk=batch_id)
+                    if locked.status != Batch.Status.PROCESSING:
+                        summary['skipped'] += 1
+                        logger.warning(
+                            'Batch %s changed status to %s before result insert; skipping.',
+                            locked.reference_number,
+                            locked.status,
+                        )
+                        continue
+
+                    submission = (
+                        locked.t24_submissions
+                        .select_for_update()
+                        .filter(csv_filename=filename)
+                        .order_by('-created_at')
+                        .first()
+                    )
+                    if not submission:
+                        submission = BatchT24Submission.objects.create(
+                            batch=locked,
+                            csv_filename=filename,
+                            remote_path='',
+                            csv_sha256='',
+                            csv_message='',
+                            transaction_count=locked.transactions.filter(is_valid=True).count(),
+                            status=BatchT24Submission.Status.UPLOADED,
+                            uploaded_at=locked.t24_submitted_at,
+                        )
+
+                    if submission.status == BatchT24Submission.Status.RESULTS_APPLIED or BatchT24ResultRecord.objects.filter(batch=locked, result_file_name=result_path.rsplit('/', 1)[-1]).exists():
+                        locked.status = Batch.Status.COMPLETED
+                        locked.processed_at = locked.processed_at or timezone.now()
+                        locked.save(update_fields=['status', 'processed_at', 'updated_at'])
+                        summary['skipped'] += 1
+                        logger.info('Batch %s already had results applied; marked COMPLETED.', locked.reference_number)
+                        continue
+
+                    result_file_name = result_path.rsplit('/', 1)[-1]
+                    inserted_count = insert_t24_result_records(locked, submission, results, result_file_name)
+                    success_count, failure_count = apply_results_to_transactions(locked, results)
+                    submission.results_content = results_content
+                    submission.results_filename = result_file_name
+                    submission.results_sha256 = hashlib.sha256(results_content.encode('utf-8')).hexdigest()
+                    if not submission.results_file:
+                        submission.results_file.save(result_file_name, ContentFile(results_content.encode('utf-8')), save=False)
+                    submission.results_received_at = timezone.now()
+                    submission.last_checked_at = timezone.now()
+                    submission.completed_at = timezone.now()
+                    submission.status = BatchT24Submission.Status.RESULTS_APPLIED
+                    submission.error_message = '' if failure_count == 0 else f'{failure_count} T24 transaction(s) failed.'
+                    submission.save(update_fields=[
+                        'results_content', 'results_file', 'results_filename', 'results_sha256',
+                        'results_received_at', 'last_checked_at', 'completed_at',
+                        'status', 'error_message', 'updated_at',
+                    ])
+
+                    locked.status = Batch.Status.COMPLETED
+                    locked.processed_at = timezone.now()
+                    locked.save(update_fields=['status', 'processed_at', 'updated_at'])
+
+                summary['completed'] += 1
+                logger.info(
+                    'Batch %s: T24 results processed from %s (%s records inserted, %s succeeded, %s failed).',
+                    batch.reference_number,
+                    result_path,
+                    inserted_count,
+                    success_count,
+                    failure_count,
+                )
+
+            except Exception as exc:
+                summary['failed'] += 1
+                logger.exception('T24 result processing failed for batch %s: %s', batch_id, exc)
+                try:
+                    with transaction.atomic():
+                        failed_batch = Batch.objects.select_for_update().get(pk=batch_id)
+                        if failed_batch.status in [Batch.Status.APPROVED, Batch.Status.PROCESSING]:
+                            failed_batch.status = Batch.Status.FAILED
+                            failed_batch.save(update_fields=['status', 'updated_at'])
+                        submission = failed_batch.t24_submissions.order_by('-created_at').first()
+                        if submission and submission.status != BatchT24Submission.Status.RESULTS_APPLIED:
+                            submission.status = BatchT24Submission.Status.FAILED
+                            submission.error_message = str(exc)[:1000]
+                            submission.completed_at = timezone.now()
+                            submission.save(update_fields=['status', 'error_message', 'completed_at', 'updated_at'])
+                except Exception:
+                    logger.exception('Could not mark batch %s as FAILED after result processing error.', batch_id)
+    finally:
+        try:
+            ssh.close()
+        except Exception:
+            pass
+
+    logger.info('T24 result sweep complete: %s', summary)
+    return summary

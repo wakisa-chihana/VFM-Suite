@@ -360,6 +360,7 @@ def generate_unique_batch_name(base_name: str, *, current_batch: Optional[Batch]
     raise ValueError(f'No available batch sequence remains today for "{base_name}"')
 
 
+@transaction.atomic
 def save_batch_draft(batch: Batch, data: Dict[str, Any], user, *, request=None) -> Batch:
     batch = Batch.objects.select_for_update().get(pk=batch.pk)
 

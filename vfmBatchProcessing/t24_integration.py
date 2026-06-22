@@ -405,10 +405,10 @@ def _create_t24_submission(batch, filename: str, remote_path: str, csv_content: 
 
     return BatchT24Submission.objects.create(
         batch=batch,
-        ofs_filename=filename,          # field name kept for backwards compat
+        csv_filename=filename,
         remote_path=remote_path,
-        ofs_sha256=hashlib.sha256(csv_content.encode('utf-8')).hexdigest(),
-        ofs_message=csv_content,        # stores the headerless CSV
+        csv_sha256=hashlib.sha256(csv_content.encode('utf-8')).hexdigest(),
+        csv_message=csv_content,        # stores the headerless CSV
         transaction_count=batch.transactions.filter(is_valid=True).count(),
     )
 
@@ -437,42 +437,63 @@ def _save_csv_filename(batch, filename: str) -> None:
 # Poll for T24 results via SFTP
 # ---------------------------------------------------------------------------
 
-def poll_for_results_sftp(batch, csv_file_name: str, ssh_client) -> Optional[str]:
-    """
-    Poll BATCHPROCESSED/ until Results_for__<csv_file_name>.txt appears.
-    Returns file contents as a string, or None on timeout.
-    """
-    remote_dir       = _env_required('T24_BATCHPROCESSED_DIR')
-    results_filename = f"Results_for__{csv_file_name}.txt"
-    remote_path      = f"{remote_dir}/{results_filename}"
+def _candidate_result_filenames(csv_file_name: str) -> List[str]:
+    """Return supported T24 result filename variants for a submitted CSV."""
+    canonical = f"Results_for__{csv_file_name}"
+    candidates = [canonical]
+    if not csv_file_name.lower().endswith('.txt'):
+        candidates.append(f"{canonical}.txt")
+    return candidates
 
-    interval = _env_int('T24_RESULT_POLL_INTERVAL', 5)
-    timeout  = _env_int('T24_RESULT_POLL_TIMEOUT', 300)
-    deadline = time.monotonic() + timeout
+
+def fetch_result_file_sftp(batch, csv_file_name: str, ssh_client) -> Optional[Tuple[str, str]]:
+    """
+    Check BATCHPROCESSED/ once for Results_for__<csv_file_name>.
+    Returns (remote_path, file_contents), or None when not available yet.
+    """
+    remote_dir = _env_required('T24_BATCHPROCESSED_DIR')
 
     logger.info(
-        "Batch %s: polling for results → T24:%s (timeout=%ds, interval=%ds)",
-        batch.reference_number, remote_path, timeout, interval,
+        "Batch %s: checking for results in T24:%s candidates=%s",
+        batch.reference_number, remote_dir, _candidate_result_filenames(csv_file_name),
     )
 
     sftp = ssh_client.open_sftp()
     try:
-        while time.monotonic() < deadline:
+        for results_filename in _candidate_result_filenames(csv_file_name):
+            remote_path = f"{remote_dir}/{results_filename}"
             try:
                 stat = sftp.stat(remote_path)
                 if stat.st_size and stat.st_size > 0:
                     with sftp.open(remote_path, 'r') as fp:
                         content = fp.read().decode('utf-8', errors='replace')
                     logger.info(
-                        "Batch %s: results file found (%d bytes).",
-                        batch.reference_number, len(content),
+                        "Batch %s: results file found at %s (%d bytes).",
+                        batch.reference_number, remote_path, len(content),
                     )
-                    return content
+                    return remote_path, content
             except FileNotFoundError:
-                pass
-            time.sleep(interval)
+                continue
     finally:
         sftp.close()
+
+    return None
+
+
+def poll_for_results_sftp(batch, csv_file_name: str, ssh_client) -> Optional[str]:
+    """
+    Poll BATCHPROCESSED/ until Results_for__<csv_file_name> appears.
+    Returns file contents as a string, or None on timeout.
+    """
+    interval = _env_int('T24_RESULT_POLL_INTERVAL', 5)
+    timeout  = _env_int('T24_RESULT_POLL_TIMEOUT', 300)
+    deadline = time.monotonic() + timeout
+
+    while time.monotonic() < deadline:
+        result = fetch_result_file_sftp(batch, csv_file_name, ssh_client)
+        if result:
+            return result[1]
+        time.sleep(interval)
 
     logger.error(
         "Batch %s: timed out waiting for T24 results after %ds. "
@@ -486,7 +507,7 @@ def poll_for_results_sftp(batch, csv_file_name: str, ssh_client) -> Optional[str
 # Result parser
 # ---------------------------------------------------------------------------
 
-OFS_FT_ID_RE = re.compile(r'^FT\d+', re.IGNORECASE)
+T24_FT_ID_RE = re.compile(r'^FT\d+', re.IGNORECASE)
 
 
 def parse_result_line(line: str) -> Dict:
@@ -494,26 +515,145 @@ def parse_result_line(line: str) -> Dict:
     if not line:
         return {}
 
-    parts        = line.split('/')
-    result_block = parts[2] if len(parts) > 2 else ''
-    ft_candidate = result_block.split(',')[0].strip() if result_block else ''
-    success      = bool(OFS_FT_ID_RE.match(ft_candidate))
+    first_token = line.split(',', 1)[0].strip()
+    reference = first_token.split('/', 1)[0].strip()
+    success = bool(T24_FT_ID_RE.match(reference)) and '//-1/' not in first_token and '/NO' not in first_token.upper()
 
     return {
         'raw':           line,
-        'ft_id':         ft_candidate if success else '',
+        'ft_id':         first_token if first_token else reference,
         'success':       success,
+        'status':        'success' if success else 'failed',
         'error_message': '' if success else line,
     }
 
 
+T24_RESULT_FIELD_MAP = {
+    'TRANSACTION.TYPE:1:1': 'transaction_type',
+    'DEBIT.ACCT.NO:1:1': 'debit_acct_no',
+    'CURRENCY.MKT.DR:1:1': 'currency_mkt_dr',
+    'DEBIT.CURRENCY:1:1': 'debit_currency',
+    'DEBIT.AMOUNT:1:1': 'debit_amount',
+    'DEBIT.VALUE.DATE:1:1': 'debit_value_date',
+    'DEBIT.THEIR.REF:1:1': 'debit_their_ref',
+    'CREDIT.THEIR.REF:1:1': 'credit_their_ref',
+    'CREDIT.ACCT.NO:1:1': 'credit_acct_no',
+    'CURRENCY.MKT.CR:1:1': 'currency_mkt_cr',
+    'CREDIT.CURRENCY:1:1': 'credit_currency',
+    'CREDIT.AMOUNT:1:1': 'credit_amount',
+    'CREDIT.VALUE.DATE:1:1': 'credit_value_date',
+    'PROCESSING.DATE:1:1': 'processing_date',
+    'ORDERING.BANK:1:1': 'ordering_bank',
+    'CHARGE.COM.DISPLAY:1:1': 'charge_com_display',
+    'COMMISSION.CODE:1:1': 'commission_code',
+    'CHARGE.CODE:1:1': 'charge_code',
+    'PROFIT.CENTRE.DEPT:1:1': 'profit_centre_dept',
+    'RETURN.TO.DEPT:1:1': 'return_to_dept',
+    'FED.FUNDS:1:1': 'fed_funds',
+    'POSITION.TYPE:1:1': 'position_type',
+    'DR.FULL.NAME:1:1': 'dr_full_name',
+    'DR.WORK.BAL:1:1': 'dr_work_bal',
+    'CR.FULL.NAME:1:1': 'cr_full_name',
+    'CR.WORK.BAL:1:1': 'cr_work_bal',
+    'ACCT.TYPE:1:1': 'acct_type',
+    'AMOUNT.DEBITED:1:1': 'amount_debited',
+    'AMOUNT.CREDITED:1:1': 'amount_credited',
+    'CREDIT.COMP.CODE:1:1': 'credit_comp_code',
+    'DEBIT.COMP.CODE:1:1': 'debit_comp_code',
+    'LOC.AMT.DEBITED:1:1': 'loc_amt_debited',
+    'LOC.AMT.CREDITED:1:1': 'loc_amt_credited',
+    'CUST.GROUP.LEVEL:1:1': 'cust_group_level',
+    'CREDIT.CUSTOMER:1:1': 'credit_customer',
+    'DR.ADVICE.REQD.Y.N:1:1': 'dr_advice_reqd_y_n',
+    'CR.ADVICE.REQD.Y.N:1:1': 'cr_advice_reqd_y_n',
+    'TOT.REC.COMM:1:1': 'tot_rec_comm',
+    'TOT.REC.COMM.LCL:1:1': 'tot_rec_comm_lcl',
+    'TOT.REC.CHG:1:1': 'tot_rec_chg',
+    'TOT.REC.CHG.LCL:1:1': 'tot_rec_chg_lcl',
+    'RATE.FIXING:1:1': 'rate_fixing',
+    'TOT.REC.CHG.CRCCY:1:1': 'tot_rec_chg_crccy',
+    'TOT.SND.CHG.CRCCY:1:1': 'tot_snd_chg_crccy',
+    'AUTH.DATE:1:1': 'auth_date',
+    'STMT.NOS:1:1': 'stmt_nos',
+    'STMT.NOS:2:1': 'stmt_nos_2',
+    'CURR.NO:1:1': 'curr_no',
+    'INPUTTER:1:1': 'inputter',
+    'DATE.TIME:1:1': 'date_time',
+    'AUTHORISER:1:1': 'authoriser',
+    'CO.CODE:1:1': 'co_code',
+    'DEPT.CODE:1:1': 'dept_code',
+}
+
+
+def parse_result_fields(line: str) -> Dict[str, str]:
+    fields = {}
+    repeated = {}
+    for token in line.strip().split(',')[1:]:
+        if '=' not in token:
+            continue
+        key, value = token.split('=', 1)
+        key = key.strip()
+        value = value.strip()
+        if key in fields:
+            repeated.setdefault(key, [fields[key]]).append(value)
+        fields[key] = value
+    if repeated:
+        fields['_repeated'] = repeated
+    return fields
+
+
 def parse_results_file(content: str) -> List[Dict]:
-    return [p for line in content.splitlines() if (p := parse_result_line(line))]
+    parsed = []
+    for line_number, line in enumerate(content.splitlines(), start=1):
+        result = parse_result_line(line)
+        if not result:
+            continue
+        source_fields = parse_result_fields(line)
+        result['line_number'] = line_number
+        result['fields'] = source_fields
+        result['columns'] = {
+            model_field: source_fields.get(source_key, '')
+            for source_key, model_field in T24_RESULT_FIELD_MAP.items()
+        }
+        result['extra_fields'] = {
+            source_key: value
+            for source_key, value in source_fields.items()
+            if source_key not in T24_RESULT_FIELD_MAP
+        }
+        if not result['success'] and not result['error_message']:
+            result['error_message'] = result['raw']
+        parsed.append(result)
+    return parsed
 
 
 # ---------------------------------------------------------------------------
 # Write results back to BatchTransaction rows
 # ---------------------------------------------------------------------------
+
+def insert_t24_result_records(batch, submission, results: List[Dict], result_file_name: str) -> int:
+    """Insert parsed T24 result rows into their own table. Must be called inside a transaction."""
+    from .models import BatchT24ResultRecord
+
+    transactions = list(batch.transactions.filter(is_valid=True).order_by('row_number'))
+    records = []
+    for idx, result in enumerate(results):
+        records.append(BatchT24ResultRecord(
+            batch=batch,
+            submission=submission,
+            source_transaction=transactions[idx] if idx < len(transactions) else None,
+            result_file_name=result_file_name,
+            row_number=result.get('line_number') or idx + 1,
+            raw_line=result.get('raw', ''),
+            ft_id=result.get('ft_id', ''),
+            status=result.get('status', 'success' if result.get('success') else 'failed'),
+            success=result.get('success', False),
+            error_message=result.get('error_message', ''),
+            extra_fields=result.get('extra_fields', {}),
+            **result.get('columns', {}),
+        ))
+    BatchT24ResultRecord.objects.bulk_create(records)
+    return len(records)
+
 
 def apply_results_to_transactions(batch, results: List[Dict]) -> Tuple[int, int]:
     """
@@ -644,7 +784,7 @@ def send_batch_to_t24(batch, wait_for_results: bool = False) -> Tuple[int, int]:
 
     Sends a headerless 4-column CSV (source_account, credited_account,
     amount, reference) to T24's BATCHPROCESS directory via SFTP.
-    No OFS formatting — the raw data CSV is what T24 receives.
+    No CSV formatting — the raw data CSV is what T24 receives.
 
     Returns (success_count, failure_count).
 

@@ -8,8 +8,8 @@ from vfmBatchProcessing.models import Batch, BatchT24Submission
 from vfmBatchProcessing.t24_integration import (
     _get_ssh_client,
     _env_int,
-    archive_ofs_to_archive,
-    apply_ofs_results_to_transactions,
+    archive_csv,
+    apply_results_to_transactions,
     parse_results_file,
     poll_for_results_sftp,
 )
@@ -64,16 +64,16 @@ class Command(BaseCommand):
         try:
             for batch in batches:
                 submission = batch.t24_submissions.order_by("-created_at").first()
-                filename = batch.t24_csv_filename or (submission.ofs_filename if submission else "")
+                filename = batch.t24_csv_filename or (submission.csv_filename if submission else "")
                 self.stdout.write(
-                    f"- {batch.reference_number}: submitted={batch.t24_submitted_at}, ofs={filename or 'UNKNOWN'}"
+                    f"- {batch.reference_number}: submitted={batch.t24_submitted_at}, csv={filename or 'UNKNOWN'}"
                 )
 
                 if options["dry_run"]:
                     continue
 
                 if not filename or not submission:
-                    self._flag_manual(batch, submission, "Missing OFS filename/submission audit row; manual T24 verification required.")
+                    self._flag_manual(batch, submission, "Missing CSV filename/submission audit row; manual T24 verification required.")
                     continue
 
                 if not options["resume"]:
@@ -94,12 +94,12 @@ class Command(BaseCommand):
 
                 submission.results_content = results_content
                 submission.results_received_at = timezone.now()
-                ofs_results = parse_results_file(results_content)
-                if not ofs_results:
+                csv_results = parse_results_file(results_content)
+                if not csv_results:
                     self._flag_manual(batch, submission, "Recovered results file was empty or could not be parsed.")
                     continue
 
-                success_count, failure_count = apply_ofs_results_to_transactions(batch, ofs_results)
+                success_count, failure_count = apply_results_to_transactions(batch, csv_results)
                 with transaction.atomic():
                     locked = Batch.objects.select_for_update().get(pk=batch.pk)
                     locked.status = Batch.Status.APPROVED if failure_count == 0 else Batch.Status.REJECTED
@@ -118,7 +118,7 @@ class Command(BaseCommand):
                 ])
 
                 try:
-                    archive_ofs_to_archive(batch, submission.remote_path, filename, ssh)
+                    archive_csv(batch, submission.remote_path, filename, ssh)
                 except Exception as exc:  # archive is non-fatal
                     logger.warning("Recovery archive failed for batch %s: %s", batch.id, exc)
 

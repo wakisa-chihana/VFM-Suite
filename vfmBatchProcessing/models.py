@@ -77,6 +77,8 @@ class Batch(models.Model):
         APPROVED         = 'approved',         'Approved'
         REJECTED         = 'rejected',         'Rejected'
         PROCESSED        = 'processed',        'Processed'
+        COMPLETED        = 'completed',        'Completed'
+        FAILED           = 'failed',           'Failed'
         CANCELLED        = 'cancelled',        'Cancelled'
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -117,7 +119,7 @@ class Batch(models.Model):
     #   recoverable if results polling times out.  If you see a batch stuck in
     #   PROCESSING, check this field to find the file on the server.
     #
-    # t24_submitted_at: timestamp of when the OFS file was generated and sent.
+    # t24_submitted_at: timestamp of when the CSV file was generated and sent.
     #   Useful for audit and for diagnosing stuck batches.
     #
     # Both fields are written by t24_integration._save_csv_filename().
@@ -136,7 +138,7 @@ class Batch(models.Model):
     t24_submitted_at = models.DateTimeField(
         null=True,
         blank=True,
-        help_text='Timestamp when the OFS file was submitted to T24.',
+        help_text='Timestamp when the CSV file was submitted to T24.',
     )
 
     class Meta:
@@ -212,16 +214,16 @@ class Batch(models.Model):
              T24SendError immediately.
           2. Persists the CSV filename to batch.t24_csv_filename BEFORE
              uploading so it is recoverable if results polling times out.
-          3. Uploads the OFS file to T24's BATCHPROCESS/ directory.
+          3. Uploads the CSV file to T24's BATCHPROCESS/ directory.
           4. Polls BATCHPROCESSED/ for the results file.
-          5. Parses OFS results and writes FT IDs to BatchTransaction rows.
-          6. Archives the OFS file from BATCHPROCESS/ → BATCHARCHIVE/.
+          5. Parses T24 CSV results and writes FT IDs to BatchTransaction rows.
+          6. Archives the CSV file from BATCHPROCESS/ → BATCHARCHIVE/.
 
         This method then sets the final status:
           PROCESSING → APPROVED   (all transactions succeeded)
           PROCESSING → REJECTED   (any transaction failed or T24 error)
 
-        The batch is marked APPROVED after the OFS file is successfully uploaded
+        The batch is marked APPROVED after the CSV file is successfully uploaded
         to T24. Result polling is handled separately by the recovery/background
         command so the user approval request does not remain loading.
         """
@@ -297,7 +299,7 @@ class Batch(models.Model):
         try:
             batch_for_t24 = Batch.objects.get(pk=batch_id)
             # send_batch_to_t24 atomically claims PENDING_APPROVAL → PROCESSING,
-            # uploads the OFS file, and returns immediately. Result polling is
+            # uploads the CSV file, and returns immediately. Result polling is
             # handled by recover_t24_processing_batches/background operations.
             success_count, failure_count = send_batch_to_t24(batch_for_t24, wait_for_results=False)
 
@@ -377,7 +379,7 @@ class Batch(models.Model):
 
 
 class BatchT24Submission(models.Model):
-    """Durable audit record for each OFS submission attempt sent to T24."""
+    """Durable audit record for each CSV submission attempt sent to T24."""
 
     class Status(models.TextChoices):
         CREATED = 'created', 'Created'
@@ -388,10 +390,10 @@ class BatchT24Submission(models.Model):
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     batch = models.ForeignKey(Batch, on_delete=models.CASCADE, related_name='t24_submissions')
-    ofs_filename = models.CharField(max_length=255, db_index=True)
+    csv_filename = models.CharField(max_length=255, db_index=True)
     remote_path = models.CharField(max_length=500, blank=True)
-    ofs_sha256 = models.CharField(max_length=64, db_index=True)
-    ofs_message = models.TextField(help_text='Exact OFS payload submitted to T24.')
+    csv_sha256 = models.CharField(max_length=64, db_index=True)
+    csv_message = models.TextField(help_text='Exact CSV payload submitted to T24.')
     transaction_count = models.PositiveIntegerField(default=0)
     status = models.CharField(max_length=30, choices=Status.choices, default=Status.CREATED)
     uploaded_at = models.DateTimeField(null=True, blank=True)
@@ -400,6 +402,9 @@ class BatchT24Submission(models.Model):
     last_checked_at = models.DateTimeField(null=True, blank=True)
     error_message = models.TextField(blank=True)
     results_content = models.TextField(blank=True)
+    results_file = models.FileField(upload_to='t24_results/%Y/%m/%d/', blank=True, null=True)
+    results_filename = models.CharField(max_length=255, blank=True)
+    results_sha256 = models.CharField(max_length=64, blank=True, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -409,11 +414,99 @@ class BatchT24Submission(models.Model):
         indexes = [
             models.Index(fields=['batch', '-created_at']),
             models.Index(fields=['status', 'uploaded_at']),
-            models.Index(fields=['ofs_filename']),
+            models.Index(fields=['csv_filename']),
         ]
 
     def __str__(self):
-        return f"{self.batch.reference_number} - {self.ofs_filename} ({self.status})"
+        return f"{self.batch.reference_number} - {self.csv_filename} ({self.status})"
+
+
+class BatchT24ResultRecord(models.Model):
+    """One parsed row from a T24 Results_for__<csv filename> result file."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    batch = models.ForeignKey(Batch, on_delete=models.CASCADE, related_name='t24_result_records')
+    submission = models.ForeignKey(BatchT24Submission, on_delete=models.CASCADE, related_name='result_records', null=True, blank=True)
+    source_transaction = models.ForeignKey('BatchTransaction', on_delete=models.SET_NULL, related_name='t24_result_records', null=True, blank=True)
+    result_file_name = models.CharField(max_length=255)
+    row_number = models.PositiveIntegerField()
+    raw_line = models.TextField()
+    ft_id = models.CharField(max_length=100, db_index=True)
+    status = models.CharField(max_length=20, default='success', db_index=True)
+    success = models.BooleanField(default=False)
+    error_message = models.TextField(blank=True)
+    transaction_type = models.CharField(max_length=50, blank=True)
+    debit_acct_no = models.CharField(max_length=50, blank=True)
+    currency_mkt_dr = models.CharField(max_length=20, blank=True)
+    debit_currency = models.CharField(max_length=10, blank=True)
+    debit_amount = models.CharField(max_length=50, blank=True)
+    debit_value_date = models.CharField(max_length=20, blank=True)
+    debit_their_ref = models.CharField(max_length=120, blank=True)
+    credit_their_ref = models.CharField(max_length=120, blank=True)
+    credit_acct_no = models.CharField(max_length=50, blank=True)
+    currency_mkt_cr = models.CharField(max_length=20, blank=True)
+    credit_currency = models.CharField(max_length=10, blank=True)
+    credit_value_date = models.CharField(max_length=20, blank=True)
+    processing_date = models.CharField(max_length=20, blank=True)
+    ordering_bank = models.CharField(max_length=80, blank=True)
+    charge_com_display = models.CharField(max_length=20, blank=True)
+    commission_code = models.CharField(max_length=50, blank=True)
+    charge_code = models.CharField(max_length=50, blank=True)
+    profit_centre_dept = models.CharField(max_length=50, blank=True)
+    return_to_dept = models.CharField(max_length=20, blank=True)
+    fed_funds = models.CharField(max_length=20, blank=True)
+    position_type = models.CharField(max_length=30, blank=True)
+    dr_full_name = models.CharField(max_length=255, blank=True)
+    dr_work_bal = models.CharField(max_length=80, blank=True)
+    cr_full_name = models.CharField(max_length=255, blank=True)
+    cr_work_bal = models.CharField(max_length=80, blank=True)
+    acct_type = models.CharField(max_length=100, blank=True)
+    amount_debited = models.CharField(max_length=80, blank=True)
+    amount_credited = models.CharField(max_length=80, blank=True)
+    credit_amount = models.CharField(max_length=80, blank=True)
+    credit_comp_code = models.CharField(max_length=50, blank=True)
+    debit_comp_code = models.CharField(max_length=50, blank=True)
+    loc_amt_debited = models.CharField(max_length=80, blank=True)
+    loc_amt_credited = models.CharField(max_length=80, blank=True)
+    cust_group_level = models.CharField(max_length=50, blank=True)
+    credit_customer = models.CharField(max_length=80, blank=True)
+    dr_advice_reqd_y_n = models.CharField(max_length=20, blank=True)
+    cr_advice_reqd_y_n = models.CharField(max_length=20, blank=True)
+    tot_rec_comm = models.CharField(max_length=80, blank=True)
+    tot_rec_comm_lcl = models.CharField(max_length=80, blank=True)
+    tot_rec_chg = models.CharField(max_length=80, blank=True)
+    tot_rec_chg_lcl = models.CharField(max_length=80, blank=True)
+    rate_fixing = models.CharField(max_length=20, blank=True)
+    tot_rec_chg_crccy = models.CharField(max_length=80, blank=True)
+    tot_snd_chg_crccy = models.CharField(max_length=80, blank=True)
+    auth_date = models.CharField(max_length=20, blank=True)
+    stmt_nos = models.CharField(max_length=120, blank=True)
+    stmt_nos_2 = models.CharField(max_length=120, blank=True)
+    curr_no = models.CharField(max_length=20, blank=True)
+    inputter = models.CharField(max_length=255, blank=True)
+    date_time = models.CharField(max_length=50, blank=True)
+    authoriser = models.CharField(max_length=255, blank=True)
+    co_code = models.CharField(max_length=50, blank=True)
+    dept_code = models.CharField(max_length=50, blank=True)
+    extra_fields = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'batch_t24_result_records'
+        ordering = ['batch', 'row_number']
+        constraints = [
+            models.UniqueConstraint(fields=['batch', 'result_file_name', 'row_number'], name='uniq_t24_result_batch_file_row'),
+            models.UniqueConstraint(fields=['batch', 'ft_id'], name='uniq_t24_result_batch_ft_id'),
+        ]
+        indexes = [
+            models.Index(fields=['batch', 'row_number']),
+            models.Index(fields=['result_file_name']),
+            models.Index(fields=['credit_acct_no']),
+            models.Index(fields=['debit_their_ref']),
+        ]
+
+    def __str__(self):
+        return f"{self.batch.reference_number} row {self.row_number}: {self.ft_id}"
 
 
 class BatchTransaction(models.Model):
