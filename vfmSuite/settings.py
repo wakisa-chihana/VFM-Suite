@@ -259,3 +259,9 @@ CELERY_TASK_TIME_LIMIT = int(os.environ.get('CELERY_TASK_TIME_LIMIT', '300'))
 CELERY_TASK_SOFT_TIME_LIMIT = int(os.environ.get('CELERY_TASK_SOFT_TIME_LIMIT', '240'))
 CELERY_WORKER_PREFETCH_MULTIPLIER = int(os.environ.get('CELERY_WORKER_PREFETCH_MULTIPLIER', '1'))
 CELERY_TASK_DEFAULT_QUEUE = os.environ.get('CELERY_TASK_DEFAULT_QUEUE', 'default')
+CELERY_BEAT_SCHEDULE = {
+    'process-approved-t24-batch-results': {
+        'task': 'vfmBatchProcessing.tasks.process_approved_t24_batch_results',
+        'schedule': int(os.environ.get('T24_RESULT_SWEEP_INTERVAL_SECONDS', '60')),
+    },
+}

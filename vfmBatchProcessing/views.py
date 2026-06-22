@@ -468,10 +468,10 @@ def serialize_authoriser_batch(batch, user):
             my_action_status = 'pending-other'
     elif batch.status == Batch.Status.DRAFT:
         my_action_status = 'draft'
-    elif batch.status == Batch.Status.APPROVED or batch.status == Batch.Status.PROCESSED:
+    elif batch.status in [Batch.Status.APPROVED, Batch.Status.PROCESSING, Batch.Status.PROCESSED, Batch.Status.COMPLETED]:
         member = BatchApprovalMember.objects.filter(approval_group__batch=batch, user=user).first()
         my_action_status = 'approved' if member and member.has_approved else 'pending-other'
-    elif batch.status == Batch.Status.REJECTED:
+    elif batch.status in [Batch.Status.REJECTED, Batch.Status.FAILED]:
         my_action_status = 'rejected'
     else:
         my_action_status = 'pending-other'
@@ -530,20 +530,16 @@ def serialize_authoriser_batch(batch, user):
 
 def get_authoriser_batch_payload(user):
     """Build the authoriser batch list payload used by the page and AJAX refresh."""
-    pending_batches = Batch.objects.filter(
-        status=Batch.Status.PENDING_APPROVAL
-    ).select_related('created_by').prefetch_related('approval_groups__members__user').distinct()
-
-    draft_batches = Batch.objects.filter(
-        status=Batch.Status.DRAFT,
-    ).select_related('created_by').prefetch_related('approval_groups__members__user').distinct()
-
-    other_batches = Batch.objects.filter(
-        Q(status=Batch.Status.APPROVED) | Q(status=Batch.Status.PROCESSED) | Q(status=Batch.Status.REJECTED),
-        approval_groups__members__user=user
-    ).distinct().select_related('created_by').prefetch_related('approval_groups__members__user')
-
-    all_batches_list = list(pending_batches) + list(draft_batches) + list(other_batches)
+    # Authorisers should see the full batch pipeline on this page, not only
+    # batches assigned to them. This includes draft, pending, approved,
+    # processing, completed, failed/rejected, and cancelled batches.
+    all_batches_list = list(
+        Batch.objects
+        .all()
+        .select_related('created_by')
+        .prefetch_related('approval_groups__members__user')
+        .distinct()
+    )
     seen_ids = set()
     unique_batches = []
     for batch in all_batches_list:
@@ -553,11 +549,14 @@ def get_authoriser_batch_payload(user):
 
     batch_data = [serialize_authoriser_batch(batch, user) for batch in unique_batches]
 
+    completed_batches = [batch for batch in unique_batches if batch.status == Batch.Status.COMPLETED]
     stats = {
         'total': len(batch_data),
         'awaiting_me': sum(1 for batch in batch_data if batch['myActionStatus'] == 'awaiting-me'),
         'pending_other': sum(1 for batch in batch_data if batch['myActionStatus'] == 'pending-other'),
         'approved': sum(1 for batch in batch_data if batch['myActionStatus'] == 'approved'),
+        'completed': len(completed_batches),
+        'completed_value_display': f"MWK {sum(batch.total_amount for batch in completed_batches):,.0f}" if completed_batches else 'MWK 0',
         'total_value_display': f"MWK {sum(batch.total_amount for batch in unique_batches):,.0f}" if unique_batches else 'MWK 0',
     }
     batch_data.sort(key=lambda x: (x['myActionStatus'] != 'awaiting-me', x['created_at']), reverse=True)
@@ -932,6 +931,7 @@ def _render_batch_transaction_details(request, batch_id, template_name):
     approval_groups = batch.approval_groups.all().prefetch_related('members__user')
     supporting_docs = batch.supporting_documents.all()
     audit_logs = batch.audit_logs.order_by('-performed_at')[:20]
+    t24_result_records = batch.t24_result_records.select_related('submission', 'source_transaction').order_by('row_number')
 
     user_can_approve = (
         batch.status == Batch.Status.PENDING_APPROVAL
@@ -948,6 +948,7 @@ def _render_batch_transaction_details(request, batch_id, template_name):
         'approval_groups': approval_groups,
         'supporting_docs': supporting_docs,
         'audit_logs': audit_logs,
+        't24_result_records': t24_result_records,
         'user_can_approve': user_can_approve,
     })
 
