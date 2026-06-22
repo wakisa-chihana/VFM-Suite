@@ -21,6 +21,7 @@ class BatchCSVParser:
     MAX_ACCOUNT_NAME_LENGTH = 200
     MAX_REFERENCE_LENGTH = 100
     MAX_TRANSACTIONS = 10000
+    ACCOUNT_PATTERN = re.compile(r"^[A-Za-z0-9]+$")
     ACCOUNT_NAME_PATTERN = re.compile(r"^[A-Za-z][A-Za-z .'-]*$")
     ALLOWED_ENCODINGS = ['utf-8-sig', 'utf-8', 'cp1252']
     PREVIEW_ROWS = 5
@@ -154,7 +155,6 @@ class BatchCSVParser:
         transactions = []
         
         seen_transaction_keys = {}
-        seen_references = {}
 
         for idx, row in enumerate(reader, start=2):  # start=2 because row 1 is headers
             errors = []
@@ -174,10 +174,14 @@ class BatchCSVParser:
                 errors.append("Source account is required")
             elif len(src) > cls.MAX_ACCOUNT_LENGTH:
                 errors.append(f"Source account must not exceed {cls.MAX_ACCOUNT_LENGTH} characters")
+            elif not cls.ACCOUNT_PATTERN.fullmatch(src):
+                errors.append("Source account may contain letters and numbers only")
             if not dest:
                 errors.append("Credited account is required")
             elif len(dest) > cls.MAX_ACCOUNT_LENGTH:
                 errors.append(f"Credited account must not exceed {cls.MAX_ACCOUNT_LENGTH} characters")
+            elif not cls.ACCOUNT_PATTERN.fullmatch(dest):
+                errors.append("Credited account may contain letters and numbers only")
             if src and dest and src == dest:
                 errors.append("Source account and credited account cannot be the same")
             if not credited_name:
@@ -199,14 +203,6 @@ class BatchCSVParser:
             except (InvalidOperation, ValueError):
                 amount = Decimal('0.00')
                 errors.append(f"Invalid amount format: '{row.get('amount', '')}'")
-
-            reference_key = ref.lower()
-            if reference_key:
-                first_seen_row = seen_references.get(reference_key)
-                if first_seen_row:
-                    errors.append(f"Duplicate reference detected; reference already used on row {first_seen_row}")
-                else:
-                    seen_references[reference_key] = idx
 
             transaction_key = (src, dest, str(amount), ref)
             if all(transaction_key):

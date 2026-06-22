@@ -29,6 +29,7 @@ except Exception:  # pragma: no cover - allows management commands to run if Cel
     send_batch_submission_notifications = None
 
 
+ACCOUNT_PATTERN = re.compile(r"^[A-Za-z0-9]+$")
 ACCOUNT_NAME_PATTERN = re.compile(r"^[A-Za-z][A-Za-z .'-]*$")
 BATCH_BASE_NAME_PATTERN = re.compile(r"^[A-Za-z][A-Za-z0-9 -]*$")
 GENERATED_BATCH_NAME_PATTERN = re.compile(r"^(?P<base>.+)_(?P<date>\d{8})_(?P<number>\d{4})$")
@@ -419,7 +420,6 @@ def replace_batch_transactions(batch: Batch, transactions: List[Dict], user) -> 
     batch.transactions.all().delete()
 
     seen_transaction_keys = {}
-    seen_references = {}
 
     for index, trans_data in enumerate(transactions, start=1):
         source_account = (trans_data.get('source_account') or '').strip()
@@ -430,8 +430,12 @@ def replace_batch_transactions(batch: Batch, transactions: List[Dict], user) -> 
 
         if not source_account:
             validation_errors.append('Source account is required')
+        elif not ACCOUNT_PATTERN.fullmatch(source_account):
+            validation_errors.append('Source account may contain letters and numbers only')
         if not credited_account:
             validation_errors.append('Credited account is required')
+        elif not ACCOUNT_PATTERN.fullmatch(credited_account):
+            validation_errors.append('Credited account may contain letters and numbers only')
         if source_account and credited_account and source_account == credited_account:
             validation_errors.append('Source account and credited account cannot be the same')
         if not credited_account_name:
@@ -448,14 +452,6 @@ def replace_batch_transactions(batch: Batch, transactions: List[Dict], user) -> 
         except Exception:
             amount = Decimal('0.00')
             validation_errors.append('Invalid amount format')
-
-        reference_key = reference.lower()
-        if reference_key:
-            first_seen_row = seen_references.get(reference_key)
-            if first_seen_row:
-                validation_errors.append(f'Duplicate reference detected; reference already used on row {first_seen_row}')
-            else:
-                seen_references[reference_key] = trans_data.get('row_number') or index
 
         transaction_key = (source_account, credited_account, str(amount), reference)
         if all(transaction_key):
