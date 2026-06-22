@@ -22,6 +22,7 @@ from userManagement.decorators import app_view
 from .models import (
     Batch, BatchApprovalMember, BatchApprovalGroup,
     BatchSupportingDocument, BatchAuditLog, BatchApprover, BatchNotification,
+    BatchT24ResultRecord,
 )
 from . import batch_services
 
@@ -976,8 +977,29 @@ def authoriser_batch_transaction_details_logs(request, batch_id):
     batch = get_object_or_404(Batch, id=batch_id)
     if not is_batch_approver(request.user):
         return HttpResponseForbidden("You don't have permission to view this batch")
+
+    result_records = batch.t24_result_records.select_related('submission', 'source_transaction').order_by('row_number')
+    success_records = result_records.filter(success=True)
+    failed_records = result_records.filter(success=False)
+    latest_submission = batch.t24_submissions.order_by('-created_at').first()
+    total_amount = Decimal('0.00')
+    for record in result_records:
+        raw_amount = record.debit_amount or record.loc_amt_debited or ''
+        try:
+            total_amount += Decimal(str(raw_amount).replace('MWK', '').replace(',', '').strip() or '0')
+        except Exception:
+            pass
+
     return render(request, 'vfmBatchProcessing/Authorisers/transactions/components/batchTransactionsDetailsLogs.html', {
         'batch': batch,
+        'latest_submission': latest_submission,
+        't24_result_records': result_records,
+        't24_success_records': success_records,
+        't24_failed_records': failed_records,
+        'result_total': result_records.count(),
+        'result_successful': success_records.count(),
+        'result_failed': failed_records.count(),
+        'result_total_amount': total_amount,
     })
 
 
