@@ -18,43 +18,49 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Validate server prerequisites
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker --version
+          docker compose version
+          test -f "${VFM_ENV_FILE:-C:/vfmSuite/env}" || (echo "Missing env file at ${VFM_ENV_FILE:-C:/vfmSuite/env}. Create it before deploying." && exit 1)
+
+      - name: Ensure runtime directories exist
+        run: mkdir -p collected_static media celerybeat-schedule
+
       - name: Validate Docker Compose configuration
         run: docker compose config --quiet
 
       - name: Build application image
-        run: docker compose build --pull web-1 web-2 web-3 worker beat
+        run: docker compose build --pull web worker beat
 
       - name: Run Django system checks
-        run: docker compose run --rm --no-deps web-1 python manage.py check --deploy
+        run: docker compose run --rm web python manage.py check --deploy
 
       - name: Run migrations
-        run: docker compose run --rm web-1 python manage.py migrate --noinput
+        run: docker compose run --rm web python manage.py migrate --noinput
 
       - name: Collect static files
-        run: docker compose run --rm web-1 python manage.py collectstatic --noinput
+        run: docker compose run --rm web python manage.py collectstatic --noinput
 
-      - name: Deploy Redis first
-        run: docker compose up -d redis
-
-      - name: Deploy three app containers, worker, beat and proxy
-        run: docker compose up -d --remove-orphans web-1 web-2 web-3 worker beat nginx
+      - name: Deploy app services
+        run: docker compose up -d --remove-orphans web worker beat redis
 
       - name: Wait for app health
         shell: bash
         run: |
           set -euo pipefail
           for i in {1..30}; do
-            if docker compose ps --format json | grep -q 'vfm-suite-web-1'; then
-              if curl -fsS http://127.0.0.1:8000/ >/dev/null; then
-                echo "Application is responding on port 8000"
-                exit 0
-              fi
+            if curl -fsS http://127.0.0.1:8000/ >/dev/null; then
+              echo "Application is responding on port 8000"
+              exit 0
             fi
             echo "Waiting for app on port 8000... ($i/30)"
             sleep 5
           done
           docker compose ps
-          docker compose logs --tail=100 nginx web-1 web-2 web-3
+          docker compose logs --tail=100 web worker beat redis
           exit 1
 
       - name: Show running containers

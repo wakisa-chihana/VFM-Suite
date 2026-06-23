@@ -4419,12 +4419,12 @@ def incident_report_export_pdf(request, report_id):
     # ------------------------------------------------------------------
     # Logo (drawn on every page in the same top-right position)
     # ------------------------------------------------------------------
-    LOGO_REL = r"static\vfmDigitalSystem\assets\images\incident-report-logo.png"
+    LOGO_REL = r"staticfiles\vfmDigitalSystem\assets\images\incident-report-logo.png"
     from django.conf import settings
 
     logo_candidates = [
         os.path.join(settings.BASE_DIR, LOGO_REL),
-        os.path.join(settings.BASE_DIR, "static", "vfmDigitalSystem", "assets", "images", "incident-report-logo.png"),
+        os.path.join(settings.BASE_DIR, "staticfiles", "vfmDigitalSystem", "assets", "images", "incident-report-logo.png"),
     ]
     logo_path = next((path for path in logo_candidates if os.path.isfile(path)), None)
 

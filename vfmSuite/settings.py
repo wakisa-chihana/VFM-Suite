@@ -42,7 +42,10 @@ load_env_file(BASE_DIR / ".ENV")
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = "django-insecure-mcy!=kcqn+ac*5*x7q8@3xs$0&c5p-wngx!#qd-jm@1j98klm)"
+SECRET_KEY = os.environ.get(
+    "SECRET_KEY",
+    "django-insecure-mcy!=kcqn+ac*5*x7q8@3xs$0&c5p-wngx!#qd-jm@1j98klm)",
+)
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.environ.get("DEBUG", "True").lower() in {"1", "true", "yes", "on"}
@@ -52,6 +55,13 @@ ALLOWED_HOSTS = [
     for host in os.environ.get("ALLOWED_HOSTS", "127.0.0.1,localhost").split(",")
     if host.strip()
 ]
+CSRF_TRUSTED_ORIGINS = [
+    origin.strip()
+    for origin in os.environ.get("CSRF_TRUSTED_ORIGINS", "").split(",")
+    if origin.strip()
+]
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+USE_X_FORWARDED_HOST = True
 
 
 
