@@ -389,9 +389,15 @@ def notification_center(request):
         .select_related('batch')
         .order_by('-created_at')[:200]
     )
+    base_template = (
+        'vfmBatchProcessing/Authorisers/includes/base.html'
+        if is_batch_approver(request.user)
+        else 'vfmBatchProcessing/normalUser/includes/base.html'
+    )
     return render(request, 'vfmBatchProcessing/notifications/table.html', {
         'notifications': notifications,
         'unread_count': BatchNotification.objects.filter(user=request.user, is_read=False).count(),
+        'notification_base_template': base_template,
     })
 
 
@@ -415,10 +421,8 @@ def api_send_approval_reminder(request, batch_id):
         }, status=429)
 
     from .notifications import notify_pending_approvers_reminder
-    from .notification_services import notify_pending_approvers_in_app
 
     sent_count = notify_pending_approvers_reminder(batch, request=request)
-    notify_pending_approvers_in_app(batch, sent_by=request.user, sent_count=sent_count)
     batch.last_approval_reminder_sent_at = timezone.now()
     batch.approval_reminder_count = (batch.approval_reminder_count or 0) + 1
     batch.save(update_fields=['last_approval_reminder_sent_at', 'approval_reminder_count', 'updated_at'])
@@ -428,7 +432,7 @@ def api_send_approval_reminder(request, batch_id):
         performed_by=request.user,
         details={'approval_reminder_sent': True, 'recipient_count': sent_count},
     )
-    from .notification_services import create_batch_notification
+    from .notifications import create_batch_notification
     create_batch_notification(
         request.user,
         batch,

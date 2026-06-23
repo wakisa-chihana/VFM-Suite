@@ -2,11 +2,13 @@ import logging
 import socket
 from email.mime.image import MIMEImage
 from pathlib import Path
+from typing import Iterable, Optional
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.mail import EmailMultiAlternatives, get_connection
 from django.core.mail.backends.smtp import EmailBackend
+from django.db import DatabaseError
 from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils.html import strip_tags
@@ -21,6 +23,219 @@ EMAIL_IMAGE_ATTACHMENTS = {
     'vfm_logo': 'static/vfmBatchProcessing/assets/email/logo.png',
     'vfm_wordvision': 'static/vfmBatchProcessing/assets/email/visionfund_wordvision.png',
 }
+
+
+def batch_header_notifications(request):
+    """Expose recent batch-processing notifications to shared headers."""
+    user = getattr(request, 'user', None)
+    if not user or not user.is_authenticated:
+        return {
+            'batch_header_notifications': [],
+            'batch_header_unread_notifications': 0,
+        }
+
+    try:
+        from .models import BatchNotification
+
+        notifications = list(
+            BatchNotification.objects.filter(user=user)
+            .select_related('batch')
+            .order_by('-created_at')[:8]
+        )
+        unread_count = BatchNotification.objects.filter(user=user, is_read=False).count()
+    except Exception:
+        logger.exception('Could not load batch header notifications for user=%s', getattr(user, 'id', None))
+        notifications = []
+        unread_count = 0
+
+    return {
+        'batch_header_notifications': notifications,
+        'batch_header_unread_notifications': unread_count,
+    }
+
+
+def normal_batch_url(batch) -> str:
+    return reverse('vfmBatchProcessing:batch_transaction_details', args=[batch.id])
+
+
+def authoriser_batch_url(batch) -> str:
+    return reverse('vfmBatchProcessing:authoriser_batch_transaction_details', args=[batch.id])
+
+
+def _user_can_authorise_batch(user, batch) -> bool:
+    try:
+        return bool(user and batch and batch.approval_groups.filter(members__user=user).exists())
+    except Exception:
+        logger.exception(
+            'Could not resolve authoriser notification URL for user=%s batch=%s',
+            getattr(user, 'id', None),
+            getattr(batch, 'id', None),
+        )
+        return False
+
+
+def notification_url_for(user, batch, *, force_authoriser: Optional[bool] = None) -> str:
+    if not batch:
+        return reverse('vfmBatchProcessing:dashboard')
+    if force_authoriser is None:
+        force_authoriser = _user_can_authorise_batch(user, batch)
+    return authoriser_batch_url(batch) if force_authoriser else normal_batch_url(batch)
+
+
+def create_batch_notification(
+    user,
+    batch,
+    *,
+    notification_type='info',
+    title='',
+    message='',
+    url=None,
+    force_authoriser: Optional[bool] = None,
+):
+    """Create one in-app notification without breaking the caller on failure."""
+    if not user:
+        return None
+    try:
+        from .models import BatchNotification
+
+        return BatchNotification.objects.create(
+            user=user,
+            batch=batch,
+            notification_type=notification_type,
+            title=str(title)[:160],
+            message=str(message),
+            url=url or notification_url_for(user, batch, force_authoriser=force_authoriser),
+        )
+    except DatabaseError:
+        logger.exception(
+            'Could not create batch notification for user=%s batch=%s',
+            getattr(user, 'id', None),
+            getattr(batch, 'id', None),
+        )
+    except Exception:
+        logger.exception(
+            'Unexpected error creating batch notification for user=%s batch=%s',
+            getattr(user, 'id', None),
+            getattr(batch, 'id', None),
+        )
+    return None
+
+
+def create_batch_notifications(users: Iterable, batch, **kwargs) -> int:
+    seen = set()
+    count = 0
+    for user in users:
+        uid = getattr(user, 'id', None)
+        if not uid or uid in seen:
+            continue
+        seen.add(uid)
+        if create_batch_notification(user, batch, **kwargs):
+            count += 1
+    return count
+
+
+def notify_approvers_batch_submitted(batch) -> int:
+    from .models import BatchNotification
+
+    users = [
+        member.user
+        for group in batch.approval_groups.prefetch_related('members__user')
+        for member in group.members.all()
+    ]
+    return create_batch_notifications(
+        users,
+        batch,
+        notification_type=BatchNotification.NotificationType.INFO,
+        title=f'Approval required: {batch.reference_number}',
+        message=f'{batch.created_by.get_full_name() or batch.created_by.username} submitted {batch.name} for your approval.',
+        force_authoriser=True,
+    )
+
+
+def notify_creator_batch_status(batch, status) -> int:
+    from .models import BatchNotification
+
+    status = str(status).lower()
+    notification_type = (
+        BatchNotification.NotificationType.SUCCESS
+        if status == 'approved'
+        else BatchNotification.NotificationType.ERROR
+    )
+    return 1 if create_batch_notification(
+        batch.created_by,
+        batch,
+        notification_type=notification_type,
+        title=f'Batch {status}: {batch.reference_number}',
+        message=f'Your batch {batch.name} has been {status}.',
+        force_authoriser=False,
+    ) else 0
+
+
+def notify_pending_approvers_in_app(batch, *, sent_by=None, sent_count=0) -> int:
+    from .models import BatchApprovalMember, BatchNotification
+
+    sender = (sent_by.get_full_name() or sent_by.username) if sent_by else 'A batch user'
+    users = [
+        member.user
+        for member in BatchApprovalMember.objects.select_related('user').filter(
+            approval_group__batch=batch,
+            has_approved=False,
+        )
+    ]
+    return create_batch_notifications(
+        users,
+        batch,
+        notification_type=BatchNotification.NotificationType.REMINDER,
+        title=f'Approval reminder: {batch.reference_number}',
+        message=f'{sender} sent a reminder for {batch.name}. Please review the pending batch.',
+        force_authoriser=True,
+    )
+
+
+def notify_duplicate_warning_in_app(batch, similar_batches) -> int:
+    from .models import BatchNotification
+
+    User = get_user_model()
+    users = [batch.created_by, *User.objects.filter(is_active=True, is_staff=True)]
+    return create_batch_notifications(
+        users,
+        batch,
+        notification_type=BatchNotification.NotificationType.WARNING,
+        title=f'Possible duplicate batch: {batch.reference_number}',
+        message=f'{batch.name} resembles {len(similar_batches)} existing batch(es). Please review before processing.',
+        force_authoriser=False,
+    )
+
+
+def notify_t24_result_in_app(batch, *, success_count, failure_count) -> int:
+    from .models import BatchNotification
+
+    if failure_count:
+        notification_type = BatchNotification.NotificationType.ERROR
+        title = f'T24 completed with failures: {batch.reference_number}'
+        message = f'T24 processed {success_count} transaction(s), with {failure_count} failure(s). Review the result logs.'
+    else:
+        notification_type = BatchNotification.NotificationType.SUCCESS
+        title = f'T24 processing completed: {batch.reference_number}'
+        message = f'T24 successfully processed {success_count} transaction(s) for {batch.name}.'
+
+    users = [batch.created_by]
+    try:
+        users.extend(
+            member.user
+            for group in batch.approval_groups.prefetch_related('members__user')
+            for member in group.members.all()
+        )
+    except Exception:
+        logger.exception('Could not include approvers in T24 result notifications for batch %s', batch.id)
+
+    return create_batch_notifications(
+        users,
+        batch,
+        notification_type=notification_type,
+        title=title,
+        message=message,
+    )
 
 
 def _absolute_batch_url(request, batch):
@@ -163,7 +378,6 @@ def notify_assigned_approvers(batch, *, request=None, raise_on_failure=False):
         return 0
 
     try:
-        from .notification_services import notify_approvers_batch_submitted
         notify_approvers_batch_submitted(batch)
     except Exception:
         logger.exception('Failed to create in-app approval notifications for batch %s', batch.id)
@@ -227,7 +441,6 @@ def notify_batch_status_to_creator(batch, status, *, request=None):
         'batch_url': _absolute_batch_url(request, batch),
     }
     try:
-        from .notification_services import notify_creator_batch_status
         notify_creator_batch_status(batch, status)
     except Exception:
         logger.exception('Failed to create in-app creator status notification for batch %s', batch.id)
@@ -252,7 +465,6 @@ def notify_pending_approvers_reminder(batch, *, request=None):
     batch_url = _absolute_batch_url(request, batch)
     creator_name = batch.created_by.get_full_name() or batch.created_by.username
     try:
-        from .notification_services import notify_pending_approvers_in_app
         notify_pending_approvers_in_app(batch)
     except Exception:
         logger.exception('Failed to create in-app approval reminder notifications for batch %s', batch.id)
@@ -311,7 +523,6 @@ def notify_suspicious_duplicate_batch(batch, similar_batches, *, request=None):
     subject = f'Suspicious duplicate batch warning: {batch.reference_number}'
 
     try:
-        from .notification_services import notify_duplicate_warning_in_app
         notify_duplicate_warning_in_app(batch, similar_batches)
     except Exception:
         logger.exception('Failed to create in-app duplicate warning notifications for batch %s', batch.id)

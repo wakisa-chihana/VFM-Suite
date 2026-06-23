@@ -8,8 +8,7 @@ from django.db.models import Prefetch
 from django.utils import timezone
 
 from .models import Batch, BatchApprovalGroup, BatchApprovalMember, BatchT24ResultRecord, BatchT24Submission
-from .notifications import notify_assigned_approvers, notify_suspicious_duplicate_batch
-from .notification_services import notify_t24_result_in_app
+from .notifications import notify_assigned_approvers, notify_suspicious_duplicate_batch, notify_t24_result_in_app
 from .t24_integration import (
     _get_ssh_client,
     apply_results_to_transactions,
