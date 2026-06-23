@@ -26,6 +26,7 @@ urlpatterns = [
     path('api/v1/batches/<uuid:batch_id>/send-reminder/', views.api_send_approval_reminder, name='batch_send_approval_reminder'),
     path('notifications/', views.notification_center, name='notifications'),
     path('api/v1/notifications/mark-read/', views.api_mark_notifications_read, name='notifications_mark_read'),
+    path('api/v1/authoriser/header-search/', views.api_authoriser_header_search, name='authoriser_header_search'),
     path('api/v1/batches/<uuid:batch_id>/delete/', views.BatchDeleteDraftView.as_view(), name='batch_delete_draft'),
     #authoriser urls
     path('authoriser/dashboard/', views.dashboardAuthorisers, name='authoriser_dashboard'),

@@ -8,6 +8,7 @@ from decimal import Decimal
 from functools import wraps
 
 from django.shortcuts import render, get_object_or_404, redirect
+from django.urls import reverse
 from django.http import HttpResponse, JsonResponse, HttpResponseForbidden
 from django.contrib.auth.decorators import login_required
 from django.db.models import Count, Q, Sum
@@ -379,6 +380,87 @@ def get_dashboard_context(user=None):
 def api_mark_notifications_read(request):
     BatchNotification.objects.filter(user=request.user, is_read=False).update(is_read=True, read_at=timezone.now())
     return JsonResponse({'success': True})
+
+
+@login_required
+def api_authoriser_header_search(request):
+    if not is_batch_approver(request.user):
+        return JsonResponse({'results': []}, status=403)
+
+    query = (request.GET.get('q') or '').strip()
+    scope = (request.GET.get('scope') or 'all').strip().lower()
+    if scope not in {'all', 'batches', 'pages'}:
+        scope = 'all'
+    results = []
+
+    static_items = [
+        {
+            'title': 'Authoriser Dashboard',
+            'description': 'Approval overview and workflow summary',
+            'url': reverse('vfmBatchProcessing:authoriser_dashboard'),
+            'icon': 'fa-chart-pie',
+            'type': 'Page',
+            'keywords': 'dashboard overview authoriser approval',
+        },
+        {
+            'title': 'Pending Authorisations',
+            'description': 'Review and approve assigned batches',
+            'url': reverse('vfmBatchProcessing:authoriser_batch_transactions'),
+            'icon': 'fa-layer-group',
+            'type': 'Page',
+            'keywords': 'pending authorisations approvals batches transactions',
+        },
+        {
+            'title': 'Notifications',
+            'description': 'Workflow notifications and reminders',
+            'url': reverse('vfmBatchProcessing:notifications'),
+            'icon': 'fa-bell',
+            'type': 'Page',
+            'keywords': 'notifications reminders alerts messages',
+        },
+    ]
+
+    lowered = query.lower()
+    if len(query) < 2:
+        return JsonResponse({'results': static_items[:5] if query else []})
+
+    if scope in {'all', 'pages'}:
+        for item in static_items:
+            haystack = f"{item['title']} {item['description']} {item['keywords']}".lower()
+            if lowered in haystack:
+                clean_item = {key: item[key] for key in ('title', 'description', 'url', 'icon', 'type')}
+                results.append(clean_item)
+
+    if scope == 'pages':
+        return JsonResponse({'results': results[:10]})
+
+    batch_matches = (
+        Batch.objects
+        .filter(approval_groups__members__user=request.user)
+        .filter(
+            Q(name__icontains=query) |
+            Q(reference_number__icontains=query) |
+            Q(status__icontains=query) |
+            Q(created_by__first_name__icontains=query) |
+            Q(created_by__last_name__icontains=query) |
+            Q(created_by__username__icontains=query) |
+            Q(original_filename__icontains=query)
+        )
+        .select_related('created_by')
+        .distinct()
+        .order_by('-updated_at')[:8]
+    )
+    for batch in batch_matches:
+        creator = batch.created_by.get_full_name() or batch.created_by.username
+        results.append({
+            'title': batch.name or batch.reference_number,
+            'description': f'{batch.reference_number} · {batch.get_status_display()} · {creator}',
+            'url': reverse('vfmBatchProcessing:authoriser_batch_transaction_details', args=[batch.id]),
+            'icon': 'fa-file-invoice-dollar',
+            'type': 'Batch',
+        })
+
+    return JsonResponse({'results': results[:10]})
 
 
 @login_required
