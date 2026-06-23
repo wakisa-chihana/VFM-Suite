@@ -170,26 +170,26 @@
     const summary = filteredMode
       ? `${stats.visible} of ${stats.total} ${stats.mode === 'table' ? 'row' : 'item'}(s) visible`
       : `${markCount} text match(es) highlighted`;
-    const emptyHint = filteredMode && stats.visible === 0 ? '<div class="mt-2 rounded-lg bg-red-50 dark:bg-red-950/20 px-2.5 py-2 text-[10px] text-red-600 dark:text-red-300">No visible results on this page. Clear the search to restore all records.</div>' : '';
+    const emptyHint = filteredMode && stats.visible === 0 ? '<div class="mt-2 rounded-md bg-red-50 dark:bg-red-950/20 px-2 py-1.5 text-[9px] text-red-600 dark:text-red-300">No visible results on this page. Clear the search to restore all records.</div>' : '';
 
     panel.innerHTML = `
-      <div class="p-3 bg-white dark:bg-zinc-800">
+      <div class="p-2.5 bg-white dark:bg-zinc-800">
         <div class="flex items-start gap-2">
-          <div class="w-8 h-8 rounded-lg bg-orange-100 dark:bg-orange-950/40 text-orange-600 dark:text-orange-300 flex items-center justify-center shrink-0"><i class="fas fa-magnifying-glass-chart text-xs"></i></div>
+          <div class="w-6 h-6 rounded-md bg-orange-100 dark:bg-orange-950/40 text-orange-600 dark:text-orange-300 flex items-center justify-center shrink-0"><i class="fas fa-magnifying-glass-chart text-xs"></i></div>
           <div class="min-w-0 flex-1">
             <div class="flex items-center justify-between gap-2">
-              <div class="text-xs font-extrabold text-zinc-900 dark:text-zinc-100">${title}</div>
-              <span class="rounded-full bg-zinc-100 dark:bg-zinc-700 px-2 py-0.5 text-[9px] font-bold text-zinc-500 dark:text-zinc-300">Current page</span>
+              <div class="text-[11px] font-extrabold text-zinc-900 dark:text-zinc-100">${title}</div>
+              <span class="rounded bg-zinc-100 dark:bg-zinc-700 px-1.5 py-0.5 text-[8px] font-bold text-zinc-500 dark:text-zinc-300">Current page</span>
             </div>
-            <div class="text-[10px] text-zinc-500 dark:text-zinc-400 mt-0.5">${escapeHtml(summary)}</div>
-            <div class="text-[10px] text-zinc-400 dark:text-zinc-500 mt-1 truncate">Search: <span class="font-mono">${escapeHtml(query)}</span></div>
+            <div class="text-[9px] text-zinc-500 dark:text-zinc-400 mt-0.5">${escapeHtml(summary)}</div>
+            <div class="text-[9px] text-zinc-400 dark:text-zinc-500 mt-1 truncate">Search: <span class="font-mono">${escapeHtml(query)}</span></div>
             ${emptyHint}
           </div>
         </div>
-        <div class="grid grid-cols-3 gap-2 mt-3">
-          <button type="button" data-prev-match class="h-8 rounded-lg border border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300 text-[10px] font-bold disabled:opacity-40" ${markCount ? '' : 'disabled'}>Prev</button>
-          <button type="button" data-next-match class="h-8 rounded-lg bg-zinc-900 text-white dark:bg-white dark:text-zinc-900 text-[10px] font-bold disabled:opacity-40" ${markCount ? '' : 'disabled'}>Next</button>
-          <button type="button" data-clear-search class="h-8 rounded-lg bg-orange-600 text-white text-[10px] font-bold hover:bg-orange-700">Clear</button>
+        <div class="grid grid-cols-3 gap-1.5 mt-2">
+          <button type="button" data-prev-match class="h-7 rounded-md border border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300 text-[9px] font-bold disabled:opacity-40" ${markCount ? '' : 'disabled'}>Prev</button>
+          <button type="button" data-next-match class="h-7 rounded-md bg-zinc-900 text-white dark:bg-white dark:text-zinc-900 text-[9px] font-bold disabled:opacity-40" ${markCount ? '' : 'disabled'}>Next</button>
+          <button type="button" data-clear-search class="h-7 rounded-md bg-orange-600 text-white text-[9px] font-bold hover:bg-orange-700">Clear</button>
         </div>
       </div>`;
     panel.querySelector('[data-prev-match]')?.addEventListener('click', () => focusMark(markIndex - 1));
@@ -203,7 +203,7 @@
     if (!query) { resetSearch({ keepInput: true }); return; }
     if (query.length < minChars) {
       clearMarks(); clearFiltered();
-      panel.innerHTML = `<div class="px-4 py-4 text-xs text-zinc-500 dark:text-zinc-400">Type at least ${minChars} characters to filter this page.</div>`;
+      panel.innerHTML = `<div class="px-3 py-3 text-[11px] text-zinc-500 dark:text-zinc-400">Type at least ${minChars} characters to filter this page.</div>`;
       showPanel();
       return;
     }
