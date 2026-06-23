@@ -162,6 +162,12 @@ def notify_assigned_approvers(batch, *, request=None, raise_on_failure=False):
             raise EmailDeliveryError(f'Could not send batch approval emails for batch {batch.id}') from exc
         return 0
 
+    try:
+        from .notification_services import notify_approvers_batch_submitted
+        notify_approvers_batch_submitted(batch)
+    except Exception:
+        logger.exception('Failed to create in-app approval notifications for batch %s', batch.id)
+
     if sent_count == 0 and raise_on_failure:
         raise EmailDeliveryError(f'No batch approval emails were sent for batch {batch.id}')
     return sent_count
@@ -220,6 +226,12 @@ def notify_batch_status_to_creator(batch, status, *, request=None):
         'status': status,
         'batch_url': _absolute_batch_url(request, batch),
     }
+    try:
+        from .notification_services import notify_creator_batch_status
+        notify_creator_batch_status(batch, status)
+    except Exception:
+        logger.exception('Failed to create in-app creator status notification for batch %s', batch.id)
+
     subject = f'Batch {status}: {batch.reference_number}'
     return _send_html_email(subject, BATCH_STATUS_CREATOR_TEMPLATE, context, [recipient])
 
@@ -239,6 +251,12 @@ def notify_pending_approvers_reminder(batch, *, request=None):
     sent_count = 0
     batch_url = _absolute_batch_url(request, batch)
     creator_name = batch.created_by.get_full_name() or batch.created_by.username
+    try:
+        from .notification_services import notify_pending_approvers_in_app
+        notify_pending_approvers_in_app(batch)
+    except Exception:
+        logger.exception('Failed to create in-app approval reminder notifications for batch %s', batch.id)
+
     for member in members:
         recipient = (member.user.email or '').strip()
         if not recipient:
@@ -291,6 +309,12 @@ def notify_suspicious_duplicate_batch(batch, similar_batches, *, request=None):
     html_body = render_to_string(SUSPICIOUS_DUPLICATE_BATCH_TEMPLATE, context)
     text_body = strip_tags(html_body)
     subject = f'Suspicious duplicate batch warning: {batch.reference_number}'
+
+    try:
+        from .notification_services import notify_duplicate_warning_in_app
+        notify_duplicate_warning_in_app(batch, similar_batches)
+    except Exception:
+        logger.exception('Failed to create in-app duplicate warning notifications for batch %s', batch.id)
 
     return _send_html_email(
         subject,

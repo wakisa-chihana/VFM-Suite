@@ -9,6 +9,7 @@ from django.utils import timezone
 
 from .models import Batch, BatchApprovalGroup, BatchApprovalMember, BatchT24ResultRecord, BatchT24Submission
 from .notifications import notify_assigned_approvers, notify_suspicious_duplicate_batch
+from .notification_services import notify_t24_result_in_app
 from .t24_integration import (
     _get_ssh_client,
     apply_results_to_transactions,
@@ -80,9 +81,12 @@ def process_approved_t24_batch_results(self):
     PROCESSING batches, and only completes a batch when its own
     Results_for__<submitted_csv_filename> file is available.
     """
+    # Deliberately only sweep APPROVED and PROCESSING batches. Keep this
+    # allow-list explicit so future status additions are ignored by default.
+    eligible_statuses = (Batch.Status.APPROVED, Batch.Status.PROCESSING)
     candidate_ids = list(
         Batch.objects
-        .filter(status__in=[Batch.Status.APPROVED, Batch.Status.PROCESSING])
+        .filter(status__in=eligible_statuses)
         .exclude(t24_csv_filename='')
         .values_list('id', flat=True)
     )
@@ -106,8 +110,15 @@ def process_approved_t24_batch_results(self):
                     if batch.status == Batch.Status.APPROVED:
                         batch.status = Batch.Status.PROCESSING
                         batch.save(update_fields=['status', 'updated_at'])
-                    elif batch.status != Batch.Status.PROCESSING:
+                    elif batch.status == Batch.Status.PROCESSING:
+                        pass
+                    else:
                         summary['skipped'] += 1
+                        logger.info(
+                            'Batch %s skipped by T24 result sweep because status %s is not eligible.',
+                            batch.reference_number,
+                            batch.status,
+                        )
                         continue
 
                     filename = batch.t24_csv_filename
@@ -194,6 +205,7 @@ def process_approved_t24_batch_results(self):
                     locked.status = Batch.Status.COMPLETED
                     locked.processed_at = timezone.now()
                     locked.save(update_fields=['status', 'processed_at', 'updated_at'])
+                    notify_t24_result_in_app(locked, success_count=success_count, failure_count=failure_count)
 
                 summary['completed'] += 1
                 logger.info(

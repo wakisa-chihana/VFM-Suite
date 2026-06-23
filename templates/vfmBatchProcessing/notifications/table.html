@@ -1,0 +1,53 @@
+{% extends "vfmBatchProcessing/normalUser/includes/base.html" %}
+{% block title %}Notifications{% endblock %}
+{% block content %}
+<div class="min-h-screen px-4 md:px-8 py-4 max-w-[1400px] mx-auto">
+  <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+    <div>
+      <p class="text-[10px] uppercase tracking-wider text-orange-600 font-bold">Batch Processing</p>
+      <h1 class="text-xl font-extrabold text-zinc-900 dark:text-white">Notifications</h1>
+      <p class="text-xs text-zinc-500 dark:text-zinc-400">Workflow updates, approvals, reminders and T24 results.</p>
+    </div>
+    <div class="flex items-center gap-2">
+      <span class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-orange-100 text-orange-700 dark:bg-orange-950/40 dark:text-orange-300">{{ unread_count }} unread</span>
+      <button type="button" onclick="markBatchNotificationsRead(); setTimeout(() => location.reload(), 250);" class="px-3 h-8 rounded-lg bg-orange-600 text-white text-[11px] font-bold hover:bg-orange-700">Mark all read</button>
+    </div>
+  </div>
+
+  <div class="bg-white dark:bg-zinc-900 rounded-xl shadow-sm border border-zinc-200 dark:border-zinc-800 overflow-hidden">
+    <div class="overflow-x-auto">
+      <table class="w-full text-left">
+        <thead class="bg-zinc-50 dark:bg-zinc-800/70 text-[10px] uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+          <tr>
+            <th class="px-4 py-3 font-bold">Status</th>
+            <th class="px-4 py-3 font-bold">Notification</th>
+            <th class="px-4 py-3 font-bold">Batch</th>
+            <th class="px-4 py-3 font-bold">Type</th>
+            <th class="px-4 py-3 font-bold">Created</th>
+            <th class="px-4 py-3 font-bold text-right">Action</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-zinc-100 dark:divide-zinc-800">
+          {% for notification in notifications %}
+          <tr class="hover:bg-zinc-50 dark:hover:bg-zinc-800/50 {% if not notification.is_read %}bg-orange-50/40 dark:bg-orange-950/10{% endif %}">
+            <td class="px-4 py-3">
+              {% if notification.is_read %}<span class="text-[10px] text-zinc-400">Read</span>{% else %}<span class="inline-flex items-center gap-1 text-[10px] font-bold text-orange-600"><span class="w-1.5 h-1.5 rounded-full bg-orange-500"></span>Unread</span>{% endif %}
+            </td>
+            <td class="px-4 py-3 min-w-[320px]">
+              <div class="font-bold text-[12px] text-zinc-900 dark:text-zinc-100">{{ notification.title }}</div>
+              <div class="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">{{ notification.message }}</div>
+            </td>
+            <td class="px-4 py-3 text-[11px] font-mono text-zinc-600 dark:text-zinc-300">{{ notification.batch.reference_number|default:'—' }}</td>
+            <td class="px-4 py-3"><span class="text-[10px] font-bold px-2 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300">{{ notification.get_notification_type_display }}</span></td>
+            <td class="px-4 py-3 text-[11px] text-zinc-500">{{ notification.created_at|date:'d M Y, H:i' }}</td>
+            <td class="px-4 py-3 text-right"><a href="{{ notification.url|default:'#' }}" class="inline-flex items-center justify-center h-7 px-3 rounded-lg bg-zinc-900 text-white dark:bg-white dark:text-zinc-900 text-[10px] font-bold">Open</a></td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="6" class="px-4 py-12 text-center text-sm text-zinc-500">No notifications yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -382,6 +382,20 @@ def api_mark_notifications_read(request):
 
 
 @login_required
+def notification_center(request):
+    notifications = (
+        BatchNotification.objects
+        .filter(user=request.user)
+        .select_related('batch')
+        .order_by('-created_at')[:200]
+    )
+    return render(request, 'vfmBatchProcessing/notifications/table.html', {
+        'notifications': notifications,
+        'unread_count': BatchNotification.objects.filter(user=request.user, is_read=False).count(),
+    })
+
+
+@login_required
 @require_POST
 def api_send_approval_reminder(request, batch_id):
     """Send approval reminder emails to pending approvers for a user-created batch."""
@@ -401,8 +415,10 @@ def api_send_approval_reminder(request, batch_id):
         }, status=429)
 
     from .notifications import notify_pending_approvers_reminder
+    from .notification_services import notify_pending_approvers_in_app
 
     sent_count = notify_pending_approvers_reminder(batch, request=request)
+    notify_pending_approvers_in_app(batch, sent_by=request.user, sent_count=sent_count)
     batch.last_approval_reminder_sent_at = timezone.now()
     batch.approval_reminder_count = (batch.approval_reminder_count or 0) + 1
     batch.save(update_fields=['last_approval_reminder_sent_at', 'approval_reminder_count', 'updated_at'])
@@ -412,13 +428,14 @@ def api_send_approval_reminder(request, batch_id):
         performed_by=request.user,
         details={'approval_reminder_sent': True, 'recipient_count': sent_count},
     )
-    BatchNotification.objects.create(
-        user=request.user,
-        batch=batch,
+    from .notification_services import create_batch_notification
+    create_batch_notification(
+        request.user,
+        batch,
         notification_type=BatchNotification.NotificationType.REMINDER,
         title='Approval reminder sent',
         message=f'Reminder email sent to {sent_count} pending approver(s) for {batch.reference_number}.',
-        url=f'/vfmBatchProcessing/transactions/batch/{batch.id}/details/',
+        force_authoriser=False,
     )
     return JsonResponse({
         'success': True,
