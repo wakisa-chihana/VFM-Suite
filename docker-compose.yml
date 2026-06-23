@@ -11,6 +11,7 @@ x-app-base: &app-base
   volumes:
     - ./db.sqlite3:/app/db.sqlite3
     - ./staticfiles:/app/staticfiles
+    - ./collected_static:/app/collected_static
     - ./media:/app/media
   depends_on:
     redis:
@@ -48,7 +49,7 @@ services:
     ports:
       - "8000:8000"
     volumes:
-      - ./staticfiles:/app/staticfiles:ro
+      - ./collected_static:/app/collected_static:ro
       - ./media:/app/media:ro
     depends_on:
       - web-1
@@ -70,7 +71,7 @@ services:
           proxy_send_timeout 120s;
           proxy_read_timeout 120s;
           location /static/ {
-              alias /app/staticfiles/;
+              alias /app/collected_static/;
               expires 30d;
               add_header Cache-Control 'public, max-age=2592000, immutable';
               access_log off;

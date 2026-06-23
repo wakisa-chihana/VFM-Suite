@@ -4345,7 +4345,7 @@ def _logo_image(logo_rel_path: str, height: float = 0.55 * inch) -> Image | None
     candidates.append(
         os.path.join(
             settings.BASE_DIR,
-            "static",
+            "staticfiles",
             "vfmDigitalSystem",
             "assets",
             "images",
