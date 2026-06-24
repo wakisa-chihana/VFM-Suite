@@ -683,6 +683,7 @@ def get_authoriser_batch_payload(user, params=None):
         'awaiting_me': sum(1 for batch in stats_data if batch['myActionStatus'] == 'awaiting-me'),
         'pending_other': sum(1 for batch in stats_data if batch['myActionStatus'] == 'pending-other'),
         'approved': sum(1 for batch in stats_data if batch['myActionStatus'] == 'approved'),
+        'rejected': sum(1 for batch in stats_data if batch['batchStatus'] in {Batch.Status.REJECTED, Batch.Status.FAILED}),
         'completed': len(completed_batches),
         'completed_value_display': f"MWK {sum(batch.total_amount for batch in completed_batches):,.0f}" if completed_batches else 'MWK 0',
         'total_value_display': f"MWK {sum(batch.total_amount for batch in stats_qs):,.0f}" if stats_qs else 'MWK 0',
