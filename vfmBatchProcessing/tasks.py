@@ -8,6 +8,7 @@ from django.utils import timezone
 
 from .models import Batch, BatchApprovalGroup, BatchApprovalMember, BatchT24ResultRecord, BatchT24Submission
 from .notifications import notify_assigned_approvers, notify_suspicious_duplicate_batch, notify_t24_result_in_app
+from .realtime import broadcast_authoriser_batch_update
 from .t24_integration import (
     _get_ssh_client,
     apply_results_to_transactions,
@@ -108,6 +109,7 @@ def process_approved_t24_batch_results(self):
                     if batch.status == Batch.Status.APPROVED:
                         batch.status = Batch.Status.PROCESSING
                         batch.save(update_fields=['status', 'updated_at'])
+                        transaction.on_commit(lambda batch_id=batch.id: broadcast_authoriser_batch_update(batch_id, 'Batch status changed to processing'))
                     elif batch.status == Batch.Status.PROCESSING:
                         pass
                     else:
@@ -123,6 +125,7 @@ def process_approved_t24_batch_results(self):
                     if not filename:
                         batch.status = Batch.Status.FAILED
                         batch.save(update_fields=['status', 'updated_at'])
+                        transaction.on_commit(lambda batch_id=batch.id: broadcast_authoriser_batch_update(batch_id, 'Batch status changed to failed'))
                         summary['failed'] += 1
                         logger.error('Batch %s has no stored T24 CSV filename.', batch.reference_number)
                         continue
@@ -177,6 +180,7 @@ def process_approved_t24_batch_results(self):
                         locked.status = Batch.Status.COMPLETED
                         locked.processed_at = locked.processed_at or timezone.now()
                         locked.save(update_fields=['status', 'processed_at', 'updated_at'])
+                        transaction.on_commit(lambda batch_id=locked.id: broadcast_authoriser_batch_update(batch_id, 'Batch status changed to completed'))
                         summary['skipped'] += 1
                         logger.info('Batch %s already had results applied; marked COMPLETED.', locked.reference_number)
                         continue
@@ -203,6 +207,7 @@ def process_approved_t24_batch_results(self):
                     locked.status = Batch.Status.COMPLETED
                     locked.processed_at = timezone.now()
                     locked.save(update_fields=['status', 'processed_at', 'updated_at'])
+                    transaction.on_commit(lambda batch_id=locked.id: broadcast_authoriser_batch_update(batch_id, 'Batch status changed to completed'))
                     notify_t24_result_in_app(locked, success_count=success_count, failure_count=failure_count)
 
                 summary['completed'] += 1
@@ -224,6 +229,7 @@ def process_approved_t24_batch_results(self):
                         if failed_batch.status in [Batch.Status.APPROVED, Batch.Status.PROCESSING]:
                             failed_batch.status = Batch.Status.FAILED
                             failed_batch.save(update_fields=['status', 'updated_at'])
+                            transaction.on_commit(lambda batch_id=failed_batch.id: broadcast_authoriser_batch_update(batch_id, 'Batch status changed to failed'))
                         submission = failed_batch.t24_submissions.order_by('-created_at').first()
                         if submission and submission.status != BatchT24Submission.Status.RESULTS_APPLIED:
                             submission.status = BatchT24Submission.Status.FAILED

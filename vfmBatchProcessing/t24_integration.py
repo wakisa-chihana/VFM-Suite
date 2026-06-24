@@ -388,6 +388,8 @@ def _claim_batch_for_processing(batch) -> 'Batch':
 
         locked.status = 'processing'
         locked.save(update_fields=['status', 'updated_at'])
+        from .realtime import broadcast_authoriser_batch_update
+        db_transaction.on_commit(lambda batch_id=locked.id: broadcast_authoriser_batch_update(batch_id, 'Batch status changed to processing'))
         logger.info(
             "Batch %s: atomically transitioned PENDING_APPROVAL → PROCESSING.",
             locked.reference_number,

@@ -293,6 +293,8 @@ class Batch(models.Model):
                     return False
                 batch.status = Batch.Status.APPROVED
                 batch.save(update_fields=['status', 'updated_at'])
+                from .realtime import broadcast_authoriser_batch_update
+                db_transaction.on_commit(lambda batch_id=batch.id: broadcast_authoriser_batch_update(batch_id, 'Batch status changed to approved'))
             logger.info("Batch %s TRANSITIONED to APPROVED (no T24 gate)", batch_id)
             return True
 
@@ -309,6 +311,8 @@ class Batch(models.Model):
                 batch = Batch.objects.select_for_update().get(pk=batch_id)
                 batch.status = Batch.Status.REJECTED
                 batch.save(update_fields=['status', 'updated_at'])
+                from .realtime import broadcast_authoriser_batch_update
+                db_transaction.on_commit(lambda batch_id=batch.id: broadcast_authoriser_batch_update(batch_id, 'Batch status changed to rejected'))
             raise ValueError(
                 f"T24 submission failed for batch {batch_reference}: {exc}"
             ) from exc
@@ -322,6 +326,8 @@ class Batch(models.Model):
                 batch = Batch.objects.select_for_update().get(pk=batch_id)
                 batch.status = Batch.Status.REJECTED
                 batch.save(update_fields=['status', 'updated_at'])
+                from .realtime import broadcast_authoriser_batch_update
+                db_transaction.on_commit(lambda batch_id=batch.id: broadcast_authoriser_batch_update(batch_id, 'Batch status changed to rejected'))
             raise ValueError(
                 f"{failure_count} transaction(s) failed in T24 for batch "
                 f"{batch_reference}. Batch has been rejected."
@@ -342,6 +348,8 @@ class Batch(models.Model):
             batch.status       = Batch.Status.APPROVED
             batch.processed_at = timezone.now()
             batch.save(update_fields=['status', 'processed_at', 'updated_at'])
+            from .realtime import broadcast_authoriser_batch_update
+            db_transaction.on_commit(lambda batch_id=batch.id: broadcast_authoriser_batch_update(batch_id, 'Batch status changed to approved'))
 
         logger.info(
             "Batch %s TRANSITIONED to APPROVED — %d transaction(s) succeeded.",
