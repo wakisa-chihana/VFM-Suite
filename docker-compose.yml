@@ -41,11 +41,11 @@ services:
   beat:
     <<: *app-base
     container_name: vfm-suite-beat
-    command: celery -A vfmSuite beat -l info --schedule=/app/celerybeat-schedule/celerybeat-schedule
+    command: celery -A vfmSuite beat -l info --schedule=/app/runtime/celerybeat/celerybeat-schedule
     volumes:
       - ./db.sqlite3:/app/db.sqlite3
       - ./media:/app/media
-      - ./celerybeat-schedule:/app/celerybeat-schedule
+      - ./runtime/celerybeat:/app/runtime/celerybeat
     depends_on:
       redis:
         condition: service_started
