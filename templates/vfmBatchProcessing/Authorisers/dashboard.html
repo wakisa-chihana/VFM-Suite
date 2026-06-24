@@ -1,294 +1,276 @@
 {% extends "vfmBatchProcessing/Authorisers/includes/base.html" %}
 
-{% block title %}Dashboard{% endblock %}
+{% block title %}Authoriser Dashboard{% endblock %}
 
 {% block content %}
+<div id="authoriserDashboard" class="max-w-[1600px] mx-auto px-1 pb-8 dashboard-shell skeleton-ready" data-batch-data-url="{% url 'vfmBatchProcessing:authoriser_batch_transactions_data' %}">
+<style>
+  .dashboard-shell { --brand:#ea580c; --brand-dark:#c2410c; --ink:#18181b; --muted:#71717a; --line:#e7e5e4; }
+  @keyframes highEndPanelEntrance { 0% { opacity: 0; transform: translateY(24px) scale(.985); filter: blur(6px); } 100% { opacity: 1; transform: none; filter: blur(0); } }
+  @keyframes complexElementReveal { 0% { opacity:0; transform:translateY(10px); } 100% { opacity:1; transform:none; } }
+  @keyframes fadeUp { 0% { opacity:0; transform:translateY(12px); } 100% { opacity:1; transform:none; } }
+  .animate-panel-run { animation: highEndPanelEntrance 1600ms cubic-bezier(.16,1,.3,1) both; }
+  .animate-element-run { animation: complexElementReveal 1100ms cubic-bezier(.16,1,.3,1) both; }
+  .fade-up { animation: fadeUp 400ms ease both; }
+  .delay-1 { animation-delay:60ms; } .delay-2 { animation-delay:120ms; } .delay-3 { animation-delay:180ms; } .delay-4 { animation-delay:240ms; }
+  .card { background:rgba(255,255,255,.92); border:1px solid rgba(231,229,228,.9); border-radius:18px; position:relative; overflow:hidden; box-shadow:0 1px 2px rgba(15,23,42,.04), 0 18px 45px rgba(15,23,42,.055); backdrop-filter:blur(10px); }
+  .card::before { content:''; position:absolute; inset:0 0 auto 0; height:1px; background:linear-gradient(90deg,transparent,rgba(251,146,60,.45),transparent); }
+  .dark .card { background:rgba(24,24,27,.9); border-color:#2d2d30; box-shadow:0 18px 45px rgba(0,0,0,.22); }
+  .kpi-card { background:linear-gradient(180deg,#fff,#fafafa); border:1px solid rgba(217,217,217,.95); border-radius:16px; padding:16px 14px 14px; text-align:left; position:relative; overflow:hidden; transition:transform .16s ease, box-shadow .16s ease; box-shadow:0 1px 0 #d6d3d1,0 10px 24px rgba(15,23,42,.065); }
+  .kpi-card::after { content:''; position:absolute; right:-18px; top:-18px; width:56px; height:56px; border-radius:999px; background:rgba(234,88,12,.08); }
+  .kpi-card:hover { transform:translateY(-2px); box-shadow:0 16px 34px rgba(15,23,42,.09); }
+  .dark .kpi-card { background:linear-gradient(180deg,#1f1f23,#18181b); border-color:#3a3a3d; box-shadow:0 10px 24px rgba(0,0,0,.28); }
+  .btn-primary-3d,.btn-ghost-3d,.btn-warn-3d { display:inline-flex; align-items:center; justify-content:center; gap:6px; height:32px; padding:0 14px; font-size:11px; font-weight:800; border-radius:10px; text-decoration:none; border:1px solid transparent; transition:.14s ease; }
+  .btn-primary-3d { color:#fff; background:linear-gradient(to bottom,#f97316,#ea580c,#c2410c); border-color:#c2410c; box-shadow:0 2px 4px rgba(234,88,12,.2), inset 0 1px 0 rgba(255,255,255,.25); }
+  .btn-ghost-3d { color:#374151; background:linear-gradient(to bottom,#fff,#f9fafb); border-color:#d1d5db; }
+  .btn-warn-3d { color:#92400e; background:#fef3c7; border-color:#fde68a; }
+  .btn-primary-3d:hover,.btn-ghost-3d:hover,.btn-warn-3d:hover { transform:translateY(-1px); filter:brightness(1.03); }
+  .btn-ghost-3d:disabled,.btn-warn-3d:disabled { opacity:.55; cursor:not-allowed; transform:none; }
+  .dark .btn-ghost-3d { color:#d1d5db; background:linear-gradient(to bottom,#27272a,#1f1f23); border-color:#3f3f46; }
+  .badge { display:inline-flex; align-items:center; gap:4px; padding:2px 8px; font-size:10px; font-weight:700; border-radius:999px; }
+  .badge-approved{background:#dcfce7;color:#15803d;border:1px solid #bbf7d0}.badge-pending{background:#fef3c7;color:#92400e;border:1px solid #fde68a}.badge-failed{background:#fee2e2;color:#b91c1c;border:1px solid #fecaca}.badge-draft{background:#f3f4f6;color:#4b5563;border:1px solid #e5e7eb}.badge-processed{background:#ffedd5;color:#c2410c;border:1px solid #fed7aa}.badge-processing{background:#dbeafe;color:#1d4ed8;border:1px solid #bfdbfe}
+  .section-header { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:15px 18px; border-bottom:1px solid #ebebeb; background:linear-gradient(180deg,rgba(250,250,250,.65),rgba(255,255,255,0)); }
+  .dark .section-header { border-bottom-color:#2d2d30; }
+  .section-title { font-size:12px; font-weight:800; color:#111827; display:flex; align-items:center; gap:8px; }
+  .dark .section-title { color:#f4f4f5; }
+  .th { font-size:10px; font-weight:800; color:#6b7280; text-transform:uppercase; letter-spacing:.06em; padding:10px 14px; white-space:nowrap; background:#fafafa; }
+  .td { padding:12px 14px; font-size:11px; color:#374151; border-bottom:1px solid #f3f4f6; vertical-align:top; }
+  .dark .td { color:#d1d5db; border-bottom-color:#27272a; }
+  .batch-row { cursor:pointer; transition:background .12s; } .batch-row:hover { background:#f8fafc; } .dark .batch-row:hover { background:#1f1f23; }
+  .draft-row { background:#fffbeb; border-left:3px solid #f59e0b; }
+  .progress-track { height:6px; background:#f3f4f6; border-radius:999px; overflow:hidden; box-shadow:inset 0 1px 2px rgba(0,0,0,.04); } .progress-fill { height:100%; border-radius:999px; background:linear-gradient(90deg,#f97316,#ea580c); }
+  .activity-line { position:relative; padding-left:20px; } .activity-line:before { content:''; position:absolute; left:3px; top:5px; width:6px; height:6px; border-radius:999px; background:#ea580c; } .activity-line:after { content:''; position:absolute; left:5px; top:12px; width:1px; height:calc(100% - 6px); background:#e5e7eb; } .activity-line:last-child:after{display:none;}
+  .num-blue{color:#ea580c}.num-amber{color:#b45309}.num-green{color:#15803d}.num-slate{color:#334155}.num-red{color:#b91c1c}.dark .num-blue{color:#fb923c}.dark .num-green{color:#4ade80}.dark .num-red{color:#f87171}
+  .empty { padding:18px; text-align:center; font-size:11px; color:#9ca3af; }
+  .toast { position:fixed; right:20px; bottom:20px; z-index:9999; max-width:360px; padding:12px 14px; border-radius:10px; font-size:12px; font-weight:700; box-shadow:0 12px 35px rgba(0,0,0,.16); background:#fff; border:1px solid #e4e4e7; color:#18181b; }
+  .toast-success { border-color:#bbf7d0; background:#f0fdf4; color:#166534; } .toast-error { border-color:#fecaca; background:#fef2f2; color:#991b1b; }
+  @keyframes skeletonShimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+  @keyframes skeletonFadeOut { to { opacity:0; transform:translateY(-4px); visibility:hidden; } }
+  .main-content-skeleton { position:absolute; inset:0; z-index:8; display:grid; gap:14px; padding:2px 0 0; background:linear-gradient(180deg,rgba(255,255,255,.94),rgba(255,255,255,.78)); backdrop-filter:blur(1px); transition:opacity .28s ease, visibility .28s ease; }
+  .dark .main-content-skeleton { background:linear-gradient(180deg,rgba(9,9,11,.9),rgba(9,9,11,.7)); }
+  .dashboard-loaded .main-content-skeleton { animation:skeletonFadeOut .28s ease forwards; pointer-events:none; }
+  .skeleton-ready .main-dashboard-content { opacity:.22; filter:blur(.8px); }
+  .dashboard-loaded .main-dashboard-content { opacity:1; filter:none; transition:opacity .32s ease, filter .32s ease; }
+  .skeleton-block { position:relative; min-height:18px; border-radius:16px; overflow:hidden; border:1px solid rgba(231,229,228,.7); }
+  .skeleton-block::after, .skel-bar, .skel-line-block, .skel-ring { background:linear-gradient(110deg,#e7e5e4 8%,#fafaf9 18%,#e7e5e4 33%); background-size:220% 100%; animation:skeletonShimmer 1.15s ease-in-out infinite; }
+  .dark .skeleton-block::after, .dark .skel-bar, .dark .skel-line-block, .dark .skel-ring { background:linear-gradient(110deg,#27272a 8%,#3f3f46 18%,#27272a 33%); background-size:220% 100%; }
+  .skeleton-block::after { content:''; position:absolute; inset:0; border-radius:inherit; }
+  .chart-loading { position:absolute; inset:1rem; z-index:5; display:flex; align-items:flex-end; gap:10px; padding:10px; border-radius:14px; background:rgba(255,255,255,.72); backdrop-filter:blur(2px); transition:opacity .22s ease, visibility .22s ease; }
+  .dark .chart-loading { background:rgba(24,24,27,.72); }
+  .chart-loading.is-hidden { opacity:0; visibility:hidden; pointer-events:none; }
+  .skel-bar { flex:1; border-radius:8px 8px 3px 3px; min-height:22px; }
+  .skel-line-stack { align-items:stretch; flex-direction:column; justify-content:center; }
+  .skel-line-block { height:12px; border-radius:999px; }
+  .skel-ring { width:96px; height:96px; border-radius:999px; margin:auto; position:relative; }
+  .skel-ring::after { content:''; position:absolute; inset:24px; border-radius:999px; background:rgba(255,255,255,.9); }
+  .dark .skel-ring::after { background:rgba(24,24,27,.9); }
+</style>
 
-  <!-- Greeting (scrolls with header + content inside white panel) -->
-  <header class="mb-4 mt-2">
-    <div class="flex items-center justify-between mt-3">
-      <h1 class="text-[2.2rem] leading-10 m-0 font-bold text-black dark:text-white">
-        Hi, {{ user.get_full_name|default:"User!" }}
-      </h1>
+<div class="animate-panel-run relative overflow-hidden rounded-[22px] p-2 mb-4 ">
+  <div class="animate-glaze-run [animation-delay:150ms] absolute -top-12 -right-12 w-32 h-32 bg-gradient-to-br from-orange-400/15 to-amber-400/0 dark:from-orange-600/5 rounded-full blur-3xl pointer-events-none"></div>
+  <div class="animate-glaze-run [animation-delay:300ms] absolute -bottom-10 -left-10 w-28 h-28 bg-gradient-to-tr from-teal-400/15 to-emerald-400/0 dark:from-teal-600/5 rounded-full blur-3xl pointer-events-none"></div>
+  <div class="animate-glaze-run [animation-delay:200ms] absolute top-0 right-0 w-28 h-28 opacity-[0.14] dark:opacity-[0.05] text-zinc-900 dark:text-white pointer-events-none">
+    <svg width="112" height="112" viewBox="0 0 112 112" fill="none" stroke="currentColor" stroke-width="1.2">
+      <path d="M112 0 L0 112 M112 20 L20 112 M112 40 L40 112 M112 60 L60 112 M112 80 L80 112 M112 100 L100 112" stroke-dasharray="3 4"/>
+      <circle cx="112" cy="0" r="48" stroke-dasharray="1 5" />
+      <circle cx="112" cy="0" r="80" stroke-dasharray="1 6" />
+    </svg>
+  </div>
+  <div class="animate-glaze-run [animation-delay:350ms] absolute bottom-0 left-0 w-28 h-28 opacity-[0.14] dark:opacity-[0.05] text-zinc-900 dark:text-white pointer-events-none">
+    <svg width="112" height="112" viewBox="0 0 112 112" fill="none" stroke="currentColor" stroke-width="1.2">
+      <path d="M0 112 L112 0 M0 92 L92 0 M0 72 L72 0 M0 52 L52 0 M0 32 L32 0 M0 12 L12 0" stroke-dasharray="3 4"/>
+      <circle cx="0" cy="112" r="48" stroke-dasharray="1 5" />
+      <circle cx="0" cy="112" r="80" stroke-dasharray="1 6" />
+    </svg>
+  </div>
+  <div class="relative z-10 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-5">
+    <div class="animate-element-run">
+      <h1 class="text-2xl md:text-xl font-black text-zinc-950 dark:text-white tracking-tight">Hi, {{ user.get_full_name|default:user.username|default:"Authoriser" }}</h1>
+      <p class="text-[12px] text-zinc-500 dark:text-zinc-400 mt-1.5 max-w-2xl">Approval insights, queue health and live authoriser metrics.</p>
     </div>
-    <h5 class="mt-2 text-[1rem] leading-7 text-black dark:text-white font-normal">
-      What would you like to do today?
-    </h5>
-  </header>
-
-  <div class="lg:flex p-0 justify-between gap-6 mt-4 lg:mt-7">
-
-    <!-- Left column -->
-    <div class="flex flex-col flex-grow gap-6 min-w-0 max-w-[754px]">
-
-      <!-- Levy notice -->
-      {% if levy_notice %}
-      <div id="levyNotice" class="flex flex-col gap-2">
-        <div class="callout-fuchsia items-start gap-2">
-          <div class="pl-2 py-2 flex items-baseline shrink-0">
-            <svg class="w-5 h-5 text-fuchsia-500" fill="currentColor" viewBox="0 0 20 20">
-              <path fill-rule="evenodd" d="M10 2a6 6 0 0 0-6 6c0 1.887-.454 3.665-1.257 5.234a.75.75 0 0 0 .515 1.076 32.91 32.91 0 0 0 3.256.508 3.5 3.5 0 0 0 6.972 0 32.903 32.903 0 0 0 3.256-.508.75.75 0 0 0 .515-1.076A11.448 11.448 0 0 1 16 8a6 6 0 0 0-6-6ZM8.05 14.943a33.54 33.54 0 0 0 3.9 0 2 2 0 0 1-3.9 0Z" clip-rule="evenodd"/>
-            </svg>
-          </div>
-          <div class="flex-1 py-2 pr-2">
-            <div class="text-sm font-medium text-fuchsia-700">Levy fee</div>
-            <p class="text-sm text-fuchsia-700 mt-1">
-              Please be informed that, with immediate effect, a 0.05% MRA levy will be applied
-              to all payouts made via bank transactions exceeding K100,000.
-            </p>
-          </div>
-          <button type="button" onclick="document.getElementById('levyNotice').remove()"
-                  class="shrink-0 p-2 rounded-lg hover:bg-fuchsia-100 text-fuchsia-600">
-            <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
-              <path d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z"/>
-            </svg>
-          </button>
-        </div>
-      </div>
-      {% endif %}
-
-      <!-- KPI cards -->
-      <div class="grid grid-cols-2 gap-6" id="dashKpis">
-        <div class="relative flex-1 rounded-lg px-6 py-4 bg-[#ebedf3] dark:bg-zinc-700">
-          <div class="text-sm text-zinc-500 dark:text-white/70">Transactions</div>
-          <div class="font-medium text-zinc-800 dark:text-white text-2xl mt-1 mb-2">{{ stats.transactions|default:"17" }}</div>
-          <div class="absolute top-0 right-0 pr-2 pt-2">
-            <button type="button" class="h-8 w-8 inline-flex items-center justify-center rounded-md hover:bg-zinc-800/5 text-zinc-500">
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M10.125 2.25h-4.5c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125v-9M10.125 2.25h.375a9 9 0 0 1 9 9v.375M10.125 2.25A3.375 3.375 0 0 1 13.5 5.625v1.5c0 .621.504 1.125 1.125 1.125h1.5a3.375 3.375 0 0 1 3.375 3.375M9 15l2.25 2.25L15 12"/>
-              </svg>
-            </button>
-          </div>
-        </div>
-        <div class="relative flex-1 rounded-lg px-6 py-4 bg-[#ebedf3] dark:bg-zinc-700">
-          <div class="text-sm text-zinc-500 dark:text-white/70">Invoices</div>
-          <div class="font-medium text-zinc-800 dark:text-white text-2xl mt-1 mb-2">{{ stats.invoices|default:"0" }}</div>
-          <div class="absolute top-0 right-0 pr-2 pt-2">
-            <button type="button" class="h-8 w-8 inline-flex items-center justify-center rounded-md hover:bg-zinc-800/5 text-zinc-500">
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 12h16.5m-16.5 3.75h16.5M3.75 19.5h16.5M5.625 4.5h12.75a1.875 1.875 0 0 1 0 3.75H5.625a1.875 1.875 0 0 1 0-3.75Z"/>
-              </svg>
-            </button>
-          </div>
-        </div>
-        <div class="relative flex-1 rounded-lg px-6 py-4 bg-[#ebedf3] dark:bg-zinc-700">
-          <div class="text-sm text-zinc-500 dark:text-white/70">Payment links</div>
-          <div class="font-medium text-zinc-800 dark:text-white text-2xl mt-1 mb-2">{{ stats.payment_links|default:"0" }}</div>
-          <div class="absolute top-0 right-0 pr-2 pt-2">
-            <button type="button" class="h-8 w-8 inline-flex items-center justify-center rounded-md hover:bg-zinc-800/5 text-zinc-500">
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M13.19 8.688a4.5 4.5 0 0 1 1.242 7.244l-4.5 4.5a4.5 4.5 0 0 1-6.364-6.364l1.757-1.757m13.35-.622 1.757-1.757a4.5 4.5 0 0 0-6.364-6.364l-4.5 4.5a4.5 4.5 0 0 0 1.242 7.244"/>
-              </svg>
-            </button>
-          </div>
-        </div>
-        <div class="relative flex-1 rounded-lg px-6 py-4 bg-[#ebedf3] dark:bg-zinc-700">
-          <div class="text-sm text-zinc-500 dark:text-white/70">Products</div>
-          <div class="font-medium text-zinc-800 dark:text-white text-2xl mt-1 mb-2">{{ stats.products|default:"0" }}</div>
-          <div class="absolute top-0 right-0 pr-2 pt-2">
-            <button type="button" class="h-8 w-8 inline-flex items-center justify-center rounded-md hover:bg-zinc-800/5 text-zinc-500">
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 10.5V6a3.75 3.75 0 1 0-7.5 0v4.5m11.356-1.993 1.263 12c.07.665-.45 1.243-1.119 1.243H4.25a1.125 1.125 0 0 1-1.12-1.243l1.264-12A1.125 1.125 0 0 1 5.513 7.5h12.974c.576 0 1.059.435 1.119 1.007ZM8.625 10.5a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm7.5 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Z"/>
-              </svg>
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Charts -->
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div class="border-2 border-solid border-[#f3f6f9] dark:border-zinc-700/75 rounded-3xl w-full overflow-hidden">
-          <div class="p-4 pb-0">
-            <canvas id="transactionsChart" height="200"></canvas>
-          </div>
-          <div class="p-4 flex items-center gap-3 border-t-2 border-solid border-[#f3f6f9] dark:border-zinc-700/75 mt-2">
-            <svg class="w-8 h-8 text-zinc-800 dark:text-white shrink-0" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M7.5 13.25h9M12 7.25v6M15 9.25v4M9 10.25v3M16 17l-1-4M8 17l1-4M18.925 17h-13.85a2.075 2.075 0 0 1-2.076-2.075v-9.85a2.075 2.075 0 0 1 2.075-2.075h13.85a2.076 2.076 0 0 1 2.076 2.076v9.85a2.076 2.076 0 0 1-2.074 2.076Z"/>
-            </svg>
-            <div class="text-zinc-800 font-bold text-xl dark:text-white">Transactions</div>
-          </div>
-        </div>
-        <div class="border-2 border-solid border-[#f3f6f9] dark:border-zinc-700/75 rounded-3xl w-full overflow-hidden">
-          <div class="p-4 pb-0">
-            <canvas id="settlementsChart" height="190"></canvas>
-          </div>
-          <div class="p-4 flex items-center gap-3 border-t-2 border-solid border-[#f3f6f9] dark:border-zinc-700/75 mt-2">
-            <svg class="w-8 h-8 text-zinc-800 dark:text-white shrink-0" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/>
-            </svg>
-            <div class="text-zinc-800 font-bold text-xl dark:text-white">Settlements</div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Recent transactions -->
-      <div class="rounded-3xl border-2 border-zinc-200 dark:border-zinc-800 overflow-hidden bg-white dark:bg-zinc-800">
-        <div class="p-3 border-b border-zinc-100 dark:border-zinc-700 flex items-center justify-between">
-          <h3 class="font-semibold text-zinc-800 dark:text-white">Recent Transactions</h3>
-          <a href="#" class="text-sm text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 font-medium">View all</a>
-        </div>
-        <div class="divide-y divide-zinc-100 dark:divide-zinc-700/75">
-          {% for tx in recent_transactions %}
-          <div class="flex items-center gap-3 p-3 hover:bg-zinc-50 dark:hover:bg-zinc-700/50">
-            <div class="h-8 w-8 rounded-md bg-blue-600 text-white text-xs font-semibold flex items-center justify-center shrink-0">
-              {{ tx.customer_initials|default:"WC" }}
-            </div>
-            <div class="flex-1 min-w-0">
-              <div class="text-sm text-zinc-800 dark:text-white truncate">{{ tx.customer_email }}</div>
-              <div class="text-xs text-zinc-500">{{ tx.created_at|date:"M d, Y - h:i A" }}</div>
-            </div>
-            <div class="text-right shrink-0">
-              {% if tx.status == 'success' %}
-                <span class="badge-green">Success</span>
-              {% elif tx.status == 'failed' %}
-                <span class="badge-red">Failed</span>
-              {% else %}
-                <span class="text-xs text-zinc-500">{{ tx.status|title }}</span>
-              {% endif %}
-              <div class="text-sm font-medium text-zinc-800 dark:text-white mt-1">MK{{ tx.amount|floatformat:2 }}</div>
-            </div>
-          </div>
-          {% empty %}
-          {% for row in demo_transactions %}
-          <div class="flex items-center gap-3 p-3 hover:bg-zinc-50 dark:hover:bg-zinc-700/50">
-            <div class="h-8 w-8 rounded-md bg-blue-600 text-white text-xs font-semibold flex items-center justify-center shrink-0">WC</div>
-            <div class="flex-1 min-w-0">
-              <div class="text-sm text-zinc-800 dark:text-white truncate">{{ row.email }}</div>
-              <div class="text-xs text-zinc-500">{{ row.date }}</div>
-            </div>
-            <div class="text-right shrink-0">
-              <span class="badge-red">Failed</span>
-              <div class="text-sm font-medium text-zinc-800 dark:text-white mt-1">{{ row.amount }}</div>
-            </div>
-          </div>
-          {% endfor %}
-          {% endfor %}
-        </div>
-      </div>
-
+    <div class="flex flex-wrap gap-2">
+      <a href="{% url 'vfmBatchProcessing:authoriser_batch_transactions' %}" class="btn-primary-3d">Review pending</a>
+      <a href="{% url 'vfmBatchProcessing:batch_transactions' %}?status=pending_approval" class="btn-ghost-3d">Open queue</a>
+      <a href="{% url 'vfmBatchProcessing:batch_transactions' %}?status=rejected" class="btn-ghost-3d">View rejected</a>
     </div>
+  </div>
+</div>
 
-    <!-- Right column -->
-    <div class="min-w-[280px] w-full md:max-w-[350px] mt-6 lg:mt-0 space-y-4 shrink-0">
+<div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 fade-up delay-1 mb-5">
+  <div class="kpi-card"><div class="text-[9px] font-semibold text-zinc-400 uppercase tracking-wider mb-1">Total batches</div><div id="totalBatchesCount" class="text-2xl font-bold num-slate">{{ stats.total_batches }}</div><div class="text-[9px] text-zinc-400 mt-1">in your queue</div></div>
+  <div class="kpi-card"><div class="text-[9px] font-semibold text-zinc-400 uppercase tracking-wider mb-1">Pending approvals</div><div id="pendingApprovalCount" class="text-2xl font-bold num-amber">{{ stats.pending }}</div><div class="text-[9px] text-zinc-400 mt-1">awaiting your action</div></div>
+  <div class="kpi-card"><div class="text-[9px] font-semibold text-zinc-400 uppercase tracking-wider mb-1">Approved</div><div id="approvedCount" class="text-2xl font-bold num-green">{{ stats.approved }}</div><div class="text-[9px] text-zinc-400 mt-1">ready for processing</div></div>
+  <div class="kpi-card"><div class="text-[9px] font-semibold text-zinc-400 uppercase tracking-wider mb-1">Processed</div><div id="processedCount" class="text-2xl font-bold num-blue">{{ stats.processed }}</div><div class="text-[9px] text-zinc-400 mt-1">completed this cycle</div></div>
+  <div class="kpi-card"><div class="text-[9px] font-semibold text-zinc-400 uppercase tracking-wider mb-1">Rejected</div><div id="rejectedCount" class="text-2xl font-bold num-red">{{ stats.failed }}</div><div class="text-[9px] text-red-500 mt-1">needs follow-up</div></div>
+  <div class="kpi-card"><div class="text-[9px] font-semibold text-zinc-400 uppercase tracking-wider mb-1">Authoriser queue</div><div class="text-2xl font-bold num-slate">{{ stats.awaiting_me|default:stats.pending }}</div><div class="text-[9px] text-zinc-400 mt-1">your live workload</div></div>
+</div>
 
-      <div class="rounded-2xl bg-zinc-100 dark:bg-zinc-800 p-4">
-        <h3 class="font-semibold text-zinc-800 dark:text-white mb-3">Quick Actions</h3>
-        <div class="rounded-xl overflow-hidden divide-y divide-zinc-200 dark:divide-zinc-700/75 bg-white dark:bg-zinc-700/75">
-          <a href="#" class="flex items-center justify-between p-3 hover:bg-zinc-50 dark:hover:bg-zinc-600/50 group">
-            <div class="flex items-center gap-3">
-              <div class="h-8 w-8 rounded-md bg-zinc-100 dark:bg-zinc-600 flex items-center justify-center">
-                <i class="ph ph-link text-zinc-600 dark:text-zinc-300"></i>
-              </div>
-              <span class="text-sm font-medium text-zinc-700 dark:text-white">Payment Links</span>
-            </div>
-            <i class="ph ph-caret-right text-zinc-400 group-hover:text-zinc-600"></i>
-          </a>
-          <a href="#" class="flex items-center justify-between p-3 hover:bg-zinc-50 dark:hover:bg-zinc-600/50 group">
-            <div class="flex items-center gap-3">
-              <div class="h-8 w-8 rounded-md bg-zinc-100 dark:bg-zinc-600 flex items-center justify-center">
-                <i class="ph ph-arrow-counter-clockwise text-zinc-600 dark:text-zinc-300"></i>
-              </div>
-              <span class="text-sm font-medium text-zinc-700 dark:text-white">Chargebacks</span>
-            </div>
-            <i class="ph ph-caret-right text-zinc-400 group-hover:text-zinc-600"></i>
-          </a>
-          <a href="#" class="flex items-center justify-between p-3 hover:bg-zinc-50 dark:hover:bg-zinc-600/50 group">
-            <div class="flex items-center gap-3">
-              <div class="h-8 w-8 rounded-md bg-zinc-100 dark:bg-zinc-600 flex items-center justify-center">
-                <i class="ph ph-arrows-clockwise text-zinc-600 dark:text-zinc-300"></i>
-              </div>
-              <span class="text-sm font-medium text-zinc-700 dark:text-white">Recharge</span>
-            </div>
-            <i class="ph ph-caret-right text-zinc-400 group-hover:text-zinc-600"></i>
-          </a>
-        </div>
+<div class="relative">
+  <div class="main-content-skeleton" aria-hidden="true">
+    <div class="grid grid-cols-1 lg:grid-cols-[1fr_20rem] gap-5">
+      <div class="space-y-5">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4"><div class="skeleton-block h-48"></div><div class="skeleton-block h-48"></div></div>
+        <div class="skeleton-block h-64"></div>
+        <div class="skeleton-block h-64"></div>
       </div>
-
-      <div class="rounded-2xl bg-zinc-100 dark:bg-zinc-800 p-4">
-        <div class="h-10 w-10 rounded-full bg-zinc-200 dark:bg-zinc-600 flex items-center justify-center mb-3">
-          <i class="ph ph-users text-zinc-500 text-lg"></i>
-        </div>
-        <h3 class="font-semibold text-zinc-800 dark:text-white mb-1">Business members</h3>
-        <p class="text-sm text-zinc-500 dark:text-zinc-400">No other business members.</p>
-      </div>
-
-      <div class="rounded-2xl bg-zinc-100 dark:bg-zinc-800 p-4">
-        <div class="h-10 w-10 rounded-full bg-white dark:bg-zinc-700 border border-zinc-200 dark:border-zinc-600 flex items-center justify-center mb-3">
-          <i class="ph ph-sparkle text-zinc-500 text-lg"></i>
-        </div>
-        <p class="text-xs text-zinc-500 uppercase tracking-wide font-medium mb-1">Review rating</p>
-        <p class="font-semibold text-zinc-800 dark:text-white text-sm mb-3">How is your business management going?</p>
-        <div class="flex items-center gap-2 text-xl">
-          <button type="button" class="hover:scale-110 transition-transform" title="Very bad">😞</button>
-          <button type="button" class="hover:scale-110 transition-transform" title="Bad">😐</button>
-          <button type="button" class="hover:scale-110 transition-transform" title="Okay">🙂</button>
-          <button type="button" class="hover:scale-110 transition-transform" title="Good">😄</button>
-          <button type="button" class="hover:scale-110 transition-transform" title="Excellent">😂</button>
-        </div>
-      </div>
-
+      <div class="space-y-4"><div class="skeleton-block h-32"></div><div class="skeleton-block h-56"></div><div class="skeleton-block h-44"></div></div>
     </div>
   </div>
 
+  <div class="main-dashboard-content flex flex-col lg:flex-row gap-5">
+    <div class="flex-1 min-w-0 space-y-5">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 fade-up delay-2">
+        <div class="card"><div class="section-header"><div class="section-title">Transaction volume</div><span class="text-[10px] text-zinc-400">{{ chart_data.month_labels|length }} months</span></div><div class="p-4 relative" style="height:190px"><div id="transactionsChartSkeleton" class="chart-loading skel-line-stack"><div class="skel-line-block w-3/4"></div><div class="skel-line-block w-full"></div><div class="skel-line-block w-5/6"></div><div class="skel-line-block w-2/3"></div></div><canvas id="authoriserTransactionsChart"></canvas></div></div>
+        <div class="card"><div class="section-header"><div class="section-title">Batch value trend</div><span class="text-[10px] text-orange-600">MWK million</span></div><div class="p-4 relative" style="height:190px"><div id="batchValueChartSkeleton" class="chart-loading"><div class="skel-bar" style="height:34%"></div><div class="skel-bar" style="height:58%"></div><div class="skel-bar" style="height:45%"></div><div class="skel-bar" style="height:72%"></div><div class="skel-bar" style="height:63%"></div><div class="skel-bar" style="height:82%"></div></div><canvas id="authoriserValueChart"></canvas></div></div>
+      </div>
+
+      <div class="card fade-up delay-3"><div class="section-header"><div class="section-title">Pending approvals</div><span class="badge badge-pending">{{ stats.pending }} waiting</span></div><div class="overflow-x-auto"><table class="w-full"><thead><tr><th class="th text-left">Batch</th><th class="th text-left">Approval progress</th><th class="th text-left">Waiting</th><th class="th text-left">Action</th></tr></thead><tbody>{% for batch in pending_batches %}<tr class="batch-row"><td class="td"><b>{{ batch.name }}</b><div class="text-[9px] text-zinc-400 font-mono">{{ batch.reference_number }} · waiting {{ batch.pending_days }} day(s)</div></td><td class="td">{% for group in batch.groups %}<div class="mb-2"><div class="flex justify-between text-[10px] text-zinc-500"><span>{{ group.name }}</span><b>{{ group.approvals }}/{{ group.required }}</b></div><div class="progress-track mt-1"><div class="progress-fill" style="width:{% widthratio group.approvals group.required 100 %}%;background:#f59e0b"></div></div></div>{% endfor %}</td><td class="td">{{ batch.pending_days }} days</td><td class="td"><a class="btn-ghost-3d" href="{{ batch.details_url }}">View</a></td></tr>{% empty %}<tr><td colspan="4" class="empty">No pending approvals at the moment.</td></tr>{% endfor %}</tbody></table></div></div>
+
+      <div class="card fade-up delay-3"><div class="section-header"><div class="section-title">Alerts & insights</div></div><div class="p-4 space-y-3 text-sm text-zinc-600 dark:text-zinc-400"><div class="rounded-3xl border border-zinc-100 dark:border-zinc-800 p-4"><div class="font-semibold text-zinc-900 dark:text-white">Drafts older than 7 days</div><div class="mt-2 text-2xl font-bold text-amber-600 dark:text-amber-400">{{ aging_alerts.old_drafts }}</div></div><div class="rounded-3xl border border-zinc-100 dark:border-zinc-800 p-4"><div class="font-semibold text-zinc-900 dark:text-white">Approvals older than 2 days</div><div class="mt-2 text-2xl font-bold text-orange-600 dark:text-orange-400">{{ aging_alerts.old_pending }}</div></div><div class="rounded-3xl border border-zinc-100 dark:border-zinc-800 p-4"><div class="font-semibold text-zinc-900 dark:text-white">Processing delays</div><div class="mt-2 text-2xl font-bold text-sky-600 dark:text-sky-400">{{ aging_alerts.processing_delays }}</div></div><div class="rounded-3xl border border-zinc-100 dark:border-zinc-800 p-4"><div class="font-semibold text-zinc-900 dark:text-white">Uncorrected rejections</div><div class="mt-2 text-2xl font-bold text-red-600 dark:text-red-400">{{ aging_alerts.uncorrected_rejections }}</div></div></div></div>
+    </div>
+
+    <div class="w-full lg:w-80 flex-shrink-0 space-y-4">
+      <div class="card p-4"><div class="section-header"><div class="section-title">Status distribution</div></div><div class="relative" style="height:180px"><div id="statusDistributionChartSkeleton" class="chart-loading"><div class="skel-ring"></div></div><canvas id="authoriserStatusChart"></canvas></div><div class="mt-3 space-y-2">{% for item in status_distribution %}<div class="flex items-center justify-between gap-2"><span class="text-[10px] text-zinc-500 w-24">{{ item.label }}</span><div class="progress-track flex-1"><div class="progress-fill" style="width:{{ item.percent }}%;background:#ea580c"></div></div><span class="text-[10px] w-14 text-right">{{ item.count }}</span></div>{% endfor %}</div></div>
+      <div class="card p-4"><div class="section-header"><div class="section-title">Batch type breakdown</div></div><div class="relative" style="height:150px"><div id="batchTypeChartSkeleton" class="chart-loading"><div class="skel-ring"></div></div><canvas id="authoriserTypeChart"></canvas></div><div class="mt-3 space-y-1">{% for item in type_breakdown %}<div class="flex justify-between text-[10px]"><span>{{ item.label }}</span><b>{{ item.count }}</b></div>{% empty %}<div class="empty">No batch types available.</div>{% endfor %}</div></div>
+      <div class="card p-4"><div class="section-header"><div class="section-title">Approval bottlenecks</div></div><div class="space-y-2">{% for item in bottlenecks %}<div class="text-[11px]"><div class="flex justify-between"><span>{{ item.name }}</span><b>{{ item.avg_days }}d avg</b></div><div class="text-[10px] text-zinc-500">{{ item.count }} pending</div></div>{% empty %}<div class="empty">No current approval bottlenecks.</div>{% endfor %}</div></div>
+      <div class="card p-4"><div class="section-header"><div class="section-title">Quick actions</div></div><div class="grid grid-cols-1 gap-2"><a class="btn-primary-3d" href="{% url 'vfmBatchProcessing:authoriser_batch_transactions' %}">Review pending</a><a class="btn-ghost-3d" href="{% url 'vfmBatchProcessing:batch_transactions' %}?status=pending_approval">Open queue</a><a class="btn-ghost-3d" href="{% url 'vfmBatchProcessing:batch_transactions' %}?status=rejected">View rejected</a></div></div>
+    </div>
+  </div>
+</div>
+</div>
 {% endblock %}
 
-
 {% block extra_scripts %}
+{{ chart_data|json_script:"authoriser-dashboard-chart-data" }}
+{{ type_breakdown|json_script:"authoriser-dashboard-type-data" }}
+{{ status_distribution|json_script:"authoriser-dashboard-status-data" }}
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 <script>
-  const chartLabels = {{ chart_labels|default:"['Jan','Feb','Mar','Apr','May','Jun']"|safe }};
-  const txCtx = document.getElementById('transactionsChart');
-  if (txCtx) {
-    new Chart(txCtx, {
-      type: 'line',
-      data: {
-        labels: chartLabels,
-        datasets: [{
-          data: {{ chart_tx_data|default:"[0,0,51.5,0,0,0]"|safe }},
-          borderColor: '#6C5DD3',
-          backgroundColor: 'rgba(108,93,211,0.12)',
-          borderWidth: 3,
-          pointBackgroundColor: '#6C5DD3',
-          pointRadius: 4,
-          fill: true,
-          tension: 0.4,
-        }]
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: { legend: { display: false } },
-        scales: {
-          x: { grid: { display: false }, ticks: { color: '#a1a1aa', font: { size: 11 } } },
-          y: { display: false, beginAtZero: true }
-        }
-      }
-    });
-  }
+  const chartData = JSON.parse(document.getElementById('authoriser-dashboard-chart-data').textContent || '{}');
+  const typeData = JSON.parse(document.getElementById('authoriser-dashboard-type-data').textContent || '[]');
+  const statusData = JSON.parse(document.getElementById('authoriser-dashboard-status-data').textContent || '[]');
 
-  const stCtx = document.getElementById('settlementsChart');
-  if (stCtx) {
-    new Chart(stCtx, {
-      type: 'bar',
-      data: {
-        labels: chartLabels,
-        datasets: [{
-          data: {{ chart_st_data|default:"[0,0,0,103,0,0]"|safe }},
-          backgroundColor: 'rgba(255,87,51,0.85)',
-          borderRadius: 4,
-          borderSkipped: false,
-        }]
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: { legend: { display: false } },
-        scales: {
-          x: { grid: { display: false }, ticks: { color: '#a1a1aa', font: { size: 11 } } },
-          y: { display: false, beginAtZero: true }
-        }
-      }
-    });
+  const transactionLabels = chartData.month_labels || ['Jan','Feb','Mar','Apr','May','Jun'];
+  const transactionValues = chartData.transaction_series || [0,0,0,0,0,0];
+  const batchValues = chartData.value_series || [0,0,0,0,0,0];
+  const statusLabels = statusData.map(item => item.label);
+  const statusCounts = statusData.map(item => item.count);
+  const statusColors = ['#2563eb','#f97316','#16a34a','#0ea5e9','#ef4444','#8b5cf6'];
+
+  const dashboardContainer = document.getElementById('authoriserDashboard');
+  const dashboardShell = dashboardContainer;
+  function revealDashboardMain() { if (dashboardShell) dashboardShell.classList.add('dashboard-loaded'); }
+  window.addEventListener('load', () => setTimeout(revealDashboardMain, 180));
+  document.addEventListener('DOMContentLoaded', revealDashboardMain);
+  setTimeout(revealDashboardMain, 1200);
+
+  async function refreshAuthoriserDashboardStats() {
+    const batchPayloadUrl = dashboardContainer?.dataset.batchDataUrl;
+    if (!batchPayloadUrl) return;
+
+    try {
+      const response = await fetch(batchPayloadUrl, { cache: 'no-store', credentials: 'same-origin', headers: { Accept: 'application/json' } });
+      if (!response.ok) throw new Error('Unable to load authoriser stats');
+      const payload = await response.json();
+      if (!payload.success) throw new Error(payload.error || 'Batch payload request failed');
+
+      document.getElementById('totalBatchesCount').textContent = payload.stats.total ?? '0';
+      document.getElementById('pendingApprovalCount').textContent = payload.stats.awaiting_me ?? '0';
+      document.getElementById('approvedCount').textContent = payload.stats.approved ?? '0';
+      document.getElementById('processedCount').textContent = payload.stats.completed ?? '0';
+      document.getElementById('rejectedCount').textContent = payload.stats.rejected ?? payload.stats.failed ?? '0';
+    } catch (error) {
+      console.warn('Authoriser dashboard stats refresh failed:', error);
+    }
   }
+  refreshAuthoriserDashboardStats();
+
+  const createChart = (ctx, config) => { if (!ctx) return null; return new Chart(ctx, config); };
+  const hideChartSkeleton = (id) => { const el = document.getElementById(id); if (el) el.classList.add('is-hidden'); };
+
+  createChart(document.getElementById('authoriserTransactionsChart'), {
+    type: 'line',
+    data: {
+      labels: transactionLabels,
+      datasets: [{
+        label: 'Transactions',
+        data: transactionValues,
+        borderColor: '#ea580c',
+        backgroundColor: 'rgba(234,88,12,0.16)',
+        tension: 0.35,
+        pointRadius: 4,
+        pointBackgroundColor: '#ea580c',
+        fill: true,
+        borderWidth: 3,
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ${ctx.parsed.y}` } } },
+      scales: { x: { grid: { display: false }, ticks: { color: '#6b7280' } }, y: { grid: { color: 'rgba(148,163,184,0.16)' }, ticks: { color: '#6b7280' }, beginAtZero: true } }
+    }
+  });
+  hideChartSkeleton('transactionsChartSkeleton');
+
+  createChart(document.getElementById('authoriserValueChart'), {
+    type: 'bar',
+    data: {
+      labels: transactionLabels,
+      datasets: [{
+        label: 'Batch value',
+        data: batchValues,
+        backgroundColor: 'rgba(251,146,60,0.85)',
+        borderRadius: 12,
+        borderSkipped: false,
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: { x: { grid: { display: false }, ticks: { color: '#6b7280' } }, y: { grid: { color: 'rgba(148,163,184,0.16)' }, ticks: { color: '#6b7280' }, beginAtZero: true } }
+    }
+  });
+  hideChartSkeleton('batchValueChartSkeleton');
+
+  createChart(document.getElementById('authoriserStatusChart'), {
+    type: 'doughnut',
+    data: {
+      labels: statusLabels,
+      datasets: [{
+        data: statusCounts,
+        backgroundColor: statusColors.slice(0, statusCounts.length),
+        hoverOffset: 10,
+        borderWidth: 0,
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { position: 'bottom', labels: { color: '#6b7280', boxWidth: 12, padding: 16 } } }
+    }
+  });
+  hideChartSkeleton('statusDistributionChartSkeleton');
+
+  createChart(document.getElementById('authoriserTypeChart'), {
+    type: 'doughnut',
+    data: {
+      labels: typeData.map(item => item.label),
+      datasets: [{
+        data: typeData.map(item => item.count),
+        backgroundColor: ['#2563eb','#f97316','#16a34a','#eab308','#8b5cf6'],
+        hoverOffset: 10,
+        borderWidth: 0,
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { position: 'bottom', labels: { color: '#6b7280', boxWidth: 12, padding: 16 } } }
+    }
+  });
+  hideChartSkeleton('batchTypeChartSkeleton');
 </script>
 {% endblock %}
