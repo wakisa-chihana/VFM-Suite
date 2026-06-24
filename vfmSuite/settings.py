@@ -138,59 +138,46 @@ else:
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
 
 import os
-
-# Try PostgreSQL first
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.postgresql",
         "NAME": os.environ.get("DB_NAME", "vfmSuite"),
         "USER": os.environ.get("DB_USER", "postgres"),
-        "PASSWORD": os.environ.get("DB_PASSWORD", "YOUR_POSTGRES_PASSWORD"),
+        "PASSWORD": os.environ.get("DB_PASSWORD", ""),
         "HOST": os.environ.get("DB_HOST", "localhost"),
         "PORT": os.environ.get("DB_PORT", "5432"),
+        "CONN_MAX_AGE": int(os.environ.get("DB_CONN_MAX_AGE", "60")),
     }
 }
 
+# SQLite fallback is opt-in only (local/dev convenience). In production this
+# must stay unset/False so a DB outage fails loudly instead of silently
+# switching containers onto a throwaway local file.
+ALLOW_SQLITE_FALLBACK = os.environ.get("ALLOW_SQLITE_FALLBACK", "False").lower() in {"1", "true", "yes", "on"}
 
-# ======================================================
-# SQLITE FALLBACK
-# If PostgreSQL is not available, use SQLite instead
-# ======================================================
+if ALLOW_SQLITE_FALLBACK:
+    try:
+        import psycopg2
 
-try:
-    import psycopg2
-
-    # Test PostgreSQL connection
-    psycopg2.connect(
-        database=DATABASES["default"]["NAME"],
-        user=DATABASES["default"]["USER"],
-        password=DATABASES["default"]["PASSWORD"],
-        host=DATABASES["default"]["HOST"],
-        port=DATABASES["default"]["PORT"],
-    ).close()
-
-    print(" Using PostgreSQL database")
-
-except Exception as e:
-
-    print(" PostgreSQL unavailable, switching to SQLite")
-    print(e)
-
-    DATABASES = {
-        "default": {
+        psycopg2.connect(
+            dbname=DATABASES["default"]["NAME"],
+            user=DATABASES["default"]["USER"],
+            password=DATABASES["default"]["PASSWORD"],
+            host=DATABASES["default"]["HOST"],
+            port=DATABASES["default"]["PORT"],
+            connect_timeout=5,
+        ).close()
+        print("Using PostgreSQL database")
+    except Exception as e:
+        print(f"PostgreSQL unavailable, falling back to SQLite (dev mode): {e}")
+        DATABASES["default"] = {
             "ENGINE": "django.db.backends.sqlite3",
             "NAME": BASE_DIR / "db.sqlite3",
-
-            # SQLite performance settings
             "OPTIONS": {
                 "timeout": int(os.environ.get("SQLITE_TIMEOUT", "20")),
-                "init_command": (
-                    "PRAGMA journal_mode=WAL;"
-                    "PRAGMA busy_timeout=20000;"
-                ),
+                "init_command": "PRAGMA journal_mode=WAL;PRAGMA busy_timeout=20000;",
             },
         }
-    }
 
 
 # Password validation

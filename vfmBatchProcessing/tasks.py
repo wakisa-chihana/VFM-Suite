@@ -70,6 +70,42 @@ def send_batch_submission_notifications(self, batch_id, similar_batch_ids=None):
     return {'approval_emails': approval_count, 'duplicate_emails': duplicate_count}
 
 
+@shared_task(
+    bind=True,
+    autoretry_for=(Exception,),
+    retry_backoff=True,
+    retry_backoff_max=300,
+    retry_jitter=True,
+    max_retries=5,
+)
+def submit_approved_batch_to_t24(self, batch_id):
+    """Submit an approved batch to T24 outside the user approval request."""
+    from .t24_integration import send_batch_to_t24
+
+    batch = Batch.objects.get(pk=batch_id)
+    if batch.status != Batch.Status.APPROVED:
+        logger.info('Skipping T24 submit for batch %s because status is %s.', batch_id, batch.status)
+        return {'submitted': False, 'status': batch.status}
+
+    try:
+        send_batch_to_t24(batch, wait_for_results=False)
+        batch.refresh_from_db()
+        if batch.status == Batch.Status.PROCESSING:
+            batch.status = Batch.Status.APPROVED
+            batch.save(update_fields=['status', 'updated_at'])
+            broadcast_authoriser_batch_update(batch.id, 'Batch submitted to T24; awaiting results')
+        return {'submitted': True, 'status': batch.status}
+    except Exception:
+        logger.exception('T24 submission failed for batch %s.', batch_id)
+        with transaction.atomic():
+            failed_batch = Batch.objects.select_for_update().get(pk=batch_id)
+            if failed_batch.status in [Batch.Status.APPROVED, Batch.Status.PROCESSING]:
+                failed_batch.status = Batch.Status.FAILED
+                failed_batch.save(update_fields=['status', 'updated_at'])
+                transaction.on_commit(lambda bid=failed_batch.id: broadcast_authoriser_batch_update(bid, 'Batch status changed to failed'))
+        raise
+
+
 @shared_task(bind=True)
 def process_approved_t24_batch_results(self):
     """

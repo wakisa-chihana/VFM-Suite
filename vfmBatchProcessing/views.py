@@ -1362,10 +1362,10 @@ def api_batch_approve(request, batch_id):
             from .notifications import notify_batch_status_to_creator
             notify_batch_status_to_creator(batch, 'approved', request=request)
         
-        broadcast_authoriser_batch_update(batch.id, 'Batch approved')
+        broadcast_authoriser_batch_update(batch.id, 'Approval recorded')
         return JsonResponse({
             'success': True,
-            'message': 'Batch approved successfully',
+            'message': 'Your approval has been recorded. Any remaining processing will continue in the background.',
             'batch_status': batch.status,
             'batch_status_label': batch.get_status_display(),
             'batch': serialize_authoriser_batch(batch, request.user),

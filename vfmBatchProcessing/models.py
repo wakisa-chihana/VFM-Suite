@@ -204,28 +204,11 @@ class Batch(models.Model):
         """
         Promote the batch to APPROVED once every approval group is complete.
 
-        T24 Integration Gate
-        --------------------
-        send_batch_to_t24() is called once all groups are approved. It:
-          1. Atomically transitions the batch PENDING_APPROVAL → PROCESSING
-             using SELECT FOR UPDATE before any network call. This is the
-             primary guard against double-sending — any concurrent call that
-             reaches this point will find status=PROCESSING and raise
-             T24SendError immediately.
-          2. Persists the CSV filename to batch.t24_csv_filename BEFORE
-             uploading so it is recoverable if results polling times out.
-          3. Uploads the CSV file to T24's BATCHPROCESS/ directory.
-          4. Polls BATCHPROCESSED/ for the results file.
-          5. Parses T24 CSV results and writes FT IDs to BatchTransaction rows.
-          6. Archives the CSV file from BATCHPROCESS/ → BATCHARCHIVE/.
-
-        This method then sets the final status:
-          PROCESSING → APPROVED   (all transactions succeeded)
-          PROCESSING → REJECTED   (any transaction failed or T24 error)
-
-        The batch is marked APPROVED after the CSV file is successfully uploaded
-        to T24. Result polling is handled separately by the recovery/background
-        command so the user approval request does not remain loading.
+        T24 submission is deliberately queued to Celery after the database
+        transaction commits. The user-facing approval request only records the
+        approval and, when all groups are complete, transitions the batch to
+        APPROVED. Slow external T24 work then continues in the background and
+        reports progress through WebSockets.
         """
         from django.db import transaction as db_transaction
 
@@ -274,87 +257,19 @@ class Batch(models.Model):
             batch_id        = batch.id
             batch_reference = batch.reference_number
 
-        # Release the DB lock before the T24 network call.
-        # send_batch_to_t24() re-acquires its own SELECT FOR UPDATE lock
-        # atomically before doing anything — that is the real double-send guard.
-        logger.info("Batch %s: all groups approved — submitting to T24.", batch_id)
-
-        try:
-            from .t24_integration import send_batch_to_t24, T24SendError
-        except ImportError:
-            # T24 module not installed — approve without the gate (dev / test).
-            logger.warning(
-                "Batch %s: t24_integration module not found; skipping T24 gate.",
-                batch_id,
-            )
-            with db_transaction.atomic():
-                batch = Batch.objects.select_for_update().get(pk=batch_id)
-                if batch.status != Batch.Status.PENDING_APPROVAL:
-                    return False
-                batch.status = Batch.Status.APPROVED
-                batch.save(update_fields=['status', 'updated_at'])
-                from .realtime import broadcast_authoriser_batch_update
-                db_transaction.on_commit(lambda batch_id=batch.id: broadcast_authoriser_batch_update(batch_id, 'Batch status changed to approved'))
-            logger.info("Batch %s TRANSITIONED to APPROVED (no T24 gate)", batch_id)
-            return True
-
-        try:
-            batch_for_t24 = Batch.objects.get(pk=batch_id)
-            # send_batch_to_t24 atomically claims PENDING_APPROVAL → PROCESSING,
-            # uploads the CSV file, and returns immediately. Result polling is
-            # handled by recover_t24_processing_batches/background operations.
-            success_count, failure_count = send_batch_to_t24(batch_for_t24, wait_for_results=False)
-
-        except Exception as exc:
-            logger.exception("Batch %s: T24 submission failed: %s", batch_id, exc)
-            with db_transaction.atomic():
-                batch = Batch.objects.select_for_update().get(pk=batch_id)
-                batch.status = Batch.Status.REJECTED
-                batch.save(update_fields=['status', 'updated_at'])
-                from .realtime import broadcast_authoriser_batch_update
-                db_transaction.on_commit(lambda batch_id=batch.id: broadcast_authoriser_batch_update(batch_id, 'Batch status changed to rejected'))
-            raise ValueError(
-                f"T24 submission failed for batch {batch_reference}: {exc}"
-            ) from exc
-
-        if failure_count > 0:
-            logger.error(
-                "Batch %s: %d T24 transaction(s) failed — batch REJECTED.",
-                batch_id, failure_count,
-            )
-            with db_transaction.atomic():
-                batch = Batch.objects.select_for_update().get(pk=batch_id)
-                batch.status = Batch.Status.REJECTED
-                batch.save(update_fields=['status', 'updated_at'])
-                from .realtime import broadcast_authoriser_batch_update
-                db_transaction.on_commit(lambda batch_id=batch.id: broadcast_authoriser_batch_update(batch_id, 'Batch status changed to rejected'))
-            raise ValueError(
-                f"{failure_count} transaction(s) failed in T24 for batch "
-                f"{batch_reference}. Batch has been rejected."
-            )
-
-        # All transactions succeeded — set final status to APPROVED.
-        # Guard: only overwrite PROCESSING; if something else changed the
-        # status during the T24 call (manual intervention etc.) do not clobber it.
         with db_transaction.atomic():
             batch = Batch.objects.select_for_update().get(pk=batch_id)
-            if batch.status != Batch.Status.PROCESSING:
-                logger.warning(
-                    "Batch %s: expected PROCESSING before setting APPROVED, "
-                    "found '%s' — not overwriting.",
-                    batch_id, batch.status,
-                )
+            if batch.status != Batch.Status.PENDING_APPROVAL:
                 return False
-            batch.status       = Batch.Status.APPROVED
+            batch.status = Batch.Status.APPROVED
             batch.processed_at = timezone.now()
             batch.save(update_fields=['status', 'processed_at', 'updated_at'])
             from .realtime import broadcast_authoriser_batch_update
-            db_transaction.on_commit(lambda batch_id=batch.id: broadcast_authoriser_batch_update(batch_id, 'Batch status changed to approved'))
+            from .tasks import submit_approved_batch_to_t24
+            db_transaction.on_commit(lambda batch_id=batch.id: broadcast_authoriser_batch_update(batch_id, 'Batch fully approved; T24 submission queued'))
+            db_transaction.on_commit(lambda batch_id=batch.id: submit_approved_batch_to_t24.delay(str(batch_id)))
 
-        logger.info(
-            "Batch %s TRANSITIONED to APPROVED — %d transaction(s) succeeded.",
-            batch_id, success_count,
-        )
+        logger.info("Batch %s TRANSITIONED to APPROVED; T24 submission queued.", batch_id)
         return True
 
     def reject(self, user):
