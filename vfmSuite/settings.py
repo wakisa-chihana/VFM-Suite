@@ -68,6 +68,8 @@ USE_X_FORWARDED_HOST = True
 # Application definition
 
 INSTALLED_APPS = [
+    "daphne",
+    "channels",
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
@@ -112,6 +114,24 @@ TEMPLATES = [
 ]
 
 WSGI_APPLICATION = "vfmSuite.wsgi.application"
+ASGI_APPLICATION = "vfmSuite.asgi.application"
+
+REDIS_URL = os.environ.get("REDIS_URL", os.environ.get("CELERY_BROKER_URL", "redis://127.0.0.1:6379/0"))
+CHANNEL_LAYER_BACKEND = os.environ.get("CHANNEL_LAYER_BACKEND")
+if CHANNEL_LAYER_BACKEND:
+    CHANNEL_LAYERS = {
+        "default": {
+            "BACKEND": CHANNEL_LAYER_BACKEND,
+            "CONFIG": {"hosts": [REDIS_URL]} if "redis" in CHANNEL_LAYER_BACKEND else {},
+        }
+    }
+else:
+    CHANNEL_LAYERS = {
+        "default": {
+            "BACKEND": "channels_redis.core.RedisChannelLayer" if os.environ.get("REDIS_URL") or os.environ.get("CELERY_BROKER_URL") else "channels.layers.InMemoryChannelLayer",
+            "CONFIG": {"hosts": [REDIS_URL]} if os.environ.get("REDIS_URL") or os.environ.get("CELERY_BROKER_URL") else {},
+        }
+    }
 
 
 # Database
@@ -270,6 +290,10 @@ CELERY_TASK_TIME_LIMIT = int(os.environ.get('CELERY_TASK_TIME_LIMIT', '900'))
 CELERY_TASK_SOFT_TIME_LIMIT = int(os.environ.get('CELERY_TASK_SOFT_TIME_LIMIT', '840'))
 CELERY_WORKER_PREFETCH_MULTIPLIER = int(os.environ.get('CELERY_WORKER_PREFETCH_MULTIPLIER', '1'))
 CELERY_TASK_DEFAULT_QUEUE = os.environ.get('CELERY_TASK_DEFAULT_QUEUE', 'default')
+CELERY_BEAT_SCHEDULE_FILENAME = os.environ.get(
+    'CELERY_BEAT_SCHEDULE_FILENAME',
+    str(BASE_DIR / 'runtime' / 'celerybeat' / 'celerybeat-schedule'),
+)
 CELERY_BEAT_SCHEDULE = {
     'process-approved-t24-batch-results': {
         'task': 'vfmBatchProcessing.tasks.process_approved_t24_batch_results',

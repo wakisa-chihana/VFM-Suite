@@ -17,6 +17,7 @@ from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.views.decorators.http import require_POST, require_http_methods
 from django.views.decorators.clickjacking import xframe_options_sameorigin
+from django.core.paginator import EmptyPage, Paginator
 from django.core.serializers.json import DjangoJSONEncoder
 
 from userManagement.decorators import app_view
@@ -26,6 +27,7 @@ from .models import (
     BatchT24ResultRecord,
 )
 from . import batch_services
+from .realtime import broadcast_authoriser_batch_update, broadcast_batch_update
 
 
 def _user_can_view_batch_document(user, document):
@@ -632,47 +634,112 @@ def serialize_authoriser_batch(batch, user):
     }
 
 
-def get_authoriser_batch_payload(user):
-    """Build the authoriser batch list payload used by the page and AJAX refresh."""
-    # Authorisers should see the full batch pipeline on this page, not only
-    # batches assigned to them. This includes draft, pending, approved,
-    # processing, completed, failed/rejected, and cancelled batches.
-    all_batches_list = list(
-        Batch.objects
-        .all()
-        .select_related('created_by')
-        .prefetch_related('approval_groups__members__user')
-        .distinct()
-    )
-    seen_ids = set()
-    unique_batches = []
-    for batch in all_batches_list:
-        if batch.id not in seen_ids:
-            seen_ids.add(batch.id)
-            unique_batches.append(batch)
+def get_authoriser_batch_payload(user, params=None):
+    """Build the authoriser batch list payload with server-side filtering/sorting/pagination."""
+    params = params or {}
+    qs = Batch.objects.all().select_related('created_by').prefetch_related('approval_groups__members__user').distinct()
 
-    batch_data = [serialize_authoriser_batch(batch, user) for batch in unique_batches]
+    search = (params.get('search') or '').strip()
+    if search:
+        qs = qs.filter(
+            Q(name__icontains=search) |
+            Q(reference_number__icontains=search) |
+            Q(created_by__first_name__icontains=search) |
+            Q(created_by__last_name__icontains=search) |
+            Q(created_by__username__icontains=search)
+        )
 
-    completed_batches = [batch for batch in unique_batches if batch.status == Batch.Status.COMPLETED]
+    payment_type = params.get('type') or 'all'
+    if payment_type != 'all':
+        qs = qs.filter(payment_type=payment_type)
+
+    date_filter = params.get('date') or 'all'
+    now = timezone.now()
+    if date_filter == 'today':
+        qs = qs.filter(created_at__date=now.date())
+    elif date_filter == 'week':
+        qs = qs.filter(created_at__gte=now - timedelta(days=7))
+    elif date_filter == 'month':
+        qs = qs.filter(created_at__gte=now - timedelta(days=30))
+
+    auth_status = params.get('auth_status') or 'all'
+    if auth_status == 'awaiting-me':
+        qs = qs.filter(status=Batch.Status.PENDING_APPROVAL, approval_groups__members__user=user, approval_groups__members__has_approved=False)
+    elif auth_status == 'approved':
+        qs = qs.filter(approval_groups__members__user=user, approval_groups__members__has_approved=True)
+    elif auth_status == 'pending-other':
+        qs = qs.exclude(status=Batch.Status.DRAFT).exclude(status__in=[Batch.Status.REJECTED, Batch.Status.FAILED]).exclude(approval_groups__members__user=user, approval_groups__members__has_approved=False)
+    elif auth_status == 'rejected':
+        qs = qs.filter(status__in=[Batch.Status.REJECTED, Batch.Status.FAILED])
+    elif auth_status == 'draft':
+        qs = qs.filter(status=Batch.Status.DRAFT)
+
+    qs = qs.distinct()
+    stats_qs = list(qs)
+    stats_data = [serialize_authoriser_batch(batch, user) for batch in stats_qs]
+    completed_batches = [batch for batch in stats_qs if batch.status == Batch.Status.COMPLETED]
     stats = {
-        'total': len(batch_data),
-        'awaiting_me': sum(1 for batch in batch_data if batch['myActionStatus'] == 'awaiting-me'),
-        'pending_other': sum(1 for batch in batch_data if batch['myActionStatus'] == 'pending-other'),
-        'approved': sum(1 for batch in batch_data if batch['myActionStatus'] == 'approved'),
-        'rejected': sum(1 for batch in batch_data if batch['batchStatus'] in {Batch.Status.REJECTED, Batch.Status.FAILED}),
+        'total': len(stats_data),
+        'awaiting_me': sum(1 for batch in stats_data if batch['myActionStatus'] == 'awaiting-me'),
+        'pending_other': sum(1 for batch in stats_data if batch['myActionStatus'] == 'pending-other'),
+        'approved': sum(1 for batch in stats_data if batch['myActionStatus'] == 'approved'),
+        'rejected': sum(1 for batch in stats_data if batch['batchStatus'] in {Batch.Status.REJECTED, Batch.Status.FAILED}),
         'completed': len(completed_batches),
         'completed_value_display': f"MWK {sum(batch.total_amount for batch in completed_batches):,.0f}" if completed_batches else 'MWK 0',
-        'total_value_display': f"MWK {sum(batch.total_amount for batch in unique_batches):,.0f}" if unique_batches else 'MWK 0',
+        'total_value_display': f"MWK {sum(batch.total_amount for batch in stats_qs):,.0f}" if stats_qs else 'MWK 0',
     }
-    batch_data.sort(key=lambda x: (x['myActionStatus'] != 'awaiting-me', x['created_at']), reverse=True)
-    return {'batches': batch_data, 'stats': stats, 'has_batches': bool(batch_data)}
+
+    sort = params.get('sort') or 'created_at'
+    direction = params.get('direction') or 'desc'
+    sort_map = {
+        'batch': 'name',
+        'ref': 'reference_number',
+        'amount': 'total_amount',
+        'status': 'status',
+        'created': 'created_at',
+        'submitted': 'created_at',
+    }
+    order_field = sort_map.get(sort, 'created_at')
+    if direction == 'desc':
+        order_field = f'-{order_field}'
+    qs = qs.order_by(order_field, '-created_at' if order_field != '-created_at' else '-id')
+
+    try:
+        page = max(1, int(params.get('page', 1)))
+    except (TypeError, ValueError):
+        page = 1
+    try:
+        per_page = min(100, max(1, int(params.get('per_page', 10))))
+    except (TypeError, ValueError):
+        per_page = 10
+
+    paginator = Paginator(qs, per_page)
+    try:
+        page_obj = paginator.page(page)
+    except EmptyPage:
+        page_obj = paginator.page(paginator.num_pages or 1)
+
+    batch_data = [serialize_authoriser_batch(batch, user) for batch in page_obj.object_list]
+    return {
+        'batches': batch_data,
+        'stats': stats,
+        'has_batches': paginator.count > 0,
+        'pagination': {
+            'page': page_obj.number if paginator.count else 1,
+            'per_page': per_page,
+            'total': paginator.count,
+            'pages': paginator.num_pages,
+            'has_next': page_obj.has_next(),
+            'has_previous': page_obj.has_previous(),
+        },
+    }
 
 
 @login_required
 @require_approver
 def authoriseBatchTransaction(request):
     """Display batches for the approver to review and approve"""
-    payload = get_authoriser_batch_payload(request.user)
+    payload = get_authoriser_batch_payload(request.user, {'page': 1, 'per_page': 10})
     context = {
         'batches_json': json.dumps(payload['batches'], cls=DjangoJSONEncoder),
         'stats': payload['stats'],
@@ -686,7 +753,21 @@ def authoriseBatchTransaction(request):
 @require_approver
 def api_authoriser_batch_payload(request):
     """Return fresh authoriser batch rows/stats without reloading the full page."""
-    return JsonResponse({'success': True, **get_authoriser_batch_payload(request.user)})
+    try:
+        return JsonResponse({'success': True, **get_authoriser_batch_payload(request.user, request.GET)})
+    except Exception:
+        return JsonResponse({'success': False, 'error': 'We could not load batches right now. Please retry.'}, status=500)
+
+
+@login_required
+@require_approver
+def api_authoriser_batch_item(request, batch_id):
+    """Return one fresh authoriser batch row for partial WebSocket updates."""
+    batch = get_object_or_404(
+        Batch.objects.select_related('created_by').prefetch_related('approval_groups__members__user'),
+        id=batch_id,
+    )
+    return JsonResponse({'success': True, 'batch': serialize_authoriser_batch(batch, request.user)})
 
 #========================================================================================================
 # TRANSACTIONS
@@ -925,6 +1006,7 @@ class BatchSubmitView(View):
                 batch_services.save_batch_draft(batch, data, request.user, request=request)
                 batch.refresh_from_db()
             batch = batch_services.submit_batch(batch, request.user, request=request)
+            broadcast_authoriser_batch_update(batch.id, 'Batch submitted for approval')
             return JsonResponse({
                 'success': True,
                 'batch_id': str(batch.id),
@@ -949,7 +1031,9 @@ class BatchDeleteDraftView(View):
         except Batch.DoesNotExist:
             return JsonResponse({'success': False, 'error': 'Draft not found'}, status=404)
 
+        deleted_id = batch.id
         batch.delete()
+        broadcast_batch_update(deleted_id, 'Draft deleted')
         return JsonResponse({'success': True, 'message': 'Draft deleted'})
 
 
@@ -1196,6 +1280,17 @@ def api_batch_list(request):
 
 
 @login_required
+def api_batch_item(request, batch_id):
+    """Return one batch list item for partial WebSocket updates."""
+    is_approver = is_batch_approver(request.user)
+    batch = get_object_or_404(
+        batch_services.get_batch_list_queryset(request.user, is_approver=is_approver),
+        id=batch_id,
+    )
+    return JsonResponse({'success': True, 'batch': batch_services.serialize_batch_list_item(batch)})
+
+
+@login_required
 def api_batch_stats(request):
     """API endpoint: GET /api/batches/stats/"""
     try:
@@ -1219,6 +1314,7 @@ def api_batch_submit(request, batch_id):
             batch_services.save_batch_draft(batch, data, request.user, request=request)
             batch.refresh_from_db()
         batch_services.submit_batch(batch, request.user, request=request)
+        broadcast_authoriser_batch_update(batch.id, 'Batch submitted for approval')
         return JsonResponse({'success': True, 'message': 'Batch submitted successfully'})
     except Batch.DoesNotExist:
         return JsonResponse({'success': False, 'error': 'Batch not found'}, status=404)
@@ -1266,6 +1362,7 @@ def api_batch_approve(request, batch_id):
             from .notifications import notify_batch_status_to_creator
             notify_batch_status_to_creator(batch, 'approved', request=request)
         
+        broadcast_authoriser_batch_update(batch.id, 'Batch approved')
         return JsonResponse({
             'success': True,
             'message': 'Batch approved successfully',
@@ -1318,6 +1415,7 @@ def api_batch_reject(request, batch_id):
         batch.refresh_from_db()
         from .notifications import notify_batch_status_to_creator
         notify_batch_status_to_creator(batch, 'rejected', request=request)
+        broadcast_authoriser_batch_update(batch.id, 'Batch rejected')
         return JsonResponse({
             'success': True, 
             'message': 'Batch rejected successfully',

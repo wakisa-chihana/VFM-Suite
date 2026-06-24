@@ -34,6 +34,7 @@ urlpatterns = [
     path('authoriser/transactions/batch/<uuid:batch_id>/details/', views.authoriser_batch_transaction_details, name='authoriser_batch_transaction_details'),
     path('authoriser/transactions/batch/<uuid:batch_id>/details/logs/', views.authoriser_batch_transaction_details_logs, name='authoriser_batch_logs'),
     path('authoriser/transactions/batch/data/', views.api_authoriser_batch_payload, name='authoriser_batch_transactions_data'),
+    path('authoriser/transactions/batch/data/<uuid:batch_id>/', views.api_authoriser_batch_item, name='authoriser_batch_transaction_item'),
 
 
     # Shared API
@@ -42,6 +43,7 @@ urlpatterns = [
     # List & stats API (used by batchTransactions.html)
     path('api/batches/', views.api_batch_list, name='api_batch_list'),
     path('api/batches/stats/', views.api_batch_stats, name='api_batch_stats'),
+    path('api/batches/<uuid:batch_id>/', views.api_batch_item, name='api_batch_item'),
     path('api/batches/<uuid:batch_id>/submit/', views.api_batch_submit, name='api_batch_submit'),
     path('api/batches/<uuid:batch_id>/approve/', views.api_batch_approve, name='api_batch_approve'),
     path('api/batches/<uuid:batch_id>/reject/', views.api_batch_reject, name='api_batch_reject'),

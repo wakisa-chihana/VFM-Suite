@@ -70,6 +70,8 @@
   .grid-card-visible { animation: gridCardReveal 0.3s ease-out both; }
   .animate-spin { animation: spin 0.9s linear infinite; }
   .animate-pulse { animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+  .live-row-update { animation: liveUpdateGlow 1.8s ease-out both; }
+  @keyframes liveUpdateGlow { 0% { box-shadow: inset 4px 0 0 #f97316; background-color: rgba(249,115,22,.14); } 100% { box-shadow: inset 0 0 0 transparent; background-color: transparent; } }
   
   /* Skeleton Loader Styles */
   .skel-line, .skel-block, .skel-circle {
@@ -514,15 +516,6 @@
   <!-- FILTER BAR with View Toggle -->
   <div class="animate-element-run [animation-delay:600ms] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 mb-3">
     <div class="flex flex-1 flex-col sm:flex-row items-stretch sm:items-center gap-2">
-      <div class="relative flex-1 max-w-sm">
-        <div class="absolute inset-0 bg-white/80 dark:bg-zinc-800/80 backdrop-blur-md rounded-lg border border-zinc-300 dark:border-zinc-600 shadow-sm"></div>
-        <div class="relative flex items-center">
-          <svg class="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-zinc-500 dark:text-zinc-400" fill="currentColor" viewBox="0 0 20 20">
-            <path fill-rule="evenodd" d="M9 3.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11ZM2 9a7 7 0 1 1 12.452 4.391l3.328 3.329a.75.75 0 1 1-1.06 1.06l-3.329-3.328A7 7 0 0 1 2 9Z" clip-rule="evenodd"/>
-          </svg>
-          <input type="text" id="searchInput" placeholder="Search batches (ref, description, creator)..." class="relative w-full h-8 pl-8 pr-3 rounded-lg text-xs bg-transparent text-zinc-800 dark:text-zinc-200 placeholder-zinc-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-orange-500/30 transition-all duration-200">
-        </div>
-      </div>
       
       <div class="flex items-center gap-1.5">
         <div class="relative">
@@ -625,15 +618,15 @@
           <th class="py-2 px-2 first:pl-0 w-8">
             <input type="checkbox" id="selectAllCheckbox" class="checkbox-custom rounded">
           </th>
-          <th class="py-2 px-2 cursor-pointer select-none hover:text-zinc-500 transition-colors"><div class="flex items-center gap-0.5">Batch<svg class="w-3 h-3 text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m19 9-7 7-7-7"/></svg></div></th>
-          <th class="py-2 px-2 cursor-pointer select-none hover:text-zinc-500 transition-colors"><div class="flex items-center gap-0.5">Ref<svg class="w-3 h-3 text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m19 9-7 7-7-7"/></svg></div></th>
-          <th class="py-2 px-2 cursor-pointer select-none hover:text-zinc-500 transition-colors"><div class="flex items-center gap-0.5">Amount<svg class="w-3 h-3 text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m19 9-7 7-7-7"/></svg></div></th>
+          <th class="py-2 px-2 cursor-pointer select-none hover:text-zinc-500 transition-colors sortable-header" data-sort="batch"><div class="flex items-center gap-0.5">Batch<span class="sort-indicator text-zinc-400">↕</span></div></th>
+          <th class="py-2 px-2 cursor-pointer select-none hover:text-zinc-500 transition-colors sortable-header" data-sort="ref"><div class="flex items-center gap-0.5">Ref<span class="sort-indicator text-zinc-400">↕</span></div></th>
+          <th class="py-2 px-2 cursor-pointer select-none hover:text-zinc-500 transition-colors sortable-header" data-sort="amount"><div class="flex items-center gap-0.5">Amount<span class="sort-indicator text-zinc-400">↕</span></div></th>
           <th class="py-2 px-2">Authorizers</th>
           <th class="py-2 px-2">My Action</th>
-          <th class="py-2 px-2 cursor-pointer select-none hover:text-zinc-500 transition-colors"><div class="flex items-center gap-0.5">Status<svg class="w-3 h-3 text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m19 9-7 7-7-7"/></svg></div></th>
-          <th class="py-2 px-2 cursor-pointer select-none hover:text-zinc-500 transition-colors"><div class="flex items-center gap-0.5">Created<svg class="w-3 h-3 text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m19 9-7 7-7-7"/></svg></div></th>
+          <th class="py-2 px-2 cursor-pointer select-none hover:text-zinc-500 transition-colors sortable-header" data-sort="status"><div class="flex items-center gap-0.5">Status<span class="sort-indicator text-zinc-400">↕</span></div></th>
+          <th class="py-2 px-2 cursor-pointer select-none hover:text-zinc-500 transition-colors sortable-header" data-sort="created"><div class="flex items-center gap-0.5">Created<span class="sort-indicator text-zinc-400">↕</span></div></th>
           <th class="py-2 px-2">Creator</th>
-          <th class="py-2 px-2 cursor-pointer select-none hover:text-zinc-500 transition-colors"><div class="flex items-center gap-0.5">Submitted<svg class="w-3 h-3 text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m19 9-7 7-7-7"/></svg></div></th>
+          <th class="py-2 px-2 cursor-pointer select-none hover:text-zinc-500 transition-colors sortable-header" data-sort="submitted"><div class="flex items-center gap-0.5">Submitted<span class="sort-indicator text-zinc-400">↕</span></div></th>
           <th class="py-2 px-2 last:pr-0 w-24">Actions</th>
         </tr>
       </thead>
@@ -672,6 +665,13 @@
     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
   </button>
   <div id="authPopoverContent" class="text-[10px]"></div>
+</div>
+
+<div id="tableError" class="hidden my-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-200">
+  <div class="flex items-center justify-between gap-3">
+    <span id="tableErrorMessage">We could not load batches.</span>
+    <button id="retryLoadBtn" type="button" class="rounded-lg bg-red-600 px-3 py-1 text-xs font-semibold text-white hover:bg-red-700">Retry</button>
+  </div>
 </div>
 
 <!-- Toast Container -->
@@ -843,6 +843,9 @@ document.addEventListener('DOMContentLoaded', function () {
   // ========================
   const rawBatches = JSON.parse('{{ batches_json|safe }}');
   window.batchDataCache = {};
+  let pagination = { page: 1, per_page: 10, total: rawBatches.length, pages: Math.ceil(rawBatches.length / 10) || 0 };
+  let sortState = { field: 'created', direction: 'desc' };
+  let isLoadingBatches = false;
   
   // Helper function to generate consistent colors based on batch ID
   function getIconBgColor(status) {
@@ -897,7 +900,7 @@ document.addEventListener('DOMContentLoaded', function () {
   
   // Helper Functions
   function updateStats() {
-    const total = filteredBatches.length;
+    const total = pagination.total || 0;
     const awaiting = filteredBatches.filter(b => b.myActionStatus === 'awaiting-me').length;
     const pendingOther = filteredBatches.filter(b => b.myActionStatus === 'pending-other').length;
     const approved = filteredBatches.filter(b => b.myActionStatus === 'approved').length;
@@ -1077,43 +1080,61 @@ document.addEventListener('DOMContentLoaded', function () {
     applyFilters({ preservePage: true });
   }
 
-  async function refreshAuthoriserBatches() {
-    const response = await fetch('/vfmBatchProcessing/authoriser/transactions/batch/data/', {
-      headers: { 'Accept': 'application/json' },
+  async function refreshAuthoriserBatches(options = {}) {
+    if (!options.preservePage) currentPage = 1;
+    const params = new URLSearchParams({
+      page: String(currentPage),
+      per_page: String(rowsPerPage),
+      search: document.getElementById('searchInput')?.value || '',
+      type: document.getElementById('typeFilter')?.value || 'all',
+      auth_status: document.getElementById('authStatusFilter')?.value || 'all',
+      date: document.getElementById('dateFilter')?.value || 'all',
+      sort: sortState.field,
+      direction: sortState.direction,
     });
-    const payload = await response.json();
-    if (!response.ok || !payload.success) {
-      throw new Error(payload.error || 'Could not refresh the batch list.');
+    const errorBox = document.getElementById('tableError');
+    const skeleton = document.getElementById('skeletonLoader');
+    isLoadingBatches = true;
+    if (errorBox) errorBox.classList.add('hidden');
+    if (skeleton) skeleton.classList.remove('hidden');
+    try {
+      const response = await fetch(`/vfmBatchProcessing/authoriser/transactions/batch/data/?${params.toString()}`, { headers: { 'Accept': 'application/json' } });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || !payload.success) throw new Error(payload.error || 'Could not refresh the batch list.');
+      window.batchDataCache = {};
+      allBatches = (payload.batches || []).map(normalizeBatch);
+      filteredBatches = [...allBatches];
+      pagination = payload.pagination || pagination;
+      updateStatsFromServer(payload.stats);
+      renderCurrentView();
+      updateSortIndicators();
+    } catch (error) {
+      const message = error.message || 'We could not load batches. Check your connection and retry.';
+      document.getElementById('tableErrorMessage').textContent = message;
+      if (errorBox) errorBox.classList.remove('hidden');
+      showToast(message, 'error', 7000);
+    } finally {
+      isLoadingBatches = false;
+      if (skeleton) skeleton.classList.add('hidden');
     }
-    window.batchDataCache = {};
-    allBatches = (payload.batches || []).map(normalizeBatch);
-    filteredBatches = [...allBatches];
-    applyFilters({ preservePage: true });
+  }
+
+  function updateStatsFromServer(stats) {
+    if (!stats) return updateStats();
+    document.getElementById('statTotal').innerText = stats.total || 0;
+    document.getElementById('statAwaitingMe').innerText = stats.awaiting_me || 0;
+    document.getElementById('statPendingOther').innerText = stats.pending_other || 0;
+    document.getElementById('statApproved').innerText = stats.approved || 0;
+    const completedEl = document.getElementById('statCompleted');
+    if (completedEl) completedEl.innerText = stats.completed || 0;
+    const completedValueEl = document.getElementById('statCompletedValue');
+    if (completedValueEl) completedValueEl.innerText = stats.completed_value_display || 'MWK 0';
+    const totalValueEl = document.getElementById('statTotalValue');
+    if (totalValueEl) totalValueEl.innerText = stats.total_value_display || 'MWK 0';
   }
 
   function applyFilters(options = {}) {
-    const searchTerm = document.getElementById('searchInput')?.value.toLowerCase() || '';
-    const typeFilter = document.getElementById('typeFilter')?.value || 'all';
-    const authStatusFilter = document.getElementById('authStatusFilter')?.value || 'all';
-    const dateFilter = document.getElementById('dateFilter')?.value || 'all';
-    
-    filteredBatches = allBatches.filter(batch => {
-      if (searchTerm && !batch.name.toLowerCase().includes(searchTerm) && !batch.ref.toLowerCase().includes(searchTerm) && !batch.creator.toLowerCase().includes(searchTerm)) return false;
-      if (typeFilter !== 'all' && batch.type !== typeFilter) return false;
-      if (authStatusFilter !== 'all' && batch.myActionStatus !== authStatusFilter) return false;
-      if (dateFilter !== 'all') {
-        const batchDate = new Date(batch.date);
-        const today = new Date();
-        if (dateFilter === 'today' && batchDate.toDateString() !== today.toDateString()) return false;
-        if (dateFilter === 'week') { const weekAgo = new Date(); weekAgo.setDate(today.getDate() - 7); if (batchDate < weekAgo) return false; }
-        if (dateFilter === 'month') { const monthAgo = new Date(); monthAgo.setMonth(today.getMonth() - 1); if (batchDate < monthAgo) return false; }
-      }
-      return true;
-    });
-    if (!options.preservePage) currentPage = 1;
-    setEmptyStateVisible(filteredBatches.length === 0);
-    renderCurrentView();
-    updateStats();
+    refreshAuthoriserBatches(options);
   }
   
   // Table Rendering
@@ -1121,10 +1142,8 @@ document.addEventListener('DOMContentLoaded', function () {
     const tbody = document.getElementById('tableBody');
     if (!tbody) return;
     
-    const start = (currentPage - 1) * rowsPerPage;
-    const end = start + rowsPerPage;
-    const pageBatches = filteredBatches.slice(start, end);
-    const totalPages = Math.ceil(filteredBatches.length / rowsPerPage);
+    const pageBatches = filteredBatches;
+    const totalPages = pagination.pages || 0;
     
     tbody.innerHTML = '';
     pageBatches.forEach((batch, visibleIdx) => {
@@ -1135,6 +1154,7 @@ document.addEventListener('DOMContentLoaded', function () {
       const groupProgress = totalGroups > 0 ? `${approvedGroups}/${totalGroups}` : (batch.authorizersCount || '0/0');
       const tr = document.createElement('tr');
       tr.className = `group hover:bg-zinc-50 dark:hover:bg-white/5 transition-colors duration-150 cursor-pointer ${getBatchRowClass(batch)}`;
+      tr.dataset.batchId = batch.id;
       tr.dataset.detailsUrl = batch.details_url;
       tr.title = 'Click to view full batch details';
       tr.innerHTML = `
@@ -1155,8 +1175,8 @@ document.addEventListener('DOMContentLoaded', function () {
     
     // Pagination
     const startNum = (currentPage - 1) * rowsPerPage + 1;
-    const endNum = Math.min(currentPage * rowsPerPage, filteredBatches.length);
-    document.getElementById('paginationInfo').textContent = `Showing ${startNum}–${endNum} of ${filteredBatches.length} batches`;
+    const endNum = Math.min(currentPage * rowsPerPage, pagination.total || 0);
+    document.getElementById('paginationInfo').textContent = `Showing ${startNum}–${endNum} of ${pagination.total || 0} batches`;
     
     const paginationDiv = document.getElementById('paginationNumbers');
     paginationDiv.innerHTML = '';
@@ -1164,12 +1184,12 @@ document.addEventListener('DOMContentLoaded', function () {
       const btn = document.createElement('button');
       btn.textContent = i;
       btn.className = `w-6 h-6 text-[10px] font-medium rounded transition-colors duration-150 ${i === currentPage ? 'bg-orange-600 text-white' : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800'}`;
-      btn.onclick = () => { currentPage = i; renderTable(); };
+      btn.onclick = () => { currentPage = i; refreshAuthoriserBatches({ preservePage: true }); };
       paginationDiv.appendChild(btn);
     }
     
-    document.getElementById('prevPageBtn').onclick = () => { if (currentPage > 1) { currentPage--; renderTable(); } };
-    document.getElementById('nextPageBtn').onclick = () => { if (currentPage < totalPages) { currentPage++; renderTable(); } };
+    document.getElementById('prevPageBtn').onclick = () => { if (currentPage > 1) { currentPage--; refreshAuthoriserBatches({ preservePage: true }); } };
+    document.getElementById('nextPageBtn').onclick = () => { if (currentPage < totalPages) { currentPage++; refreshAuthoriserBatches({ preservePage: true }); } };
     
     // Attach event listeners
     tbody.querySelectorAll('tr[data-details-url]').forEach(row => {
@@ -1197,10 +1217,8 @@ document.addEventListener('DOMContentLoaded', function () {
     const container = document.getElementById('gridCardsContainer');
     if (!container) return;
     
-    const start = (currentPage - 1) * rowsPerPage;
-    const end = start + rowsPerPage;
-    const pageBatches = filteredBatches.slice(start, end);
-    const totalPages = Math.ceil(filteredBatches.length / rowsPerPage);
+    const pageBatches = filteredBatches;
+    const totalPages = pagination.pages || 0;
     
     container.innerHTML = '';
     pageBatches.forEach((batch, visibleIdx) => {
@@ -1211,6 +1229,7 @@ document.addEventListener('DOMContentLoaded', function () {
       const groupProgress = totalGroups > 0 ? `${approvedGroups}/${totalGroups}` : (batch.authorizersCount || '0/0');
       const card = document.createElement('div');
       card.className = `grid-card border rounded-xl p-3 shadow-sm transition-all grid-card-visible cursor-pointer hover:border-orange-300 dark:hover:border-orange-700 ${getBatchCardClass(batch)}`;
+      card.dataset.batchId = batch.id;
       card.dataset.detailsUrl = batch.details_url;
       card.title = 'Click to view full batch details';
       card.style.animationDelay = `${visibleIdx * 0.03}s`;
@@ -1245,8 +1264,8 @@ document.addEventListener('DOMContentLoaded', function () {
     
     // Pagination
     const startNum = (currentPage - 1) * rowsPerPage + 1;
-    const endNum = Math.min(currentPage * rowsPerPage, filteredBatches.length);
-    document.getElementById('gridPaginationInfo').textContent = `Showing ${startNum}–${endNum} of ${filteredBatches.length} batches`;
+    const endNum = Math.min(currentPage * rowsPerPage, pagination.total || 0);
+    document.getElementById('gridPaginationInfo').textContent = `Showing ${startNum}–${endNum} of ${pagination.total || 0} batches`;
     
     const paginationDiv = document.getElementById('gridPaginationNumbers');
     paginationDiv.innerHTML = '';
@@ -1254,12 +1273,12 @@ document.addEventListener('DOMContentLoaded', function () {
       const btn = document.createElement('button');
       btn.textContent = i;
       btn.className = `w-6 h-6 text-[10px] font-medium rounded transition-colors duration-150 ${i === currentPage ? 'bg-orange-600 text-white' : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800'}`;
-      btn.onclick = () => { currentPage = i; renderGrid(); };
+      btn.onclick = () => { currentPage = i; refreshAuthoriserBatches({ preservePage: true }); };
       paginationDiv.appendChild(btn);
     }
     
-    document.getElementById('gridPrevPageBtn').onclick = () => { if (currentPage > 1) { currentPage--; renderGrid(); } };
-    document.getElementById('gridNextPageBtn').onclick = () => { if (currentPage < totalPages) { currentPage++; renderGrid(); } };
+    document.getElementById('gridPrevPageBtn').onclick = () => { if (currentPage > 1) { currentPage--; refreshAuthoriserBatches({ preservePage: true }); } };
+    document.getElementById('gridNextPageBtn').onclick = () => { if (currentPage < totalPages) { currentPage++; refreshAuthoriserBatches({ preservePage: true }); } };
     
     // Attach event listeners
     container.querySelectorAll('.grid-card[data-details-url]').forEach(card => {
@@ -1273,7 +1292,7 @@ document.addEventListener('DOMContentLoaded', function () {
   }
   
   function renderCurrentView() {
-    if (filteredBatches.length === 0) {
+    if ((pagination.total || 0) === 0) {
       setEmptyStateVisible(true);
       return;
     }
@@ -1328,12 +1347,76 @@ document.addEventListener('DOMContentLoaded', function () {
   }
   
   // Event Listeners
-  document.getElementById('searchInput')?.addEventListener('input', applyFilters);
-  document.getElementById('typeFilter')?.addEventListener('change', applyFilters);
-  document.getElementById('authStatusFilter')?.addEventListener('change', applyFilters);
-  document.getElementById('dateFilter')?.addEventListener('change', applyFilters);
+  let searchDebounce;
+  document.getElementById('searchInput')?.addEventListener('input', () => { clearTimeout(searchDebounce); searchDebounce = setTimeout(() => applyFilters(), 350); });
+  document.getElementById('typeFilter')?.addEventListener('change', () => applyFilters());
+  document.getElementById('authStatusFilter')?.addEventListener('change', () => applyFilters());
+  document.getElementById('dateFilter')?.addEventListener('change', () => applyFilters());
+  document.getElementById('retryLoadBtn')?.addEventListener('click', () => refreshAuthoriserBatches({ preservePage: true }));
+  document.querySelectorAll('.sortable-header').forEach(header => header.addEventListener('click', () => {
+    const field = header.dataset.sort;
+    sortState.direction = sortState.field === field && sortState.direction === 'asc' ? 'desc' : 'asc';
+    sortState.field = field;
+    applyFilters();
+  }));
+  function updateSortIndicators() {
+    document.querySelectorAll('.sortable-header').forEach(header => {
+      const indicator = header.querySelector('.sort-indicator');
+      if (indicator) indicator.textContent = header.dataset.sort === sortState.field ? (sortState.direction === 'asc' ? '↑' : '↓') : '↕';
+    });
+  }
   document.getElementById('viewTableBtn')?.addEventListener('click', () => switchView('table'));
   document.getElementById('viewGridBtn')?.addEventListener('click', () => switchView('grid'));
+
+  async function patchVisibleAuthoriserBatch(batchId, change) {
+    if (!batchId) return refreshAuthoriserBatches({ preservePage: true });
+    const visible = allBatches.some(batch => String(batch.id) === String(batchId));
+    if (change === 'deleted') {
+      allBatches = allBatches.filter(batch => String(batch.id) !== String(batchId));
+      filteredBatches = [...allBatches];
+      document.querySelectorAll(`[data-batch-id="${batchId}"]`).forEach(el => el.remove());
+      return refreshAuthoriserBatches({ preservePage: true });
+    }
+    if (!visible) return refreshAuthoriserBatches({ preservePage: true });
+    try {
+      const response = await fetch(`/vfmBatchProcessing/authoriser/transactions/batch/data/${batchId}/`, { headers: { 'Accept': 'application/json' } });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || !payload.success) throw new Error(payload.error || 'Unable to update changed batch.');
+      const normalized = normalizeBatch(payload.batch);
+      allBatches = allBatches.map(batch => String(batch.id) === String(batchId) ? normalized : batch);
+      filteredBatches = [...allBatches];
+      renderCurrentView();
+      document.querySelectorAll(`[data-batch-id="${batchId}"]`).forEach(el => el.classList.add('live-row-update'));
+    } catch (error) {
+      refreshAuthoriserBatches({ preservePage: true });
+    }
+  }
+
+  function handleAuthoriserSocketEvent(event) {
+    const payload = JSON.parse(event.data || '{}');
+    if (payload.type === 'connected') return;
+    patchVisibleAuthoriserBatch(payload.batchId, payload.change);
+  }
+
+  let liveRetryDelay = 3000;
+  let liveWarningShown = false;
+  function startRealtimeUpdates() {
+    if (!('WebSocket' in window)) return;
+    const protocol = window.location.protocol === 'https:' ? 'wss' : 'ws';
+    const socket = new WebSocket(`${protocol}://${window.location.host}/ws/vfmBatchProcessing/authoriser/batches/`);
+    socket.onopen = () => { liveRetryDelay = 3000; liveWarningShown = false; };
+    socket.onmessage = handleAuthoriserSocketEvent;
+    socket.onclose = () => {
+      if (!liveWarningShown) {
+        showToast('Live updates are reconnecting in the background. Manual retry is still available.', 'warning', 5000);
+        liveWarningShown = true;
+      }
+      setTimeout(startRealtimeUpdates, liveRetryDelay);
+      liveRetryDelay = Math.min(liveRetryDelay * 2, 60000);
+    };
+    socket.onerror = () => socket.close();
+  }
+  startRealtimeUpdates();
   
   // ========================
   // Skeleton Loader Transition
@@ -1348,12 +1431,12 @@ document.addEventListener('DOMContentLoaded', function () {
       setTimeout(() => {
         skeleton.classList.add('hidden');
         tableView.classList.remove('hidden');
-        applyFilters();
+        refreshAuthoriserBatches({ preservePage: true });
         switchView('table');
       }, 400);
     }, 1200);
   } else {
-    applyFilters();
+    refreshAuthoriserBatches({ preservePage: true });
     switchView('table');
   }
   
