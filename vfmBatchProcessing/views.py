@@ -577,8 +577,12 @@ def serialize_authoriser_batch(batch, user):
     elif batch.status in [Batch.Status.APPROVED, Batch.Status.PROCESSING, Batch.Status.PROCESSED, Batch.Status.COMPLETED]:
         member = BatchApprovalMember.objects.filter(approval_group__batch=batch, user=user).first()
         my_action_status = 'approved' if member and member.has_approved else 'pending-other'
-    elif batch.status in [Batch.Status.REJECTED, Batch.Status.FAILED]:
-        my_action_status = 'rejected'
+    elif batch.status == Batch.Status.REJECTED:
+        member = BatchApprovalMember.objects.filter(approval_group__batch=batch, user=user).first()
+        my_action_status = 'rejected' if member and not member.has_approved else ('approved' if member and member.has_approved else 'pending-other')
+    elif batch.status == Batch.Status.FAILED:
+        member = BatchApprovalMember.objects.filter(approval_group__batch=batch, user=user).first()
+        my_action_status = 'approved' if member and member.has_approved else 'pending-other'
     else:
         my_action_status = 'pending-other'
 
@@ -1006,7 +1010,6 @@ class BatchSubmitView(View):
                 batch_services.save_batch_draft(batch, data, request.user, request=request)
                 batch.refresh_from_db()
             batch = batch_services.submit_batch(batch, request.user, request=request)
-            broadcast_authoriser_batch_update(batch.id, 'Batch submitted for approval')
             return JsonResponse({
                 'success': True,
                 'batch_id': str(batch.id),
@@ -1314,7 +1317,6 @@ def api_batch_submit(request, batch_id):
             batch_services.save_batch_draft(batch, data, request.user, request=request)
             batch.refresh_from_db()
         batch_services.submit_batch(batch, request.user, request=request)
-        broadcast_authoriser_batch_update(batch.id, 'Batch submitted for approval')
         return JsonResponse({'success': True, 'message': 'Batch submitted successfully'})
     except Batch.DoesNotExist:
         return JsonResponse({'success': False, 'error': 'Batch not found'}, status=404)

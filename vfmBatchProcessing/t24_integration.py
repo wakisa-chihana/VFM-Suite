@@ -10,7 +10,7 @@ Flow
 ----
 1.  All approvers approve  →  update_approval_status() fires
 2.  send_batch_to_t24() is called inside update_approval_status():
-      a. Atomically transitions batch from PENDING_APPROVAL → PROCESSING
+      a. Atomically transitions batch from APPROVED → PROCESSING
          using SELECT FOR UPDATE + conditional UPDATE. If the batch is already
          in any other status the function raises T24SendError immediately —
          this is the primary double-send guard.
@@ -371,7 +371,7 @@ def csv_filename(batch) -> str:
 
 def _claim_batch_for_processing(batch) -> 'Batch':
     """
-    Atomically transition the batch PENDING_APPROVAL → PROCESSING.
+    Atomically transition an approved batch to PROCESSING.
     Raises T24SendError if the batch is in any other status.
     """
     from .models import Batch
@@ -379,19 +379,24 @@ def _claim_batch_for_processing(batch) -> 'Batch':
     with db_transaction.atomic():
         locked = Batch.objects.select_for_update().get(pk=batch.pk)
 
-        if locked.status != Batch.Status.PENDING_APPROVAL:
+        if locked.status not in (Batch.Status.APPROVED, Batch.Status.PENDING_APPROVAL):
             raise T24SendError(
                 f"Batch {locked.reference_number} cannot be sent to T24: "
-                f"expected status PENDING_APPROVAL but found '{locked.status}'. "
+                f"expected status APPROVED but found '{locked.status}'. "
                 f"This usually means a concurrent submission already claimed it."
             )
+        if locked.t24_csv_filename:
+            raise T24SendError(
+                f"Batch {locked.reference_number} already has T24 CSV filename "
+                f"'{locked.t24_csv_filename}', refusing duplicate upload."
+            )
 
-        locked.status = 'processing'
+        locked.status = Batch.Status.PROCESSING
         locked.save(update_fields=['status', 'updated_at'])
         from .realtime import broadcast_authoriser_batch_update
         db_transaction.on_commit(lambda batch_id=locked.id: broadcast_authoriser_batch_update(batch_id, 'Batch status changed to processing'))
         logger.info(
-            "Batch %s: atomically transitioned PENDING_APPROVAL → PROCESSING.",
+            "Batch %s: atomically transitioned to PROCESSING for T24 submission.",
             locked.reference_number,
         )
 

@@ -614,6 +614,10 @@ def submit_batch(batch: Batch, user, *, request=None) -> Batch:
 
     similar_batch_ids = [str(match['batch'].id) for match in similar_batches]
 
+    def broadcast_submission_after_commit():
+        from .realtime import broadcast_authoriser_batch_update
+        broadcast_authoriser_batch_update(batch.id, 'Batch submitted for approval')
+
     def send_notifications_after_commit():
         if send_batch_submission_notifications is None:
             logger.error(
@@ -629,6 +633,7 @@ def submit_batch(batch: Batch, user, *, request=None) -> Batch:
                 batch.id,
             )
 
+    transaction.on_commit(broadcast_submission_after_commit)
     transaction.on_commit(send_notifications_after_commit)
     return batch
 

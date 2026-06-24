@@ -112,18 +112,20 @@ def submit_approved_batch_to_t24(self, batch_id):
             batch.save(update_fields=['status', 'processing_workflow_state', 'updated_at'])
             broadcast_authoriser_batch_update(batch.id, 'Batch submitted to T24; awaiting results')
         return {'submitted': True, 'status': batch.status}
-    except Exception:
+    except Exception as exc:
         logger.exception('T24 submission failed for batch %s.', batch_id)
-        error_message = 'T24 submission failed. See worker logs for details.'
+        error_message = str(exc) or 'T24 submission failed. See worker logs for details.'
         with transaction.atomic():
             failed_batch = Batch.objects.select_for_update().get(pk=batch_id)
             if failed_batch.status in [Batch.Status.APPROVED, Batch.Status.PROCESSING]:
-                failed_batch.status = Batch.Status.FAILED
+                # Do not convert a valid approval into a rejected-looking batch.
+                # Keep it approved so Operations/Celery can retry safely; record the T24 error separately.
+                failed_batch.status = Batch.Status.APPROVED
                 failed_batch.processing_workflow_state = Batch.ProcessingWorkflowState.FAILED
                 failed_batch.t24_last_error = error_message[:2000]
                 failed_batch.t24_last_error_at = timezone.now()
                 failed_batch.save(update_fields=['status', 'processing_workflow_state', 't24_last_error', 't24_last_error_at', 'updated_at'])
-                transaction.on_commit(lambda bid=failed_batch.id: broadcast_authoriser_batch_update(bid, 'Batch status changed to failed'))
+                transaction.on_commit(lambda bid=failed_batch.id: broadcast_authoriser_batch_update(bid, 'T24 submission failed; approval remains recorded'))
         raise
 
 

@@ -942,7 +942,7 @@ document.addEventListener('DOMContentLoaded', function () {
     if (status === 'awaiting-me') return '<span class="inline-flex items-center px-2 py-0.5 text-[10px] font-medium rounded-md bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-400 animate-pulse">Requires Your Approval</span>';
     if (status === 'approved') return '<span class="inline-flex items-center px-2 py-0.5 text-[10px] font-medium rounded-md bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-400">You Approved</span>';
     if (status === 'pending-other') return '<span class="inline-flex items-center px-2 py-0.5 text-[10px] font-medium rounded-md bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-400">Awaiting Other</span>';
-    if (status === 'rejected') return '<span class="inline-flex items-center px-2 py-0.5 text-[10px] font-medium rounded-md bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400">Rejected by You</span>';
+    if (status === 'rejected') return '<span class="inline-flex items-center px-2 py-0.5 text-[10px] font-medium rounded-md bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400">Rejected</span>';
     if (status === 'draft') return '<span class="inline-flex items-center px-2 py-0.5 text-[10px] font-medium rounded-md bg-slate-100 text-slate-700 dark:bg-slate-900/40 dark:text-slate-400">Draft</span>';
     return '';
   }
@@ -1031,11 +1031,10 @@ document.addEventListener('DOMContentLoaded', function () {
       hideApprovalProgress();
       const successMessage = payload.message || `Batch "${batch.name}" approved successfully.`;
       if (payload.batch) replaceBatchRow(payload.batch);
-      showToast(successMessage, 'success');
-      refreshAuthoriserBatches().catch((refreshError) => {
+      showToast(successMessage, 'success', 6500);
+      refreshAuthoriserBatches({ preservePage: true }).catch((refreshError) => {
         console.warn('Batch list refresh failed:', refreshError);
       });
-      showApprovalSuccess(successMessage);
     } catch (error) {
       hideApprovalProgress();
       showToast(error.message || 'Approval failed. Please try again or contact Operations.', 'error', 7000);
@@ -1086,6 +1085,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
   async function refreshAuthoriserBatches(options = {}) {
     if (!options.preservePage) currentPage = 1;
+    if (options.forcePage) currentPage = options.forcePage;
     const params = new URLSearchParams({
       page: String(currentPage),
       per_page: String(rowsPerPage),
@@ -1384,7 +1384,7 @@ document.addEventListener('DOMContentLoaded', function () {
       document.querySelectorAll(`[data-batch-id="${batchId}"]`).forEach(el => { el.classList.add('live-row-exit'); setTimeout(() => el.remove(), 260); });
       return refreshAuthoriserBatches({ preservePage: true });
     }
-    if (!visible) return refreshAuthoriserBatches({ preservePage: true, highlightBatchId: batchId });
+    if (!visible) return refreshAuthoriserBatches({ preservePage: false, forcePage: 1, highlightBatchId: batchId });
     try {
       const response = await fetch(`/vfmBatchProcessing/authoriser/transactions/batch/data/${batchId}/`, { headers: { 'Accept': 'application/json' } });
       const payload = await response.json().catch(() => ({}));
@@ -1402,7 +1402,7 @@ document.addEventListener('DOMContentLoaded', function () {
   function handleAuthoriserSocketEvent(event) {
     const payload = JSON.parse(event.data || '{}');
     if (payload.type === 'connected') return;
-    patchVisibleAuthoriserBatch(payload.batchId, payload.change);
+    patchVisibleAuthoriserBatch(payload.batchId, payload.change || 'updated');
   }
 
   let liveRetryDelay = 3000;
