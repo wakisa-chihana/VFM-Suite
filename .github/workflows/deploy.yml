@@ -13,6 +13,9 @@ jobs:
   deploy:
     runs-on: self-hosted
     environment: production
+    defaults:
+      run:
+        shell: powershell
 
     steps:
       - name: Checkout repository
@@ -23,52 +26,87 @@ jobs:
           persist-credentials: true
 
       - name: Validate server prerequisites
-        shell: bash
         run: |
-          set -euo pipefail
+          $ErrorActionPreference = "Stop"
+
           docker --version
           docker compose version
-          test -f "${VFM_ENV_FILE:-C:/vfmSuite/env}" || (echo "Missing env file at ${VFM_ENV_FILE:-C:/vfmSuite/env}. Create it before deploying." && exit 1)
+
+          $envFile = "C:\vfmSuite\env\.env"
+          if (-not (Test-Path -LiteralPath $envFile)) {
+            throw "Missing environment file at $envFile. Create it before deploying."
+          }
+
+          Write-Host "Using environment file: $envFile"
 
       - name: Ensure runtime directories exist
-        run: mkdir -p collected_static media celerybeat-schedule
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force -Path "collected_static" | Out-Null
+          New-Item -ItemType Directory -Force -Path "media" | Out-Null
+          New-Item -ItemType Directory -Force -Path "celerybeat-schedule" | Out-Null
 
       - name: Validate Docker Compose configuration
-        run: docker compose config --quiet
+        run: |
+          $ErrorActionPreference = "Stop"
+          docker compose config --quiet
 
       - name: Build application image
-        run: docker compose build --pull web worker beat
+        run: |
+          $ErrorActionPreference = "Stop"
+          docker compose build --pull web worker beat
 
       - name: Run Django system checks
-        run: docker compose run --rm web python manage.py check --deploy
+        run: |
+          $ErrorActionPreference = "Stop"
+          docker compose run --rm web python manage.py check --deploy
 
       - name: Run migrations
-        run: docker compose run --rm web python manage.py migrate --noinput
+        run: |
+          $ErrorActionPreference = "Stop"
+          docker compose run --rm web python manage.py migrate --noinput
 
       - name: Collect static files
-        run: docker compose run --rm web python manage.py collectstatic --noinput
+        run: |
+          $ErrorActionPreference = "Stop"
+          docker compose run --rm web python manage.py collectstatic --noinput
 
       - name: Deploy app services
-        run: docker compose up -d --remove-orphans web worker beat redis
+        run: |
+          $ErrorActionPreference = "Stop"
+          docker compose up -d --remove-orphans web worker beat redis
 
       - name: Wait for app health
-        shell: bash
         run: |
-          set -euo pipefail
-          for i in {1..30}; do
-            if curl -fsS http://127.0.0.1:8000/ >/dev/null; then
-              echo "Application is responding on port 8000"
-              exit 0
-            fi
-            echo "Waiting for app on port 8000... ($i/30)"
-            sleep 5
-          done
-          docker compose ps
-          docker compose logs --tail=100 web worker beat redis
-          exit 1
+          $ErrorActionPreference = "Stop"
+          $healthy = $false
+
+          for ($i = 1; $i -le 30; $i++) {
+            try {
+              $response = Invoke-WebRequest -Uri "http://127.0.0.1:8000/" -UseBasicParsing -TimeoutSec 5
+              if ($response.StatusCode -ge 200 -and $response.StatusCode -lt 500) {
+                Write-Host "Application is responding on port 8000"
+                $healthy = $true
+                break
+              }
+            } catch {
+              Write-Host "Waiting for app on port 8000... ($i/30)"
+              Start-Sleep -Seconds 5
+            }
+          }
+
+          if (-not $healthy) {
+            docker compose ps
+            docker compose logs --tail=100 web worker beat redis
+            throw "Application did not become healthy on port 8000."
+          }
 
       - name: Show running containers
-        run: docker compose ps
+        run: |
+          $ErrorActionPreference = "Stop"
+          docker compose ps
 
       - name: Prune dangling Docker images
-        run: docker image prune -f
+        run: |
+          $ErrorActionPreference = "Stop"
+          docker image prune -f
