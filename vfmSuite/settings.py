@@ -68,6 +68,8 @@ USE_X_FORWARDED_HOST = True
 # Application definition
 
 INSTALLED_APPS = [
+    "daphne",
+    "channels",
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
@@ -112,6 +114,24 @@ TEMPLATES = [
 ]
 
 WSGI_APPLICATION = "vfmSuite.wsgi.application"
+ASGI_APPLICATION = "vfmSuite.asgi.application"
+
+REDIS_URL = os.environ.get("REDIS_URL", os.environ.get("CELERY_BROKER_URL", "redis://127.0.0.1:6379/0"))
+CHANNEL_LAYER_BACKEND = os.environ.get("CHANNEL_LAYER_BACKEND")
+if CHANNEL_LAYER_BACKEND:
+    CHANNEL_LAYERS = {
+        "default": {
+            "BACKEND": CHANNEL_LAYER_BACKEND,
+            "CONFIG": {"hosts": [REDIS_URL]} if "redis" in CHANNEL_LAYER_BACKEND else {},
+        }
+    }
+else:
+    CHANNEL_LAYERS = {
+        "default": {
+            "BACKEND": "channels_redis.core.RedisChannelLayer" if os.environ.get("REDIS_URL") or os.environ.get("CELERY_BROKER_URL") else "channels.layers.InMemoryChannelLayer",
+            "CONFIG": {"hosts": [REDIS_URL]} if os.environ.get("REDIS_URL") or os.environ.get("CELERY_BROKER_URL") else {},
+        }
+    }
 
 
 # Database

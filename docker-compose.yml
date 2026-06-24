@@ -8,6 +8,7 @@ x-app-base: &app-base
     DB_HOST: host.docker.internal
     CELERY_BROKER_URL: redis://redis:6379/0
     CELERY_RESULT_BACKEND: redis://redis:6379/0
+    REDIS_URL: redis://redis:6379/0
   volumes:
     - ./db.sqlite3:/app/db.sqlite3
     - ./staticfiles:/app/staticfiles
@@ -25,7 +26,7 @@ services:
       - "8000:8000"
     command: >
       sh -c "python manage.py collectstatic --noinput &&
-             gunicorn vfmSuite.wsgi:application --bind 0.0.0.0:8000 --workers 3 --timeout 120 --access-logfile - --error-logfile -"
+             daphne -b 0.0.0.0 -p 8000 vfmSuite.asgi:application"
 
   worker:
     <<: *app-base

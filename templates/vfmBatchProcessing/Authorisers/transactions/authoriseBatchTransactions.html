@@ -70,6 +70,8 @@
   .grid-card-visible { animation: gridCardReveal 0.3s ease-out both; }
   .animate-spin { animation: spin 0.9s linear infinite; }
   .animate-pulse { animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+  .live-row-update { animation: liveUpdateGlow 1.8s ease-out both; }
+  @keyframes liveUpdateGlow { 0% { box-shadow: inset 4px 0 0 #f97316; background-color: rgba(249,115,22,.14); } 100% { box-shadow: inset 0 0 0 transparent; background-color: transparent; } }
   
   /* Skeleton Loader Styles */
   .skel-line, .skel-block, .skel-circle {
@@ -514,15 +516,6 @@
   <!-- FILTER BAR with View Toggle -->
   <div class="animate-element-run [animation-delay:600ms] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 mb-3">
     <div class="flex flex-1 flex-col sm:flex-row items-stretch sm:items-center gap-2">
-      <div class="relative flex-1 max-w-sm">
-        <div class="absolute inset-0 bg-white/80 dark:bg-zinc-800/80 backdrop-blur-md rounded-lg border border-zinc-300 dark:border-zinc-600 shadow-sm"></div>
-        <div class="relative flex items-center">
-          <svg class="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-zinc-500 dark:text-zinc-400" fill="currentColor" viewBox="0 0 20 20">
-            <path fill-rule="evenodd" d="M9 3.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11ZM2 9a7 7 0 1 1 12.452 4.391l3.328 3.329a.75.75 0 1 1-1.06 1.06l-3.329-3.328A7 7 0 0 1 2 9Z" clip-rule="evenodd"/>
-          </svg>
-          <input type="text" id="searchInput" placeholder="Search batches (ref, description, creator)..." class="relative w-full h-8 pl-8 pr-3 rounded-lg text-xs bg-transparent text-zinc-800 dark:text-zinc-200 placeholder-zinc-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-orange-500/30 transition-all duration-200">
-        </div>
-      </div>
       
       <div class="flex items-center gap-1.5">
         <div class="relative">
@@ -1161,6 +1154,7 @@ document.addEventListener('DOMContentLoaded', function () {
       const groupProgress = totalGroups > 0 ? `${approvedGroups}/${totalGroups}` : (batch.authorizersCount || '0/0');
       const tr = document.createElement('tr');
       tr.className = `group hover:bg-zinc-50 dark:hover:bg-white/5 transition-colors duration-150 cursor-pointer ${getBatchRowClass(batch)}`;
+      tr.dataset.batchId = batch.id;
       tr.dataset.detailsUrl = batch.details_url;
       tr.title = 'Click to view full batch details';
       tr.innerHTML = `
@@ -1235,6 +1229,7 @@ document.addEventListener('DOMContentLoaded', function () {
       const groupProgress = totalGroups > 0 ? `${approvedGroups}/${totalGroups}` : (batch.authorizersCount || '0/0');
       const card = document.createElement('div');
       card.className = `grid-card border rounded-xl p-3 shadow-sm transition-all grid-card-visible cursor-pointer hover:border-orange-300 dark:hover:border-orange-700 ${getBatchCardClass(batch)}`;
+      card.dataset.batchId = batch.id;
       card.dataset.detailsUrl = batch.details_url;
       card.title = 'Click to view full batch details';
       card.style.animationDelay = `${visibleIdx * 0.03}s`;
@@ -1373,17 +1368,55 @@ document.addEventListener('DOMContentLoaded', function () {
   document.getElementById('viewTableBtn')?.addEventListener('click', () => switchView('table'));
   document.getElementById('viewGridBtn')?.addEventListener('click', () => switchView('grid'));
 
-  function connectBatchUpdatesSocket() {
+  async function patchVisibleAuthoriserBatch(batchId, change) {
+    if (!batchId) return refreshAuthoriserBatches({ preservePage: true });
+    const visible = allBatches.some(batch => String(batch.id) === String(batchId));
+    if (change === 'deleted') {
+      allBatches = allBatches.filter(batch => String(batch.id) !== String(batchId));
+      filteredBatches = [...allBatches];
+      document.querySelectorAll(`[data-batch-id="${batchId}"]`).forEach(el => el.remove());
+      return refreshAuthoriserBatches({ preservePage: true });
+    }
+    if (!visible) return refreshAuthoriserBatches({ preservePage: true });
+    try {
+      const response = await fetch(`/vfmBatchProcessing/authoriser/transactions/batch/data/${batchId}/`, { headers: { 'Accept': 'application/json' } });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || !payload.success) throw new Error(payload.error || 'Unable to update changed batch.');
+      const normalized = normalizeBatch(payload.batch);
+      allBatches = allBatches.map(batch => String(batch.id) === String(batchId) ? normalized : batch);
+      filteredBatches = [...allBatches];
+      renderCurrentView();
+      document.querySelectorAll(`[data-batch-id="${batchId}"]`).forEach(el => el.classList.add('live-row-update'));
+    } catch (error) {
+      refreshAuthoriserBatches({ preservePage: true });
+    }
+  }
+
+  function handleAuthoriserSocketEvent(event) {
+    const payload = JSON.parse(event.data || '{}');
+    if (payload.type === 'connected') return;
+    patchVisibleAuthoriserBatch(payload.batchId, payload.change);
+  }
+
+  let liveRetryDelay = 3000;
+  let liveWarningShown = false;
+  function startRealtimeUpdates() {
+    if (!('WebSocket' in window)) return;
     const protocol = window.location.protocol === 'https:' ? 'wss' : 'ws';
     const socket = new WebSocket(`${protocol}://${window.location.host}/ws/vfmBatchProcessing/authoriser/batches/`);
-    socket.onmessage = () => refreshAuthoriserBatches({ preservePage: true });
-    socket.onopen = () => showToast('Live batch updates connected.', 'info', 2500);
-    socket.onerror = () => showToast('Live updates are unavailable. The table can still be refreshed manually.', 'warning', 6000);
-    socket.onclose = () => setTimeout(connectBatchUpdatesSocket, 15000);
+    socket.onopen = () => { liveRetryDelay = 3000; liveWarningShown = false; };
+    socket.onmessage = handleAuthoriserSocketEvent;
+    socket.onclose = () => {
+      if (!liveWarningShown) {
+        showToast('Live updates are reconnecting in the background. Manual retry is still available.', 'warning', 5000);
+        liveWarningShown = true;
+      }
+      setTimeout(startRealtimeUpdates, liveRetryDelay);
+      liveRetryDelay = Math.min(liveRetryDelay * 2, 60000);
+    };
+    socket.onerror = () => socket.close();
   }
-  if ('WebSocket' in window) {
-    try { connectBatchUpdatesSocket(); } catch (error) { console.warn('WebSocket unavailable:', error); }
-  }
+  startRealtimeUpdates();
   
   // ========================
   // Skeleton Loader Transition

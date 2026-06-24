@@ -27,6 +27,7 @@ from .models import (
     BatchT24ResultRecord,
 )
 from . import batch_services
+from .realtime import broadcast_authoriser_batch_update, broadcast_batch_update
 
 
 def _user_can_view_batch_document(user, document):
@@ -756,6 +757,17 @@ def api_authoriser_batch_payload(request):
     except Exception:
         return JsonResponse({'success': False, 'error': 'We could not load batches right now. Please retry.'}, status=500)
 
+
+@login_required
+@require_approver
+def api_authoriser_batch_item(request, batch_id):
+    """Return one fresh authoriser batch row for partial WebSocket updates."""
+    batch = get_object_or_404(
+        Batch.objects.select_related('created_by').prefetch_related('approval_groups__members__user'),
+        id=batch_id,
+    )
+    return JsonResponse({'success': True, 'batch': serialize_authoriser_batch(batch, request.user)})
+
 #========================================================================================================
 # TRANSACTIONS
 #========================================================================================================
@@ -993,6 +1005,7 @@ class BatchSubmitView(View):
                 batch_services.save_batch_draft(batch, data, request.user, request=request)
                 batch.refresh_from_db()
             batch = batch_services.submit_batch(batch, request.user, request=request)
+            broadcast_authoriser_batch_update(batch.id, 'Batch submitted for approval')
             return JsonResponse({
                 'success': True,
                 'batch_id': str(batch.id),
@@ -1017,7 +1030,9 @@ class BatchDeleteDraftView(View):
         except Batch.DoesNotExist:
             return JsonResponse({'success': False, 'error': 'Draft not found'}, status=404)
 
+        deleted_id = batch.id
         batch.delete()
+        broadcast_batch_update(deleted_id, 'Draft deleted')
         return JsonResponse({'success': True, 'message': 'Draft deleted'})
 
 
@@ -1264,6 +1279,17 @@ def api_batch_list(request):
 
 
 @login_required
+def api_batch_item(request, batch_id):
+    """Return one batch list item for partial WebSocket updates."""
+    is_approver = is_batch_approver(request.user)
+    batch = get_object_or_404(
+        batch_services.get_batch_list_queryset(request.user, is_approver=is_approver),
+        id=batch_id,
+    )
+    return JsonResponse({'success': True, 'batch': batch_services.serialize_batch_list_item(batch)})
+
+
+@login_required
 def api_batch_stats(request):
     """API endpoint: GET /api/batches/stats/"""
     try:
@@ -1287,6 +1313,7 @@ def api_batch_submit(request, batch_id):
             batch_services.save_batch_draft(batch, data, request.user, request=request)
             batch.refresh_from_db()
         batch_services.submit_batch(batch, request.user, request=request)
+        broadcast_authoriser_batch_update(batch.id, 'Batch submitted for approval')
         return JsonResponse({'success': True, 'message': 'Batch submitted successfully'})
     except Batch.DoesNotExist:
         return JsonResponse({'success': False, 'error': 'Batch not found'}, status=404)
@@ -1334,6 +1361,7 @@ def api_batch_approve(request, batch_id):
             from .notifications import notify_batch_status_to_creator
             notify_batch_status_to_creator(batch, 'approved', request=request)
         
+        broadcast_authoriser_batch_update(batch.id, 'Batch approved')
         return JsonResponse({
             'success': True,
             'message': 'Batch approved successfully',
@@ -1386,6 +1414,7 @@ def api_batch_reject(request, batch_id):
         batch.refresh_from_db()
         from .notifications import notify_batch_status_to_creator
         notify_batch_status_to_creator(batch, 'rejected', request=request)
+        broadcast_authoriser_batch_update(batch.id, 'Batch rejected')
         return JsonResponse({
             'success': True, 
             'message': 'Batch rejected successfully',
