@@ -255,18 +255,31 @@ AUTH_USER_MODEL = 'userManagement.User'
 # Auth redirects
 LOGIN_URL = 'signin'
 
-# DEMO MAIL SETTINGS
-# These values are read from the DEMO MAIL SETTINGS block in .env by default.
+# Production email service settings
+# Configure these from environment/secrets. Example SMTP providers include
+# Microsoft 365, AWS SES, SendGrid, Mailgun, or your organisation's relay.
 EMAIL_BACKEND = os.environ.get('EMAIL_BACKEND', 'django.core.mail.backends.smtp.EmailBackend')
-EMAIL_HOST = os.environ.get('EMAIL_HOST', 'smtp.gmail.com')
+EMAIL_HOST = os.environ.get('EMAIL_HOST', '')
 EMAIL_PORT = int(os.environ.get('EMAIL_PORT', '587'))
-EMAIL_HOST_USER = os.environ.get('EMAIL_HOST_USER' )
+EMAIL_HOST_USER = os.environ.get('EMAIL_HOST_USER', '')
 EMAIL_HOST_PASSWORD = os.environ.get('EMAIL_HOST_PASSWORD', '')
 EMAIL_USE_TLS = os.environ.get('EMAIL_USE_TLS', 'True').lower() in {'1', 'true', 'yes', 'on'}
 EMAIL_USE_SSL = os.environ.get('EMAIL_USE_SSL', 'False').lower() in {'1', 'true', 'yes', 'on'}
-DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', EMAIL_HOST_USER)
-EMAIL_TIMEOUT = int(os.environ.get('EMAIL_TIMEOUT', '10'))
+if EMAIL_USE_TLS and EMAIL_USE_SSL:
+    if EMAIL_HOST.lower() in {'smtp.office365.com', 'smtp-mail.outlook.com'} or EMAIL_PORT == 587:
+        EMAIL_USE_SSL = False
+    else:
+        raise RuntimeError('EMAIL_USE_TLS and EMAIL_USE_SSL cannot both be True. Use TLS for port 587 or SSL for port 465, not both.')
+EMAIL_FORCE_IPV4 = os.environ.get('EMAIL_FORCE_IPV4', 'False').lower() in {'1', 'true', 'yes', 'on'}
+DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', EMAIL_HOST_USER or 'no-reply@visionfund.mw')
+SERVER_EMAIL = os.environ.get('SERVER_EMAIL', DEFAULT_FROM_EMAIL)
+EMAIL_SENDER_NAME = os.environ.get('EMAIL_SENDER_NAME', 'VFM Suite')
+EMAIL_REPLY_TO = os.environ.get('EMAIL_REPLY_TO', os.environ.get('REPLY_TO_EMAIL', DEFAULT_FROM_EMAIL))
+EMAIL_MESSAGE_ID_DOMAIN = os.environ.get('EMAIL_MESSAGE_ID_DOMAIN', DEFAULT_FROM_EMAIL.split('@')[-1] if '@' in DEFAULT_FROM_EMAIL else 'localhost')
+EMAIL_TIMEOUT = int(os.environ.get('EMAIL_TIMEOUT', '20'))
 EMAIL_NOTIFICATIONS = os.environ.get('EMAIL_NOTIFICATIONS', 'True').lower() in {'1', 'true', 'yes', 'on'}
+if EMAIL_NOTIFICATIONS and EMAIL_BACKEND == 'django.core.mail.backends.smtp.EmailBackend' and not EMAIL_HOST:
+    raise RuntimeError('EMAIL_HOST must be configured when EMAIL_NOTIFICATIONS=True for production SMTP delivery.')
 BATCH_APPROVAL_EMAILS_ENABLED = os.environ.get('BATCH_APPROVAL_EMAILS_ENABLED', 'True').lower() in {'1', 'true', 'yes', 'on'}
 EMAIL_TEST_RECIPIENTS = [
     email.strip()

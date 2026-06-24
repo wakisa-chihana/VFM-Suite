@@ -37,7 +37,11 @@
   .row-visible { animation: rowIn 0.35s ease-out both; }
   .grid-card-visible { animation: gridCardReveal 0.3s ease-out both; }
   .live-row-update { animation: liveUpdateGlow 1.8s ease-out both; }
-  @keyframes liveUpdateGlow { 0% { box-shadow: inset 4px 0 0 #f97316; background-color: rgba(249,115,22,.14); } 100% { box-shadow: inset 0 0 0 transparent; background-color: transparent; } }
+  .live-row-enter { animation: liveEnter 420ms cubic-bezier(.2,.8,.2,1) both; }
+  .live-row-exit { animation: liveExit 260ms ease-in both; }
+  @keyframes liveUpdateGlow { 0% { box-shadow: inset 4px 0 0 #f97316, 0 10px 24px rgba(249,115,22,.14); background-color: rgba(249,115,22,.14); transform: translateX(2px); } 100% { box-shadow: inset 0 0 0 transparent, 0 0 0 transparent; background-color: transparent; transform: translateX(0); } }
+  @keyframes liveEnter { from { opacity:0; transform: translateY(-8px) scale(.985); filter: blur(3px); } to { opacity:1; transform:none; filter:none; } }
+  @keyframes liveExit { to { opacity:0; transform: translateX(16px) scale(.98); filter: blur(2px); } }
 
   .skel-line, .skel-block, .skel-circle {
     background: linear-gradient(90deg, #e4e4e7 25%, #f4f4f5 50%, #e4e4e7 75%);
@@ -863,7 +867,7 @@ document.addEventListener('DOMContentLoaded', function () {
   }
 
   // ── Main list loader ────────────────────────────────────────────────────
-  async function loadBatchList() {
+  async function loadBatchList(highlightBatchId = null) {
     showTableState('loading');
     hideLoadError();
     try {
@@ -889,6 +893,9 @@ document.addEventListener('DOMContentLoaded', function () {
         renderPagination(d.pagination, 'gridPaginationContainer');
       }
       updateSortIndicators();
+      if (highlightBatchId) {
+        document.querySelectorAll(`[data-batch-id="${highlightBatchId}"]`).forEach(el => el.classList.add('live-row-enter'));
+      }
       showTableState('ready');
     } catch(e) {
       console.error('List fetch error:', e);
@@ -921,11 +928,11 @@ document.addEventListener('DOMContentLoaded', function () {
     const visible = (window.currentBatchPage || []).some(batch => String(batch.id) === String(batchId));
     if (change === 'deleted') {
       window.currentBatchPage = (window.currentBatchPage || []).filter(batch => String(batch.id) !== String(batchId));
-      document.querySelectorAll(`[data-batch-id="${batchId}"]`).forEach(el => el.remove());
+      document.querySelectorAll(`[data-batch-id="${batchId}"]`).forEach(el => { el.classList.add('live-row-exit'); setTimeout(() => el.remove(), 260); });
       loadBatchStats();
       return;
     }
-    if (!visible) return loadBatchStats();
+    if (!visible) { loadBatchStats(); return loadBatchList(batchId); }
     try {
       const response = await fetch(`/vfmBatchProcessing/api/batches/${batchId}/`, { headers: { 'Accept': 'application/json' } });
       const payload = await response.json().catch(() => ({}));

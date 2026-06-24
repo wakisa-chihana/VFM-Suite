@@ -71,7 +71,11 @@
   .animate-spin { animation: spin 0.9s linear infinite; }
   .animate-pulse { animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
   .live-row-update { animation: liveUpdateGlow 1.8s ease-out both; }
-  @keyframes liveUpdateGlow { 0% { box-shadow: inset 4px 0 0 #f97316; background-color: rgba(249,115,22,.14); } 100% { box-shadow: inset 0 0 0 transparent; background-color: transparent; } }
+  .live-row-enter { animation: liveEnter 420ms cubic-bezier(.2,.8,.2,1) both; }
+  .live-row-exit { animation: liveExit 260ms ease-in both; }
+  @keyframes liveUpdateGlow { 0% { box-shadow: inset 4px 0 0 #f97316, 0 10px 24px rgba(249,115,22,.14); background-color: rgba(249,115,22,.14); transform: translateX(2px); } 100% { box-shadow: inset 0 0 0 transparent, 0 0 0 transparent; background-color: transparent; transform: translateX(0); } }
+  @keyframes liveEnter { from { opacity:0; transform: translateY(-8px) scale(.985); filter: blur(3px); } to { opacity:1; transform:none; filter:none; } }
+  @keyframes liveExit { to { opacity:0; transform: translateX(16px) scale(.98); filter: blur(2px); } }
   
   /* Skeleton Loader Styles */
   .skel-line, .skel-block, .skel-circle {
@@ -1108,6 +1112,9 @@ document.addEventListener('DOMContentLoaded', function () {
       updateStatsFromServer(payload.stats);
       renderCurrentView();
       updateSortIndicators();
+      if (options.highlightBatchId) {
+        document.querySelectorAll(`[data-batch-id="${options.highlightBatchId}"]`).forEach(el => el.classList.add('live-row-enter'));
+      }
     } catch (error) {
       const message = error.message || 'We could not load batches. Check your connection and retry.';
       document.getElementById('tableErrorMessage').textContent = message;
@@ -1374,10 +1381,10 @@ document.addEventListener('DOMContentLoaded', function () {
     if (change === 'deleted') {
       allBatches = allBatches.filter(batch => String(batch.id) !== String(batchId));
       filteredBatches = [...allBatches];
-      document.querySelectorAll(`[data-batch-id="${batchId}"]`).forEach(el => el.remove());
+      document.querySelectorAll(`[data-batch-id="${batchId}"]`).forEach(el => { el.classList.add('live-row-exit'); setTimeout(() => el.remove(), 260); });
       return refreshAuthoriserBatches({ preservePage: true });
     }
-    if (!visible) return refreshAuthoriserBatches({ preservePage: true });
+    if (!visible) return refreshAuthoriserBatches({ preservePage: true, highlightBatchId: batchId });
     try {
       const response = await fetch(`/vfmBatchProcessing/authoriser/transactions/batch/data/${batchId}/`, { headers: { 'Accept': 'application/json' } });
       const payload = await response.json().catch(() => ({}));

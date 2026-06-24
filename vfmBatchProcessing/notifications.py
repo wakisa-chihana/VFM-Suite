@@ -1,6 +1,7 @@
 import logging
 import socket
 from email.mime.image import MIMEImage
+from email.utils import formataddr, make_msgid
 from pathlib import Path
 from typing import Iterable, Optional
 
@@ -288,7 +289,7 @@ class IPv4SMTPEmailBackend(EmailBackend):
 
 
 def _get_email_connection():
-    if getattr(settings, 'EMAIL_FORCE_IPV4', True):
+    if getattr(settings, 'EMAIL_FORCE_IPV4', False):
         return IPv4SMTPEmailBackend(
             host=getattr(settings, 'EMAIL_HOST', None),
             port=getattr(settings, 'EMAIL_PORT', None),
@@ -300,6 +301,61 @@ def _get_email_connection():
             fail_silently=False,
         )
     return get_connection(fail_silently=False)
+
+
+def _production_from_email():
+    sender_email = getattr(settings, 'DEFAULT_FROM_EMAIL', '') or getattr(settings, 'SERVER_EMAIL', '')
+    sender_name = getattr(settings, 'EMAIL_SENDER_NAME', '') or ''
+    return formataddr((sender_name, sender_email)) if sender_name else sender_email
+
+
+def _reply_to_list():
+    reply_to = (getattr(settings, 'EMAIL_REPLY_TO', '') or '').strip()
+    return [reply_to] if reply_to else None
+
+
+def _message_headers(category):
+    domain = getattr(settings, 'EMAIL_MESSAGE_ID_DOMAIN', 'localhost') or 'localhost'
+    return {
+        'Message-ID': make_msgid(domain=domain),
+        'X-VFM-Notification': category,
+        'Auto-Submitted': 'auto-generated',
+    }
+
+
+def _build_html_message(subject, template, context, recipients, *, category='batch'):
+    html_body = render_to_string(template, context)
+    text_body = strip_tags(html_body)
+    message = EmailMultiAlternatives(
+        subject=subject,
+        body=text_body,
+        from_email=_production_from_email(),
+        to=recipients,
+        reply_to=_reply_to_list(),
+        headers=_message_headers(category),
+    )
+    message.attach_alternative(html_body, 'text/html')
+    _attach_inline_images(message)
+    return message
+
+
+def _send_messages(messages, *, context_label='', raise_on_failure=False):
+    if not messages:
+        return 0
+    try:
+        connection = _get_email_connection()
+        sent_count = connection.send_messages(messages) or 0
+        logger.info('Sent %s email(s)%s via EMAIL_HOST=%r', sent_count, f' for {context_label}' if context_label else '', getattr(settings, 'EMAIL_HOST', ''))
+        return sent_count
+    except socket.gaierror as exc:
+        logger.exception('Failed to resolve EMAIL_HOST=%r while sending %s email(s).', getattr(settings, 'EMAIL_HOST', ''), context_label or 'notification')
+        if raise_on_failure:
+            raise EmailDeliveryError(f'Could not resolve email host {getattr(settings, "EMAIL_HOST", "")}') from exc
+    except Exception as exc:
+        logger.exception('Failed to send %s email(s) using EMAIL_HOST=%r', context_label or 'notification', getattr(settings, 'EMAIL_HOST', ''))
+        if raise_on_failure:
+            raise EmailDeliveryError(f'Could not send {context_label or "notification"} email(s)') from exc
+    return 0
 
 
 def notify_assigned_approvers(batch, *, request=None, raise_on_failure=False):
@@ -339,43 +395,23 @@ def notify_assigned_approvers(batch, *, request=None, raise_on_failure=False):
             'total_amount': f'MWK {batch.total_amount:,.2f}',
         }
         subject = f'Approval required: {batch.reference_number}'
-        html_body = render_to_string(BATCH_APPROVAL_REQUEST_TEMPLATE, context)
-        text_body = strip_tags(html_body)
-        message = EmailMultiAlternatives(
-            subject=subject,
-            body=text_body,
-            from_email=getattr(settings, 'DEFAULT_FROM_EMAIL', None),
-            to=_resolve_recipients([recipient]),
+        message = _build_html_message(
+            subject,
+            BATCH_APPROVAL_REQUEST_TEMPLATE,
+            context,
+            _resolve_recipients([recipient]),
+            category='batch-approval-request',
         )
-        message.attach_alternative(html_body, 'text/html')
-        _attach_inline_images(message)
         messages.append((message, recipient))
 
     if not messages:
         return 0
 
-    try:
-        connection = _get_email_connection()
-        sent_count = connection.send_messages([message for message, _recipient in messages]) or 0
-    except socket.gaierror as exc:
-        logger.exception(
-            'Failed to resolve EMAIL_HOST=%r while sending batch approval emails for batch %s. '
-            'Check .env EMAIL_HOST, DNS/network access, or set BATCH_APPROVAL_EMAILS_ENABLED=False to disable notifications.',
-            getattr(settings, 'EMAIL_HOST', ''),
-            batch.id,
-        )
-        if raise_on_failure:
-            raise EmailDeliveryError(f'Could not resolve email host {getattr(settings, "EMAIL_HOST", "")}') from exc
-        return 0
-    except Exception as exc:
-        logger.exception(
-            'Failed to send batch approval emails for batch %s using EMAIL_HOST=%r',
-            batch.id,
-            getattr(settings, 'EMAIL_HOST', ''),
-        )
-        if raise_on_failure:
-            raise EmailDeliveryError(f'Could not send batch approval emails for batch {batch.id}') from exc
-        return 0
+    sent_count = _send_messages(
+        [message for message, _recipient in messages],
+        context_label=f'batch approval request batch={batch.id}',
+        raise_on_failure=raise_on_failure,
+    )
 
     try:
         notify_approvers_batch_submitted(batch)
@@ -398,25 +434,17 @@ def _resolve_recipients(recipients):
 def _send_html_email(subject, template, context, recipients):
     recipients = _resolve_recipients(recipients)
     sent_count = 0
-    html_body = render_to_string(template, context)
-    text_body = strip_tags(html_body)
-    for recipient in recipients:
-        try:
-            message = EmailMultiAlternatives(
-                subject=subject,
-                body=text_body,
-                from_email=getattr(settings, 'DEFAULT_FROM_EMAIL', None),
-                to=[recipient],
-            )
-            message.attach_alternative(html_body, 'text/html')
-            _attach_inline_images(message)
-            message.send(fail_silently=False)
-            sent_count += 1
-        except socket.gaierror:
-            logger.exception('Failed to resolve EMAIL_HOST=%r while sending email %r.', getattr(settings, 'EMAIL_HOST', ''), subject)
-        except Exception:
-            logger.exception('Failed to send email %r to %s using EMAIL_HOST=%r', subject, recipient, getattr(settings, 'EMAIL_HOST', ''))
-    return sent_count
+    messages = [
+        _build_html_message(
+            subject,
+            template,
+            context,
+            [recipient],
+            category='batch-notification',
+        )
+        for recipient in recipients
+    ]
+    return _send_messages(messages, context_label=subject)
 
 
 def notify_batch_status_to_creator(batch, status, *, request=None):
