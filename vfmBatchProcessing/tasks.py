@@ -2,7 +2,6 @@ import hashlib
 import logging
 
 from celery import shared_task
-from django.core.files.base import ContentFile
 from django.db import transaction
 from django.db.models import Prefetch
 from django.utils import timezone
@@ -185,18 +184,18 @@ def process_approved_t24_batch_results(self):
                     result_file_name = result_path.rsplit('/', 1)[-1]
                     inserted_count = insert_t24_result_records(locked, submission, results, result_file_name)
                     success_count, failure_count = apply_results_to_transactions(locked, results)
+                    results_bytes = results_content.encode('utf-8')
                     submission.results_content = results_content
+                    submission.results_file_data = results_bytes
                     submission.results_filename = result_file_name
-                    submission.results_sha256 = hashlib.sha256(results_content.encode('utf-8')).hexdigest()
-                    if not submission.results_file:
-                        submission.results_file.save(result_file_name, ContentFile(results_content.encode('utf-8')), save=False)
+                    submission.results_sha256 = hashlib.sha256(results_bytes).hexdigest()
                     submission.results_received_at = timezone.now()
                     submission.last_checked_at = timezone.now()
                     submission.completed_at = timezone.now()
                     submission.status = BatchT24Submission.Status.RESULTS_APPLIED
                     submission.error_message = '' if failure_count == 0 else f'{failure_count} T24 transaction(s) failed.'
                     submission.save(update_fields=[
-                        'results_content', 'results_file', 'results_filename', 'results_sha256',
+                        'results_content', 'results_file_data', 'results_filename', 'results_sha256',
                         'results_received_at', 'last_checked_at', 'completed_at',
                         'status', 'error_message', 'updated_at',
                     ])

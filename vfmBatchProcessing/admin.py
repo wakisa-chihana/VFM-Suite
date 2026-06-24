@@ -1037,7 +1037,7 @@ class BatchApproverAdmin(admin.ModelAdmin):
 class BatchT24SubmissionAdmin(AllowBatchTestDeleteMixin, admin.ModelAdmin):
     list_display = [
         "batch_link", "csv_filename", "status_display", "transaction_count",
-        "uploaded_at", "completed_at", "csv_hash_short",
+        "uploaded_at", "completed_at", "csv_hash_short", "results_file_size_display",
     ]
     list_filter = ["status", "uploaded_at", "completed_at", "created_at"]
     search_fields = [
@@ -1049,7 +1049,7 @@ class BatchT24SubmissionAdmin(AllowBatchTestDeleteMixin, admin.ModelAdmin):
         "id", "batch", "csv_filename", "remote_path", "csv_sha256",
         "csv_message_display", "transaction_count", "status", "uploaded_at",
         "results_received_at", "completed_at", "last_checked_at",
-        "error_message", "results_file", "results_filename", "results_sha256", "results_content_display", "created_at", "updated_at",
+        "error_message", "results_filename", "results_sha256", "results_file_size_display", "results_content_display", "created_at", "updated_at",
     ]
     fieldsets = (
         ("Submission", {
@@ -1060,7 +1060,7 @@ class BatchT24SubmissionAdmin(AllowBatchTestDeleteMixin, admin.ModelAdmin):
             "classes": ("wide",),
         }),
         ("T24 result", {
-            "fields": ("results_file", "results_filename", "results_sha256", "results_content_display", "error_message"),
+            "fields": ("results_filename", "results_sha256", "results_file_size_display", "results_content_display", "error_message"),
             "classes": ("wide",),
         }),
         ("Timeline", {
@@ -1097,6 +1097,17 @@ class BatchT24SubmissionAdmin(AllowBatchTestDeleteMixin, admin.ModelAdmin):
             "background:#f9fafb;border:1px solid #e5e7eb;border-radius:6px;"
             f"padding:10px;max-height:420px;overflow:auto;'>{obj.csv_message}</pre>"
         ) if obj.csv_message else "—"
+
+    @admin.display(description="Result file size")
+    def results_file_size_display(self, obj):
+        if obj.results_file_data:
+            size = len(obj.results_file_data)
+            if size >= 1024 * 1024:
+                return f"{size / (1024 * 1024):.1f} MB"
+            if size >= 1024:
+                return f"{size / 1024:.1f} KB"
+            return f"{size} bytes"
+        return "—"
 
     @admin.display(description="T24 results content")
     def results_content_display(self, obj):
