@@ -81,6 +81,18 @@ class Batch(models.Model):
         FAILED           = 'failed',           'Failed'
         CANCELLED        = 'cancelled',        'Cancelled'
 
+    class ApprovalWorkflowState(models.TextChoices):
+        DRAFT = 'draft', 'Draft'
+        PENDING = 'pending', 'Pending Approval'
+        FULLY_APPROVED = 'fully_approved', 'Fully Approved'
+        REJECTED = 'rejected', 'Rejected'
+        CANCELLED = 'cancelled', 'Cancelled'
+
+    class ProcessingWorkflowState(models.TextChoices):
+        PROCESSING = 'processing', 'Processing'
+        COMPLETED = 'completed', 'Completed'
+        FAILED = 'failed', 'Failed'
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     name = models.CharField(max_length=200, default='Untitled Batch')
     reference_number = models.CharField(max_length=50, unique=True, blank=True)
@@ -103,6 +115,21 @@ class Batch(models.Model):
     invalid_transactions = models.PositiveIntegerField(default=0)
 
     status = models.CharField(max_length=50, choices=Status.choices, default=Status.DRAFT)
+    approval_workflow_state = models.CharField(
+        max_length=30,
+        choices=ApprovalWorkflowState.choices,
+        default=ApprovalWorkflowState.DRAFT,
+        db_index=True,
+    )
+    processing_workflow_state = models.CharField(
+        max_length=30,
+        choices=ProcessingWorkflowState.choices,
+        default=ProcessingWorkflowState.PROCESSING,
+        db_index=True,
+    )
+    t24_last_error = models.TextField(blank=True, default='')
+    t24_last_error_at = models.DateTimeField(null=True, blank=True)
+    t24_submission_queued_at = models.DateTimeField(null=True, blank=True)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='batches')
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -187,6 +214,8 @@ class Batch(models.Model):
         if self.status != self.Status.DRAFT:
             raise ValueError(f"Cannot submit batch with status {self.status}")
         self.status = self.Status.PENDING_APPROVAL
+        self.approval_workflow_state = self.ApprovalWorkflowState.PENDING
+        self.processing_workflow_state = self.ProcessingWorkflowState.PROCESSING
         self.submitted_at = timezone.now()
         self.save()
 
@@ -261,9 +290,15 @@ class Batch(models.Model):
             batch = Batch.objects.select_for_update().get(pk=batch_id)
             if batch.status != Batch.Status.PENDING_APPROVAL:
                 return False
+            if batch.t24_submission_queued_at:
+                logger.info('Batch %s T24 submission already queued/started; skipping duplicate queue.', batch_id)
+                return False
             batch.status = Batch.Status.APPROVED
+            batch.approval_workflow_state = Batch.ApprovalWorkflowState.FULLY_APPROVED
+            batch.processing_workflow_state = Batch.ProcessingWorkflowState.PROCESSING
+            batch.t24_submission_queued_at = timezone.now()
             batch.processed_at = timezone.now()
-            batch.save(update_fields=['status', 'processed_at', 'updated_at'])
+            batch.save(update_fields=['status', 'approval_workflow_state', 'processing_workflow_state', 't24_submission_queued_at', 'processed_at', 'updated_at'])
             from .realtime import broadcast_authoriser_batch_update
             from .tasks import submit_approved_batch_to_t24
             db_transaction.on_commit(lambda batch_id=batch.id: broadcast_authoriser_batch_update(batch_id, 'Batch fully approved; T24 submission queued'))
@@ -277,6 +312,8 @@ class Batch(models.Model):
         if self.status not in (self.Status.PENDING_APPROVAL, self.Status.PROCESSING):
             raise ValueError(f"Cannot reject batch with status {self.status}")
         self.status = self.Status.REJECTED
+        self.approval_workflow_state = self.ApprovalWorkflowState.REJECTED
+        self.processing_workflow_state = self.ProcessingWorkflowState.FAILED
         self.save()
 
     def process_batch(self, user):
@@ -284,6 +321,7 @@ class Batch(models.Model):
         if self.status != self.Status.APPROVED:
             raise ValueError(f"Cannot process batch with status {self.status}")
         self.status = self.Status.PROCESSED
+        self.processing_workflow_state = self.ProcessingWorkflowState.COMPLETED
         self.processed_at = timezone.now()
         self.save()
 

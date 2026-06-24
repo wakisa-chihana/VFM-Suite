@@ -1334,8 +1334,25 @@ def api_batch_approve(request, batch_id):
     try:
         logger.info(f"api_batch_approve: User {request.user.id} approving batch {batch_id}")
         
+        if not is_batch_approver(request.user):
+            return JsonResponse({'success': False, 'error': 'You are not configured as an active batch approver.'}, status=403)
+
         batch = Batch.objects.get(id=batch_id)
         logger.info(f"api_batch_approve: Found batch {batch.id}, current status={batch.status}")
+        if batch.status != Batch.Status.PENDING_APPROVAL:
+            already_approved = BatchApprovalMember.objects.filter(approval_group__batch=batch, user=request.user, has_approved=True).exists()
+            if already_approved:
+                return JsonResponse({
+                    'success': True,
+                    'message': 'Your approval was already recorded.',
+                    'alreadyApproved': True,
+                    'batch_status': batch.status,
+                    'batch_status_label': batch.get_status_display(),
+                    'batch': serialize_authoriser_batch(batch, request.user),
+                })
+            return JsonResponse({'success': False, 'error': f'Batch is not awaiting approval. Current status: {batch.get_status_display()}.'}, status=409)
+        if batch.created_by_id == request.user.id:
+            return JsonResponse({'success': False, 'error': 'Creators cannot approve their own batch.'}, status=403)
         
         # Get ALL unapproved members for this user in this batch (could be in multiple groups)
         unapproved_members = BatchApprovalMember.objects.select_related('approval_group__batch', 'user').filter(
@@ -1348,7 +1365,16 @@ def api_batch_approve(request, batch_id):
         
         if not unapproved_members.exists():
             logger.warning(f"api_batch_approve: No pending approval found for batch {batch_id}")
-            return JsonResponse({'success': False, 'error': 'No pending approval found for this batch'}, status=442)
+            if BatchApprovalMember.objects.filter(approval_group__batch=batch, user=request.user, has_approved=True).exists():
+                return JsonResponse({
+                    'success': True,
+                    'message': 'Your approval was already recorded.',
+                    'alreadyApproved': True,
+                    'batch_status': batch.status,
+                    'batch_status_label': batch.get_status_display(),
+                    'batch': serialize_authoriser_batch(batch, request.user),
+                })
+            return JsonResponse({'success': False, 'error': 'No pending approval found for this batch'}, status=403)
         
         # Approve all unapproved members for this user in this batch
         for approval_member in unapproved_members:

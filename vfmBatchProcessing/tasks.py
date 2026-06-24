@@ -82,26 +82,47 @@ def submit_approved_batch_to_t24(self, batch_id):
     """Submit an approved batch to T24 outside the user approval request."""
     from .t24_integration import send_batch_to_t24
 
-    batch = Batch.objects.get(pk=batch_id)
-    if batch.status != Batch.Status.APPROVED:
-        logger.info('Skipping T24 submit for batch %s because status is %s.', batch_id, batch.status)
-        return {'submitted': False, 'status': batch.status}
+    with transaction.atomic():
+        batch = Batch.objects.select_for_update().get(pk=batch_id)
+        if batch.t24_csv_filename:
+            logger.warning(
+                'Skipping duplicate T24 upload for batch %s because t24_csv_filename is already set to %s.',
+                batch_id,
+                batch.t24_csv_filename,
+            )
+            transaction.on_commit(lambda bid=batch.id: broadcast_authoriser_batch_update(bid, 'Batch already submitted to T24; awaiting results'))
+            return {'submitted': False, 'duplicate_prevented': True, 'status': batch.status, 't24_csv_filename': batch.t24_csv_filename}
+        if batch.status != Batch.Status.APPROVED:
+            logger.info('Skipping T24 submit for batch %s because status is %s.', batch_id, batch.status)
+            return {'submitted': False, 'status': batch.status}
+        batch.processing_workflow_state = Batch.ProcessingWorkflowState.PROCESSING
+        batch.t24_submission_queued_at = batch.t24_submission_queued_at or timezone.now()
+        batch.t24_last_error = ''
+        batch.t24_last_error_at = None
+        batch.save(update_fields=['processing_workflow_state', 't24_submission_queued_at', 't24_last_error', 't24_last_error_at', 'updated_at'])
+        transaction.on_commit(lambda bid=batch.id: broadcast_authoriser_batch_update(bid, 'Submitting batch to T24'))
 
     try:
+        batch = Batch.objects.get(pk=batch_id)
         send_batch_to_t24(batch, wait_for_results=False)
         batch.refresh_from_db()
         if batch.status == Batch.Status.PROCESSING:
             batch.status = Batch.Status.APPROVED
-            batch.save(update_fields=['status', 'updated_at'])
+            batch.processing_workflow_state = Batch.ProcessingWorkflowState.PROCESSING
+            batch.save(update_fields=['status', 'processing_workflow_state', 'updated_at'])
             broadcast_authoriser_batch_update(batch.id, 'Batch submitted to T24; awaiting results')
         return {'submitted': True, 'status': batch.status}
     except Exception:
         logger.exception('T24 submission failed for batch %s.', batch_id)
+        error_message = 'T24 submission failed. See worker logs for details.'
         with transaction.atomic():
             failed_batch = Batch.objects.select_for_update().get(pk=batch_id)
             if failed_batch.status in [Batch.Status.APPROVED, Batch.Status.PROCESSING]:
                 failed_batch.status = Batch.Status.FAILED
-                failed_batch.save(update_fields=['status', 'updated_at'])
+                failed_batch.processing_workflow_state = Batch.ProcessingWorkflowState.FAILED
+                failed_batch.t24_last_error = error_message[:2000]
+                failed_batch.t24_last_error_at = timezone.now()
+                failed_batch.save(update_fields=['status', 'processing_workflow_state', 't24_last_error', 't24_last_error_at', 'updated_at'])
                 transaction.on_commit(lambda bid=failed_batch.id: broadcast_authoriser_batch_update(bid, 'Batch status changed to failed'))
         raise
 

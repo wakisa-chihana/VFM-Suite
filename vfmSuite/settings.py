@@ -178,7 +178,17 @@ if ALLOW_SQLITE_FALLBACK:
                 "init_command": "PRAGMA journal_mode=WAL;PRAGMA busy_timeout=20000;",
             },
         }
-
+# Log which database is active at startup
+_db_engine = DATABASES["default"]["ENGINE"]
+if "postgresql" in _db_engine:
+    _db_name = DATABASES["default"].get("NAME", "unknown")
+    _db_host = DATABASES["default"].get("HOST", "localhost")
+    print(f"Database: PostgreSQL  |  name={_db_name}  |  host={_db_host}")
+elif "sqlite3" in _db_engine:
+    _db_path = DATABASES["default"].get("NAME", "unknown")
+    print(f"Database: SQLite  |  path={_db_path}")
+else:
+    print(f"Database: {_db_engine}")
 
 # Password validation
 # https://docs.djangoproject.com/en/5.2/ref/settings/#auth-password-validators
