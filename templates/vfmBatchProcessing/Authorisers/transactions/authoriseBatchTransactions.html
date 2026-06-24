@@ -575,7 +575,7 @@
 
 <!-- SKELETON LOADER -->
 <div id="skeletonLoader" class="space-y-0">
-  <div class="overflow-x-hidden overflow-y-auto w-full" style="max-height:600px;">
+  <div class="overflow-x-hidden overflow-y-auto w-full" style="height:320px; max-height:320px;">
     <table class="w-full text-left border-collapse">
       <thead>
         <tr class="border-b border-zinc-200 dark:border-zinc-800">
@@ -615,7 +615,7 @@
 
 <!-- ACTUAL TABLE CONTENT -->
 <div id="tableViewContainer" class="hidden">
-  <div class="overflow-y-auto overflow-x-hidden w-full" style="max-height:600px;" id="tableScroll">
+  <div class="overflow-y-auto overflow-x-hidden w-full" style="height:320px; max-height:320px;" id="tableScroll">
     <table class="w-full text-left border-collapse">
       <thead class="sticky top-0 z-10 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-sm">
         <tr class="border-b border-zinc-200 dark:border-zinc-800 text-[11px] font-medium text-zinc-800 dark:text-white">
@@ -649,7 +649,7 @@
 
 <!-- GRID VIEW CONTAINER -->
 <div id="gridViewContainer" class="hidden">
-  <div class="grid-scroll-area" style="max-height:600px; overflow-y:auto;">
+  <div class="grid-scroll-area" style="height:320px; max-height:320px; overflow-y:auto;">
     <div id="gridCardsContainer" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
   </div>
   <div class="flex items-center justify-between py-2.5 border-t border-zinc-200 dark:border-zinc-800 mt-2">
@@ -1375,6 +1375,16 @@ document.addEventListener('DOMContentLoaded', function () {
   document.getElementById('viewTableBtn')?.addEventListener('click', () => switchView('table'));
   document.getElementById('viewGridBtn')?.addEventListener('click', () => switchView('grid'));
 
+  const pendingRealtimeTimers = new Map();
+  function scheduleAuthoriserPatch(batchId, change) {
+    if (!batchId) return refreshAuthoriserBatches({ preservePage: true });
+    clearTimeout(pendingRealtimeTimers.get(batchId));
+    pendingRealtimeTimers.set(batchId, setTimeout(() => {
+      pendingRealtimeTimers.delete(batchId);
+      patchVisibleAuthoriserBatch(batchId, change);
+    }, 450));
+  }
+
   async function patchVisibleAuthoriserBatch(batchId, change) {
     if (!batchId) return refreshAuthoriserBatches({ preservePage: true });
     const visible = allBatches.some(batch => String(batch.id) === String(batchId));
@@ -1384,25 +1394,30 @@ document.addEventListener('DOMContentLoaded', function () {
       document.querySelectorAll(`[data-batch-id="${batchId}"]`).forEach(el => { el.classList.add('live-row-exit'); setTimeout(() => el.remove(), 260); });
       return refreshAuthoriserBatches({ preservePage: true });
     }
-    if (!visible) return refreshAuthoriserBatches({ preservePage: false, forcePage: 1, highlightBatchId: batchId });
     try {
       const response = await fetch(`/vfmBatchProcessing/authoriser/transactions/batch/data/${batchId}/`, { headers: { 'Accept': 'application/json' } });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok || !payload.success) throw new Error(payload.error || 'Unable to update changed batch.');
       const normalized = normalizeBatch(payload.batch);
-      allBatches = allBatches.map(batch => String(batch.id) === String(batchId) ? normalized : batch);
+      if (visible) allBatches = allBatches.map(batch => String(batch.id) === String(batchId) ? normalized : batch);
+      else allBatches = [normalized, ...allBatches.filter(batch => String(batch.id) !== String(batchId))];
       filteredBatches = [...allBatches];
+      if (!visible) {
+        currentPage = 1;
+        await refreshAuthoriserBatches({ preservePage: true, forcePage: 1, highlightBatchId: batchId });
+        return;
+      }
       renderCurrentView();
       document.querySelectorAll(`[data-batch-id="${batchId}"]`).forEach(el => el.classList.add('live-row-update'));
     } catch (error) {
-      refreshAuthoriserBatches({ preservePage: true });
+      refreshAuthoriserBatches({ preservePage: !visible, forcePage: visible ? undefined : 1, highlightBatchId: batchId });
     }
   }
 
   function handleAuthoriserSocketEvent(event) {
     const payload = JSON.parse(event.data || '{}');
     if (payload.type === 'connected') return;
-    patchVisibleAuthoriserBatch(payload.batchId, payload.change || 'updated');
+    scheduleAuthoriserPatch(payload.batchId, payload.change || 'updated');
   }
 
   let liveRetryDelay = 3000;
