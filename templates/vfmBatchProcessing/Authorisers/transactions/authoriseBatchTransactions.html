@@ -1402,13 +1402,10 @@ document.addEventListener('DOMContentLoaded', function () {
       if (visible) allBatches = allBatches.map(batch => String(batch.id) === String(batchId) ? normalized : batch);
       else allBatches = [normalized, ...allBatches.filter(batch => String(batch.id) !== String(batchId))];
       filteredBatches = [...allBatches];
-      if (!visible) {
-        currentPage = 1;
-        await refreshAuthoriserBatches({ preservePage: true, forcePage: 1, highlightBatchId: batchId });
-        return;
-      }
+      if (!visible) currentPage = 1;
       renderCurrentView();
-      document.querySelectorAll(`[data-batch-id="${batchId}"]`).forEach(el => el.classList.add('live-row-update'));
+      document.querySelectorAll(`[data-batch-id="${batchId}"]`).forEach(el => el.classList.add(visible ? 'live-row-update' : 'live-row-enter'));
+      refreshAuthoriserBatches({ preservePage: true, forcePage: currentPage, highlightBatchId: batchId });
     } catch (error) {
       refreshAuthoriserBatches({ preservePage: !visible, forcePage: visible ? undefined : 1, highlightBatchId: batchId });
     }

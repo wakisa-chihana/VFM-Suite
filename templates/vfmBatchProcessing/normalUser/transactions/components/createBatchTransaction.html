@@ -2290,6 +2290,55 @@ const csvDropZone = document.getElementById('csvDropZone');
 const csvInput = document.getElementById('csvInput');
 
 if (csvDropZone && csvInput) {
+  const importParams = new URLSearchParams(window.location.search);
+  const importIntent = importParams.get('intent') === 'csv' || window.location.hash === '#csv-upload';
+  const autoUploadImport = importParams.get('autoUpload') === '1';
+
+  function dataUrlToFile(dataUrl, filename, type) {
+    const parts = String(dataUrl || '').split(',');
+    if (parts.length < 2) throw new Error('Invalid stored CSV payload.');
+    const binary = atob(parts[1]);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    return new File([bytes], filename, { type: type || 'text/csv' });
+  }
+
+  async function consumePendingCsvImport() {
+    const raw = sessionStorage.getItem('pendingBatchCsvImport');
+    if (!raw) return false;
+    sessionStorage.removeItem('pendingBatchCsvImport');
+    const pending = JSON.parse(raw);
+    if (!pending?.dataUrl || !pending?.name) return false;
+    if (Date.now() - Number(pending.createdAt || 0) > 10 * 60 * 1000) {
+      showToast('Stored CSV import expired. Please choose the file again.', 'error');
+      return false;
+    }
+    const file = dataUrlToFile(pending.dataUrl, pending.name, pending.type);
+    csvDropZone.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    csvDropZone.classList.add('active-blue');
+    showToast(`Uploading ${pending.name}…`, 'info');
+    await handleCSV(file);
+    setTimeout(() => csvDropZone.classList.remove('active-blue'), 1200);
+    return true;
+  }
+
+  if (importIntent) {
+    setTimeout(async () => {
+      csvDropZone.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      csvDropZone.classList.add('active-blue');
+      const consumed = autoUploadImport ? await consumePendingCsvImport().catch(error => {
+        console.error('Pending CSV import failed:', error);
+        showToast('Could not upload the selected CSV. Please choose it again.', 'error');
+        return false;
+      }) : false;
+      if (!consumed) {
+        showToast('Choose a CSV file to import transactions.', 'info');
+        setTimeout(() => csvInput.click(), 450);
+        setTimeout(() => csvDropZone.classList.remove('active-blue'), 2200);
+      }
+    }, 700);
+  }
+
   csvDropZone.addEventListener('click', () => csvInput.click());
 
   csvDropZone.addEventListener('dragover', (e) => {
