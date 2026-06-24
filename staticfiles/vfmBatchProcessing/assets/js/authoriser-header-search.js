@@ -12,6 +12,8 @@
   let filtered = [];
   let emptyRows = [];
   let currentQuery = '';
+  let searchStartScrollTop = null;
+  let userNavigatedMatches = false;
 
   const SKIP_TAGS = new Set(['SCRIPT', 'STYLE', 'TEXTAREA', 'INPUT', 'SELECT', 'OPTION', 'MARK', 'SVG', 'PATH']);
 
@@ -43,8 +45,8 @@
   }
 
   function clearFiltered() {
-    filtered.forEach(({ element, previousDisplay, previousAriaHidden }) => {
-      element.style.display = previousDisplay;
+    filtered.forEach(({ element, previousHidden, previousAriaHidden }) => {
+      element.hidden = previousHidden;
       if (previousAriaHidden === null) element.removeAttribute('aria-hidden');
       else element.setAttribute('aria-hidden', previousAriaHidden);
       element.removeAttribute('data-header-search-hidden');
@@ -59,6 +61,11 @@
     clearFiltered();
     hidePanel();
     wrapper.removeAttribute('data-search-active');
+    if (userNavigatedMatches && searchStartScrollTop !== null) {
+      requestAnimationFrame(() => { getScrollableContainer().scrollTop = searchStartScrollTop; });
+    }
+    searchStartScrollTop = null;
+    userNavigatedMatches = false;
     if (!keepInput) input.value = '';
   }
 
@@ -78,10 +85,10 @@
     if (element.hasAttribute('data-header-search-hidden')) return;
     filtered.push({
       element,
-      previousDisplay: element.style.display,
+      previousHidden: element.hidden,
       previousAriaHidden: element.getAttribute('aria-hidden'),
     });
-    element.style.display = 'none';
+    element.hidden = true;
     element.setAttribute('aria-hidden', 'true');
     element.setAttribute('data-header-search-hidden', '1');
   }
@@ -155,13 +162,21 @@
     return marks.length;
   }
 
-  function focusMark(nextIndex) {
+  function focusMark(nextIndex, { scroll = true } = {}) {
     if (!marks.length) return;
     marks.forEach((mark) => mark.classList.remove('ring-2', 'ring-orange-500', 'bg-orange-200'));
+    if (markIndex < 0) {
+      nextIndex = nextIndex < 0 ? marks.length - 1 : 0;
+    }
     markIndex = (nextIndex + marks.length) % marks.length;
     const mark = marks[markIndex];
     mark.classList.add('ring-2', 'ring-orange-500', 'bg-orange-200');
-    mark.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+    if (scroll) {
+      userNavigatedMatches = true;
+      mark.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+    }
+    const counter = panel.querySelector('[data-match-counter]');
+    if (counter) counter.textContent = `${markIndex + 1}/${marks.length}`;
   }
 
   function renderPanel(query, stats, markCount) {
@@ -175,25 +190,25 @@
     panel.innerHTML = `
       <div class="p-2.5 bg-white dark:bg-zinc-800">
         <div class="flex items-start gap-2">
-          <div class="w-6 h-6 rounded-md bg-orange-100 dark:bg-orange-950/40 text-orange-600 dark:text-orange-300 flex items-center justify-center shrink-0"><i class="fas fa-magnifying-glass-chart text-xs"></i></div>
+          <div class="w-6 h-6 rounded-md bg-orange-100 dark:bg-orange-950/40 text-orange-600 dark:text-orange-300 flex items-center justify-center shrink-0"><i class="ph ph-magnifying-glass text-xs"></i></div>
           <div class="min-w-0 flex-1">
             <div class="flex items-center justify-between gap-2">
               <div class="text-[11px] font-extrabold text-zinc-900 dark:text-zinc-100">${title}</div>
               <span class="rounded bg-zinc-100 dark:bg-zinc-700 px-1.5 py-0.5 text-[8px] font-bold text-zinc-500 dark:text-zinc-300">Current page</span>
             </div>
-            <div class="text-[9px] text-zinc-500 dark:text-zinc-400 mt-0.5">${escapeHtml(summary)}</div>
+            <div class="text-[9px] text-zinc-500 dark:text-zinc-400 mt-0.5 flex items-center justify-between gap-2"><span>${escapeHtml(summary)}</span>${markCount ? `<span data-match-counter class="font-mono text-[8px] text-orange-600 dark:text-orange-300">0/${markCount}</span>` : ''}</div>
             <div class="text-[9px] text-zinc-400 dark:text-zinc-500 mt-1 truncate">Search: <span class="font-mono">${escapeHtml(query)}</span></div>
             ${emptyHint}
           </div>
         </div>
-        <div class="grid grid-cols-3 gap-1.5 mt-2">
-          <button type="button" data-prev-match class="h-7 rounded-md border border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300 text-[9px] font-bold disabled:opacity-40" ${markCount ? '' : 'disabled'}>Prev</button>
-          <button type="button" data-next-match class="h-7 rounded-md bg-zinc-900 text-white dark:bg-white dark:text-zinc-900 text-[9px] font-bold disabled:opacity-40" ${markCount ? '' : 'disabled'}>Next</button>
-          <button type="button" data-clear-search class="h-7 rounded-md bg-orange-600 text-white text-[9px] font-bold hover:bg-orange-700">Clear</button>
+        <div class="flex items-center justify-end gap-1.5 mt-2">
+          <button type="button" data-prev-match title="Previous match" aria-label="Previous match" class="h-7 w-7 inline-flex items-center justify-center rounded-md text-zinc-600 dark:text-zinc-300 disabled:opacity-30 hover:bg-zinc-100 dark:hover:bg-zinc-700 hover:text-zinc-950 dark:hover:text-white" ${markCount ? '' : 'disabled'}><i class="ph-fill ph-caret-up text-[18px] leading-none font-bold"></i></button>
+          <button type="button" data-next-match title="Next match" aria-label="Next match" class="h-7 w-7 inline-flex items-center justify-center rounded-md text-zinc-600 dark:text-zinc-300 disabled:opacity-30 hover:bg-zinc-100 dark:hover:bg-zinc-700 hover:text-zinc-950 dark:hover:text-white" ${markCount ? '' : 'disabled'}><i class="ph-fill ph-caret-down text-[18px] leading-none font-bold"></i></button>
+          <button type="button" data-clear-search title="Clear search" aria-label="Clear search" class="h-7 w-7 inline-flex items-center justify-center rounded-md text-zinc-600 dark:text-zinc-300 hover:bg-red-50 dark:hover:bg-red-950/30 hover:text-red-600 dark:hover:text-red-300"><i class="ph-bold ph-x text-[17px] leading-none font-bold"></i></button>
         </div>
       </div>`;
-    panel.querySelector('[data-prev-match]')?.addEventListener('click', () => focusMark(markIndex - 1));
-    panel.querySelector('[data-next-match]')?.addEventListener('click', () => focusMark(markIndex + 1));
+    panel.querySelector('[data-prev-match]')?.addEventListener('click', (event) => { event.preventDefault(); event.stopPropagation(); focusMark(markIndex - 1, { scroll: true }); });
+    panel.querySelector('[data-next-match]')?.addEventListener('click', (event) => { event.preventDefault(); event.stopPropagation(); focusMark(markIndex + 1, { scroll: true }); });
     panel.querySelector('[data-clear-search]')?.addEventListener('click', () => resetSearch());
     showPanel();
   }
@@ -208,10 +223,14 @@
       return;
     }
     wrapper.setAttribute('data-search-active', '1');
+    if (searchStartScrollTop === null) {
+      searchStartScrollTop = getScrollableContainer().scrollTop;
+    }
     const stats = filterVisibleContent(query);
     const markCount = highlightText(query);
-    if (markCount) focusMark(0);
+    if (markCount) markIndex = -1;
     renderPanel(query, stats, markCount);
+    if (markCount) focusMark(0, { scroll: false });
   }
 
   input.addEventListener('input', () => {
@@ -221,12 +240,12 @@
 
   input.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') { event.preventDefault(); resetSearch(); return; }
-    if (event.key === 'Enter' && marks.length) { event.preventDefault(); focusMark(markIndex + 1); return; }
-    if (event.key === 'F3' && marks.length) { event.preventDefault(); focusMark(event.shiftKey ? markIndex - 1 : markIndex + 1); }
+    if (event.key === 'Enter' && marks.length) { event.preventDefault(); focusMark(markIndex + 1, { scroll: true }); return; }
+    if (event.key === 'F3' && marks.length) { event.preventDefault(); focusMark(event.shiftKey ? markIndex - 1 : markIndex + 1, { scroll: true }); }
   });
 
   input.addEventListener('focus', () => {
-    if (input.value.trim()) renderPanel(input.value.trim(), filterVisibleContent(input.value.trim()), highlightText(input.value.trim()));
+    if (input.value.trim()) runSearch(input.value.trim());
   });
 
   document.addEventListener('click', (event) => { if (!wrapper.contains(event.target)) hidePanel(); });

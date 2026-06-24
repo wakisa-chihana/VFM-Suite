@@ -5,28 +5,108 @@ on:
     branches: ["main", "master"]
   workflow_dispatch:
 
+concurrency:
+  group: vfm-suite-production
+  cancel-in-progress: false
+
 jobs:
-  test-and-deploy:
+  deploy:
     runs-on: self-hosted
+    environment: production
+    defaults:
+      run:
+        shell: powershell
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          clean: true
+          fetch-depth: 1
+          persist-credentials: true
 
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+      - name: Validate server prerequisites
+        run: |
+          $ErrorActionPreference = "Stop"
 
-      - name: Build containers
-        run: docker compose build
+          docker --version
+          docker compose version
 
-      - name: Run Django checks
-        run: docker compose run --rm web python manage.py check --deploy
+          $envFile = "C:\vfmSuite\env\.env"
+          if (-not (Test-Path -LiteralPath $envFile)) {
+            throw "Missing environment file at $envFile. Create it before deploying."
+          }
+
+          Write-Host "Using environment file: $envFile"
+
+      - name: Ensure runtime directories exist
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force -Path "collected_static" | Out-Null
+          New-Item -ItemType Directory -Force -Path "media" | Out-Null
+          New-Item -ItemType Directory -Force -Path "celerybeat-schedule" | Out-Null
+
+      - name: Validate Docker Compose configuration
+        run: |
+          $ErrorActionPreference = "Stop"
+          docker compose config --quiet
+
+      - name: Build application image
+        run: |
+          $ErrorActionPreference = "Stop"
+          docker compose build --pull web worker beat
+
+      - name: Run Django system checks
+        run: |
+          $ErrorActionPreference = "Stop"
+          docker compose run --rm web python manage.py check --deploy
 
       - name: Run migrations
-        run: docker compose run --rm web python manage.py migrate --noinput
+        run: |
+          $ErrorActionPreference = "Stop"
+          docker compose run --rm web python manage.py migrate --noinput
 
-      - name: Deploy app and worker
-        run: docker compose up -d --remove-orphans web worker redis
+      - name: Collect static files
+        run: |
+          $ErrorActionPreference = "Stop"
+          docker compose run --rm web python manage.py collectstatic --noinput
+
+      - name: Deploy app services
+        run: |
+          $ErrorActionPreference = "Stop"
+          docker compose up -d --remove-orphans web worker beat redis
+
+      - name: Wait for app health
+        run: |
+          $ErrorActionPreference = "Stop"
+          $healthy = $false
+
+          for ($i = 1; $i -le 30; $i++) {
+            try {
+              $response = Invoke-WebRequest -Uri "http://127.0.0.1:8000/" -UseBasicParsing -TimeoutSec 5
+              if ($response.StatusCode -ge 200 -and $response.StatusCode -lt 500) {
+                Write-Host "Application is responding on port 8000"
+                $healthy = $true
+                break
+              }
+            } catch {
+              Write-Host "Waiting for app on port 8000... ($i/30)"
+              Start-Sleep -Seconds 5
+            }
+          }
+
+          if (-not $healthy) {
+            docker compose ps
+            docker compose logs --tail=100 web worker beat redis
+            throw "Application did not become healthy on port 8000."
+          }
 
       - name: Show running containers
-        run: docker compose ps
+        run: |
+          $ErrorActionPreference = "Stop"
+          docker compose ps
+
+      - name: Prune dangling Docker images
+        run: |
+          $ErrorActionPreference = "Stop"
+          docker image prune -f

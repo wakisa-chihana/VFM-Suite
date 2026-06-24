@@ -20,8 +20,8 @@ SUSPICIOUS_DUPLICATE_BATCH_TEMPLATE = 'emails/vfmBatchProcessing/suspicious_dupl
 BATCH_STATUS_CREATOR_TEMPLATE = 'emails/vfmBatchProcessing/batch_status_creator.html'
 APPROVAL_REMINDER_TEMPLATE = 'emails/vfmBatchProcessing/approval_reminder.html'
 EMAIL_IMAGE_ATTACHMENTS = {
-    'vfm_logo': 'static/vfmBatchProcessing/assets/email/logo.png',
-    'vfm_wordvision': 'static/vfmBatchProcessing/assets/email/visionfund_wordvision.png',
+    'vfm_logo': 'staticfiles/vfmBatchProcessing/assets/email/logo.png',
+    'vfm_wordvision': 'staticfiles/vfmBatchProcessing/assets/email/visionfund_wordvision.png',
 }
 
 

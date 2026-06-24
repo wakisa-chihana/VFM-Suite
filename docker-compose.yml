@@ -1,50 +1,60 @@
+x-app-base: &app-base
+  build: .
+  restart: unless-stopped
+  env_file:
+    - C:/vfmSuite/env/.env
+  environment:
+    DEBUG: "False"
+    DB_HOST: host.docker.internal
+    CELERY_BROKER_URL: redis://redis:6379/0
+    CELERY_RESULT_BACKEND: redis://redis:6379/0
+  volumes:
+    - ./db.sqlite3:/app/db.sqlite3
+    - ./staticfiles:/app/staticfiles
+    - ./collected_static:/app/collected_static
+    - ./media:/app/media
+  depends_on:
+    redis:
+      condition: service_started
+
 services:
   web:
-    build: .
+    <<: *app-base
     container_name: vfm-suite-web
-    restart: unless-stopped
-    env_file:
-      - .env
-    environment:
-      DEBUG: "False"
-      DB_HOST: host.docker.internal
-      CELERY_BROKER_URL: redis://redis:6379/0
-      CELERY_RESULT_BACKEND: redis://redis:6379/0
     ports:
       - "8000:8000"
-    volumes:
-      - ./db.sqlite3:/app/db.sqlite3
-      - ./staticfiles:/app/staticfiles
-      - ./media:/app/media
-    depends_on:
-      - redis
     command: >
-      sh -c "python manage.py migrate --noinput &&
-             python manage.py collectstatic --noinput &&
-             gunicorn vfmSuite.wsgi:application --bind 0.0.0.0:8000 --workers 3 --timeout 120"
+      sh -c "python manage.py collectstatic --noinput &&
+             gunicorn vfmSuite.wsgi:application --bind 0.0.0.0:8000 --workers 3 --timeout 120 --access-logfile - --error-logfile -"
 
   worker:
-    build: .
+    <<: *app-base
     container_name: vfm-suite-worker
-    restart: unless-stopped
-    env_file:
-      - .env
-    environment:
-      DEBUG: "False"
-      DB_HOST: host.docker.internal
-      CELERY_BROKER_URL: redis://redis:6379/0
-      CELERY_RESULT_BACKEND: redis://redis:6379/0
+    command: celery -A vfmSuite worker -l info
     volumes:
       - ./db.sqlite3:/app/db.sqlite3
       - ./media:/app/media
     depends_on:
-      - redis
-    command: celery -A vfmSuite worker -l info
+      redis:
+        condition: service_started
+
+  beat:
+    <<: *app-base
+    container_name: vfm-suite-beat
+    command: celery -A vfmSuite beat -l info --schedule=/app/celerybeat-schedule/celerybeat-schedule
+    volumes:
+      - ./db.sqlite3:/app/db.sqlite3
+      - ./media:/app/media
+      - ./celerybeat-schedule:/app/celerybeat-schedule
+    depends_on:
+      redis:
+        condition: service_started
 
   redis:
     image: redis:7-alpine
     container_name: vfm-suite-redis
     restart: unless-stopped
+    command: redis-server --appendonly yes
     volumes:
       - redis-data:/data
 

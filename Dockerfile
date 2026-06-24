@@ -24,7 +24,7 @@ RUN pip install --upgrade pip \
 
 COPY . .
 
-RUN mkdir -p /app/staticfiles /app/media
+RUN mkdir -p /app/staticfiles /app/collected_static /app/media
 
 EXPOSE 8000
 
