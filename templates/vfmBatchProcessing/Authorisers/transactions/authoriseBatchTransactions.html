@@ -907,7 +907,7 @@ document.addEventListener('DOMContentLoaded', function () {
   
   // Helper Functions
   function updateStats() {
-    const total = filteredBatches.length;
+    const total = pagination.total || 0;
     const awaiting = filteredBatches.filter(b => b.myActionStatus === 'awaiting-me').length;
     const pendingOther = filteredBatches.filter(b => b.myActionStatus === 'pending-other').length;
     const approved = filteredBatches.filter(b => b.myActionStatus === 'approved').length;
@@ -1149,10 +1149,8 @@ document.addEventListener('DOMContentLoaded', function () {
     const tbody = document.getElementById('tableBody');
     if (!tbody) return;
     
-    const start = (currentPage - 1) * rowsPerPage;
-    const end = start + rowsPerPage;
-    const pageBatches = filteredBatches.slice(start, end);
-    const totalPages = Math.ceil(filteredBatches.length / rowsPerPage);
+    const pageBatches = filteredBatches;
+    const totalPages = pagination.pages || 0;
     
     tbody.innerHTML = '';
     pageBatches.forEach((batch, visibleIdx) => {
@@ -1183,8 +1181,8 @@ document.addEventListener('DOMContentLoaded', function () {
     
     // Pagination
     const startNum = (currentPage - 1) * rowsPerPage + 1;
-    const endNum = Math.min(currentPage * rowsPerPage, filteredBatches.length);
-    document.getElementById('paginationInfo').textContent = `Showing ${startNum}–${endNum} of ${filteredBatches.length} batches`;
+    const endNum = Math.min(currentPage * rowsPerPage, pagination.total || 0);
+    document.getElementById('paginationInfo').textContent = `Showing ${startNum}–${endNum} of ${pagination.total || 0} batches`;
     
     const paginationDiv = document.getElementById('paginationNumbers');
     paginationDiv.innerHTML = '';
@@ -1192,12 +1190,12 @@ document.addEventListener('DOMContentLoaded', function () {
       const btn = document.createElement('button');
       btn.textContent = i;
       btn.className = `w-6 h-6 text-[10px] font-medium rounded transition-colors duration-150 ${i === currentPage ? 'bg-orange-600 text-white' : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800'}`;
-      btn.onclick = () => { currentPage = i; renderTable(); };
+      btn.onclick = () => { currentPage = i; refreshAuthoriserBatches({ preservePage: true }); };
       paginationDiv.appendChild(btn);
     }
     
-    document.getElementById('prevPageBtn').onclick = () => { if (currentPage > 1) { currentPage--; renderTable(); } };
-    document.getElementById('nextPageBtn').onclick = () => { if (currentPage < totalPages) { currentPage++; renderTable(); } };
+    document.getElementById('prevPageBtn').onclick = () => { if (currentPage > 1) { currentPage--; refreshAuthoriserBatches({ preservePage: true }); } };
+    document.getElementById('nextPageBtn').onclick = () => { if (currentPage < totalPages) { currentPage++; refreshAuthoriserBatches({ preservePage: true }); } };
     
     // Attach event listeners
     tbody.querySelectorAll('tr[data-details-url]').forEach(row => {
@@ -1225,10 +1223,8 @@ document.addEventListener('DOMContentLoaded', function () {
     const container = document.getElementById('gridCardsContainer');
     if (!container) return;
     
-    const start = (currentPage - 1) * rowsPerPage;
-    const end = start + rowsPerPage;
-    const pageBatches = filteredBatches.slice(start, end);
-    const totalPages = Math.ceil(filteredBatches.length / rowsPerPage);
+    const pageBatches = filteredBatches;
+    const totalPages = pagination.pages || 0;
     
     container.innerHTML = '';
     pageBatches.forEach((batch, visibleIdx) => {
@@ -1273,8 +1269,8 @@ document.addEventListener('DOMContentLoaded', function () {
     
     // Pagination
     const startNum = (currentPage - 1) * rowsPerPage + 1;
-    const endNum = Math.min(currentPage * rowsPerPage, filteredBatches.length);
-    document.getElementById('gridPaginationInfo').textContent = `Showing ${startNum}–${endNum} of ${filteredBatches.length} batches`;
+    const endNum = Math.min(currentPage * rowsPerPage, pagination.total || 0);
+    document.getElementById('gridPaginationInfo').textContent = `Showing ${startNum}–${endNum} of ${pagination.total || 0} batches`;
     
     const paginationDiv = document.getElementById('gridPaginationNumbers');
     paginationDiv.innerHTML = '';
@@ -1282,12 +1278,12 @@ document.addEventListener('DOMContentLoaded', function () {
       const btn = document.createElement('button');
       btn.textContent = i;
       btn.className = `w-6 h-6 text-[10px] font-medium rounded transition-colors duration-150 ${i === currentPage ? 'bg-orange-600 text-white' : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800'}`;
-      btn.onclick = () => { currentPage = i; renderGrid(); };
+      btn.onclick = () => { currentPage = i; refreshAuthoriserBatches({ preservePage: true }); };
       paginationDiv.appendChild(btn);
     }
     
-    document.getElementById('gridPrevPageBtn').onclick = () => { if (currentPage > 1) { currentPage--; renderGrid(); } };
-    document.getElementById('gridNextPageBtn').onclick = () => { if (currentPage < totalPages) { currentPage++; renderGrid(); } };
+    document.getElementById('gridPrevPageBtn').onclick = () => { if (currentPage > 1) { currentPage--; refreshAuthoriserBatches({ preservePage: true }); } };
+    document.getElementById('gridNextPageBtn').onclick = () => { if (currentPage < totalPages) { currentPage++; refreshAuthoriserBatches({ preservePage: true }); } };
     
     // Attach event listeners
     container.querySelectorAll('.grid-card[data-details-url]').forEach(card => {
@@ -1301,7 +1297,7 @@ document.addEventListener('DOMContentLoaded', function () {
   }
   
   function renderCurrentView() {
-    if (filteredBatches.length === 0) {
+    if ((pagination.total || 0) === 0) {
       setEmptyStateVisible(true);
       return;
     }
@@ -1356,12 +1352,38 @@ document.addEventListener('DOMContentLoaded', function () {
   }
   
   // Event Listeners
-  document.getElementById('searchInput')?.addEventListener('input', applyFilters);
-  document.getElementById('typeFilter')?.addEventListener('change', applyFilters);
-  document.getElementById('authStatusFilter')?.addEventListener('change', applyFilters);
-  document.getElementById('dateFilter')?.addEventListener('change', applyFilters);
+  let searchDebounce;
+  document.getElementById('searchInput')?.addEventListener('input', () => { clearTimeout(searchDebounce); searchDebounce = setTimeout(() => applyFilters(), 350); });
+  document.getElementById('typeFilter')?.addEventListener('change', () => applyFilters());
+  document.getElementById('authStatusFilter')?.addEventListener('change', () => applyFilters());
+  document.getElementById('dateFilter')?.addEventListener('change', () => applyFilters());
+  document.getElementById('retryLoadBtn')?.addEventListener('click', () => refreshAuthoriserBatches({ preservePage: true }));
+  document.querySelectorAll('.sortable-header').forEach(header => header.addEventListener('click', () => {
+    const field = header.dataset.sort;
+    sortState.direction = sortState.field === field && sortState.direction === 'asc' ? 'desc' : 'asc';
+    sortState.field = field;
+    applyFilters();
+  }));
+  function updateSortIndicators() {
+    document.querySelectorAll('.sortable-header').forEach(header => {
+      const indicator = header.querySelector('.sort-indicator');
+      if (indicator) indicator.textContent = header.dataset.sort === sortState.field ? (sortState.direction === 'asc' ? '↑' : '↓') : '↕';
+    });
+  }
   document.getElementById('viewTableBtn')?.addEventListener('click', () => switchView('table'));
   document.getElementById('viewGridBtn')?.addEventListener('click', () => switchView('grid'));
+
+  function connectBatchUpdatesSocket() {
+    const protocol = window.location.protocol === 'https:' ? 'wss' : 'ws';
+    const socket = new WebSocket(`${protocol}://${window.location.host}/ws/vfmBatchProcessing/authoriser/batches/`);
+    socket.onmessage = () => refreshAuthoriserBatches({ preservePage: true });
+    socket.onopen = () => showToast('Live batch updates connected.', 'info', 2500);
+    socket.onerror = () => showToast('Live updates are unavailable. The table can still be refreshed manually.', 'warning', 6000);
+    socket.onclose = () => setTimeout(connectBatchUpdatesSocket, 15000);
+  }
+  if ('WebSocket' in window) {
+    try { connectBatchUpdatesSocket(); } catch (error) { console.warn('WebSocket unavailable:', error); }
+  }
   
   // ========================
   // Skeleton Loader Transition
@@ -1376,12 +1398,12 @@ document.addEventListener('DOMContentLoaded', function () {
       setTimeout(() => {
         skeleton.classList.add('hidden');
         tableView.classList.remove('hidden');
-        applyFilters();
+        refreshAuthoriserBatches({ preservePage: true });
         switchView('table');
       }, 400);
     }, 1200);
   } else {
-    applyFilters();
+    refreshAuthoriserBatches({ preservePage: true });
     switchView('table');
   }
   
