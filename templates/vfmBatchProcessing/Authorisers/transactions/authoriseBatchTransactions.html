@@ -74,10 +74,26 @@
   .live-row-enter { animation: liveEnter 300ms cubic-bezier(.2,.8,.2,1) both; }
   .live-row-exit { animation: liveExit 220ms ease-in both; }
   .live-cell-update { animation: liveCellUpdate 820ms cubic-bezier(.2,.8,.2,1) both; }
+  .batch-list-refreshing { position: relative; }
+  .batch-list-refreshing::after {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    top: 0;
+    height: 2px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, transparent, #ea580c, transparent);
+    animation: liveRefreshBar 1.1s ease-in-out infinite;
+    pointer-events: none;
+    z-index: 5;
+  }
+  .batch-view-soft-refresh { opacity: .72; transform: translateY(1px); transition: opacity 180ms ease, transform 180ms ease; }
+  .batch-view-soft-refresh-done { opacity: 1; transform: translateY(0); transition: opacity 240ms ease, transform 240ms ease; }
   @keyframes liveUpdateGlow { 0% { box-shadow: inset 3px 0 0 #ea580c; background-color: rgba(249,115,22,.10); } 100% { box-shadow: inset 0 0 0 transparent; background-color: transparent; } }
   @keyframes liveCellUpdate { 0% { background-color: rgba(249,115,22,.14); } 100% { background-color: transparent; } }
   @keyframes liveEnter { from { opacity:0; transform: translateY(-4px); } to { opacity:1; transform:none; } }
   @keyframes liveExit { to { opacity:0; transform: translateY(-4px); } }
+  @keyframes liveRefreshBar { 0% { transform: translateX(-60%); opacity: 0; } 20%,80% { opacity: 1; } 100% { transform: translateX(60%); opacity: 0; } }
   
   /* Skeleton Loader Styles */
   .skel-line, .skel-block, .skel-circle {
@@ -1100,9 +1116,15 @@ document.addEventListener('DOMContentLoaded', function () {
     });
     const errorBox = document.getElementById('tableError');
     const skeleton = document.getElementById('skeletonLoader');
+    const activeContainer = currentView === 'table' ? document.getElementById('tableViewContainer') : document.getElementById('gridViewContainer');
+    const isInitialLoad = !allBatches.length && !filteredBatches.length;
     isLoadingBatches = true;
     if (errorBox) errorBox.classList.add('hidden');
-    if (skeleton) skeleton.classList.remove('hidden');
+    if (isInitialLoad && skeleton) skeleton.classList.remove('hidden');
+    if (!isInitialLoad && activeContainer) {
+      activeContainer.classList.add('batch-list-refreshing', 'batch-view-soft-refresh');
+      activeContainer.classList.remove('batch-view-soft-refresh-done');
+    }
     try {
       const response = await fetch(`/vfmBatchProcessing/authoriser/transactions/batch/data/?${params.toString()}`, { headers: { 'Accept': 'application/json' } });
       const payload = await response.json().catch(() => ({}));
@@ -1125,6 +1147,11 @@ document.addEventListener('DOMContentLoaded', function () {
     } finally {
       isLoadingBatches = false;
       if (skeleton) skeleton.classList.add('hidden');
+      if (!isInitialLoad && activeContainer) {
+        activeContainer.classList.remove('batch-list-refreshing', 'batch-view-soft-refresh');
+        activeContainer.classList.add('batch-view-soft-refresh-done');
+        setTimeout(() => activeContainer.classList.remove('batch-view-soft-refresh-done'), 260);
+      }
     }
   }
 
@@ -1474,7 +1501,6 @@ document.addEventListener('DOMContentLoaded', function () {
         document.querySelectorAll(`[data-batch-id="${batchId}"]`).forEach(el => el.classList.add('live-row-enter'));
       }
       updateStats();
-      setTimeout(() => refreshAuthoriserBatches({ preservePage: true, forcePage: currentPage, highlightBatchId: batchId }), 900);
     } catch (error) {
       console.warn('Realtime authoriser patch failed; refreshing list.', error);
       refreshAuthoriserBatches({ preservePage: !visible, forcePage: visible ? undefined : 1, highlightBatchId: batchId });
