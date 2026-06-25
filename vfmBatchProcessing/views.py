@@ -631,7 +631,11 @@ def serialize_authoriser_batch(batch, user):
         'reference_number': batch.reference_number,
         'name': batch.name,
         'creator': batch.created_by.get_full_name() or batch.created_by.username,
-        'amount': f"MWK {batch.total_amount:,.0f}" if batch.total_amount else "MWK 0",
+        'amount': f"MWK {batch_services.get_successful_t24_result_amount(batch):,.0f}",
+        'batch_amount': f"MWK {batch.total_amount:,.0f}" if batch.total_amount else "MWK 0",
+        'completed_amount': f"MWK {batch_services.get_successful_t24_result_amount(batch):,.0f}",
+        'completed_success_amount': f"MWK {batch_services.get_successful_t24_result_amount(batch):,.0f}",
+        'is_completed_batch': batch.status == Batch.Status.COMPLETED,
         'type': batch.payment_type or 'other',
         'typeLabel': payment_type_label,
         'date': batch.created_at.strftime('%b %d, %Y'),
@@ -696,7 +700,7 @@ def get_authoriser_batch_payload(user, params=None):
         'approved': sum(1 for batch in stats_data if batch['myActionStatus'] == 'approved'),
         'rejected': sum(1 for batch in stats_data if batch['batchStatus'] in {Batch.Status.REJECTED, Batch.Status.FAILED}),
         'completed': len(completed_batches),
-        'completed_value_display': f"MWK {sum(batch.total_amount for batch in completed_batches):,.0f}" if completed_batches else 'MWK 0',
+        'completed_value_display': f"MWK {sum(batch_services.get_successful_t24_result_amount(batch) for batch in completed_batches):,.0f}" if completed_batches else 'MWK 0',
         'total_value_display': f"MWK {sum(batch.total_amount for batch in stats_qs):,.0f}" if stats_qs else 'MWK 0',
     }
 

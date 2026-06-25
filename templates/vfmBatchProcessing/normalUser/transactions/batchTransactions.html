@@ -74,6 +74,29 @@
   .dark .confirm-modal { background: #18181b; border-color: #3f3f46; box-shadow: 0 24px 70px rgba(0,0,0,.42); }
   .confirm-modal-btn { height: 32px; padding: 0 14px; border-radius: 8px; font-size: 11px; font-weight: 700; transition: background .15s ease, transform .08s ease; }
   .confirm-modal-btn:active { transform: translateY(1px); }
+  .batch-list-icon {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 28px !important;
+    width: 28px !important;
+    height: 28px !important;
+    min-width: 28px !important;
+    min-height: 28px !important;
+    max-width: 28px !important;
+    max-height: 28px !important;
+    box-sizing: border-box;
+  }
+  .batch-list-icon svg {
+    display: block;
+    flex: 0 0 16px !important;
+    width: 16px !important;
+    height: 16px !important;
+    min-width: 16px !important;
+    min-height: 16px !important;
+    max-width: 16px !important;
+    max-height: 16px !important;
+  }
 </style>
 
 <div class="w-full select-none">
@@ -120,7 +143,7 @@
         </div>
       </div>
 
-      <div class="grid grid-cols-2 sm:grid-cols-5 gap-1.5" id="statsCards"></div>
+      <div class="grid grid-cols-2 sm:grid-cols-7 gap-1.5" id="statsCards"></div>
     </div>
   </div>
 
@@ -248,7 +271,7 @@
           <th class="py-2 px-1 cursor-pointer select-none hover:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-orange-600/30 w-[9%]" data-sort="reference_number" tabindex="0" role="button" aria-sort="none">Ref <span class="sort-indicator text-zinc-400">↕</span></th>
           <th class="py-2 px-1 cursor-pointer select-none hover:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-orange-600/30 w-[5%]" data-sort="total_transactions" tabindex="0" role="button" aria-sort="none">Txns <span class="sort-indicator text-zinc-400">↕</span></th>
           <th class="py-2 px-1 w-[7%]">Valid/Invalid</th>
-          <th class="py-2 px-1 cursor-pointer select-none hover:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-orange-600/30 w-[9%]" data-sort="total_amount" tabindex="0" role="button" aria-sort="none">Amount <span class="sort-indicator text-zinc-400">↕</span></th>
+          <th class="py-2 px-1 cursor-pointer select-none hover:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-orange-600/30 w-[9%]" data-sort="total_amount" tabindex="0" role="button" aria-sort="none">Amount / Completed <span class="sort-indicator text-zinc-400">↕</span></th>
           <th class="py-2 px-1 cursor-pointer select-none hover:text-orange-600 transition-colors w-[9%]">Authorization</th>
           <th class="py-2 px-1 cursor-pointer select-none hover:text-blue-600 transition-colors w-[9%]">Authorizers</th>
           <th class="py-2 px-1 cursor-pointer select-none hover:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-orange-600/30 w-[9%]" data-sort="status" tabindex="0" role="button" aria-sort="none">Status <span class="sort-indicator text-zinc-400">↕</span></th>
@@ -671,8 +694,8 @@ document.addEventListener('DOMContentLoaded', function () {
         ${visible.length ? visible.map(b => `
           <a href="${b.is_editable ? b.edit_url : b.details_url}" class="flex items-center justify-between gap-2 px-2.5 py-1.5 hover:bg-zinc-50 dark:hover:bg-zinc-700/40 transition-all duration-150 group">
             <div class="flex items-center gap-2 min-w-0">
-              <div class="w-5 h-5 rounded-md bg-orange-50 dark:bg-orange-950/30 text-orange-600 dark:text-orange-300 flex items-center justify-center border border-orange-100 dark:border-orange-900/50" aria-hidden="true">
-                <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5.586a1 1 0 0 1 .707.293l5.414 5.414a1 1 0 0 1 .293.707V19a2 2 0 0 1-2 2Z"/></svg>
+              <div class="batch-list-icon rounded-lg bg-orange-50 dark:bg-orange-950/30 text-orange-600 dark:text-orange-300 border border-orange-100 dark:border-orange-900/50" aria-hidden="true">
+                <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5.586a1 1 0 0 1 .707.293l5.414 5.414a1 1 0 0 1 .293.707V19a2 2 0 0 1-2 2Z"/></svg>
               </div>
               <div class="min-w-0">
                 <div class="flex items-center gap-1.5 min-w-0">
@@ -752,6 +775,8 @@ document.addEventListener('DOMContentLoaded', function () {
         <div class="flex flex-col gap-1 px-3 py-3 rounded-lg bg-gradient-to-br from-slate-50 dark:from-slate-950/30 to-slate-100/50 dark:to-slate-900/20 border border-slate-200/50"><div class="text-[10px] font-medium text-slate-700 uppercase tracking-wider">Drafts</div><div class="text-base font-bold text-slate-900">${s.draft}</div></div>
         <div class="flex flex-col gap-1 px-3 py-3 rounded-lg bg-gradient-to-br from-amber-50 dark:from-amber-950/30 to-amber-100/50 dark:to-amber-900/20 border border-amber-200/50"><div class="text-[10px] font-medium text-amber-700 uppercase tracking-wider">Pending</div><div class="text-base font-bold text-amber-900">${s.pending}</div></div>
         <div class="flex flex-col gap-1 px-3 py-3 rounded-lg bg-gradient-to-br from-green-50 dark:from-green-950/30 to-green-100/50 dark:to-green-900/20 border border-green-200/50"><div class="text-[10px] font-medium text-green-700 uppercase tracking-wider">Approved</div><div class="text-base font-bold text-green-900">${s.approved}</div></div>
+        <div class="flex flex-col gap-1 px-3 py-3 rounded-lg bg-gradient-to-br from-orange-50 dark:from-orange-950/30 to-orange-100/50 dark:to-orange-900/20 border border-orange-200/50"><div class="text-[10px] font-medium text-orange-700 uppercase tracking-wider">Completed Batches</div><div class="text-base font-bold text-orange-900">${s.completed || 0}</div></div>
+        <div class="flex flex-col gap-1 px-3 py-3 rounded-lg bg-gradient-to-br from-orange-50 dark:from-orange-950/30 to-orange-100/50 dark:to-orange-900/20 border border-orange-200/50"><div class="text-[10px] font-medium text-orange-700 uppercase tracking-wider">Completed Amount</div><div class="text-base font-bold text-orange-900">${s.completed_amount_display || `MWK ${formatValue(s.completed_amount || 0)}`}</div></div>
         <div class="flex flex-col gap-1 px-3 py-3 rounded-lg bg-gradient-to-br from-rose-50 dark:from-rose-950/30 to-rose-100/50 dark:to-rose-900/20 border border-rose-200/50"><div class="text-[10px] font-medium text-rose-700 uppercase tracking-wider">Value</div><div class="text-base font-bold text-rose-900">MWK ${formatValue(s.total_value)}</div></div>`;
     } catch(e) { console.error('Stats error:', e); }
   }
@@ -822,7 +847,7 @@ document.addEventListener('DOMContentLoaded', function () {
         <tr class="border-b border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-800/50 transition-colors row-visible cursor-pointer focus:outline-none focus:ring-2 focus:ring-orange-600/30" style="animation-delay:${idx * 0.03}s" data-batch-id="${b.id}" data-href="${rowUrl}" role="link" tabindex="0" aria-label="Open batch ${escapeAttr(b.name || b.reference_number)}">
           <td class="py-2.5 px-1 first:pl-0">
             <div class="flex items-center gap-2">
-              <div class="w-7 h-7 rounded-lg bg-gradient-to-br from-orange-400 to-orange-500 text-white flex items-center justify-center shadow-sm" aria-hidden="true">
+              <div class="batch-list-icon rounded-lg bg-gradient-to-br from-orange-400 to-orange-500 text-white flex items-center justify-center shadow-sm shrink-0" aria-hidden="true">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5.586a1 1 0 0 1 .707.293l5.414 5.414a1 1 0 0 1 .293.707V19a2 2 0 0 1-2 2Z"/></svg>
               </div>
               <div>
@@ -839,7 +864,9 @@ document.addEventListener('DOMContentLoaded', function () {
               <span class="text-[10px] text-red-500">${b.invalid_transactions} invalid</span>
             </div>
           </td>
-          <td class="py-2.5 px-1 text-[10px] font-semibold text-zinc-900">MWK ${formatAmount(b.total_amount)}</td>
+          <td class="py-2.5 px-1 text-[10px] font-semibold text-zinc-900">
+            ${b.is_completed_batch ? `<div class="text-orange-700 dark:text-orange-300 font-black">MWK ${formatAmount(b.completed_amount ?? b.completed_success_amount ?? b.total_amount)}</div><div class="text-[8px] text-zinc-400 font-medium">Batch: MWK ${formatAmount(b.batch_total_amount ?? b.total_amount)}</div>` : `MWK ${formatAmount(b.total_amount)}`}
+          </td>
           <td class="py-3 px-2">
             <div class="flex items-center gap-1 auth-trigger cursor-pointer hover:bg-orange-50 dark:hover:bg-orange-900/10 rounded p-1 transition-colors focus:outline-none focus:ring-2 focus:ring-orange-600/30" data-batch-id="${b.id}" role="button" tabindex="0" aria-label="Show authorization groups for ${escapeAttr(b.name || b.reference_number)}">
               ${authGroupChips || '<span class="text-[9px] text-zinc-400">—</span>'}
@@ -916,7 +943,7 @@ document.addEventListener('DOMContentLoaded', function () {
         <div class="grid-card bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3 shadow-sm transition-all grid-card-visible cursor-pointer focus:outline-none focus:ring-2 focus:ring-orange-600/30" style="animation-delay:${idx * 0.03}s" data-batch-id="${b.id}" data-href="${rowUrl}" role="link" tabindex="0" aria-label="Open batch ${escapeAttr(b.name || b.reference_number)}">
           <div class="flex items-start justify-between">
             <div class="flex items-center gap-2">
-              <div class="w-7 h-7 rounded-lg bg-gradient-to-br from-orange-400 to-orange-500 text-white flex items-center justify-center shadow-sm" aria-hidden="true">
+              <div class="batch-list-icon rounded-lg bg-gradient-to-br from-orange-400 to-orange-500 text-white flex items-center justify-center shadow-sm shrink-0" aria-hidden="true">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5.586a1 1 0 0 1 .707.293l5.414 5.414a1 1 0 0 1 .293.707V19a2 2 0 0 1-2 2Z"/></svg>
               </div>
               <div>
@@ -929,6 +956,7 @@ document.addEventListener('DOMContentLoaded', function () {
           <div class="mt-2 grid grid-cols-2 gap-1 text-[10px]">
             <div><span class="text-zinc-500">Txns:</span> <span class="font-medium">${b.total_transactions}</span></div>
             <div><span class="text-zinc-500">Amount:</span> <span class="font-medium">MWK ${formatAmount(b.total_amount)}</span></div>
+            ${b.is_completed_batch ? `<div class="col-span-2 rounded-lg bg-orange-50 dark:bg-orange-950/20 border border-orange-100 dark:border-orange-900/40 px-2 py-1"><span class="text-zinc-500">Completed Amount:</span> <span class="font-black text-orange-700 dark:text-orange-300">MWK ${formatAmount(b.completed_amount ?? b.completed_success_amount ?? b.total_amount)}</span><span class="ml-1 text-[9px] text-zinc-400">Batch: MWK ${formatAmount(b.batch_total_amount ?? b.total_amount)}</span></div>` : ''}
             <div><span class="text-zinc-500">Valid/Invalid:</span> <span class="text-emerald-600">${b.valid_transactions}</span>/<span class="text-red-500">${b.invalid_transactions}</span></div>
             <div><span class="text-zinc-500">Created:</span> ${formatDate(b.created_at)}</div>
           </div>
