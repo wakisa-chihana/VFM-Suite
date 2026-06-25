@@ -1465,6 +1465,81 @@ document.addEventListener('DOMContentLoaded', function () {
   document.getElementById('viewTableBtn')?.addEventListener('click', () => switchView('table'));
   document.getElementById('viewGridBtn')?.addEventListener('click', () => switchView('grid'));
 
+  function isTypingTarget(element) {
+    return !!element?.closest?.('input, textarea, select, [contenteditable="true"], [role="textbox"]');
+  }
+
+  function focusFirstVisibleBatch() {
+    const selector = currentView === 'table'
+      ? '#tableBody tr[data-details-url]'
+      : '#gridCardsContainer .grid-card[data-details-url]';
+    document.querySelector(selector)?.focus?.();
+  }
+
+  document.addEventListener('keydown', (event) => {
+    if (isTypingTarget(event.target) || event.defaultPrevented) return;
+    const key = event.key.toLowerCase();
+    const ctrlOrMeta = event.ctrlKey || event.metaKey;
+
+    if (ctrlOrMeta && key === 'k') {
+      event.preventDefault();
+      document.getElementById('searchInput')?.focus();
+      return;
+    }
+    if (key === '/') {
+      event.preventDefault();
+      document.getElementById('searchInput')?.focus();
+      return;
+    }
+    if (key === 'r') {
+      event.preventDefault();
+      refreshAuthoriserBatches({ preservePage: true });
+      return;
+    }
+    if (key === 't') {
+      event.preventDefault();
+      switchView('table');
+      return;
+    }
+    if (key === 'g') {
+      event.preventDefault();
+      switchView('grid');
+      return;
+    }
+    if (key === 'arrowleft' || key === 'pageup') {
+      event.preventDefault();
+      if (currentPage > 1) {
+        currentPage--;
+        refreshAuthoriserBatches({ preservePage: true });
+      }
+      return;
+    }
+    if (key === 'arrowright' || key === 'pagedown') {
+      event.preventDefault();
+      if (currentPage < (pagination.pages || 1)) {
+        currentPage++;
+        refreshAuthoriserBatches({ preservePage: true });
+      }
+      return;
+    }
+    if (key === 'home') {
+      event.preventDefault();
+      currentPage = 1;
+      refreshAuthoriserBatches({ preservePage: true });
+      return;
+    }
+    if (key === 'end') {
+      event.preventDefault();
+      currentPage = pagination.pages || 1;
+      refreshAuthoriserBatches({ preservePage: true });
+      return;
+    }
+    if (key === 'f') {
+      event.preventDefault();
+      focusFirstVisibleBatch();
+    }
+  });
+
   const pendingRealtimeTimers = new Map();
   function scheduleAuthoriserPatch(batchId, change) {
     if (!batchId) return refreshAuthoriserBatches({ preservePage: true });
