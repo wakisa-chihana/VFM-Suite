@@ -633,7 +633,7 @@
 
 <!-- ACTUAL TABLE CONTENT -->
 <div id="tableViewContainer" class="hidden">
-  <div class="overflow-y-auto overflow-x-hidden w-full" style="height:320px; max-height:320px;" id="tableScroll">
+  <div class="overflow-y-auto overflow-x-hidden w-full" style="height:420px; max-height:420px;" id="tableScroll">
     <table class="w-full text-left border-collapse">
       <thead class="sticky top-0 z-10 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-sm">
         <tr class="border-b border-zinc-200 dark:border-zinc-800 text-[11px] font-medium text-zinc-800 dark:text-white">
@@ -1472,7 +1472,7 @@ document.addEventListener('DOMContentLoaded', function () {
     pendingRealtimeTimers.set(batchId, setTimeout(() => {
       pendingRealtimeTimers.delete(batchId);
       patchVisibleAuthoriserBatch(batchId, change);
-    }, 450));
+    }, 180));
   }
 
   async function patchVisibleAuthoriserBatch(batchId, change) {
@@ -1508,30 +1508,137 @@ document.addEventListener('DOMContentLoaded', function () {
   }
 
   function handleAuthoriserSocketEvent(event) {
-    const payload = JSON.parse(event.data || '{}');
+    let payload = {};
+    try {
+      payload = JSON.parse(event.data || '{}');
+    } catch (error) {
+      console.warn('Ignoring malformed authoriser batch WebSocket message:', event.data);
+      return;
+    }
     if (payload.type === 'connected') return;
+    if (payload.type && payload.type !== 'batch.updated') return;
     scheduleAuthoriserPatch(payload.batchId, payload.change || 'updated');
   }
 
-  let liveRetryDelay = 3000;
-  let liveWarningShown = false;
-  function startRealtimeUpdates() {
-    if (!('WebSocket' in window)) return;
-    const protocol = window.location.protocol === 'https:' ? 'wss' : 'ws';
-    const socket = new WebSocket(`${protocol}://${window.location.host}/ws/vfmBatchProcessing/authoriser/batches/`);
-    socket.onopen = () => { liveRetryDelay = 3000; liveWarningShown = false; };
-    socket.onmessage = handleAuthoriserSocketEvent;
-    socket.onclose = () => {
-      if (!liveWarningShown) {
-        showToast('Live updates are reconnecting in the background. Manual retry is still available.', 'warning', 5000);
-        liveWarningShown = true;
+  const authoriserRealtime = {
+    socket: null,
+    reconnectTimer: null,
+    heartbeatTimer: null,
+    fallbackTimer: null,
+    retryDelay: 1000,
+    attempts: 0,
+    maxDelay: 30000,
+    heartbeatMs: 45000,
+    fallbackMs: 30000,
+    lastMessageAt: 0,
+    state: 'idle',
+    warningShown: false,
+    manuallyClosed: false,
+    start() {
+      if (!('WebSocket' in window)) {
+        this.state = 'unsupported';
+        this.startFallback('Live updates are not supported by this browser; using timed refresh.');
+        return;
       }
-      setTimeout(startRealtimeUpdates, liveRetryDelay);
-      liveRetryDelay = Math.min(liveRetryDelay * 2, 60000);
-    };
-    socket.onerror = () => socket.close();
-  }
-  startRealtimeUpdates();
+      this.manuallyClosed = false;
+      this.connect();
+      window.addEventListener('online', () => this.connect());
+      window.addEventListener('offline', () => this.startFallback('Network offline. Timed refresh will resume when available.'));
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && (!this.socket || this.socket.readyState === WebSocket.CLOSED)) this.connect();
+      });
+      window.addEventListener('beforeunload', () => this.stop());
+      window.authoriserBatchRealtime = this;
+    },
+    connect() {
+      if (this.manuallyClosed || document.hidden || !navigator.onLine) return;
+      clearTimeout(this.reconnectTimer);
+      this.stopHeartbeat();
+      if (this.socket && this.socket.readyState !== WebSocket.CLOSED) {
+        this.socket.onclose = null;
+        this.socket.close();
+      }
+      const protocol = window.location.protocol === 'https:' ? 'wss' : 'ws';
+      const socket = new WebSocket(`${protocol}://${window.location.host}/ws/vfmBatchProcessing/authoriser/batches/`);
+      this.socket = socket;
+      window.authoriserBatchUpdatesSocket = socket;
+      this.state = 'connecting';
+      socket.onopen = () => {
+        if (this.socket !== socket) return;
+        this.state = 'connected';
+        this.retryDelay = 1000;
+        this.attempts = 0;
+        this.warningShown = false;
+        this.lastMessageAt = Date.now();
+        this.stopFallback();
+        this.startHeartbeat();
+      };
+      socket.onmessage = (event) => {
+        if (this.socket !== socket) return;
+        this.lastMessageAt = Date.now();
+        handleAuthoriserSocketEvent(event);
+      };
+      socket.onclose = () => {
+        if (this.socket !== socket || this.manuallyClosed) return;
+        this.state = 'disconnected';
+        this.stopHeartbeat();
+        this.scheduleReconnect();
+      };
+      socket.onerror = () => socket.close();
+    },
+    scheduleReconnect() {
+      if (!this.warningShown) {
+        showToast('Live updates are reconnecting in the background. Timed refresh is active until the connection is restored.', 'warning', 5000);
+        this.warningShown = true;
+      }
+      this.startFallback();
+      const jitter = Math.floor(Math.random() * 500);
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = setTimeout(() => this.connect(), this.retryDelay + jitter);
+      this.retryDelay = Math.min(this.retryDelay * 2, this.maxDelay);
+      this.attempts += 1;
+    },
+    startHeartbeat() {
+      this.stopHeartbeat();
+      this.heartbeatTimer = setInterval(() => {
+        if (!this.socket || this.socket.readyState !== WebSocket.OPEN) return;
+        if (Date.now() - this.lastMessageAt > this.heartbeatMs * 2) {
+          this.socket.close();
+        }
+      }, this.heartbeatMs);
+    },
+    stopHeartbeat() { clearInterval(this.heartbeatTimer); this.heartbeatTimer = null; },
+    startFallback(message) {
+      if (message && !this.warningShown) {
+        showToast(message, 'warning', 5000);
+        this.warningShown = true;
+      }
+      if (this.fallbackTimer) return;
+      this.fallbackTimer = setInterval(() => {
+        if (!document.hidden && navigator.onLine) refreshAuthoriserBatches({ preservePage: true });
+      }, this.fallbackMs);
+    },
+    stopFallback() { clearInterval(this.fallbackTimer); this.fallbackTimer = null; },
+    stop() {
+      this.manuallyClosed = true;
+      clearTimeout(this.reconnectTimer);
+      this.stopHeartbeat();
+      this.stopFallback();
+      if (this.socket) {
+        this.socket.onclose = null;
+        this.socket.close();
+      }
+    },
+    status() {
+      return {
+        state: this.state,
+        reconnectAttempts: this.attempts,
+        fallbackPolling: !!this.fallbackTimer,
+        lastMessageAt: this.lastMessageAt ? new Date(this.lastMessageAt).toISOString() : null,
+      };
+    },
+  };
+  authoriserRealtime.start();
   
   // ========================
   // Skeleton Loader Transition

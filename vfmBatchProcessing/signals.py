@@ -10,7 +10,7 @@ def _broadcast_after_commit(batch_id, message, *, authorisers=True, users=True):
     def send():
         if authorisers:
             broadcast_authoriser_batch_update(batch_id, message)
-        elif users:
+        if users and not authorisers:
             broadcast_batch_update(batch_id, message)
     transaction.on_commit(send)
 

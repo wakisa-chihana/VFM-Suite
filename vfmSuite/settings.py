@@ -304,6 +304,10 @@ CELERY_BEAT_SCHEDULE_FILENAME = os.environ.get(
     'CELERY_BEAT_SCHEDULE_FILENAME',
     str(BASE_DIR / 'runtime' / 'celerybeat' / 'celerybeat-schedule'),
 )
+# Celery beat does not create missing parent directories for its shelve schedule
+# file. Create it during settings load so local runs and deployments do not fail
+# with FileNotFoundError when runtime/celerybeat is absent.
+Path(CELERY_BEAT_SCHEDULE_FILENAME).expanduser().resolve().parent.mkdir(parents=True, exist_ok=True)
 CELERY_BEAT_SCHEDULE = {
     'process-approved-t24-batch-results': {
         'task': 'vfmBatchProcessing.tasks.process_approved_t24_batch_results',
