@@ -544,6 +544,13 @@ def is_batch_approver(user):
     return hasattr(user, 'approver_profile') and user.approver_profile.is_active
 
 
+def can_view_batch_as_authoriser(user, batch):
+    """Authoriser list/detail access must use the same broad approver rule."""
+    if not is_batch_approver(user):
+        return False
+    return True
+
+
 @login_required
 @app_view(
     app_slug='batch-processing',
@@ -800,12 +807,36 @@ def _forbidden_for_approver(request):
 class CreateNewBatchView(View):
     """Create a draft batch in the database and redirect to the edit page."""
 
-    def get(self, request):
+    def _create_batch(self, request):
         denied = _forbidden_for_approver(request)
         if denied:
+            return None, denied
+        return batch_services.create_draft_batch(request.user, request=request), None
+
+    def post(self, request):
+        batch, denied = self._create_batch(request)
+        if denied:
+            return JsonResponse({'success': False, 'error': 'Forbidden'}, status=403)
+        return JsonResponse({
+            'success': True,
+            'batch_id': str(batch.id),
+            'batch': batch_services.serialize_batch_list_item(batch),
+        }, status=201)
+
+    def get(self, request):
+        batch, denied = self._create_batch(request)
+        if denied:
             return denied
-        batch = batch_services.create_draft_batch(request.user, request=request)
-        return redirect('vfmBatchProcessing:edit_batch_transaction', batch_id=batch.id)
+        redirect_url = reverse('vfmBatchProcessing:edit_batch_transaction', kwargs={'batch_id': batch.id})
+        query = request.META.get('QUERY_STRING', '')
+        if query:
+            redirect_url = f'{redirect_url}?{query}'
+        fragment = request.GET.get('fragment')
+        if fragment:
+            redirect_url = f'{redirect_url}#{fragment.lstrip("#")}'
+        elif request.GET.get('intent') == 'csv':
+            redirect_url = f'{redirect_url}#csv-upload'
+        return redirect(redirect_url)
 
 
 @method_decorator(login_required, name='dispatch')
@@ -1111,7 +1142,7 @@ def _render_batch_transaction_details(request, batch_id, template_name):
     batch = get_object_or_404(Batch, id=batch_id)
     if not is_batch_approver(request.user) and batch.created_by != request.user:
         return HttpResponseForbidden("You don't have permission to view this batch")
-    if is_batch_approver(request.user):
+    if is_batch_approver(request.user) and batch.status != Batch.Status.DRAFT:
         is_member = BatchApprovalMember.objects.filter(
             approval_group__batch=batch,
             user=request.user,

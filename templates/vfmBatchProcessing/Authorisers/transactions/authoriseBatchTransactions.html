@@ -70,12 +70,14 @@
   .grid-card-visible { animation: gridCardReveal 0.3s ease-out both; }
   .animate-spin { animation: spin 0.9s linear infinite; }
   .animate-pulse { animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
-  .live-row-update { animation: liveUpdateGlow 1.8s ease-out both; }
-  .live-row-enter { animation: liveEnter 420ms cubic-bezier(.2,.8,.2,1) both; }
-  .live-row-exit { animation: liveExit 260ms ease-in both; }
-  @keyframes liveUpdateGlow { 0% { box-shadow: inset 4px 0 0 #f97316, 0 10px 24px rgba(249,115,22,.14); background-color: rgba(249,115,22,.14); transform: translateX(2px); } 100% { box-shadow: inset 0 0 0 transparent, 0 0 0 transparent; background-color: transparent; transform: translateX(0); } }
-  @keyframes liveEnter { from { opacity:0; transform: translateY(-8px) scale(.985); filter: blur(3px); } to { opacity:1; transform:none; filter:none; } }
-  @keyframes liveExit { to { opacity:0; transform: translateX(16px) scale(.98); filter: blur(2px); } }
+  .live-row-update { animation: liveUpdateGlow 900ms cubic-bezier(.2,.8,.2,1) both; }
+  .live-row-enter { animation: liveEnter 300ms cubic-bezier(.2,.8,.2,1) both; }
+  .live-row-exit { animation: liveExit 220ms ease-in both; }
+  .live-cell-update { animation: liveCellUpdate 820ms cubic-bezier(.2,.8,.2,1) both; }
+  @keyframes liveUpdateGlow { 0% { box-shadow: inset 3px 0 0 #ea580c; background-color: rgba(249,115,22,.10); } 100% { box-shadow: inset 0 0 0 transparent; background-color: transparent; } }
+  @keyframes liveCellUpdate { 0% { background-color: rgba(249,115,22,.14); } 100% { background-color: transparent; } }
+  @keyframes liveEnter { from { opacity:0; transform: translateY(-4px); } to { opacity:1; transform:none; } }
+  @keyframes liveExit { to { opacity:0; transform: translateY(-4px); } }
   
   /* Skeleton Loader Styles */
   .skel-line, .skel-block, .skel-circle {
@@ -1307,6 +1309,67 @@ document.addEventListener('DOMContentLoaded', function () {
     if (currentView === 'table') renderTable();
     else renderGrid();
   }
+
+  function getVisibleBatchById(batchId) {
+    return filteredBatches.find(batch => String(batch.id) === String(batchId));
+  }
+
+  function replaceVisibleBatch(batchId, normalized) {
+    allBatches = allBatches.map(batch => String(batch.id) === String(batchId) ? normalized : batch);
+    filteredBatches = filteredBatches.map(batch => String(batch.id) === String(batchId) ? normalized : batch);
+    window.batchDataCache[normalized.id] = normalized;
+  }
+
+  function insertVisibleBatch(normalized) {
+    allBatches = [normalized, ...allBatches.filter(batch => String(batch.id) !== String(normalized.id))];
+    filteredBatches = [normalized, ...filteredBatches.filter(batch => String(batch.id) !== String(normalized.id))];
+    window.batchDataCache[normalized.id] = normalized;
+    currentPage = 1;
+  }
+
+  function removeVisibleBatch(batchId) {
+    allBatches = allBatches.filter(batch => String(batch.id) !== String(batchId));
+    filteredBatches = filteredBatches.filter(batch => String(batch.id) !== String(batchId));
+    delete window.batchDataCache?.[batchId];
+  }
+
+  function renderTableRowInPlace(batchId, animationClass = 'live-row-update') {
+    if (currentView !== 'table') return false;
+    const batch = getVisibleBatchById(batchId);
+    const oldRow = document.querySelector(`#tableBody tr[data-batch-id="${batchId}"]`);
+    if (!batch || !oldRow) return false;
+    const active = document.activeElement;
+    const activeSelector = active?.classList?.contains('approve-btn') ? '.approve-btn' : active?.classList?.contains('reject-btn') ? '.reject-btn' : null;
+    renderTable();
+    const newRow = document.querySelector(`#tableBody tr[data-batch-id="${batchId}"]`);
+    if (newRow) {
+      newRow.classList.remove('row-visible');
+      newRow.classList.add(animationClass);
+      newRow.querySelectorAll('td').forEach(td => td.classList.add('live-cell-update'));
+      if (activeSelector) newRow.querySelector(activeSelector)?.focus();
+    }
+    return true;
+  }
+
+  function renderGridCardInPlace(batchId, animationClass = 'live-row-update') {
+    if (currentView !== 'grid') return false;
+    const batch = getVisibleBatchById(batchId);
+    const oldCard = document.querySelector(`#gridCardsContainer .grid-card[data-batch-id="${batchId}"]`);
+    if (!batch || !oldCard) return false;
+    renderGrid();
+    const newCard = document.querySelector(`#gridCardsContainer .grid-card[data-batch-id="${batchId}"]`);
+    if (newCard) {
+      newCard.classList.remove('grid-card-visible');
+      newCard.classList.add(animationClass);
+    }
+    return true;
+  }
+
+  function renderAffectedBatch(batchId, animationClass = 'live-row-update') {
+    return currentView === 'table'
+      ? renderTableRowInPlace(batchId, animationClass)
+      : renderGridCardInPlace(batchId, animationClass);
+  }
   
   function switchView(view) {
     currentView = view;
@@ -1389,24 +1452,31 @@ document.addEventListener('DOMContentLoaded', function () {
     if (!batchId) return refreshAuthoriserBatches({ preservePage: true });
     const visible = allBatches.some(batch => String(batch.id) === String(batchId));
     if (change === 'deleted') {
-      allBatches = allBatches.filter(batch => String(batch.id) !== String(batchId));
-      filteredBatches = [...allBatches];
-      document.querySelectorAll(`[data-batch-id="${batchId}"]`).forEach(el => { el.classList.add('live-row-exit'); setTimeout(() => el.remove(), 260); });
-      return refreshAuthoriserBatches({ preservePage: true });
+      document.querySelectorAll(`[data-batch-id="${batchId}"]`).forEach(el => el.classList.add('live-row-exit'));
+      setTimeout(() => {
+        removeVisibleBatch(batchId);
+        renderCurrentView();
+        refreshAuthoriserBatches({ preservePage: true });
+      }, 220);
+      return;
     }
     try {
       const response = await fetch(`/vfmBatchProcessing/authoriser/transactions/batch/data/${batchId}/`, { headers: { 'Accept': 'application/json' } });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok || !payload.success) throw new Error(payload.error || 'Unable to update changed batch.');
       const normalized = normalizeBatch(payload.batch);
-      if (visible) allBatches = allBatches.map(batch => String(batch.id) === String(batchId) ? normalized : batch);
-      else allBatches = [normalized, ...allBatches.filter(batch => String(batch.id) !== String(batchId))];
-      filteredBatches = [...allBatches];
-      if (!visible) currentPage = 1;
-      renderCurrentView();
-      document.querySelectorAll(`[data-batch-id="${batchId}"]`).forEach(el => el.classList.add(visible ? 'live-row-update' : 'live-row-enter'));
-      refreshAuthoriserBatches({ preservePage: true, forcePage: currentPage, highlightBatchId: batchId });
+      if (visible) {
+        replaceVisibleBatch(batchId, normalized);
+        if (!renderAffectedBatch(batchId, 'live-row-update')) renderCurrentView();
+      } else {
+        insertVisibleBatch(normalized);
+        renderCurrentView();
+        document.querySelectorAll(`[data-batch-id="${batchId}"]`).forEach(el => el.classList.add('live-row-enter'));
+      }
+      updateStats();
+      setTimeout(() => refreshAuthoriserBatches({ preservePage: true, forcePage: currentPage, highlightBatchId: batchId }), 900);
     } catch (error) {
+      console.warn('Realtime authoriser patch failed; refreshing list.', error);
       refreshAuthoriserBatches({ preservePage: !visible, forcePage: visible ? undefined : 1, highlightBatchId: batchId });
     }
   }
