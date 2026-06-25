@@ -1052,8 +1052,8 @@ document.addEventListener('DOMContentLoaded', function () {
   }
 
   // ── Filter wiring ───────────────────────────────────────────────────────
-  let realtimePatchSeq = 0;
   let realtimeReloadTimer = null;
+  const pendingRealtimeTimers = new Map();
   function scheduleRealtimeReload(highlightBatchId = null) {
     clearTimeout(realtimeReloadTimer);
     realtimeReloadTimer = setTimeout(() => {
@@ -1062,9 +1062,17 @@ document.addEventListener('DOMContentLoaded', function () {
     }, 120);
   }
 
+  function scheduleRealtimePatch(batchId, change) {
+    if (!batchId) return scheduleRealtimeReload();
+    clearTimeout(pendingRealtimeTimers.get(batchId));
+    pendingRealtimeTimers.set(batchId, setTimeout(() => {
+      pendingRealtimeTimers.delete(batchId);
+      patchVisibleBatch(batchId, change);
+    }, 180));
+  }
+
   async function patchVisibleBatch(batchId, change) {
     if (!batchId) return scheduleRealtimeReload();
-    const patchId = ++realtimePatchSeq;
     if (change === 'deleted') {
       delete window.batchDataCache?.[batchId];
       window.currentBatchPage = (window.currentBatchPage || []).filter(batch => String(batch.id) !== String(batchId));
@@ -1075,7 +1083,6 @@ document.addEventListener('DOMContentLoaded', function () {
     try {
       const response = await fetchWithTimeout(`/vfmBatchProcessing/api/batches/${batchId}/`, { headers: { 'Accept': 'application/json' } });
       const payload = await response.json().catch(() => ({}));
-      if (patchId !== realtimePatchSeq) return;
       if (!response.ok || !payload.success) throw new Error(payload.error || 'Unable to update changed batch.');
       const updated = payload.batch;
       window.batchDataCache[updated.id] = updated;
@@ -1088,7 +1095,6 @@ document.addEventListener('DOMContentLoaded', function () {
       document.querySelectorAll(`[data-batch-id="${batchId}"]`).forEach(el => el.classList.add(existing ? 'live-row-update' : 'live-row-enter'));
       loadBatchStats();
     } catch (error) {
-      if (patchId !== realtimePatchSeq) return;
       console.warn('Realtime batch patch failed; reloading list.', error);
       scheduleRealtimeReload(batchId);
     }
@@ -1104,32 +1110,130 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     if (payload.type === 'connected') return;
     if (payload.type && payload.type !== 'batch.updated') return;
-    patchVisibleBatch(payload.batchId, payload.change || 'updated');
+    scheduleRealtimePatch(payload.batchId, payload.change || 'updated');
   }
 
-  let liveRetryDelay = 3000;
-  let liveWarningShown = false;
-  function connectBatchUpdatesSocket() {
-    if (!('WebSocket' in window)) return;
-    if (window.batchUpdatesSocket && window.batchUpdatesSocket.readyState !== WebSocket.CLOSED) {
-      window.batchUpdatesSocket.onclose = null;
-      window.batchUpdatesSocket.close();
-    }
-    const protocol = window.location.protocol === 'https:' ? 'wss' : 'ws';
-    const socket = new WebSocket(`${protocol}://${window.location.host}/ws/vfmBatchProcessing/batches/`);
-    window.batchUpdatesSocket = socket;
-    socket.onopen = () => { liveRetryDelay = 3000; liveWarningShown = false; hideLoadError(); };
-    socket.onmessage = handleBatchSocketEvent;
-    socket.onerror = () => socket.close();
-    socket.onclose = () => {
-      if (window.batchUpdatesSocket !== socket) return;
-      if (!liveWarningShown) {
-        showLoadError('Live updates are reconnecting in the background. You can still refresh or retry manually.');
-        liveWarningShown = true;
+  const batchRealtime = {
+    socket: null,
+    reconnectTimer: null,
+    heartbeatTimer: null,
+    fallbackTimer: null,
+    retryDelay: 1000,
+    attempts: 0,
+    maxDelay: 30000,
+    heartbeatMs: 45000,
+    fallbackMs: 30000,
+    lastMessageAt: 0,
+    state: 'idle',
+    warningShown: false,
+    manuallyClosed: false,
+    start() {
+      if (!('WebSocket' in window)) {
+        this.state = 'unsupported';
+        this.startFallback('Live updates are not supported by this browser; using timed refresh.');
+        return;
       }
-      setTimeout(connectBatchUpdatesSocket, liveRetryDelay);
-      liveRetryDelay = Math.min(liveRetryDelay * 2, 60000);
-    };
+      this.manuallyClosed = false;
+      this.connect();
+      window.addEventListener('online', () => this.connect());
+      window.addEventListener('offline', () => this.startFallback('Network offline. Timed refresh will resume when available.'));
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && (!this.socket || this.socket.readyState === WebSocket.CLOSED)) this.connect();
+      });
+      window.addEventListener('beforeunload', () => this.stop());
+      window.batchRealtime = this;
+    },
+    connect() {
+      if (this.manuallyClosed || document.hidden || !navigator.onLine) return;
+      clearTimeout(this.reconnectTimer);
+      this.stopHeartbeat();
+      if (this.socket && this.socket.readyState !== WebSocket.CLOSED) {
+        this.socket.onclose = null;
+        this.socket.close();
+      }
+      const protocol = window.location.protocol === 'https:' ? 'wss' : 'ws';
+      const socket = new WebSocket(`${protocol}://${window.location.host}/ws/vfmBatchProcessing/batches/`);
+      this.socket = socket;
+      this.state = 'connecting';
+      socket.onopen = () => {
+        if (this.socket !== socket) return;
+        this.state = 'connected';
+        this.retryDelay = 1000;
+        this.attempts = 0;
+        this.warningShown = false;
+        this.lastMessageAt = Date.now();
+        this.stopFallback();
+        this.startHeartbeat();
+        hideLoadError();
+      };
+      socket.onmessage = (event) => {
+        if (this.socket !== socket) return;
+        this.lastMessageAt = Date.now();
+        handleBatchSocketEvent(event);
+      };
+      socket.onerror = () => socket.close();
+      socket.onclose = () => {
+        if (this.socket !== socket || this.manuallyClosed) return;
+        this.state = 'disconnected';
+        this.stopHeartbeat();
+        this.scheduleReconnect();
+      };
+    },
+    scheduleReconnect() {
+      if (!this.warningShown) {
+        showLoadError('Live updates are reconnecting in the background. Timed refresh is active until the connection is restored.');
+        this.warningShown = true;
+      }
+      this.startFallback();
+      const jitter = Math.floor(Math.random() * 500);
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = setTimeout(() => this.connect(), this.retryDelay + jitter);
+      this.retryDelay = Math.min(this.retryDelay * 2, this.maxDelay);
+      this.attempts += 1;
+    },
+    startHeartbeat() {
+      this.stopHeartbeat();
+      this.heartbeatTimer = setInterval(() => {
+        if (!this.socket || this.socket.readyState !== WebSocket.OPEN) return;
+        if (Date.now() - this.lastMessageAt > this.heartbeatMs * 2) {
+          this.socket.close();
+        }
+      }, this.heartbeatMs);
+    },
+    stopHeartbeat() { clearInterval(this.heartbeatTimer); this.heartbeatTimer = null; },
+    startFallback(message) {
+      if (message && !this.warningShown) {
+        showLoadError(message);
+        this.warningShown = true;
+      }
+      if (this.fallbackTimer) return;
+      this.fallbackTimer = setInterval(() => {
+        if (!document.hidden && navigator.onLine) scheduleRealtimeReload();
+      }, this.fallbackMs);
+    },
+    stopFallback() { clearInterval(this.fallbackTimer); this.fallbackTimer = null; },
+    stop() {
+      this.manuallyClosed = true;
+      clearTimeout(this.reconnectTimer);
+      this.stopHeartbeat();
+      this.stopFallback();
+      if (this.socket) {
+        this.socket.onclose = null;
+        this.socket.close();
+      }
+    },
+    status() {
+      return {
+        state: this.state,
+        reconnectAttempts: this.attempts,
+        fallbackPolling: !!this.fallbackTimer,
+        lastMessageAt: this.lastMessageAt ? new Date(this.lastMessageAt).toISOString() : null,
+      };
+    },
+  };
+
+  function connectBatchUpdatesSocket() {
+    batchRealtime.start();
   }
 
   function wireFilters() {
