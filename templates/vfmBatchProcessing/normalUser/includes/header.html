@@ -6,47 +6,15 @@
       <div class="profile-picture-holder flex justify-end">
         <ul>
           <!-- Page search -->
-          <li class="hidden md:block relative" id="topbarPageSearchWrapper">
-            <div class="flex items-center rounded-lg px-3 py-1.5 transition-all duration-300 bg-zinc-50 dark:bg-zinc-800/40 border border-zinc-200 dark:border-zinc-700 focus-within:border-zinc-300 dark:focus-within:border-zinc-600 focus-within:ring-2 focus-within:ring-zinc-100 dark:focus-within:ring-zinc-800/60 group">
-              <i class="fas fa-search text-xs text-zinc-400 dark:text-zinc-500 group-focus-within:text-zinc-600 dark:group-focus-within:text-zinc-300 transition-colors duration-300"></i>
-              <input id="topbarPageSearchInput" type="text" placeholder="Search pages..." 
-                     class="bg-transparent border-none outline-none text-sm ml-2 w-48 focus:w-64 transition-all duration-300 text-zinc-700 dark:text-zinc-200 placeholder-zinc-400 dark:placeholder-zinc-500 font-light" autocomplete="off" oninput="handleSearchInput(this.value)">
-              <span class="text-xs ml-2 px-1.5 py-0.5 rounded transition-all duration-300 text-zinc-400 dark:text-zinc-500 bg-zinc-200/60 dark:bg-zinc-700/60 group-focus-within:bg-zinc-300/50 dark:group-focus-within:bg-zinc-600 font-medium">⌘K</span>
+          <li class="hidden md:block relative w-72 focus-within:w-96 transition-all duration-300" id="topbarPageSearchWrapper"  data-min-chars="2" data-search-scope="all">
+            <div class="flex items-center rounded-lg px-3 py-1.5 transition-all duration-300 bg-zinc-50 dark:bg-zinc-800/40 border border-zinc-200 dark:border-zinc-700 focus-within:border-orange-300 dark:focus-within:border-orange-700 focus-within:ring-2 focus-within:ring-orange-100 dark:focus-within:ring-orange-950/40 group">
+              <i class="ph ph-magnifying-glass text-xs text-zinc-400 dark:text-zinc-500 group-focus-within:text-orange-600 dark:group-focus-within:text-orange-300 transition-colors duration-300"></i>
+              <input id="topbarPageSearchInput" type="search" placeholder="Filter this page..."
+                     class="bg-transparent border-none outline-none text-sm ml-2 w-full transition-all duration-300 text-zinc-700 dark:text-zinc-200 placeholder-zinc-400 dark:placeholder-zinc-500 font-light"
+                     autocomplete="off" role="combobox" aria-controls="topbarPageSearchResults" aria-expanded="false" aria-autocomplete="list">
+              <span class="text-xs ml-2 px-1.5 py-0.5 rounded transition-all duration-300 text-zinc-400 dark:text-zinc-500 bg-zinc-200/60 dark:bg-zinc-700/60 group-focus-within:bg-orange-100 dark:group-focus-within:bg-orange-950/40 font-medium">⌘K</span>
             </div>
-
-            <!-- Highly Enhanced Search Suggestions Dropdown -->
-            <div id="topbarPageSearchResults" class="hidden absolute left-0 right-0 top-full mt-2 w-72 bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl shadow-xl py-1 z-50 text-sm overflow-hidden dropdown-animate">
-              <div class="px-3 py-1.5 text-[10px] font-bold text-zinc-400 dark:text-zinc-500 uppercase tracking-wider bg-zinc-50/50 dark:bg-zinc-800/30 border-b border-zinc-100 dark:border-zinc-700/50 flex justify-between items-center">
-                <span>Suggested Pages</span>
-                <i class="fas fa-level-down-alt opacity-60"></i>
-              </div>
-              <div class="divide-y divide-zinc-50 dark:divide-zinc-700/30">
-                <a href="#" class="flex items-center justify-between px-3 py-2.5 hover:bg-zinc-50 dark:hover:bg-zinc-700/40 transition-all duration-150 group">
-                  <div class="flex items-center space-x-2.5">
-                    <div class="w-7 h-7 rounded-lg bg-zinc-100 dark:bg-zinc-700/60 flex items-center justify-center text-zinc-500 dark:text-zinc-400 group-hover:bg-blue-50 dark:group-hover:bg-blue-950/40 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors duration-200">
-                      <i class="fas fa-chart-pie text-xs"></i>
-                    </div>
-                    <div class="flex flex-col">
-                      <span class="text-xs font-medium text-zinc-700 dark:text-zinc-200 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors duration-150">Dashboard Analytics</span>
-                      <span class="text-[10px] text-zinc-400 dark:text-zinc-500">Apps &gt; Metrics Overview</span>
-                    </div>
-                  </div>
-                  <i class="fas fa-chevron-right text-[10px] text-zinc-300 dark:text-zinc-600 group-hover:translate-x-0.5 transition-transform duration-150"></i>
-                </a>
-                <a href="#" class="flex items-center justify-between px-3 py-2.5 hover:bg-zinc-50 dark:hover:bg-zinc-700/40 transition-all duration-150 group">
-                  <div class="flex items-center space-x-2.5">
-                    <div class="w-7 h-7 rounded-lg bg-zinc-100 dark:bg-zinc-700/60 flex items-center justify-center text-zinc-500 dark:text-zinc-400 group-hover:bg-blue-50 dark:group-hover:bg-blue-950/40 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors duration-200">
-                      <i class="fas fa-cog text-xs"></i>
-                    </div>
-                    <div class="flex flex-col">
-                      <span class="text-xs font-medium text-zinc-700 dark:text-zinc-200 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors duration-150">System Settings</span>
-                      <span class="text-[10px] text-zinc-400 dark:text-zinc-500">Management &gt; Core Configurations</span>
-                    </div>
-                  </div>
-                  <i class="fas fa-chevron-right text-[10px] text-zinc-300 dark:text-zinc-600 group-hover:translate-x-0.5 transition-transform duration-150"></i>
-                </a>
-              </div>
-            </div>
+            <div id="topbarPageSearchResults" class="hidden absolute left-0 right-0 top-full mt-2 w-full max-w-[calc(100vw-1rem)] bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-lg shadow-lg py-0 z-50 text-xs overflow-hidden dropdown-animate"></div>
           </li>
 
           <li>
@@ -86,46 +54,45 @@
               {% if batch_header_unread_notifications %}<span class="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-red-500 rounded-full border border-white dark:border-zinc-900 text-[10px] leading-[16px] text-white font-bold text-center ring-4 ring-red-500/20 animate-pulse">{{ batch_header_unread_notifications }}</span>{% endif %}
             </button>
 
-            <!-- Ultra-Professional Notification Dropdown -->
+            <!-- Notifications Dropdown -->
             <div id="notificationDropdown"
-                 class="hidden absolute right-[-10px] top-full mt-3 w-96 max-w-[calc(100vw-1.5rem)] bg-white/95 dark:bg-zinc-900/95
-                        rounded-2xl shadow-2xl border border-zinc-200/90 dark:border-zinc-700/80 py-0 z-50 text-xs overflow-visible dropdown-animate backdrop-blur-xl notification-popover">
-              <span class="notification-arrow absolute -top-2 right-[20px] w-4 h-4 rotate-45 bg-white dark:bg-zinc-900 border-l border-t border-zinc-200/90 dark:border-zinc-700/80"></span>
-              <div class="relative overflow-hidden rounded-t-2xl px-4 py-3 border-b border-zinc-100 dark:border-zinc-700 flex items-center justify-between bg-gradient-to-br from-orange-50 via-white to-zinc-50 dark:from-zinc-900 dark:via-zinc-900 dark:to-zinc-800">
-                <div class="absolute -top-10 -right-8 w-28 h-28 bg-orange-400/10 rounded-full blur-2xl pointer-events-none"></div>
-                <div class="flex items-center space-x-2">
-                  <div class="w-8 h-8 rounded-xl bg-orange-100 dark:bg-orange-950/40 text-orange-600 dark:text-orange-400 flex items-center justify-center shadow-sm"><i class="fas fa-bell text-xs"></i></div>
-                  <div>
-                    <p class="font-extrabold text-zinc-900 dark:text-white text-sm leading-tight">Notifications</p>
-                    <p class="text-[10px] text-zinc-500 dark:text-zinc-400 mt-0.5">Batch reminders and workflow updates</p>
+                 class="hidden absolute right-0 top-full mt-2 w-72 max-w-[calc(100vw-1.5rem)] bg-white dark:bg-zinc-900
+                        rounded-lg shadow-lg border border-zinc-200 dark:border-zinc-700 py-0 z-50 text-xs overflow-visible dropdown-animate notification-popover">
+              <span class="notification-arrow absolute -top-2 right-3 w-4 h-4 rotate-45 bg-white dark:bg-zinc-900 border-l border-t border-zinc-200 dark:border-zinc-700"></span>
+              <div class="relative rounded-t-lg px-3 py-2 border-b border-zinc-200 dark:border-zinc-700 flex items-center justify-between">
+                <div class="flex items-center gap-2 min-w-0">
+                  <div class="w-6 h-6 rounded-md bg-orange-50 dark:bg-orange-950/30 text-orange-600 dark:text-orange-400 flex items-center justify-center"><i class="ph ph-bell text-sm"></i></div>
+                  <div class="min-w-0">
+                    <p class="font-semibold text-zinc-900 dark:text-zinc-100 text-xs leading-tight">Notifications</p>
+                    <p class="text-[10px] text-zinc-500 dark:text-zinc-400 truncate">Batch workflow updates</p>
                   </div>
-                  <span id="notificationUnreadBadge" class="bg-blue-500/10 dark:bg-blue-500/20 text-blue-600 dark:text-blue-400 text-[10px] px-1.5 py-0.5 rounded-full font-semibold">{{ batch_header_unread_notifications }} Unread</span>
+                  <span id="notificationUnreadBadge" class="bg-blue-500/10 dark:bg-blue-500/20 text-blue-600 dark:text-blue-400 text-[9px] px-1.5 py-0.5 rounded-full font-semibold whitespace-nowrap">{{ batch_header_unread_notifications }} Unread</span>
                 </div>
-                <button type="button" onclick="markBatchNotificationsRead()" class="relative z-10 text-[10px] text-orange-600 dark:text-orange-400 hover:text-orange-700 dark:hover:text-orange-300 font-bold transition-colors duration-150 px-2 py-1 rounded-lg hover:bg-orange-100/70 dark:hover:bg-orange-950/30">Mark all read</button>
+                <button type="button" onclick="markBatchNotificationsRead()" class="text-[9px] text-orange-600 dark:text-orange-400 hover:text-orange-700 dark:hover:text-orange-300 font-semibold transition-colors px-1.5 py-1 rounded hover:bg-orange-50 dark:hover:bg-orange-950/20 whitespace-nowrap">Read all</button>
               </div>
-              <div class="max-h-80 overflow-y-auto divide-y divide-zinc-100 dark:divide-zinc-800 rounded-b-2xl">
+              <div class="max-h-64 overflow-y-auto divide-y divide-zinc-100 dark:divide-zinc-800 rounded-b-lg">
                 {% for notification in batch_header_notifications %}
-                <a href="{{ notification.url|default:'#' }}" class="flex gap-3 px-4 py-3.5 hover:bg-zinc-50 dark:hover:bg-zinc-800/70 transition-all duration-150 relative group {% if not notification.is_read %}bg-orange-50/60 dark:bg-orange-950/10{% endif %}">
-                  {% if not notification.is_read %}<span class="absolute left-2 top-1/2 -translate-y-1/2 w-1.5 h-1.5 bg-orange-500 rounded-full shadow-[0_0_0_4px_rgba(249,115,22,0.12)]"></span>{% endif %}
-                  <div class="flex-shrink-0 w-9 h-9 rounded-xl {% if notification.notification_type == 'reminder' %}bg-amber-100 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400{% elif notification.notification_type == 'success' %}bg-emerald-100 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400{% else %}bg-blue-100 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400{% endif %} flex items-center justify-center font-bold text-[11px] shadow-sm group-hover:scale-105 transition-transform duration-150">
-                    <i class="fas {% if notification.notification_type == 'reminder' %}fa-envelope{% elif notification.notification_type == 'success' %}fa-check{% else %}fa-info{% endif %}"></i>
+                <a href="{{ notification.url|default:'#' }}" class="flex gap-2 px-3 py-2 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors relative group {% if not notification.is_read %}bg-orange-50/50 dark:bg-orange-950/10{% endif %}">
+                  {% if not notification.is_read %}<span class="absolute left-1.5 top-1/2 -translate-y-1/2 w-1 h-1 bg-orange-500 rounded-full"></span>{% endif %}
+                  <div class="flex-shrink-0 w-6 h-6 rounded-md {% if notification.notification_type == 'reminder' %}bg-amber-50 dark:bg-amber-950/30 text-amber-600 dark:text-amber-400{% elif notification.notification_type == 'success' %}bg-emerald-50 dark:bg-emerald-950/30 text-emerald-600 dark:text-emerald-400{% else %}bg-blue-50 dark:bg-blue-950/30 text-blue-600 dark:text-blue-400{% endif %} flex items-center justify-center">
+                    <i class="ph {% if notification.notification_type == 'reminder' %}ph-envelope-simple{% elif notification.notification_type == 'success' %}ph-check-circle{% else %}ph-info{% endif %} text-sm"></i>
                   </div>
                   <div class="flex-1 min-w-0">
-                    <p class="text-zinc-900 dark:text-zinc-100 font-bold leading-relaxed group-hover:text-orange-700 dark:group-hover:text-orange-300 transition-colors duration-150">{{ notification.title }}</p>
-                    <p class="text-[10px] text-zinc-500 dark:text-zinc-400 leading-snug mt-1">{{ notification.message|truncatechars:105 }}</p>
-                    <span class="text-[9px] text-zinc-400 dark:text-zinc-500 block mt-1 flex items-center"><i class="far fa-clock mr-1"></i>{{ notification.created_at|timesince }} ago</span>
+                    <p class="text-zinc-900 dark:text-zinc-100 font-semibold text-[11px] leading-snug truncate">{{ notification.title }}</p>
+                    <p class="text-[10px] text-zinc-500 dark:text-zinc-400 leading-snug mt-0.5">{{ notification.message|truncatechars:80 }}</p>
+                    <span class="text-[9px] text-zinc-400 dark:text-zinc-500 mt-0.5 flex items-center gap-1"><i class="ph ph-clock text-[10px]"></i>{{ notification.created_at|timesince }} ago</span>
                   </div>
                 </a>
                 {% empty %}
-                <div class="px-5 py-8 text-center text-zinc-400 dark:text-zinc-500 text-[11px]">
-                  <div class="w-12 h-12 rounded-2xl bg-zinc-100 dark:bg-zinc-800 mx-auto mb-3 flex items-center justify-center text-zinc-400"><i class="far fa-bell text-lg"></i></div>
+                <div class="px-4 py-5 text-center text-zinc-400 dark:text-zinc-500 text-[11px]">
+                  <div class="w-8 h-8 rounded-lg bg-zinc-100 dark:bg-zinc-800 mx-auto mb-2 flex items-center justify-center text-zinc-400"><i class="ph ph-bell text-base"></i></div>
                   <p class="font-semibold text-zinc-500 dark:text-zinc-400">No notifications yet</p>
-                  <p class="text-[10px] mt-1">Reminder and workflow updates will appear here.</p>
+                  <p class="text-[10px] mt-0.5">Updates will appear here.</p>
                 </div>
                 {% endfor %}
               </div>
-              <div class="border-t border-zinc-100 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/60 rounded-b-2xl">
-                <a href="{% url 'vfmBatchProcessing:notifications' %}" class="block text-center text-[11px] font-bold text-zinc-500 dark:text-zinc-400 py-2.5 hover:text-orange-600 dark:hover:text-orange-300">View all notifications</a>
+              <div class="border-t border-zinc-100 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/60 rounded-b-lg">
+                <a href="{% url 'vfmBatchProcessing:notifications' %}" class="block text-center text-[10px] font-bold text-zinc-500 dark:text-zinc-400 py-2 hover:text-orange-600 dark:hover:text-orange-300">View all notifications</a>
               </div>
             </div>
           </li>
@@ -152,53 +119,37 @@
             <span class="w-[9px] h-[9px] rounded-full bg-[#04D900] block"></span>
           </li>
 
-          <li class="relative" data-user-menu>
-            <button type="button" onclick="toggleUserMenu()" class="w-10 h-10 rounded-full overflow-hidden ring-2 ring-transparent hover:ring-zinc-200 dark:hover:ring-zinc-700 transition-all active:scale-95">
-              <img src="https://api.dicebear.com/8.x/initials/svg?seed={{ user.get_full_name|default:'User' }}"
-                   alt="{{ user.get_full_name|default:'User' }}"
+          <li class="relative" id="profileDropdown">
+            <button type="button" class="w-10 h-10 rounded-full overflow-hidden ring-2 ring-transparent hover:ring-zinc-200 dark:hover:ring-zinc-700 transition-all active:scale-95" id="profileButton" aria-haspopup="true" aria-expanded="false">
+              <img src="https://api.dicebear.com/8.x/initials/svg?seed={{ user.get_full_name|default:user.username|default:'User' }}"
+                   alt="{{ user.get_full_name|default:user.username|default:'User' }}"
                    class="w-full h-full object-cover"/>
             </button>
 
-            <div id="userMenuDropdown"
-                 class="hidden absolute right-0 top-full mt-3 w-80 max-w-[calc(100vw-1.5rem)] bg-white/95 dark:bg-zinc-900/95
-                        rounded-2xl shadow-2xl border border-zinc-200/90 dark:border-zinc-700/80 py-0 z-50 text-sm dropdown-animate overflow-hidden backdrop-blur-xl">
-              <div class="relative overflow-hidden px-4 py-4 bg-gradient-to-br from-orange-50 via-white to-zinc-50 dark:from-zinc-900 dark:via-zinc-900 dark:to-zinc-800 border-b border-zinc-100 dark:border-zinc-800">
-                <div class="absolute -top-10 -right-8 w-28 h-28 bg-orange-400/15 rounded-full blur-2xl pointer-events-none"></div>
-                <div class="relative flex items-center gap-3">
-                  <img src="https://api.dicebear.com/8.x/initials/svg?seed={{ user.get_full_name|default:user.username|default:'User' }}" alt="{{ user.get_full_name|default:'User' }}" class="w-12 h-12 rounded-2xl object-cover ring-2 ring-white dark:ring-zinc-800 shadow-sm"/>
-                  <div class="min-w-0 flex-1">
-                    <p class="font-extrabold text-zinc-900 dark:text-white text-sm truncate">{{ user.get_full_name|default:user.username|default:"User" }}</p>
-                    <p class="text-zinc-500 dark:text-zinc-400 text-xs truncate">{{ user.email|default:"No email configured" }}</p>
-                    <div class="mt-1.5 flex items-center gap-1.5">
-                      <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[9px] font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">Active</span>
-                      {% if user.is_staff %}<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[9px] font-bold bg-purple-100 text-purple-700 dark:bg-purple-950/40 dark:text-purple-300">Staff</span>{% else %}<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[9px] font-bold bg-orange-100 text-orange-700 dark:bg-orange-950/40 dark:text-orange-300">Batch user</span>{% endif %}
-                    </div>
-                  </div>
-                </div>
+            <div class="absolute right-0 mt-2 w-48 bg-white dark:bg-zinc-900 rounded-lg shadow-lg border border-zinc-200 dark:border-zinc-700 py-0.5 opacity-0 invisible transition-all duration-200 z-50 overflow-visible" id="profileDropdownMenu">
+              <span class="profile-arrow absolute -top-2 right-3 w-4 h-4 rotate-45 bg-white dark:bg-zinc-900 border-l border-t border-zinc-200 dark:border-zinc-700"></span>
+              <div class="px-3 py-2 border-b border-zinc-200 dark:border-zinc-700 rounded-t-lg">
+                <p class="text-xs font-semibold text-zinc-900 dark:text-zinc-100 truncate">{{ user.get_full_name|default:user.username|default:"User" }}</p>
+                <p class="text-[10px] mt-0.5 text-zinc-500 dark:text-zinc-400 truncate">{{ user.email|default:"No email configured" }}</p>
+                <p class="text-[10px] mt-0.5 text-zinc-500 dark:text-zinc-400 truncate">Role: {% for role in user.roles.all %}{{ role.name }}{% if not forloop.last %}, {% endif %}{% empty %}{% for group in user.groups.all %}{{ group.name }}{% if not forloop.last %}, {% endif %}{% empty %}Batch user{% endfor %}{% endfor %}</p>
               </div>
-
-              <div class="p-2">
-                <a href="{% url 'vfmBatchProcessing:dashboard' %}" class="profile-menu-item">
-                  <span class="profile-menu-icon bg-orange-50 text-orange-600 dark:bg-orange-950/40 dark:text-orange-300"><i class="fas fa-chart-pie"></i></span>
-                  <span><b>Dashboard</b><small>Return to batch overview</small></span>
+              <a href="{% url 'vfmBatchProcessing:dashboard' %}" class="flex items-center gap-2 px-3 py-1.5 text-[11px] text-zinc-600 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors">
+                <i class="ph ph-user-circle text-sm text-zinc-500 dark:text-zinc-400"></i>
+                Profile Settings
+              </a>
+              <a href="{% url 'vfmBatchProcessing:batch_transactions' %}" class="flex items-center gap-2 px-3 py-1.5 text-[11px] text-zinc-600 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors">
+                <i class="ph ph-question text-sm text-zinc-500 dark:text-zinc-400"></i>
+                Help Center
+              </a>
+              <div class="grid grid-cols-2 gap-1 mt-0.5 p-1 border-t border-zinc-200 dark:border-zinc-700">
+                <a href="{% url 'vfmSuite_home' %}" class="flex items-center justify-center gap-1 rounded border border-zinc-200 dark:border-zinc-700 px-1.5 py-1 text-[10px] font-medium text-zinc-600 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors leading-none">
+                  <i class="ph ph-squares-four text-xs text-zinc-500 dark:text-zinc-400"></i>
+                  <span>Suite</span>
                 </a>
-                <a href="{% url 'vfmBatchProcessing:batch_transactions' %}" class="profile-menu-item">
-                  <span class="profile-menu-icon bg-blue-50 text-blue-600 dark:bg-blue-950/40 dark:text-blue-300"><i class="fas fa-layer-group"></i></span>
-                  <span><b>My batches</b><small>View drafts, pending and completed batches</small></span>
+                <a href="{% url 'signout' %}" class="flex items-center justify-center gap-1 rounded border border-red-200 dark:border-red-900/50 px-1.5 py-1 text-[10px] font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/20 transition-colors leading-none">
+                  <i class="ph ph-sign-out text-xs"></i>
+                  <span>Sign out</span>
                 </a>
-                <a href="{% url 'password_change' %}" class="profile-menu-item">
-                  <span class="profile-menu-icon bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-300"><i class="fas fa-key"></i></span>
-                  <span><b>Change password</b><small>Update your account security</small></span>
-                </a>
-                <button type="button" onclick="toggleTheme()" class="profile-menu-item w-full text-left">
-                  <span class="profile-menu-icon bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300"><i class="fas fa-adjust"></i></span>
-                  <span><b>Theme preference</b><small>Switch light or dark mode</small></span>
-                </button>
-              </div>
-
-              <div class="grid grid-cols-2 gap-2 px-3 py-3 border-t border-zinc-100 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/50">
-                <a href="{% url 'vfmSuite_home' %}" class="text-center rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2 text-[11px] font-bold text-zinc-600 dark:text-zinc-300 hover:border-orange-300 hover:text-orange-600 transition-colors">App suite</a>
-                <a href="{% url 'signout' %}" class="text-center rounded-xl border border-red-200 dark:border-red-900/50 bg-red-50 dark:bg-red-950/20 px-3 py-2 text-[11px] font-bold text-red-600 dark:text-red-300 hover:bg-red-100 dark:hover:bg-red-950/35 transition-colors">Sign out</a>
               </div>
             </div>
           </li>
@@ -229,6 +180,17 @@
     transform-origin: top right;
   }
   .notification-popover::after {
+    content: '';
+    position: absolute;
+    top: -18px;
+    right: 0;
+    width: 64px;
+    height: 18px;
+  }
+  .profile-popover {
+    transform-origin: top right;
+  }
+  .profile-popover::after {
     content: '';
     position: absolute;
     top: -18px;
@@ -297,20 +259,43 @@
     try { localStorage.setItem('app_dark_mode', isDark ? '1' : '0'); } catch (_) {}
   }
 
-  function toggleUserMenu() {
-    const menu = document.getElementById('userMenuDropdown');
-    const notifMenu = document.getElementById('notificationDropdown');
-    if (notifMenu) notifMenu.classList.add('hidden');
-    
-    if (menu) {
-      menu.classList.toggle('hidden');
-    }
+  const profileDropdown = document.getElementById('profileDropdown');
+  const profileButton = document.getElementById('profileButton');
+  const profileDropdownMenu = document.getElementById('profileDropdownMenu');
+
+  function openProfileDropdown() {
+    if (!profileDropdownMenu || !profileButton) return;
+    profileDropdownMenu.classList.remove('opacity-0', 'invisible');
+    profileDropdownMenu.classList.add('opacity-100', 'visible');
+    profileButton.style.backgroundColor = document.documentElement.classList.contains('dark') ? '#27272a' : '#f8f9fa';
+    profileButton.setAttribute('aria-expanded', 'true');
+  }
+
+  function closeProfileDropdown() {
+    if (!profileDropdownMenu || !profileButton) return;
+    profileDropdownMenu.classList.add('opacity-0', 'invisible');
+    profileDropdownMenu.classList.remove('opacity-100', 'visible');
+    profileButton.style.backgroundColor = 'transparent';
+    profileButton.setAttribute('aria-expanded', 'false');
+  }
+
+  if (profileButton && profileDropdownMenu && profileDropdown) {
+    profileButton.addEventListener('click', function(event) {
+      event.stopPropagation();
+      if (profileDropdownMenu.classList.contains('invisible')) {
+        openProfileDropdown();
+      } else {
+        closeProfileDropdown();
+      }
+    });
+
+    profileDropdown.addEventListener('mouseenter', openProfileDropdown);
+    profileDropdown.addEventListener('mouseleave', closeProfileDropdown);
   }
 
   function toggleNotificationMenu() {
     const notifMenu = document.getElementById('notificationDropdown');
-    const userMenu = document.getElementById('userMenuDropdown');
-    if (userMenu) userMenu.classList.add('hidden');
+    closeProfileDropdown();
     
     if (notifMenu) {
       notifMenu.classList.toggle('hidden');
@@ -353,15 +338,13 @@
 
   // Global click-away handler to close menus instantly
   document.addEventListener('click', function(event) {
-    const userMenu = document.getElementById('userMenuDropdown');
-    const userMenuButton = document.querySelector('[data-user-menu] button');
     const notifMenu = document.getElementById('notificationDropdown');
     const notifMenuButton = document.querySelector('[data-notification-menu] button');
     const searchResults = document.getElementById('topbarPageSearchResults');
     const searchWrapper = document.getElementById('topbarPageSearchWrapper');
 
-    if (userMenu && userMenuButton && !userMenuButton.contains(event.target) && !userMenu.contains(event.target)) {
-      userMenu.classList.add('hidden');
+    if (profileDropdown && !profileDropdown.contains(event.target)) {
+      closeProfileDropdown();
     }
     if (notifMenu && notifMenuButton && !notifMenuButton.contains(event.target) && !notifMenu.contains(event.target)) {
       notifMenu.classList.add('hidden');

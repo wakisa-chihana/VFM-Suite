@@ -1584,6 +1584,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
   }
 
+  const latestRealtimeVersionByBatch = new Map();
   function handleAuthoriserSocketEvent(event) {
     let payload = {};
     try {
@@ -1594,7 +1595,11 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     if (payload.type === 'connected') return;
     if (payload.type && payload.type !== 'batch.updated') return;
-    scheduleAuthoriserPatch(payload.batchId, payload.change || 'updated');
+    const batchId = payload.batchId;
+    const version = Number(payload.version || Date.now());
+    if (batchId && version < (latestRealtimeVersionByBatch.get(batchId) || 0)) return;
+    if (batchId) latestRealtimeVersionByBatch.set(batchId, version);
+    scheduleAuthoriserPatch(batchId, payload.change || 'updated');
   }
 
   const authoriserRealtime = {
@@ -1604,9 +1609,9 @@ document.addEventListener('DOMContentLoaded', function () {
     fallbackTimer: null,
     retryDelay: 1000,
     attempts: 0,
-    maxDelay: 30000,
-    heartbeatMs: 45000,
-    fallbackMs: 30000,
+    maxDelay: 10000,
+    heartbeatMs: 25000,
+    fallbackMs: 15000,
     lastMessageAt: 0,
     state: 'idle',
     warningShown: false,
@@ -1620,7 +1625,7 @@ document.addEventListener('DOMContentLoaded', function () {
       this.manuallyClosed = false;
       this.connect();
       window.addEventListener('online', () => this.connect());
-      window.addEventListener('offline', () => this.startFallback('Network offline. Timed refresh will resume when available.'));
+      window.addEventListener('offline', () => this.startFallback());
       document.addEventListener('visibilitychange', () => {
         if (!document.hidden && (!this.socket || this.socket.readyState === WebSocket.CLOSED)) this.connect();
       });
@@ -1664,12 +1669,12 @@ document.addEventListener('DOMContentLoaded', function () {
       socket.onerror = () => socket.close();
     },
     scheduleReconnect() {
-      if (!this.warningShown) {
-        showToast('Live updates are reconnecting in the background. Timed refresh is active until the connection is restored.', 'warning', 5000);
+      if (!navigator.onLine && !this.warningShown) {
+        showToast('Network connection lost. Live updates will resume automatically when you are back online.', 'warning', 5000);
         this.warningShown = true;
       }
       this.startFallback();
-      const jitter = Math.floor(Math.random() * 500);
+      const jitter = Math.floor(Math.random() * 250);
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = setTimeout(() => this.connect(), this.retryDelay + jitter);
       this.retryDelay = Math.min(this.retryDelay * 2, this.maxDelay);
