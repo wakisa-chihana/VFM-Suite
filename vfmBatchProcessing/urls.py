@@ -30,6 +30,7 @@ urlpatterns = [
     path('api/v1/batches/<uuid:batch_id>/delete/', views.BatchDeleteDraftView.as_view(), name='batch_delete_draft'),
     #authoriser urls
     path('authoriser/dashboard/', views.dashboardAuthorisers, name='authoriser_dashboard'),
+    path('authoriser/dashboard/data/', views.api_authoriser_dashboard_payload, name='authoriser_dashboard_data'),
     path('authoriser/transactions/batch/', views.authoriseBatchTransaction, name='authoriser_batch_transactions'),
     path('authoriser/transactions/batch/<uuid:batch_id>/details/', views.authoriser_batch_transaction_details, name='authoriser_batch_transaction_details'),
     path('authoriser/transactions/batch/<uuid:batch_id>/details/logs/', views.authoriser_batch_transaction_details_logs, name='authoriser_batch_logs'),

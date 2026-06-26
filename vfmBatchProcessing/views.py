@@ -537,6 +537,29 @@ def api_send_approval_reminder(request, batch_id):
 def dashboardAuthorisers(request):
     return render(request, 'vfmBatchProcessing/Authorisers/dashboard.html', get_dashboard_context(request.user))
 
+
+@login_required
+@require_approver
+def api_authoriser_dashboard_payload(request):
+    """Return live authoriser dashboard data for websocket-triggered refreshes."""
+    context = get_dashboard_context(request.user)
+    stats_payload = get_authoriser_batch_payload(
+        request.user,
+        {'per_page': 1, 'page': 1},
+    )
+    queue_payload = get_authoriser_batch_payload(
+        request.user,
+        {'auth_status': 'awaiting-me', 'per_page': 50, 'page': 1},
+    )
+    return JsonResponse({
+        'success': True,
+        'stats': stats_payload['stats'],
+        'approval_queue': queue_payload['batches'],
+        'chart_data': context.get('chart_data', {}),
+        'status_distribution': context.get('status_distribution', []),
+        'server_time': timezone.now().isoformat(),
+    }, encoder=DjangoJSONEncoder)
+
 def is_batch_approver(user):
     """Check if user is a batch approver"""
     if not user.is_authenticated:
