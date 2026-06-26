@@ -122,6 +122,8 @@
   .chart-total-pill { display:inline-flex; align-items:center; gap:6px; height:24px; padding:0 9px; border-radius:999px; background:#fff7ed; color:#c2410c; border:1px solid #fed7aa; font-size:10px; font-weight:900; }
   .dark .chart-total-pill { background:rgba(124,45,18,.28); color:#fdba74; border-color:rgba(154,52,18,.55); }
   .live-row-update { animation: liveUpdateGlow 900ms cubic-bezier(.2,.8,.2,1) both; }
+  .trend-card { min-height: 240px; display: flex; flex-direction: column; }
+  .trend-chart-wrap { position: relative; flex: 1; min-height: 180px; padding: 14px 16px 16px; }
   @keyframes liveUpdateGlow { 0% { box-shadow: inset 3px 0 0 #ea580c; background-color: rgba(249,115,22,.10); } 100% { box-shadow: inset 0 0 0 transparent; background-color: transparent; } }
 </style>
 
@@ -208,7 +210,7 @@
   </div>
 
   <div class="grid grid-cols-1 xl:grid-cols-[minmax(0,1.45fr)_minmax(340px,0.82fr)] gap-3  items-stretch">
-    <div id="dashboardApprovalTable" class="dashboard-card-shell animate-element-run [animation-delay:900ms] min-w-0">
+    <div id="dashboardApprovalTable" class="dashboard-card-shell animate-element-run [animation-delay:900ms] min-w-0 h-full flex flex-col">
       <div class="dashboard-card-header">
         <div>
           <div class="dashboard-card-kicker">Priority queue</div>
@@ -216,7 +218,7 @@
         </div>
         <span id="approvalQueueCount" class="inline-flex items-center rounded-full bg-amber-100 dark:bg-amber-950/30 px-2 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-300 whitespace-nowrap">0 waiting</span>
       </div>
-      <div class="overflow-y-auto overflow-x-auto w-full" style="height:374px; max-height:374px;" id="approvalTableScroll">
+      <div class="overflow-y-auto overflow-x-auto w-full" style="height:230px; max-height:230px;" id="approvalTableScroll">
         <table class="w-full text-left border-collapse whitespace-nowrap">
           <thead class="sticky top-0 z-10 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-sm">
             <tr class="border-b border-zinc-200 dark:border-zinc-800 text-[11px] font-medium text-zinc-800 dark:text-white">
@@ -238,12 +240,33 @@
       </div>
     </div>
 
-    <div class=" animate-element-run [animation-delay:980ms]  self-start">
+    <div class="animate-element-run [animation-delay:980ms] h-full flex flex-col">
       <div class="section-header"><div class="section-title">Completed every month</div><span id="completedChartTotal" class="text-[10px] text-orange-600">MWK 0 · </span></div>
-      <div class="p-4 relative" style="height:190px">
+      <div class="p-4 relative flex-1 min-h-[230px]">
         <div id="completedMonthlyChartSkeleton" class="chart-loading"><div class="skel-bar" style="height:34%"></div><div class="skel-bar" style="height:58%"></div><div class="skel-bar" style="height:45%"></div><div class="skel-bar" style="height:72%"></div><div class="skel-bar" style="height:63%"></div><div class="skel-bar" style="height:82%"></div></div>
         <div class="absolute inset-x-8 bottom-5 h-12 bg-orange-600/10 blur-xl rounded-full pointer-events-none"></div>
         <canvas id="completedMonthlyChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 xl:grid-cols-2 gap-3 mt-3 items-stretch">
+    <div class="trend-card animate-element-run [animation-delay:1060ms]">
+      <div class="section-header">
+        <div class="section-title">Monthly volume chart</div>
+        <span class="text-[10px] text-zinc-400">Batches submitted per month</span>
+      </div>
+      <div class="trend-chart-wrap">
+        <canvas id="monthlyVolumeChart"></canvas>
+      </div>
+    </div>
+    <div class="trend-card animate-element-run [animation-delay:1120ms]">
+      <div class="section-header">
+        <div class="section-title">Approval turnaround trend</div>
+        <span class="text-[10px] text-zinc-400">Avg hours to approval</span>
+      </div>
+      <div class="trend-chart-wrap">
+        <canvas id="approvalTurnaroundChart"></canvas>
       </div>
     </div>
   </div>
@@ -288,6 +311,8 @@ document.addEventListener('DOMContentLoaded', function () {
   }, 1200);
 
   let completedMonthlyChart = null;
+  let monthlyVolumeChart = null;
+  let approvalTurnaroundChart = null;
 
   const chartFont = { size: 9, family: 'Inter, system-ui, sans-serif', weight: '600' };
   const chartShadowPlugin = {
@@ -347,6 +372,32 @@ document.addEventListener('DOMContentLoaded', function () {
     return g;
   }
 
+  function lineGradient(ctx, area, color = '234,88,12') {
+    const g = ctx.createLinearGradient(0, area.top, 0, area.bottom);
+    g.addColorStop(0, `rgba(${color},.24)`);
+    g.addColorStop(1, `rgba(${color},0)`);
+    return g;
+  }
+
+  function buildLineChart(canvasId, labels, values, colorHex, colorRgb, tickSuffix = '') {
+    const ctx = document.getElementById(canvasId);
+    if (!ctx) return null;
+    return new Chart(ctx, {
+      type: 'line',
+      data: { labels, datasets: [{ data: values, borderColor: colorHex, backgroundColor: (context) => { const area = context.chart.chartArea; return area ? lineGradient(context.chart.ctx, area, colorRgb) : `rgba(${colorRgb},.12)`; }, borderWidth: 2.5, pointRadius: 3, pointHoverRadius: 5, pointBackgroundColor: '#fff7ed', pointBorderColor: colorHex, pointBorderWidth: 2, fill: true, tension: .42 }] },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: { legend: { display: false }, tooltip: { backgroundColor:'rgba(24,24,27,.94)', padding:10, cornerRadius:10, titleFont:{size:11, weight:'800'}, bodyFont:{size:11} } },
+        scales: {
+          x: { border:{display:false}, grid: { display: false }, ticks: { color: '#a1a1aa', font: chartFont } },
+          y: { beginAtZero: true, border:{display:false}, grid: { color: 'rgba(120,113,108,.12)' }, ticks: { color: '#a1a1aa', font: chartFont, callback: value => `${value}${tickSuffix}` } }
+        }
+      }
+    });
+  }
+
   // Completed monthly chart
   function initChart() {
     const chartData = JSON.parse(document.getElementById('dash-chart-data')?.textContent || '{}');
@@ -392,6 +443,8 @@ document.addEventListener('DOMContentLoaded', function () {
       }
     });
     document.getElementById('completedMonthlyChartSkeleton')?.classList.add('is-hidden');
+    monthlyVolumeChart = buildLineChart('monthlyVolumeChart', labels, chartData.monthly_volume_series || chartData.batch_series || [], '#ea580c', '234,88,12');
+    approvalTurnaroundChart = buildLineChart('approvalTurnaroundChart', labels, chartData.turnaround_series || [], '#0d9488', '13,148,136', 'h');
   }
 
   function escapeHtml(value) {
@@ -448,6 +501,16 @@ document.addEventListener('DOMContentLoaded', function () {
     completedMonthlyChart.data.labels = labels;
     completedMonthlyChart.data.datasets[0].data = values;
     completedMonthlyChart.update('none');
+    if (monthlyVolumeChart) {
+      monthlyVolumeChart.data.labels = labels;
+      monthlyVolumeChart.data.datasets[0].data = chartData.monthly_volume_series || chartData.batch_series || [];
+      monthlyVolumeChart.update('none');
+    }
+    if (approvalTurnaroundChart) {
+      approvalTurnaroundChart.data.labels = labels;
+      approvalTurnaroundChart.data.datasets[0].data = chartData.turnaround_series || [];
+      approvalTurnaroundChart.update('none');
+    }
     const total = values.reduce((sum, value) => sum + Number(value || 0), 0);
     const totalEl = document.getElementById('completedChartTotal');
     if (totalEl) totalEl.textContent = `MWK ${total.toLocaleString(undefined, { maximumFractionDigits: 1 })}M · 3D`;

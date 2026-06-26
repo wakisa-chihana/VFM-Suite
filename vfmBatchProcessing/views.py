@@ -11,7 +11,7 @@ from django.shortcuts import render, get_object_or_404, redirect
 from django.urls import reverse
 from django.http import HttpResponse, JsonResponse, HttpResponseForbidden
 from django.contrib.auth.decorators import login_required
-from django.db.models import Count, Q, Sum
+from django.db.models import Count, Q, Sum, Max
 from django.views import View
 from django.utils import timezone
 from django.utils.decorators import method_decorator
@@ -196,7 +196,10 @@ def get_dashboard_context(user=None):
             'current_datetime': now.strftime('%A, %B %d, %Y'),
         }
 
-    batches = Batch.objects.filter(created_by=user).prefetch_related('approval_groups__members__user')
+    if is_batch_approver(user):
+        batches = Batch.objects.all().prefetch_related('approval_groups__members__user').distinct()
+    else:
+        batches = Batch.objects.filter(created_by=user).prefetch_related('approval_groups__members__user')
     month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
     previous_month_start = (month_start - timedelta(days=1)).replace(day=1)
     current_month = batches.filter(created_at__gte=month_start)
@@ -291,13 +294,24 @@ def get_dashboard_context(user=None):
     month_labels = []
     transaction_series = []
     value_series = []
+    monthly_volume_series = []
+    turnaround_series = []
     for offset in range(5, -1, -1):
         month = (month_start - timedelta(days=offset * 31)).replace(day=1)
         next_month = (month + timedelta(days=32)).replace(day=1)
         month_labels.append(month.strftime('%b'))
         month_batches = batches.filter(created_at__gte=month, created_at__lt=next_month)
+        submitted_month_batches = batches.filter(submitted_at__gte=month, submitted_at__lt=next_month)
+        approved_batches = batches.exclude(submitted_at__isnull=True).filter(approval_groups__approved_at__gte=month, approval_groups__approved_at__lt=next_month).annotate(latest_approval_at=Max('approval_groups__approved_at')).distinct()
         transaction_series.append(month_batches.aggregate(total=Sum('total_transactions'))['total'] or 0)
         value_series.append(float((month_batches.aggregate(total=Sum('total_amount'))['total'] or Decimal('0')) / Decimal('1000000')))
+        monthly_volume_series.append(submitted_month_batches.count())
+        turnaround_hours = [
+            max((batch.latest_approval_at - batch.submitted_at).total_seconds() / 3600, 0)
+            for batch in approved_batches
+            if batch.latest_approval_at and batch.submitted_at
+        ]
+        turnaround_series.append(round(sum(turnaround_hours) / len(turnaround_hours), 1) if turnaround_hours else 0)
 
     type_rows = batches.exclude(payment_type='').values('payment_type').annotate(count=Count('id')).order_by('-count')[:4]
     type_breakdown = [{'label': dict(Batch.PaymentType.choices).get(row['payment_type'], row['payment_type']), 'count': row['count']} for row in type_rows]
@@ -362,6 +376,8 @@ def get_dashboard_context(user=None):
             'month_labels': month_labels,
             'transaction_series': transaction_series,
             'value_series': value_series,
+            'monthly_volume_series': monthly_volume_series,
+            'turnaround_series': turnaround_series,
         },
         'type_breakdown': type_breakdown,
         'status_distribution': status_distribution,
