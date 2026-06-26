@@ -339,7 +339,7 @@
           <button type="button" class="result-tab" data-result-filter="failed">Failed</button>
         </div>
       </div>
-      <div class="overflow-x-auto overflow-y-auto min-h-[200px]" style="max-height:260px;">
+      <div class="overflow-x-auto overflow-y-auto min-h-[200px] panel-loading-host" style="max-height:260px;">
         <table class="w-full text-left border-collapse whitespace-nowrap">
           <thead class="bg-white/95 dark:bg-zinc-900/95">
             <tr class="border-b border-zinc-200 dark:border-zinc-800 text-[10px] font-bold text-zinc-600 dark:text-zinc-300 uppercase tracking-wide">
@@ -352,6 +352,7 @@
           </thead>
           <tbody id="completedReconciliationBody" class="divide-y divide-zinc-200 dark:divide-zinc-800"></tbody>
         </table>
+        <div id="processedResultsSkeleton" class="skeleton-overlay"><div class="skeleton-card"><div class="skeleton-table-rows"><span></span><span style="width:90%"></span><span style="width:72%"></span><span style="width:84%"></span></div></div></div>
       </div>
     </div>
     <div class="animate-element-run [animation-delay:1360ms]">
@@ -359,12 +360,13 @@
         <div class="section-title">Batch amount risk bands</div>
         <span class="text-[10px] text-zinc-400">Completed totals only</span>
       </div>
-      <div class="p-4 min-h-[260px]">
+      <div class="p-4 min-h-[260px] panel-loading-host">
         <div class="relative" style="height:228px">
           <div class="absolute inset-x-8 bottom-4 h-10 bg-orange-600/10 blur-xl rounded-full pointer-events-none"></div>
           <canvas id="amountRiskBandsChart"></canvas>
         </div>
         <div id="amountRiskBandsBody" class="sr-only" aria-live="polite"></div>
+        <div id="amountRiskBandsSkeleton" class="skeleton-overlay"><div class="skeleton-card"><div class="skeleton-chart-bars"><span style="height:36%"></span><span style="height:64%"></span><span style="height:46%"></span><span style="height:82%"></span></div><div class="skeleton-table-rows"><span></span></div></div></div>
       </div>
     </div>
   </div>
@@ -375,23 +377,25 @@
         <div class="section-title">Results Analytics</div>
         <span class="text-[10px] text-zinc-400">Completed T24 outcomes</span>
       </div>
-      <div class="p-4 min-h-[240px]">
+      <div class="p-4 min-h-[240px] panel-loading-host">
         <div class="relative" style="height:190px">
           <div class="absolute inset-x-10 bottom-4 h-8 bg-zinc-900/10 dark:bg-black/30 blur-xl rounded-full pointer-events-none"></div>
           <canvas id="resultsAnalyticsChart"></canvas>
         </div>
+        <div id="resultsAnalyticsSkeleton" class="skeleton-overlay"><div class="skeleton-card"><div class="skeleton-ring-modern"></div><div class="skeleton-table-rows"><span></span><span style="width:62%"></span></div></div></div>
       </div>
     </div>
     <div class="animate-element-run [animation-delay:1480ms]">
       <div class="section-header">
         <div class="section-title">Expected vs successful amount</div>
-        <span class="text-[10px] text-zinc-400">Submitted vs successful · per batch</span>
+        <span class="text-[10px] text-zinc-400">Submitted vs successful · monthly totals</span>
       </div>
-      <div class="p-4 min-h-[240px]">
+      <div class="p-4 min-h-[240px] panel-loading-host">
         <div class="relative" style="height:190px">
           <div class="absolute inset-x-8 bottom-4 h-10 bg-orange-600/10 blur-xl rounded-full pointer-events-none"></div>
           <canvas id="expectedSuccessfulChart"></canvas>
         </div>
+        <div id="expectedSuccessfulSkeleton" class="skeleton-overlay"><div class="skeleton-card"><div class="skeleton-chart-bars"><span style="height:72%"></span><span style="height:68%"></span><span style="height:42%"></span><span style="height:40%"></span><span style="height:86%"></span><span style="height:78%"></span></div><div class="skeleton-table-rows"><span></span></div></div></div>
       </div>
     </div>
   </div>
@@ -691,6 +695,7 @@ document.addEventListener('DOMContentLoaded', function () {
       authoriserBatchTypeChart.update('none');
     }
     el.innerHTML = items.map(row => `${escapeHtml(row.label)}: ${Number(row.count || 0)}`).join(', ');
+    hideSkeleton('typeBreakdownSkeleton');
   }
 
   function renderDuplicateWarnings(rows) {
@@ -701,6 +706,7 @@ document.addEventListener('DOMContentLoaded', function () {
     if (count) count.textContent = `${items.length} flagged`;
     if (!items.length) {
       body.innerHTML = '<tr><td colspan="5" class="py-14 text-center text-[11px] text-zinc-400">No duplicate warnings found.</td></tr>';
+      hideSkeleton('duplicateWarningsSkeleton');
       return;
     }
     body.innerHTML = items.map(item => {
@@ -709,7 +715,10 @@ document.addEventListener('DOMContentLoaded', function () {
       const detected = item.performed_at ? new Date(item.performed_at).toLocaleString() : '—';
       return `<tr class="hover:bg-zinc-50 dark:hover:bg-white/5 transition-colors"><td class="py-2 px-3"><div class="text-xs font-bold text-zinc-900 dark:text-white">${escapeHtml(batch.name || 'Batch')}</div><div class="text-[10px] text-zinc-400">${escapeHtml(batch.amount_display || '')}</div></td><td class="py-2 px-3 text-[10px] font-mono text-zinc-500">${escapeHtml(batch.reference_number || '—')}</td><td class="py-2 px-3 text-[10px] text-zinc-600 dark:text-zinc-300">${matches.length} possible duplicate${matches.length === 1 ? '' : 's'}</td><td class="py-2 px-3 text-[10px] text-zinc-500">${escapeHtml(detected)}</td><td class="py-2 px-3 text-right"><a href="${escapeHtml(batch.details_url || '#')}" class="inline-flex items-center justify-center h-6 px-2 rounded bg-orange-600 hover:bg-orange-700 text-white text-[9px] font-bold">Review</a></td></tr>`;
     }).join('');
+    hideSkeleton('duplicateWarningsSkeleton');
   }
+
+  function hideSkeleton(id) { document.getElementById(id)?.classList.add('is-hidden'); }
 
   function renderResultsAnalytics(data) {
     const canvas = document.getElementById('resultsAnalyticsChart');
@@ -727,6 +736,7 @@ document.addEventListener('DOMContentLoaded', function () {
       resultsAnalyticsChart.data.datasets[0].data = values;
       resultsAnalyticsChart.update('none');
     }
+    hideSkeleton('resultsAnalyticsSkeleton');
   }
 
   function renderExpectedSuccessfulChart(data) {
@@ -750,6 +760,7 @@ document.addEventListener('DOMContentLoaded', function () {
       expectedSuccessfulChart.data.datasets[1].data = successful;
       expectedSuccessfulChart.update('none');
     }
+    hideSkeleton('expectedSuccessfulSkeleton');
   }
 
   function renderCompletedReconciliation(rows) {
@@ -770,12 +781,14 @@ document.addEventListener('DOMContentLoaded', function () {
     if (!items.length) {
       const emptyLabel = processedResultsFilter === 'all' ? '' : `${processedResultsFilter === 'success' ? 'successful' : 'failed'} `;
       body.innerHTML = `<tr><td colspan="5" class="py-14 text-center text-[11px] text-zinc-400">No ${emptyLabel}processed results found.</td></tr>`;
+      hideSkeleton('processedResultsSkeleton');
       return;
     }
     body.innerHTML = items.map(item => {
       const statusClass = item.success ? 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300' : 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300';
       return `<tr class="hover:bg-zinc-50 dark:hover:bg-white/5 transition-colors"><td class="py-2 px-3"><a href="${escapeHtml(item.details_url || '#')}" class="text-xs font-bold text-zinc-900 dark:text-white hover:text-orange-600">${escapeHtml(item.ft_id || 'Result')}</a><div class="text-[10px] text-zinc-400">${escapeHtml(item.batch_name || 'Batch')} · ${escapeHtml(item.reference_number || '—')}</div></td><td class="py-2 px-3 text-[10px] font-mono text-zinc-500">${escapeHtml(item.account || '—')}</td><td class="py-2 px-3 text-right text-[10px] font-semibold text-zinc-700 dark:text-zinc-200">${escapeHtml(item.amount_display || 'MWK 0')}</td><td class="py-2 px-3"><span class="inline-flex rounded-full px-2 py-0.5 text-[9px] font-black ${statusClass}">${escapeHtml(item.status || 'Processed')}</span></td><td class="py-2 px-3 max-w-[180px] truncate text-[10px] text-zinc-500" title="${escapeHtml(item.message || '')}">${escapeHtml(item.message || 'Processed')}</td></tr>`;
     }).join('');
+    hideSkeleton('processedResultsSkeleton');
   }
 
   function renderAmountRiskBands(rows) {
@@ -792,6 +805,7 @@ document.addEventListener('DOMContentLoaded', function () {
         amountRiskBandsChart.destroy();
         amountRiskBandsChart = null;
       }
+      hideSkeleton('amountRiskBandsSkeleton');
       return;
     }
     if (canvas && !amountRiskBandsChart) {
@@ -806,6 +820,7 @@ document.addEventListener('DOMContentLoaded', function () {
       amountRiskBandsChart.update('none');
     }
     body.innerHTML = items.map(item => `${escapeHtml(item.label)} ${escapeHtml(item.range || '')}: ${Number(item.count || 0)} batches, ${escapeHtml(item.total_display || 'MWK 0')}`).join('; ');
+    hideSkeleton('amountRiskBandsSkeleton');
   }
 
   function renderApprovalQueue(batches) {

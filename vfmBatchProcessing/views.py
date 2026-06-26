@@ -361,10 +361,18 @@ def get_dashboard_context(user=None):
         'expected_series': [],
         'successful_series': [],
     }
-    for batch in completed_amount_qs.filter(t24_result_records__isnull=False).distinct().order_by('-processed_at', '-updated_at')[:8]:
-        reconciliation_chart['labels'].append(batch.reference_number or batch.name)
-        reconciliation_chart['expected_series'].append(float((batch.total_amount or Decimal('0')) / Decimal('1000000')))
-        reconciliation_chart['successful_series'].append(float(batch_services.get_successful_t24_result_amount(batch) / Decimal('1000000')))
+    for offset in range(5, -1, -1):
+        month = (month_start - timedelta(days=offset * 31)).replace(day=1)
+        next_month = (month + timedelta(days=32)).replace(day=1)
+        month_completed_batches = completed_amount_qs.filter(processed_at__gte=month, processed_at__lt=next_month).distinct()
+        expected_total = month_completed_batches.aggregate(total=Sum('total_amount'))['total'] or Decimal('0')
+        successful_total = sum(
+            (batch_services.get_successful_t24_result_amount(batch) for batch in month_completed_batches.filter(t24_result_records__isnull=False).distinct()),
+            Decimal('0')
+        )
+        reconciliation_chart['labels'].append(month.strftime('%b'))
+        reconciliation_chart['expected_series'].append(float(expected_total / Decimal('1000000')))
+        reconciliation_chart['successful_series'].append(float(successful_total / Decimal('1000000')))
 
     risk_band_definitions = [
         ('Low', 'MWK 0 – 20M', Decimal('0'), Decimal('20000000'), False),
