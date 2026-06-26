@@ -316,6 +316,75 @@ def get_dashboard_context(user=None):
     type_rows = batches.exclude(payment_type='').values('payment_type').annotate(count=Count('id')).order_by('-count')[:4]
     type_breakdown = [{'label': dict(Batch.PaymentType.choices).get(row['payment_type'], row['payment_type']), 'count': row['count']} for row in type_rows]
 
+    completed_reconciliation = []
+    processed_result_batches = []
+    recent_result_records = []
+    for batch in batches.filter(status=Batch.Status.COMPLETED, t24_result_records__isnull=False).distinct().order_by('-processed_at', '-updated_at')[:10]:
+        result_records = list(BatchT24ResultRecord.objects.filter(batch=batch).select_related('batch').order_by('row_number'))
+        processed_result_batches.append({
+            'batch_name': batch.name,
+            'reference_number': batch.reference_number,
+        })
+        recent_result_records.extend(result_records)
+    for record in recent_result_records:
+        amount = (
+            batch_services._parse_t24_amount(record.credit_amount)
+            or batch_services._parse_t24_amount(record.amount_credited)
+            or batch_services._parse_t24_amount(record.loc_amt_credited)
+            or batch_services._parse_t24_amount(record.debit_amount)
+            or Decimal('0')
+        )
+        completed_reconciliation.append({
+            'batch_name': record.batch.name,
+            'reference_number': record.batch.reference_number,
+            'details_url': f'/vfmBatchProcessing/transactions/batch/{record.batch_id}/details/',
+            'ft_id': record.ft_id or '—',
+            'account': record.credit_acct_no or record.debit_acct_no or '—',
+            'amount_display': _money_short(amount),
+            'status': 'Success' if record.success else 'Failed',
+            'success': record.success,
+            'message': record.error_message or record.status or 'Processed',
+            'processed_at': record.created_at,
+        })
+
+    completed_amount_qs = batches.filter(status=Batch.Status.COMPLETED)
+    visible_batch_ids = batches.values('id')
+    all_result_records = BatchT24ResultRecord.objects.filter(batch_id__in=visible_batch_ids)
+    result_success_count = all_result_records.filter(success=True).count()
+    result_failed_count = all_result_records.filter(success=False).count()
+    result_analytics = {
+        'labels': ['Successful', 'Failed'],
+        'series': [result_success_count, result_failed_count],
+    }
+    reconciliation_chart = {
+        'labels': [],
+        'expected_series': [],
+        'successful_series': [],
+    }
+    for batch in completed_amount_qs.filter(t24_result_records__isnull=False).distinct().order_by('-processed_at', '-updated_at')[:8]:
+        reconciliation_chart['labels'].append(batch.reference_number or batch.name)
+        reconciliation_chart['expected_series'].append(float((batch.total_amount or Decimal('0')) / Decimal('1000000')))
+        reconciliation_chart['successful_series'].append(float(batch_services.get_successful_t24_result_amount(batch) / Decimal('1000000')))
+
+    risk_band_definitions = [
+        ('Low', 'MWK 0 – 20M', Decimal('0'), Decimal('20000000'), False),
+        ('Medium', '> MWK 20M – 50M', Decimal('20000000'), Decimal('50000000'), True),
+        ('High', '> MWK 50M – 100M', Decimal('50000000'), Decimal('100000000'), True),
+        ('Critical', '> MWK 100M', Decimal('100000000'), None, True),
+    ]
+    amount_risk_bands = []
+    for label, range_label, minimum, maximum, strict_minimum in risk_band_definitions:
+        band_qs = completed_amount_qs.filter(total_amount__gt=minimum) if strict_minimum else completed_amount_qs.filter(total_amount__gte=minimum)
+        if maximum is not None:
+            band_qs = band_qs.filter(total_amount__lte=maximum)
+        summary = band_qs.aggregate(count=Count('id'), total=Sum('total_amount'))
+        amount_risk_bands.append({
+            'label': label,
+            'range': range_label,
+            'count': summary['count'] or 0,
+            'total_display': _money_short(summary['total'] or Decimal('0')),
+        })
+
     status_distribution = []
     for status, label in Batch.Status.choices:
         count = status_counts.get(status, 0)
@@ -380,6 +449,11 @@ def get_dashboard_context(user=None):
             'turnaround_series': turnaround_series,
         },
         'type_breakdown': type_breakdown,
+        'completed_reconciliation': completed_reconciliation,
+        'processed_result_batch_refs': processed_result_batches,
+        'result_analytics': result_analytics,
+        'reconciliation_chart': reconciliation_chart,
+        'amount_risk_bands': amount_risk_bands,
         'status_distribution': status_distribution,
         'aging_alerts': {
             'old_drafts': draft_qs.filter(created_at__lt=now - timedelta(days=7)).count(),
@@ -573,6 +647,13 @@ def api_authoriser_dashboard_payload(request):
         'approval_queue': queue_payload['batches'],
         'chart_data': context.get('chart_data', {}),
         'status_distribution': context.get('status_distribution', []),
+        'type_breakdown': context.get('type_breakdown', []),
+        'duplicate_warnings': context.get('duplicate_warnings', []),
+        'completed_reconciliation': context.get('completed_reconciliation', []),
+        'processed_result_batch_refs': context.get('processed_result_batch_refs', []),
+        'result_analytics': context.get('result_analytics', {}),
+        'reconciliation_chart': context.get('reconciliation_chart', {}),
+        'amount_risk_bands': context.get('amount_risk_bands', []),
         'server_time': timezone.now().isoformat(),
     }, encoder=DjangoJSONEncoder)
 

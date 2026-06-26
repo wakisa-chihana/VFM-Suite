@@ -51,6 +51,16 @@
     border-radius: 3px;
   }
   .skel-line { height: 10px; }
+  .skeleton-overlay { position:absolute; inset:0; z-index:5; display:flex; align-items:center; justify-content:center; padding:18px; background:linear-gradient(135deg,rgba(255,255,255,.88),rgba(255,247,237,.62)); backdrop-filter:blur(8px); transition:opacity .25s ease, visibility .25s ease; }
+  .dark .skeleton-overlay { background:linear-gradient(135deg,rgba(24,24,27,.9),rgba(67,20,7,.42)); }
+  .skeleton-overlay.is-hidden { opacity:0; visibility:hidden; pointer-events:none; }
+  .skeleton-card { width:100%; display:grid; gap:10px; }
+  .skeleton-chart-bars { height:120px; display:flex; align-items:end; justify-content:center; gap:9px; }
+  .skeleton-chart-bars span { width:18px; border-radius:999px 999px 4px 4px; background:linear-gradient(180deg,#fed7aa,#ea580c); opacity:.72; animation:pulse 1.6s ease-in-out infinite; }
+  .skeleton-ring-modern { width:92px; height:92px; border-radius:999px; margin:auto; background:conic-gradient(from 120deg,#ea580c,#fed7aa,#16a34a,#ea580c); mask:radial-gradient(circle at center, transparent 47%, #000 49%); -webkit-mask:radial-gradient(circle at center, transparent 47%, #000 49%); animation:pulse 1.5s ease-in-out infinite; }
+  .skeleton-table-rows { display:grid; gap:8px; width:100%; }
+  .skeleton-table-rows span { height:12px; border-radius:999px; background:linear-gradient(90deg,#e4e4e7,#fafafa,#e4e4e7); background-size:200% 100%; animation:shimmer 1.8s ease-in-out infinite; }
+  .dark .skeleton-table-rows span { background:linear-gradient(90deg,#3f3f46,#52525b,#3f3f46); background-size:200% 100%; }
   .dark .skel-line, .dark .skel-block {
     background: linear-gradient(90deg, #3f3f46 25%, #52525b 50%, #3f3f46 75%);
     background-size: 200% 100%;
@@ -124,6 +134,14 @@
   .live-row-update { animation: liveUpdateGlow 900ms cubic-bezier(.2,.8,.2,1) both; }
   .trend-card { min-height: 240px; display: flex; flex-direction: column; }
   .trend-chart-wrap { position: relative; flex: 1; min-height: 180px; padding: 14px 16px 16px; }
+  .type-chart-wrap { position:relative; height:190px; }
+  .panel-loading-host { position:relative; overflow:hidden; }
+  .result-tab, .result-nav { height:22px; padding:0 9px; border-radius:999px; font-size:10px; font-weight:800; color:#71717a; background:#f4f4f5; border:1px solid #e4e4e7; transition:all .15s ease; }
+  .result-nav { width:24px; padding:0; font-size:14px; line-height:1; }
+  .result-tab.active { color:#fff; background:#ea580c; border-color:#ea580c; box-shadow:0 6px 14px rgba(234,88,12,.18); }
+  .result-nav:disabled { opacity:.35; cursor:not-allowed; }
+  .dark .result-tab, .dark .result-nav { color:#d4d4d8; background:#27272a; border-color:#3f3f46; }
+  .dark .result-tab.active { color:#fff; background:#ea580c; border-color:#ea580c; }
   @keyframes liveUpdateGlow { 0% { box-shadow: inset 3px 0 0 #ea580c; background-color: rgba(249,115,22,.10); } 100% { box-shadow: inset 0 0 0 transparent; background-color: transparent; } }
 </style>
 
@@ -271,6 +289,113 @@
     </div>
   </div>
 
+  <div class="grid grid-cols-1 xl:grid-cols-2 gap-3 mt-3 items-stretch">
+    <div class="animate-element-run [animation-delay:1180ms]">
+      <div class="section-header">
+        <div class="section-title">Batch type breakdown</div>
+        <span class="text-[10px] text-zinc-400">Top payment categories</span>
+      </div>
+      <div class="p-4 min-h-[190px] panel-loading-host">
+        <div class="type-chart-wrap">
+          <div class="absolute inset-x-10 bottom-4 h-8 bg-zinc-900/10 dark:bg-black/30 blur-xl rounded-full pointer-events-none"></div>
+          <canvas id="authoriserBatchTypeChart"></canvas>
+        </div>
+        <div id="typeBreakdownList" class="sr-only" aria-live="polite"></div>
+        <div id="typeBreakdownSkeleton" class="skeleton-overlay"><div class="skeleton-card"><div class="skeleton-ring-modern"></div><div class="skeleton-table-rows"><span></span><span style="width:78%"></span><span style="width:64%"></span></div></div></div>
+      </div>
+    </div>
+    <div class="animate-element-run [animation-delay:1240ms]">
+      <div class="section-header">
+        <div class="section-title">Duplicate warnings</div>
+        <span id="duplicateWarningCount" class="text-[10px] text-orange-600">0 flagged</span>
+      </div>
+      <div class="overflow-x-auto min-h-[190px] panel-loading-host">
+        <table class="w-full text-left border-collapse whitespace-nowrap">
+          <thead class="bg-white/95 dark:bg-zinc-900/95">
+            <tr class="border-b border-zinc-200 dark:border-zinc-800 text-[10px] font-bold text-zinc-600 dark:text-zinc-300 uppercase tracking-wide">
+              <th class="py-2 px-3">Batch</th>
+              <th class="py-2 px-3">Reference</th>
+              <th class="py-2 px-3">Matches</th>
+              <th class="py-2 px-3">Detected</th>
+              <th class="py-2 px-3 text-right">Action</th>
+            </tr>
+          </thead>
+          <tbody id="duplicateWarningsBody" class="divide-y divide-zinc-200 dark:divide-zinc-800"></tbody>
+        </table>
+        <div id="duplicateWarningsSkeleton" class="skeleton-overlay"><div class="skeleton-card"><div class="skeleton-table-rows"><span></span><span style="width:86%"></span><span style="width:70%"></span><span style="width:92%"></span></div></div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 xl:grid-cols-2 gap-3 mt-3 items-stretch">
+    <div class="animate-element-run [animation-delay:1300ms]">
+      <div class="section-header">
+        <div class="section-title">Recent processed results <span id="processedResultBatchRef" class="ml-1 text-[10px] font-bold text-zinc-400"></span></div>
+        <div class="flex items-center gap-1">
+          <button type="button" class="result-nav" id="processedResultPrev" aria-label="Previous processed batch">‹</button>
+          <button type="button" class="result-nav" id="processedResultNext" aria-label="Next processed batch">›</button>
+          <button type="button" class="result-tab active" data-result-filter="all">All</button>
+          <button type="button" class="result-tab" data-result-filter="success">Successful</button>
+          <button type="button" class="result-tab" data-result-filter="failed">Failed</button>
+        </div>
+      </div>
+      <div class="overflow-x-auto overflow-y-auto min-h-[200px]" style="max-height:260px;">
+        <table class="w-full text-left border-collapse whitespace-nowrap">
+          <thead class="bg-white/95 dark:bg-zinc-900/95">
+            <tr class="border-b border-zinc-200 dark:border-zinc-800 text-[10px] font-bold text-zinc-600 dark:text-zinc-300 uppercase tracking-wide">
+              <th class="py-2 px-3">Result</th>
+              <th class="py-2 px-3">Account</th>
+              <th class="py-2 px-3 text-right">Amount</th>
+              <th class="py-2 px-3">Status</th>
+              <th class="py-2 px-3">Message</th>
+            </tr>
+          </thead>
+          <tbody id="completedReconciliationBody" class="divide-y divide-zinc-200 dark:divide-zinc-800"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="animate-element-run [animation-delay:1360ms]">
+      <div class="section-header">
+        <div class="section-title">Batch amount risk bands</div>
+        <span class="text-[10px] text-zinc-400">Completed totals only</span>
+      </div>
+      <div class="p-4 min-h-[260px]">
+        <div class="relative" style="height:228px">
+          <div class="absolute inset-x-8 bottom-4 h-10 bg-orange-600/10 blur-xl rounded-full pointer-events-none"></div>
+          <canvas id="amountRiskBandsChart"></canvas>
+        </div>
+        <div id="amountRiskBandsBody" class="sr-only" aria-live="polite"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 xl:grid-cols-2 gap-3 mt-3 items-stretch">
+    <div class="animate-element-run [animation-delay:1420ms]">
+      <div class="section-header">
+        <div class="section-title">Results Analytics</div>
+        <span class="text-[10px] text-zinc-400">Completed T24 outcomes</span>
+      </div>
+      <div class="p-4 min-h-[240px]">
+        <div class="relative" style="height:190px">
+          <div class="absolute inset-x-10 bottom-4 h-8 bg-zinc-900/10 dark:bg-black/30 blur-xl rounded-full pointer-events-none"></div>
+          <canvas id="resultsAnalyticsChart"></canvas>
+        </div>
+      </div>
+    </div>
+    <div class="animate-element-run [animation-delay:1480ms]">
+      <div class="section-header">
+        <div class="section-title">Expected vs successful amount</div>
+        <span class="text-[10px] text-zinc-400">Submitted vs successful · per batch</span>
+      </div>
+      <div class="p-4 min-h-[240px]">
+        <div class="relative" style="height:190px">
+          <div class="absolute inset-x-8 bottom-4 h-10 bg-orange-600/10 blur-xl rounded-full pointer-events-none"></div>
+          <canvas id="expectedSuccessfulChart"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
 </div>
 
 <div id="toast-container"></div>
@@ -280,6 +405,13 @@
 {% block extra_scripts %}
 {{ status_distribution|json_script:"dash-status-data" }}
 {{ chart_data|json_script:"dash-chart-data" }}
+{{ type_breakdown|json_script:"dash-type-breakdown" }}
+{{ duplicate_warnings|json_script:"dash-duplicate-warnings" }}
+{{ completed_reconciliation|json_script:"dash-completed-reconciliation" }}
+{{ amount_risk_bands|json_script:"dash-amount-risk-bands" }}
+{{ processed_result_batch_refs|json_script:"dash-processed-result-batches" }}
+{{ result_analytics|json_script:"dash-result-analytics" }}
+{{ reconciliation_chart|json_script:"dash-reconciliation-chart" }}
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
@@ -313,6 +445,14 @@ document.addEventListener('DOMContentLoaded', function () {
   let completedMonthlyChart = null;
   let monthlyVolumeChart = null;
   let approvalTurnaroundChart = null;
+  let authoriserBatchTypeChart = null;
+  let amountRiskBandsChart = null;
+  let resultsAnalyticsChart = null;
+  let expectedSuccessfulChart = null;
+  let processedResultsRows = [];
+  let processedResultBatches = [];
+  let processedResultBatchIndex = 0;
+  let processedResultsFilter = 'all';
 
   const chartFont = { size: 9, family: 'Inter, system-ui, sans-serif', weight: '600' };
   const chartShadowPlugin = {
@@ -362,7 +502,60 @@ document.addEventListener('DOMContentLoaded', function () {
       ctx.restore();
     }
   };
-  Chart.register(chartShadowPlugin, barDepthPlugin);
+  const doughnutDepthPlugin = {
+    id: 'doughnutDepth3d',
+    beforeDatasetDraw(chart) {
+      if (chart.config.type !== 'doughnut') return;
+      const {ctx} = chart;
+      const meta = chart.getDatasetMeta(0);
+      ctx.save();
+      ctx.globalCompositeOperation = 'destination-over';
+      meta.data.forEach((arc) => {
+        const p = arc.getProps(['x','y','startAngle','endAngle','innerRadius','outerRadius'], true);
+        for (let i = 10; i >= 1; i--) {
+          ctx.beginPath();
+          ctx.arc(p.x, p.y + i, p.outerRadius, p.startAngle, p.endAngle);
+          ctx.arc(p.x, p.y + i, p.innerRadius, p.endAngle, p.startAngle, true);
+          ctx.closePath();
+          ctx.fillStyle = `rgba(15, 23, 42, ${0.018 * i})`;
+          ctx.fill();
+        }
+      });
+      ctx.restore();
+    }
+  };
+  const doughnutSliceLabelsPlugin = {
+    id: 'doughnutSliceLabels',
+    afterDatasetsDraw(chart) {
+      if (chart.config.type !== 'doughnut') return;
+      const {ctx} = chart;
+      const meta = chart.getDatasetMeta(0);
+      const labels = chart.data.labels || [];
+      const values = chart.data.datasets[0]?.data || [];
+      ctx.save();
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      meta.data.forEach((arc, index) => {
+        const value = Number(values[index] || 0);
+        if (!value) return;
+        const p = arc.getProps(['x','y','startAngle','endAngle','innerRadius','outerRadius'], true);
+        const angle = (p.startAngle + p.endAngle) / 2;
+        const radius = (p.innerRadius + p.outerRadius) / 2;
+        const x = p.x + Math.cos(angle) * radius;
+        const y = p.y + Math.sin(angle) * radius;
+        const label = String(labels[index] || '').split(' ').slice(0, 2).join(' ');
+        ctx.fillStyle = '#ffffff';
+        ctx.shadowColor = 'rgba(0,0,0,.45)';
+        ctx.shadowBlur = 4;
+        ctx.font = '800 9px Inter, system-ui, sans-serif';
+        ctx.fillText(label, x, y - 5);
+        ctx.font = '900 10px Inter, system-ui, sans-serif';
+        ctx.fillText(value, x, y + 7);
+      });
+      ctx.restore();
+    }
+  };
+  Chart.register(chartShadowPlugin, barDepthPlugin, doughnutDepthPlugin, doughnutSliceLabelsPlugin);
 
   function barGradient(ctx, area) {
     const g = ctx.createLinearGradient(0, area.top, 0, area.bottom);
@@ -469,6 +662,152 @@ document.addEventListener('DOMContentLoaded', function () {
     return list.map(a => `<div class="w-5 h-5 rounded-full ${a.has_approved ? 'bg-green-100 text-green-700 ring-1 ring-green-300' : 'bg-zinc-200 dark:bg-zinc-700 text-zinc-700 dark:text-zinc-300'} text-[8px] font-bold flex items-center justify-center" title="${escapeHtml(a.name)}">${escapeHtml(a.initials || '?')}</div>`).join('');
   }
 
+  function renderTypeBreakdown(rows) {
+    const el = document.getElementById('typeBreakdownList');
+    const canvas = document.getElementById('authoriserBatchTypeChart');
+    if (!el) return;
+    const items = rows || [];
+    const labels = items.map(row => row.label);
+    const values = items.map(row => Number(row.count || 0));
+    const colors = ['#f97316','#059669','#7c3aed','#64748b'];
+    const hoverColors = ['#fb923c','#10b981','#8b5cf6','#94a3b8'];
+    if (!items.length) {
+      el.innerHTML = '<div class="py-8 text-center text-[11px] text-zinc-400">No batch type data available.</div>';
+      if (authoriserBatchTypeChart) {
+        authoriserBatchTypeChart.destroy();
+        authoriserBatchTypeChart = null;
+      }
+      return;
+    }
+    if (canvas && !authoriserBatchTypeChart) {
+      authoriserBatchTypeChart = new Chart(canvas, {
+        type: 'doughnut',
+        data: { labels, datasets: [{ data: values, backgroundColor: colors, hoverBackgroundColor: hoverColors, borderWidth: 3, borderColor: '#ffffff', hoverOffset: 8, spacing: 2 }] },
+        options: { responsive: true, maintainAspectRatio: false, cutout: '62%', rotation: -70, plugins: { legend: { display: false }, tooltip: { backgroundColor:'rgba(24,24,27,.94)', padding:10, cornerRadius:10 } }, chartShadow3d: { color:'rgba(15,23,42,.25)', blur:18, offsetY:9 } }
+      });
+    } else if (authoriserBatchTypeChart) {
+      authoriserBatchTypeChart.data.labels = labels;
+      authoriserBatchTypeChart.data.datasets[0].data = values;
+      authoriserBatchTypeChart.update('none');
+    }
+    el.innerHTML = items.map(row => `${escapeHtml(row.label)}: ${Number(row.count || 0)}`).join(', ');
+  }
+
+  function renderDuplicateWarnings(rows) {
+    const body = document.getElementById('duplicateWarningsBody');
+    const count = document.getElementById('duplicateWarningCount');
+    if (!body) return;
+    const items = rows || [];
+    if (count) count.textContent = `${items.length} flagged`;
+    if (!items.length) {
+      body.innerHTML = '<tr><td colspan="5" class="py-14 text-center text-[11px] text-zinc-400">No duplicate warnings found.</td></tr>';
+      return;
+    }
+    body.innerHTML = items.map(item => {
+      const batch = item.batch || {};
+      const matches = item.matches || [];
+      const detected = item.performed_at ? new Date(item.performed_at).toLocaleString() : '—';
+      return `<tr class="hover:bg-zinc-50 dark:hover:bg-white/5 transition-colors"><td class="py-2 px-3"><div class="text-xs font-bold text-zinc-900 dark:text-white">${escapeHtml(batch.name || 'Batch')}</div><div class="text-[10px] text-zinc-400">${escapeHtml(batch.amount_display || '')}</div></td><td class="py-2 px-3 text-[10px] font-mono text-zinc-500">${escapeHtml(batch.reference_number || '—')}</td><td class="py-2 px-3 text-[10px] text-zinc-600 dark:text-zinc-300">${matches.length} possible duplicate${matches.length === 1 ? '' : 's'}</td><td class="py-2 px-3 text-[10px] text-zinc-500">${escapeHtml(detected)}</td><td class="py-2 px-3 text-right"><a href="${escapeHtml(batch.details_url || '#')}" class="inline-flex items-center justify-center h-6 px-2 rounded bg-orange-600 hover:bg-orange-700 text-white text-[9px] font-bold">Review</a></td></tr>`;
+    }).join('');
+  }
+
+  function renderResultsAnalytics(data) {
+    const canvas = document.getElementById('resultsAnalyticsChart');
+    if (!canvas) return;
+    const labels = data?.labels || ['Successful', 'Failed'];
+    const values = data?.series || [0, 0];
+    if (!resultsAnalyticsChart) {
+      resultsAnalyticsChart = new Chart(canvas, {
+        type: 'doughnut',
+        data: { labels, datasets: [{ data: values, backgroundColor: ['#16a34a', '#dc2626'], hoverBackgroundColor: ['#22c55e', '#ef4444'], borderWidth: 3, borderColor: '#ffffff', hoverOffset: 8, spacing: 2 }] },
+        options: { responsive: true, maintainAspectRatio: false, cutout: '62%', rotation: -70, plugins: { legend: { position: 'bottom', labels: { boxWidth: 9, usePointStyle: true, pointStyle: 'circle', color: '#71717a', font: { size: 10, weight: '700' } } }, tooltip: { backgroundColor:'rgba(24,24,27,.94)', padding:10, cornerRadius:10 } }, chartShadow3d: { color:'rgba(15,23,42,.25)', blur:18, offsetY:9 } }
+      });
+    } else {
+      resultsAnalyticsChart.data.labels = labels;
+      resultsAnalyticsChart.data.datasets[0].data = values;
+      resultsAnalyticsChart.update('none');
+    }
+  }
+
+  function renderExpectedSuccessfulChart(data) {
+    const canvas = document.getElementById('expectedSuccessfulChart');
+    if (!canvas) return;
+    const labels = data?.labels || [];
+    const expected = data?.expected_series || [];
+    const successful = data?.successful_series || [];
+    if (!expectedSuccessfulChart) {
+      expectedSuccessfulChart = new Chart(canvas, {
+        type: 'bar',
+        data: { labels, datasets: [
+          { label: 'Expected', data: expected, backgroundColor: '#f59e0b', borderColor: 'rgba(255,255,255,.65)', borderWidth: 1, borderRadius: 7, borderSkipped: false },
+          { label: 'Successful', data: successful, backgroundColor: '#16a34a', borderColor: 'rgba(255,255,255,.65)', borderWidth: 1, borderRadius: 7, borderSkipped: false }
+        ] },
+        options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false }, plugins: { legend: { position: 'bottom', labels: { boxWidth: 9, usePointStyle: true, pointStyle: 'circle', color: '#71717a', font: { size: 10, weight: '700' } } }, tooltip: { backgroundColor:'rgba(24,24,27,.94)', padding:10, cornerRadius:10, callbacks: { label: ctx => `${ctx.dataset.label}: MWK ${Number(ctx.parsed.y || 0).toLocaleString()}M` } }, chartShadow3d: { color:'rgba(15,23,42,.20)', blur:14, offsetY:7 } }, scales: { x: { border:{display:false}, grid:{display:false}, ticks:{color:'#a1a1aa', font:{...chartFont, size:8}, maxRotation:0} }, y: { beginAtZero:true, border:{display:false}, grid:{color:'rgba(120,113,108,.12)'}, ticks:{color:'#a1a1aa', font:chartFont, callback:value=>`MWK ${value}M`} } } }
+      });
+    } else {
+      expectedSuccessfulChart.data.labels = labels;
+      expectedSuccessfulChart.data.datasets[0].data = expected;
+      expectedSuccessfulChart.data.datasets[1].data = successful;
+      expectedSuccessfulChart.update('none');
+    }
+  }
+
+  function renderCompletedReconciliation(rows) {
+    const body = document.getElementById('completedReconciliationBody');
+    if (!body) return;
+    if (Array.isArray(rows)) processedResultsRows = rows;
+    const activeBatch = processedResultBatches[processedResultBatchIndex];
+    const activeRef = activeBatch?.reference_number || processedResultsRows[0]?.reference_number || '';
+    const activeRows = activeRef ? processedResultsRows.filter(item => item.reference_number === activeRef) : processedResultsRows;
+    const items = activeRows.filter(item => processedResultsFilter === 'all' ? true : processedResultsFilter === 'success' ? item.success : !item.success);
+    const batchRef = document.getElementById('processedResultBatchRef');
+    const prev = document.getElementById('processedResultPrev');
+    const next = document.getElementById('processedResultNext');
+    if (batchRef) batchRef.textContent = activeRef ? `· ${activeRef}` : '';
+    if (prev) prev.disabled = processedResultBatchIndex <= 0;
+    if (next) next.disabled = processedResultBatchIndex >= processedResultBatches.length - 1;
+    document.querySelectorAll('.result-tab').forEach(button => button.classList.toggle('active', button.dataset.resultFilter === processedResultsFilter));
+    if (!items.length) {
+      const emptyLabel = processedResultsFilter === 'all' ? '' : `${processedResultsFilter === 'success' ? 'successful' : 'failed'} `;
+      body.innerHTML = `<tr><td colspan="5" class="py-14 text-center text-[11px] text-zinc-400">No ${emptyLabel}processed results found.</td></tr>`;
+      return;
+    }
+    body.innerHTML = items.map(item => {
+      const statusClass = item.success ? 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300' : 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300';
+      return `<tr class="hover:bg-zinc-50 dark:hover:bg-white/5 transition-colors"><td class="py-2 px-3"><a href="${escapeHtml(item.details_url || '#')}" class="text-xs font-bold text-zinc-900 dark:text-white hover:text-orange-600">${escapeHtml(item.ft_id || 'Result')}</a><div class="text-[10px] text-zinc-400">${escapeHtml(item.batch_name || 'Batch')} · ${escapeHtml(item.reference_number || '—')}</div></td><td class="py-2 px-3 text-[10px] font-mono text-zinc-500">${escapeHtml(item.account || '—')}</td><td class="py-2 px-3 text-right text-[10px] font-semibold text-zinc-700 dark:text-zinc-200">${escapeHtml(item.amount_display || 'MWK 0')}</td><td class="py-2 px-3"><span class="inline-flex rounded-full px-2 py-0.5 text-[9px] font-black ${statusClass}">${escapeHtml(item.status || 'Processed')}</span></td><td class="py-2 px-3 max-w-[180px] truncate text-[10px] text-zinc-500" title="${escapeHtml(item.message || '')}">${escapeHtml(item.message || 'Processed')}</td></tr>`;
+    }).join('');
+  }
+
+  function renderAmountRiskBands(rows) {
+    const body = document.getElementById('amountRiskBandsBody');
+    const canvas = document.getElementById('amountRiskBandsChart');
+    if (!body) return;
+    const items = rows || [];
+    const labels = items.map(item => [item.label, item.range || '']);
+    const values = items.map(item => Number(item.count || 0));
+    const colors = ['#16a34a', '#f59e0b', '#ea580c', '#dc2626'];
+    if (!items.length) {
+      body.innerHTML = 'No batch amount data available.';
+      if (amountRiskBandsChart) {
+        amountRiskBandsChart.destroy();
+        amountRiskBandsChart = null;
+      }
+      return;
+    }
+    if (canvas && !amountRiskBandsChart) {
+      amountRiskBandsChart = new Chart(canvas, {
+        type: 'bar',
+        data: { labels, datasets: [{ data: values, backgroundColor: colors, borderColor: 'rgba(255,255,255,.65)', borderWidth: 1, borderRadius: 8, borderSkipped: false, barPercentage: .56, categoryPercentage: .72 }] },
+        options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false }, plugins: { legend: { display: false }, tooltip: { backgroundColor:'rgba(24,24,27,.94)', padding:10, cornerRadius:10, callbacks: { title: ctx => items[ctx[0].dataIndex]?.label || '', afterLabel: ctx => [`Range: ${items[ctx.dataIndex]?.range || '—'}`, items[ctx.dataIndex]?.total_display ? `Total value: ${items[ctx.dataIndex].total_display}` : ''] } }, chartShadow3d: { color:'rgba(15,23,42,.20)', blur:14, offsetY:7 } }, scales: { x: { border:{display:false}, grid:{display:false}, ticks:{color:'#a1a1aa', font:{...chartFont, size:8}, maxRotation:0, autoSkip:false} }, y: { beginAtZero:true, precision:0, border:{display:false}, grid:{color:'rgba(120,113,108,.12)'}, ticks:{color:'#a1a1aa', font:chartFont} } } }
+      });
+    } else if (amountRiskBandsChart) {
+      amountRiskBandsChart.data.labels = labels;
+      amountRiskBandsChart.data.datasets[0].data = values;
+      amountRiskBandsChart.update('none');
+    }
+    body.innerHTML = items.map(item => `${escapeHtml(item.label)} ${escapeHtml(item.range || '')}: ${Number(item.count || 0)} batches, ${escapeHtml(item.total_display || 'MWK 0')}`).join('; ');
+  }
+
   function renderApprovalQueue(batches) {
     const body = document.getElementById('approvalQueueBody');
     const count = document.getElementById('approvalQueueCount');
@@ -536,8 +875,37 @@ document.addEventListener('DOMContentLoaded', function () {
       document.getElementById('statRejected').textContent       = s.rejected ?? s.failed ?? '0';
       renderApprovalQueue(payload.approval_queue || []);
       updateCompletedChart(payload.chart_data);
+      renderTypeBreakdown(payload.type_breakdown || []);
+      renderDuplicateWarnings(payload.duplicate_warnings || []);
+      processedResultBatches = payload.processed_result_batch_refs || [];
+      processedResultBatchIndex = Math.min(processedResultBatchIndex, Math.max(processedResultBatches.length - 1, 0));
+      renderCompletedReconciliation(payload.completed_reconciliation || []);
+      renderAmountRiskBands(payload.amount_risk_bands || []);
+      renderResultsAnalytics(payload.result_analytics || {});
+      renderExpectedSuccessfulChart(payload.reconciliation_chart || {});
     } catch (_) {}
   }
+  document.querySelectorAll('.result-tab').forEach(button => {
+    button.addEventListener('click', () => {
+      processedResultsFilter = button.dataset.resultFilter || 'all';
+      renderCompletedReconciliation(null);
+    });
+  });
+  document.getElementById('processedResultPrev')?.addEventListener('click', () => {
+    processedResultBatchIndex = Math.max(0, processedResultBatchIndex - 1);
+    renderCompletedReconciliation(null);
+  });
+  document.getElementById('processedResultNext')?.addEventListener('click', () => {
+    processedResultBatchIndex = Math.min(processedResultBatches.length - 1, processedResultBatchIndex + 1);
+    renderCompletedReconciliation(null);
+  });
+  renderTypeBreakdown(JSON.parse(document.getElementById('dash-type-breakdown')?.textContent || '[]'));
+  renderDuplicateWarnings(JSON.parse(document.getElementById('dash-duplicate-warnings')?.textContent || '[]'));
+  processedResultBatches = JSON.parse(document.getElementById('dash-processed-result-batches')?.textContent || '[]');
+  renderCompletedReconciliation(JSON.parse(document.getElementById('dash-completed-reconciliation')?.textContent || '[]'));
+  renderAmountRiskBands(JSON.parse(document.getElementById('dash-amount-risk-bands')?.textContent || '[]'));
+  renderResultsAnalytics(JSON.parse(document.getElementById('dash-result-analytics')?.textContent || '{}'));
+  renderExpectedSuccessfulChart(JSON.parse(document.getElementById('dash-reconciliation-chart')?.textContent || '{}'));
   refreshStats();
 
   // WebSocket realtime - same pattern as batch transactions page
