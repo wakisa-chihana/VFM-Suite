@@ -1197,7 +1197,9 @@ document.addEventListener('DOMContentLoaded', function () {
         <td class="py-2 px-2 pl-0"><input type="checkbox" class="batch-checkbox checkbox-custom rounded" data-batch-id="${batch.ref}" ${isDisabled ? 'disabled' : ''}></td>
         <td class="py-2 px-2"><div class="flex items-center gap-2"><div class="w-6 h-6 rounded-md flex-shrink-0 ${batch.iconBg} text-orange-700 dark:text-orange-400 flex items-center justify-center text-[10px] font-semibold group-hover:scale-110 transition-transform duration-200">${batch.iconText}</div><div><a href="${batch.details_url}" class="text-xs font-medium text-zinc-900 dark:text-white hover:text-orange-600 dark:hover:text-orange-400" onclick="event.stopPropagation()">${batch.name}</a><div class="text-[10px] text-zinc-500 dark:text-zinc-400 mt-0.5">${batch.creator}</div></div></div></td>
         <td class="py-2 px-2"><span class="text-[10px] font-mono text-zinc-500 dark:text-zinc-400">${batch.ref}</span></td>
-        <td class="py-2 px-2"><span class="text-[10px] font-semibold text-zinc-900 dark:text-white">${batch.amount}</span></td>
+        <td class="py-2 px-2">
+          ${batch.is_completed_batch ? `<div class="text-[10px] font-black text-orange-700 dark:text-orange-300">${batch.completed_amount || batch.completed_success_amount || batch.amount}</div><div class="text-[8px] text-zinc-400">Batch: ${batch.batch_amount || batch.amount}</div>` : `<span class="text-[10px] font-semibold text-zinc-900 dark:text-white">${batch.amount}</span>`}
+        </td>
         <td class="py-2 px-2"><div class="flex items-center gap-1 auth-trigger cursor-pointer hover:bg-orange-50 dark:hover:bg-orange-900/10 rounded p-0.5 transition-colors" data-batch-id="${batch.id}"><div class="flex -space-x-1">${renderAuthorizerInitials(batch)}</div><span class="text-[10px] text-zinc-400 dark:text-zinc-500 font-medium">${groupProgress}</span></div></td>
         <td class="py-2 px-2">${getMyActionDisplay(batch.myActionStatus)}</td>
         <td class="py-2 px-2">${getBatchStatusDisplay(batch.batchStatus)}</td>
@@ -1280,9 +1282,9 @@ document.addEventListener('DOMContentLoaded', function () {
             <input type="checkbox" class="grid-batch-checkbox checkbox-custom mt-1" data-batch-id="${batch.ref}" ${isDisabled ? 'disabled' : ''}>
           </div>
         </div>
-        ${batch.batchStatus === 'completed' ? `<div class="mt-3 rounded-lg bg-gradient-to-b from-orange-500 via-orange-600 to-orange-700 border border-orange-700 px-3 py-2 text-white shadow-[0_4px_10px_rgba(234,88,12,.22),inset_0_1px_0_rgba(255,255,255,.32)]"><div class="flex items-center justify-between gap-2"><span class="text-[9px] font-black uppercase tracking-wider">Completed Batch</span><span class="text-[11px] font-black">${batch.amount}</span></div></div>` : ''}
+        ${batch.batchStatus === 'completed' ? `<div class="mt-3 rounded-lg bg-gradient-to-b from-orange-500 via-orange-600 to-orange-700 border border-orange-700 px-3 py-2 text-white shadow-[0_4px_10px_rgba(234,88,12,.22),inset_0_1px_0_rgba(255,255,255,.32)]"><div class="flex items-center justify-between gap-2"><span class="text-[9px] font-black uppercase tracking-wider">Completed Amount</span><span class="text-[11px] font-black">${batch.completed_amount || batch.completed_success_amount || batch.amount}</span></div><div class="mt-0.5 text-[8px] text-orange-100">Batch: ${batch.batch_amount || batch.amount}</div></div>` : ''}
         <div class="mt-2 grid grid-cols-2 gap-1 text-[11px]">
-          <div><span class="text-zinc-500">Amount:</span><span class="font-medium ml-1 ${batch.batchStatus === 'completed' ? 'text-orange-700 dark:text-orange-300 font-black' : 'text-zinc-900 dark:text-white'}">${batch.amount}</span></div>
+          <div><span class="text-zinc-500">Amount:</span><span class="font-medium ml-1 ${batch.batchStatus === 'completed' ? 'text-orange-700 dark:text-orange-300 font-black' : 'text-zinc-900 dark:text-white'}">${batch.batchStatus === 'completed' ? (batch.completed_amount || batch.completed_success_amount || batch.amount) : batch.amount}</span></div>
           <div><span class="text-zinc-500">Type:</span><span class="ml-1 text-zinc-700 dark:text-zinc-300">${batch.typeLabel}</span></div>
           <div><span class="text-zinc-500">Created:</span><span class="ml-1 text-zinc-700 dark:text-zinc-300">${batch.date}</span></div>
           <div><span class="text-zinc-500">Creator:</span><span class="ml-1 text-zinc-700 dark:text-zinc-300">${batch.creator}</span></div>
@@ -1582,6 +1584,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
   }
 
+  const latestRealtimeVersionByBatch = new Map();
   function handleAuthoriserSocketEvent(event) {
     let payload = {};
     try {
@@ -1592,7 +1595,11 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     if (payload.type === 'connected') return;
     if (payload.type && payload.type !== 'batch.updated') return;
-    scheduleAuthoriserPatch(payload.batchId, payload.change || 'updated');
+    const batchId = payload.batchId;
+    const version = Number(payload.version || Date.now());
+    if (batchId && version < (latestRealtimeVersionByBatch.get(batchId) || 0)) return;
+    if (batchId) latestRealtimeVersionByBatch.set(batchId, version);
+    scheduleAuthoriserPatch(batchId, payload.change || 'updated');
   }
 
   const authoriserRealtime = {
@@ -1602,9 +1609,9 @@ document.addEventListener('DOMContentLoaded', function () {
     fallbackTimer: null,
     retryDelay: 1000,
     attempts: 0,
-    maxDelay: 30000,
-    heartbeatMs: 45000,
-    fallbackMs: 30000,
+    maxDelay: 10000,
+    heartbeatMs: 25000,
+    fallbackMs: 15000,
     lastMessageAt: 0,
     state: 'idle',
     warningShown: false,
@@ -1618,7 +1625,7 @@ document.addEventListener('DOMContentLoaded', function () {
       this.manuallyClosed = false;
       this.connect();
       window.addEventListener('online', () => this.connect());
-      window.addEventListener('offline', () => this.startFallback('Network offline. Timed refresh will resume when available.'));
+      window.addEventListener('offline', () => this.startFallback());
       document.addEventListener('visibilitychange', () => {
         if (!document.hidden && (!this.socket || this.socket.readyState === WebSocket.CLOSED)) this.connect();
       });
@@ -1662,12 +1669,12 @@ document.addEventListener('DOMContentLoaded', function () {
       socket.onerror = () => socket.close();
     },
     scheduleReconnect() {
-      if (!this.warningShown) {
-        showToast('Live updates are reconnecting in the background. Timed refresh is active until the connection is restored.', 'warning', 5000);
+      if (!navigator.onLine && !this.warningShown) {
+        showToast('Network connection lost. Live updates will resume automatically when you are back online.', 'warning', 5000);
         this.warningShown = true;
       }
       this.startFallback();
-      const jitter = Math.floor(Math.random() * 500);
+      const jitter = Math.floor(Math.random() * 250);
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = setTimeout(() => this.connect(), this.retryDelay + jitter);
       this.retryDelay = Math.min(this.retryDelay * 2, this.maxDelay);

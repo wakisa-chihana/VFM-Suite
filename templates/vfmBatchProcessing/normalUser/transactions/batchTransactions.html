@@ -74,6 +74,29 @@
   .dark .confirm-modal { background: #18181b; border-color: #3f3f46; box-shadow: 0 24px 70px rgba(0,0,0,.42); }
   .confirm-modal-btn { height: 32px; padding: 0 14px; border-radius: 8px; font-size: 11px; font-weight: 700; transition: background .15s ease, transform .08s ease; }
   .confirm-modal-btn:active { transform: translateY(1px); }
+  .batch-list-icon {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 28px !important;
+    width: 28px !important;
+    height: 28px !important;
+    min-width: 28px !important;
+    min-height: 28px !important;
+    max-width: 28px !important;
+    max-height: 28px !important;
+    box-sizing: border-box;
+  }
+  .batch-list-icon svg {
+    display: block;
+    flex: 0 0 16px !important;
+    width: 16px !important;
+    height: 16px !important;
+    min-width: 16px !important;
+    min-height: 16px !important;
+    max-width: 16px !important;
+    max-height: 16px !important;
+  }
 </style>
 
 <div class="w-full select-none">
@@ -120,7 +143,7 @@
         </div>
       </div>
 
-      <div class="grid grid-cols-2 sm:grid-cols-5 gap-1.5" id="statsCards"></div>
+      <div class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-7 gap-1.5" id="statsCards"></div>
     </div>
   </div>
 
@@ -248,7 +271,7 @@
           <th class="py-2 px-1 cursor-pointer select-none hover:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-orange-600/30 w-[9%]" data-sort="reference_number" tabindex="0" role="button" aria-sort="none">Ref <span class="sort-indicator text-zinc-400">↕</span></th>
           <th class="py-2 px-1 cursor-pointer select-none hover:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-orange-600/30 w-[5%]" data-sort="total_transactions" tabindex="0" role="button" aria-sort="none">Txns <span class="sort-indicator text-zinc-400">↕</span></th>
           <th class="py-2 px-1 w-[7%]">Valid/Invalid</th>
-          <th class="py-2 px-1 cursor-pointer select-none hover:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-orange-600/30 w-[9%]" data-sort="total_amount" tabindex="0" role="button" aria-sort="none">Amount <span class="sort-indicator text-zinc-400">↕</span></th>
+          <th class="py-2 px-1 cursor-pointer select-none hover:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-orange-600/30 w-[9%]" data-sort="total_amount" tabindex="0" role="button" aria-sort="none">Amount / Completed <span class="sort-indicator text-zinc-400">↕</span></th>
           <th class="py-2 px-1 cursor-pointer select-none hover:text-orange-600 transition-colors w-[9%]">Authorization</th>
           <th class="py-2 px-1 cursor-pointer select-none hover:text-blue-600 transition-colors w-[9%]">Authorizers</th>
           <th class="py-2 px-1 cursor-pointer select-none hover:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-orange-600/30 w-[9%]" data-sort="status" tabindex="0" role="button" aria-sort="none">Status <span class="sort-indicator text-zinc-400">↕</span></th>
@@ -671,8 +694,8 @@ document.addEventListener('DOMContentLoaded', function () {
         ${visible.length ? visible.map(b => `
           <a href="${b.is_editable ? b.edit_url : b.details_url}" class="flex items-center justify-between gap-2 px-2.5 py-1.5 hover:bg-zinc-50 dark:hover:bg-zinc-700/40 transition-all duration-150 group">
             <div class="flex items-center gap-2 min-w-0">
-              <div class="w-5 h-5 rounded-md bg-orange-50 dark:bg-orange-950/30 text-orange-600 dark:text-orange-300 flex items-center justify-center border border-orange-100 dark:border-orange-900/50" aria-hidden="true">
-                <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5.586a1 1 0 0 1 .707.293l5.414 5.414a1 1 0 0 1 .293.707V19a2 2 0 0 1-2 2Z"/></svg>
+              <div class="batch-list-icon rounded-lg bg-orange-50 dark:bg-orange-950/30 text-orange-600 dark:text-orange-300 border border-orange-100 dark:border-orange-900/50" aria-hidden="true">
+                <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5.586a1 1 0 0 1 .707.293l5.414 5.414a1 1 0 0 1 .293.707V19a2 2 0 0 1-2 2Z"/></svg>
               </div>
               <div class="min-w-0">
                 <div class="flex items-center gap-1.5 min-w-0">
@@ -748,11 +771,13 @@ document.addEventListener('DOMContentLoaded', function () {
       if (!d.success) return;
       const s = d.stats;
       document.getElementById('statsCards').innerHTML = `
-        <div class="flex flex-col gap-1 px-3 py-3 rounded-lg bg-gradient-to-br from-blue-50 dark:from-blue-950/30 to-blue-100/50 dark:to-blue-900/20 border border-blue-200/50"><div class="text-[10px] font-medium text-blue-700 uppercase tracking-wider">Total</div><div class="text-base font-bold text-blue-900">${s.total}</div></div>
-        <div class="flex flex-col gap-1 px-3 py-3 rounded-lg bg-gradient-to-br from-slate-50 dark:from-slate-950/30 to-slate-100/50 dark:to-slate-900/20 border border-slate-200/50"><div class="text-[10px] font-medium text-slate-700 uppercase tracking-wider">Drafts</div><div class="text-base font-bold text-slate-900">${s.draft}</div></div>
-        <div class="flex flex-col gap-1 px-3 py-3 rounded-lg bg-gradient-to-br from-amber-50 dark:from-amber-950/30 to-amber-100/50 dark:to-amber-900/20 border border-amber-200/50"><div class="text-[10px] font-medium text-amber-700 uppercase tracking-wider">Pending</div><div class="text-base font-bold text-amber-900">${s.pending}</div></div>
-        <div class="flex flex-col gap-1 px-3 py-3 rounded-lg bg-gradient-to-br from-green-50 dark:from-green-950/30 to-green-100/50 dark:to-green-900/20 border border-green-200/50"><div class="text-[10px] font-medium text-green-700 uppercase tracking-wider">Approved</div><div class="text-base font-bold text-green-900">${s.approved}</div></div>
-        <div class="flex flex-col gap-1 px-3 py-3 rounded-lg bg-gradient-to-br from-rose-50 dark:from-rose-950/30 to-rose-100/50 dark:to-rose-900/20 border border-rose-200/50"><div class="text-[10px] font-medium text-rose-700 uppercase tracking-wider">Value</div><div class="text-base font-bold text-rose-900">MWK ${formatValue(s.total_value)}</div></div>`;
+        <div class="animate-element-run [animation-delay:400ms] flex items-center gap-2 p-2 rounded-lg bg-zinc-50/80 dark:bg-zinc-850/50 border border-zinc-200/40 dark:border-zinc-800/50 shadow-[0_1px_2px_rgba(0,0,0,0.02),inset_0_1px_0_rgba(255,255,255,0.5)] hover:bg-zinc-100/80 transition-all duration-200"><div class="w-6 h-6 rounded-md bg-zinc-200/80 dark:bg-zinc-700 flex items-center justify-center flex-shrink-0"><svg class="w-3 h-3 text-zinc-600 dark:text-zinc-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 12h16.5m-16.5 3.75h16.5M3.75 19.5h16.5M5.625 4.5h12.75a1.875 1.875 0 0 1 0 3.75H5.625a1.875 1.875 0 0 1 0-3.75Z"/></svg></div><div><div class="text-[8px] uppercase tracking-wider text-zinc-500 dark:text-zinc-400 font-semibold">Total</div><div class="text-xs font-bold text-zinc-900 dark:text-white leading-tight">${s.total}</div></div></div>
+        <div class="animate-element-run [animation-delay:480ms] flex items-center gap-2 p-2 rounded-lg bg-slate-50/60 dark:bg-slate-950/15 border border-slate-200/30 dark:border-slate-900/20 hover:bg-slate-100/40 transition-all duration-200"><div class="w-6 h-6 rounded-md bg-slate-200/70 dark:bg-slate-900/40 flex items-center justify-center flex-shrink-0"><svg class="w-3 h-3 text-slate-700 dark:text-slate-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5A3.375 3.375 0 0 0 10.125 2.25H6.75A2.25 2.25 0 0 0 4.5 4.5v15a2.25 2.25 0 0 0 2.25 2.25h10.5a2.25 2.25 0 0 0 2.25-2.25Z"/></svg></div><div><div class="text-[8px] uppercase tracking-wider text-slate-600 dark:text-slate-400 font-semibold">Drafts</div><div class="text-xs font-bold text-slate-700 dark:text-slate-300 leading-tight">${s.draft}</div></div></div>
+        <div class="animate-element-run [animation-delay:560ms] flex items-center gap-2 p-2 rounded-lg bg-amber-50/60 dark:bg-amber-950/15 border border-amber-200/30 dark:border-amber-900/20 hover:bg-amber-100/40 transition-all duration-200"><div class="w-6 h-6 rounded-md bg-amber-200/70 dark:bg-amber-900/40 flex items-center justify-center flex-shrink-0"><svg class="w-3 h-3 text-amber-700 dark:text-amber-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg></div><div><div class="text-[8px] uppercase tracking-wider text-amber-600 dark:text-amber-400 font-semibold">Pending</div><div class="text-xs font-bold text-amber-700 dark:text-amber-300 leading-tight">${s.pending}</div></div></div>
+        <div class="animate-element-run [animation-delay:640ms] flex items-center gap-2 p-2 rounded-lg bg-green-50/60 dark:bg-green-950/15 border border-green-200/30 dark:border-green-900/20 hover:bg-green-100/40 transition-all duration-200"><div class="w-6 h-6 rounded-md bg-green-200/70 dark:bg-green-900/40 flex items-center justify-center flex-shrink-0"><svg class="w-3 h-3 text-green-700 dark:text-green-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg></div><div><div class="text-[8px] uppercase tracking-wider text-green-600 dark:text-green-400 font-semibold">Approved</div><div class="text-xs font-bold text-green-700 dark:text-green-300 leading-tight">${s.approved}</div></div></div>
+        <div class="animate-element-run [animation-delay:720ms] flex items-center gap-2 p-2 rounded-lg bg-orange-50/70 dark:bg-orange-950/20 border border-orange-300/50 dark:border-orange-800/40 hover:bg-orange-100/50 transition-all duration-200 shadow-[0_2px_4px_rgba(234,88,12,.08),inset_0_1px_0_rgba(255,255,255,.55)]"><div class="w-6 h-6 rounded-md bg-gradient-to-b from-orange-400 via-orange-600 to-orange-700 border border-orange-700 shadow-[inset_0_1px_0_rgba(255,255,255,.35)] flex items-center justify-center flex-shrink-0"><svg class="w-3 h-3 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg></div><div><div class="text-[8px] uppercase tracking-wider text-orange-700 dark:text-orange-400 font-semibold">Completed</div><div class="text-xs font-black text-orange-700 dark:text-orange-300 leading-tight">${s.completed || 0}</div></div></div>
+        <div class="animate-element-run [animation-delay:780ms] flex items-center gap-2 p-2 rounded-lg bg-orange-50/70 dark:bg-orange-950/20 border border-orange-300/50 dark:border-orange-800/40 hover:bg-orange-100/50 transition-all duration-200 shadow-[0_2px_4px_rgba(234,88,12,.08),inset_0_1px_0_rgba(255,255,255,.55)]"><div class="w-6 h-6 rounded-md bg-gradient-to-b from-orange-400 via-orange-600 to-orange-700 border border-orange-700 shadow-[inset_0_1px_0_rgba(255,255,255,.35)] flex items-center justify-center flex-shrink-0"><svg class="w-3 h-3 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v12m-3-2.818.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33"/></svg></div><div><div class="text-[8px] uppercase tracking-wider text-orange-700 dark:text-orange-400 font-semibold">Completed Amount</div><div class="text-xs font-black text-orange-700 dark:text-orange-300 leading-tight">${s.completed_amount_display || `MWK ${formatValue(s.completed_amount || 0)}`}</div></div></div>
+        <div class="animate-element-run [animation-delay:840ms] flex items-center gap-2 p-2 rounded-lg bg-purple-50/60 dark:bg-purple-950/15 border border-purple-200/30 dark:border-purple-900/20 hover:bg-purple-100/40 transition-all duration-200"><div class="w-6 h-6 rounded-md bg-purple-200/70 dark:bg-purple-900/40 flex items-center justify-center flex-shrink-0"><svg class="w-3 h-3 text-purple-700 dark:text-purple-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v12m-3-2.818.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg></div><div><div class="text-[8px] uppercase tracking-wider text-purple-600 dark:text-purple-400 font-semibold">Total Amount</div><div class="text-xs font-bold text-purple-700 dark:text-purple-300 leading-tight">MWK ${formatValue(s.total_value)}</div></div></div>`;
     } catch(e) { console.error('Stats error:', e); }
   }
 
@@ -822,7 +847,7 @@ document.addEventListener('DOMContentLoaded', function () {
         <tr class="border-b border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-800/50 transition-colors row-visible cursor-pointer focus:outline-none focus:ring-2 focus:ring-orange-600/30" style="animation-delay:${idx * 0.03}s" data-batch-id="${b.id}" data-href="${rowUrl}" role="link" tabindex="0" aria-label="Open batch ${escapeAttr(b.name || b.reference_number)}">
           <td class="py-2.5 px-1 first:pl-0">
             <div class="flex items-center gap-2">
-              <div class="w-7 h-7 rounded-lg bg-gradient-to-br from-orange-400 to-orange-500 text-white flex items-center justify-center shadow-sm" aria-hidden="true">
+              <div class="batch-list-icon rounded-lg bg-gradient-to-br from-orange-400 to-orange-500 text-white flex items-center justify-center shadow-sm shrink-0" aria-hidden="true">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5.586a1 1 0 0 1 .707.293l5.414 5.414a1 1 0 0 1 .293.707V19a2 2 0 0 1-2 2Z"/></svg>
               </div>
               <div>
@@ -839,7 +864,9 @@ document.addEventListener('DOMContentLoaded', function () {
               <span class="text-[10px] text-red-500">${b.invalid_transactions} invalid</span>
             </div>
           </td>
-          <td class="py-2.5 px-1 text-[10px] font-semibold text-zinc-900">MWK ${formatAmount(b.total_amount)}</td>
+          <td class="py-2.5 px-1 text-[10px] font-semibold text-zinc-900">
+            ${b.is_completed_batch ? `<div class="text-orange-700 dark:text-orange-300 font-black">MWK ${formatAmount(b.completed_amount ?? b.completed_success_amount ?? b.total_amount)}</div><div class="text-[8px] text-zinc-400 font-medium">Batch: MWK ${formatAmount(b.batch_total_amount ?? b.total_amount)}</div>` : `MWK ${formatAmount(b.total_amount)}`}
+          </td>
           <td class="py-3 px-2">
             <div class="flex items-center gap-1 auth-trigger cursor-pointer hover:bg-orange-50 dark:hover:bg-orange-900/10 rounded p-1 transition-colors focus:outline-none focus:ring-2 focus:ring-orange-600/30" data-batch-id="${b.id}" role="button" tabindex="0" aria-label="Show authorization groups for ${escapeAttr(b.name || b.reference_number)}">
               ${authGroupChips || '<span class="text-[9px] text-zinc-400">—</span>'}
@@ -916,7 +943,7 @@ document.addEventListener('DOMContentLoaded', function () {
         <div class="grid-card bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3 shadow-sm transition-all grid-card-visible cursor-pointer focus:outline-none focus:ring-2 focus:ring-orange-600/30" style="animation-delay:${idx * 0.03}s" data-batch-id="${b.id}" data-href="${rowUrl}" role="link" tabindex="0" aria-label="Open batch ${escapeAttr(b.name || b.reference_number)}">
           <div class="flex items-start justify-between">
             <div class="flex items-center gap-2">
-              <div class="w-7 h-7 rounded-lg bg-gradient-to-br from-orange-400 to-orange-500 text-white flex items-center justify-center shadow-sm" aria-hidden="true">
+              <div class="batch-list-icon rounded-lg bg-gradient-to-br from-orange-400 to-orange-500 text-white flex items-center justify-center shadow-sm shrink-0" aria-hidden="true">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5.586a1 1 0 0 1 .707.293l5.414 5.414a1 1 0 0 1 .293.707V19a2 2 0 0 1-2 2Z"/></svg>
               </div>
               <div>
@@ -929,6 +956,7 @@ document.addEventListener('DOMContentLoaded', function () {
           <div class="mt-2 grid grid-cols-2 gap-1 text-[10px]">
             <div><span class="text-zinc-500">Txns:</span> <span class="font-medium">${b.total_transactions}</span></div>
             <div><span class="text-zinc-500">Amount:</span> <span class="font-medium">MWK ${formatAmount(b.total_amount)}</span></div>
+            ${b.is_completed_batch ? `<div class="col-span-2 rounded-lg bg-orange-50 dark:bg-orange-950/20 border border-orange-100 dark:border-orange-900/40 px-2 py-1"><span class="text-zinc-500">Completed Amount:</span> <span class="font-black text-orange-700 dark:text-orange-300">MWK ${formatAmount(b.completed_amount ?? b.completed_success_amount ?? b.total_amount)}</span><span class="ml-1 text-[9px] text-zinc-400">Batch: MWK ${formatAmount(b.batch_total_amount ?? b.total_amount)}</span></div>` : ''}
             <div><span class="text-zinc-500">Valid/Invalid:</span> <span class="text-emerald-600">${b.valid_transactions}</span>/<span class="text-red-500">${b.invalid_transactions}</span></div>
             <div><span class="text-zinc-500">Created:</span> ${formatDate(b.created_at)}</div>
           </div>
@@ -1100,6 +1128,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
   }
 
+  const latestRealtimeVersionByBatch = new Map();
   function handleBatchSocketEvent(event) {
     let payload = {};
     try {
@@ -1110,7 +1139,11 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     if (payload.type === 'connected') return;
     if (payload.type && payload.type !== 'batch.updated') return;
-    scheduleRealtimePatch(payload.batchId, payload.change || 'updated');
+    const batchId = payload.batchId;
+    const version = Number(payload.version || Date.now());
+    if (batchId && version < (latestRealtimeVersionByBatch.get(batchId) || 0)) return;
+    if (batchId) latestRealtimeVersionByBatch.set(batchId, version);
+    scheduleRealtimePatch(batchId, payload.change || 'updated');
   }
 
   const batchRealtime = {
@@ -1120,9 +1153,9 @@ document.addEventListener('DOMContentLoaded', function () {
     fallbackTimer: null,
     retryDelay: 1000,
     attempts: 0,
-    maxDelay: 30000,
-    heartbeatMs: 45000,
-    fallbackMs: 30000,
+    maxDelay: 10000,
+    heartbeatMs: 25000,
+    fallbackMs: 15000,
     lastMessageAt: 0,
     state: 'idle',
     warningShown: false,
@@ -1136,7 +1169,7 @@ document.addEventListener('DOMContentLoaded', function () {
       this.manuallyClosed = false;
       this.connect();
       window.addEventListener('online', () => this.connect());
-      window.addEventListener('offline', () => this.startFallback('Network offline. Timed refresh will resume when available.'));
+      window.addEventListener('offline', () => this.startFallback());
       document.addEventListener('visibilitychange', () => {
         if (!document.hidden && (!this.socket || this.socket.readyState === WebSocket.CLOSED)) this.connect();
       });
@@ -1180,12 +1213,12 @@ document.addEventListener('DOMContentLoaded', function () {
       };
     },
     scheduleReconnect() {
-      if (!this.warningShown) {
-        showLoadError('Live updates are reconnecting in the background. Timed refresh is active until the connection is restored.');
+      if (!navigator.onLine && !this.warningShown) {
+        showLoadError('Network connection lost. Live updates will resume automatically when you are back online.');
         this.warningShown = true;
       }
       this.startFallback();
-      const jitter = Math.floor(Math.random() * 500);
+      const jitter = Math.floor(Math.random() * 250);
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = setTimeout(() => this.connect(), this.retryDelay + jitter);
       this.retryDelay = Math.min(this.retryDelay * 2, this.maxDelay);

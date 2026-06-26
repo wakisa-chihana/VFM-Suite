@@ -4,7 +4,7 @@ import hashlib
 import io
 import re
 from datetime import timedelta
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from typing import Any, Dict, List, Optional
 
 from django.contrib.auth import get_user_model
@@ -18,6 +18,7 @@ from .models import (
     BatchApprovalMember,
     BatchAuditLog,
     BatchSupportingDocument,
+    BatchT24ResultRecord,
     BatchTransaction,
 )
 from .utils import BatchCSVParser
@@ -36,6 +37,37 @@ GENERATED_BATCH_NAME_PATTERN = re.compile(r"^(?P<base>.+)_(?P<date>\d{8})_(?P<nu
 T24_FILE_NAME_PATTERN = re.compile(r"^[A-Za-z0-9._-]+(?:\.csv)?$")
 
 User = get_user_model()
+
+
+def _parse_t24_amount(value) -> Decimal:
+    cleaned = str(value or '').replace(',', '').strip()
+    if not cleaned:
+        return Decimal('0.00')
+    if cleaned.endswith('-'):
+        cleaned = f'-{cleaned[:-1]}'
+    try:
+        return Decimal(cleaned)
+    except (InvalidOperation, ValueError):
+        return Decimal('0.00')
+
+
+def get_successful_t24_result_amount(batch: Batch) -> Decimal:
+    """Total the amounts from successful T24 result rows for completed batches."""
+    if batch.status != Batch.Status.COMPLETED:
+        return batch.total_amount or Decimal('0.00')
+
+    total = Decimal('0.00')
+    for record in batch.t24_result_records.filter(success=True).only(
+        'credit_amount', 'amount_credited', 'loc_amt_credited', 'debit_amount', 'source_transaction__amount'
+    ).select_related('source_transaction'):
+        total += (
+            _parse_t24_amount(record.credit_amount)
+            or _parse_t24_amount(record.amount_credited)
+            or _parse_t24_amount(record.loc_amt_credited)
+            or _parse_t24_amount(record.debit_amount)
+            or (record.source_transaction.amount if record.source_transaction_id else Decimal('0.00'))
+        )
+    return total
 
 
 def get_client_meta(request) -> Dict[str, Optional[str]]:
@@ -272,7 +304,11 @@ def serialize_batch_list_item(batch: Batch) -> Dict[str, Any]:
         'total_transactions': batch.total_transactions,
         'valid_transactions': batch.valid_transactions,
         'invalid_transactions': batch.invalid_transactions,
-        'total_amount': float(batch.total_amount),
+        'total_amount': float(get_successful_t24_result_amount(batch)),
+        'batch_total_amount': float(batch.total_amount),
+        'completed_amount': float(get_successful_t24_result_amount(batch)),
+        'completed_success_amount': float(get_successful_t24_result_amount(batch)),
+        'is_completed_batch': batch.status == Batch.Status.COMPLETED,
         'status': batch.status,
         'approval_groups': approval_groups,
         'authorizers': all_authorizers,   # full list, no cap
@@ -641,13 +677,22 @@ def submit_batch(batch: Batch, user, *, request=None) -> Batch:
 def get_batch_stats(user, *, is_approver: bool) -> Dict[str, Any]:
     qs = get_batch_list_queryset(user, is_approver=is_approver)
     total_value = qs.aggregate(total=Sum('total_amount'))['total'] or Decimal('0.00')
+    completed_batches = list(qs.filter(status=Batch.Status.COMPLETED))
+    completed_amount = sum(
+        (get_successful_t24_result_amount(batch) for batch in completed_batches),
+        Decimal('0.00'),
+    )
     return {
         'total': qs.count(),
         'draft': qs.filter(status=Batch.Status.DRAFT).count(),
         'pending': qs.filter(status=Batch.Status.PENDING_APPROVAL).count(),
         'approved': qs.filter(status=Batch.Status.APPROVED).count(),
         'processed': qs.filter(status=Batch.Status.PROCESSED).count(),
+        'completed': len(completed_batches),
+        'completed_amount': float(completed_amount),
+        'completed_value': float(completed_amount),
+        'completed_amount_display': f"MWK {completed_amount:,.0f}",
         'rejected': qs.filter(status=Batch.Status.REJECTED).count(),
-        'processing': qs.filter(status=Batch.Status.PENDING_APPROVAL).count(),
+        'processing': qs.filter(status=Batch.Status.PROCESSING).count(),
         'total_value': float(total_value),
     }
