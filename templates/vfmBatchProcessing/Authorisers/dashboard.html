@@ -105,6 +105,13 @@
   .dash-scroll::-webkit-scrollbar-track, #approvalTableScroll::-webkit-scrollbar-track { background: transparent; }
   .dash-scroll::-webkit-scrollbar-thumb, #approvalTableScroll::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 3px; }
   .dark .dash-scroll::-webkit-scrollbar-thumb, .dark #approvalTableScroll::-webkit-scrollbar-thumb { background: #4b5563; }
+  .card { background:rgba(255,255,255,.92); border:1px solid rgba(231,229,228,.9); border-radius:18px; position:relative; overflow:hidden; box-shadow:0 1px 2px rgba(15,23,42,.04), 0 18px 45px rgba(15,23,42,.055); backdrop-filter:blur(10px); }
+  .card::before { content:''; position:absolute; inset:0 0 auto 0; height:1px; background:linear-gradient(90deg,transparent,rgba(251,146,60,.45),transparent); }
+  .dark .card { background:rgba(24,24,27,.9); border-color:#2d2d30; box-shadow:0 18px 45px rgba(0,0,0,.22); }
+  .section-header { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:15px 18px; border-bottom:1px solid #ebebeb; background:linear-gradient(180deg,rgba(250,250,250,.65),rgba(255,255,255,0)); }
+  .dark .section-header { border-bottom-color:#2d2d30; }
+  .section-title { font-size:12px; font-weight:800; color:#111827; display:flex; align-items:center; gap:8px; }
+  .dark .section-title { color:#f4f4f5; }
   .dashboard-card-shell { position: relative; overflow: hidden; border-radius: 0; border: 0; background: transparent; box-shadow: none; }
   .dashboard-card-shell::before { display:none; }
   .dark .dashboard-card-shell { border-color:transparent; background: transparent; box-shadow: none; }
@@ -200,7 +207,7 @@
 
   </div>
 
-  <div class="grid grid-cols-1 xl:grid-cols-[minmax(0,1.45fr)_minmax(340px,0.82fr)] gap-3 mt-4 items-stretch">
+  <div class="grid grid-cols-1 xl:grid-cols-[minmax(0,1.45fr)_minmax(340px,0.82fr)] gap-3  items-stretch">
     <div id="dashboardApprovalTable" class="dashboard-card-shell animate-element-run [animation-delay:900ms] min-w-0">
       <div class="dashboard-card-header">
         <div>
@@ -231,17 +238,11 @@
       </div>
     </div>
 
-    <div class="dashboard-card-shell animate-element-run [animation-delay:980ms] min-w-0">
-      <div class="dashboard-card-header">
-        <div>
-          <div class="dashboard-card-kicker">Processing result</div>
-          <h2 class="text-sm font-semibold text-zinc-900 dark:text-white tracking-tight">Completed every month</h2>
-          <p class="text-[10px] text-zinc-500 dark:text-zinc-400 mt-0.5">Successful completed value trend.</p>
-        </div>
-        <span id="completedChartTotal" class="chart-total-pill">MWK 0</span>
-      </div>
-      <div class="relative p-3" style="height:374px; max-height:374px;">
-        <div class="chart-watermark"></div>
+    <div class=" animate-element-run [animation-delay:980ms]  self-start">
+      <div class="section-header"><div class="section-title">Completed every month</div><span id="completedChartTotal" class="text-[10px] text-orange-600">MWK 0 · </span></div>
+      <div class="p-4 relative" style="height:190px">
+        <div id="completedMonthlyChartSkeleton" class="chart-loading"><div class="skel-bar" style="height:34%"></div><div class="skel-bar" style="height:58%"></div><div class="skel-bar" style="height:45%"></div><div class="skel-bar" style="height:72%"></div><div class="skel-bar" style="height:63%"></div><div class="skel-bar" style="height:82%"></div></div>
+        <div class="absolute inset-x-8 bottom-5 h-12 bg-orange-600/10 blur-xl rounded-full pointer-events-none"></div>
         <canvas id="completedMonthlyChart"></canvas>
       </div>
     </div>
@@ -288,6 +289,64 @@ document.addEventListener('DOMContentLoaded', function () {
 
   let completedMonthlyChart = null;
 
+  const chartFont = { size: 9, family: 'Inter, system-ui, sans-serif', weight: '600' };
+  const chartShadowPlugin = {
+    id: 'chartShadow3d',
+    beforeDatasetDraw(chart, args, pluginOptions) {
+      const {ctx} = chart;
+      ctx.save();
+      pluginOptions = pluginOptions || {};
+      ctx.shadowColor = pluginOptions.color || 'rgba(15, 23, 42, 0.22)';
+      ctx.shadowBlur = pluginOptions.blur || 14;
+      ctx.shadowOffsetX = pluginOptions.offsetX || 0;
+      ctx.shadowOffsetY = pluginOptions.offsetY || 8;
+    },
+    afterDatasetDraw(chart) { chart.ctx.restore(); }
+  };
+  const barDepthPlugin = {
+    id: 'barDepth3d',
+    afterDatasetDraw(chart) {
+      if (chart.config.type !== 'bar') return;
+      const {ctx} = chart;
+      const meta = chart.getDatasetMeta(0);
+      ctx.save();
+      meta.data.forEach((bar) => {
+        const p = bar.getProps(['x','y','base','width'], true);
+        const left = p.x - p.width / 2;
+        const right = p.x + p.width / 2;
+        const top = p.y;
+        const bottom = p.base;
+        const depth = 7;
+        ctx.fillStyle = 'rgba(154, 52, 18, 0.32)';
+        ctx.beginPath();
+        ctx.moveTo(right, top + 5);
+        ctx.lineTo(right + depth, top);
+        ctx.lineTo(right + depth, bottom - depth);
+        ctx.lineTo(right, bottom);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = 'rgba(251, 146, 60, 0.38)';
+        ctx.beginPath();
+        ctx.moveTo(left + 4, top);
+        ctx.lineTo(right + depth, top);
+        ctx.lineTo(right, top + 5);
+        ctx.lineTo(left, top + 5);
+        ctx.closePath();
+        ctx.fill();
+      });
+      ctx.restore();
+    }
+  };
+  Chart.register(chartShadowPlugin, barDepthPlugin);
+
+  function barGradient(ctx, area) {
+    const g = ctx.createLinearGradient(0, area.top, 0, area.bottom);
+    g.addColorStop(0, '#fb923c');
+    g.addColorStop(.45, '#ea580c');
+    g.addColorStop(1, '#9a3412');
+    return g;
+  }
+
   // Completed monthly chart
   function initChart() {
     const chartData = JSON.parse(document.getElementById('dash-chart-data')?.textContent || '{}');
@@ -295,7 +354,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const values = chartData.value_series || [];
     const total = values.reduce((sum, value) => sum + Number(value || 0), 0);
     const totalEl = document.getElementById('completedChartTotal');
-    if (totalEl) totalEl.textContent = `MWK ${total.toLocaleString(undefined, { maximumFractionDigits: 1 })}M`;
+    if (totalEl) totalEl.textContent = `MWK ${total.toLocaleString(undefined, { maximumFractionDigits: 1 })}M · 3D`;
     const ctx = document.getElementById('completedMonthlyChart');
     if (!ctx) return;
     completedMonthlyChart = new Chart(ctx, {
@@ -306,30 +365,33 @@ document.addEventListener('DOMContentLoaded', function () {
           label: 'Completed amount',
           data: values,
           backgroundColor: (context) => {
-            const chart = context.chart;
-            const {ctx, chartArea} = chart;
-            if (!chartArea) return 'rgba(234,88,12,0.82)';
-            const gradient = ctx.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
-            gradient.addColorStop(0, 'rgba(249,115,22,0.92)');
-            gradient.addColorStop(1, 'rgba(194,65,12,0.42)');
-            return gradient;
+            const area = context.chart.chartArea;
+            return area ? barGradient(context.chart.ctx, area) : '#ea580c';
           },
-          borderColor: '#ea580c',
+          borderColor: 'rgba(255,255,255,.55)',
           borderWidth: 1,
-          borderRadius: 10,
+          borderRadius: 8,
           borderSkipped: false,
+          barPercentage: .58,
+          categoryPercentage: .68,
         }]
       },
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => `MWK ${Number(ctx.parsed.y || 0).toLocaleString()}M` } } },
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: { display: false },
+          tooltip: { backgroundColor:'rgba(24,24,27,.94)', padding:10, cornerRadius:10, titleFont:{size:11, weight:'800'}, bodyFont:{size:11}, callbacks: { label: ctx => `MWK ${Number(ctx.parsed.y || 0).toLocaleString()}M` } },
+          chartShadow3d: { color:'rgba(154,52,18,.25)', blur:16, offsetY:9 }
+        },
         scales: {
-          x: { grid: { display: false }, ticks: { color: '#71717a', font: { size: 10 } } },
-          y: { beginAtZero: true, grid: { color: 'rgba(148,163,184,0.16)' }, ticks: { color: '#71717a', font: { size: 10 }, callback: value => `MWK ${value}M` } }
+          x: { border:{display:false}, grid: { display: false }, ticks: { color: '#a1a1aa', font: chartFont } },
+          y: { beginAtZero: true, border:{display:false}, grid: { color: 'rgba(120,113,108,.12)' }, ticks: { color: '#a1a1aa', font: chartFont, callback: value => `MWK ${value}M` } }
         }
       }
     });
+    document.getElementById('completedMonthlyChartSkeleton')?.classList.add('is-hidden');
   }
 
   function escapeHtml(value) {
@@ -388,7 +450,7 @@ document.addEventListener('DOMContentLoaded', function () {
     completedMonthlyChart.update('none');
     const total = values.reduce((sum, value) => sum + Number(value || 0), 0);
     const totalEl = document.getElementById('completedChartTotal');
-    if (totalEl) totalEl.textContent = `MWK ${total.toLocaleString(undefined, { maximumFractionDigits: 1 })}M`;
+    if (totalEl) totalEl.textContent = `MWK ${total.toLocaleString(undefined, { maximumFractionDigits: 1 })}M · 3D`;
   }
 
   // Stats + approval queue refresh
