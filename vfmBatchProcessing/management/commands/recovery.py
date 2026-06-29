@@ -1,0 +1,1 @@
+from vfmBatchProcessing.RecoveryCommands.t24_recovery import ApplyT24ResultFileCommand as Command
