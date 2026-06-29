@@ -24,7 +24,7 @@ from userManagement.decorators import app_view
 from .models import (
     Batch, BatchApprovalMember, BatchApprovalGroup,
     BatchSupportingDocument, BatchAuditLog, BatchApprover, BatchNotification,
-    BatchT24ResultRecord,
+    BatchT24ResultRecord, BatchTransaction,
 )
 from . import batch_services
 from .realtime import broadcast_authoriser_batch_update, broadcast_batch_update
@@ -404,6 +404,100 @@ def get_dashboard_context(user=None):
         days = bottleneck_days[name]
         bottlenecks.append({'name': name, 'count': count, 'avg_days': round(sum(days) / len(days), 1) if days else 0})
 
+    action_required = []
+    for card in draft_cards:
+        priority = 'High' if any(issue != 'Ready to continue' for issue in card.get('issues', [])) else 'Medium'
+        action_required.append({
+            'type': 'Draft',
+            'batch': card,
+            'issue': ', '.join(card.get('issues') or ['Continue draft']),
+            'age': f"{card.get('days_old', 0)}d",
+            'priority': priority,
+            'action_label': 'Continue',
+            'action_url': card.get('edit_url') or card.get('details_url'),
+        })
+    for card in rejected_cards:
+        action_required.append({
+            'type': 'Rejected',
+            'batch': card,
+            'issue': card.get('rejection_reason') or 'Correction required',
+            'age': 'Needs correction',
+            'priority': 'Urgent',
+            'action_label': 'Fix',
+            'action_url': card.get('edit_url') or card.get('details_url'),
+        })
+    for warning in duplicate_warnings:
+        action_required.append({
+            'type': 'Duplicate',
+            'batch': warning['batch'],
+            'issue': f"{len(warning.get('matches') or [])} possible duplicate match(es)",
+            'age': 'Review',
+            'priority': 'High',
+            'action_label': 'Review',
+            'action_url': warning['batch'].get('details_url'),
+        })
+    action_required = action_required[:8]
+
+    approval_reminders = []
+    for card in pending_cards:
+        pending_names = []
+        for group in card.get('groups', []):
+            pending_names.extend(group.get('pending_members') or [])
+        approval_reminders.append({
+            'batch': card,
+            'waiting_days': card.get('pending_days', 0),
+            'pending_people': pending_names[:4],
+            'pending_count': len(pending_names),
+            'reminder_due': card.get('reminder_due', False),
+            'reminder_wait_hours': card.get('reminder_wait_hours', 0),
+            'reminder_count': card.get('reminder_count', 0),
+        })
+
+    lifecycle_batches = []
+    for batch in batches.order_by('-updated_at')[:6]:
+        lifecycle_batches.append({
+            'name': batch.name,
+            'reference_number': batch.reference_number,
+            'details_url': f'/vfmBatchProcessing/transactions/batch/{batch.id}/details/',
+            'status': batch.status,
+            'status_label': batch.get_status_display(),
+            'updated_at': batch.updated_at,
+            'current_step': {
+                Batch.Status.DRAFT: 1,
+                Batch.Status.PENDING_APPROVAL: 2,
+                Batch.Status.APPROVED: 3,
+                Batch.Status.PROCESSING: 4,
+                Batch.Status.PROCESSED: 5,
+                Batch.Status.COMPLETED: 5,
+                Batch.Status.REJECTED: 2,
+            }.get(batch.status, 1),
+        })
+
+    recent_accounts = []
+    tx_rows = (
+        BatchTransaction.objects.filter(batch__in=batches)
+        .exclude(credited_account='')
+        .values('credited_account', 'beneficiary_name')
+        .annotate(count=Count('id'), total=Sum('amount'), last_used=Max('created_at'))
+        .order_by('-last_used')[:8]
+    )
+    for row in tx_rows:
+        recent_accounts.append({
+            'account': row['credited_account'],
+            'beneficiary_name': row['beneficiary_name'] or 'Unnamed beneficiary',
+            'count': row['count'],
+            'total_display': _money_short(row['total'] or Decimal('0')),
+            'last_used': row['last_used'],
+        })
+
+    processing_results_summary = {
+        'successful_count': result_success_count,
+        'failed_count': result_failed_count,
+        'total_records': result_success_count + result_failed_count,
+        'recent_batch': processed_result_batches[0] if processed_result_batches else None,
+        'failed_rows': [row for row in completed_reconciliation if not row.get('success')][:5],
+    }
+
     return {
         'levy_notice': True,
         'business_name': 'My-investment',
@@ -432,6 +526,11 @@ def get_dashboard_context(user=None):
             'older_30': draft_qs.filter(created_at__lt=now - timedelta(days=30)).count(),
             'oldest_days': max([max((now - batch.created_at).days, 0) for batch in draft_qs], default=0),
         },
+        'action_required': action_required,
+        'approval_reminders': approval_reminders,
+        'lifecycle_batches': lifecycle_batches,
+        'recent_accounts': recent_accounts,
+        'processing_results_summary': processing_results_summary,
         'draft_batches': draft_cards,
         'pending_batches': pending_cards,
         'rejected_batches': rejected_cards,

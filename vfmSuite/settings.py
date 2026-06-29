@@ -252,10 +252,10 @@ AUTH_USER_MODEL = 'userManagement.User'
 # Auth redirects
 LOGIN_URL = 'signin'
 
-# Sessions expire after 5 minutes of inactivity. Saving the session on every
+# Sessions expire after 25 minutes of inactivity. Saving the session on every
 # request turns SESSION_COOKIE_AGE into a sliding idle timeout instead of a
 # fixed lifetime from login time.
-SESSION_COOKIE_AGE = int(os.environ.get('SESSION_COOKIE_AGE', '300'))
+SESSION_COOKIE_AGE = int(os.environ.get('SESSION_COOKIE_AGE', '1500'))
 SESSION_SAVE_EVERY_REQUEST = True
 SESSION_EXPIRE_AT_BROWSER_CLOSE = True
 

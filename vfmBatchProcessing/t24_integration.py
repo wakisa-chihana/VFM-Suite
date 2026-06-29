@@ -446,11 +446,20 @@ def _save_csv_filename(batch, filename: str) -> None:
 
 def _candidate_result_filenames(csv_file_name: str) -> List[str]:
     """Return supported T24 result filename variants for a submitted CSV."""
-    canonical = f"Results_for__{csv_file_name}"
-    candidates = [canonical]
-    if not csv_file_name.lower().endswith('.txt'):
-        candidates.append(f"{canonical}.txt")
-    return candidates
+    names = [csv_file_name]
+    if csv_file_name.lower().endswith('.csv'):
+        names.append(csv_file_name[:-4])
+    else:
+        names.append(f'{csv_file_name}.csv')
+
+    candidates = []
+    for name in dict.fromkeys(names):
+        for prefix in ('Results_for__', 'Results_for_', 'RESULTS_FOR__', 'RESULTS_FOR_'):
+            base = f'{prefix}{name}'
+            candidates.append(base)
+            candidates.append(f'{base}.txt')
+            candidates.append(f'{base}.TXT')
+    return list(dict.fromkeys(candidates))
 
 
 def fetch_result_file_sftp(batch, csv_file_name: str, ssh_client) -> Optional[Tuple[str, str]]:

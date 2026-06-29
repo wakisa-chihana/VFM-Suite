@@ -235,16 +235,28 @@ def process_approved_t24_batch_results(self):
                             uploaded_at=locked.t24_submitted_at,
                         )
 
-                    if submission.status == BatchT24Submission.Status.RESULTS_APPLIED or BatchT24ResultRecord.objects.filter(batch=locked, result_file_name=result_path.rsplit('/', 1)[-1]).exists():
+                    result_file_name = result_path.rsplit('/', 1)[-1]
+                    existing_records_qs = BatchT24ResultRecord.objects.filter(batch=locked, result_file_name=result_file_name)
+                    if submission.status == BatchT24Submission.Status.RESULTS_APPLIED or existing_records_qs.exists():
+                        existing_results = [
+                            {
+                                'success': record.success,
+                                'ft_id': record.ft_id,
+                                'error_message': record.error_message,
+                                'status': record.status,
+                            }
+                            for record in existing_records_qs.order_by('row_number')
+                        ]
+                        success_count, failure_count = apply_results_to_transactions(locked, existing_results or results)
                         locked.status = Batch.Status.COMPLETED
+                        locked.processing_workflow_state = Batch.ProcessingWorkflowState.COMPLETED if failure_count == 0 else Batch.ProcessingWorkflowState.FAILED
                         locked.processed_at = locked.processed_at or timezone.now()
-                        locked.save(update_fields=['status', 'processed_at', 'updated_at'])
+                        locked.save(update_fields=['status', 'processing_workflow_state', 'processed_at', 'updated_at'])
                         transaction.on_commit(lambda batch_id=locked.id: broadcast_authoriser_batch_update(batch_id, 'Batch status changed to completed'))
-                        summary['skipped'] += 1
-                        logger.info('Batch %s already had results applied; marked COMPLETED.', locked.reference_number)
+                        summary['completed'] += 1
+                        logger.info('Batch %s already had T24 result records; re-applied transaction statuses and marked COMPLETED.', locked.reference_number)
                         continue
 
-                    result_file_name = result_path.rsplit('/', 1)[-1]
                     inserted_count = insert_t24_result_records(locked, submission, results, result_file_name)
                     success_count, failure_count = apply_results_to_transactions(locked, results)
                     results_bytes = results_content.encode('utf-8')
@@ -264,8 +276,9 @@ def process_approved_t24_batch_results(self):
                     ])
 
                     locked.status = Batch.Status.COMPLETED
+                    locked.processing_workflow_state = Batch.ProcessingWorkflowState.COMPLETED if failure_count == 0 else Batch.ProcessingWorkflowState.FAILED
                     locked.processed_at = timezone.now()
-                    locked.save(update_fields=['status', 'processed_at', 'updated_at'])
+                    locked.save(update_fields=['status', 'processing_workflow_state', 'processed_at', 'updated_at'])
                     transaction.on_commit(lambda batch_id=locked.id: broadcast_authoriser_batch_update(batch_id, 'Batch status changed to completed'))
                     notify_t24_result_in_app(locked, success_count=success_count, failure_count=failure_count)
 
@@ -286,9 +299,11 @@ def process_approved_t24_batch_results(self):
                     with transaction.atomic():
                         failed_batch = Batch.objects.select_for_update().get(pk=batch_id)
                         if failed_batch.status in [Batch.Status.APPROVED, Batch.Status.PROCESSING]:
-                            failed_batch.status = Batch.Status.FAILED
-                            failed_batch.save(update_fields=['status', 'updated_at'])
-                            transaction.on_commit(lambda batch_id=failed_batch.id: broadcast_authoriser_batch_update(batch_id, 'Batch status changed to failed'))
+                            failed_batch.processing_workflow_state = Batch.ProcessingWorkflowState.FAILED
+                            failed_batch.t24_last_error = str(exc)[:2000]
+                            failed_batch.t24_last_error_at = timezone.now()
+                            failed_batch.save(update_fields=['processing_workflow_state', 't24_last_error', 't24_last_error_at', 'updated_at'])
+                            transaction.on_commit(lambda batch_id=failed_batch.id: broadcast_authoriser_batch_update(batch_id, 'T24 result retrieval failed; will retry'))
                         submission = failed_batch.t24_submissions.order_by('-created_at').first()
                         if submission and submission.status != BatchT24Submission.Status.RESULTS_APPLIED:
                             submission.status = BatchT24Submission.Status.FAILED

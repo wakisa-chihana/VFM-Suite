@@ -381,47 +381,7 @@
     background: #b91c1c;
   }
 
-  /* Blocking approval progress popup */
-  .approval-progress-overlay {
-    position: fixed;
-    inset: 0;
-    z-index: 10050;
-    display: none;
-    align-items: center;
-    justify-content: center;
-    padding: 1rem;
-    background: rgba(24, 24, 27, 0.46);
-    backdrop-filter: blur(8px);
-    animation: modalFadeIn 0.18s ease-out;
-  }
-  .approval-progress-card {
-    border-radius: 999px;
-    background: rgba(255,255,255,.92);
-    border: 1px solid rgba(228,228,231,.9);
-    box-shadow: 0 18px 45px rgba(0,0,0,.18), inset 0 1px 0 rgba(255,255,255,.9);
-    padding: 14px 18px;
-    animation: modalScaleIn .2s ease-out;
-  }
-  .dark .approval-progress-card {
-    background: rgba(24,24,27,.92);
-    border-color: rgba(63,63,70,.9);
-    box-shadow: 0 18px 45px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.06);
-  }
-  .approval-progress-dots {
-    display: flex;
-    justify-content: center;
-    gap: 8px;
-  }
-  .approval-progress-dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 999px;
-    background: #16a34a;
-    animation: approveDotBounce 1.15s infinite ease-in-out;
-  }
-  .approval-progress-overlay.is-visible { display: flex; }
-  .approval-progress-dot:nth-child(2) { animation-delay: .16s; }
-  .approval-progress-dot:nth-child(3) { animation-delay: .32s; }
+  .toast-loading .toast-icon svg { animation: approveRingPulse .8s linear infinite; }
 
   /* Grid Card Styles */
   .grid-card {
@@ -699,13 +659,6 @@
 <!-- Toast Container -->
 <div id="toast-container"></div>
 
-<!-- Approval Loading Popup -->
-<div id="approvalProgressOverlay" class="approval-progress-overlay" role="status" aria-live="polite" aria-label="Approving batch" aria-busy="true">
-  <div class="approval-progress-card">
-    <div class="approval-progress-dots" aria-hidden="true"><span class="approval-progress-dot"></span><span class="approval-progress-dot"></span><span class="approval-progress-dot"></span></div>
-  </div>
-</div>
-
 <!-- Confirmation Modal Template (hidden) -->
 <div id="confirmationModalTemplate" style="display: none;">
   <div class="modal-overlay">
@@ -769,31 +722,32 @@ document.addEventListener('DOMContentLoaded', function () {
   }
 
   // ========================
-  // Blocking Approval Loading Popup
+  // Approval loading uses the same toast area as success/error messages.
   // ========================
-  const approvalProgressOverlay = document.getElementById('approvalProgressOverlay');
-  let activeApprovalButton = null;
+  let activeApprovalToast = null;
 
-  function setApprovalButtonsDisabled(disabled) {
-    document.querySelectorAll('.approve-btn, .grid-approve-btn, #bulkApproveBtn').forEach((btn) => {
-      btn.disabled = disabled;
-      btn.classList.toggle('opacity-60', disabled);
-      btn.classList.toggle('cursor-not-allowed', disabled);
-    });
-  }
-
-  function showApprovalProgress(triggerButton = null) {
-    activeApprovalButton = triggerButton;
-    if (approvalProgressOverlay) approvalProgressOverlay.classList.add('is-visible');
-    document.body.style.overflow = 'hidden';
-    setApprovalButtonsDisabled(true);
+  function showApprovalProgress() {
+    if (activeApprovalToast?.parentNode) activeApprovalToast.remove();
+    const toast = document.createElement('div');
+    toast.className = 'toast toast-loading';
+    toast.innerHTML = `
+      <div class="toast-content">
+        <div class="toast-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v3m0 12v3m9-9h-3M6 12H3m15.364-6.364-2.121 2.121M7.757 16.243l-2.121 2.121m12.728 0-2.121-2.121M7.757 7.757 5.636 5.636"/></svg></div>
+        <div class="toast-message">Approving batch… please wait.</div>
+      </div>
+      <div class="toast-progress"><div class="toast-progress-bar" style="animation:none;width:100%;background:#16a34a"></div></div>
+    `;
+    toastContainer.appendChild(toast);
+    activeApprovalToast = toast;
   }
 
   function hideApprovalProgress() {
-    if (approvalProgressOverlay) approvalProgressOverlay.classList.remove('is-visible');
-    document.body.style.overflow = '';
-    setApprovalButtonsDisabled(false);
-    activeApprovalButton = null;
+    if (activeApprovalToast) {
+      activeApprovalToast.classList.add('toast-hiding');
+      const toast = activeApprovalToast;
+      setTimeout(() => { if (toast.parentNode) toast.remove(); }, 300);
+      activeApprovalToast = null;
+    }
   }
 
   function showApprovalSuccess(message) {
@@ -1031,8 +985,7 @@ document.addEventListener('DOMContentLoaded', function () {
     if (!confirmed) return;
 
     try {
-      const triggerButton = document.querySelector(`.approve-btn[data-batch-id="${batchId}"], .grid-approve-btn[data-batch-id="${batchId}"]`);
-      showApprovalProgress(triggerButton);
+      showApprovalProgress();
       await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       const response = await fetch(`/vfmBatchProcessing/api/batches/${batchId}/approve/`, {
         method: 'POST',
