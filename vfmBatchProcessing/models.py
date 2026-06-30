@@ -109,6 +109,8 @@ class Batch(models.Model):
     file_size = models.PositiveIntegerField(default=0)
     file_hash = models.CharField(max_length=64, blank=True)
     csv_content = models.BinaryField(blank=True, null=True)
+    original_upload_content = models.BinaryField(blank=True, null=True)
+    original_upload_hash = models.CharField(max_length=64, blank=True)
 
     total_transactions = models.PositiveIntegerField(default=0)
     valid_transactions = models.PositiveIntegerField(default=0)

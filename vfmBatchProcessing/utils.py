@@ -125,12 +125,46 @@ class BatchCSVParser:
                     f"{', '.join(cls.REQUIRED_HEADERS)}"
                 ), []
             
-            # Extract preview rows
+            # Validate every data row before anything is persisted.  This catches
+            # malformed CSV rows and duplicate references even if they appear
+            # after the preview window.
             preview_data = []
-            for idx, row in enumerate(reader):
-                if idx >= cls.PREVIEW_ROWS:
-                    break
-                preview_data.append([cls.clean_text(cell) for cell in row])
+            seen_references = {}
+            data_rows = 0
+            for idx, row in enumerate(reader, start=2):
+                cleaned_row = [cls.clean_text(cell) for cell in row]
+                if not any(cleaned_row):
+                    continue
+
+                data_rows += 1
+                if len(cleaned_row) != len(cls.REQUIRED_HEADERS):
+                    return False, (
+                        f"Row {idx} has {len(cleaned_row)} column(s). Expected "
+                        f"{len(cls.REQUIRED_HEADERS)} column(s): {', '.join(cls.REQUIRED_HEADERS)}"
+                    ), preview_data
+
+                if len(preview_data) < cls.PREVIEW_ROWS:
+                    preview_data.append(cleaned_row)
+
+                row_data = dict(zip(cls.REQUIRED_HEADERS, cleaned_row))
+                missing_fields = [field for field in cls.REQUIRED_HEADERS if not row_data.get(field)]
+                if missing_fields:
+                    return False, (
+                        f"Row {idx} is missing required field(s): "
+                        f"{', '.join(missing_fields)}"
+                    ), preview_data
+
+                reference = row_data['reference']
+                first_seen_row = seen_references.get(reference)
+                if first_seen_row:
+                    return False, (
+                        f"Duplicate reference '{reference}' found on row {idx}; "
+                        f"reference must be unique and was first used on row {first_seen_row}."
+                    ), preview_data
+                seen_references[reference] = idx
+
+            if data_rows == 0:
+                return False, "CSV file has headers but no transaction rows", []
                 
             return True, "", preview_data
             
@@ -154,7 +188,7 @@ class BatchCSVParser:
         reader = csv.DictReader(io.StringIO(text_content))
         transactions = []
         
-        seen_transaction_keys = {}
+        seen_references = {}
 
         for idx, row in enumerate(reader, start=2):  # start=2 because row 1 is headers
             errors = []
@@ -194,6 +228,12 @@ class BatchCSVParser:
                 errors.append("Reference is required")
             elif len(ref) > cls.MAX_REFERENCE_LENGTH:
                 errors.append(f"Reference must not exceed {cls.MAX_REFERENCE_LENGTH} characters")
+            else:
+                first_seen_row = seen_references.get(ref)
+                if first_seen_row:
+                    errors.append(f"Duplicate reference detected; reference must be unique and was first used on row {first_seen_row}")
+                else:
+                    seen_references[ref] = idx
             
             # Validate and parse amount
             try:
@@ -204,14 +244,6 @@ class BatchCSVParser:
                 amount = Decimal('0.00')
                 errors.append(f"Invalid amount format: '{row.get('amount', '')}'")
 
-            transaction_key = (src, dest, str(amount), ref)
-            if all(transaction_key):
-                first_seen_row = seen_transaction_keys.get(transaction_key)
-                if first_seen_row:
-                    errors.append(f"Duplicate transaction detected; same source, credited account, amount, and reference as row {first_seen_row}")
-                else:
-                    seen_transaction_keys[transaction_key] = idx
-            
             transactions.append({
                 'row_number': idx,
                 'source_account': src,

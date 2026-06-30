@@ -544,13 +544,16 @@ def find_similar_existing_batches(batch: Batch, *, limit: int = 5) -> List[Dict[
     return matches
 
 
-def save_csv_to_batch(batch: Batch, csv_text: str, filename: str) -> None:
+def save_csv_to_batch(batch: Batch, csv_text: str, filename: str, original_bytes: bytes = None) -> None:
     csv_bytes = csv_text.encode('utf-8-sig')
+    original_bytes = original_bytes if original_bytes is not None else csv_bytes
     batch.csv_content = csv_bytes
+    batch.original_upload_content = original_bytes
     batch.original_filename = filename
-    batch.file_size = len(csv_bytes)
+    batch.file_size = len(original_bytes)
     batch.file_hash = hashlib.sha256(csv_bytes).hexdigest()
-    batch.save(update_fields=['csv_content', 'original_filename', 'file_size', 'file_hash', 'updated_at'])
+    batch.original_upload_hash = hashlib.sha256(original_bytes).hexdigest()
+    batch.save(update_fields=['csv_content', 'original_upload_content', 'original_filename', 'file_size', 'file_hash', 'original_upload_hash', 'updated_at'])
 
 
 def _excel_to_csv_text(raw_bytes: bytes) -> str:
@@ -624,7 +627,7 @@ def parse_and_store_csv(batch: Batch, raw_bytes: bytes, filename: str, user, *, 
     transactions = BatchCSVParser.parse_csv(string_io)
 
     with transaction.atomic():
-        save_csv_to_batch(batch, csv_text, filename)
+        save_csv_to_batch(batch, csv_text, filename, original_bytes=raw_bytes)
         statistics = replace_batch_transactions(batch, transactions, user)
         meta = get_client_meta(request)
         BatchAuditLog.log_action(
