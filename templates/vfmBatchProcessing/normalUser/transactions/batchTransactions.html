@@ -131,6 +131,13 @@
 
         <div class="animate-element-run [animation-delay:300ms] flex items-center gap-2">
           <input type="file" id="quickImportCsvInput" accept=".csv,.xlsx,.xlsm,.xltx,.xltm,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="hidden" aria-hidden="true">
+          <button id="exportBatchesBtn" type="button" class="inline-flex items-center gap-1.5 px-3 h-7 bg-gradient-to-b from-white to-zinc-50 dark:from-zinc-800 dark:to-zinc-850 text-zinc-700 dark:text-zinc-200 text-[11px] font-medium rounded-md border border-zinc-300 dark:border-zinc-700 shadow-sm transition-all duration-75 hover:-translate-y-[0.5px] active:translate-y-[1.5px] cursor-pointer select-none">
+            <svg class="w-3 h-3 text-zinc-500 dark:text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0 0 4-4m-4 4-4-4M4 17.25V19a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-1.75"/></svg>
+            Export
+          </button>
+          <button id="bulkDeleteDraftsBtn" type="button" disabled class="inline-flex items-center gap-1.5 px-3 h-7 bg-gradient-to-b from-white to-zinc-50 dark:from-zinc-800 dark:to-zinc-850 text-rose-600 dark:text-rose-400 text-[11px] font-medium rounded-md border border-zinc-300 dark:border-zinc-700 shadow-sm transition-all duration-75 hover:-translate-y-[0.5px] active:translate-y-[1.5px] disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:translate-y-0 select-none">
+            Delete Selected
+          </button>
           <button id="importCsvBtn" type="button" class="inline-flex items-center gap-1.5 px-3 h-7 bg-gradient-to-b from-white to-zinc-50 dark:from-zinc-800 dark:to-zinc-850 text-zinc-700 dark:text-zinc-200 text-[11px] font-medium rounded-md border border-zinc-300 dark:border-zinc-700 shadow-[0_1.5px_2px_rgba(0,0,0,0.06),0_1px_0_rgba(0,0,0,0.02),inset_0_1px_0_rgba(255,255,255,0.8)] dark:shadow-[0_1.5px_2px_rgba(0,0,0,0.3),inset_0_1px_0_rgba(255,255,255,0.05)] transition-all duration-75 hover:from-white hover:to-zinc-100 dark:hover:from-zinc-750 dark:hover:to-zinc-800 hover:border-zinc-400/80 dark:hover:border-zinc-600 hover:-translate-y-[0.5px] active:translate-y-[1.5px] active:shadow-[inset_0_1.5px_3px_rgba(0,0,0,0.05)] dark:active:shadow-[inset_0_1.5px_3px_rgba(0,0,0,0.4)] cursor-pointer select-none">
             <svg class="w-3 h-3 text-zinc-500 dark:text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3"/></svg>
             Import CSV
@@ -254,6 +261,18 @@
   <a href="{% url 'vfmBatchProcessing:create_batch_transaction' %}" class="inline-flex items-center gap-1.5 mt-4 px-3 h-7 bg-orange-500 text-white text-[11px] font-medium rounded-md">New Batch</a>
 </div>
 
+<div id="auditDrawerBackdrop" class="hidden fixed inset-0 z-[9998] bg-black/30 backdrop-blur-[1px]" onclick="closeAuditDrawer()"></div>
+<div id="auditDrawer" class="fixed right-0 top-0 z-[9999] h-full w-full max-w-md translate-x-full bg-white dark:bg-zinc-900 border-l border-zinc-200 dark:border-zinc-800 shadow-2xl transition-transform duration-200">
+  <div class="flex items-center justify-between border-b border-zinc-200 dark:border-zinc-800 px-4 py-3">
+    <div><div class="text-[10px] uppercase tracking-wider text-zinc-400 font-semibold">Quick Audit</div><h2 id="auditDrawerTitle" class="text-sm font-bold text-zinc-900 dark:text-white">Batch audit</h2></div>
+    <button type="button" onclick="closeAuditDrawer()" class="size-8 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-500">×</button>
+  </div>
+  <div id="auditDrawerBody" class="p-4 text-xs text-zinc-600 dark:text-zinc-300">Select a batch to view recent audit events.</div>
+  <div class="border-t border-zinc-200 dark:border-zinc-800 px-4 py-3">
+
+  </div>
+</div>
+
 <div id="tableError" class="hidden my-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-200">
   <div class="flex items-center justify-between gap-3">
     <span id="tableErrorMessage">We could not load batches.</span>
@@ -267,7 +286,8 @@
     <table class="w-full table-fixed text-left border-collapse whitespace-nowrap">
       <thead class="sticky top-0 z-10 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-sm">
         <tr class="border-b border-zinc-200 dark:border-zinc-800 text-[11px] font-medium text-zinc-800 dark:text-white">
-          <th class="py-2 px-1 first:pl-0 cursor-pointer select-none hover:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-orange-600/30 w-[16%]" data-sort="name" tabindex="0" role="button" aria-sort="none">Batch <span class="sort-indicator text-zinc-400">↕</span></th>
+          <th class="py-2 px-1 first:pl-0 w-[3%]"><input id="selectVisibleDrafts" type="checkbox" class="rounded border-zinc-300 text-orange-600 focus:ring-orange-600/20" title="Select visible draft batches"></th>
+          <th class="py-2 px-1 cursor-pointer select-none hover:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-orange-600/30 w-[14%]" data-sort="name" tabindex="0" role="button" aria-sort="none">Batch <span class="sort-indicator text-zinc-400">↕</span></th>
           <th class="py-2 px-1 cursor-pointer select-none hover:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-orange-600/30 w-[9%]" data-sort="reference_number" tabindex="0" role="button" aria-sort="none">Ref <span class="sort-indicator text-zinc-400">↕</span></th>
           <th class="py-2 px-1 cursor-pointer select-none hover:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-orange-600/30 w-[5%]" data-sort="total_transactions" tabindex="0" role="button" aria-sort="none">Txns <span class="sort-indicator text-zinc-400">↕</span></th>
           <th class="py-2 px-1 w-[7%]">Valid/Invalid</th>
@@ -328,7 +348,7 @@ function formatValue(val) {
 }
 
 function formatDate(iso) {
-  return iso ? new Date(iso).toLocaleDateString(undefined, { year:'numeric', month:'short', day:'numeric' }) : '—';
+  return iso ? new Date(iso).toLocaleDateString(undefined, { year:'numeric', month:'short', day:'numeric' }) : '-';
 }
 
 function statusBadgeClass(status) {
@@ -664,6 +684,7 @@ document.addEventListener('DOMContentLoaded', function () {
   let listAbortController = null;
   let listRequestSeq = 0;
   let currentView   = 'table';
+  const selectedDraftIds = new Set();
   window.batchDataCache = {};
 
 
@@ -862,7 +883,8 @@ document.addEventListener('DOMContentLoaded', function () {
 
       return `
         <tr class="border-b border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-800/50 transition-colors row-visible cursor-pointer focus:outline-none focus:ring-2 focus:ring-orange-600/30" style="animation-delay:${idx * 0.03}s" data-batch-id="${b.id}" data-href="${rowUrl}" role="link" tabindex="0" aria-label="Open batch ${escapeAttr(b.name || b.reference_number)}">
-          <td class="py-2.5 px-1 first:pl-0 overflow-hidden">
+          <td class="py-2.5 px-1 first:pl-0"><input type="checkbox" class="draft-select rounded border-zinc-300 text-orange-600 focus:ring-orange-600/20" data-batch-id="${b.id}" ${b.is_editable ? '' : 'disabled'} onclick="event.stopPropagation()" title="Select draft"></td>
+          <td class="py-2.5 px-1 overflow-hidden">
             <div class="flex items-center gap-2 min-w-0">
               <div class="batch-list-icon rounded-lg bg-gradient-to-br from-orange-400 to-orange-500 text-white flex items-center justify-center shadow-sm shrink-0" aria-hidden="true">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5.586a1 1 0 0 1 .707.293l5.414 5.414a1 1 0 0 1 .293.707V19a2 2 0 0 1-2 2Z"/></svg>
@@ -902,6 +924,9 @@ document.addEventListener('DOMContentLoaded', function () {
           <td class="py-2.5 px-1 text-[9px] text-zinc-600 truncate">${formatDate(b.updated_at)}</td>
           <td class="py-2.5 px-1 text-[9px] text-zinc-600 truncate">${escapeHtml(b.created_by_name)}</td>
           <td class="py-2.5 px-1 last:pr-0 flex gap-1 justify-end">
+            <button type="button" class="size-6 rounded-md text-zinc-400 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/20 flex items-center justify-center transition-all" title="Quick audit" onclick="event.stopPropagation(); openAuditDrawer('${b.id}')">
+              <svg class="size-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6M7 4h10a2 2 0 0 1 2 2v14l-4-2-3 2-3-2-4 2V6a2 2 0 0 1 2-2Z"/></svg>
+            </button>
             <a href="${detailsUrl}" class="size-6 rounded-md text-zinc-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/20 flex items-center justify-center transition-all" title="View details" onclick="event.stopPropagation()">
               <svg class="size-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.964-7.178Z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/></svg>
             </a>
@@ -934,6 +959,7 @@ document.addEventListener('DOMContentLoaded', function () {
       });
     });
     wireAuthTriggers(tbody);
+    wireDraftSelection(tbody);
   }
 
   // ── Grid rendering ──────────────────────────────────────────────────────
@@ -1010,6 +1036,40 @@ document.addEventListener('DOMContentLoaded', function () {
       });
     });
     wireAuthTriggers(container);
+  }
+
+  function updateBulkDeleteState() {
+    const btn = document.getElementById('bulkDeleteDraftsBtn');
+    if (!btn) return;
+    btn.disabled = selectedDraftIds.size === 0;
+    btn.textContent = selectedDraftIds.size ? `Delete Selected (${selectedDraftIds.size})` : 'Delete Selected';
+  }
+
+  function wireDraftSelection(container) {
+    container.querySelectorAll('.draft-select').forEach(input => {
+      input.checked = selectedDraftIds.has(String(input.dataset.batchId));
+      input.addEventListener('change', () => {
+        const id = String(input.dataset.batchId);
+        if (input.checked) selectedDraftIds.add(id);
+        else selectedDraftIds.delete(id);
+        updateBulkDeleteState();
+      });
+    });
+    const selectAll = document.getElementById('selectVisibleDrafts');
+    if (selectAll) {
+      const draftInputs = Array.from(container.querySelectorAll('.draft-select:not(:disabled)'));
+      selectAll.checked = draftInputs.length > 0 && draftInputs.every(input => selectedDraftIds.has(String(input.dataset.batchId)));
+      selectAll.onchange = () => {
+        draftInputs.forEach(input => {
+          const id = String(input.dataset.batchId);
+          input.checked = selectAll.checked;
+          if (selectAll.checked) selectedDraftIds.add(id);
+          else selectedDraftIds.delete(id);
+        });
+        updateBulkDeleteState();
+      };
+    }
+    updateBulkDeleteState();
   }
 
   function showLoadError(message) {
@@ -1282,6 +1342,58 @@ document.addEventListener('DOMContentLoaded', function () {
     },
   };
 
+  function closeAuditDrawer() {
+    document.getElementById('auditDrawerBackdrop')?.classList.add('hidden');
+    document.getElementById('auditDrawer')?.classList.add('translate-x-full');
+  }
+  window.closeAuditDrawer = closeAuditDrawer;
+
+  async function openAuditDrawer(batchId) {
+    const drawer = document.getElementById('auditDrawer');
+    const backdrop = document.getElementById('auditDrawerBackdrop');
+    const title = document.getElementById('auditDrawerTitle');
+    const body = document.getElementById('auditDrawerBody');
+    const viewAll = document.getElementById('auditDrawerViewAll');
+    backdrop?.classList.remove('hidden');
+    drawer?.classList.remove('translate-x-full');
+    if (body) body.innerHTML = '<div class="text-zinc-400">Loading audit events…</div>';
+    viewAll?.classList.add('hidden');
+    try {
+      const response = await fetchWithTimeout(`/vfmBatchProcessing/api/batches/${batchId}/audit/`, { headers: { 'Accept': 'application/json' } });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || !payload.success) throw new Error(payload.error || 'Unable to load audit events.');
+      if (title) title.textContent = `${payload.batch.name} - ${payload.batch.reference_number}`;
+      if (viewAll) {
+        viewAll.href = payload.batch.details_url || '#';
+        viewAll.classList.toggle('hidden', !payload.batch.details_url);
+      }
+      const logs = payload.logs || [];
+      if (body) body.innerHTML = logs.length ? `
+        <div class="overflow-auto" style="max-height: calc(100vh - 180px);">
+          <table class="w-full text-left border-collapse whitespace-nowrap">
+            <thead class="sticky top-0 z-10 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-sm">
+              <tr class="border-b border-zinc-200 dark:border-zinc-800 text-[10px] font-medium text-zinc-800 dark:text-white">
+                <th class="px-2 py-2 font-medium">Action</th>
+                <th class="px-2 py-2 font-medium">User</th>
+                <th class="px-2 py-2 font-medium">Date/Time</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-zinc-200 dark:divide-zinc-800 text-[11px]">
+              ${logs.map(log => `
+                <tr class="hover:bg-zinc-50 dark:hover:bg-zinc-800/50 transition-colors">
+                  <td class="px-2 py-2 font-semibold text-zinc-900 dark:text-white">${escapeHtml(log.action)}</td>
+                  <td class="px-2 py-2 text-zinc-600 dark:text-zinc-300">${escapeHtml(log.performed_by)}</td>
+                  <td class="px-2 py-2 text-zinc-400">${escapeHtml(log.performed_at)}</td>
+                </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>` : '<div class="text-zinc-400">No audit events recorded yet.</div>';
+    } catch (error) {
+      if (body) body.innerHTML = `<div class="text-red-600">${escapeHtml(error.message || 'Unable to load audit events.')}</div>`;
+    }
+  }
+  window.openAuditDrawer = openAuditDrawer;
+
   function connectBatchUpdatesSocket() {
     batchRealtime.start();
   }
@@ -1325,6 +1437,36 @@ document.addEventListener('DOMContentLoaded', function () {
   // ── Boot ────────────────────────────────────────────────────────────────
   wireFilters();
   document.getElementById('retryLoadBtn')?.addEventListener('click', () => { loadBatchStats(); loadBatchList(); });
+  document.getElementById('exportBatchesBtn')?.addEventListener('click', () => {
+    window.location.href = `${API_LIST_URL}export/?${buildQueryParams()}`;
+  });
+  document.getElementById('bulkDeleteDraftsBtn')?.addEventListener('click', async () => {
+    const ids = Array.from(selectedDraftIds);
+    if (!ids.length) return;
+    const confirmed = await showConfirmModal({
+      title: `Delete ${ids.length} draft batch${ids.length !== 1 ? 'es' : ''}?`,
+      message: 'Only your selected draft batches will be deleted. This cannot be undone.',
+      confirmText: 'Delete Drafts',
+      tone: 'danger',
+    });
+    if (!confirmed) return;
+    try {
+      const response = await fetchWithTimeout('/vfmBatchProcessing/api/batches/bulk-delete-drafts/', {
+        method: 'POST',
+        headers: {'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRFToken': getCsrfToken()},
+        body: JSON.stringify({batch_ids: ids}),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || !payload.success) throw new Error(payload.error || 'Unable to delete selected drafts.');
+      (payload.deleted_ids || []).forEach(id => selectedDraftIds.delete(String(id)));
+      updateBulkDeleteState();
+      showToast(payload.message || 'Selected drafts deleted.', 'success');
+      loadBatchStats();
+      loadBatchList();
+    } catch (error) {
+      showToast(error.message || 'Unable to delete selected drafts.', 'error', 7000);
+    }
+  });
   const quickImportInput = document.getElementById('quickImportCsvInput');
   document.getElementById('importCsvBtn')?.addEventListener('click', () => {
     quickImportInput?.click();

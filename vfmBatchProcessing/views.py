@@ -1,5 +1,6 @@
 import csv
 import base64
+import io
 import json
 import mimetypes
 from collections import Counter, defaultdict
@@ -12,6 +13,7 @@ from django.urls import reverse
 from django.http import HttpResponse, JsonResponse, HttpResponseForbidden
 from django.contrib.auth.decorators import login_required
 from django.db.models import Count, Q, Sum, Max
+from django.db import transaction
 from django.views import View
 from django.utils import timezone
 from django.utils.decorators import method_decorator
@@ -1297,6 +1299,25 @@ class BatchDeleteDraftView(View):
             return JsonResponse({'success': False, 'error': 'Draft not found'}, status=404)
 
         deleted_id = batch.id
+        meta = batch_services.get_client_meta(request)
+        BatchAuditLog.log_action(
+            batch=batch,
+            action=BatchAuditLog.Action.CANCEL,
+            performed_by=request.user,
+            ip_address=meta.get('ip_address'),
+            user_agent=meta.get('user_agent'),
+            details={
+                'operation': 'delete_draft',
+                'reference_number': batch.reference_number,
+                'name': batch.name,
+            },
+            previous_state={
+                'status': batch.status,
+                'total_transactions': batch.total_transactions,
+                'total_amount': str(batch.total_amount),
+            },
+            new_state={'deleted': True},
+        )
         batch.delete()
         broadcast_batch_update(deleted_id, 'Draft deleted')
         return JsonResponse({'success': True, 'message': 'Draft deleted'})
@@ -1509,6 +1530,156 @@ def api_approvers_list(request):
         return JsonResponse({'success': True, 'data': approver_data})
     except Exception as e:
         return JsonResponse({'success': False, 'error': str(e)}, status=400)
+
+
+@login_required
+def _batch_export_rows(queryset):
+    yield [
+        'Reference', 'Batch Name', 'Payment Type', 'Status', 'Transactions',
+        'Valid Transactions', 'Invalid Transactions', 'Total Amount',
+        'Created By', 'Created At', 'Updated At'
+    ]
+    for batch in queryset.iterator(chunk_size=500):
+        yield [
+            batch.reference_number,
+            batch.name,
+            batch.payment_type,
+            batch.status,
+            batch.total_transactions,
+            batch.valid_transactions,
+            batch.invalid_transactions,
+            batch.total_amount,
+            batch.created_by.get_full_name() or batch.created_by.username,
+            timezone.localtime(batch.created_at).strftime('%Y-%m-%d %H:%M:%S') if batch.created_at else '',
+            timezone.localtime(batch.updated_at).strftime('%Y-%m-%d %H:%M:%S') if batch.updated_at else '',
+        ]
+
+
+@login_required
+def api_batch_export(request):
+    """Export the current filtered batch list as CSV."""
+    try:
+        qs = batch_services.get_batch_list_queryset(
+            request.user,
+            is_approver=is_batch_approver(request.user),
+        )
+        qs = batch_services.apply_batch_list_filters(qs, request.GET).select_related('created_by')
+        response = HttpResponse(content_type='text/csv')
+        response['Content-Disposition'] = 'attachment; filename="vfm-batches-export.csv"'
+        writer = csv.writer(response)
+        rows = list(_batch_export_rows(qs))
+        for row in rows:
+            writer.writerow(row)
+        first_batch = qs.first()
+        if first_batch:
+            meta = batch_services.get_client_meta(request)
+            BatchAuditLog.log_action(
+                batch=first_batch,
+                action=BatchAuditLog.Action.DOWNLOAD_CSV,
+                performed_by=request.user,
+                ip_address=meta.get('ip_address'),
+                user_agent=meta.get('user_agent'),
+                details={
+                    'export_type': 'batch_list',
+                    'record_count': max(len(rows) - 1, 0),
+                    'filters': request.GET.dict(),
+                },
+            )
+        return response
+    except Exception as e:
+        return JsonResponse({'success': False, 'error': str(e)}, status=400)
+
+
+@login_required
+@require_http_methods(['POST'])
+def api_batch_bulk_delete_drafts(request):
+    """Delete multiple draft batches owned by the current user."""
+    try:
+        payload = json.loads(request.body or '{}')
+        batch_ids = payload.get('batch_ids') or []
+        if not isinstance(batch_ids, list) or not batch_ids:
+            return JsonResponse({'success': False, 'error': 'Select at least one draft batch.'}, status=400)
+        if len(batch_ids) > 100:
+            return JsonResponse({'success': False, 'error': 'You can delete up to 100 drafts at a time.'}, status=400)
+
+        qs = Batch.objects.filter(id__in=batch_ids, created_by=request.user, status=Batch.Status.DRAFT)
+        found_ids = {str(batch.id) for batch in qs.only('id')}
+        requested_ids = {str(batch_id) for batch_id in batch_ids}
+        skipped_ids = sorted(requested_ids - found_ids)
+        deleted_ids = []
+        meta = batch_services.get_client_meta(request)
+        with transaction.atomic():
+            for batch in qs:
+                BatchAuditLog.log_action(
+                    batch=batch,
+                    action=BatchAuditLog.Action.CANCEL,
+                    performed_by=request.user,
+                    ip_address=meta.get('ip_address'),
+                    user_agent=meta.get('user_agent'),
+                    details={
+                        'operation': 'bulk_delete_draft',
+                        'reference_number': batch.reference_number,
+                        'name': batch.name,
+                    },
+                    previous_state={
+                        'status': batch.status,
+                        'total_transactions': batch.total_transactions,
+                        'total_amount': str(batch.total_amount),
+                    },
+                    new_state={'deleted': True},
+                )
+                deleted_ids.append(str(batch.id))
+                batch.delete()
+
+        for deleted_id in deleted_ids:
+            broadcast_batch_update(deleted_id, 'Draft deleted', change='deleted')
+        return JsonResponse({
+            'success': True,
+            'deleted_ids': deleted_ids,
+            'deleted_count': len(deleted_ids),
+            'skipped_ids': skipped_ids,
+            'message': f'{len(deleted_ids)} draft batch(es) deleted.',
+        })
+    except json.JSONDecodeError:
+        return JsonResponse({'success': False, 'error': 'Invalid JSON payload.'}, status=400)
+    except Exception as e:
+        return JsonResponse({'success': False, 'error': str(e)}, status=400)
+
+
+@login_required
+def api_batch_audit_logs(request, batch_id):
+    """Return recent audit events for the quick audit drawer."""
+    is_approver = is_batch_approver(request.user)
+    batch = get_object_or_404(batch_services.get_batch_list_queryset(request.user, is_approver=is_approver), id=batch_id)
+    meta = batch_services.get_client_meta(request)
+    BatchAuditLog.log_action(
+        batch=batch,
+        action=BatchAuditLog.Action.UPDATE,
+        performed_by=request.user,
+        ip_address=meta.get('ip_address'),
+        user_agent=meta.get('user_agent'),
+        details={'audit_view': 'quick_audit_drawer'},
+    )
+    logs = batch.audit_logs.select_related('performed_by').order_by('-performed_at')[:25]
+    return JsonResponse({
+        'success': True,
+        'batch': {
+            'id': str(batch.id),
+            'name': batch.name,
+            'reference_number': batch.reference_number,
+            'details_url': reverse('vfmBatchProcessing:batch_transaction_details', args=[batch.id]),
+        },
+        'logs': [
+            {
+                'id': str(log.id),
+                'action': log.get_action_display(),
+                'performed_by': log.performed_by.get_full_name() or log.performed_by.username,
+                'performed_at': timezone.localtime(log.performed_at).strftime('%d %b %Y %H:%M'),
+                'details': log.details or {},
+            }
+            for log in logs
+        ],
+    })
 
 
 @login_required

@@ -43,8 +43,11 @@ urlpatterns = [
 
     # List & stats API (used by batchTransactions.html)
     path('api/batches/', views.api_batch_list, name='api_batch_list'),
+    path('api/batches/export/', views.api_batch_export, name='api_batch_export'),
+    path('api/batches/bulk-delete-drafts/', views.api_batch_bulk_delete_drafts, name='api_batch_bulk_delete_drafts'),
     path('api/batches/stats/', views.api_batch_stats, name='api_batch_stats'),
     path('api/batches/<uuid:batch_id>/', views.api_batch_item, name='api_batch_item'),
+    path('api/batches/<uuid:batch_id>/audit/', views.api_batch_audit_logs, name='api_batch_audit_logs'),
     path('api/batches/<uuid:batch_id>/submit/', views.api_batch_submit, name='api_batch_submit'),
     path('api/batches/<uuid:batch_id>/approve/', views.api_batch_approve, name='api_batch_approve'),
     path('api/batches/<uuid:batch_id>/reject/', views.api_batch_reject, name='api_batch_reject'),

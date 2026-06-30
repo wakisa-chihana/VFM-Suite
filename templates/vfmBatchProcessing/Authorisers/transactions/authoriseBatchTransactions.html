@@ -430,10 +430,10 @@
         </div>
         
         <div class="animate-element-run [animation-delay:300ms] flex items-center gap-2">
-          <div class="inline-flex items-center gap-1.5 px-3 h-7 bg-gradient-to-b from-white to-zinc-50 dark:from-zinc-800 dark:to-zinc-850 text-zinc-700 dark:text-zinc-200 text-[11px] font-medium rounded-md border border-zinc-300 dark:border-zinc-700 shadow-[0_1.5px_2px_rgba(0,0,0,0.06),inset_0_1px_0_rgba(255,255,255,0.8)] dark:shadow-[0_1.5px_2px_rgba(0,0,0,0.3),inset_0_1px_0_rgba(255,255,255,0.05)]">
-            <svg class="w-3 h-3 text-zinc-500 dark:text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 5.25h16.5m-16.5 4.5h16.5m-16.5 4.5h16.5m-16.5 4.5h16.5"/></svg>
-            Filter
-          </div>
+          <button id="exportBatchesBtn" type="button" class="inline-flex items-center gap-1.5 px-3 h-7 bg-gradient-to-b from-white to-zinc-50 dark:from-zinc-800 dark:to-zinc-850 text-zinc-700 dark:text-zinc-200 text-[11px] font-medium rounded-md border border-zinc-300 dark:border-zinc-700 shadow-sm transition-all duration-75 hover:-translate-y-[0.5px] active:translate-y-[1.5px]">
+            <svg class="w-3 h-3 text-zinc-500 dark:text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0 0 4-4m-4 4-4-4M4 17.25V19a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-1.75"/></svg>
+            Export
+          </button>
           <button id="bulkApproveBtn" class="inline-flex items-center gap-1.5 px-3 h-7 bg-gradient-to-b from-orange-500 via-orange-550 to-orange-600 dark:from-orange-600 dark:via-orange-650 dark:to-orange-700 text-white text-[11px] font-medium rounded-md border border-orange-600 dark:border-orange-700 border-t-orange-400/30 shadow-[0_2px_4px_rgba(234,88,12,0.2),inset_0_1px_0_rgba(255,255,255,0.25)] transition-all duration-75 hover:from-orange-450 hover:to-orange-550 hover:-translate-y-[0.5px] active:translate-y-[1.5px]">
             <svg class="w-3 h-3 text-orange-50" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12c0 1.268-.63 2.39-1.593 3.068a3.745 3.745 0 0 1-1.043 3.296 3.745 3.745 0 0 1-3.296 1.043A3.745 3.745 0 0 1 12 21c-1.268 0-2.39-.63-3.068-1.593a3.746 3.746 0 0 1-3.296-1.043 3.746 3.746 0 0 1-1.043-3.296A3.745 3.745 0 0 1 3 12c0-1.268.63-2.39 1.593-3.068a3.745 3.745 0 0 1 1.043-3.296 3.746 3.746 0 0 1 3.296-1.043A3.746 3.746 0 0 1 12 3c1.268 0 2.39.63 3.068 1.593a3.746 3.746 0 0 1 3.296 1.043 3.746 3.746 0 0 1 1.043 3.296A3.745 3.745 0 0 1 21 12z"/></svg>
             Approve Selected
@@ -616,7 +616,13 @@
     </table>
   </div>
   <div class="flex items-center justify-between py-2.5 border-t border-zinc-200 dark:border-zinc-800 mt-2">
-    <span id="paginationInfo" class="text-[10px] text-zinc-500 dark:text-zinc-400">Showing 0 batches</span>
+    <div class="flex items-center gap-2">
+      <span id="paginationInfo" class="text-[10px] text-zinc-500 dark:text-zinc-400">Showing 0 batches</span>
+      <label class="text-[10px] text-zinc-400" for="tablePageSizeSelect">Rows</label>
+      <select id="tablePageSizeSelect" data-page-size-select class="h-6 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-1.5 text-[10px] font-medium text-zinc-600 dark:text-zinc-300 focus:outline-none focus:ring-2 focus:ring-orange-600/20">
+        <option value="10">10</option><option value="25" selected>25</option><option value="50">50</option><option value="100">100</option>
+      </select>
+    </div>
     <div class="flex items-center gap-1">
       <button id="prevPageBtn" class="px-2 py-0.5 text-[10px] rounded text-zinc-400 dark:text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors duration-150">Previous</button>
       <div id="paginationNumbers" class="flex items-center gap-1"></div>
@@ -631,13 +637,29 @@
     <div id="gridCardsContainer" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
   </div>
   <div class="flex items-center justify-between py-2.5 border-t border-zinc-200 dark:border-zinc-800 mt-2">
-    <span id="gridPaginationInfo" class="text-[10px] text-zinc-500 dark:text-zinc-400"></span>
+    <div class="flex items-center gap-2">
+      <span id="gridPaginationInfo" class="text-[10px] text-zinc-500 dark:text-zinc-400"></span>
+      <label class="text-[10px] text-zinc-400" for="gridPageSizeSelect">Rows</label>
+      <select id="gridPageSizeSelect" data-page-size-select class="h-6 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-1.5 text-[10px] font-medium text-zinc-600 dark:text-zinc-300 focus:outline-none focus:ring-2 focus:ring-orange-600/20">
+        <option value="10">10</option><option value="25" selected>25</option><option value="50">50</option><option value="100">100</option>
+      </select>
+    </div>
     <div class="flex items-center gap-1">
       <button id="gridPrevPageBtn" class="px-2 py-0.5 text-[10px] rounded text-zinc-400 dark:text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors duration-150">Previous</button>
       <div id="gridPaginationNumbers" class="flex items-center gap-1"></div>
       <button id="gridNextPageBtn" class="px-2 py-0.5 text-[10px] rounded text-zinc-400 dark:text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors duration-150">Next</button>
     </div>
   </div>
+</div>
+
+<div id="auditDrawerBackdrop" class="hidden fixed inset-0 z-[9998] bg-black/30 backdrop-blur-[1px]" onclick="closeAuditDrawer()"></div>
+<div id="auditDrawer" class="fixed right-0 top-0 z-[9999] h-full w-full max-w-md translate-x-full bg-white dark:bg-zinc-900 border-l border-zinc-200 dark:border-zinc-800 shadow-2xl transition-transform duration-200">
+  <div class="flex items-center justify-between border-b border-zinc-200 dark:border-zinc-800 px-4 py-3">
+    <div><div class="text-[10px] uppercase tracking-wider text-zinc-400 font-semibold">Quick Audit</div><h2 id="auditDrawerTitle" class="text-sm font-bold text-zinc-900 dark:text-white">Batch audit</h2></div>
+    <button type="button" onclick="closeAuditDrawer()" class="size-8 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-500">×</button>
+  </div>
+  <div id="auditDrawerBody" class="p-4 text-xs text-zinc-600 dark:text-zinc-300">Select a batch to view recent audit events.</div>
+  <div class="border-t border-zinc-200 dark:border-zinc-800 px-4 py-3"><a id="auditDrawerViewAll" href="#" class="hidden inline-flex w-full items-center justify-center gap-1.5 h-8 rounded-lg bg-orange-600 text-white text-[11px] font-semibold hover:bg-orange-700 transition-colors">View all changes</a></div>
 </div>
 
 <!-- ═══════════════════════════ AUTH POPOVER ═══════════════════════════ -->
