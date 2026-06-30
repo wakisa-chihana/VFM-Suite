@@ -1520,8 +1520,11 @@ def api_batch_list(request):
         qs = batch_services.apply_batch_list_filters(qs, request.GET)
 
         page = max(1, int(request.GET.get('page', 1)))
-        per_page = min(100, max(1, int(request.GET.get('per_page', 20))))
+        per_page = min(100, max(1, int(request.GET.get('per_page', 25))))
         total = qs.count()
+        pages = (total + per_page - 1) // per_page if total else 0
+        if pages and page > pages:
+            page = pages
         start = (page - 1) * per_page
         batches_page = qs[start:start + per_page]
 
@@ -1537,7 +1540,9 @@ def api_batch_list(request):
                 'page': page,
                 'per_page': per_page,
                 'total': total,
-                'pages': (total + per_page - 1) // per_page if total else 0,
+                'pages': pages,
+                'has_next': page < pages,
+                'has_previous': page > 1,
             },
         })
     except Exception as e:
