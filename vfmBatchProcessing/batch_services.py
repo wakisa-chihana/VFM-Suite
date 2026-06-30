@@ -1,5 +1,6 @@
 """Database-driven batch draft operations."""
 
+import csv
 import hashlib
 import io
 import re
@@ -552,14 +553,67 @@ def save_csv_to_batch(batch: Batch, csv_text: str, filename: str) -> None:
     batch.save(update_fields=['csv_content', 'original_filename', 'file_size', 'file_hash', 'updated_at'])
 
 
-def parse_and_store_csv(batch: Batch, raw_bytes: bytes, filename: str, user, *, request=None) -> Dict[str, Any]:
+def _excel_to_csv_text(raw_bytes: bytes) -> str:
+    """Convert the supported Excel batch template to canonical CSV text.
+
+    The Excel template stores the five transaction columns in A, B, C, D and E.
+    The header row starts at A4, and real transaction data starts on row 5.
+    Rows above row 4 are treated as template headings/instructions and ignored.
+    """
     try:
-        csv_text = raw_bytes.decode('utf-8-sig')
+        from openpyxl import load_workbook
+    except ImportError as exc:
+        raise ValueError('Excel upload requires openpyxl to be installed.') from exc
+
+    try:
+        workbook = load_workbook(io.BytesIO(raw_bytes), read_only=True, data_only=True)
+    except Exception as exc:
+        raise ValueError(f'Could not read Excel file: {exc}') from exc
+
+    worksheet = workbook.active
+    output = io.StringIO()
+    writer = csv.writer(output, lineterminator='\n')
+    writer.writerow(BatchCSVParser.REQUIRED_HEADERS)
+
+    excel_headers = [
+        BatchCSVParser.clean_text(worksheet.cell(row=4, column=column).value).lower()
+        for column in range(1, 6)
+    ]
+    expected_headers = [header.lower() for header in BatchCSVParser.REQUIRED_HEADERS]
+    if excel_headers != expected_headers:
+        raise ValueError(
+            'Invalid Excel template headers. Expected row 4 columns A-E to be exactly: '
+            f"{', '.join(BatchCSVParser.REQUIRED_HEADERS)}"
+        )
+
+    for row in worksheet.iter_rows(min_row=5, min_col=1, max_col=5, values_only=True):
+        cleaned = [BatchCSVParser.clean_text(value) for value in row]
+        if not any(cleaned):
+            continue
+        writer.writerow(cleaned)
+
+    workbook.close()
+    return output.getvalue()
+
+
+def _uploaded_batch_file_to_csv_text(raw_bytes: bytes, filename: str) -> str:
+    suffix = (filename.rsplit('.', 1)[-1] if '.' in filename else '').lower()
+    if suffix in {'xlsx', 'xlsm', 'xltx', 'xltm'}:
+        return _excel_to_csv_text(raw_bytes)
+    if suffix == 'xls':
+        raise ValueError('Legacy .xls files are not supported. Please save the workbook as .xlsx and upload again.')
+
+    try:
+        return raw_bytes.decode('utf-8-sig')
     except UnicodeDecodeError:
         try:
-            csv_text = raw_bytes.decode('utf-8')
+            return raw_bytes.decode('utf-8')
         except UnicodeDecodeError:
-            csv_text = raw_bytes.decode('cp1252')
+            return raw_bytes.decode('cp1252')
+
+
+def parse_and_store_csv(batch: Batch, raw_bytes: bytes, filename: str, user, *, request=None) -> Dict[str, Any]:
+    csv_text = _uploaded_batch_file_to_csv_text(raw_bytes, filename)
 
     string_io = io.StringIO(csv_text)
     is_valid, error_message, preview_data = BatchCSVParser.validate_format(string_io)

@@ -1,5 +1,8 @@
+import argparse
 import hashlib
 import logging
+import shutil
+import textwrap
 from decimal import Decimal
 from difflib import SequenceMatcher
 from typing import Dict, List, Tuple
@@ -188,14 +191,148 @@ def apply_manual_result_file(batch_identifier: str, result_file: str, *, apply: 
 
 
 class ApplyT24ResultFileCommand(BaseCommand):
-    help = 'Manually verify and optionally apply a specific T24 result file to a batch. Shortcuts: t24apply, t24fix, t24recover.'
+    help = 'Recover a T24 batch by manually verifying and applying a result file.'
+
+    def create_parser(self, prog_name, subcommand, **kwargs):
+        parser = super().create_parser(prog_name, subcommand, **kwargs)
+        parser.description = self._build_help(use_color=True)
+        parser.formatter_class = argparse.RawDescriptionHelpFormatter
+        return parser
+
+    def print_help(self, prog_name, subcommand):
+        use_color = self.style.ERROR('x') != 'x'
+        self.stdout.write(self._build_help(use_color=use_color))
+
+    def _build_help(self, *, use_color: bool) -> str:
+        term_width = shutil.get_terminal_size(fallback=(100, 24)).columns
+        width = min(max(term_width, 88), 120)
+
+        def c(text: str, code: str) -> str:
+            return f'\033[{code}m{text}\033[0m' if use_color else text
+
+        title = c('T24 Batch Recovery', '1;36')
+        subtitle = c('Safely verify and apply a T24 result file to a batch', '37')
+        rule = c('═' * width, '36')
+        thin = c('─' * width, '90')
+
+        lines = [
+            rule,
+            f'{title}\n{subtitle}',
+            rule,
+            '',
+            c('USAGE', '1;33'),
+            '  python manage.py recovery --batch BATCH --result-file FILE [options]',
+            '',
+            c('WHAT THIS COMMAND DOES', '1;33'),
+            '  1. Reads a T24 result file from your computer, a remote SFTP path, or BATCHPROCESSED.',
+            '  2. Matches it against the selected batch by row count, account, amount, and reference text.',
+            '  3. Prints a verification summary first. No database records are changed unless --apply is used.',
+            '',
+            c('SAFE DEFAULT', '1;32'),
+            f"  {c('DRY RUN:', '1;32')} running without --apply only verifies the file and prints confidence results.",
+            f"  {c('WRITE MODE:', '1;31')} add --apply only after the verification confirms the file is correct.",
+            '',
+            self._table(
+                headers=('Required input', 'Short', 'What to provide'),
+                rows=(
+                    ('--batch BATCH', '-b', 'Batch UUID, reference number, exact name, or unique partial name.'),
+                    ('--result-file FILE', '-f', 'Local path, remote SFTP path, or filename in BATCHPROCESSED.'),
+                ),
+                use_color=use_color,
+            ),
+            '',
+            self._table(
+                headers=('Option', 'Short', 'When to use it'),
+                rows=(
+                    ('--show-rows', '-s', 'Print row-by-row checks for troubleshooting and audit review.'),
+                    ('--apply', '-a', 'Write result records and update the batch after a successful verification.'),
+                    ('--force', '-y', 'Override low-confidence safety checks. Use only with --apply after Operations confirms.'),
+                    ('--no-color', '', 'Disable terminal colors if output is being copied to a ticket or log file.'),
+                ),
+                use_color=use_color,
+            ),
+            '',
+            c('RESULT FILE CAN BE', '1;33'),
+            '  • Local file:        ./downloads/RESULT_001.csv',
+            '  • Remote SFTP path:  /remote/t24/BATCHPROCESSED/RESULT_001.csv',
+            '  • Remote filename:   RESULT_001.csv',
+            '',
+            c('EXAMPLES', '1;33'),
+            f"  {c('Preview only', '1;32')}        python manage.py recovery -b BATCH-2026-001 -f RESULT_001.csv",
+            f"  {c('Detailed preview', '1;32')}    python manage.py recovery -b BATCH-2026-001 -f RESULT_001.csv --show-rows",
+            f"  {c('Apply verified file', '1;31')} python manage.py recovery -b BATCH-2026-001 -f RESULT_001.csv --apply",
+            f"  {c('Emergency override', '1;31')}  python manage.py recovery -b BATCH-2026-001 -f RESULT_001.csv --force --apply",
+            '',
+            c('CONFIDENCE RULES', '1;33'),
+            '  ✓ Result row count should match the batch transaction count.',
+            '  ✓ Account match or reference/raw-text match should be at least 80%.',
+            '  ! If confidence is low, nothing is written unless both --force and --apply are provided.',
+            '',
+            c('SHORTCUT COMMANDS', '1;33'),
+            '  This project may also expose the same recovery command as: t24apply, t24fix, t24recover.',
+            '',
+            thin,
+        ]
+        return '\n'.join(lines)
+
+    def _table(self, *, headers, rows, use_color: bool) -> str:
+        def c(text: str, code: str) -> str:
+            return f'\033[{code}m{text}\033[0m' if use_color else text
+
+        widths = [len(header) for header in headers]
+        for row in rows:
+            for idx, value in enumerate(row):
+                widths[idx] = max(widths[idx], len(value))
+
+        def render_row(values):
+            return '  │ ' + ' │ '.join(str(value).ljust(widths[idx]) for idx, value in enumerate(values)) + ' │'
+
+        top = '  ┌' + '┬'.join('─' * (width + 2) for width in widths) + '┐'
+        sep = '  ├' + '┼'.join('─' * (width + 2) for width in widths) + '┤'
+        bottom = '  └' + '┴'.join('─' * (width + 2) for width in widths) + '┘'
+        rendered = [c(top, '90'), c(render_row(headers), '1;37'), c(sep, '90')]
+        rendered.extend(render_row(row) for row in rows)
+        rendered.append(c(bottom, '90'))
+        return '\n'.join(rendered)
 
     def add_arguments(self, parser):
-        parser.add_argument('--batch', '-b', required=True, help='Batch UUID, reference number, exact name, or unique partial name.')
-        parser.add_argument('--result-file', '-f', required=True, help='Local path, remote path, or result filename in BATCHPROCESSED.')
-        parser.add_argument('--apply', '-a', action='store_true', help='Actually write result records and update the batch. Without this, dry-run only.')
-        parser.add_argument('--force', '-y', action='store_true', help='Apply even if account/reference verification confidence is low.')
-        parser.add_argument('--show-rows', '-s', action='store_true', help='Print row-level verification details.')
+        parser.formatter_class = argparse.RawDescriptionHelpFormatter
+
+        required = parser.add_argument_group('required recovery inputs')
+        required.add_argument(
+            '--batch',
+            '-b',
+            required=True,
+            metavar='BATCH',
+            help='Batch UUID, reference number, exact name, or unique partial name.',
+        )
+        required.add_argument(
+            '--result-file',
+            '-f',
+            required=True,
+            metavar='FILE',
+            help='Local path, remote SFTP path, or filename in the T24 BATCHPROCESSED directory.',
+        )
+
+        actions = parser.add_argument_group('actions and safety options')
+        actions.add_argument(
+            '--apply',
+            '-a',
+            action='store_true',
+            help='Write result records and update the batch. Omit this flag for a safe dry run.',
+        )
+        actions.add_argument(
+            '--force',
+            '-y',
+            action='store_true',
+            help='Allow applying a low-confidence match. Use only with --apply after manual confirmation.',
+        )
+        actions.add_argument(
+            '--show-rows',
+            '-s',
+            action='store_true',
+            help='Print row-by-row verification details for troubleshooting.',
+        )
 
     def handle(self, *args, **options):
         try:

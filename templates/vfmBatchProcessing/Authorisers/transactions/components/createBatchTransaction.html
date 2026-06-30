@@ -340,7 +340,7 @@
             </div>
             <p class="text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-0.5">Drop your CSV file here or <span class="text-blue-500 font-semibold">browse</span></p>
             <p class="text-[10px] text-zinc-400 dark:text-zinc-500">CSV files up to 10MB</p>
-            <input type="file" accept=".csv" class="hidden" id="csvInput">
+            <input type="file" accept=".csv,.xlsx,.xlsm,.xltx,.xltm,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="hidden" id="csvInput">
           </div>
 
           <div class="hidden mt-4 border border-zinc-100 dark:border-zinc-800/80 rounded-xl p-3 bg-zinc-50/20 dark:bg-zinc-950/20 divide-y divide-zinc-100 dark:divide-zinc-800/60" id="uploadStats">
@@ -538,7 +538,7 @@ document.addEventListener('DOMContentLoaded', function() {
   dropZone.addEventListener('drop', (e) => {
     e.preventDefault();
     dropZone.className = 'border border-dashed border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-950/40 rounded-xl p-6 text-center transition-all duration-200 cursor-pointer';
-    if (e.dataTransfer.files[0]?.name.endsWith('.csv')) handleCSV(e.dataTransfer.files[0]);
+    if (/\.(csv|xlsx|xlsm|xltx|xltm)$/i.test(e.dataTransfer.files[0]?.name || '')) handleCSV(e.dataTransfer.files[0]);
   });
   csvInput.addEventListener('change', function() {
     if (this.files[0]) handleCSV(this.files[0]);

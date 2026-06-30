@@ -1143,7 +1143,7 @@ class BatchDraftSaveView(View):
 
 @method_decorator(login_required, name='dispatch')
 class BatchUploadCSVView(View):
-    """Upload CSV and persist transactions directly on the batch."""
+    """Upload CSV/Excel and persist transactions directly on the batch."""
 
     def post(self, request, batch_id):
         try:
