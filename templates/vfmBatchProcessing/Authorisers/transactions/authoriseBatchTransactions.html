@@ -63,9 +63,14 @@
     100% { opacity: 1; transform: translateY(0); }
   }
   
-  .animate-panel-run { animation: highEndPanelEntrance 2000ms cubic-bezier(0.16, 1, 0.3, 1) both; }
-  .animate-element-run { animation: complexElementReveal 1400ms cubic-bezier(0.16, 1, 0.3, 1) both; }
-  .animate-glaze-run { animation: ambientBlurGlaze 2000ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+  .animate-panel-run { animation: highEndPanelEntrance 420ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+  .animate-element-run { animation: complexElementReveal 280ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+  .animate-glaze-run { animation: ambientBlurGlaze 480ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+  @media (prefers-reduced-motion: reduce) {
+    .animate-panel-run, .animate-element-run, .animate-glaze-run, .row-visible, .grid-card-visible,
+    .live-row-update, .live-row-enter, .live-row-exit, .live-cell-update { animation: none !important; }
+    * { scroll-behavior: auto !important; }
+  }
   .row-visible { animation: rowIn 0.35s ease-out both; }
   .grid-card-visible { animation: gridCardReveal 0.3s ease-out both; }
   .animate-spin { animation: spin 0.9s linear infinite; }
@@ -841,11 +846,17 @@ document.addEventListener('DOMContentLoaded', function () {
   // ========================
   const rawBatches = JSON.parse('{{ batches_json|safe }}');
   window.batchDataCache = {};
-  let pagination = { page: 1, per_page: 10, total: rawBatches.length, pages: Math.ceil(rawBatches.length / 10) || 0 };
+  let pagination = { page: 1, per_page: 25, total: rawBatches.length, pages: Math.ceil(rawBatches.length / 25) || 0 };
   let sortState = { field: 'created', direction: 'desc' };
   let isLoadingBatches = false;
+  let authoriserListAbortController = null;
+  let authoriserListRequestSeq = 0;
   
   // Helper function to generate consistent colors based on batch ID
+  function escapeHtml(value) {
+    return String(value ?? '').replace(/[&<>'"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));
+  }
+
   function getIconBgColor(status) {
     if (status === 'awaiting-me') return 'bg-amber-100 dark:bg-amber-950/40';
     if (status === 'approved') return 'bg-green-100 dark:bg-green-950/40';
@@ -893,7 +904,7 @@ document.addEventListener('DOMContentLoaded', function () {
   // ========================
   let currentView = 'table';
   let currentPage = 1;
-  const rowsPerPage = 10;
+  let rowsPerPage = 25;
   let filteredBatches = [...allBatches];
   
   // Helper Functions
@@ -1077,6 +1088,9 @@ document.addEventListener('DOMContentLoaded', function () {
   }
 
   async function refreshAuthoriserBatches(options = {}) {
+    const requestId = ++authoriserListRequestSeq;
+    if (authoriserListAbortController) authoriserListAbortController.abort();
+    authoriserListAbortController = new AbortController();
     if (!options.preservePage) currentPage = 1;
     if (options.forcePage) currentPage = options.forcePage;
     const params = new URLSearchParams({
@@ -1101,7 +1115,8 @@ document.addEventListener('DOMContentLoaded', function () {
       activeContainer.classList.remove('batch-view-soft-refresh-done');
     }
     try {
-      const response = await fetch(`/vfmBatchProcessing/authoriser/transactions/batch/data/?${params.toString()}`, { headers: { 'Accept': 'application/json' } });
+      const response = await fetch(`/vfmBatchProcessing/authoriser/transactions/batch/data/?${params.toString()}`, { headers: { 'Accept': 'application/json' }, signal: authoriserListAbortController.signal });
+      if (requestId !== authoriserListRequestSeq) return;
       const payload = await response.json().catch(() => ({}));
       if (!response.ok || !payload.success) throw new Error(payload.error || 'Could not refresh the batch list.');
       window.batchDataCache = {};
@@ -1115,6 +1130,7 @@ document.addEventListener('DOMContentLoaded', function () {
         document.querySelectorAll(`[data-batch-id="${options.highlightBatchId}"]`).forEach(el => el.classList.add('live-row-enter'));
       }
     } catch (error) {
+      if (error.name === 'AbortError') return;
       const message = error.message || 'We could not load batches. Check your connection and retry.';
       document.getElementById('tableErrorMessage').textContent = message;
       if (errorBox) errorBox.classList.remove('hidden');
@@ -1148,6 +1164,45 @@ document.addEventListener('DOMContentLoaded', function () {
     refreshAuthoriserBatches(options);
   }
   
+  function buildPaginationButtons(container, totalPages) {
+    if (!container) return;
+    const pages = [];
+    if (totalPages <= 7) {
+      for (let i = 1; i <= totalPages; i++) pages.push(i);
+    } else {
+      pages.push(1);
+      if (currentPage > 4) pages.push('…');
+      for (let i = Math.max(2, currentPage - 1); i <= Math.min(totalPages - 1, currentPage + 1); i++) pages.push(i);
+      if (currentPage < totalPages - 3) pages.push('…');
+      pages.push(totalPages);
+    }
+    pages.forEach(page => {
+      if (page === '…') {
+        const span = document.createElement('span');
+        span.className = 'px-1 text-[10px] text-zinc-400';
+        span.textContent = '…';
+        container.appendChild(span);
+        return;
+      }
+      const btn = document.createElement('button');
+      btn.textContent = page;
+      btn.className = `w-6 h-6 text-[10px] font-medium rounded transition-colors duration-150 ${page === currentPage ? 'bg-orange-600 text-white' : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800'}`;
+      btn.onclick = () => { currentPage = page; refreshAuthoriserBatches({ preservePage: true }); };
+      container.appendChild(btn);
+    });
+  }
+
+  function wirePageSizeSelectors() {
+    document.querySelectorAll('[data-page-size-select]').forEach(select => {
+      select.value = String(rowsPerPage);
+      select.onchange = () => {
+        rowsPerPage = Math.min(100, Math.max(1, parseInt(select.value, 10) || 25));
+        currentPage = 1;
+        refreshAuthoriserBatches({ preservePage: true });
+      };
+    });
+  }
+
   // Table Rendering
   function renderTable() {
     const tbody = document.getElementById('tableBody');
@@ -1170,7 +1225,7 @@ document.addEventListener('DOMContentLoaded', function () {
       tr.title = 'Click to view full batch details';
       tr.innerHTML = `
         <td class="py-2 px-2 pl-0"><input type="checkbox" class="batch-checkbox checkbox-custom rounded" data-batch-id="${batch.ref}" ${isDisabled ? 'disabled' : ''}></td>
-        <td class="py-2 px-2"><div class="flex items-center gap-2"><div class="w-6 h-6 rounded-md flex-shrink-0 ${batch.iconBg} text-orange-700 dark:text-orange-400 flex items-center justify-center text-[10px] font-semibold group-hover:scale-110 transition-transform duration-200">${batch.iconText}</div><div><a href="${batch.details_url}" class="text-xs font-medium text-zinc-900 dark:text-white hover:text-orange-600 dark:hover:text-orange-400" onclick="event.stopPropagation()">${batch.name}</a><div class="text-[10px] text-zinc-500 dark:text-zinc-400 mt-0.5">${batch.creator}</div></div></div></td>
+        <td class="py-2 px-2 overflow-hidden"><div class="flex items-center gap-2 min-w-0"><div class="w-6 h-6 rounded-md flex-shrink-0 ${batch.iconBg} text-orange-700 dark:text-orange-400 flex items-center justify-center text-[10px] font-semibold group-hover:scale-110 transition-transform duration-200">${batch.iconText}</div><div class="min-w-0 max-w-full overflow-hidden"><a href="${batch.details_url}" class="block truncate text-xs font-medium text-zinc-900 dark:text-white hover:text-orange-600 dark:hover:text-orange-400" title="${batch.name.replace(/"/g, '&quot;')}" onclick="event.stopPropagation()">${batch.name}</a><div class="truncate text-[10px] text-zinc-500 dark:text-zinc-400 mt-0.5" title="${batch.creator.replace(/"/g, '&quot;')}">${batch.creator}</div></div></div></td>
         <td class="py-2 px-2"><span class="text-[10px] font-mono text-zinc-500 dark:text-zinc-400">${batch.ref}</span></td>
         <td class="py-2 px-2">
           ${batch.is_completed_batch ? `<div class="text-[10px] font-black text-orange-700 dark:text-orange-300">${batch.completed_amount || batch.completed_success_amount || batch.amount}</div><div class="text-[8px] text-zinc-400">Batch: ${batch.batch_amount || batch.amount}</div>` : `<span class="text-[10px] font-semibold text-zinc-900 dark:text-white">${batch.amount}</span>`}
@@ -1181,7 +1236,7 @@ document.addEventListener('DOMContentLoaded', function () {
         <td class="py-2 px-2"><span class="text-[10px] text-zinc-500 dark:text-zinc-400">${batch.date}</span></td>
         <td class="py-2 px-2"><span class="text-[10px] text-zinc-500 dark:text-zinc-400">${batch.creator}</span></td>
         <td class="py-2 px-2"><span class="text-[10px] text-zinc-500 dark:text-zinc-400">${batch.date}</span></td>
-        <td class="py-2 px-2">${batch.myActionStatus === 'awaiting-me' ? `<div class="flex gap-1.5"><button class="approve-btn px-2 py-1 text-[9px] font-medium rounded bg-green-600 hover:bg-green-700 text-white" data-batch-id="${batch.id}">Approve</button><button class="reject-btn px-2 py-1 text-[9px] font-medium rounded bg-red-600 hover:bg-red-700 text-white" data-batch-id="${batch.id}">Reject</button></div>` : `<button class="px-2 py-1 text-[9px] font-medium rounded bg-zinc-200 text-zinc-500 dark:bg-zinc-700 dark:text-zinc-400 cursor-default">${batch.myActionStatus === 'approved' ? 'Approved' : (batch.myActionStatus === 'draft' ? 'Draft' : 'Pending')}</button>`}</td>
+        <td class="py-2 px-2"><div class="flex gap-1.5"><button class="audit-btn px-2 py-1 text-[9px] font-medium rounded bg-zinc-100 hover:bg-zinc-200 text-zinc-600 dark:bg-zinc-800 dark:hover:bg-zinc-700 dark:text-zinc-300" data-batch-id="${batch.id}">Audit</button>${batch.myActionStatus === 'awaiting-me' ? `<button class="approve-btn px-2 py-1 text-[9px] font-medium rounded bg-green-600 hover:bg-green-700 text-white" data-batch-id="${batch.id}">Approve</button><button class="reject-btn px-2 py-1 text-[9px] font-medium rounded bg-red-600 hover:bg-red-700 text-white" data-batch-id="${batch.id}">Reject</button>` : `<button class="px-2 py-1 text-[9px] font-medium rounded bg-zinc-200 text-zinc-500 dark:bg-zinc-700 dark:text-zinc-400 cursor-default">${batch.myActionStatus === 'approved' ? 'Approved' : (batch.myActionStatus === 'draft' ? 'Draft' : 'Pending')}</button>`}</div></td>
       `;
       tbody.appendChild(tr);
     });
@@ -1193,26 +1248,24 @@ document.addEventListener('DOMContentLoaded', function () {
     
     const paginationDiv = document.getElementById('paginationNumbers');
     paginationDiv.innerHTML = '';
-    for (let i = 1; i <= totalPages; i++) {
-      const btn = document.createElement('button');
-      btn.textContent = i;
-      btn.className = `w-6 h-6 text-[10px] font-medium rounded transition-colors duration-150 ${i === currentPage ? 'bg-orange-600 text-white' : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800'}`;
-      btn.onclick = () => { currentPage = i; refreshAuthoriserBatches({ preservePage: true }); };
-      paginationDiv.appendChild(btn);
-    }
+    buildPaginationButtons(paginationDiv, totalPages);
     
     document.getElementById('prevPageBtn').onclick = () => { if (currentPage > 1) { currentPage--; refreshAuthoriserBatches({ preservePage: true }); } };
     document.getElementById('nextPageBtn').onclick = () => { if (currentPage < totalPages) { currentPage++; refreshAuthoriserBatches({ preservePage: true }); } };
     
-    // Attach event listeners
-    tbody.querySelectorAll('tr[data-details-url]').forEach(row => {
-      row.addEventListener('click', (event) => {
-        if (event.target.closest('button, input, a, .auth-trigger')) return;
-        window.location.href = row.dataset.detailsUrl;
-      });
-    });
-    document.querySelectorAll('.approve-btn').forEach(btn => btn.onclick = (event) => { event.stopPropagation(); handleApprove(btn.getAttribute('data-batch-id')); });
-    document.querySelectorAll('.reject-btn').forEach(btn => btn.onclick = (event) => { event.stopPropagation(); handleReject(btn.getAttribute('data-batch-id')); });
+    // Delegated row/actions events keep rendering cheap on every page change.
+    tbody.onclick = (event) => {
+      const actionBtn = event.target.closest('.audit-btn, .approve-btn, .reject-btn');
+      if (actionBtn) {
+        event.stopPropagation();
+        const batchId = actionBtn.getAttribute('data-batch-id');
+        if (actionBtn.classList.contains('audit-btn')) return openAuditDrawer(batchId);
+        if (actionBtn.classList.contains('approve-btn')) return handleApprove(batchId);
+        if (actionBtn.classList.contains('reject-btn')) return handleReject(batchId);
+      }
+      const row = event.target.closest('tr[data-details-url]');
+      if (row && !event.target.closest('button, input, a, .auth-trigger')) window.location.href = row.dataset.detailsUrl;
+    };
     
     // Select All logic
     const selectAll = document.getElementById('selectAllCheckbox');
@@ -1269,7 +1322,7 @@ document.addEventListener('DOMContentLoaded', function () {
           <div class="flex items-center gap-1 auth-trigger cursor-pointer hover:bg-orange-50 dark:hover:bg-orange-900/10 rounded p-0.5 transition-colors" data-batch-id="${batch.id}"><div class="flex -space-x-1">${renderAuthorizerInitials(batch)}</div><span class="text-[10px] text-zinc-400 dark:text-zinc-500 font-medium">${groupProgress}</span></div>
         </div>
         <div class="mt-2 flex gap-2 justify-end">
-          ${batch.myActionStatus === 'awaiting-me' ? `<button class="grid-approve-btn px-3 py-1 text-[10px] font-medium rounded bg-green-600 hover:bg-green-700 text-white" data-batch-id="${batch.id}">Approve</button><button class="grid-reject-btn px-3 py-1 text-[10px] font-medium rounded bg-red-600 hover:bg-red-700 text-white" data-batch-id="${batch.id}">Reject</button>` : `<button class="px-3 py-1 text-[10px] rounded bg-zinc-200 text-zinc-500 dark:bg-zinc-700 dark:text-zinc-400 cursor-default">${batch.myActionStatus === 'approved' ? 'Approved' : (batch.myActionStatus === 'draft' ? 'Draft' : 'Pending')}</button>`}
+          <button class="grid-audit-btn px-3 py-1 text-[10px] font-medium rounded bg-zinc-100 hover:bg-zinc-200 text-zinc-600 dark:bg-zinc-800 dark:hover:bg-zinc-700 dark:text-zinc-300" data-batch-id="${batch.id}">Audit</button>${batch.myActionStatus === 'awaiting-me' ? `<button class="grid-approve-btn px-3 py-1 text-[10px] font-medium rounded bg-green-600 hover:bg-green-700 text-white" data-batch-id="${batch.id}">Approve</button><button class="grid-reject-btn px-3 py-1 text-[10px] font-medium rounded bg-red-600 hover:bg-red-700 text-white" data-batch-id="${batch.id}">Reject</button>` : `<button class="px-3 py-1 text-[10px] rounded bg-zinc-200 text-zinc-500 dark:bg-zinc-700 dark:text-zinc-400 cursor-default">${batch.myActionStatus === 'approved' ? 'Approved' : (batch.myActionStatus === 'draft' ? 'Draft' : 'Pending')}</button>`}
         </div>
       `;
       container.appendChild(card);
@@ -1282,26 +1335,24 @@ document.addEventListener('DOMContentLoaded', function () {
     
     const paginationDiv = document.getElementById('gridPaginationNumbers');
     paginationDiv.innerHTML = '';
-    for (let i = 1; i <= totalPages; i++) {
-      const btn = document.createElement('button');
-      btn.textContent = i;
-      btn.className = `w-6 h-6 text-[10px] font-medium rounded transition-colors duration-150 ${i === currentPage ? 'bg-orange-600 text-white' : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800'}`;
-      btn.onclick = () => { currentPage = i; refreshAuthoriserBatches({ preservePage: true }); };
-      paginationDiv.appendChild(btn);
-    }
+    buildPaginationButtons(paginationDiv, totalPages);
     
     document.getElementById('gridPrevPageBtn').onclick = () => { if (currentPage > 1) { currentPage--; refreshAuthoriserBatches({ preservePage: true }); } };
     document.getElementById('gridNextPageBtn').onclick = () => { if (currentPage < totalPages) { currentPage++; refreshAuthoriserBatches({ preservePage: true }); } };
     
-    // Attach event listeners
-    container.querySelectorAll('.grid-card[data-details-url]').forEach(card => {
-      card.addEventListener('click', (event) => {
-        if (event.target.closest('button, input, a, .auth-trigger')) return;
-        window.location.href = card.dataset.detailsUrl;
-      });
-    });
-    document.querySelectorAll('.grid-approve-btn').forEach(btn => btn.onclick = (event) => { event.stopPropagation(); handleApprove(btn.getAttribute('data-batch-id')); });
-    document.querySelectorAll('.grid-reject-btn').forEach(btn => btn.onclick = (event) => { event.stopPropagation(); handleReject(btn.getAttribute('data-batch-id')); });
+    // Delegated card/actions events keep rendering cheap on every page change.
+    container.onclick = (event) => {
+      const actionBtn = event.target.closest('.grid-audit-btn, .grid-approve-btn, .grid-reject-btn');
+      if (actionBtn) {
+        event.stopPropagation();
+        const batchId = actionBtn.getAttribute('data-batch-id');
+        if (actionBtn.classList.contains('grid-audit-btn')) return openAuditDrawer(batchId);
+        if (actionBtn.classList.contains('grid-approve-btn')) return handleApprove(batchId);
+        if (actionBtn.classList.contains('grid-reject-btn')) return handleReject(batchId);
+      }
+      const card = event.target.closest('.grid-card[data-details-url]');
+      if (card && !event.target.closest('button, input, a, .auth-trigger')) window.location.href = card.dataset.detailsUrl;
+    };
   }
   
   function renderCurrentView() {
@@ -1427,6 +1478,18 @@ document.addEventListener('DOMContentLoaded', function () {
   document.getElementById('authStatusFilter')?.addEventListener('change', () => applyFilters());
   document.getElementById('dateFilter')?.addEventListener('change', () => applyFilters());
   document.getElementById('retryLoadBtn')?.addEventListener('click', () => refreshAuthoriserBatches({ preservePage: true }));
+  document.getElementById('exportBatchesBtn')?.addEventListener('click', () => {
+    const params = new URLSearchParams({
+      search: document.getElementById('searchInput')?.value || '',
+      type: document.getElementById('typeFilter')?.value || 'all',
+      auth_status: document.getElementById('authStatusFilter')?.value || 'all',
+      date: document.getElementById('dateFilter')?.value || 'all',
+      sort: sortState.field,
+      direction: sortState.direction,
+    });
+    window.location.href = `/vfmBatchProcessing/api/batches/export/?${params.toString()}`;
+  });
+  wirePageSizeSelectors();
   document.querySelectorAll('.sortable-header').forEach(header => header.addEventListener('click', () => {
     const field = header.dataset.sort;
     sortState.direction = sortState.field === field && sortState.direction === 'asc' ? 'desc' : 'asc';
@@ -1457,6 +1520,10 @@ document.addEventListener('DOMContentLoaded', function () {
     if (isTypingTarget(event.target) || event.defaultPrevented) return;
     const key = event.key.toLowerCase();
     const ctrlOrMeta = event.ctrlKey || event.metaKey;
+
+    // Never intercept browser/system shortcuts such as Ctrl+R/Cmd+R refresh,
+    // Ctrl+Shift+R hard refresh, Ctrl+L address bar, Ctrl+F find, etc.
+    if (ctrlOrMeta && key !== 'k') return;
 
     if (ctrlOrMeta && key === 'k') {
       event.preventDefault();
@@ -1558,6 +1625,37 @@ document.addEventListener('DOMContentLoaded', function () {
       refreshAuthoriserBatches({ preservePage: !visible, forcePage: visible ? undefined : 1, highlightBatchId: batchId });
     }
   }
+
+  function closeAuditDrawer() {
+    document.getElementById('auditDrawerBackdrop')?.classList.add('hidden');
+    document.getElementById('auditDrawer')?.classList.add('translate-x-full');
+  }
+  window.closeAuditDrawer = closeAuditDrawer;
+
+  async function openAuditDrawer(batchId) {
+    const drawer = document.getElementById('auditDrawer');
+    const backdrop = document.getElementById('auditDrawerBackdrop');
+    const title = document.getElementById('auditDrawerTitle');
+    const body = document.getElementById('auditDrawerBody');
+    const viewAll = document.getElementById('auditDrawerViewAll');
+    backdrop?.classList.remove('hidden');
+    drawer?.classList.remove('translate-x-full');
+    if (body) body.innerHTML = '<div class="text-zinc-400">Loading audit events…</div>';
+    viewAll?.classList.add('hidden');
+    try {
+      const response = await fetch(`/vfmBatchProcessing/api/batches/${batchId}/audit/`, { headers: { 'Accept': 'application/json' } });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || !payload.success) throw new Error(payload.error || 'Unable to load audit events.');
+      if (title) title.textContent = `${payload.batch.name} — ${payload.batch.reference_number}`;
+      if (viewAll) { viewAll.href = payload.batch.details_url || '#'; viewAll.classList.toggle('hidden', !payload.batch.details_url); }
+      const logs = payload.logs || [];
+      if (body) body.innerHTML = logs.length ? `
+        <div class="overflow-auto" style="max-height: calc(100vh - 180px);"><table class="w-full text-left border-collapse whitespace-nowrap"><thead class="sticky top-0 z-10 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-sm"><tr class="border-b border-zinc-200 dark:border-zinc-800 text-[10px] font-medium text-zinc-800 dark:text-white"><th class="px-2 py-2 font-medium">Action</th><th class="px-2 py-2 font-medium">User</th><th class="px-2 py-2 font-medium">Date/Time</th></tr></thead><tbody class="divide-y divide-zinc-200 dark:divide-zinc-800 text-[11px]">${logs.map(log => `<tr class="hover:bg-zinc-50 dark:hover:bg-zinc-800/50 transition-colors"><td class="px-2 py-2 font-semibold text-zinc-900 dark:text-white">${escapeHtml(log.action)}</td><td class="px-2 py-2 text-zinc-600 dark:text-zinc-300">${escapeHtml(log.performed_by)}</td><td class="px-2 py-2 text-zinc-400">${escapeHtml(log.performed_at)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="text-zinc-400">No audit events recorded yet.</div>';
+    } catch (error) {
+      if (body) body.innerHTML = `<div class="text-red-600">${error.message || 'Unable to load audit events.'}</div>`;
+    }
+  }
+  window.openAuditDrawer = openAuditDrawer;
 
   const latestRealtimeVersionByBatch = new Map();
   function handleAuthoriserSocketEvent(event) {

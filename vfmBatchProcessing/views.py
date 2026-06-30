@@ -953,9 +953,9 @@ def get_authoriser_batch_payload(user, params=None):
     except (TypeError, ValueError):
         page = 1
     try:
-        per_page = min(100, max(1, int(params.get('per_page', 10))))
+        per_page = min(100, max(1, int(params.get('per_page', 25))))
     except (TypeError, ValueError):
-        per_page = 10
+        per_page = 25
 
     paginator = Paginator(qs, per_page)
     try:
@@ -983,7 +983,7 @@ def get_authoriser_batch_payload(user, params=None):
 @require_approver
 def authoriseBatchTransaction(request):
     """Display batches for the approver to review and approve"""
-    payload = get_authoriser_batch_payload(request.user, {'page': 1, 'per_page': 10})
+    payload = get_authoriser_batch_payload(request.user, {'page': 1, 'per_page': 25})
     context = {
         'batches_json': json.dumps(payload['batches'], cls=DjangoJSONEncoder),
         'stats': payload['stats'],
@@ -1559,11 +1559,16 @@ def _batch_export_rows(queryset):
 def api_batch_export(request):
     """Export the current filtered batch list as CSV."""
     try:
-        qs = batch_services.get_batch_list_queryset(
-            request.user,
-            is_approver=is_batch_approver(request.user),
-        )
-        qs = batch_services.apply_batch_list_filters(qs, request.GET).select_related('created_by')
+        if request.GET.get('auth_status') is not None or request.GET.get('type') is not None:
+            payload = get_authoriser_batch_payload(request.user, {**request.GET.dict(), 'per_page': 100})
+            batch_ids = [item['id'] for item in payload.get('batches', [])]
+            qs = Batch.objects.filter(id__in=batch_ids).select_related('created_by').order_by('-created_at')
+        else:
+            qs = batch_services.get_batch_list_queryset(
+                request.user,
+                is_approver=is_batch_approver(request.user),
+            )
+            qs = batch_services.apply_batch_list_filters(qs, request.GET).select_related('created_by')
         response = HttpResponse(content_type='text/csv')
         response['Content-Disposition'] = 'attachment; filename="vfm-batches-export.csv"'
         writer = csv.writer(response)
