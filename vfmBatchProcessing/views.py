@@ -1643,7 +1643,7 @@ def api_batch_approve(request, batch_id):
         # Approve all unapproved members for this user in this batch
         for approval_member in unapproved_members:
             logger.info(f"api_batch_approve: Approving member {approval_member.id} in group {approval_member.approval_group.id}")
-            approval_member.approve(request.user, request.POST.get('comments', ''))
+            approval_member.approve(request.user, request.POST.get('comments', ''), request=request)
         
         # Reload the batch to get updated status
         batch.refresh_from_db()

@@ -693,7 +693,7 @@ class BatchApprovalMember(models.Model):
     def save(self, *args, **kwargs):
         super().save(*args, **kwargs)
 
-    def approve(self, user, comments=''):
+    def approve(self, user, comments='', request=None):
         """
         Record approval from this member.
 
@@ -724,7 +724,24 @@ class BatchApprovalMember(models.Model):
             member.save(update_fields=['has_approved', 'approved_at', 'comments'])
 
             group    = member.approval_group
+            batch    = group.batch
             batch_id = group.batch_id
+            BatchAuditLog.log_action(
+                batch=batch,
+                action=BatchAuditLog.Action.APPROVE_MEMBER,
+                performed_by=user,
+                ip_address=(request.META.get('REMOTE_ADDR') if request else None),
+                user_agent=(request.META.get('HTTP_USER_AGENT', '')[:500] if request else ''),
+                session_id=(request.session.session_key if request and hasattr(request, 'session') else ''),
+                details={
+                    'approval_member_id': str(member.id),
+                    'approval_group_id': str(group.id),
+                    'approval_group_name': group.group_name,
+                    'comments': comments,
+                },
+                previous_state={'has_approved': False},
+                new_state={'has_approved': True, 'approved_at': member.approved_at.isoformat()},
+            )
             logger.info(
                 "Member %s approved | Group: %s | Batch: %s",
                 member.id, group.id, batch_id,
