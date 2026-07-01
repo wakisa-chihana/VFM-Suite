@@ -4,8 +4,11 @@ from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views.decorators.csrf import ensure_csrf_cookie
 
+from vfmSuite.rate_limit import rate_limit
+
 
 @ensure_csrf_cookie
+@rate_limit(key='ip', rate='5/m', methods=('POST',), namespace='signin')
 def signin(request):
     if request.user.is_authenticated:
         return redirect("vfmSuite_home")

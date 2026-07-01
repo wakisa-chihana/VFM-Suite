@@ -173,6 +173,14 @@ class Batch(models.Model):
     class Meta:
         db_table = 'batches'
         ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['status', '-created_at']),
+            models.Index(fields=['created_by', 'status']),
+            models.Index(fields=['approval_workflow_state', '-created_at']),
+            models.Index(fields=['t24_next_retry_at']),
+            models.Index(fields=['processing_workflow_state']),
+            models.Index(fields=['updated_at']),
+        ]
 
     def __str__(self):
         return f"{self.reference_number} - {self.name}"

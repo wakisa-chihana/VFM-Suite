@@ -135,7 +135,13 @@ def get_batch_list_queryset(user, *, is_approver: bool):
     else:
         qs = Batch.objects.filter(created_by=user)
 
-    return qs.select_related('created_by').prefetch_related(approval_prefetch)
+    return qs.select_related('created_by').prefetch_related(
+        approval_prefetch,
+        't24_submissions',
+    ).annotate(
+        transaction_count=Count('transactions', distinct=True),
+        approval_member_count=Count('approval_groups__members', distinct=True),
+    )
 
 
 def apply_batch_list_filters(qs, params: Dict[str, str]):

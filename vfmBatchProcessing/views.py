@@ -20,10 +20,12 @@ from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.views.decorators.http import require_POST, require_http_methods
 from django.views.decorators.clickjacking import xframe_options_sameorigin
+from django.core.exceptions import ValidationError
 from django.core.paginator import EmptyPage, Paginator
 from django.core.serializers.json import DjangoJSONEncoder
 
 from userManagement.decorators import app_view
+from vfmSuite.rate_limit import rate_limit
 from .models import (
     Batch, BatchApprovalMember, BatchApprovalGroup,
     BatchSupportingDocument, BatchAuditLog, BatchApprover, BatchNotification,
@@ -31,6 +33,7 @@ from .models import (
 )
 from . import batch_services
 from .realtime import broadcast_authoriser_batch_update, broadcast_batch_update
+from .validators import validate_batch_upload_file, validate_supporting_document
 
 
 def _user_can_view_batch_document(user, document):
@@ -112,7 +115,7 @@ def batch_document_preview(request, doc_id):
             import fitz
             pdf = fitz.open(stream=bytes(document.document_data), filetype='pdf')
             pages = []
-            for page in pdf[:20]:
+            for page in pdf[:30]:
                 pix = page.get_pixmap(matrix=fitz.Matrix(1.5, 1.5), alpha=False)
                 encoded = base64.b64encode(pix.tobytes('png')).decode('ascii')
                 pages.append(f'<img class="pdf-page" src="data:image/png;base64,{encoded}" alt="PDF page">')
@@ -121,7 +124,7 @@ def batch_document_preview(request, doc_id):
                 .pdf-pages{{padding:18px;display:flex;flex-direction:column;align-items:center;gap:16px;}}
                 .pdf-page{{max-width:100%;width:min(980px,100%);height:auto;background:white;box-shadow:0 10px 30px rgba(0,0,0,.18);border-radius:2px;}}
                 .note{{font-size:12px;color:#5f6368;margin:0 0 4px;}}
-            </style></head><body><main class="pdf-pages">{''.join(pages)}{('<p class="note">Preview limited to first 20 pages.</p>' if len(pdf) > 20 else '')}</main></body></html>'''
+            </style></head><body><main class="pdf-pages">{''.join(pages)}{('<p class="note">Preview limited to first 30 pages.</p>' if len(pdf) > 30 else '')}</main></body></html>'''
             response = HttpResponse(html, content_type='text/html; charset=utf-8')
             response['Content-Disposition'] = f'inline; filename="{document.original_filename}.html"'
             response['X-Content-Type-Options'] = 'nosniff'
@@ -1145,6 +1148,7 @@ class BatchDraftSaveView(View):
 
 
 @method_decorator(login_required, name='dispatch')
+@method_decorator(rate_limit(key='user', rate='10/h', methods=('POST',), namespace='batch_upload_csv'), name='dispatch')
 class BatchUploadCSVView(View):
     """Upload CSV/Excel and persist transactions directly on the batch."""
 
@@ -1159,11 +1163,21 @@ class BatchUploadCSVView(View):
             return JsonResponse({'success': False, 'error': 'No file uploaded'}, status=400)
 
         try:
+            validate_batch_upload_file(csv_file)
+            meta = batch_services.get_client_meta(request)
+            BatchAuditLog.log_action(
+                batch=batch,
+                action=BatchAuditLog.Action.UPDATE,
+                performed_by=request.user,
+                ip_address=meta.get('ip_address'),
+                user_agent=meta.get('user_agent'),
+                details={'upload_validation': 'passed', 'filename': csv_file.name, 'size': csv_file.size},
+            )
             result = batch_services.parse_and_store_csv(
                 batch, csv_file.read(), csv_file.name, request.user, request=request
             )
             return JsonResponse({'success': True, **result})
-        except ValueError as e:
+        except (ValueError, ValidationError) as e:
             return JsonResponse({'success': False, 'error': str(e)}, status=400)
         except Exception as e:
             return JsonResponse({'success': False, 'error': str(e)}, status=500)
@@ -1196,6 +1210,11 @@ class BatchUploadDocumentView(View):
         file_type = uploaded_file.name.rsplit('.', 1)[-1].lower()
         if file_type not in ALLOWED_SUPPORTING_DOCUMENT_EXTENSIONS:
             return JsonResponse({'success': False, 'error': ALLOWED_SUPPORTING_DOCUMENT_TYPES_LABEL}, status=400)
+
+        try:
+            validate_supporting_document(uploaded_file)
+        except ValidationError as e:
+            return JsonResponse({'success': False, 'error': str(e)}, status=400)
 
         file_data = uploaded_file.read()
 
@@ -1260,6 +1279,7 @@ class BatchRemoveDocumentView(View):
 
 
 @method_decorator(login_required, name='dispatch')
+@method_decorator(rate_limit(key='user', rate='20/h', methods=('POST',), namespace='batch_submit'), name='dispatch')
 class BatchSubmitView(View):
     """Submit an existing draft batch for approval."""
 
@@ -1767,6 +1787,7 @@ def api_batch_stats(request):
 
 @login_required
 @require_http_methods(['POST'])
+@rate_limit(key='user', rate='20/h', methods=('POST',), namespace='api_batch_submit')
 def api_batch_submit(request, batch_id):
     """API endpoint: POST /api/batches/{id}/submit/"""
     try:
@@ -1784,7 +1805,7 @@ def api_batch_submit(request, batch_id):
 
 
 @login_required
-@login_required
+@rate_limit(key='user', rate='60/h', methods=('POST',), namespace='api_batch_approve')
 def api_batch_approve(request, batch_id):
     """API endpoint: POST /api/batches/{id}/approve/"""
     import logging
@@ -1878,6 +1899,7 @@ def api_batch_approve(request, batch_id):
 
 
 @login_required
+@rate_limit(key='user', rate='60/h', methods=('POST',), namespace='api_batch_reject')
 def api_batch_reject(request, batch_id):
     """API endpoint: POST /api/batches/{id}/reject/"""
     if request.method != 'POST':
