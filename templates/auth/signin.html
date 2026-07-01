@@ -8,6 +8,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 
   <!-- Tailwind CSS CDN -->
+  <script>
+    window.tailwind = window.tailwind || {};
+  </script>
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -233,7 +236,7 @@
   <!--  MAIN CARD CONTAINER                         -->
   <!-- ═══════════════════════════════════════════════ -->
   
-  <div class="animate-panel-in w-full max-w-[380px] xs:max-w-[400px] sm:max-w-[420px] md:max-w-[440px] mx-auto relative z-10">
+  <div class="animate-panel-in w-full max-w-[360px] xs:max-w-[380px] sm:max-w-[400px] md:max-w-[420px] mx-auto relative z-10">
 
     <!-- Card -->
     <div class="animate-card-breathe bg-white rounded-lg xs:rounded-xl border border-zinc-200 overflow-hidden relative transition-all duration-500"
@@ -243,7 +246,7 @@
       <div class="absolute top-0 left-4 right-4 xs:left-6 xs:right-6 h-[1px] bg-gradient-to-r from-transparent via-zinc-200 to-transparent"></div>
 
       <!-- Card Body -->
-      <div class="p-5 xs:p-6 sm:p-8 relative">
+      <div class="p-4 xs:p-5 sm:p-6 relative">
 
         <!-- ═══════════ LOGO SECTION ═══════════ -->
         <div class="text-center mb-3 xs:mb-4">
@@ -258,7 +261,7 @@
           <p class="font-bold text-[0.65rem] xs:text-[0.7rem] tracking-[0.15em] -mt-2 xs:-mt-[11px] ml-[70px] xs:ml-[90px]" style="color: var(--primary);">
             MALAWI
           </p>
-          <h1 class="text-lg xs:text-xl font-bold text-zinc-900 tracking-tight  mt-0.5 xs:-mt-[11px] mb-0.5 xs:mb-1">Sign in</h1>
+          <h1 class="text-lg xs:text-xl font-bold text-zinc-900 tracking-tight mt-3 xs:mt-4 mb-0.5 xs:mb-1">Sign in</h1>
           <p class="text-[11px] xs:text-xs text-zinc-400 font-medium">Access your VFM Suite workspace</p>
         </div>
 
@@ -279,7 +282,7 @@
         {% endif %}
 
         <!-- ═══════════ SIGNIN FORM ═══════════ -->
-        <form id="signinForm" class="mt-3 xs:mt-4 space-y-3 xs:space-y-4" method="post" action="{% url 'signin' %}" novalidate>
+        <form id="signinForm" class="mt-3 xs:mt-4 space-y-3 xs:space-y-3.5" method="post" action="{% url 'signin' %}" novalidate>
           {% csrf_token %}
           <input type="hidden" name="next" value="{{ next_url }}">
 
@@ -301,7 +304,7 @@
                 type="text" 
                 inputmode="text"
                 autocomplete="username"
-                class="w-full h-10 xs:h-11 pl-9 xs:pl-10 pr-3 xs:pr-4 text-[13px] bg-zinc-50 border border-zinc-200 rounded-md xs:rounded-lg
+                class="w-full h-9 xs:h-10 pl-9 xs:pl-10 pr-3 xs:pr-4 text-[12px] bg-zinc-50 border border-zinc-200 rounded-md xs:rounded-lg
                        text-zinc-900 placeholder-zinc-300
                        focus:outline-none focus:border-orange-400/60 focus:bg-white focus:ring-2 focus:ring-orange-500/20
                        transition-all duration-300"
@@ -331,13 +334,24 @@
                 type="password" 
                 inputmode="text"
                 autocomplete="current-password"
-                class="w-full h-10 xs:h-11 pl-9 xs:pl-10 pr-3 xs:pr-4 text-[13px] bg-zinc-50 border border-zinc-200 rounded-md xs:rounded-lg
+                class="w-full h-9 xs:h-10 pl-9 xs:pl-10 pr-10 xs:pr-11 text-[12px] bg-zinc-50 border border-zinc-200 rounded-md xs:rounded-lg
                        text-zinc-900 placeholder-zinc-300
                        focus:outline-none focus:border-orange-400/60 focus:bg-white focus:ring-2 focus:ring-orange-500/20
                        transition-all duration-300"
                 style="box-shadow: 0 1px 2px rgba(0,0,0,0.02), inset 0 1px 0 rgba(255,255,255,0.6);"
                 placeholder="Password" 
                 required>
+              <button
+                id="togglePasswordVisibility"
+                type="button"
+                class="absolute right-2.5 xs:right-3 top-1/2 -translate-y-1/2 z-20 inline-flex h-7 w-7 items-center justify-center rounded-md text-zinc-400 hover:text-orange-600 hover:bg-orange-50 focus:outline-none focus:ring-2 focus:ring-orange-500/20 transition-all duration-200"
+                aria-label="Show password"
+                aria-pressed="false">
+                <svg id="passwordEyeIcon" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.964-7.178Z"/>
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/>
+                </svg>
+              </button>
             </div>
           </div>
 
@@ -371,7 +385,7 @@
           <button 
             id="signinButton"
             type="submit"
-            class="btn-mobile-active relative w-full h-[42px] xs:h-[44px] sm:h-[46px] inline-flex items-center justify-center gap-1.5
+            class="btn-mobile-active relative w-full h-[40px] xs:h-[42px] sm:h-[44px] inline-flex items-center justify-center gap-1.5
                    text-white text-[13px] sm:text-sm font-semibold rounded-md xs:rounded-lg tracking-[0.02em]
                    border border-orange-600
                    cursor-pointer select-none overflow-hidden
@@ -409,6 +423,23 @@
   <script src="{% static 'vfmDigitalSystem/assets/js/main.js' %}" type="module"></script>
   <script>
     (function () {
+      const passwordInput = document.getElementById('password');
+      const togglePassword = document.getElementById('togglePasswordVisibility');
+      const eyeIcon = document.getElementById('passwordEyeIcon');
+      const eyeSvg = '<path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.964-7.178Z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/>';
+      const eyeSlashSvg = '<path stroke-linecap="round" stroke-linejoin="round" d="M3.98 8.223A10.477 10.477 0 0 0 1.934 12C3.226 16.338 7.244 19.5 12 19.5c1.608 0 3.13-.36 4.491-1.004"/><path stroke-linecap="round" stroke-linejoin="round" d="M6.228 6.228A10.45 10.45 0 0 1 12 4.5c4.756 0 8.773 3.162 10.065 7.498a10.523 10.523 0 0 1-4.293 5.774"/><path stroke-linecap="round" stroke-linejoin="round" d="M6.228 6.228 3 3m3.228 3.228 3.65 3.65m7.894 7.894L21 21m-3.228-3.228-3.65-3.65m0 0a3 3 0 1 1-4.243-4.243m4.242 4.242L9.88 9.88"/>';
+
+      if (passwordInput && togglePassword && eyeIcon) {
+        togglePassword.addEventListener('click', function () {
+          const isHidden = passwordInput.type === 'password';
+          passwordInput.type = isHidden ? 'text' : 'password';
+          togglePassword.setAttribute('aria-pressed', isHidden ? 'true' : 'false');
+          togglePassword.setAttribute('aria-label', isHidden ? 'Hide password' : 'Show password');
+          eyeIcon.innerHTML = isHidden ? eyeSlashSvg : eyeSvg;
+          passwordInput.focus();
+        });
+      }
+
       const form = document.getElementById('signinForm');
       const button = document.getElementById('signinButton');
       const buttonText = document.getElementById('signinButtonText');
