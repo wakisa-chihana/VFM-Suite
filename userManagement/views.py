@@ -4,7 +4,9 @@ from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout
 from django.shortcuts import redirect, render
 from django.urls import reverse
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.csrf import ensure_csrf_cookie
+from django.views.decorators.http import require_POST
 
 from vfmSuite.rate_limit import rate_limit
 from .modelsComponents.Audit import LoginAttempt
@@ -25,7 +27,13 @@ def signin(request):
     if request.user.is_authenticated:
         return redirect("vfmSuite_home")
 
-    next_url = request.POST.get("next") or request.GET.get("next") or reverse("vfmSuite_home")
+    requested_next_url = request.POST.get("next") or request.GET.get("next") or ""
+    default_next_url = reverse("vfmSuite_home")
+    next_url = requested_next_url if url_has_allowed_host_and_scheme(
+        requested_next_url,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ) else default_next_url
     username = ""
 
     if request.method == "POST":
@@ -68,8 +76,7 @@ def signin(request):
     )
 
 
+@require_POST
 def signout(request):
-    
-    if request.method in ("POST", "GET"):
-        logout(request)
+    logout(request)
     return redirect("signin")

@@ -9,6 +9,11 @@ x-app-base: &app-base
     CELERY_BROKER_URL: redis://redis:6379/0
     CELERY_RESULT_BACKEND: redis://redis:6379/0
     REDIS_URL: redis://redis:6379/0
+    REDIS_CACHE_URL: redis://redis:6379/1
+    CLAMAV_ENABLED: "True"
+    CLAMAV_FAIL_OPEN: "False"
+    CLAMAV_HOST: clamav
+    CLAMAV_PORT: "3310"
   volumes:
     - ./db.sqlite3:/app/db.sqlite3
     - ./staticfiles:/app/staticfiles
@@ -22,8 +27,10 @@ services:
   web:
     <<: *app-base
     container_name: vfm-suite-web
+    # Bind to localhost so production traffic must come through a TLS-terminating
+    # reverse proxy/WAF instead of exposing Daphne directly to the network.
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     command: >
       sh -c "python manage.py collectstatic --noinput &&
              daphne -b 0.0.0.0 -p 8000 vfmSuite.asgi:application"
@@ -50,6 +57,15 @@ services:
     depends_on:
       redis:
         condition: service_started
+      clamav:
+        condition: service_started
+
+  clamav:
+    image: clamav/clamav:stable
+    container_name: vfm-suite-clamav
+    restart: unless-stopped
+    volumes:
+      - clamav-data:/var/lib/clamav
 
   redis:
     image: redis:7-alpine
@@ -61,3 +77,4 @@ services:
 
 volumes:
   redis-data:
+  clamav-data:

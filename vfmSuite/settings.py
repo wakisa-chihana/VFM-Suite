@@ -67,7 +67,7 @@ CSRF_TRUSTED_ORIGINS = [
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 USE_X_FORWARDED_HOST = True
 
-REDIS_CACHE_URL = os.environ.get('REDIS_CACHE_URL')
+REDIS_CACHE_URL = os.environ.get('REDIS_CACHE_URL') or os.environ.get('REDIS_URL')
 if REDIS_CACHE_URL:
     CACHES = {
         'default': {
@@ -75,6 +75,8 @@ if REDIS_CACHE_URL:
             'LOCATION': REDIS_CACHE_URL,
         }
     }
+elif not DEBUG:
+    raise RuntimeError('REDIS_CACHE_URL or REDIS_URL must be configured when DEBUG=False so rate limits are shared across workers.')
 else:
     CACHES = {
         'default': {
@@ -321,6 +323,10 @@ EMAIL_TIMEOUT = int(os.environ.get('EMAIL_TIMEOUT', '20'))
 EMAIL_NOTIFICATIONS = os.environ.get('EMAIL_NOTIFICATIONS', 'True').lower() in {'1', 'true', 'yes', 'on'}
 if EMAIL_NOTIFICATIONS and EMAIL_BACKEND == 'django.core.mail.backends.smtp.EmailBackend' and not EMAIL_HOST:
     raise RuntimeError('EMAIL_HOST must be configured when EMAIL_NOTIFICATIONS=True for production SMTP delivery.')
+if not DEBUG and os.environ.get('CLAMAV_ENABLED', 'False').lower() not in {'1', 'true', 'yes', 'on'}:
+    raise RuntimeError('CLAMAV_ENABLED=True is required when DEBUG=False so uploaded files are malware-scanned.')
+if not DEBUG and os.environ.get('CLAMAV_FAIL_OPEN', 'False').lower() in {'1', 'true', 'yes', 'on'}:
+    raise RuntimeError('CLAMAV_FAIL_OPEN must remain False when DEBUG=False so malware scan failures fail closed.')
 BATCH_APPROVAL_EMAILS_ENABLED = os.environ.get('BATCH_APPROVAL_EMAILS_ENABLED', 'True').lower() in {'1', 'true', 'yes', 'on'}
 EMAIL_TEST_RECIPIENTS = [
     email.strip()
