@@ -10,6 +10,7 @@ from functools import wraps
 
 from django.shortcuts import render, get_object_or_404, redirect
 from django.urls import reverse
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.http import HttpResponse, JsonResponse, HttpResponseForbidden
 from django.contrib.auth.decorators import login_required
 from django.db.models import Count, Q, Sum, Max
@@ -1390,6 +1391,17 @@ class BatchDetailView(View):
 # FRONTEND ONLY DEV VIEWS & RE-ADDED LOGS TARGET
 #========================================================================================================
 
+def _get_safe_back_url(request, fallback_url):
+    referer = request.META.get('HTTP_REFERER')
+    if referer and url_has_allowed_host_and_scheme(
+        referer,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
+        return referer
+    return fallback_url
+
+
 def _render_batch_transaction_details(request, batch_id, template_name):
     batch = get_object_or_404(Batch, id=batch_id)
     if not is_batch_approver(request.user) and batch.created_by != request.user:
@@ -1418,6 +1430,7 @@ def _render_batch_transaction_details(request, batch_id, template_name):
     )
 
     return render(request, template_name, {
+        'back_url': _get_safe_back_url(request, reverse('vfmBatchProcessing:batch_transactions')),
         'batch': batch,
         'transactions': transactions,
         'approval_groups': approval_groups,
@@ -1446,12 +1459,7 @@ def batch_transaction_details(request, batch_id):
     )
 
 
-@login_required
-def authoriser_batch_transaction_details_logs(request, batch_id):
-    batch = get_object_or_404(Batch, id=batch_id)
-    if not is_batch_approver(request.user):
-        return HttpResponseForbidden("You don't have permission to view this batch")
-
+def _get_batch_result_logs_context(batch):
     result_records = batch.t24_result_records.select_related('submission', 'source_transaction').order_by('row_number')
     success_records = result_records.filter(success=True)
     failed_records = result_records.filter(success=False)
@@ -1464,7 +1472,7 @@ def authoriser_batch_transaction_details_logs(request, batch_id):
         except Exception:
             pass
 
-    return render(request, 'vfmBatchProcessing/Authorisers/transactions/components/batchTransactionsDetailsLogs.html', {
+    return {
         'batch': batch,
         'latest_submission': latest_submission,
         't24_result_records': result_records,
@@ -1474,25 +1482,33 @@ def authoriser_batch_transaction_details_logs(request, batch_id):
         'result_successful': success_records.count(),
         'result_failed': failed_records.count(),
         'result_total_amount': total_amount,
-    })
+    }
+
+
+@login_required
+def authoriser_batch_transaction_details_logs(request, batch_id):
+    batch = get_object_or_404(Batch, id=batch_id)
+    if not is_batch_approver(request.user):
+        return HttpResponseForbidden("You don't have permission to view this batch")
+
+    return render(
+        request,
+        'vfmBatchProcessing/Authorisers/transactions/components/batchTransactionsDetailsLogs.html',
+        _get_batch_result_logs_context(batch),
+    )
 
 
 @login_required
 def batch_transaction_details_logs(request, batch_id):
     batch = get_object_or_404(Batch, id=batch_id)
-    if not is_batch_approver(request.user) and batch.created_by != request.user:
+    if batch.created_by != request.user:
         return HttpResponseForbidden("You don't have permission to view this batch")
-    if is_batch_approver(request.user):
-        is_member = BatchApprovalMember.objects.filter(
-            approval_group__batch=batch,
-            user=request.user,
-        ).exists()
-        if not is_member and batch.created_by != request.user:
-            return HttpResponseForbidden("You don't have permission to view this batch")
 
-    return render(request, 'vfmBatchProcessing/normalUser/transactions/components/batchTransactionsDetailsLogs.html', {
-        'batch': batch,
-    })
+    return render(
+        request,
+        'vfmBatchProcessing/normalUser/transactions/components/batchTransactionsDetailsLogs.html',
+        _get_batch_result_logs_context(batch),
+    )
 
 
 @login_required
