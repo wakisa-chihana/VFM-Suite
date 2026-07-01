@@ -1,6 +1,16 @@
+import json
+import logging
+import re
 import threading
 
+from django.conf import settings
+from django.http import JsonResponse
+
 _thread_locals = threading.local()
+logger = logging.getLogger(__name__)
+security_logger = logging.getLogger('security')
+
+SENSITIVE_ERROR_RE = re.compile(r'(traceback|password|secret|token|key|database|sql|connection|stack)', re.I)
 
 
 class CurrentUserMiddleware:
@@ -41,19 +51,68 @@ class SecurityHeadersMiddleware:
         response.setdefault("X-Content-Type-Options", "nosniff")
         response.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
         response.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
-        response.setdefault(
-            "Content-Security-Policy",
-            "default-src 'self'; "
-            "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://unpkg.com https://code.jquery.com https://cdn.tailwindcss.com; "
-            "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://fonts.googleapis.com https://unpkg.com; "
-            "font-src 'self' data: https://fonts.gstatic.com https://cdnjs.cloudflare.com https://unpkg.com https://cdn.jsdelivr.net; "
-            "img-src 'self' data: https:; "
-            "connect-src 'self' ws: wss:; "
-            "frame-ancestors 'self'; "
-            "base-uri 'self'; "
-            "form-action 'self'"
-        )
+        csp = getattr(settings, 'CONTENT_SECURITY_POLICY', None)
+        if csp is None:
+            allow_inline = getattr(settings, 'CSP_ALLOW_UNSAFE_INLINE', settings.DEBUG)
+            script_inline = " 'unsafe-inline'" if allow_inline else ""
+            style_inline = " 'unsafe-inline'" if allow_inline else ""
+            csp = (
+                "default-src 'self'; "
+                f"script-src 'self'{script_inline} https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://unpkg.com https://code.jquery.com https://cdn.tailwindcss.com; "
+                f"style-src 'self'{style_inline} https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://fonts.googleapis.com https://unpkg.com; "
+                "font-src 'self' data: https://fonts.gstatic.com https://cdnjs.cloudflare.com https://unpkg.com https://cdn.jsdelivr.net; "
+                "img-src 'self' data: https:; "
+                "connect-src 'self' ws: wss:; "
+                "frame-ancestors 'self'; "
+                "base-uri 'self'; "
+                "form-action 'self'"
+            )
+        response.setdefault("Content-Security-Policy", csp)
         return response
+
+
+class ApiSecurityMiddleware:
+    """Sanitize API errors, log security events, and enforce API auth consistency."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        response = self.get_response(request)
+        self._log_security_event(request, response)
+        if self._is_api_response(request, response):
+            self._sanitize_json_error(response)
+        return response
+
+    def _is_api_response(self, request, response):
+        content_type = response.get('Content-Type', '')
+        return request.path.startswith('/vfmBatchProcessing/api/') or request.path.startswith('/vfmDigitalSystem/api/') or 'application/json' in content_type
+
+    def _sanitize_json_error(self, response):
+        if response.status_code < 400 or 'application/json' not in response.get('Content-Type', ''):
+            return
+        try:
+            payload = json.loads(response.content.decode(response.charset or 'utf-8'))
+        except Exception:
+            return
+        error = str(payload.get('error', ''))
+        if response.status_code >= 500 or SENSITIVE_ERROR_RE.search(error):
+            payload['error'] = 'The request could not be completed. Please try again or contact support.'
+            payload.pop('traceback', None)
+            response.content = json.dumps(payload).encode(response.charset or 'utf-8')
+            response['Content-Length'] = str(len(response.content))
+
+    def _log_security_event(self, request, response):
+        if response.status_code in {401, 403, 429} or (request.method == 'POST' and response.status_code == 403):
+            user = getattr(request, 'user', None)
+            security_logger.warning(
+                'security_event status=%s method=%s path=%s user=%s ip=%s',
+                response.status_code,
+                request.method,
+                request.path,
+                getattr(user, 'pk', None) if getattr(user, 'is_authenticated', False) else 'anonymous',
+                request.META.get('HTTP_X_FORWARDED_FOR', request.META.get('REMOTE_ADDR', '')).split(',')[0],
+            )
 
 
 def get_current_user():

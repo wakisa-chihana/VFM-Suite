@@ -10,6 +10,7 @@ from userManagement.modelsComponents.app import App
 from userManagement.modelsComponents.permission import Permission
 from userManagement.modelsComponents.roles import Role, RolePermission
 from userManagement.modelsComponents.userRole import UserRole
+from userManagement.modelsComponents.Audit import LoginAttempt
 
 
 # =========================================================

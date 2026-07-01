@@ -67,6 +67,21 @@ CSRF_TRUSTED_ORIGINS = [
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 USE_X_FORWARDED_HOST = True
 
+REDIS_CACHE_URL = os.environ.get('REDIS_CACHE_URL')
+if REDIS_CACHE_URL:
+    CACHES = {
+        'default': {
+            'BACKEND': 'django.core.cache.backends.redis.RedisCache',
+            'LOCATION': REDIS_CACHE_URL,
+        }
+    }
+else:
+    CACHES = {
+        'default': {
+            'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+            'LOCATION': 'vfm-suite-local-cache',
+        }
+    }
 
 
 # Application definition
@@ -97,6 +112,7 @@ MIDDLEWARE = [
     "vfmSuite.middleware.CurrentUserMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "vfmSuite.middleware.SecurityHeadersMiddleware",
+    "vfmSuite.middleware.ApiSecurityMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 
@@ -274,6 +290,7 @@ SECURE_HSTS_PRELOAD = os.environ.get('SECURE_HSTS_PRELOAD', str(not DEBUG)).lowe
 SECURE_CONTENT_TYPE_NOSNIFF = True
 X_FRAME_OPTIONS = os.environ.get('X_FRAME_OPTIONS', 'SAMEORIGIN')
 SECURE_REFERRER_POLICY = 'strict-origin-when-cross-origin'
+CSP_ALLOW_UNSAFE_INLINE = os.environ.get('CSP_ALLOW_UNSAFE_INLINE', str(DEBUG)).lower() in {'1', 'true', 'yes', 'on'}
 SESSION_COOKIE_HTTPONLY = True
 CSRF_COOKIE_HTTPONLY = False
 SESSION_COOKIE_SAMESITE = 'Lax'
@@ -369,6 +386,7 @@ LOGGING = {
         'vfmBatchProcessing': {'handlers': ['console'], 'level': os.environ.get('APP_LOG_LEVEL', 'INFO'), 'propagate': False},
         'vfmDigitalSystem': {'handlers': ['console'], 'level': os.environ.get('APP_LOG_LEVEL', 'INFO'), 'propagate': False},
         'userManagement': {'handlers': ['console'], 'level': os.environ.get('APP_LOG_LEVEL', 'INFO'), 'propagate': False},
+        'security': {'handlers': ['console'], 'level': 'WARNING', 'propagate': False},
     },
 }
 

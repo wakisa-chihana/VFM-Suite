@@ -33,6 +33,18 @@ ALLOWED_DOCUMENT_TYPES = ALLOWED_CSV_TYPES | ALLOWED_EXCEL_TYPES | {
 
 DANGEROUS_FORMULA_PATTERN = re.compile(r"^\s*=\s*(?:cmd|powershell|shell|dde|hyperlink\s*\(|webservice\s*\()", re.IGNORECASE)
 CSV_FORMULA_PREFIXES = ('=', '+', '-', '@')
+MAGIC_SIGNATURES = {
+    '.pdf': (b'%PDF-',),
+    '.jpg': (b'\xff\xd8\xff',),
+    '.jpeg': (b'\xff\xd8\xff',),
+    '.png': (b'\x89PNG\r\n\x1a\n',),
+    '.gif': (b'GIF87a', b'GIF89a'),
+    '.webp': (b'RIFF',),
+    '.xlsx': (b'PK\x03\x04',),
+    '.xlsm': (b'PK\x03\x04',),
+    '.xltx': (b'PK\x03\x04',),
+    '.xltm': (b'PK\x03\x04',),
+}
 
 
 def _extension(filename):
@@ -61,6 +73,20 @@ def _validate_type(uploaded_file, allowed_extensions, allowed_types, label):
         raise ValidationError(f'{label} has an unsupported file extension')
     if mime and mime not in allowed_types:
         raise ValidationError(f'{label} has an unsupported MIME type: {mime}')
+
+
+def _validate_magic(uploaded_file):
+    ext = _extension(uploaded_file.name)
+    signatures = MAGIC_SIGNATURES.get(ext)
+    if not signatures:
+        return
+    header = _peek(uploaded_file, 16)
+    if ext == '.webp':
+        if not (header.startswith(b'RIFF') and header[8:12] == b'WEBP'):
+            raise ValidationError('Supporting document content does not match its file type')
+        return
+    if not any(header.startswith(signature) for signature in signatures):
+        raise ValidationError('Uploaded file content does not match its file type')
 
 
 def _scan(uploaded_file):
@@ -119,6 +145,7 @@ def validate_batch_upload_file(uploaded_file):
         validate_csv_content(uploaded_file)
     elif ext in ALLOWED_EXCEL_EXTENSIONS:
         _validate_type(uploaded_file, ALLOWED_EXCEL_EXTENSIONS, ALLOWED_EXCEL_TYPES, 'Batch upload')
+        _validate_magic(uploaded_file)
         validate_excel_content(uploaded_file)
     else:
         raise ValidationError('Batch upload must be a CSV or supported Excel file')
@@ -128,6 +155,7 @@ def validate_batch_upload_file(uploaded_file):
 def validate_supporting_document(uploaded_file):
     _validate_size(uploaded_file)
     _validate_type(uploaded_file, ALLOWED_DOCUMENT_EXTENSIONS, ALLOWED_DOCUMENT_TYPES, 'Supporting document')
+    _validate_magic(uploaded_file)
     ext = _extension(uploaded_file.name)
     if ext in ALLOWED_CSV_EXTENSIONS:
         validate_csv_content(uploaded_file)

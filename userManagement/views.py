@@ -1,3 +1,5 @@
+import logging
+
 from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout
 from django.shortcuts import redirect, render
@@ -5,6 +7,16 @@ from django.urls import reverse
 from django.views.decorators.csrf import ensure_csrf_cookie
 
 from vfmSuite.rate_limit import rate_limit
+from .modelsComponents.Audit import LoginAttempt
+
+logger = logging.getLogger(__name__)
+
+
+def _client_ip(request):
+    forwarded = request.META.get('HTTP_X_FORWARDED_FOR', '')
+    if forwarded:
+        return forwarded.split(',', 1)[0].strip()
+    return request.META.get('REMOTE_ADDR')
 
 
 @ensure_csrf_cookie
@@ -23,11 +35,27 @@ def signin(request):
 
         user = authenticate(request, username=username, password=password)
         if user is not None:
+            LoginAttempt.objects.create(
+                username=username[:150],
+                ip_address=_client_ip(request),
+                user_agent=request.META.get('HTTP_USER_AGENT', '')[:500],
+                path=request.path[:255],
+                success=True,
+            )
             login(request, user)
             if not remember_me:
                 request.session.set_expiry(0)
             return redirect(next_url)
 
+        LoginAttempt.objects.create(
+            username=username[:150],
+            ip_address=_client_ip(request),
+            user_agent=request.META.get('HTTP_USER_AGENT', '')[:500],
+            path=request.path[:255],
+            success=False,
+            failure_reason='invalid_credentials',
+        )
+        logger.warning('Failed login attempt username=%s ip=%s', username, _client_ip(request))
         messages.error(request, "Invalid username or password.")
 
     return render(
