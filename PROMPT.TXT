@@ -1,0 +1,30 @@
+T24 Retry Explanation
+
+When a batch is approved, the system tries to send the batch file to T24.
+If the T24 server is reachable, the upload goes through and the batch keeps moving forward normally.
+
+If the T24 server is not reachable, the system should not treat that as a final failure right away.
+Instead, it should mark the batch as `PENDING_RETRY` so the batch is remembered and can be sent again later.
+
+The system should also save the error message, the time the failure happened, and the next time a retry should happen.
+This helps operators understand why the batch could not be sent and when the system will try again.
+
+A background retry task should look for batches that are due for retry.
+When it finds one, it should attempt to send it again automatically.
+If the server is still unreachable, the batch stays in retry mode and the next retry time is updated again.
+
+To avoid sending the same file twice, the system must keep a duplicate-send guard.
+That means once a file has already been successfully uploaded and recorded, later retry attempts must not upload it again.
+This protects the bank workflow from duplicate postings and makes the process safe.
+
+If the retry attempts keep failing too many times, the batch should move to `FAILED` or manual review.
+That tells the operations team that the issue needs attention instead of waiting forever.
+
+In short:
+- Approved batch -> try upload to T24.
+- If T24 is down -> set `PENDING_RETRY`.
+- Save error and next retry time.
+- Retry automatically in the background when due.
+- Never send the same file twice.
+- After too many failures, move to manual review or failed status.
+

@@ -88,6 +88,7 @@ STATUS_COLORS: dict[str, str] = {
     "draft":            "#6b7280",
     "pending_approval": "#d97706",
     "approved":         "#059669",
+    "pending_retry":    "#f59e0b",
     "rejected":         "#dc2626",
     "processed":        "#2563eb",
     "completed":        "#059669",

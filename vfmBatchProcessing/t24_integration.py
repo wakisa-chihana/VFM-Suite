@@ -14,15 +14,15 @@ Flow
          using SELECT FOR UPDATE + conditional UPDATE. If the batch is already
          in any other status the function raises T24SendError immediately —
          this is the primary double-send guard.
-      b. Generates a unique CSV filename and saves it to batch.t24_csv_filename
-         BEFORE uploading. If the upload succeeds but the poll times out you
-         can look up exactly which file is sitting in BATCHPROCESS/.
-      c. Reads the stored CSV content (or BatchTransaction rows as fallback).
-      d. Strips the heading row and any trailing whitespace / non-breaking spaces.
-      e. SFTPs the headerless .csv to <T24_BATCHPROCESS_DIR>/<ref>_<timestamp>.csv
-      f. Polls BATCHPROCESSED/ for Results_for__<ref>_<timestamp>.csv.txt.
-      g. Parses results, writes FT IDs to BatchTransaction.external_reference.
-      h. Moves the .csv from BATCHPROCESS/ → BATCHARCHIVE/ (clean queue).
+        b. Reads the stored CSV content (or BatchTransaction rows as fallback).
+        c. Strips the heading row and any trailing whitespace / non-breaking spaces.
+        d. SFTPs the headerless .csv to <T24_BATCHPROCESS_DIR>/<ref>_<timestamp>.csv
+        e. Saves the CSV filename to batch.t24_csv_filename AFTER the upload
+            succeeds so retries do not get blocked by a filename that never left
+            the client.
+        f. Polls BATCHPROCESSED/ for Results_for__<ref>_<timestamp>.csv.txt.
+        g. Parses results, writes FT IDs to BatchTransaction.external_reference.
+        h. Moves the .csv from BATCHPROCESS/ → BATCHARCHIVE/ (clean queue).
 3.  All succeeded  → batch status = APPROVED  (set by update_approval_status caller)
     Any failed     → batch status = REJECTED   (set by update_approval_status caller)
 
@@ -379,16 +379,11 @@ def _claim_batch_for_processing(batch) -> 'Batch':
     with db_transaction.atomic():
         locked = Batch.objects.select_for_update().get(pk=batch.pk)
 
-        if locked.status not in (Batch.Status.APPROVED, Batch.Status.PENDING_APPROVAL):
+        if locked.status not in (Batch.Status.APPROVED, Batch.Status.PENDING_RETRY):
             raise T24SendError(
                 f"Batch {locked.reference_number} cannot be sent to T24: "
-                f"expected status APPROVED but found '{locked.status}'. "
+                f"expected status APPROVED or PENDING_RETRY but found '{locked.status}'. "
                 f"This usually means a concurrent submission already claimed it."
-            )
-        if locked.t24_csv_filename:
-            raise T24SendError(
-                f"Batch {locked.reference_number} already has T24 CSV filename "
-                f"'{locked.t24_csv_filename}', refusing duplicate upload."
             )
 
         locked.status = Batch.Status.PROCESSING
@@ -422,9 +417,9 @@ def _create_t24_submission(batch, filename: str, remote_path: str, csv_content: 
 
 def _save_csv_filename(batch, filename: str) -> None:
     """
-    Persist the CSV filename to the DB BEFORE the SFTP upload fires.
-    If the upload succeeds but results polling times out the filename is
-    already recorded so you can locate the file on the T24 server.
+    Persist the CSV filename to the DB AFTER the SFTP upload succeeds.
+    This keeps retries open when a batch has not yet been sent and still
+    records the exact remote filename once the upload is confirmed.
     """
     from .models import Batch
 
@@ -833,9 +828,6 @@ def send_batch_to_t24(batch, wait_for_results: bool = False) -> Tuple[int, int]:
         fname       = csv_filename(batch)
         remote_path = f"{remote_dir}/{fname}"
 
-        # Layer 2: persist filename to DB before any network call
-        _save_csv_filename(batch, fname)
-
         # Build the headerless 4-column CSV payload
         csv_content = build_csv_payload(batch)
 
@@ -877,6 +869,9 @@ def send_batch_to_t24(batch, wait_for_results: bool = False) -> Tuple[int, int]:
                 submission.status      = 'uploaded'
                 submission.uploaded_at = timezone.now()
                 submission.save(update_fields=['status', 'uploaded_at', 'updated_at'])
+
+                # Layer 2: persist filename only after the upload succeeded.
+                _save_csv_filename(batch, fname)
 
                 logger.info(
                     "Batch %s: uploaded headerless CSV (%d bytes, %d rows, mode=%s) → T24:%s",

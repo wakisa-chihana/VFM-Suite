@@ -74,6 +74,7 @@ class Batch(models.Model):
         # any concurrent request that reads PROCESSING will be rejected
         # immediately by _claim_batch_for_processing().
         PROCESSING       = 'processing',       'Processing'
+        PENDING_RETRY    = 'pending_retry',    'Pending Retry'
         APPROVED         = 'approved',         'Approved'
         REJECTED         = 'rejected',         'Rejected'
         PROCESSED        = 'processed',        'Processed'
@@ -131,6 +132,8 @@ class Batch(models.Model):
     )
     t24_last_error = models.TextField(blank=True, default='')
     t24_last_error_at = models.DateTimeField(null=True, blank=True)
+    t24_retry_count = models.PositiveSmallIntegerField(default=0)
+    t24_next_retry_at = models.DateTimeField(null=True, blank=True)
     t24_submission_queued_at = models.DateTimeField(null=True, blank=True)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='batches')
     created_at = models.DateTimeField(auto_now_add=True)
@@ -144,16 +147,13 @@ class Batch(models.Model):
     # T24 tracking fields
     # -------------------------------------------------------------------------
     # t24_csv_filename: the exact CSV filename written to BATCHPROCESS/ on the T24
-    #   server. Persisted to the DB BEFORE the SFTP upload fires so it is always
-    #   recoverable if results polling times out.  If you see a batch stuck in
-    #   PROCESSING, check this field to find the file on the server.
+    #   server. Persisted to the DB AFTER the upload succeeds so retries do not
+    #   block on a filename that was never actually sent.
     #
     # t24_submitted_at: timestamp of when the CSV file was generated and sent.
     #   Useful for audit and for diagnosing stuck batches.
     #
     # Both fields are written by t24_integration._save_csv_filename().
-    # Add them to your database with the migration file supplied separately
-    # (0002_batch_t24_fields.py).
     # -------------------------------------------------------------------------
     t24_csv_filename = models.CharField(
         max_length=255,
@@ -161,7 +161,7 @@ class Batch(models.Model):
         default='',
         help_text=(
             'CSV filename uploaded to T24 BATCHPROCESS/. '
-            'Recorded before upload so it is recoverable on timeout.'
+            'Recorded after successful upload.'
         ),
     )
     t24_submitted_at = models.DateTimeField(

@@ -1,5 +1,7 @@
 import hashlib
 import logging
+import random
+from datetime import timedelta
 
 from celery import shared_task
 from django.db import transaction
@@ -7,7 +9,7 @@ from django.db.models import Prefetch
 from django.utils import timezone
 
 from .models import Batch, BatchApprovalGroup, BatchApprovalMember, BatchT24ResultRecord, BatchT24Submission
-from .notifications import notify_assigned_approvers, notify_suspicious_duplicate_batch, notify_t24_result_in_app
+from .notifications import notify_assigned_approvers, notify_suspicious_duplicate_batch, notify_t24_result_in_app, notify_batch_completion_to_creator
 from .realtime import broadcast_authoriser_batch_update
 from .t24_integration import (
     _get_ssh_client,
@@ -18,6 +20,68 @@ from .t24_integration import (
 )
 
 logger = logging.getLogger(__name__)
+
+T24_RETRY_BACKOFF_SECONDS = (60, 300, 900, 3600)
+T24_MAX_RETRIES = 5
+
+
+def calculate_t24_retry_delay(retry_count: int) -> int:
+    index = max(retry_count - 1, 0)
+    base_delay = T24_RETRY_BACKOFF_SECONDS[min(index, len(T24_RETRY_BACKOFF_SECONDS) - 1)]
+    jitter = max(1, int(base_delay * 0.1))
+    return max(1, base_delay + random.randint(-jitter, jitter))
+
+
+def is_retryable_t24_error(exc: Exception) -> bool:
+    message = str(exc).lower()
+    retryable_markers = (
+        'cannot connect to t24 server',
+        'connection refused',
+        'connection timed out',
+        'timed out',
+        'timeout',
+        'network is unreachable',
+        'no route to host',
+        'temporary failure',
+        'ssh exception',
+        'ssh connection failed',
+        'sftp',
+        'socket error',
+        'connection reset',
+        'broken pipe',
+    )
+    return any(marker in message for marker in retryable_markers)
+
+
+def mark_batch_pending_retry(batch_id, error_message: str):
+    with transaction.atomic():
+        batch = Batch.objects.select_for_update().get(pk=batch_id)
+        retry_count = batch.t24_retry_count + 1
+        now = timezone.now()
+        batch.t24_last_error = error_message[:2000]
+        batch.t24_last_error_at = now
+        batch.t24_retry_count = retry_count
+        batch.t24_submission_queued_at = batch.t24_submission_queued_at or now
+        batch.processing_workflow_state = Batch.ProcessingWorkflowState.FAILED
+
+        if retry_count >= T24_MAX_RETRIES:
+            batch.status = Batch.Status.FAILED
+            batch.t24_next_retry_at = None
+        else:
+            batch.status = Batch.Status.PENDING_RETRY
+            batch.t24_next_retry_at = now + timedelta(seconds=calculate_t24_retry_delay(retry_count))
+
+        batch.save(update_fields=[
+            'status', 'processing_workflow_state', 't24_last_error', 't24_last_error_at',
+            't24_retry_count', 't24_next_retry_at', 't24_submission_queued_at', 'updated_at',
+        ])
+        transaction.on_commit(
+            lambda batch_id=batch.id: broadcast_authoriser_batch_update(
+                batch_id,
+                'Batch queued for T24 retry' if batch.status == Batch.Status.PENDING_RETRY else 'Batch moved to failed after T24 retries were exhausted',
+            )
+        )
+        return batch
 
 
 @shared_task(
@@ -70,14 +134,7 @@ def send_batch_submission_notifications(self, batch_id, similar_batch_ids=None):
     return {'approval_emails': approval_count, 'duplicate_emails': duplicate_count}
 
 
-@shared_task(
-    bind=True,
-    autoretry_for=(Exception,),
-    retry_backoff=True,
-    retry_backoff_max=300,
-    retry_jitter=True,
-    max_retries=5,
-)
+@shared_task(bind=True)
 def submit_approved_batch_to_t24(self, batch_id):
     """Submit an approved batch to T24 outside the user approval request."""
     from .t24_integration import send_batch_to_t24
@@ -90,16 +147,27 @@ def submit_approved_batch_to_t24(self, batch_id):
                 batch_id,
                 batch.t24_csv_filename,
             )
-            transaction.on_commit(lambda bid=batch.id: broadcast_authoriser_batch_update(bid, 'Batch already submitted to T24; awaiting results'))
-            return {'submitted': False, 'duplicate_prevented': True, 'status': batch.status, 't24_csv_filename': batch.t24_csv_filename}
-        if batch.status != Batch.Status.APPROVED:
+            transaction.on_commit(
+                lambda bid=batch.id: broadcast_authoriser_batch_update(
+                    bid,
+                    'Batch already submitted to T24; awaiting results',
+                )
+            )
+            return {
+                'submitted': False,
+                'duplicate_prevented': True,
+                'status': batch.status,
+                't24_csv_filename': batch.t24_csv_filename,
+            }
+        if batch.status not in (Batch.Status.APPROVED, Batch.Status.PENDING_RETRY):
             logger.info('Skipping T24 submit for batch %s because status is %s.', batch_id, batch.status)
             return {'submitted': False, 'status': batch.status}
         batch.processing_workflow_state = Batch.ProcessingWorkflowState.PROCESSING
         batch.t24_submission_queued_at = batch.t24_submission_queued_at or timezone.now()
         batch.t24_last_error = ''
         batch.t24_last_error_at = None
-        batch.save(update_fields=['processing_workflow_state', 't24_submission_queued_at', 't24_last_error', 't24_last_error_at', 'updated_at'])
+        batch.t24_next_retry_at = None
+        batch.save(update_fields=['processing_workflow_state', 't24_submission_queued_at', 't24_last_error', 't24_last_error_at', 't24_next_retry_at', 'updated_at'])
         transaction.on_commit(lambda bid=batch.id: broadcast_authoriser_batch_update(bid, 'Submitting batch to T24'))
 
     try:
@@ -115,11 +183,14 @@ def submit_approved_batch_to_t24(self, batch_id):
     except Exception as exc:
         logger.exception('T24 submission failed for batch %s.', batch_id)
         error_message = str(exc) or 'T24 submission failed. See worker logs for details.'
+        if is_retryable_t24_error(exc):
+            batch = mark_batch_pending_retry(batch_id, error_message)
+            raise
+
         with transaction.atomic():
             failed_batch = Batch.objects.select_for_update().get(pk=batch_id)
-            if failed_batch.status in [Batch.Status.APPROVED, Batch.Status.PROCESSING]:
-                # Do not convert a valid approval into a rejected-looking batch.
-                # Keep it approved so Operations/Celery can retry safely; record the T24 error separately.
+            if failed_batch.status in [Batch.Status.APPROVED, Batch.Status.PROCESSING, Batch.Status.PENDING_RETRY]:
+                # Permanent failures remain visible to operators for manual review.
                 failed_batch.status = Batch.Status.APPROVED
                 failed_batch.processing_workflow_state = Batch.ProcessingWorkflowState.FAILED
                 failed_batch.t24_last_error = error_message[:2000]
@@ -127,6 +198,43 @@ def submit_approved_batch_to_t24(self, batch_id):
                 failed_batch.save(update_fields=['status', 'processing_workflow_state', 't24_last_error', 't24_last_error_at', 'updated_at'])
                 transaction.on_commit(lambda bid=failed_batch.id: broadcast_authoriser_batch_update(bid, 'T24 submission failed; approval remains recorded'))
         raise
+
+
+@shared_task(bind=True)
+def retry_due_t24_submissions(self):
+    """Requeue batches that are waiting for a T24 retry window."""
+    due_batches = list(
+        Batch.objects.filter(
+            status=Batch.Status.PENDING_RETRY,
+            t24_next_retry_at__lte=timezone.now(),
+        ).values_list('id', flat=True)
+    )
+
+    queued = 0
+    for batch_id in due_batches:
+        submit_approved_batch_to_t24.delay(str(batch_id))
+        queued += 1
+
+    return {'due': len(due_batches), 'queued': queued}
+
+
+@shared_task(bind=True)
+def check_t24_reachability_and_retry_pending_batches(self):
+    """Quick health-check that triggers retries when T24 is reachable again."""
+    client = None
+    try:
+        client = _get_ssh_client()
+        client.close()
+        return retry_due_t24_submissions.delay()
+    except Exception as exc:
+        logger.info('T24 health check failed; retries remain queued: %s', exc)
+        return {'reachable': False, 'error': str(exc)}
+    finally:
+        try:
+            if client:
+                client.close()
+        except Exception:
+            pass
 
 
 @shared_task(bind=True)
@@ -253,6 +361,7 @@ def process_approved_t24_batch_results(self):
                         locked.processed_at = locked.processed_at or timezone.now()
                         locked.save(update_fields=['status', 'processing_workflow_state', 'processed_at', 'updated_at'])
                         transaction.on_commit(lambda batch_id=locked.id: broadcast_authoriser_batch_update(batch_id, 'Batch status changed to completed'))
+                        transaction.on_commit(lambda batch=locked, s=success_count, f=failure_count: notify_batch_completion_to_creator(batch, success_count=s, failure_count=f))
                         summary['completed'] += 1
                         logger.info('Batch %s already had T24 result records; re-applied transaction statuses and marked COMPLETED.', locked.reference_number)
                         continue
@@ -280,6 +389,7 @@ def process_approved_t24_batch_results(self):
                     locked.processed_at = timezone.now()
                     locked.save(update_fields=['status', 'processing_workflow_state', 'processed_at', 'updated_at'])
                     transaction.on_commit(lambda batch_id=locked.id: broadcast_authoriser_batch_update(batch_id, 'Batch status changed to completed'))
+                    notify_batch_completion_to_creator(locked, success_count=success_count, failure_count=failure_count)
                     notify_t24_result_in_app(locked, success_count=success_count, failure_count=failure_count)
 
                 summary['completed'] += 1

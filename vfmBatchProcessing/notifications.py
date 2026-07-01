@@ -20,6 +20,7 @@ BATCH_APPROVAL_REQUEST_TEMPLATE = 'emails/vfmBatchProcessing/batch_approval_requ
 SUSPICIOUS_DUPLICATE_BATCH_TEMPLATE = 'emails/vfmBatchProcessing/suspicious_duplicate_batch.html'
 BATCH_STATUS_CREATOR_TEMPLATE = 'emails/vfmBatchProcessing/batch_status_creator.html'
 APPROVAL_REMINDER_TEMPLATE = 'emails/vfmBatchProcessing/approval_reminder.html'
+BATCH_COMPLETION_CREATOR_TEMPLATE = 'emails/vfmBatchProcessing/batch_completion_creator.html'
 EMAIL_IMAGE_ATTACHMENTS = {
     'vfm_logo': 'staticfiles/vfmBatchProcessing/assets/email/logo.png',
     'vfm_wordvision': 'staticfiles/vfmBatchProcessing/assets/email/visionfund_wordvision.png',
@@ -561,6 +562,35 @@ def notify_suspicious_duplicate_batch(batch, similar_batches, *, request=None):
         context,
         [recipient for recipient, _user in recipients_by_email.values()],
     )
+
+
+def notify_batch_completion_to_creator(batch, *, success_count=0, failure_count=0, request=None):
+    """Email the batch creator when T24 processing completes with success/failure counts."""
+    if not getattr(settings, 'EMAIL_NOTIFICATIONS', True):
+        logger.info('Email notifications are disabled by EMAIL_NOTIFICATIONS=False')
+        return 0
+
+    recipient = (batch.created_by.email or '').strip()
+    if not recipient:
+        logger.warning('Skipping batch completion email for batch %s: creator has no email address', batch.id)
+        return 0
+
+    total_transactions = success_count + failure_count
+    status = 'completed with all transactions successful' if failure_count == 0 else f'completed with {failure_count} failure(s)'
+
+    context = {
+        'batch': batch,
+        'creator_name': batch.created_by.get_full_name() or batch.created_by.username,
+        'success_count': success_count,
+        'failure_count': failure_count,
+        'total_transactions': total_transactions,
+        'status': status,
+        'batch_url': _absolute_batch_url(request, batch),
+        'has_failures': failure_count > 0,
+    }
+
+    subject = f'Batch processing completed: {batch.reference_number}'
+    return _send_html_email(subject, BATCH_COMPLETION_CREATOR_TEMPLATE, context, [recipient])
 
 
 # Backward-compatible name used by older batch_services imports.
