@@ -20,7 +20,13 @@ User = get_user_model()
 
 class T24RetryWorkflowTests(TestCase):
     def setUp(self):
-        self.user = User.objects.create_user(username='tester', password='pass12345')
+        self.user = User.objects.create_user(
+            username='tester',
+            email='tester@example.com',
+            first_name='Test',
+            last_name='User',
+            password='pass12345',
+        )
 
     def create_batch(self, **kwargs):
         defaults = {
@@ -112,12 +118,26 @@ class T24RetryWorkflowTests(TestCase):
 
     def test_healthcheck_triggers_retry_sweep_when_t24_is_reachable(self):
         fake_client = MagicMock()
+        due = Batch.objects.create(
+            name='Due Retry Batch',
+            created_by=self.user,
+            status=Batch.Status.PENDING_RETRY,
+            processing_workflow_state=Batch.ProcessingWorkflowState.FAILED,
+            t24_retry_count=1,
+            t24_next_retry_at=timezone.now() - timedelta(minutes=5),
+        )
 
         with patch('vfmBatchProcessing.tasks._get_ssh_client', return_value=fake_client), patch(
-            'vfmBatchProcessing.tasks.retry_due_t24_submissions.delay'
-        ) as delay_mock:
+            'vfmBatchProcessing.tasks.submit_approved_batch_to_t24.delay'
+        ) as delay_mock, self.assertLogs('vfmBatchProcessing.tasks', level='INFO') as logs:
             result = check_t24_reachability_and_retry_pending_batches()
 
         fake_client.close.assert_called()
-        delay_mock.assert_called_once()
-        self.assertTrue(result)
+        delay_mock.assert_called_once_with(str(due.id))
+        self.assertTrue(result['reachable'])
+        self.assertEqual(result['due'], 1)
+        self.assertEqual(result['queued'], 1)
+        self.assertEqual(result['batch_ids'], [str(due.id)])
+        log_output = '\n'.join(logs.output)
+        self.assertIn('T24 health check starting: 1 pending retry batch(es) due for submission', log_output)
+        self.assertIn('queued 1 of 1 due pending retry batch(es)', log_output)

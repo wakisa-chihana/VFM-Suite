@@ -200,32 +200,58 @@ def submit_approved_batch_to_t24(self, batch_id):
         raise
 
 
-@shared_task(bind=True)
-def retry_due_t24_submissions(self):
-    """Requeue batches that are waiting for a T24 retry window."""
-    due_batches = list(
+def _get_due_t24_retry_batch_ids():
+    return list(
         Batch.objects.filter(
             status=Batch.Status.PENDING_RETRY,
             t24_next_retry_at__lte=timezone.now(),
         ).values_list('id', flat=True)
     )
 
+
+@shared_task(bind=True)
+def retry_due_t24_submissions(self):
+    """Requeue batches that are waiting for a T24 retry window."""
+    due_batches = _get_due_t24_retry_batch_ids()
+
     queued = 0
+    queued_batch_ids = []
     for batch_id in due_batches:
         submit_approved_batch_to_t24.delay(str(batch_id))
         queued += 1
+        queued_batch_ids.append(str(batch_id))
 
-    return {'due': len(due_batches), 'queued': queued}
+    summary = {'due': len(due_batches), 'queued': queued, 'batch_ids': queued_batch_ids}
+    logger.info(
+        'T24 retry sweep complete: due_batches=%s queued_submissions=%s batch_ids=%s',
+        summary['due'],
+        summary['queued'],
+        summary['batch_ids'],
+    )
+    return summary
 
 
 @shared_task(bind=True)
 def check_t24_reachability_and_retry_pending_batches(self):
     """Quick health-check that triggers retries when T24 is reachable again."""
+    due_before_check = _get_due_t24_retry_batch_ids()
+    logger.info(
+        'T24 health check starting: %s pending retry batch(es) due for submission. batch_ids=%s',
+        len(due_before_check),
+        [str(batch_id) for batch_id in due_before_check],
+    )
     client = None
     try:
         client = _get_ssh_client()
         client.close()
-        return retry_due_t24_submissions.delay()
+        summary = retry_due_t24_submissions()
+        logger.info(
+            'T24 health check reachable; queued %s of %s due pending retry batch(es). batch_ids=%s',
+            summary.get('queued', 0),
+            summary.get('due', 0),
+            summary.get('batch_ids', []),
+        )
+        return {'reachable': True, **summary}
     except Exception as exc:
         logger.info('T24 health check failed; retries remain queued: %s', exc)
         return {'reachable': False, 'error': str(exc)}
