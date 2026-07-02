@@ -203,13 +203,20 @@ if ALLOW_SQLITE_FALLBACK:
         }
 # Log which database is active at startup
 _db_engine = DATABASES["default"]["ENGINE"]
+
+def mask(value, visible=3):
+    value = str(value)
+    if len(value) <= visible:
+        return "*" * len(value)
+    return value[:visible] + "*" * (len(value) - visible)
+
 if "postgresql" in _db_engine:
     _db_name = DATABASES["default"].get("NAME", "unknown")
     _db_host = DATABASES["default"].get("HOST", "localhost")
-    print(f"Database: PostgreSQL  |  name={_db_name}  |  host={_db_host}")
+    print(f"Database: PostgreSQL  |  name={mask(_db_name)}  |  host={mask(_db_host)}")
 elif "sqlite3" in _db_engine:
     _db_path = DATABASES["default"].get("NAME", "unknown")
-    print(f"Database: SQLite  |  path={_db_path}")
+    print(f"Database: SQLite  |  path={mask(_db_path)}")
 else:
     print(f"Database: {_db_engine}")
 
