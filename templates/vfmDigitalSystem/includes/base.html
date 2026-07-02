@@ -26,6 +26,14 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"/>
   </noscript>
 
+  <script>
+    try {
+      if (localStorage.getItem('vfm_sidebar_collapsed') === '1') {
+        document.documentElement.classList.add('sidebar-collapsed-init');
+      }
+    } catch (_) {}
+  </script>
+
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
@@ -304,27 +312,38 @@
       outline-color: #60a5fa;
     }
 
+    html.sidebar-collapsed-init [data-app-sidebar],
     body.sidebar-collapsed [data-app-sidebar] {
       width: 4.5rem !important;
       padding-left: 0.75rem !important;
       padding-right: 0.75rem !important;
       overflow-x: hidden;
     }
+    html.sidebar-collapsed-init [data-app-sidebar] span,
     body.sidebar-collapsed [data-app-sidebar] span,
+    html.sidebar-collapsed-init [data-app-sidebar] kbd,
     body.sidebar-collapsed [data-app-sidebar] kbd,
+    html.sidebar-collapsed-init [data-app-sidebar] .sidebar-country,
     body.sidebar-collapsed [data-app-sidebar] .sidebar-country,
+    html.sidebar-collapsed-init [data-app-sidebar] [data-user-menu] p,
     body.sidebar-collapsed [data-app-sidebar] [data-user-menu] p,
+    html.sidebar-collapsed-init [data-app-sidebar] .caret-right,
     body.sidebar-collapsed [data-app-sidebar] .caret-right,
+    html.sidebar-collapsed-init [data-app-sidebar] .caret-down,
     body.sidebar-collapsed [data-app-sidebar] .caret-down {
       display: none !important;
     }
+    html.sidebar-collapsed-init [data-app-sidebar] a,
     body.sidebar-collapsed [data-app-sidebar] a,
+    html.sidebar-collapsed-init [data-app-sidebar] button,
     body.sidebar-collapsed [data-app-sidebar] button {
       justify-content: center;
       padding-left: 0.5rem !important;
       padding-right: 0.5rem !important;
     }
+    html.sidebar-collapsed-init [data-app-sidebar] .disclosure-panel,
     body.sidebar-collapsed [data-app-sidebar] .disclosure-panel { display: none !important; }
+    html.sidebar-collapsed-init #sidebarCollapseIcon,
     body.sidebar-collapsed #sidebarCollapseIcon { transform: rotate(180deg); }
 
     /* Reduced motion preferences */
@@ -473,6 +492,7 @@
   }
 
   function applySidebarCollapse(collapsed) {
+    document.documentElement.classList.remove('sidebar-collapsed-init');
     document.body.classList.toggle('sidebar-collapsed', collapsed);
     const btn = document.getElementById('sidebarCollapseToggle');
     if (btn) {
@@ -519,6 +539,18 @@
       }
     }
   });
+
+  document.addEventListener('mouseover', function(e) {
+    const link = e.target.closest('a[href]');
+    if (!link || link.dataset.prefetched || link.target || link.origin !== location.origin) return;
+    const href = link.getAttribute('href');
+    if (!href || href.startsWith('#') || href.includes('download') || href.includes('signout')) return;
+    const prefetch = document.createElement('link');
+    prefetch.rel = 'prefetch';
+    prefetch.href = link.href;
+    document.head.appendChild(prefetch);
+    link.dataset.prefetched = '1';
+  }, { passive: true });
 
   // ─── CSRF Token Setup ───
   function getCSRFToken() {
