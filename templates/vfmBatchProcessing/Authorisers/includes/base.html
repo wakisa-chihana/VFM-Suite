@@ -119,6 +119,37 @@
       gap: 0.5rem;
     }
     .dark .pc-live-toggle { border-color: rgba(63,63,70,.75); }
+
+    body.sidebar-collapsed [data-app-sidebar] {
+      width: 3.75rem !important;
+      padding-left: 0.5rem !important;
+      padding-right: 0.5rem !important;
+      gap: 0.75rem !important;
+      overflow-x: hidden;
+    }
+    body.sidebar-collapsed [data-app-sidebar] span,
+    body.sidebar-collapsed [data-app-sidebar] kbd,
+    body.sidebar-collapsed [data-app-sidebar] .sidebar-country,
+    body.sidebar-collapsed [data-app-sidebar] [data-user-menu] p,
+    body.sidebar-collapsed [data-app-sidebar] .caret-right,
+    body.sidebar-collapsed [data-app-sidebar] .caret-down {
+      display: none !important;
+    }
+    body.sidebar-collapsed [data-app-sidebar] a,
+    body.sidebar-collapsed [data-app-sidebar] button {
+      justify-content: center;
+      padding-left: 0.35rem !important;
+      padding-right: 0.35rem !important;
+      margin-left: 0 !important;
+      margin-right: 0 !important;
+    }
+    body.sidebar-collapsed [data-app-sidebar] .sidebar-logo {
+      margin-left: auto !important;
+      margin-right: auto !important;
+      transform-origin: center;
+    }
+    body.sidebar-collapsed [data-app-sidebar] .disclosure-panel { display: none !important; }
+    body.sidebar-collapsed #sidebarCollapseIcon { transform: rotate(180deg); }
   </style>
 
   {% block extra_head %}{% endblock %}
@@ -168,6 +199,30 @@
   function toggleLive(el) {
     el.toggleAttribute('data-checked');
   }
+
+  function applySidebarCollapse(collapsed) {
+    document.body.classList.toggle('sidebar-collapsed', collapsed);
+    document.querySelectorAll('.sidebar-logo[data-collapsed-logo]').forEach((logo) => {
+      logo.src = collapsed ? logo.dataset.collapsedLogo : logo.dataset.expandedLogo;
+      logo.classList.toggle('h-8', false);
+      logo.classList.toggle('h-7', collapsed);
+      logo.classList.toggle('h-5', !collapsed);
+      logo.classList.toggle('-rotate-90', collapsed);
+    });
+    const btn = document.getElementById('sidebarCollapseToggle');
+    if (btn) {
+      btn.setAttribute('aria-label', collapsed ? 'Expand sidebar' : 'Collapse sidebar');
+      btn.setAttribute('title', collapsed ? 'Expand sidebar' : 'Collapse sidebar');
+    }
+  }
+
+  function toggleSidebarCollapse() {
+    const collapsed = !document.body.classList.contains('sidebar-collapsed');
+    try { localStorage.setItem('vfm_sidebar_collapsed', collapsed ? '1' : '0'); } catch (_) {}
+    applySidebarCollapse(collapsed);
+  }
+
+  applySidebarCollapse((() => { try { return localStorage.getItem('vfm_sidebar_collapsed') === '1'; } catch (_) { return false; } })());
 
   function toggleUserMenu() {
     const dd = document.getElementById('userMenuDropdown');
