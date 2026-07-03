@@ -57,6 +57,9 @@
   {% include "vfmDigitalSystem/includes/lib/others.html" %}
   {% include "vfmDigitalSystem/includes/lib/css.html" %}
 
+  <link rel="stylesheet" href="{% static 'vfmBatchProcessing/css/topbar.css' %}">
+  <script src="{% static 'vfmBatchProcessing/js/topbar.js' %}" defer></script>
+
   <!-- Base styles -->
   <style>
     /* CSS Custom Properties */
@@ -371,18 +374,23 @@
   Skip to main content
 </a>
 
-<div id="app" class="flex w-full min-h-screen">
+{% with active_layout=layout|default:"sidebar" fluid_enabled=fluid|default:False %}
+<div id="app" class="{% if active_layout == 'top' %}block{% else %}flex{% endif %} w-full min-h-screen" data-layout="{{ active_layout }}" data-fluid="{{ fluid_enabled|yesno:'true,false' }}">
 
-  {% include "vfmDigitalSystem/includes/sidebar.html" %}
+  {% if active_layout == 'sidebar' %}
+    {% include "vfmDigitalSystem/includes/sidebar.html" %}
+  {% endif %}
 
-  <!-- Main content area -->
-  <div class="flex-1 min-w-0 flex flex-col p-3 sm:p-4 lg:p-5 overflow-hidden">
-    <div class="flex-1 min-h-0 bg-white dark:bg-zinc-900 rounded-2xl lg:rounded-3xl shadow-sm overflow-y-auto overflow-x-hidden">
+  <div class="flex-1 min-w-0 flex flex-col {% if active_layout == 'top' and fluid_enabled %}p-0{% else %}p-3 sm:p-4 lg:p-5{% endif %} overflow-hidden">
+    <div class="flex-1 min-h-0 bg-white dark:bg-zinc-900 {% if active_layout == 'top' and fluid_enabled %}rounded-none shadow-none{% else %}rounded-2xl lg:rounded-3xl shadow-sm{% endif %} overflow-y-auto overflow-x-hidden">
 
       {% include "vfmDigitalSystem/includes/header.html" %}
+      {% if active_layout == 'top' %}
+        {% include "vfmDigitalSystem/includes/topbar.html" %}
+      {% endif %}
 
       <main id="main-content" role="main" class="page-transition">
-        <div class="px-4 sm:px-6 lg:px-8 pb-6 lg:pb-8">
+        <div class="{% if active_layout == 'top' and fluid_enabled %}w-full px-3 sm:px-4 lg:px-6 pb-6 lg:pb-8{% else %}px-4 sm:px-6 lg:px-8 pb-6 lg:pb-8{% endif %}">
           {% block content %}{% endblock %}
         </div>
       </main>
@@ -390,6 +398,7 @@
     </div>
   </div>
 </div>
+{% endwith %}
 
 {% include "vfmDigitalSystem/includes/lib/javascript.html" %}
 <script>

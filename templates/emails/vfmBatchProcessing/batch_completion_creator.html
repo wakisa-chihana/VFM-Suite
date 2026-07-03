@@ -1,118 +1,88 @@
-{% load static %}<!DOCTYPE html>
-<html>
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Batch Processing Completed</title>
-    <style>
-        body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
-        .container { max-width: 600px; margin: 0 auto; padding: 20px; background-color: #f9f9f9; }
-        .header { background-color: #2c3e50; color: white; padding: 20px; border-radius: 4px 4px 0 0; text-align: center; }
-        .header h1 { margin: 0; font-size: 24px; }
-        .logo { max-height: 40px; margin-bottom: 10px; }
-        .content { background-color: white; padding: 30px; border-radius: 0 0 4px 4px; }
-        .status-section { margin: 20px 0; padding: 15px; border-radius: 4px; }
-        .status-success { background-color: #d4edda; border: 1px solid #c3e6cb; color: #155724; }
-        .status-failure { background-color: #f8d7da; border: 1px solid #f5c6cb; color: #721c24; }
-        .status-mixed { background-color: #fff3cd; border: 1px solid #ffeaa7; color: #856404; }
-        .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin: 20px 0; }
-        .stat-box { background-color: #f0f0f0; padding: 15px; border-radius: 4px; text-align: center; }
-        .stat-number { font-size: 32px; font-weight: bold; color: #2c3e50; }
-        .stat-label { color: #666; font-size: 14px; margin-top: 5px; }
-        .stat-box.success .stat-number { color: #27ae60; }
-        .stat-box.failure .stat-number { color: #e74c3c; }
-        .batch-info { background-color: #ecf0f1; padding: 15px; border-radius: 4px; margin: 20px 0; }
-        .batch-info-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #bdc3c7; }
-        .batch-info-row:last-child { border-bottom: none; }
-        .batch-info-label { font-weight: bold; color: #2c3e50; }
-        .batch-info-value { color: #555; }
-        .button { display: inline-block; background-color: #3498db; color: white; padding: 12px 24px; text-decoration: none; border-radius: 4px; margin-top: 15px; }
-        .button:hover { background-color: #2980b9; }
-        .footer { background-color: #ecf0f1; padding: 15px; text-align: center; font-size: 12px; color: #666; border-top: 1px solid #bdc3c7; margin-top: 20px; }
-        .failure-details { background-color: #fff5f5; border-left: 4px solid #e74c3c; padding: 12px; margin: 15px 0; border-radius: 2px; }
-    </style>
-</head>
-<body>
-    <div class="container">
-        <div class="header">
-            <img src="cid:vfm_logo" alt="VFM Logo" class="logo" />
-            <h1>Batch Processing Completed</h1>
-        </div>
-        
-        <div class="content">
-            <p>Dear {{ creator_name }},</p>
-            
-            <p>Your batch has been processed by the T24 banking system. Below are the details of the processing results:</p>
-            
-            {% if has_failures %}
-                <div class="status-section status-mixed">
-                    <strong>⚠️ Batch Processing Completed with Issues</strong>
-                    <p>{{ total_transactions }} transaction(s) were submitted. {{ success_count }} completed successfully, but {{ failure_count }} failed.</p>
-                </div>
-            {% else %}
-                <div class="status-section status-success">
-                    <strong>✓ Batch Processing Completed Successfully</strong>
-                    <p>All {{ total_transactions }} transaction(s) were processed successfully by T24.</p>
-                </div>
-            {% endif %}
-            
-            <div class="batch-info">
-                <div class="batch-info-row">
-                    <span class="batch-info-label">Batch Reference:</span>
-                    <span class="batch-info-value">{{ batch.reference_number }}</span>
-                </div>
-                <div class="batch-info-row">
-                    <span class="batch-info-label">Batch Name:</span>
-                    <span class="batch-info-value">{{ batch.name }}</span>
-                </div>
-                <div class="batch-info-row">
-                    <span class="batch-info-label">Total Transactions:</span>
-                    <span class="batch-info-value">{{ total_transactions }}</span>
-                </div>
-                <div class="batch-info-row">
-                    <span class="batch-info-label">Processing Date:</span>
-                    <span class="batch-info-value">{{ batch.processed_at|date:"Y-m-d H:i:s" }}</span>
-                </div>
-            </div>
-            
-            <div class="stats">
-                <div class="stat-box success">
-                    <div class="stat-number">{{ success_count }}</div>
-                    <div class="stat-label">Successful</div>
-                </div>
-                {% if has_failures %}
-                    <div class="stat-box failure">
-                        <div class="stat-number">{{ failure_count }}</div>
-                        <div class="stat-label">Failed</div>
-                    </div>
-                {% else %}
-                    <div class="stat-box">
-                        <div class="stat-number">0</div>
-                        <div class="stat-label">Failed</div>
-                    </div>
-                {% endif %}
-            </div>
-            
-            {% if has_failures %}
-                <div class="failure-details">
-                    <strong>Action Required</strong>
-                    <p>Please review the failed transactions in the batch details to identify the cause of failures. You may need to resubmit or modify the affected transactions.</p>
-                </div>
-            {% endif %}
-            
-            <p style="text-align: center;">
-                <a href="{{ batch_url }}" class="button">View Batch Details</a>
-            </p>
-            
-            <p style="color: #666; font-size: 14px; margin-top: 20px;">
-                If you have any questions about this batch or need further assistance, please contact the support team.
-            </p>
-        </div>
-        
-        <div class="footer">
-            <p>This is an automated email from the VFM Digital System. Please do not reply to this email.</p>
-            <p>&copy; 2024 VFM Suite. All rights reserved.</p>
-        </div>
-    </div>
-</body>
-</html>
+{% extends "emails/vfmBatchProcessing/includes/base.html" %}
+
+{% block subject %}Batch processing completed{% endblock %}
+{% block preheader %}{{ batch.reference_number }} has completed T24 processing: {{ success_count }} successful{% if has_failures %}, {{ failure_count }} failed{% endif %}.{% endblock %}
+
+{% block content %}
+  <p style="margin:0 0 14px;font-size:14px;line-height:1.7;color:#374151;">
+    Dear {{ creator_name }},
+  </p>
+
+  <p style="margin:0 0 18px;font-size:14px;line-height:1.7;color:#374151;">
+    Your batch {{ batch.reference_number }} has been processed by the T24 banking system in VFM Suite.
+  </p>
+
+  {% if has_failures %}
+    <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="margin:0 0 18px;background:#fff7ed;border:1px solid #fed7aa;border-radius:8px;">
+      <tr>
+        <td style="padding:14px 16px;font-family:Arial,Helvetica,sans-serif;color:#9a3412;">
+          <p style="margin:0 0 6px;font-size:14px;font-weight:700;line-height:1.5;">Batch processing completed with issues</p>
+          <p style="margin:0;font-size:13px;line-height:1.6;">{{ total_transactions }} transaction(s) were submitted. {{ success_count }} completed successfully and {{ failure_count }} failed.</p>
+        </td>
+      </tr>
+    </table>
+  {% else %}
+    <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="margin:0 0 18px;background:#ecfdf5;border:1px solid #bbf7d0;border-radius:8px;">
+      <tr>
+        <td style="padding:14px 16px;font-family:Arial,Helvetica,sans-serif;color:#166534;">
+          <p style="margin:0 0 6px;font-size:14px;font-weight:700;line-height:1.5;">Batch processing completed successfully</p>
+          <p style="margin:0;font-size:13px;line-height:1.6;">All {{ total_transactions }} transaction(s) were processed successfully by T24.</p>
+        </td>
+      </tr>
+    </table>
+  {% endif %}
+
+  <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="margin:0 0 18px;border:1px solid #e5e7eb;border-radius:8px;overflow:hidden;">
+    <tr>
+      <td class="summary-label" width="38%" style="padding:10px 14px;background:#f9fafb;border-bottom:1px solid #e5e7eb;font-family:Arial,Helvetica,sans-serif;font-size:12px;font-weight:700;color:#374151;">Batch Reference</td>
+      <td class="summary-value" style="padding:10px 14px;border-bottom:1px solid #e5e7eb;font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#4b5563;">{{ batch.reference_number }}</td>
+    </tr>
+    <tr>
+      <td class="summary-label" width="38%" style="padding:10px 14px;background:#f9fafb;border-bottom:1px solid #e5e7eb;font-family:Arial,Helvetica,sans-serif;font-size:12px;font-weight:700;color:#374151;">Batch Name</td>
+      <td class="summary-value" style="padding:10px 14px;border-bottom:1px solid #e5e7eb;font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#4b5563;">{{ batch.name }}</td>
+    </tr>
+    <tr>
+      <td class="summary-label" width="38%" style="padding:10px 14px;background:#f9fafb;border-bottom:1px solid #e5e7eb;font-family:Arial,Helvetica,sans-serif;font-size:12px;font-weight:700;color:#374151;">Total Transactions</td>
+      <td class="summary-value" style="padding:10px 14px;border-bottom:1px solid #e5e7eb;font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#4b5563;">{{ total_transactions }}</td>
+    </tr>
+    <tr>
+      <td class="summary-label" width="38%" style="padding:10px 14px;background:#f9fafb;border-bottom:1px solid #e5e7eb;font-family:Arial,Helvetica,sans-serif;font-size:12px;font-weight:700;color:#374151;">Successful</td>
+      <td class="summary-value" style="padding:10px 14px;border-bottom:1px solid #e5e7eb;font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#166534;">{{ success_count }}</td>
+    </tr>
+    <tr>
+      <td class="summary-label" width="38%" style="padding:10px 14px;background:#f9fafb;border-bottom:1px solid #e5e7eb;font-family:Arial,Helvetica,sans-serif;font-size:12px;font-weight:700;color:#374151;">Failed</td>
+      <td class="summary-value" style="padding:10px 14px;border-bottom:1px solid #e5e7eb;font-family:Arial,Helvetica,sans-serif;font-size:12px;color:{% if has_failures %}#b91c1c{% else %}#4b5563{% endif %};">{{ failure_count }}</td>
+    </tr>
+    <tr>
+      <td class="summary-label" width="38%" style="padding:10px 14px;background:#f9fafb;font-family:Arial,Helvetica,sans-serif;font-size:12px;font-weight:700;color:#374151;">Processing Date</td>
+      <td class="summary-value" style="padding:10px 14px;font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#4b5563;">{{ batch.processed_at|date:"Y-m-d H:i:s" }}</td>
+    </tr>
+  </table>
+
+  {% if has_failures %}
+    <p style="margin:0 0 18px;font-size:14px;line-height:1.7;color:#374151;">
+      Please review the failed transaction(s) in the batch details to identify the cause of failure and determine whether a correction or resubmission is required.
+    </p>
+  {% else %}
+    <p style="margin:0 0 18px;font-size:14px;line-height:1.7;color:#374151;">
+      No further action is required unless you would like to review the final T24 processing details.
+    </p>
+  {% endif %}
+
+  <p style="margin:0 0 4px;font-size:14px;line-height:1.7;color:#374151;">
+    Regards,
+  </p>
+{% endblock %}
+
+{% block cta_row %}
+{% if batch_url %}
+<tr>
+  <td class="content-pad" align="left" style="padding:0 56px 24px;">
+    <table role="presentation" cellspacing="0" cellpadding="0" border="0"><tr><td style="border-radius:7px;background-color:#d96f2c;border:1px solid #c96a2d;"><a href="{{ batch_url }}" style="display:inline-block;font-family:Arial,Helvetica,sans-serif;font-size:12px;font-weight:400;color:#ffffff;text-decoration:none;padding:0 20px;height:32px;line-height:32px;">View batch details</a></td></tr></table>
+  </td>
+</tr>
+{% endif %}
+{% endblock %}
+
+{% block sig_title %}Automated T24 Processing Notification{% endblock %}
+{% block footer_note %}This is an automated message from VFM Suite. Please do not reply to this email.{% endblock %}

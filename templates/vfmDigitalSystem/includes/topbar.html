@@ -1,0 +1,22 @@
+{% load static %}
+<nav class="vfm-topnav" data-top-navigation aria-label="VFM Digital System top navigation">
+  <div class="vfm-topnav__bar">
+    <a class="vfm-topnav__brand vfm-suite-brand" href="{% url 'vfmDigitalSystem:dashboard' %}" aria-label="VFM Digital dashboard">
+      <span class="vfm-suite-brand__mark">
+        <img src="{% static 'vfmDigitalSystem/assets/images/logo-icon.svg' %}" alt="VFM logo" class="vfm-topnav__logo" width="145">
+        <small>MALAWI</small>
+      </span>
+    </a>
+    <button class="vfm-topnav__hamburger" type="button" data-topnav-toggle aria-controls="vfmTopnavMenu" aria-expanded="false" aria-label="Open navigation menu"><span></span><span></span><span></span></button>
+    <div id="vfmTopnavMenu" class="vfm-topnav__menu" data-topnav-menu>
+      <div class="vfm-topnav__links">
+        <a href="{% url 'vfmDigitalSystem:dashboard' %}" data-topnav-link>Digital Dashboard</a>
+        <a href="{% url 'vfmDigitalSystem:schedules' %}" data-topnav-link>Schedules</a>
+        <div class="vfm-topnav__dropdown"><button type="button" data-topnav-dropdown>Operations <i class="ph ph-caret-down"></i></button><div class="vfm-topnav__dropdown-menu"><a href="{% url 'vfmDigitalSystem:cob_reports' %}">Close of Business</a><a href="{% url 'vfmDigitalSystem:reports' %}">Digital Reports</a><a href="{% url 'vfmBatchProcessing:dashboard' %}">Batch Processing</a></div></div>
+        <a href="{% url 'vfmDigitalSystem:help_contacts' %}" data-topnav-link>Help Contacts</a>
+      </div>
+      <form class="hidden md:flex relative w-72 focus-within:w-96 transition-all duration-300" role="search" onsubmit="return false;"><div class="flex w-full items-center rounded-lg px-3 py-1.5 transition-all duration-300 bg-zinc-50 dark:bg-zinc-800/40 border border-zinc-200 dark:border-zinc-700 focus-within:border-orange-300 dark:focus-within:border-orange-700 focus-within:ring-2 focus-within:ring-orange-100 dark:focus-within:ring-orange-950/40 group"><i class="ph ph-magnifying-glass text-xs text-zinc-400 dark:text-zinc-500 group-focus-within:text-orange-600 dark:group-focus-within:text-orange-300 transition-colors duration-300"></i><input type="search" data-topnav-search placeholder="Filter this page..." aria-label="Filter this page" class="bg-transparent border-none outline-none text-sm ml-2 w-full transition-all duration-300 text-zinc-700 dark:text-zinc-200 placeholder-zinc-400 dark:placeholder-zinc-500 font-light"><span class="text-xs ml-2 px-1.5 py-0.5 rounded transition-all duration-300 text-zinc-400 dark:text-zinc-500 bg-zinc-200/60 dark:bg-zinc-700/60 group-focus-within:bg-orange-100 dark:group-focus-within:bg-orange-950/40 font-medium">⌘K</span></div></form>
+      <div class="vfm-topnav__actions"><button type="button" class="pc-btn-outline hidden sm:inline-block active:scale-95 transition-transform duration-150">Start guide</button><button type="button" onclick="if(window.toggleTheme){window.toggleTheme()}else if(window.toggleDarkMode){window.toggleDarkMode()}" class="p-1.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-white/10 text-zinc-600 dark:text-zinc-300 transition-all duration-200 active:scale-90 relative overflow-hidden w-9 h-9 flex items-center justify-center" aria-label="Toggle theme"><i class="ph ph-sun-dim text-xl"></i></button><span class="w-[9px] h-[9px] rounded-full bg-[#04D900] block" title="Online"></span><div class="vfm-topnav__profile relative"><button type="button" data-topnav-profile aria-expanded="false" class="w-10 h-10 rounded-full overflow-hidden ring-2 ring-transparent hover:ring-zinc-200 dark:hover:ring-zinc-700 transition-all active:scale-95 p-0 border-0 bg-transparent"><img src="https://api.dicebear.com/8.x/initials/svg?seed={{ user.get_full_name|default:'VFM User' }}" alt="{{ user.get_full_name|default:'VFM User' }}" class="w-full h-full object-cover"></button><div class="vfm-topnav__profile-menu" data-topnav-profile-menu><p><strong>{{ user.get_full_name|default:user.username|default:'VFM User' }}</strong><br>{{ user.email|default:'Signed in' }}</p><a href="{% url 'vfmSuite_home' %}">Suite</a><form method="post" action="{% url 'signout' %}">{% csrf_token %}<button type="submit">Logout</button></form></div></div></div>
+    </div>
+  </div>
+</nav>
