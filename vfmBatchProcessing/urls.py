@@ -15,6 +15,7 @@ urlpatterns = [
 
     # Batch draft API (scoped to batch UUID)
     path('api/v1/batches/<uuid:batch_id>/draft/', views.BatchDraftDetailView.as_view(), name='batch_draft_detail'),
+    path('api/v1/batches/<uuid:batch_id>/draft/name-preview/', views.BatchDraftNamePreviewView.as_view(), name='batch_draft_name_preview'),
     path('api/v1/batches/<uuid:batch_id>/draft/save/', views.BatchDraftSaveView.as_view(), name='batch_draft_save'),
     path('api/v1/batches/<uuid:batch_id>/upload-csv/', views.BatchUploadCSVView.as_view(), name='batch_upload_csv'),
     path('api/v1/batches/<uuid:batch_id>/upload-document/', views.BatchUploadDocumentView.as_view(), name='batch_upload_document'),

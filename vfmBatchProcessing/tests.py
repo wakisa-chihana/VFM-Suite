@@ -4,6 +4,7 @@ from unittest.mock import MagicMock, patch
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
+from django.urls import reverse
 from django.utils import timezone
 
 from .models import Batch, BatchApprovalGroup, BatchApprovalMember, BatchTransaction
@@ -66,6 +67,21 @@ class BatchNameGenerationTests(TestCase):
 
         draft.refresh_from_db()
         self.assertEqual(draft.name, 'Loan_20260703_0002')
+
+    @patch('vfmBatchProcessing.batch_services.timezone.localdate')
+    def test_name_preview_endpoint_uses_next_available_sequence(self, localdate_mock):
+        localdate_mock.return_value = timezone.datetime(2026, 7, 3).date()
+        Batch.objects.create(name='Loans_20260703_0001', created_by=self.user, status=Batch.Status.DRAFT)
+        draft = Batch.objects.create(name='Untitled_Batch_20260703_0001', created_by=self.user, status=Batch.Status.DRAFT)
+        self.client.force_login(self.user)
+
+        response = self.client.get(
+            reverse('vfmBatchProcessing:batch_draft_name_preview', kwargs={'batch_id': draft.id}),
+            {'base_name': 'Loans'},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['generated_name'], 'Loans_20260703_0002')
 
     @patch('vfmBatchProcessing.batch_services.timezone.localdate')
     def test_submit_rechecks_generated_name_before_assigning(self, localdate_mock):

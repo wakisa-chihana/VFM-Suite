@@ -1577,6 +1577,7 @@ const BATCH_ID = document.getElementById('batchId')?.value || '';
 const BATCH_LIST_URL = "{% url 'vfmBatchProcessing:batch_transactions' %}";
 const DRAFT_DETAIL_URL = `/vfmBatchProcessing/api/v1/batches/${BATCH_ID}/draft/`;
 const DRAFT_SAVE_URL = `/vfmBatchProcessing/api/v1/batches/${BATCH_ID}/draft/save/`;
+const DRAFT_NAME_PREVIEW_URL = `/vfmBatchProcessing/api/v1/batches/${BATCH_ID}/draft/name-preview/`;
 const UPLOAD_CSV_URL = `/vfmBatchProcessing/api/v1/batches/${BATCH_ID}/upload-csv/`;
 const UPLOAD_DOC_URL = `/vfmBatchProcessing/api/v1/batches/${BATCH_ID}/upload-document/`;
 const REMOVE_DOC_URL = `/vfmBatchProcessing/api/v1/batches/${BATCH_ID}/remove-document/`;
@@ -1808,16 +1809,46 @@ function getBatchBaseNameFromGenerated(value) {
   return match ? match[1].replace(/_/g, ' ') : value;
 }
 
+let batchNamePreviewTimeout = null;
+let batchNamePreviewController = null;
+
 function updateGeneratedBatchNamePreview() {
   const input = document.getElementById('batchName');
   const preview = document.getElementById('generatedBatchNamePreview');
   if (!input || !preview) return;
-  const base = input.value.trim().replace(/\s+/g, '_').replace(/[^A-Za-z0-9_-]/g, '');
-  const now = new Date();
-  const yyyy = now.getFullYear();
-  const mm = String(now.getMonth() + 1).padStart(2, '0');
-  const dd = String(now.getDate()).padStart(2, '0');
-  preview.textContent = base ? `${base}_${yyyy}${mm}${dd}_0001` : 'BatchName_YYYYMMDD_0001';
+
+  const baseName = input.value.trim();
+  clearTimeout(batchNamePreviewTimeout);
+
+  if (!baseName) {
+    preview.textContent = 'BatchName_YYYYMMDD_0001';
+    preview.title = '';
+    return;
+  }
+
+  preview.textContent = 'Checking next available name…';
+  batchNamePreviewTimeout = setTimeout(async () => {
+    try {
+      if (batchNamePreviewController) batchNamePreviewController.abort();
+      batchNamePreviewController = new AbortController();
+      const url = new URL(DRAFT_NAME_PREVIEW_URL, window.location.origin);
+      url.searchParams.set('base_name', baseName);
+      const response = await fetch(url.toString(), {
+        headers: { 'X-Requested-With': 'XMLHttpRequest' },
+        signal: batchNamePreviewController.signal,
+      });
+      const data = await response.json();
+      if (!response.ok || !data.success) throw new Error(data.error || 'Could not preview generated name');
+      if (input.value.trim() === baseName) {
+        preview.textContent = data.generated_name;
+        preview.title = 'This is the next available generated T24 file name. It is checked again when saving and submitting.';
+      }
+    } catch (error) {
+      if (error.name === 'AbortError') return;
+      preview.textContent = 'Enter a valid batch name to preview';
+      preview.title = error.message || '';
+    }
+  }, 250);
 }
 
 function collectDraftPayload(autosave = true) {

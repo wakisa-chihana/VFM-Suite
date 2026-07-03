@@ -1121,6 +1121,33 @@ class BatchDraftDetailView(View):
 
 
 @method_decorator(login_required, name='dispatch')
+class BatchDraftNamePreviewView(View):
+    """Preview the next generated batch/T24 filename for a user-entered base name."""
+
+    def get(self, request, batch_id):
+        try:
+            batch = batch_services.get_editable_batch(batch_id, request.user)
+        except Batch.DoesNotExist:
+            return JsonResponse({'success': False, 'error': 'Draft not found'}, status=404)
+
+        base_name = (request.GET.get('base_name') or request.GET.get('name') or '').strip()
+        if not base_name:
+            return JsonResponse({
+                'success': True,
+                'generated_name': 'BatchName_YYYYMMDD_0001',
+                'placeholder': True,
+            })
+
+        try:
+            return JsonResponse({
+                'success': True,
+                'generated_name': batch_services.generate_unique_batch_name(base_name, current_batch=batch),
+                'placeholder': False,
+            })
+        except ValueError as e:
+            return JsonResponse({'success': False, 'error': str(e)}, status=400)
+
+
 class BatchDraftSaveView(View):
     """Save or auto-save draft metadata to the existing batch record."""
 
