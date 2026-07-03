@@ -1143,6 +1143,8 @@ class BatchDraftSaveView(View):
             })
         except json.JSONDecodeError:
             return JsonResponse({'success': False, 'error': 'Invalid JSON payload'}, status=400)
+        except ValueError as e:
+            return JsonResponse({'success': False, 'error': str(e)}, status=400)
         except Exception as e:
             return JsonResponse({'success': False, 'error': str(e)}, status=500)
 

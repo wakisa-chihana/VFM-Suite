@@ -375,16 +375,50 @@ def sync_document_labels(batch: Batch, labels: List[Dict]) -> None:
 
 
 @transaction.atomic
-def generate_unique_batch_name(base_name: str, *, current_batch: Optional[Batch] = None) -> str:
-    base_name = re.sub(r'\s+', ' ', (base_name or '').strip())
+def _normalise_batch_base_name(base_name: str) -> str:
+    return re.sub(r'\s+', ' ', (base_name or '').strip())
+
+
+def _safe_batch_base_name(base_name: str) -> str:
+    return re.sub(r'[^A-Za-z0-9-]+', '_', base_name).strip('_')
+
+
+def _extract_generated_batch_base(name: str) -> str:
+    match = GENERATED_BATCH_NAME_PATTERN.fullmatch(name or '')
+    if match:
+        return match.group('base').replace('_', ' ')
+    return re.sub(r'\s+', ' ', (name or '').strip())
+
+
+def validate_unique_batch_base_name(base_name: str, *, current_batch: Optional[Batch] = None) -> None:
+    """Ensure the user-entered base name has never been used by another batch."""
+    base_name = _normalise_batch_base_name(base_name)
+    safe_base = _safe_batch_base_name(base_name)
+    normalised_targets = {base_name.lower(), safe_base.replace('_', ' ').lower()}
+
+    qs = Batch.objects.exclude(pk=getattr(current_batch, 'pk', None))
+    for existing_name, reference_number in qs.values_list('name', 'reference_number'):
+        existing_base = _extract_generated_batch_base(existing_name)
+        existing_safe_base = _safe_batch_base_name(existing_base).replace('_', ' ')
+        if existing_base.lower() in normalised_targets or existing_safe_base.lower() in normalised_targets:
+            raise ValueError(
+                f'Batch base name "{base_name}" is already used by {reference_number}. '
+                'Enter a unique base name before the system generates the T24 file name.'
+            )
+
+
+def generate_unique_batch_name(base_name: str, *, current_batch: Optional[Batch] = None, enforce_unique_base: bool = False) -> str:
+    base_name = _normalise_batch_base_name(base_name)
     if not base_name:
         raise ValueError('Batch name is required')
     if len(base_name) > 150:
         raise ValueError('Batch name must not exceed 150 characters')
     if not BATCH_BASE_NAME_PATTERN.fullmatch(base_name):
         raise ValueError('Batch name must start with a letter and may only contain letters, numbers, spaces, and hyphens')
+    if enforce_unique_base:
+        validate_unique_batch_base_name(base_name, current_batch=current_batch)
 
-    safe_base = re.sub(r'[^A-Za-z0-9-]+', '_', base_name).strip('_')
+    safe_base = _safe_batch_base_name(base_name)
     date_part = timezone.localdate().strftime('%Y%m%d')
     prefix = f'{safe_base}_{date_part}_'
     existing = Batch.objects.filter(name__startswith=prefix).values_list('name', flat=True)
@@ -420,7 +454,7 @@ def save_batch_draft(batch: Batch, data: Dict[str, Any], user, *, request=None) 
         match = GENERATED_BATCH_NAME_PATTERN.fullmatch(batch.name or '')
         current_base = match.group('base').replace('_', ' ') if match else (batch.name or '')
         if batch_name != current_base:
-            batch.name = generate_unique_batch_name(batch_name, current_batch=batch)
+            batch.name = generate_unique_batch_name(batch_name, current_batch=batch, enforce_unique_base=True)
 
     payment_type = data.get('payment_type')
     if payment_type is not None:
