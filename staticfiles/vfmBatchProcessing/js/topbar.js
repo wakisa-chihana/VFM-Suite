@@ -7,9 +7,46 @@
     var currentLayout=(app&&app.dataset.layout)||'sidebar';
     var currentFluid=(app&&app.dataset.fluid)==='true';
     var activeKey=currentLayout==='top'&&currentFluid?'top-fluid':currentLayout;
+    try{
+      var savedPos=JSON.parse(localStorage.getItem('vfm_layout_switcher_position')||'null');
+      if(savedPos&&Number.isFinite(savedPos.left)&&Number.isFinite(savedPos.top)){
+        switcher.style.left=savedPos.left+'px';
+        switcher.style.top=savedPos.top+'px';
+        switcher.style.right='auto';
+        switcher.style.bottom='auto';
+        switcher.style.transform='none';
+      }
+    }catch(e){}
+    var drag={active:false,moved:false,startX:0,startY:0,left:0,top:0};
+    switcher.addEventListener('pointerdown',function(e){
+      if(e.button!==undefined&&e.button!==0)return;
+      drag.active=true;drag.moved=false;drag.startX=e.clientX;drag.startY=e.clientY;
+      var rect=switcher.getBoundingClientRect();drag.left=rect.left;drag.top=rect.top;
+      switcher.classList.add('is-dragging');switcher.setPointerCapture&&switcher.setPointerCapture(e.pointerId);
+    });
+    switcher.addEventListener('pointermove',function(e){
+      if(!drag.active)return;
+      var dx=e.clientX-drag.startX,dy=e.clientY-drag.startY;
+      if(Math.abs(dx)>3||Math.abs(dy)>3)drag.moved=true;
+      var rect=switcher.getBoundingClientRect();
+      var nextLeft=Math.min(Math.max(8,drag.left+dx),window.innerWidth-rect.width-8);
+      var nextTop=Math.min(Math.max(8,drag.top+dy),window.innerHeight-rect.height-8);
+      switcher.style.left=nextLeft+'px';switcher.style.top=nextTop+'px';switcher.style.right='auto';switcher.style.bottom='auto';switcher.style.transform='none';
+      e.preventDefault();
+    });
+    function endDrag(e){
+      if(!drag.active)return;
+      drag.active=false;switcher.classList.remove('is-dragging');
+      var rect=switcher.getBoundingClientRect();
+      try{localStorage.setItem('vfm_layout_switcher_position',JSON.stringify({left:Math.round(rect.left),top:Math.round(rect.top)}));}catch(err){}
+      setTimeout(function(){drag.moved=false;},0);
+    }
+    switcher.addEventListener('pointerup',endDrag);
+    switcher.addEventListener('pointercancel',endDrag);
     switcher.querySelectorAll('[data-layout-choice]').forEach(function(btn){
       btn.classList.toggle('is-active',btn.dataset.layoutChoice===activeKey);
-      btn.addEventListener('click',function(){
+      btn.addEventListener('click',function(event){
+        if(drag.moved){event.preventDefault();return;}
         var choice=btn.dataset.layoutChoice;
         try{localStorage.setItem('vfm_layout_choice',choice);}catch(e){}
         var url=new URL(window.location.href);
