@@ -8,6 +8,7 @@ from django.conf import settings
 from django.core.validators import MinValueValidator, MaxValueValidator, FileExtensionValidator
 from django.db import models
 from django.db import transaction
+from django.db.models.functions import Lower
 from django.utils import timezone
 
 logger = logging.getLogger(__name__)
@@ -180,6 +181,9 @@ class Batch(models.Model):
             models.Index(fields=['t24_next_retry_at']),
             models.Index(fields=['processing_workflow_state']),
             models.Index(fields=['updated_at']),
+        ]
+        constraints = [
+            models.UniqueConstraint(Lower('name'), name='unique_batch_name_ci'),
         ]
 
     def __str__(self):
@@ -386,6 +390,9 @@ class BatchT24Submission(models.Model):
             models.Index(fields=['batch', '-created_at']),
             models.Index(fields=['status', 'uploaded_at']),
             models.Index(fields=['csv_filename']),
+        ]
+        constraints = [
+            models.UniqueConstraint(fields=['batch'], name='unique_t24_submission_per_batch'),
         ]
 
     def __str__(self):

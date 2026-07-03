@@ -365,6 +365,40 @@ def csv_filename(batch) -> str:
     return stem
 
 
+def _validate_unique_batch_name_for_t24(batch, filename: str) -> None:
+    """Prevent sending duplicate user-facing batch names / T24 filenames."""
+    from .models import Batch
+
+    batch_name = (batch.name or '').strip()
+    if not batch_name:
+        raise T24SendError(f"Batch {batch.reference_number} cannot be sent to T24: batch name is required.")
+
+    duplicate_name = (
+        Batch.objects
+        .filter(name__iexact=batch_name)
+        .exclude(pk=batch.pk)
+        .exclude(status=Batch.Status.CANCELLED)
+        .first()
+    )
+    if duplicate_name:
+        raise T24SendError(
+            f"Batch name '{batch_name}' is already used by {duplicate_name.reference_number}. "
+            "Use a unique batch name before sending this file to T24."
+        )
+
+    duplicate_filename = (
+        Batch.objects
+        .filter(t24_csv_filename__iexact=filename)
+        .exclude(pk=batch.pk)
+        .first()
+    )
+    if duplicate_filename:
+        raise T24SendError(
+            f"The T24 file name '{filename}' was already used by {duplicate_filename.reference_number}. "
+            "Use a unique batch name before sending this file to T24."
+        )
+
+
 # ---------------------------------------------------------------------------
 # Atomic status transition (Layer 1 double-send guard)
 # ---------------------------------------------------------------------------
@@ -403,16 +437,29 @@ def _claim_batch_for_processing(batch) -> 'Batch':
 # ---------------------------------------------------------------------------
 
 def _create_t24_submission(batch, filename: str, remote_path: str, csv_content: str):
+    from django.db import IntegrityError
     from .models import BatchT24Submission
 
-    return BatchT24Submission.objects.create(
-        batch=batch,
-        csv_filename=filename,
-        remote_path=remote_path,
-        csv_sha256=hashlib.sha256(csv_content.encode('utf-8')).hexdigest(),
-        csv_message=csv_content,        # stores the headerless CSV
-        transaction_count=batch.transactions.filter(is_valid=True).count(),
-    )
+    existing = BatchT24Submission.objects.filter(batch=batch).order_by('-created_at').first()
+    if existing:
+        raise T24SendError(
+            f"Batch {batch.reference_number} already has a T24 submission ({existing.csv_filename}, status={existing.status}). "
+            "Duplicate file upload is blocked."
+        )
+
+    try:
+        return BatchT24Submission.objects.create(
+            batch=batch,
+            csv_filename=filename,
+            remote_path=remote_path,
+            csv_sha256=hashlib.sha256(csv_content.encode('utf-8')).hexdigest(),
+            csv_message=csv_content,        # stores the headerless CSV
+            transaction_count=batch.transactions.filter(is_valid=True).count(),
+        )
+    except IntegrityError as exc:
+        raise T24SendError(
+            f"Batch {batch.reference_number} already has a T24 submission. Duplicate file upload is blocked."
+        ) from exc
 
 
 def _save_csv_filename(batch, filename: str) -> None:
@@ -826,6 +873,7 @@ def send_batch_to_t24(batch, wait_for_results: bool = False) -> Tuple[int, int]:
     try:
         remote_dir  = _env_required('T24_BATCHPROCESS_DIR')
         fname       = csv_filename(batch)
+        _validate_unique_batch_name_for_t24(batch, fname)
         remote_path = f"{remote_dir}/{fname}"
 
         # Build the headerless 4-column CSV payload

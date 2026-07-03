@@ -141,23 +141,27 @@ def submit_approved_batch_to_t24(self, batch_id):
 
     with transaction.atomic():
         batch = Batch.objects.select_for_update().get(pk=batch_id)
-        if batch.t24_csv_filename:
+        existing_submission = batch.t24_submissions.order_by('-created_at').first()
+        if batch.t24_csv_filename or existing_submission:
             logger.warning(
-                'Skipping duplicate T24 upload for batch %s because t24_csv_filename is already set to %s.',
+                'Skipping duplicate T24 upload for batch %s because a T24 submission already exists. filename=%s submission=%s status=%s',
                 batch_id,
                 batch.t24_csv_filename,
+                getattr(existing_submission, 'id', None),
+                getattr(existing_submission, 'status', None),
             )
             transaction.on_commit(
                 lambda bid=batch.id: broadcast_authoriser_batch_update(
                     bid,
-                    'Batch already submitted to T24; awaiting results',
+                    'Batch already submitted to T24; duplicate upload prevented',
                 )
             )
             return {
                 'submitted': False,
                 'duplicate_prevented': True,
                 'status': batch.status,
-                't24_csv_filename': batch.t24_csv_filename,
+                't24_csv_filename': batch.t24_csv_filename or getattr(existing_submission, 'csv_filename', ''),
+                't24_submission_id': str(existing_submission.id) if existing_submission else None,
             }
         if batch.status not in (Batch.Status.APPROVED, Batch.Status.PENDING_RETRY):
             logger.info('Skipping T24 submit for batch %s because status is %s.', batch_id, batch.status)
