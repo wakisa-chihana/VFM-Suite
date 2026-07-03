@@ -1,44 +1,37 @@
 {% extends "emails/vfmBatchProcessing/includes/base.html" %}
 
-{% block subject %}Batch update: {{ batch.reference_number }}{% endblock %}
-{% block preheader %}Your batch {{ batch.reference_number }} has a new status: {{ status }}.{% endblock %}
+{% block subject %}Batch processing completed{% endblock %}
+{% block preheader %}{{ batch.reference_number }} has completed processing in VFM Suite.{% endblock %}
 
 {% block content %}
   <p style="margin:0 0 14px;font-size:14px;line-height:1.7;color:#374151;">
-    Hello {{ creator_name }},
+    Dear {{ creator_name }},
   </p>
 
   <p style="margin:0 0 18px;font-size:14px;line-height:1.7;color:#374151;">
-    We finished processing batch <strong>{{ batch.reference_number }}</strong> for you.
-  </p>
-
-  <p style="margin:0 0 18px;font-size:14px;line-height:1.7;color:#374151;">
-    Batch name: <strong>{{ batch.name }}</strong><br>
-    Total transactions: <strong>{{ batch.total_transactions }}</strong><br>
-    Total amount: <strong>MWK {{ batch.total_amount|floatformat:2 }}</strong>
+    Your batch {{ batch.reference_number }} has completed processing in VFM Suite. The batch is named {{ batch.name }} and contains {{ batch.total_transactions }} transaction(s) with a total value of MWK {{ batch.total_amount|floatformat:2 }}.
   </p>
 
   {% if success_count is not None or failure_count is not None %}
     <p style="margin:0 0 18px;font-size:14px;line-height:1.7;color:#374151;">
-      {% if success_count %}
-        {{ success_count }} transaction{{ success_count|pluralize }} processed successfully{% if failure_count %},{% endif %}
-      {% endif %}
       {% if failure_count %}
-        {% if success_count %} and {% endif %}{{ failure_count }} transaction{{ failure_count|pluralize }} failed to complete.
+        T24 processed {{ success_count|default:0 }} transaction{{ success_count|default:0|pluralize }} successfully and {{ failure_count }} transaction{{ failure_count|pluralize }} failed.
+      {% else %}
+        All {{ success_count|default:batch.total_transactions }} transaction{{ success_count|default:batch.total_transactions|pluralize }} completed successfully.
       {% endif %}
     </p>
   {% endif %}
 
   <p style="margin:0 0 18px;font-size:14px;line-height:1.7;color:#374151;">
     {% if failure_count %}
-      Check the batch details to review the failed transaction{{ failure_count|pluralize }} and next steps.
+      Please open the batch details to review the failed transaction{{ failure_count|pluralize }} and determine the required next steps.
     {% else %}
-      Everything completed successfully. You can review the batch details anytime.
+      You may open the batch record to review the final processing details whenever convenient.
     {% endif %}
   </p>
 
   <p style="margin:0 0 4px;font-size:14px;line-height:1.7;color:#374151;">
-    Best regards,
+    Regards,
   </p>
 {% endblock %}
 
@@ -46,11 +39,19 @@
 {% if batch_url %}
 <tr>
   <td class="content-pad" align="left" style="padding:0 56px 24px;">
-    <table role="presentation" cellspacing="0" cellpadding="0" border="0"><tr><td style="border-radius:7px;background-color:#d96f2c;border:1px solid #c96a2d;"><a href="{{ batch_url }}" style="display:inline-block;font-family:Arial,Helvetica,sans-serif;font-size:12px;font-weight:400;color:#ffffff;text-decoration:none;padding:0 20px;height:32px;line-height:32px;">View batch</a></td></tr></table>
+    <table role="presentation" cellspacing="0" cellpadding="0" border="0">
+      <tr>
+        <td style="border-radius:7px;background-color:#d96f2c;border:1px solid #c96a2d;">
+          <a href="{{ batch_url }}" style="display:inline-block;font-family:Arial,Helvetica,sans-serif;font-size:12px;font-weight:400;color:#ffffff;text-decoration:none;padding:0 20px;height:32px;line-height:32px;">
+            View batch
+          </a>
+        </td>
+      </tr>
+    </table>
   </td>
 </tr>
 {% endif %}
 {% endblock %}
 
-{% block sig_title %}VFM Batch Notification{% endblock %}
+{% block sig_title %}Automated Batch Notification{% endblock %}
 {% block footer_note %}This is an automated message from VFM Suite. Please do not reply to this email.{% endblock %}

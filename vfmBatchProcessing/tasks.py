@@ -209,6 +209,8 @@ def _get_due_t24_retry_batch_ids():
         Batch.objects.filter(
             status=Batch.Status.PENDING_RETRY,
             t24_next_retry_at__lte=timezone.now(),
+            t24_submissions__isnull=True,
+            t24_csv_filename='',
         ).values_list('id', flat=True)
     )
 
