@@ -84,8 +84,9 @@ def get_client_meta(request) -> Dict[str, Optional[str]]:
 
 
 def create_draft_batch(user, *, request=None) -> Batch:
+    batch_name = generate_unique_batch_name('Untitled Batch')
     batch = Batch.objects.create(
-        name='Untitled Batch',
+        name=batch_name,
         payment_type='',
         created_by=user,
         status=Batch.Status.DRAFT,
