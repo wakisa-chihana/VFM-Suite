@@ -1336,8 +1336,8 @@
       <div class="cbp-field-grid">
         <div class="cbp-field col-4">
           <label>Batch Name <span class="req">*</span></label>
-          <input type="text" id="batchName" required maxlength="150" pattern="[A-Za-z][A-Za-z0-9 -]*" placeholder="e.g., Loans" class="cbp-input">
-          <div class="cbp-hint">Enter the base name only. The system generates the T24 file name: <span id="generatedBatchNamePreview">BatchName_YYYYMMDD_0001</span></div>
+          <input type="text" id="batchName" required maxlength="200" placeholder="e.g., Loans" class="cbp-input">
+          <div class="cbp-hint">Enter the base name only. The system generates the unique T24 file name in this field: <span id="generatedBatchNamePreview">BatchName_YYYYMMDD_0001</span></div>
         </div>
         <div class="cbp-field col-2">
           <label>Reference Number</label>
@@ -1811,13 +1811,23 @@ function getBatchBaseNameFromGenerated(value) {
 
 let batchNamePreviewTimeout = null;
 let batchNamePreviewController = null;
+let userEnteredBatchBaseName = '';
+let generatedBatchNameValue = '';
+
+function getBatchNameInputBaseValue() {
+  const inputValue = document.getElementById('batchName')?.value?.trim() || '';
+  const generatedPattern = /^(.+)_\d{8}_\d{4}$/;
+  if (generatedPattern.test(inputValue) && userEnteredBatchBaseName) return userEnteredBatchBaseName;
+  return getBatchBaseNameFromGenerated(inputValue);
+}
 
 function updateGeneratedBatchNamePreview() {
   const input = document.getElementById('batchName');
   const preview = document.getElementById('generatedBatchNamePreview');
   if (!input || !preview) return;
 
-  const baseName = input.value.trim();
+  const baseName = getBatchNameInputBaseValue();
+  userEnteredBatchBaseName = baseName;
   clearTimeout(batchNamePreviewTimeout);
 
   if (!baseName) {
@@ -1839,7 +1849,9 @@ function updateGeneratedBatchNamePreview() {
       });
       const data = await response.json();
       if (!response.ok || !data.success) throw new Error(data.error || 'Could not preview generated name');
-      if (input.value.trim() === baseName) {
+      if (getBatchNameInputBaseValue() === baseName) {
+        generatedBatchNameValue = data.generated_name;
+        input.value = data.generated_name;
         preview.textContent = data.generated_name;
         preview.title = 'This is the next available generated T24 file name. It is checked again when saving and submitting.';
       }
@@ -1852,7 +1864,7 @@ function updateGeneratedBatchNamePreview() {
 }
 
 function collectDraftPayload(autosave = true) {
-  const batchName = document.getElementById('batchName')?.value?.trim() || '';
+  const batchName = userEnteredBatchBaseName || getBatchNameInputBaseValue();
   const paymentType = document.getElementById('paymentType')?.value || '';
   const description = document.getElementById('description')?.value?.trim() || '';
   const approvalGroups = collectApprovalGroups();
@@ -1967,7 +1979,11 @@ async function loadDraftFromDatabase() {
     console.log('Draft data loaded:', data);
 
     // Populate basic fields
-    if (data.batch_name) document.getElementById('batchName').value = getBatchBaseNameFromGenerated(data.batch_name);
+    if (data.batch_name) {
+      userEnteredBatchBaseName = getBatchBaseNameFromGenerated(data.batch_name);
+      generatedBatchNameValue = data.batch_name;
+      document.getElementById('batchName').value = data.batch_name;
+    }
     if (data.reference_number) document.getElementById('referenceNumber').value = data.reference_number;
     if (data.payment_type) document.getElementById('paymentType').value = data.payment_type;
     if (data.description) document.getElementById('description').value = data.description;
@@ -2834,7 +2850,7 @@ document.getElementById('batchForm')?.addEventListener('submit', async function 
   }
 
   if (!/^[A-Za-z][A-Za-z0-9 -]*$/.test(payload.batch_name)) {
-    showToast('Batch name must start with a letter and may only contain letters, numbers, spaces, and hyphens', 'error');
+    showToast('Batch base name must start with a letter and may only contain letters, numbers, spaces, and hyphens', 'error');
     document.getElementById('batchName')?.focus();
     return;
   }
@@ -2920,7 +2936,20 @@ document.addEventListener('keydown', (e) => {
 // ── Start Application ──
 initialize().then(() => {
   updateGeneratedBatchNamePreview();
-  document.getElementById('batchName')?.addEventListener('input', updateGeneratedBatchNamePreview);
+  const batchNameInput = document.getElementById('batchName');
+  batchNameInput?.addEventListener('focus', () => {
+    const currentValue = batchNameInput.value.trim();
+    if (/^(.+)_\d{8}_\d{4}$/.test(currentValue)) {
+      batchNameInput.value = getBatchBaseNameFromGenerated(currentValue);
+      batchNameInput.select();
+    }
+  });
+  batchNameInput?.addEventListener('input', () => {
+    userEnteredBatchBaseName = getBatchBaseNameFromGenerated(batchNameInput.value.trim());
+    generatedBatchNameValue = '';
+    updateGeneratedBatchNamePreview();
+  });
+  batchNameInput?.addEventListener('blur', updateGeneratedBatchNamePreview);
   trackFormChanges();
   console.log('Batch form ready');
 });

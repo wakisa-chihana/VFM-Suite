@@ -3,6 +3,7 @@
 import csv
 import hashlib
 import io
+import zlib
 import re
 from datetime import timedelta
 from decimal import Decimal, InvalidOperation
@@ -10,7 +11,7 @@ from typing import Any, Dict, List, Optional
 
 from django.contrib.auth import get_user_model
 from django.utils import timezone
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, connection, transaction
 from django.db.models import Prefetch, Q, Sum, Count
 
 from .models import (
@@ -395,7 +396,28 @@ def _is_generated_untitled_batch_name(name: str) -> bool:
     return bool(name and name.startswith(GENERATED_UNTITLED_BATCH_PREFIX) and GENERATED_BATCH_NAME_PATTERN.fullmatch(name))
 
 
-def generate_unique_batch_name(base_name: str, *, current_batch: Optional[Batch] = None) -> str:
+def _normalise_generated_name_key(value: str) -> str:
+    return re.sub(r'[^a-z0-9]+', '_', (value or '').lower()).strip('_')
+
+
+def _batch_name_lock_id(prefix: str) -> int:
+    # PostgreSQL advisory locks use signed 32-bit integers for the two-key variant.
+    return zlib.crc32(prefix.encode('utf-8')) - 2**31
+
+
+def lock_batch_name_sequence(base_name: str) -> str:
+    """Lock one base-name/date sequence for the current DB transaction, then return its prefix."""
+    safe_base = _safe_batch_base_name(_normalise_batch_base_name(base_name))
+    date_part = timezone.localdate().strftime('%Y%m%d')
+    prefix = f'{safe_base}_{date_part}_'
+    if connection.vendor == 'postgresql':
+        lock_id = _batch_name_lock_id(_normalise_generated_name_key(prefix))
+        with connection.cursor() as cursor:
+            cursor.execute('SELECT pg_advisory_xact_lock(%s)', [lock_id])
+    return prefix
+
+
+def generate_unique_batch_name(base_name: str, *, current_batch: Optional[Batch] = None, locked_prefix: Optional[str] = None) -> str:
     base_name = _normalise_batch_base_name(base_name)
     if not base_name:
         raise ValueError('Batch name is required')
@@ -405,20 +427,20 @@ def generate_unique_batch_name(base_name: str, *, current_batch: Optional[Batch]
         raise ValueError('Batch name must start with a letter and may only contain letters, numbers, spaces, and hyphens')
     safe_base = _safe_batch_base_name(base_name)
     date_part = timezone.localdate().strftime('%Y%m%d')
-    prefix = f'{safe_base}_{date_part}_'
-    existing = Batch.objects.filter(name__startswith=prefix).values_list('name', flat=True)
+    prefix = locked_prefix or f'{safe_base}_{date_part}_'
+    existing = Batch.objects.filter(name__istartswith=prefix).values_list('name', flat=True)
     if current_batch is not None:
         existing = existing.exclude(pk=current_batch.pk)
 
     used_numbers = set()
     for name in existing:
         match = GENERATED_BATCH_NAME_PATTERN.fullmatch(name)
-        if match and name.startswith(prefix):
+        if match and name.lower().startswith(prefix.lower()):
             used_numbers.add(int(match.group('number')))
 
     for number in range(1, 10000):
         candidate = f'{prefix}{number:04d}'
-        if number not in used_numbers and not Batch.objects.filter(name=candidate).exclude(pk=getattr(current_batch, 'pk', None)).exists():
+        if number not in used_numbers and not Batch.objects.filter(name__iexact=candidate).exclude(pk=getattr(current_batch, 'pk', None)).exists():
             return candidate
 
     raise ValueError(f'No available batch sequence remains today for "{base_name}"')
@@ -434,11 +456,12 @@ def ensure_batch_name_is_final(batch: Batch) -> None:
     if _is_generated_untitled_batch_name(current_name):
         raise ValueError('Enter a batch name before submitting')
 
+    locked_prefix = lock_batch_name_sequence(base_name)
     for _attempt in range(25):
         name_exists = Batch.objects.filter(name__iexact=batch.name).exclude(pk=batch.pk).exists()
         if not name_exists and GENERATED_BATCH_NAME_PATTERN.fullmatch(batch.name or ''):
             return
-        batch.name = generate_unique_batch_name(base_name, current_batch=batch)
+        batch.name = generate_unique_batch_name(base_name, current_batch=batch, locked_prefix=locked_prefix)
         try:
             batch.save(update_fields=['name', 'updated_at'])
             return
@@ -459,11 +482,13 @@ def save_batch_draft(batch: Batch, data: Dict[str, Any], user, *, request=None) 
     }
 
     batch_name = (data.get('batch_name') or data.get('name') or '').strip()
+    locked_prefix = None
     if batch_name:
+        locked_prefix = lock_batch_name_sequence(batch_name)
         match = GENERATED_BATCH_NAME_PATTERN.fullmatch(batch.name or '')
         current_base = match.group('base').replace('_', ' ') if match else (batch.name or '')
         if batch_name != current_base or _is_generated_untitled_batch_name(batch.name):
-            batch.name = generate_unique_batch_name(batch_name, current_batch=batch)
+            batch.name = generate_unique_batch_name(batch_name, current_batch=batch, locked_prefix=locked_prefix)
 
     payment_type = data.get('payment_type')
     if payment_type is not None:
@@ -479,7 +504,7 @@ def save_batch_draft(batch: Batch, data: Dict[str, Any], user, *, request=None) 
         except IntegrityError:
             if not batch_name:
                 raise
-            batch.name = generate_unique_batch_name(batch_name, current_batch=batch)
+            batch.name = generate_unique_batch_name(batch_name, current_batch=batch, locked_prefix=locked_prefix)
     else:
         raise ValueError(f'Could not generate a unique batch name for "{batch_name}"')
 
