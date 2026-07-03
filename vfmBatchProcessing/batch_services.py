@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Optional
 
 from django.contrib.auth import get_user_model
 from django.utils import timezone
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Prefetch, Q, Sum, Count
 
 from .models import (
@@ -35,6 +35,7 @@ ACCOUNT_PATTERN = re.compile(r"^[A-Za-z0-9]+$")
 ACCOUNT_NAME_PATTERN = re.compile(r"^[A-Za-z][A-Za-z .'-]*$")
 BATCH_BASE_NAME_PATTERN = re.compile(r"^[A-Za-z][A-Za-z0-9 -]*$")
 GENERATED_BATCH_NAME_PATTERN = re.compile(r"^(?P<base>.+)_(?P<date>\d{8})_(?P<number>\d{4})$")
+GENERATED_UNTITLED_BATCH_PREFIX = 'Untitled_Batch_'
 T24_FILE_NAME_PATTERN = re.compile(r"^[A-Za-z0-9._-]+(?:\.csv)?$")
 
 User = get_user_model()
@@ -390,24 +391,11 @@ def _extract_generated_batch_base(name: str) -> str:
     return re.sub(r'\s+', ' ', (name or '').strip())
 
 
-def validate_unique_batch_base_name(base_name: str, *, current_batch: Optional[Batch] = None) -> None:
-    """Ensure the user-entered base name has never been used by another batch."""
-    base_name = _normalise_batch_base_name(base_name)
-    safe_base = _safe_batch_base_name(base_name)
-    normalised_targets = {base_name.lower(), safe_base.replace('_', ' ').lower()}
-
-    qs = Batch.objects.exclude(pk=getattr(current_batch, 'pk', None))
-    for existing_name, reference_number in qs.values_list('name', 'reference_number'):
-        existing_base = _extract_generated_batch_base(existing_name)
-        existing_safe_base = _safe_batch_base_name(existing_base).replace('_', ' ')
-        if existing_base.lower() in normalised_targets or existing_safe_base.lower() in normalised_targets:
-            raise ValueError(
-                f'Batch base name "{base_name}" is already used by {reference_number}. '
-                'Enter a unique base name before the system generates the T24 file name.'
-            )
+def _is_generated_untitled_batch_name(name: str) -> bool:
+    return bool(name and name.startswith(GENERATED_UNTITLED_BATCH_PREFIX) and GENERATED_BATCH_NAME_PATTERN.fullmatch(name))
 
 
-def generate_unique_batch_name(base_name: str, *, current_batch: Optional[Batch] = None, enforce_unique_base: bool = False) -> str:
+def generate_unique_batch_name(base_name: str, *, current_batch: Optional[Batch] = None) -> str:
     base_name = _normalise_batch_base_name(base_name)
     if not base_name:
         raise ValueError('Batch name is required')
@@ -415,9 +403,6 @@ def generate_unique_batch_name(base_name: str, *, current_batch: Optional[Batch]
         raise ValueError('Batch name must not exceed 150 characters')
     if not BATCH_BASE_NAME_PATTERN.fullmatch(base_name):
         raise ValueError('Batch name must start with a letter and may only contain letters, numbers, spaces, and hyphens')
-    if enforce_unique_base:
-        validate_unique_batch_base_name(base_name, current_batch=current_batch)
-
     safe_base = _safe_batch_base_name(base_name)
     date_part = timezone.localdate().strftime('%Y%m%d')
     prefix = f'{safe_base}_{date_part}_'
@@ -439,6 +424,30 @@ def generate_unique_batch_name(base_name: str, *, current_batch: Optional[Batch]
     raise ValueError(f'No available batch sequence remains today for "{base_name}"')
 
 
+def ensure_batch_name_is_final(batch: Batch) -> None:
+    """Ensure a draft has a generated, collision-free non-untitled batch name before submit."""
+    current_name = (batch.name or '').strip()
+    if not current_name:
+        raise ValueError('Batch name is required')
+
+    base_name = _extract_generated_batch_base(current_name)
+    if _is_generated_untitled_batch_name(current_name):
+        raise ValueError('Enter a batch name before submitting')
+
+    for _attempt in range(25):
+        name_exists = Batch.objects.filter(name__iexact=batch.name).exclude(pk=batch.pk).exists()
+        if not name_exists and GENERATED_BATCH_NAME_PATTERN.fullmatch(batch.name or ''):
+            return
+        batch.name = generate_unique_batch_name(base_name, current_batch=batch)
+        try:
+            batch.save(update_fields=['name', 'updated_at'])
+            return
+        except IntegrityError:
+            continue
+
+    raise ValueError(f'Could not generate a unique batch name for "{base_name}"')
+
+
 @transaction.atomic
 def save_batch_draft(batch: Batch, data: Dict[str, Any], user, *, request=None) -> Batch:
     batch = Batch.objects.select_for_update().get(pk=batch.pk)
@@ -453,8 +462,8 @@ def save_batch_draft(batch: Batch, data: Dict[str, Any], user, *, request=None) 
     if batch_name:
         match = GENERATED_BATCH_NAME_PATTERN.fullmatch(batch.name or '')
         current_base = match.group('base').replace('_', ' ') if match else (batch.name or '')
-        if batch_name != current_base:
-            batch.name = generate_unique_batch_name(batch_name, current_batch=batch, enforce_unique_base=True)
+        if batch_name != current_base or _is_generated_untitled_batch_name(batch.name):
+            batch.name = generate_unique_batch_name(batch_name, current_batch=batch)
 
     payment_type = data.get('payment_type')
     if payment_type is not None:
@@ -463,7 +472,16 @@ def save_batch_draft(batch: Batch, data: Dict[str, Any], user, *, request=None) 
     if 'description' in data:
         batch.description = data.get('description') or ''
 
-    batch.save(update_fields=['name', 'payment_type', 'description', 'updated_at'])
+    for _attempt in range(25):
+        try:
+            batch.save(update_fields=['name', 'payment_type', 'description', 'updated_at'])
+            break
+        except IntegrityError:
+            if not batch_name:
+                raise
+            batch.name = generate_unique_batch_name(batch_name, current_batch=batch)
+    else:
+        raise ValueError(f'Could not generate a unique batch name for "{batch_name}"')
 
     if 'approval_groups' in data:
         sync_approval_groups(batch, data.get('approval_groups') or [], user)
@@ -523,13 +541,22 @@ def replace_batch_transactions(batch: Batch, transactions: List[Dict], user) -> 
         if not reference:
             validation_errors.append('Reference is required')
 
+        raw_amount = trans_data.get('amount', '0')
+        if raw_amount in (None, ''):
+            raw_amount = '0'
         try:
-            amount = Decimal(str(trans_data.get('amount', '0')))
+            amount = Decimal(str(raw_amount).replace(',', '').strip())
             if amount <= 0:
                 validation_errors.append('Amount must be greater than zero')
         except Exception:
             amount = Decimal('0.00')
             validation_errors.append('Invalid amount format')
+
+        try:
+            row_number = int(trans_data.get('row_number') or index)
+        except (TypeError, ValueError):
+            row_number = index
+            validation_errors.append('Invalid row number')
 
         transaction_key = (source_account, credited_account, str(amount), reference)
         if all(transaction_key):
@@ -548,7 +575,7 @@ def replace_batch_transactions(batch: Batch, transactions: List[Dict], user) -> 
             beneficiary_name=credited_account_name[:200],
             amount=amount,
             reference=reference[:100],
-            row_number=trans_data.get('row_number') or index,
+            row_number=row_number,
             is_valid=trans_data.get('is_valid') is not False and len(validation_errors) == 0,
             validation_errors=validation_errors,
         )
@@ -719,6 +746,8 @@ def submit_batch(batch: Batch, user, *, request=None) -> Batch:
     batch = Batch.objects.select_for_update().get(pk=batch.pk)
     if batch.status != Batch.Status.DRAFT:
         raise ValueError(f'Cannot submit batch with status {batch.status}')
+
+    ensure_batch_name_is_final(batch)
 
     validation_errors = validate_batch_for_submit(batch)
     if validation_errors:

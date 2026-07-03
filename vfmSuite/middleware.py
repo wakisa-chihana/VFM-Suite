@@ -58,7 +58,7 @@ class SecurityHeadersMiddleware:
             style_inline = " 'unsafe-inline'" if allow_inline else ""
             csp = (
                 "default-src 'self'; "
-                f"script-src 'self'{script_inline} https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://unpkg.com https://code.jquery.com https://cdn.tailwindcss.com; "
+                f"script-src 'self'{script_inline} https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://unpkg.com https://code.jquery.com; "
                 f"style-src 'self'{style_inline} https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://fonts.googleapis.com https://unpkg.com; "
                 "font-src 'self' data: https://fonts.gstatic.com https://cdnjs.cloudflare.com https://unpkg.com https://cdn.jsdelivr.net; "
                 "img-src 'self' data: https:; "

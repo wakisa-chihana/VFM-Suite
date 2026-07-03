@@ -970,7 +970,7 @@
   background: rgba(0, 0, 0, 0.4);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
-  z-index: 1000;
+  z-index: 10060;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1884,19 +1884,16 @@ async function saveDraftToDatabase(autosave = true) {
       setTimeout(() => setAutosaveStatus('hidden'), 2500);
       return true;
     } else {
-      setAutosaveStatus('failed', 'Save failed');
-      if (!autosave) {
-        showToast(data.error || 'Failed to save draft', 'error');
-      }
+      const errorMessage = data.error || 'Failed to save draft';
+      setAutosaveStatus('failed', autosave ? `Save failed: ${errorMessage}` : 'Save failed');
+      showToast(errorMessage, 'error');
       console.error('Save error:', data.error);
       return false;
     }
   } catch (error) {
     console.error('Auto-save error:', error);
     setAutosaveStatus('failed', 'Network error');
-    if (!autosave) {
-      showToast('Failed to save draft - network error', 'error');
-    }
+    showToast('Failed to save draft - network error', 'error');
     return false;
   } finally {
     autosaveInFlight = false;

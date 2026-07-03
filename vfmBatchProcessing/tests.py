@@ -1,11 +1,13 @@
 from datetime import timedelta
+from decimal import Decimal
 from unittest.mock import MagicMock, patch
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.utils import timezone
 
-from .models import Batch
+from .models import Batch, BatchApprovalGroup, BatchApprovalMember, BatchTransaction
+from . import batch_services
 from .tasks import (
     calculate_t24_retry_delay,
     check_t24_reachability_and_retry_pending_batches,
@@ -16,6 +18,93 @@ from .tasks import (
 
 
 User = get_user_model()
+
+
+class BatchNameGenerationTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username='batch_name_tester',
+            email='batch-name@example.com',
+            first_name='Batch',
+            last_name='Tester',
+            password='pass12345',
+        )
+
+    @patch('vfmBatchProcessing.batch_services.timezone.localdate')
+    def test_same_base_name_same_day_increments_sequence(self, localdate_mock):
+        localdate_mock.return_value = timezone.datetime(2026, 7, 3).date()
+
+        first = batch_services.generate_unique_batch_name('Loan')
+        Batch.objects.create(name=first, created_by=self.user, status=Batch.Status.DRAFT)
+
+        second = batch_services.generate_unique_batch_name('Loan')
+        Batch.objects.create(name=second, created_by=self.user, status=Batch.Status.DRAFT)
+
+        third = batch_services.generate_unique_batch_name('Loan')
+
+        self.assertEqual(first, 'Loan_20260703_0001')
+        self.assertEqual(second, 'Loan_20260703_0002')
+        self.assertEqual(third, 'Loan_20260703_0003')
+
+    @patch('vfmBatchProcessing.batch_services.timezone.localdate')
+    def test_sequence_is_independent_per_base_name_and_date(self, localdate_mock):
+        localdate_mock.return_value = timezone.datetime(2026, 7, 3).date()
+        Batch.objects.create(name='Loan_20260703_0001', created_by=self.user, status=Batch.Status.DRAFT)
+
+        self.assertEqual(batch_services.generate_unique_batch_name('Salary'), 'Salary_20260703_0001')
+
+        localdate_mock.return_value = timezone.datetime(2026, 7, 4).date()
+        self.assertEqual(batch_services.generate_unique_batch_name('Loan'), 'Loan_20260704_0001')
+
+    @patch('vfmBatchProcessing.batch_services.timezone.localdate')
+    def test_save_draft_repeated_base_name_generates_next_sequence(self, localdate_mock):
+        localdate_mock.return_value = timezone.datetime(2026, 7, 3).date()
+        Batch.objects.create(name='Loan_20260703_0001', created_by=self.user, status=Batch.Status.DRAFT)
+        draft = Batch.objects.create(name='Untitled_Batch_20260703_0001', created_by=self.user, status=Batch.Status.DRAFT)
+
+        batch_services.save_batch_draft(draft, {'batch_name': 'Loan', 'autosave': False}, self.user)
+
+        draft.refresh_from_db()
+        self.assertEqual(draft.name, 'Loan_20260703_0002')
+
+    @patch('vfmBatchProcessing.batch_services.timezone.localdate')
+    def test_submit_rechecks_generated_name_before_assigning(self, localdate_mock):
+        localdate_mock.return_value = timezone.datetime(2026, 7, 3).date()
+        Batch.objects.create(name='Loan_20260703_0001', created_by=self.user, status=Batch.Status.DRAFT)
+        batch = Batch.objects.create(
+            name='Loan',
+            payment_type=Batch.PaymentType.SALARY,
+            created_by=self.user,
+            status=Batch.Status.DRAFT,
+            total_transactions=1,
+            total_amount=Decimal('100.00'),
+            valid_transactions=1,
+            invalid_transactions=0,
+        )
+        BatchTransaction.objects.create(
+            batch=batch,
+            source_account='SRC1',
+            credited_account='DST1',
+            beneficiary_name='John Doe',
+            amount=Decimal('100.00'),
+            reference='REF1',
+            row_number=1,
+            is_valid=True,
+        )
+        group = BatchApprovalGroup.objects.create(
+            batch=batch,
+            group_name='Approvers',
+            group_order=1,
+            required_approvals=1,
+            created_by=self.user,
+        )
+        BatchApprovalMember.objects.create(approval_group=group, user=self.user)
+
+        batch_services.submit_batch(batch, self.user)
+
+        batch.refresh_from_db()
+        self.assertEqual(batch.name, 'Loan_20260703_0002')
+        self.assertEqual(batch.status, Batch.Status.PENDING_APPROVAL)
 
 
 class T24RetryWorkflowTests(TestCase):

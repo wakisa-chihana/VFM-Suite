@@ -22,12 +22,16 @@
       if(e.button!==undefined&&e.button!==0)return;
       drag.active=true;drag.moved=false;drag.startX=e.clientX;drag.startY=e.clientY;
       var rect=switcher.getBoundingClientRect();drag.left=rect.left;drag.top=rect.top;
-      switcher.classList.add('is-dragging');switcher.setPointerCapture&&switcher.setPointerCapture(e.pointerId);
+      switcher.setPointerCapture&&switcher.setPointerCapture(e.pointerId);
     });
     switcher.addEventListener('pointermove',function(e){
       if(!drag.active)return;
       var dx=e.clientX-drag.startX,dy=e.clientY-drag.startY;
-      if(Math.abs(dx)>3||Math.abs(dy)>3)drag.moved=true;
+      if(Math.abs(dx)>5||Math.abs(dy)>5){
+        drag.moved=true;
+        switcher.classList.add('is-dragging');
+      }
+      if(!drag.moved)return;
       var rect=switcher.getBoundingClientRect();
       var nextLeft=Math.min(Math.max(8,drag.left+dx),window.innerWidth-rect.width-8);
       var nextTop=Math.min(Math.max(8,drag.top+dy),window.innerHeight-rect.height-8);
@@ -37,8 +41,10 @@
     function endDrag(e){
       if(!drag.active)return;
       drag.active=false;switcher.classList.remove('is-dragging');
-      var rect=switcher.getBoundingClientRect();
-      try{localStorage.setItem('vfm_layout_switcher_position',JSON.stringify({left:Math.round(rect.left),top:Math.round(rect.top)}));}catch(err){}
+      if(drag.moved){
+        var rect=switcher.getBoundingClientRect();
+        try{localStorage.setItem('vfm_layout_switcher_position',JSON.stringify({left:Math.round(rect.left),top:Math.round(rect.top)}));}catch(err){}
+      }
       setTimeout(function(){drag.moved=false;},0);
     }
     switcher.addEventListener('pointerup',endDrag);
