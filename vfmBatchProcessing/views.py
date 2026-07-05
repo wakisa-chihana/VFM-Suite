@@ -1597,26 +1597,102 @@ def api_approvers_list(request):
         return JsonResponse({'success': False, 'error': str(e)}, status=400)
 
 
-@login_required
+def _format_export_datetime(value):
+    return timezone.localtime(value).strftime('%Y-%m-%d %H:%M:%S') if value else ''
+
+
+def _user_export_name(user):
+    if not user:
+        return ''
+    full_name = user.get_full_name()
+    return full_name or user.username or str(user.pk)
+
+
+def _approval_export_summary(batch):
+    group_parts = []
+    approver_parts = []
+    approved_count = 0
+    required_count = 0
+    total_members = 0
+    for group in batch.approval_groups.all():
+        members = list(group.members.all())
+        group_approved = sum(1 for member in members if member.has_approved)
+        approved_count += group_approved
+        required_count += group.required_approvals or 0
+        total_members += len(members)
+        group_parts.append(
+            f"{group.group_order}. {group.group_name}: {group_approved}/{group.required_approvals}"
+        )
+        for member in members:
+            status = 'approved' if member.has_approved else 'pending'
+            approver_parts.append(
+                f"{group.group_name} - {_user_export_name(member.user)} ({status}; {_format_export_datetime(member.approved_at) or 'not approved'})"
+            )
+    return {
+        'approval_groups': ' | '.join(group_parts),
+        'approvers': ' | '.join(approver_parts),
+        'approved_count': approved_count,
+        'required_count': required_count,
+        'total_members': total_members,
+    }
+
+
 def _batch_export_rows(queryset):
     yield [
-        'Reference', 'Batch Name', 'Payment Type', 'Status', 'Transactions',
-        'Valid Transactions', 'Invalid Transactions', 'Total Amount',
-        'Created By', 'Created At', 'Updated At'
+        'Batch ID', 'Reference Number', 'Batch Name', 'Description', 'Payment Type', 'Payment Type Display',
+        'Status', 'Status Display', 'Approval Workflow State', 'Processing Workflow State',
+        'Total Amount', 'Total Transactions', 'Valid Transactions', 'Invalid Transactions',
+        'Original Filename', 'File Size Bytes', 'File Hash', 'Original Upload Hash',
+        'T24 CSV Filename', 'T24 Submitted At', 'T24 Last Error', 'T24 Last Error At',
+        'T24 Retry Count', 'T24 Next Retry At', 'T24 Submission Queued At',
+        'Approval Groups', 'Approvers', 'Approved Count', 'Required Approvals', 'Total Approval Members',
+        'Created By', 'Created By Username', 'Created By Email',
+        'Created At', 'Updated At', 'Submitted At', 'Processed At',
+        'Last Approval Reminder Sent At', 'Approval Reminder Count',
     ]
     for batch in queryset.iterator(chunk_size=500):
+        approval = _approval_export_summary(batch)
+        created_by = batch.created_by
         yield [
+            str(batch.id),
             batch.reference_number,
             batch.name,
+            batch.description,
             batch.payment_type,
+            batch.get_payment_type_display() if batch.payment_type else '',
             batch.status,
+            batch.get_status_display(),
+            batch.approval_workflow_state,
+            batch.processing_workflow_state,
+            batch.total_amount,
             batch.total_transactions,
             batch.valid_transactions,
             batch.invalid_transactions,
-            batch.total_amount,
-            batch.created_by.get_full_name() or batch.created_by.username,
-            timezone.localtime(batch.created_at).strftime('%Y-%m-%d %H:%M:%S') if batch.created_at else '',
-            timezone.localtime(batch.updated_at).strftime('%Y-%m-%d %H:%M:%S') if batch.updated_at else '',
+            batch.original_filename,
+            batch.file_size,
+            batch.file_hash,
+            batch.original_upload_hash,
+            batch.t24_csv_filename,
+            _format_export_datetime(batch.t24_submitted_at),
+            batch.t24_last_error,
+            _format_export_datetime(batch.t24_last_error_at),
+            batch.t24_retry_count,
+            _format_export_datetime(batch.t24_next_retry_at),
+            _format_export_datetime(batch.t24_submission_queued_at),
+            approval['approval_groups'],
+            approval['approvers'],
+            approval['approved_count'],
+            approval['required_count'],
+            approval['total_members'],
+            _user_export_name(created_by),
+            created_by.username,
+            created_by.email,
+            _format_export_datetime(batch.created_at),
+            _format_export_datetime(batch.updated_at),
+            _format_export_datetime(batch.submitted_at),
+            _format_export_datetime(batch.processed_at),
+            _format_export_datetime(batch.last_approval_reminder_sent_at),
+            batch.approval_reminder_count,
         ]
 
 
@@ -1625,15 +1701,74 @@ def api_batch_export(request):
     """Export the current filtered batch list as CSV."""
     try:
         if request.GET.get('auth_status') is not None or request.GET.get('type') is not None:
-            payload = get_authoriser_batch_payload(request.user, {**request.GET.dict(), 'per_page': 100})
-            batch_ids = [item['id'] for item in payload.get('batches', [])]
-            qs = Batch.objects.filter(id__in=batch_ids).select_related('created_by').order_by('-created_at')
+            qs = Batch.objects.all().select_related('created_by').prefetch_related(
+                'approval_groups__members__user',
+                't24_submissions',
+            ).distinct()
+
+            search = (request.GET.get('search') or '').strip()
+            if search:
+                qs = qs.filter(
+                    Q(name__icontains=search) |
+                    Q(reference_number__icontains=search) |
+                    Q(created_by__first_name__icontains=search) |
+                    Q(created_by__last_name__icontains=search) |
+                    Q(created_by__username__icontains=search)
+                )
+
+            payment_type = request.GET.get('type') or 'all'
+            if payment_type != 'all':
+                qs = qs.filter(payment_type=payment_type)
+
+            date_filter = request.GET.get('date') or 'all'
+            now = timezone.now()
+            if date_filter == 'today':
+                qs = qs.filter(created_at__date=now.date())
+            elif date_filter == 'week':
+                qs = qs.filter(created_at__gte=now - timedelta(days=7))
+            elif date_filter == 'month':
+                qs = qs.filter(created_at__gte=now - timedelta(days=30))
+
+            auth_status = request.GET.get('auth_status') or 'all'
+            if auth_status == 'awaiting-me':
+                qs = qs.filter(status=Batch.Status.PENDING_APPROVAL, approval_groups__members__user=request.user, approval_groups__members__has_approved=False)
+            elif auth_status == 'approved':
+                qs = qs.filter(approval_groups__members__user=request.user, approval_groups__members__has_approved=True)
+            elif auth_status == 'pending-other':
+                qs = qs.exclude(status=Batch.Status.DRAFT).exclude(status__in=[Batch.Status.REJECTED, Batch.Status.FAILED]).exclude(approval_groups__members__user=request.user, approval_groups__members__has_approved=False)
+            elif auth_status == 'rejected':
+                qs = qs.filter(status__in=[Batch.Status.REJECTED, Batch.Status.FAILED])
+            elif auth_status == 'draft':
+                qs = qs.filter(status=Batch.Status.DRAFT)
+
+            sort = request.GET.get('sort') or 'created_at'
+            direction = request.GET.get('direction') or request.GET.get('order') or 'desc'
+            sort_map = {
+                'batch': 'name',
+                'name': 'name',
+                'ref': 'reference_number',
+                'reference_number': 'reference_number',
+                'amount': 'total_amount',
+                'total_amount': 'total_amount',
+                'status': 'status',
+                'created': 'created_at',
+                'created_at': 'created_at',
+                'submitted': 'submitted_at',
+                'submitted_at': 'submitted_at',
+            }
+            order_field = sort_map.get(sort, 'created_at')
+            if direction != 'asc':
+                order_field = f'-{order_field}'
+            qs = qs.distinct().order_by(order_field, '-created_at' if order_field != '-created_at' else '-id')
         else:
             qs = batch_services.get_batch_list_queryset(
                 request.user,
                 is_approver=is_batch_approver(request.user),
             )
-            qs = batch_services.apply_batch_list_filters(qs, request.GET).select_related('created_by')
+            qs = batch_services.apply_batch_list_filters(qs, request.GET).select_related('created_by').prefetch_related(
+                'approval_groups__members__user',
+                't24_submissions',
+            )
         response = HttpResponse(content_type='text/csv')
         response['Content-Disposition'] = 'attachment; filename="vfm-batches-export.csv"'
         writer = csv.writer(response)

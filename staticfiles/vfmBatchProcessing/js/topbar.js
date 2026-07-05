@@ -18,8 +18,12 @@
       }
     }catch(e){}
     var drag={active:false,moved:false,startX:0,startY:0,left:0,top:0};
+    switcher.addEventListener('contextmenu',function(e){
+      e.preventDefault();
+    });
     switcher.addEventListener('pointerdown',function(e){
-      if(e.button!==undefined&&e.button!==0)return;
+      if(e.button!==undefined&&e.button!==2)return;
+      e.preventDefault();
       drag.active=true;drag.moved=false;drag.startX=e.clientX;drag.startY=e.clientY;
       var rect=switcher.getBoundingClientRect();drag.left=rect.left;drag.top=rect.top;
       switcher.setPointerCapture&&switcher.setPointerCapture(e.pointerId);
@@ -49,16 +53,21 @@
     }
     switcher.addEventListener('pointerup',endDrag);
     switcher.addEventListener('pointercancel',endDrag);
+    function applyLayoutChoice(choice){
+      if(!choice) return;
+      try{localStorage.setItem('vfm_layout_choice',choice);}catch(e){}
+      var url=new URL(window.location.href);
+      if(choice==='sidebar'){url.searchParams.set('layout','sidebar');url.searchParams.delete('fluid');}
+      if(choice==='top'||choice==='top-fluid'){url.searchParams.set('layout','top');url.searchParams.set('fluid','1');}
+      window.location.assign(url.toString());
+    }
     switcher.querySelectorAll('[data-layout-choice]').forEach(function(btn){
       btn.classList.toggle('is-active',btn.dataset.layoutChoice===activeKey);
       btn.addEventListener('click',function(event){
-        if(drag.moved){event.preventDefault();return;}
-        var choice=btn.dataset.layoutChoice;
-        try{localStorage.setItem('vfm_layout_choice',choice);}catch(e){}
-        var url=new URL(window.location.href);
-        if(choice==='sidebar'){url.searchParams.set('layout','sidebar');url.searchParams.delete('fluid');}
-        if(choice==='top'||choice==='top-fluid'){url.searchParams.set('layout','top');url.searchParams.set('fluid','1');}
-        window.location.href=url.toString();
+        if(event.button!==undefined&&event.button!==0)return;
+        event.preventDefault();
+        event.stopPropagation();
+        applyLayoutChoice(btn.dataset.layoutChoice);
       });
     });
   }

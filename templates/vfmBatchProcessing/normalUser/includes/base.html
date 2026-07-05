@@ -301,6 +301,16 @@
     try { localStorage.setItem('app_dark_mode', isDark ? '1' : '0'); } catch (_) {}
   })();
 
+  window.setVfmDarkMode = function setVfmDarkMode(isDark) {
+    document.documentElement.classList.toggle('dark', Boolean(isDark));
+    document.cookie = 'app_dark_mode=' + (isDark ? '1' : '0') + ';path=/;max-age=31536000;SameSite=Lax';
+    try { localStorage.setItem('app_dark_mode', isDark ? '1' : '0'); } catch (_) {}
+  };
+
+  window.toggleTheme = window.toggleDarkMode = function toggleTheme() {
+    window.setVfmDarkMode(!document.documentElement.classList.contains('dark'));
+  };
+
   function toggleDisclosure(btnId, panelId) {
     const panel = document.getElementById(panelId);
     const btn = document.getElementById(btnId);

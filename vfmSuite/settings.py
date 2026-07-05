@@ -54,11 +54,22 @@ ENVIRONMENT = os.environ.get("ENVIRONMENT", "development" if DEBUG else "product
 if not DEBUG and SECRET_KEY.startswith("django-insecure-"):
     raise RuntimeError("INSECURE SECRET_KEY in production. Set SECRET_KEY to a strong secret.")
 
-ALLOWED_HOSTS = [
-    host.strip()
-    for host in os.environ.get("ALLOWED_HOSTS", "127.0.0.1,localhost").split(",")
-    if host.strip()
-]
+def _normalise_allowed_host(host: str) -> str:
+    host = (host or '').strip()
+    if not host:
+        return ''
+    host = host.removeprefix('http://').removeprefix('https://').split('/')[0]
+    if host.startswith('['):
+        return host.split(']')[0].lstrip('[')
+    return host.rsplit(':', 1)[0] if ':' in host else host
+
+
+ALLOWED_HOSTS = sorted({
+    normalised
+    for raw_host in os.environ.get("ALLOWED_HOSTS", "127.0.0.1,localhost").split(",")
+    for normalised in [_normalise_allowed_host(raw_host)]
+    if normalised
+})
 if DEBUG:
     for dev_host in (".devtunnels.ms", ".inc1.devtunnels.ms"):
         if dev_host not in ALLOWED_HOSTS:

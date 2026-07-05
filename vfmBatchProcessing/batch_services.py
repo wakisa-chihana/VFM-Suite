@@ -349,12 +349,12 @@ def sync_approval_groups(batch: Batch, approval_groups: List[Dict], user) -> Non
         )
         seen_users = set()
         for member_data in group_data.get('members', []):
-            user_id = member_data.get('user_id')
+            user_id = str(member_data.get('user_id') or '').strip()
             if not user_id or user_id in seen_users:
                 continue
             try:
                 member_user = User.objects.get(id=user_id)
-            except User.DoesNotExist:
+            except (User.DoesNotExist, ValueError, TypeError):
                 continue
             seen_users.add(user_id)
             BatchApprovalMember.objects.create(

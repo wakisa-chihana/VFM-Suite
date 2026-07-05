@@ -1776,6 +1776,14 @@ function setAutosaveStatus(state, message) {
 }
 
 // ── Data Collection ──
+function getSelectedApproverId(select) {
+  if (!select) return '';
+  const directValue = String(select.value || '').trim();
+  if (directValue) return directValue;
+  const selectedOption = select.options && select.selectedIndex >= 0 ? select.options[select.selectedIndex] : null;
+  return String(selectedOption?.value || '').trim();
+}
+
 function collectApprovalGroups() {
   const groups = [];
   const groupElements = document.querySelectorAll('.auth-group');
@@ -1787,8 +1795,9 @@ function collectApprovalGroups() {
     const members = [];
 
     memberSelects.forEach(select => {
-      if (select.value && select.value.trim() !== '') {
-        members.push({ user_id: select.value.trim() });
+      const selectedUserId = getSelectedApproverId(select);
+      if (selectedUserId) {
+        members.push({ user_id: selectedUserId });
       }
     });
 
@@ -2479,6 +2488,7 @@ function updateNoGroupsMessage() {
 function createApproverSelect(selectedUserId = null) {
   const select = document.createElement('select');
   select.className = 'member-select cbp-member-select';
+  select.name = 'approval_member';
 
   const emptyOption = document.createElement('option');
   emptyOption.value = '';
@@ -2676,7 +2686,7 @@ function validateBatch() {
   document.querySelectorAll('.auth-group').forEach((group, idx) => {
     const groupName = group.querySelector('.group-name')?.value?.trim() || `Group ${idx + 1}`;
     const memberSelects = Array.from(group.querySelectorAll('.member-select'));
-    const actualMembers = memberSelects.filter(s => s.value && s.value.trim() !== '').length;
+    const actualMembers = memberSelects.filter(s => getSelectedApproverId(s)).length;
 
     if (actualMembers === 0) {
       errors.push(`Approval group "${groupName}" has no members selected`);
@@ -2836,9 +2846,10 @@ document.getElementById('batchForm')?.addEventListener('submit', async function 
   e.preventDefault();
 
   if (document.activeElement && document.activeElement.matches('.member-select')) {
+    document.activeElement.dispatchEvent(new Event('change', { bubbles: true }));
     document.activeElement.blur();
   }
-  await new Promise(resolve => setTimeout(resolve, 0));
+  await new Promise(resolve => setTimeout(resolve, 50));
 
   const payload = collectDraftPayload(false);
 
