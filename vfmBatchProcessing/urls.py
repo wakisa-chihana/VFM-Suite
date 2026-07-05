@@ -43,6 +43,7 @@ urlpatterns = [
     path('api/v1/batch/approvers/', views.GetApproversListView.as_view(), name='get_approvers_list'),
 
     # List & stats API (used by batchTransactions.html)
+    path('api/layout-preference/', views.api_layout_preference, name='api_layout_preference'),
     path('api/batches/', views.api_batch_list, name='api_batch_list'),
     path('api/batches/export/', views.api_batch_export, name='api_batch_export'),
     path('api/batches/bulk-delete-drafts/', views.api_batch_bulk_delete_drafts, name='api_batch_bulk_delete_drafts'),

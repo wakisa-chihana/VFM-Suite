@@ -6,7 +6,7 @@
     var app=document.getElementById('app');
     var currentLayout=(app&&app.dataset.layout)||'sidebar';
     var currentFluid=(app&&app.dataset.fluid)==='true';
-    var activeKey=currentLayout==='top'&&currentFluid?'top-fluid':currentLayout;
+    var activeKey=(app&&app.dataset.layoutChoice)||(currentLayout==='top'&&currentFluid?'top-fluid':currentLayout);
     try{
       var savedPos=JSON.parse(localStorage.getItem('vfm_layout_switcher_position')||'null');
       if(savedPos&&Number.isFinite(savedPos.left)&&Number.isFinite(savedPos.top)){
@@ -53,13 +53,41 @@
     }
     switcher.addEventListener('pointerup',endDrag);
     switcher.addEventListener('pointercancel',endDrag);
+    function getCsrfToken(){
+      var meta=document.querySelector('meta[name="csrf-token"]');
+      if(meta&&meta.content)return meta.content;
+      var match=document.cookie.match(/(?:^|; )csrftoken=([^;]+)/);
+      return match?decodeURIComponent(match[1]):'';
+    }
+    function cleanLayoutUrl(){
+      var url=new URL(window.location.href);
+      url.searchParams.delete('layout');
+      url.searchParams.delete('fluid');
+      return url.toString();
+    }
     function applyLayoutChoice(choice){
       if(!choice) return;
       try{localStorage.setItem('vfm_layout_choice',choice);}catch(e){}
-      var url=new URL(window.location.href);
-      if(choice==='sidebar'){url.searchParams.set('layout','sidebar');url.searchParams.delete('fluid');}
-      if(choice==='top'||choice==='top-fluid'){url.searchParams.set('layout','top');url.searchParams.set('fluid','1');}
-      window.location.assign(url.toString());
+      fetch('/vfmBatchProcessing/api/layout-preference/',{
+        method:'POST',
+        headers:{'Content-Type':'application/json','X-CSRFToken':getCsrfToken()},
+        credentials:'same-origin',
+        body:JSON.stringify({choice:choice})
+      }).catch(function(){
+        var url=new URL(window.location.href);
+        if(choice==='sidebar'){url.searchParams.set('layout','sidebar');url.searchParams.delete('fluid');}
+        if(choice==='top'||choice==='top-fluid'){url.searchParams.set('layout','top');url.searchParams.set('fluid','1');}
+        window.location.assign(url.toString());
+      }).then(function(response){
+        if(!response)return;
+        if(!response.ok)throw new Error('Could not save layout preference');
+        window.location.assign(cleanLayoutUrl());
+      }).catch(function(){
+        var url=new URL(window.location.href);
+        if(choice==='sidebar'){url.searchParams.set('layout','sidebar');url.searchParams.delete('fluid');}
+        if(choice==='top'||choice==='top-fluid'){url.searchParams.set('layout','top');url.searchParams.set('fluid','1');}
+        window.location.assign(url.toString());
+      });
     }
     switcher.querySelectorAll('[data-layout-choice]').forEach(function(btn){
       btn.classList.toggle('is-active',btn.dataset.layoutChoice===activeKey);
@@ -75,22 +103,12 @@
   function applySavedLayoutFromStorage(){
     var url=new URL(window.location.href);
     if(url.searchParams.get('layout')==='top'&&!url.searchParams.has('fluid')){url.searchParams.set('fluid','1');window.location.replace(url.toString());return;}
-    if(url.searchParams.has('layout')) return;
-    var saved=getSavedLayoutChoice();
-    if(!saved) return;
-    if(saved==='sidebar'){url.searchParams.set('layout','sidebar');url.searchParams.delete('fluid');}
-    if(saved==='top'||saved==='top-fluid'){url.searchParams.set('layout','top');url.searchParams.set('fluid','1');}
-    window.location.replace(url.toString());
   }
   function preserveLayoutOnInternalLinks(){
     var saved=getSavedLayoutChoice();
     var url=new URL(window.location.href);
     var layout=url.searchParams.get('layout');
     var fluid=url.searchParams.get('fluid');
-    if(!layout&&saved){
-      if(saved==='sidebar'){layout='sidebar';fluid='';}
-      if(saved==='top'||saved==='top-fluid'){layout='top';fluid='1';}
-    }
     if(!layout) return;
     document.addEventListener('click',function(event){
       var link=event.target.closest('a[href]');
@@ -100,9 +118,11 @@
       var next;
       try{next=new URL(link.href,window.location.href);}catch(e){return;}
       if(next.origin!==window.location.origin) return;
-      next.searchParams.set('layout',layout);
-      if(fluid){next.searchParams.set('fluid',fluid);}else{next.searchParams.delete('fluid');}
-      link.href=next.toString();
+      if(url.searchParams.has('layout')){
+        next.searchParams.set('layout',layout);
+        if(fluid){next.searchParams.set('fluid',fluid);}else{next.searchParams.delete('fluid');}
+        link.href=next.toString();
+      }
     },true);
   }
   ready(function(){

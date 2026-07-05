@@ -263,13 +263,7 @@
 
 {% include "vfmBatchProcessing/normalUser/includes/layout_switcher.html" %}
 
-{% firstof request.GET.layout layout "sidebar" as active_layout %}
-{% if active_layout == "top" %}
-  {% firstof request.GET.fluid "1" as fluid_enabled %}
-{% else %}
-  {% firstof request.GET.fluid fluid False as fluid_enabled %}
-{% endif %}
-<div id="app" class="{% if active_layout == 'top' %}block{% else %}flex{% endif %} w-full min-h-screen" data-layout="{{ active_layout }}" data-fluid="{{ fluid_enabled|yesno:'true,false' }}">
+<div id="app" class="{% if active_layout == 'top' %}block{% else %}flex{% endif %} w-full min-h-screen" data-layout="{{ active_layout|default:'sidebar' }}" data-fluid="{{ fluid_enabled|yesno:'true,false' }}" data-layout-choice="{{ batch_layout_choice|default:'sidebar' }}">
 
   {% if active_layout == 'sidebar' %}
     {% include "vfmBatchProcessing/normalUser/includes/sidebar.html" %}

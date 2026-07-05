@@ -18,7 +18,7 @@ from django.db import transaction
 from django.views import View
 from django.utils import timezone
 from django.utils.decorators import method_decorator
-from django.views.decorators.http import require_POST, require_http_methods
+from django.views.decorators.http import require_POST, require_http_methods, require_GET
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.core.exceptions import ValidationError
 from django.core.paginator import EmptyPage, Paginator
@@ -26,6 +26,37 @@ from django.core.serializers.json import DjangoJSONEncoder
 
 from userManagement.decorators import app_view
 from vfmSuite.rate_limit import rate_limit
+LAYOUT_SESSION_KEY = 'vfm_batch_layout_choice'
+ALLOWED_LAYOUT_CHOICES = {'sidebar', 'top-fluid'}
+
+
+def normalize_layout_choice(choice):
+    choice = (choice or '').strip().lower()
+    if choice == 'top':
+        return 'top-fluid'
+    if choice in ALLOWED_LAYOUT_CHOICES:
+        return choice
+    return ''
+
+
+def resolve_batch_layout(request):
+    """Resolve and persist layout preference: URL override > session > default."""
+    query_layout = (request.GET.get('layout') or '').strip().lower()
+    query_fluid = (request.GET.get('fluid') or '').strip().lower()
+    query_choice = ''
+    if query_layout:
+        query_choice = 'top-fluid' if query_layout == 'top' and query_fluid in {'', '1', 'true', 'yes'} else normalize_layout_choice(query_layout)
+        if query_choice:
+            request.session[LAYOUT_SESSION_KEY] = query_choice
+
+    choice = query_choice or normalize_layout_choice(request.session.get(LAYOUT_SESSION_KEY)) or 'sidebar'
+    return {
+        'batch_layout_choice': choice,
+        'active_layout': 'top' if choice == 'top-fluid' else 'sidebar',
+        'fluid_enabled': choice == 'top-fluid',
+    }
+
+
 from .models import (
     Batch, BatchApprovalMember, BatchApprovalGroup,
     BatchSupportingDocument, BatchAuditLog, BatchApprover, BatchNotification,
@@ -1885,6 +1916,24 @@ def api_batch_audit_logs(request, batch_id):
             for log in logs
         ],
     })
+
+
+@login_required
+@require_http_methods(['POST'])
+def api_layout_preference(request):
+    """Persist the user's Batch Processing layout preference in the server session."""
+    try:
+        payload = json.loads(request.body or '{}')
+    except json.JSONDecodeError:
+        return JsonResponse({'success': False, 'error': 'Invalid JSON payload.'}, status=400)
+
+    choice = normalize_layout_choice(payload.get('choice'))
+    if not choice:
+        return JsonResponse({'success': False, 'error': 'Invalid layout choice.'}, status=400)
+
+    request.session[LAYOUT_SESSION_KEY] = choice
+    request.session.modified = True
+    return JsonResponse({'success': True, **resolve_batch_layout(request)})
 
 
 @login_required
