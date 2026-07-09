@@ -18,7 +18,8 @@ logger = logging.getLogger(__name__)
 
 BATCH_APPROVAL_REQUEST_TEMPLATE = 'emails/vfmBatchProcessing/batch_approval_request.html'
 SUSPICIOUS_DUPLICATE_BATCH_TEMPLATE = 'emails/vfmBatchProcessing/suspicious_duplicate_batch.html'
-BATCH_STATUS_CREATOR_TEMPLATE = 'emails/vfmBatchProcessing/batch_status_creator.html'
+BATCH_APPROVAL_DECISION_TEMPLATE = 'emails/vfmBatchProcessing/batch_approval_decision.html'
+BATCH_COMPLETED_TEMPLATE = 'emails/vfmBatchProcessing/batch_completed.html'
 APPROVAL_REMINDER_TEMPLATE = 'emails/vfmBatchProcessing/approval_reminder.html'
 EMAIL_IMAGE_ATTACHMENTS = {
     'vfm_logo': 'staticfiles/vfmBatchProcessing/assets/email/logo.png',
@@ -474,7 +475,30 @@ def notify_batch_status_to_creator(batch, status, *, request=None):
         logger.exception('Failed to create in-app creator status notification for batch %s', batch.id)
 
     subject = f'Batch {status}: {batch.reference_number}'
-    return _send_html_email(subject, BATCH_STATUS_CREATOR_TEMPLATE, context, [recipient])
+    return _send_html_email(subject, BATCH_APPROVAL_DECISION_TEMPLATE, context, [recipient])
+
+
+def notify_batch_completed_to_creator(batch, *, success_count=0, failure_count=0, request=None):
+    """Email exactly one completion notification to the batch creator."""
+    if not getattr(settings, 'EMAIL_NOTIFICATIONS', True):
+        logger.info('Email notifications are disabled by EMAIL_NOTIFICATIONS=False')
+        return 0
+
+    recipient = (batch.created_by.email or '').strip()
+    if not recipient:
+        logger.warning('Skipping completed batch %s creator email: creator has no email address', batch.id)
+        return 0
+
+    context = {
+        'batch': batch,
+        'creator_name': batch.created_by.get_full_name() or batch.created_by.username,
+        'success_count': success_count,
+        'failure_count': failure_count,
+        'batch_url': _absolute_batch_url(request, batch),
+    }
+    subject = f'Batch completed: {batch.reference_number}'
+    return _send_html_email(subject, BATCH_COMPLETED_TEMPLATE, context, [recipient])
+
 
 
 def notify_pending_approvers_reminder(batch, *, request=None):

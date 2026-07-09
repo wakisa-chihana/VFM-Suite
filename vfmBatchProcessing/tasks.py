@@ -9,7 +9,7 @@ from django.db.models import Prefetch
 from django.utils import timezone
 
 from .models import Batch, BatchApprovalGroup, BatchApprovalMember, BatchT24ResultRecord, BatchT24Submission
-from .notifications import notify_assigned_approvers, notify_suspicious_duplicate_batch, notify_t24_result_in_app
+from .notifications import notify_assigned_approvers, notify_batch_completed_to_creator, notify_suspicious_duplicate_batch, notify_t24_result_in_app
 from .realtime import broadcast_authoriser_batch_update
 from .t24_integration import (
     _get_ssh_client,
@@ -420,6 +420,7 @@ def process_approved_t24_batch_results(self):
                     locked.processed_at = timezone.now()
                     locked.save(update_fields=['status', 'processing_workflow_state', 'processed_at', 'updated_at'])
                     transaction.on_commit(lambda batch_id=locked.id: broadcast_authoriser_batch_update(batch_id, 'Batch status changed to completed'))
+                    transaction.on_commit(lambda batch_id=locked.id, success_count=success_count, failure_count=failure_count: notify_batch_completed_to_creator(Batch.objects.get(id=batch_id), success_count=success_count, failure_count=failure_count))
                     notify_t24_result_in_app(locked, success_count=success_count, failure_count=failure_count)
 
                 summary['completed'] += 1

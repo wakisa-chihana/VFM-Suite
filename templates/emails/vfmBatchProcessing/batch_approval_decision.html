@@ -1,0 +1,47 @@
+{% extends "emails/vfmBatchProcessing/includes/base.html" %}
+
+{% block subject %}Batch {{ status }}{% endblock %}
+{% block preheader %}Your batch {{ batch.reference_number }} has been {{ status }}.{% endblock %}
+
+{% block content %}
+  <p style="margin:0 0 14px;font-size:14px;line-height:1.7;color:#374151;">
+    Dear {{ creator_name }},
+  </p>
+
+  <p style="margin:0 0 18px;font-size:14px;line-height:1.7;color:#374151;">
+    Your batch {{ batch.reference_number }} has been {{ status }} in VFM Suite. The batch is named {{ batch.name }} and contains {{ batch.total_transactions }} transaction(s) with a total value of MWK {{ batch.total_amount|floatformat:2 }}.
+  </p>
+
+  <p style="margin:0 0 18px;font-size:14px;line-height:1.7;color:#374151;">
+    {% if status == 'approved' %}
+      The batch is now ready for the next processing stage. Please open the batch details if you need to review the approval outcome.
+    {% else %}
+      Please open the batch details to review the decision and take any required follow-up action.
+    {% endif %}
+  </p>
+
+  <p style="margin:0 0 4px;font-size:14px;line-height:1.7;color:#374151;">
+    Regards,
+  </p>
+{% endblock %}
+
+{% block cta_row %}
+{% if batch_url %}
+<tr>
+  <td class="content-pad" align="left" style="padding:0 56px 24px;">
+    <table role="presentation" cellspacing="0" cellpadding="0" border="0">
+      <tr>
+        <td style="border-radius:7px;background-color:#d96f2c;border:1px solid #c96a2d;">
+          <a href="{{ batch_url }}" style="display:inline-block;font-family:Arial,Helvetica,sans-serif;font-size:12px;font-weight:400;color:#ffffff;text-decoration:none;padding:0 20px;height:32px;line-height:32px;">
+            View batch
+          </a>
+        </td>
+      </tr>
+    </table>
+  </td>
+</tr>
+{% endif %}
+{% endblock %}
+
+{% block sig_title %}Automated Batch Status Notification{% endblock %}
+{% block footer_note %}This is an automated message from VFM Suite. Please do not reply to this email.{% endblock %}
