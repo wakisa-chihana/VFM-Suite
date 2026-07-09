@@ -220,7 +220,7 @@
         {% endif %}
 
         <!-- ═══════════ SIGNIN FORM ═══════════ -->
-        <form id="signinForm" class="mt-2.5 xs:mt-3 space-y-2.5 xs:space-y-3" method="post" action="{% url 'signin' %}" novalidate>
+        <form id="signinForm" class="mt-2.5 xs:mt-3 space-y-2.5 xs:space-y-3" method="post" action="{% url 'signin' %}" data-ajax-url="{% url 'signin_ajax' %}" novalidate>
           {% csrf_token %}
           <input type="hidden" name="next" value="{{ next_url }}">
 
@@ -404,6 +404,44 @@
         }
       }
 
+      function showAuthError(message) {
+        let alertBox = document.getElementById('errorAlert');
+        if (!alertBox) {
+          alertBox = document.createElement('div');
+          alertBox.id = 'errorAlert';
+          alertBox.className = 'animate-error-slide bg-red-50 border border-red-200 rounded-md xs:rounded-lg px-3 py-2 xs:px-3.5 xs:py-2.5 mb-3 xs:mb-4 flex items-start gap-2 xs:gap-2.5';
+          alertBox.setAttribute('role', 'alert');
+          alertBox.setAttribute('aria-live', 'polite');
+          alertBox.innerHTML = '<div class="w-4 h-4 xs:w-5 xs:h-5 rounded-full bg-red-100 flex items-center justify-center flex-shrink-0 mt-0.5"><svg class="w-2.5 h-2.5 xs:w-3 xs:h-3 text-red-500" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg></div><span class="text-[10px] xs:text-[11px] text-red-700 font-medium leading-relaxed"></span>';
+          form.parentNode.insertBefore(alertBox, form);
+        }
+        const text = alertBox.querySelector('span:last-child');
+        if (text) text.textContent = message || 'We couldn’t sign you in. Check your credentials and try again.';
+        alertBox.classList.remove('hidden');
+        alertBox.classList.add('animate-error-shake');
+      }
+
+      function getCsrfToken() {
+        const tokenInput = form.querySelector('input[name="csrfmiddlewaretoken"]');
+        if (tokenInput && tokenInput.value) return tokenInput.value;
+        const match = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/);
+        return match ? decodeURIComponent(match[1]) : '';
+      }
+
+      function setLoading(isLoading) {
+        button.disabled = isLoading;
+        if (!isLoading) {
+          button.style.height = '';
+          button.style.width = '';
+          button.style.background = 'linear-gradient(180deg, #f97316 0%, #ed6d13 15%, #ea580c 50%, #c2410c 100%)';
+          button.style.borderColor = '#ea580c';
+          button.style.transform = 'translateY(0) scale(1)';
+          button.style.boxShadow = '0 2.5px 6px rgba(234,88,12,0.25), 0 1px 0 rgba(0,0,0,0.06), inset 0 1.5px 0 rgba(255,255,255,0.3)';
+          button.style.opacity = '1';
+          button.innerHTML = '<span id="signinButtonText" class="relative z-10 drop-shadow-sm">Sign in</span>';
+        }
+      }
+
       function validateSigninForm() {
         const username = usernameInput.value.trim();
         const password = passwordInput.value;
@@ -462,14 +500,12 @@
         button.style.transition = 'all 0.1s ease-out';
       });
 
-      // Submit
+      // Submit via AJAX with normal form fallback if fetch is unavailable.
       form.addEventListener('submit', function (event) {
-        if (button.disabled) {
-          event.preventDefault();
-          return;
-        }
+        if (!window.fetch) return;
+        event.preventDefault();
+        if (button.disabled) return;
         if (!validateSigninForm()) {
-          event.preventDefault();
           const firstInvalid = form.querySelector('[aria-invalid="true"]');
           if (firstInvalid) firstInvalid.focus();
           return;
@@ -486,13 +522,34 @@
         button.style.boxShadow = 'inset 0 2px 6px rgba(0,0,0,0.25)';
         button.style.opacity = '0.8';
         button.style.transition = 'all 0.4s cubic-bezier(0.16,1,0.3,1)';
-        
-        button.innerHTML =
-          '<span class="inline-flex items-center gap-1.5 relative z-10" aria-hidden="true">' +
-          '<span class="signin-loading-dot"></span>' +
-          '<span class="signin-loading-dot"></span>' +
-          '<span class="signin-loading-dot"></span>' +
-          '</span>';
+        button.innerHTML = '<span class="inline-flex items-center gap-1.5 relative z-10" aria-hidden="true"><span class="signin-loading-dot"></span><span class="signin-loading-dot"></span><span class="signin-loading-dot"></span></span>';
+
+        fetch(form.dataset.ajaxUrl || form.action, {
+          method: 'POST',
+          headers: {
+            'X-CSRFToken': getCsrfToken(),
+            'X-Requested-With': 'XMLHttpRequest',
+            'Accept': 'application/json'
+          },
+          credentials: 'same-origin',
+          body: new FormData(form)
+        })
+          .then(async function (response) {
+            const payload = await response.json().catch(() => ({}));
+            if (!response.ok || !payload.success) {
+              const errors = payload.field_errors || {};
+              setFieldError(usernameInput, usernameError, errors.username || '');
+              setFieldError(passwordInput, passwordError, errors.password || '');
+              throw new Error(payload.error || 'We couldn’t sign you in. Check your credentials and try again.');
+            }
+            window.location.assign(payload.redirect_url || '/');
+          })
+          .catch(function (error) {
+            showAuthError(error.message);
+            setLoading(false);
+            passwordInput.value = '';
+            passwordInput.focus();
+          });
       });
     })();
 
