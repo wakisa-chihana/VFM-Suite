@@ -63,8 +63,8 @@ def signin(request):
             success=False,
             failure_reason='invalid_credentials',
         )
-        logger.warning('Failed login attempt username=%s ip=%s', username, _client_ip(request))
-        messages.error(request, "Invalid username or password.")
+        logger.warning('Failed login attempt ip=%s', _client_ip(request))
+        messages.error(request, "We couldn’t sign you in. Check your credentials and try again.")
 
     return render(
         request,

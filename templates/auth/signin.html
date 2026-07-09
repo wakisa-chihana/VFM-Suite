@@ -166,20 +166,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
 </head>
 
-<body class="h-full bg-white flex items-center justify-center min-h-dvh p-3 xs:p-4 relative overflow-hidden">
-
-  <!-- ═══════════════════════════════════════════════ -->
-  <!--  BACKGROUND AMBIENT ORBS (Subtle)             -->
-  <!-- ═══════════════════════════════════════════════ -->
-  
-  <div class="pointer-events-none absolute inset-0 z-0 opacity-60" style="background-image: linear-gradient(rgba(249,115,22,0.045) 1px, transparent 1px), linear-gradient(90deg, rgba(249,115,22,0.045) 1px, transparent 1px); background-size: 44px 44px;"></div>
-  <div class="animate-orb-1 absolute -top-16 xs:-top-20 -right-16 xs:-right-20 w-64 xs:w-80 sm:w-96 h-64 xs:h-80 sm:h-96 rounded-full pointer-events-none z-0"
-       style="background: radial-gradient(circle at 30% 40%, rgba(249,115,22,0.14) 0%, rgba(249,115,22,0.04) 42%, transparent 72%);">
-  </div>
-
-  <div class="animate-orb-2 absolute -bottom-12 xs:-bottom-16 -left-12 xs:-left-16 w-56 xs:w-64 sm:w-72 h-56 xs:h-64 sm:h-72 rounded-full pointer-events-none z-0"
-       style="background: radial-gradient(circle at 60% 50%, rgba(124,58,237,0.09) 0%, rgba(249,115,22,0.025) 38%, transparent 72%);">
-  </div>
+<body class="h-full bg-white flex items-center bg-rgb(239, 244, 249) justify-center min-h-dvh p-3 xs:p-4 relative overflow-hidden">
 
   <!-- ═══════════════════════════════════════════════ -->
   <!--  MAIN CARD CONTAINER                         -->
@@ -227,7 +214,7 @@
                 <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/>
               </svg>
             </div>
-            <span class="text-[10px] xs:text-[11px] text-red-700 font-medium leading-relaxed">{{ message }}</span>
+            <span class="text-[10px] xs:text-[11px] text-red-700 font-medium leading-relaxed">We couldn’t sign you in. Check your credentials and try again.</span>
           </div>
           {% endfor %}
         {% endif %}
@@ -262,9 +249,12 @@
                 style="box-shadow: 0 1px 2px rgba(0,0,0,0.02), inset 0 1px 0 rgba(255,255,255,0.6);"
                 placeholder="Enter your username"
                 value="{{ username|default:'' }}" 
+                aria-describedby="usernameError"
+                aria-invalid="false"
                 required 
                 autofocus>
             </div>
+            <p id="usernameError" class="mt-1 hidden text-[10px] font-medium text-red-600" aria-live="polite"></p>
           </div>
 
           <!-- ════════ PASSWORD FIELD ════════ -->
@@ -291,6 +281,8 @@
                        transition-all duration-300"
                 style="box-shadow: 0 1px 2px rgba(0,0,0,0.02), inset 0 1px 0 rgba(255,255,255,0.6);"
                 placeholder="Password" 
+                aria-describedby="passwordError capsLockWarning"
+                aria-invalid="false"
                 required>
               <button
                 id="togglePasswordVisibility"
@@ -304,6 +296,8 @@
                 </svg>
               </button>
             </div>
+            <p id="passwordError" class="mt-1 hidden text-[10px] font-medium text-red-600" aria-live="polite"></p>
+            <p id="capsLockWarning" class="mt-1 hidden text-[10px] font-medium text-amber-600" aria-live="polite">Caps Lock is on.</p>
           </div>
 
           <!-- ════════ REMEMBER ME & FORGOT ════════ -->
@@ -327,9 +321,9 @@
               </span>
             </label>
 
-            <a href="#" class="text-[10px] xs:text-[11px] font-bold text-orange-600 hover:text-orange-700 hover:underline underline-offset-4 transition-colors duration-200 no-underline">
-              Forgot Password?
-            </a>
+            <span class="text-[10px] xs:text-[11px] font-medium text-zinc-400" aria-label="Contact support if you need password help">
+              Need help? Contact support
+            </span>
           </div>
 
           <!-- ════════ SUBMIT BUTTON ════════ -->
@@ -371,10 +365,13 @@
   <!-- ═══════════════════════════════════════════════ -->
   <!--  SCRIPTS                                      -->
   <!-- ═══════════════════════════════════════════════ -->
-  <script src="{% static 'vfmDigitalSystem/assets/js/main.js' %}" type="module"></script>
   <script>
     (function () {
+      const usernameInput = document.getElementById('username');
       const passwordInput = document.getElementById('password');
+      const usernameError = document.getElementById('usernameError');
+      const passwordError = document.getElementById('passwordError');
+      const capsLockWarning = document.getElementById('capsLockWarning');
       const togglePassword = document.getElementById('togglePasswordVisibility');
       const eyeIcon = document.getElementById('passwordEyeIcon');
       const eyeSvg = '<path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.964-7.178Z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/>';
@@ -395,7 +392,41 @@
       const button = document.getElementById('signinButton');
       const buttonText = document.getElementById('signinButtonText');
 
-      if (!form || !button || !buttonText) return;
+      if (!form || !button || !buttonText || !usernameInput || !passwordInput) return;
+
+      function setFieldError(input, errorEl, message) {
+        input.setAttribute('aria-invalid', message ? 'true' : 'false');
+        input.classList.toggle('border-red-300', Boolean(message));
+        input.classList.toggle('focus:border-red-400', Boolean(message));
+        if (errorEl) {
+          errorEl.textContent = message || '';
+          errorEl.classList.toggle('hidden', !message);
+        }
+      }
+
+      function validateSigninForm() {
+        const username = usernameInput.value.trim();
+        const password = passwordInput.value;
+        let valid = true;
+        setFieldError(usernameInput, usernameError, '');
+        setFieldError(passwordInput, passwordError, '');
+        if (!username) {
+          setFieldError(usernameInput, usernameError, 'Enter your username.');
+          valid = false;
+        }
+        if (!password) {
+          setFieldError(passwordInput, passwordError, 'Enter your password.');
+          valid = false;
+        }
+        return valid;
+      }
+
+      usernameInput.addEventListener('input', () => setFieldError(usernameInput, usernameError, ''));
+      passwordInput.addEventListener('input', () => setFieldError(passwordInput, passwordError, ''));
+      passwordInput.addEventListener('keyup', function (event) {
+        if (!capsLockWarning || typeof event.getModifierState !== 'function') return;
+        capsLockWarning.classList.toggle('hidden', !event.getModifierState('CapsLock'));
+      });
 
       // Hover effect
       button.addEventListener('mouseenter', function() {
@@ -432,8 +463,17 @@
       });
 
       // Submit
-      form.addEventListener('submit', function () {
-        if (button.disabled) return;
+      form.addEventListener('submit', function (event) {
+        if (button.disabled) {
+          event.preventDefault();
+          return;
+        }
+        if (!validateSigninForm()) {
+          event.preventDefault();
+          const firstInvalid = form.querySelector('[aria-invalid="true"]');
+          if (firstInvalid) firstInvalid.focus();
+          return;
+        }
 
         const fixedHeight = button.offsetHeight;
         const fixedWidth = button.offsetWidth;
