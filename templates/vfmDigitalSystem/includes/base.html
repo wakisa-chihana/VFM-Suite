@@ -5,7 +5,7 @@
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1"/>
   <meta name="description" content="VFM Digital System - Malawi"/>
-  <meta name="theme-color" content="#18181b"/>
+  <meta name="theme-color" content="#ffffff"/>
   <meta http-equiv="X-UA-Compatible" content="IE=edge"/>
   <meta name="csrf-token" content="{{ csrf_token }}"/>
 
@@ -27,19 +27,36 @@
   </noscript>
 
   <script>
+    // ─── Early theme/UI init (runs before first paint, avoids flash of wrong theme) ───
     try {
       if (localStorage.getItem('vfm_sidebar_collapsed') === '1') {
         document.documentElement.classList.add('sidebar-collapsed-init');
       }
     } catch (_) {}
+
+    (function () {
+      try {
+        // Single storage key shared with vfmBatchProcessing (app_dark_mode) so the two
+        // suites' base templates -- and the shared topbar.js they both load -- agree on
+        // where dark-mode state lives.
+        const saved = localStorage.getItem('app_dark_mode');
+        const cookieDark = document.cookie.includes('app_dark_mode=1');
+        const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        if (saved === '1' || (!saved && cookieDark) || (!saved && !document.cookie.includes('app_dark_mode=') && prefersDark)) {
+          document.documentElement.classList.add('dark');
+          const meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.content = '#18181b';
+        }
+      } catch (_) {}
+    })();
   </script>
 
   <!-- Tailwind CSS -->
   <link rel="stylesheet" href="{% static 'vfmSuite/css/tailwind.css' %}">
 
-  <!-- Icon Libraries (defer non-critical) -->
+  <!-- Icon Libraries (defer non-critical, pinned versions for stability) -->
   <script src="https://unpkg.com/@phosphor-icons/web@2.1.1/src/index.js" defer></script>
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css"/>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.44.0/dist/tabler-icons.min.css"/>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"/>
 
   {% include "vfmDigitalSystem/includes/lib/others.html" %}
@@ -128,29 +145,9 @@
       min-height: -webkit-fill-available;
     }
 
-    /* Custom scrollbar */
-    ::-webkit-scrollbar { 
-      width: 4px; 
-      height: 4px; 
-    }
-    
-    ::-webkit-scrollbar-track { 
-      background: #f4f4f5; 
-    }
-    
-    ::-webkit-scrollbar-thumb { 
-      background: #d4d4d8; 
-      border-radius: 4px; 
-    }
-
-    /* Dark mode scrollbar */
-    .dark ::-webkit-scrollbar-track { 
-      background: rgba(24, 24, 27, 0.5); 
-    }
-    
-    .dark ::-webkit-scrollbar-thumb { 
-      background: rgba(82, 82, 91, 0.5); 
-    }
+    ::-webkit-scrollbar { width: 4px; height: 4px; }
+    ::-webkit-scrollbar-track { background: #f4f4f5; }
+    ::-webkit-scrollbar-thumb { background: #d4d4d8; border-radius: 4px; }
 
     /* Active navigation state */
     [data-current] {
@@ -356,7 +353,7 @@
     }
     
     #topbarPageSearchResults button:hover { 
-      background-color: #f4f4f5; 
+      background-color: rgb(239, 244, 249); 
     }
 
     /* Focus styles for accessibility */
@@ -418,7 +415,7 @@
   {% block extra_head %}{% endblock %}
 </head>
 
-<body class="font-sans text-zinc-400 antialiased bg-[#e6edf5] dark:bg-zinc-950 overflow-hidden {% block body_class %}{% endblock %}">
+<body class="font-sans text-zinc-400 antialiased bg-[rgb(239,244,249)] dark:bg-zinc-950 overflow-hidden transition-colors duration-200 {% block body_class %}{% endblock %}">
 
 <!-- Skip navigation link -->
 <a href="#main-content" 
@@ -429,14 +426,14 @@
 </a>
 
 {% with active_layout=layout|default:"sidebar" fluid_enabled=fluid|default:False %}
-<div id="app" class="{% if active_layout == 'top' %}block{% else %}flex{% endif %} w-full h-screen overflow-hidden" data-layout="{{ active_layout }}" data-fluid="{{ fluid_enabled|yesno:'true,false' }}">
+<div id="app" class="{% if active_layout == 'top' %}block{% else %}flex{% endif %} w-full h-screen overflow-hidden" data-layout="{{ active_layout|default:'sidebar' }}" data-fluid="{{ fluid_enabled|yesno:'true,false' }}">
 
   {% if active_layout == 'sidebar' %}
     {% include "vfmDigitalSystem/includes/sidebar.html" %}
   {% endif %}
 
-  <div class="flex-1 min-w-0 h-screen flex flex-col {% if active_layout == 'top' and fluid_enabled %}p-0{% else %}p-3 sm:p-4 lg:p-5{% endif %} overflow-hidden">
-    <div class="flex-1 min-h-0 bg-white dark:bg-zinc-900 {% if active_layout == 'top' and fluid_enabled %}rounded-none shadow-none{% else %}rounded-2xl lg:rounded-3xl shadow-sm{% endif %} overflow-y-auto overflow-x-hidden">
+  <div data-main-content-shell class="flex-1 min-w-0 h-screen flex flex-col {% if active_layout == 'top' and fluid_enabled %}p-0 overflow-visible{% else %}p-3 sm:p-4 lg:p-5 overflow-hidden{% endif %} transition-all duration-300 ease-out">
+    <div class="flex-1 min-h-0 bg-transparent {% if active_layout == 'top' and fluid_enabled %}rounded-none shadow-none overflow-visible{% else %}rounded-2xl lg:rounded-3xl shadow-none overflow-y-auto overflow-x-hidden{% endif %} transition-colors duration-200">
 
       {% include "vfmDigitalSystem/includes/header.html" %}
       {% if active_layout == 'top' %}
@@ -466,65 +463,36 @@
   };
 
   // ─── Dark Mode Management ───
-  const DARK_MODE_KEY = 'vfm_dark_mode';
-  
-  function getDarkModePreference() {
-    const stored = localStorage.getItem(DARK_MODE_KEY);
-    if (stored !== null) {
-      return stored === 'true';
-    }
-    // Check cookie as fallback
-    const cookies = document.cookie.split(';');
-    for (let cookie of cookies) {
-      const [name, value] = cookie.trim().split('=');
-      if (name === 'app_dark_mode') {
-        return value === '1';
-      }
-    }
-    return window.matchMedia('(prefers-color-scheme: dark)').matches;
-  }
-
-  function applyDarkMode(enabled) {
-    if (enabled) {
-      document.documentElement.classList.add('dark');
-    } else {
-      document.documentElement.classList.remove('dark');
-    }
-    
-    // Update localStorage
-    localStorage.setItem(DARK_MODE_KEY, enabled);
-    
-    // Update cookie for server-side access
-    document.cookie = `app_dark_mode=${enabled ? 1 : 0}; path=/; max-age=${60 * 60 * 24 * 365}; SameSite=Lax`;
-    
-    // Update meta theme-color
-    const metaThemeColor = document.querySelector('meta[name="theme-color"]');
-    if (metaThemeColor) {
-      metaThemeColor.content = enabled ? '#18181b' : '#ffffff';
-    }
-  }
-
-  function toggleDarkMode() {
+  // Same storage key ('app_dark_mode', in both localStorage and the cookie) and the same
+  // window.setVfmDarkMode / window.toggleTheme contract as vfmBatchProcessing/base.html,
+  // since both suites load the shared vfmBatchProcessing/js/topbar.js -- if the two bases
+  // disagree on function names or storage keys, the shared topbar's theme toggle silently
+  // fails on whichever suite doesn't match.
+  (function syncDarkModeState() {
     const isDark = document.documentElement.classList.contains('dark');
-    applyDarkMode(!isDark);
-    return !isDark;
-  }
-
-  // Initialize dark mode immediately to prevent FOUC
-  (function() {
-    const shouldBeDark = getDarkModePreference();
-    if (shouldBeDark) {
-      document.documentElement.classList.add('dark');
-      document.querySelector('meta[name="theme-color"]').content = '#18181b';
-    }
+    document.cookie = 'app_dark_mode=' + (isDark ? '1' : '0') + ';path=/;max-age=31536000;SameSite=Lax';
+    try { localStorage.setItem('app_dark_mode', isDark ? '1' : '0'); } catch (_) {}
+    const metaThemeColor = document.querySelector('meta[name="theme-color"]');
+    if (metaThemeColor) metaThemeColor.content = isDark ? '#18181b' : '#ffffff';
   })();
 
-  // Listen for system theme changes
+  window.setVfmDarkMode = function setVfmDarkMode(isDark) {
+    document.documentElement.classList.toggle('dark', Boolean(isDark));
+    document.cookie = 'app_dark_mode=' + (isDark ? '1' : '0') + ';path=/;max-age=31536000;SameSite=Lax';
+    try { localStorage.setItem('app_dark_mode', isDark ? '1' : '0'); } catch (_) {}
+    const metaThemeColor = document.querySelector('meta[name="theme-color"]');
+    if (metaThemeColor) metaThemeColor.content = isDark ? '#18181b' : '#ffffff';
+  };
+
+  window.toggleTheme = window.toggleDarkMode = function toggleTheme() {
+    window.setVfmDarkMode(!document.documentElement.classList.contains('dark'));
+  };
+
+  // Listen for system theme changes; only auto-switch if the user hasn't manually set a preference
   const darkModeMediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
   darkModeMediaQuery.addEventListener('change', (e) => {
-    // Only auto-switch if user hasn't manually set a preference
-    if (localStorage.getItem(DARK_MODE_KEY) === null) {
-      applyDarkMode(e.matches);
+    if (localStorage.getItem('app_dark_mode') === null) {
+      window.setVfmDarkMode(e.matches);
     }
   });
 
@@ -532,15 +500,22 @@
   function toggleDisclosure(btnId, panelId) {
     const panel = safeGetElement(panelId);
     const btn = safeGetElement(btnId);
-    
-    if (!panel || !btn) return;
-    
+
+    if (!panel) return;
+
+    // When the sidebar is collapsed there's no room to show a disclosure panel --
+    // jump straight to its first link instead (matches vfmBatchProcessing's sidebar).
+    if (document.body.classList.contains('sidebar-collapsed')) {
+      const firstLink = panel.querySelector('a[href]:not([href=""]):not([href="#"])');
+      if (firstLink) { window.location.href = firstLink.href; return; }
+    }
+
     const isOpen = panel.classList.toggle('open');
-    btn.setAttribute('aria-expanded', isOpen);
-    
-    const caretDown = btn.querySelector('.caret-down');
-    const caretRight = btn.querySelector('.caret-right');
-    
+    if (btn) btn.setAttribute('aria-expanded', isOpen);
+
+    const caretDown = btn && btn.querySelector('.caret-down');
+    const caretRight = btn && btn.querySelector('.caret-right');
+
     if (caretDown && caretRight) {
       caretDown.classList.toggle('hidden', !isOpen);
       caretRight.classList.toggle('hidden', isOpen);
@@ -621,42 +596,25 @@
     return tokenElement ? tokenElement.content : '';
   }
 
-  // Add CSRF token to all fetch requests
+  // Add CSRF token to all fetch requests (handles both plain-object headers and Headers instances)
   const originalFetch = window.fetch;
   window.fetch = function(url, options = {}) {
-    if (options.method && ['POST', 'PUT', 'DELETE', 'PATCH'].includes(options.method.toUpperCase())) {
-      options.headers = options.headers || {};
-      if (!options.headers['X-CSRFToken']) {
-        options.headers['X-CSRFToken'] = getCSRFToken();
+    const method = (options.method || 'GET').toUpperCase();
+    if (['POST', 'PUT', 'DELETE', 'PATCH'].includes(method)) {
+      const token = getCSRFToken();
+      if (options.headers instanceof Headers) {
+        if (!options.headers.has('X-CSRFToken')) {
+          options.headers.set('X-CSRFToken', token);
+        }
+      } else {
+        options.headers = { ...(options.headers || {}) };
+        if (!options.headers['X-CSRFToken']) {
+          options.headers['X-CSRFToken'] = token;
+        }
       }
     }
     return originalFetch.call(this, url, options);
   };
-
-  // ─── Performance Monitoring ───
-  window.addEventListener('load', () => {
-    const timing = performance.getEntriesByType('navigation')[0];
-    if (timing && timing.domContentLoadedEventEnd > 3000) {
-      console.warn('⚠️ Slow page load detected:', Math.round(timing.domContentLoadedEventEnd) + 'ms');
-    }
-    
-    // Log dark mode status
-    console.log(`🌙 Dark mode: ${document.documentElement.classList.contains('dark') ? 'ON' : 'OFF'}`);
-  });
-
-  // ─── Error Tracking ───
-  window.addEventListener('error', (e) => {
-    console.error('Global error:', {
-      message: e.message,
-      filename: e.filename,
-      line: e.lineno,
-      column: e.colno
-    });
-  });
-
-  window.addEventListener('unhandledrejection', (e) => {
-    console.error('Unhandled promise rejection:', e.reason);
-  });
 
   // ─── Active Navigation Detection ───
   (function() {
@@ -695,10 +653,8 @@
     }
   })();
 
-  // Expose toggleDarkMode globally for use in header/navbar buttons
-  window.toggleDarkMode = toggleDarkMode;
-
-  console.log('✅ VFM Digital System initialized');
+  // Note: window.toggleTheme / window.toggleDarkMode / window.setVfmDarkMode are already
+  // defined above, in the Dark Mode Management section.
 </script>
 {% block content_js %}{% endblock %}
 
