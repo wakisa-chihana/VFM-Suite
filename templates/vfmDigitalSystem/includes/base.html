@@ -11,34 +11,20 @@
 
   <title>{% block title %}VFM Digital System{% endblock %}</title>
 
-  <!-- Resource hints -->
   <link rel="preconnect" href="https://fonts.googleapis.com/"/>
   <link rel="preconnect" href="https://fonts.gstatic.com/" crossorigin/>
-  <link rel="dns-prefetch" href="//unpkg.com"/>
-  <link rel="dns-prefetch" href="//cdn.jsdelivr.net"/>
-
-  <!-- Optimized font loading -->
-  <link rel="preload" 
-        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" 
-        as="style" 
-        onload="this.onload=null;this.rel='stylesheet'"/>
-  <noscript>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"/>
-  </noscript>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
 
   <script>
-    // ─── Early theme/UI init (runs before first paint, avoids flash of wrong theme) ───
-    try {
-      if (localStorage.getItem('vfm_sidebar_collapsed') === '1') {
-        document.documentElement.classList.add('sidebar-collapsed-init');
-      }
-    } catch (_) {}
-
     (function () {
       try {
-        // Single storage key shared with vfmBatchProcessing (app_dark_mode) so the two
-        // suites' base templates -- and the shared topbar.js they both load -- agree on
-        // where dark-mode state lives.
+        if (localStorage.getItem('vfm_sidebar_collapsed') === '1') {
+          document.documentElement.classList.add('sidebar-collapsed-init');
+        }
+      } catch (_) {}
+    })();
+    (function () {
+      try {
         const saved = localStorage.getItem('app_dark_mode');
         const cookieDark = document.cookie.includes('app_dark_mode=1');
         const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
@@ -51,23 +37,39 @@
     })();
   </script>
 
-  <!-- Tailwind CSS -->
   <link rel="stylesheet" href="{% static 'vfmSuite/css/tailwind.css' %}">
-
-  <!-- Icon Libraries (defer non-critical, pinned versions for stability) -->
   <script src="https://unpkg.com/@phosphor-icons/web@2.1.1/src/index.js" defer></script>
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.44.0/dist/tabler-icons.min.css"/>
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"/>
-
   {% include "vfmDigitalSystem/includes/lib/others.html" %}
   {% include "vfmDigitalSystem/includes/lib/css.html" %}
-
   <link rel="stylesheet" href="{% static 'vfmBatchProcessing/css/topbar.css' %}">
   <script src="{% static 'vfmBatchProcessing/js/topbar.js' %}" defer></script>
 
-  <!-- Base styles -->
   <style>
-    /* Tailwind-first compatibility layer for legacy Bootstrap class names in vfmDigitalSystem */
+    :root { --color-accent:#18181b; --safe-area-bottom:env(safe-area-inset-bottom, 0px); }
+    html, body { height: 100%; }
+
+    /* Exact Batch Processing scrollbar look, applied to the real Digital scroll containers. */
+    ::-webkit-scrollbar { width: 4px; height: 4px; }
+    ::-webkit-scrollbar-track { background: #f4f4f5; }
+    ::-webkit-scrollbar-thumb { background: #d4d4d8; border-radius: 4px; }
+
+    [data-current] { background:white; border:1px solid #e4e4e7; border-radius:.5rem; color:#18181b; position:relative; }
+    .dark [data-current] { background:rgba(255,255,255,.07); border-color:transparent; }
+    [data-current]::before { content:''; position:absolute; left:-2px; top:50%; transform:translateY(-50%); width:3px; height:60%; background:linear-gradient(to bottom,#ff7051,#ea580c); border-radius:0 4px 4px 0; opacity:0; transition:opacity .3s ease-out; }
+    [data-current]:hover::before { opacity:1; }
+
+    .disclosure-panel { display:none; }
+    .disclosure-panel.open { display:block; animation:slideDown .3s ease-out; }
+    @keyframes slideDown { from { opacity:0; transform:translateY(-10px); } to { opacity:1; transform:translateY(0); } }
+    .page-transition { animation:fadeInUp .3s ease-out; }
+    @keyframes fadeInUp { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:translateY(0); } }
+
+    .switch-track { display:inline-flex; align-items:center; width:2rem; height:1.25rem; border-radius:9999px; background:#d4d4d8; transition:background .2s; position:relative; cursor:pointer; }
+    .switch-track[data-checked] { background:#18181b; }
+    .switch-thumb { width:.875rem; height:.875rem; border-radius:9999px; background:white; position:absolute; left:3px; transition:transform .2s; }
+    .switch-track[data-checked] .switch-thumb { transform:translateX(12px); }
+
+    /* Small Tailwind-compatible aliases still used by legacy Digital components. */
     .btn { display:inline-flex; align-items:center; justify-content:center; gap:.375rem; min-height:2rem; padding:.375rem .75rem; border:1px solid #d4d4d8; border-radius:.375rem; background:#fff; color:#3f3f46; font-size:.75rem; font-weight:600; line-height:1.1; text-decoration:none; cursor:pointer; transition:background-color .15s ease,border-color .15s ease,color .15s ease,transform .08s ease; }
     .btn:hover { background:#f4f4f5; color:#18181b; }
     .btn:active { transform:translateY(1px); }
@@ -75,49 +77,25 @@
     .btn-primary { background:#ea580c; border-color:#ea580c; color:#fff; }
     .btn-primary:hover { background:#c2410c; border-color:#c2410c; color:#fff; }
     .btn-outline-primary { color:#c2410c; border-color:#fdba74; background:#fff7ed; }
-    .btn-outline-primary:hover { background:#ffedd5; color:#9a3412; }
     .btn-outline-secondary { color:#52525b; border-color:#d4d4d8; background:#fff; }
-    .btn-outline-secondary:hover { background:#f4f4f5; color:#18181b; }
     .btn-outline-success { color:#15803d; border-color:#bbf7d0; background:#f0fdf4; }
     .btn-outline-success.active,.btn-outline-success:hover { background:#16a34a; border-color:#16a34a; color:#fff; }
     .btn-outline-danger { color:#b91c1c; border-color:#fecaca; background:#fef2f2; }
     .btn-outline-danger.active,.btn-outline-danger:hover { background:#dc2626; border-color:#dc2626; color:#fff; }
     .btn-link { border-color:transparent; background:transparent; padding-left:0; padding-right:0; color:#c2410c; }
-    .btn-link:hover { background:transparent; color:#9a3412; }
     .btn-close { width:1.75rem; height:1.75rem; border:0; border-radius:.375rem; background:transparent; color:#71717a; cursor:pointer; position:relative; }
     .btn-close::before { content:'×'; position:absolute; inset:0; display:grid; place-items:center; font-size:1.1rem; line-height:1; }
-    .btn-close:hover { background:#f4f4f5; color:#18181b; }
     .form-control,.form-select { display:block; width:100%; border:1px solid #d4d4d8; border-radius:.375rem; background:#fff; color:#18181b; padding:.45rem .65rem; font-size:.8125rem; line-height:1.35; outline:none; transition:border-color .15s ease,box-shadow .15s ease; }
     .form-control-sm,.form-select-sm { min-height:1.875rem; padding:.3rem .5rem; font-size:.75rem; }
     .form-control:focus,.form-select:focus { border-color:#fb923c; box-shadow:0 0 0 3px rgba(249,115,22,.14); }
-    .bg-light { background-color:#f8fafc !important; }
-    .small { font-size:.75rem; }
-    .fw-bold { font-weight:700; }
-    .text-secondary { color:#71717a; }
-    .text-decoration-none { text-decoration:none; }
-    .d-inline-flex { display:inline-flex; }
-    .align-items-center { align-items:center; }
-    .gap-1 { gap:.25rem; }
-    .p-0 { padding:0; }
-    .p-4 { padding:1rem; }
-    .py-0 { padding-top:0; padding-bottom:0; }
-    .py-2 { padding-top:.5rem; padding-bottom:.5rem; }
-    .px-1 { padding-left:.25rem; padding-right:.25rem; }
-    .px-3 { padding-left:.75rem; padding-right:.75rem; }
-    .m-auto { margin:auto; }
-    .me-2 { margin-right:.5rem; }
-    .mt-1 { margin-top:.25rem; }
-    .border-0 { border-width:0 !important; }
-    .border-bottom { border-bottom:1px solid #e4e4e7; }
-    .border-top { border-top:1px solid #e4e4e7; }
-    .shadow { box-shadow:0 16px 38px rgba(15,23,42,.12); }
-    .flex-grow-1 { flex-grow:1; }
+    .bg-light { background-color:#f8fafc!important; }
+    .small { font-size:.75rem; } .fw-bold{font-weight:700;} .text-secondary{color:#71717a;} .text-decoration-none{text-decoration:none;} .d-inline-flex{display:inline-flex;} .align-items-center{align-items:center;} .gap-1{gap:.25rem;} .p-0{padding:0;} .p-4{padding:1rem;} .py-0{padding-top:0;padding-bottom:0;} .py-2{padding-top:.5rem;padding-bottom:.5rem;} .px-1{padding-left:.25rem;padding-right:.25rem;} .px-3{padding-left:.75rem;padding-right:.75rem;} .m-auto{margin:auto;} .me-2{margin-right:.5rem;} .mt-1{margin-top:.25rem;} .border-0{border-width:0!important;} .border-bottom{border-bottom:1px solid #e4e4e7;} .border-top{border-top:1px solid #e4e4e7;} .shadow{box-shadow:0 16px 38px rgba(15,23,42,.12);} .flex-grow-1{flex-grow:1;}
     .dropdown-menu { display:none; position:absolute; z-index:50; min-width:10rem; padding:.35rem; margin-top:.25rem; border:1px solid #e4e4e7; border-radius:.375rem; background:#fff; box-shadow:0 18px 42px rgba(15,23,42,.14); }
     .dropdown-menu.show { display:block; }
     .modal { display:none; position:fixed; inset:0; z-index:10050; overflow:auto; background:rgba(15,23,42,.45); backdrop-filter:blur(4px); padding:1rem; }
     .modal.show { display:block; }
-    .modal-dialog { width:min(100%, 520px); margin:4rem auto; }
-    .modal-lg { width:min(100%, 760px); }
+    .modal-dialog { width:min(100%,520px); margin:4rem auto; }
+    .modal-lg { width:min(100%,760px); }
     .modal-dialog-centered { display:flex; align-items:center; min-height:calc(100vh - 8rem); }
     .modal-dialog-scrollable { max-height:calc(100vh - 4rem); }
     .modal-content { width:100%; overflow:hidden; border:1px solid #e4e4e7; border-radius:.5rem; background:#fff; color:#18181b; }
@@ -129,323 +107,51 @@
     .toast.show { display:block; }
     .dark .btn,.dark .form-control,.dark .form-select,.dark .modal-content,.dark .dropdown-menu { background:#18181b; border-color:#3f3f46; color:#f4f4f5; }
     .dark .btn:hover { background:#27272a; color:#fff; }
-    .dark .bg-light { background-color:#27272a !important; }
+    .dark .bg-light { background-color:#27272a!important; }
     .dark .border-bottom { border-bottom-color:#27272a; }
     .dark .border-top { border-top-color:#27272a; }
 
-    /* CSS Custom Properties */
-    :root {
-      --color-accent: #18181b;
-      --safe-area-bottom: env(safe-area-inset-bottom, 0px);
-    }
+    html.sidebar-collapsed-init [data-app-sidebar], body.sidebar-collapsed [data-app-sidebar] { width:3.25rem!important; padding:.75rem .35rem!important; gap:.8rem!important; align-items:center; overflow-x:hidden; }
+    html.sidebar-collapsed-init [data-app-sidebar] span, body.sidebar-collapsed [data-app-sidebar] span, html.sidebar-collapsed-init [data-app-sidebar] kbd, body.sidebar-collapsed [data-app-sidebar] kbd, html.sidebar-collapsed-init [data-app-sidebar] .sidebar-country, body.sidebar-collapsed [data-app-sidebar] .sidebar-country, html.sidebar-collapsed-init [data-app-sidebar] [data-user-menu] p, body.sidebar-collapsed [data-app-sidebar] [data-user-menu] p, html.sidebar-collapsed-init [data-app-sidebar] .caret-right, body.sidebar-collapsed [data-app-sidebar] .caret-right, html.sidebar-collapsed-init [data-app-sidebar] .caret-down, body.sidebar-collapsed [data-app-sidebar] .caret-down { display:none!important; }
+    html.sidebar-collapsed-init [data-app-sidebar] nav, body.sidebar-collapsed [data-app-sidebar] nav { width:100%; align-items:center; gap:.35rem!important; }
+    html.sidebar-collapsed-init [data-app-sidebar] a, body.sidebar-collapsed [data-app-sidebar] a, html.sidebar-collapsed-init [data-app-sidebar] button, body.sidebar-collapsed [data-app-sidebar] button { width:2.35rem!important; height:2.35rem!important; min-height:2.35rem!important; justify-content:center; align-items:center; padding:0!important; margin-left:auto!important; margin-right:auto!important; border-radius:.85rem!important; }
+    html.sidebar-collapsed-init [data-app-sidebar] a > div, body.sidebar-collapsed [data-app-sidebar] a > div, html.sidebar-collapsed-init [data-app-sidebar] button > div, body.sidebar-collapsed [data-app-sidebar] button > div { padding-left:0!important; padding-right:0!important; margin:0!important; }
+    html.sidebar-collapsed-init [data-app-sidebar] svg, body.sidebar-collapsed [data-app-sidebar] svg, html.sidebar-collapsed-init [data-app-sidebar] i, body.sidebar-collapsed [data-app-sidebar] i { width:1rem!important; height:1rem!important; margin:0!important; flex-shrink:0; }
+    html.sidebar-collapsed-init [data-app-sidebar] .sidebar-logo-expanded, body.sidebar-collapsed [data-app-sidebar] .sidebar-logo-expanded { display:none!important; }
+    html.sidebar-collapsed-init [data-app-sidebar] .sidebar-logo-collapsed, body.sidebar-collapsed [data-app-sidebar] .sidebar-logo-collapsed { display:block!important; width:2rem!important; height:auto!important; max-height:2.25rem; object-fit:contain; margin:0 auto!important; transform:rotate(-90deg); transform-origin:center; }
+    html.sidebar-collapsed-init [data-app-sidebar] .disclosure-panel, body.sidebar-collapsed [data-app-sidebar] .disclosure-panel { display:none!important; }
+    html.sidebar-collapsed-init #sidebarCollapseIcon, body.sidebar-collapsed #sidebarCollapseIcon { transform:rotate(180deg); }
 
-    /* Mobile viewport fix */
-    .min-h-screen {
-      min-height: 100vh;
-      min-height: -webkit-fill-available;
-    }
-
-    ::-webkit-scrollbar { width: 4px; height: 4px; }
-    ::-webkit-scrollbar-track { background: #f4f4f5; }
-    ::-webkit-scrollbar-thumb { background: #d4d4d8; border-radius: 4px; }
-
-    /* Active navigation state */
-    [data-current] {
-      background: white;
-      border: 1px solid #e4e4e7;
-      border-radius: .5rem;
-      color: #18181b;
-      position: relative;
-    }
-    
-    .dark [data-current] {
-      background: rgba(255, 255, 255, .07);
-      border-color: transparent;
-    }
-
-    /* Left bar indicator for active items */
-    [data-current]::before {
-      content: '';
-      position: absolute;
-      left: -2px;
-      top: 50%;
-      transform: translateY(-50%);
-      width: 3px;
-      height: 60%;
-      background: linear-gradient(to bottom, #ff7051, #ea580c);
-      border-radius: 0 4px 4px 0;
-      opacity: 0;
-      transition: opacity 0.3s ease-out;
-    }
-
-    [data-current]:hover::before { 
-      opacity: 1; 
-    }
-
-    /* Disclosure panels */
-    .disclosure-panel { 
-      display: none; 
-    }
-    
-    .disclosure-panel.open { 
-      display: block; 
-      animation: slideDown 0.3s ease-out;
-    }
-
-    @keyframes slideDown {
-      from {
-        opacity: 0;
-        transform: translateY(-10px);
-      }
-      to {
-        opacity: 1;
-        transform: translateY(0);
-      }
-    }
-
-    /* Page transitions */
-    .page-transition {
-      animation: fadeInUp 0.3s ease-out;
-    }
-
-    @keyframes fadeInUp {
-      from {
-        opacity: 0;
-        transform: translateY(10px);
-      }
-      to {
-        opacity: 1;
-        transform: translateY(0);
-      }
-    }
-
-    /* Switch/Toggle component */
-    .switch-track {
-      display: inline-flex; 
-      align-items: center;
-      width: 2rem; 
-      height: 1.25rem; 
-      border-radius: 9999px;
-      background: #d4d4d8; 
-      transition: background .2s;
-      position: relative; 
-      cursor: pointer;
-    }
-    
-    .switch-track[data-checked] { 
-      background: #18181b; 
-    }
-    
-    .switch-thumb {
-      width: .875rem; 
-      height: .875rem; 
-      border-radius: 9999px;
-      background: white; 
-      position: absolute; 
-      left: 3px;
-      transition: transform .2s;
-    }
-    
-    .switch-track[data-checked] .switch-thumb { 
-      transform: translateX(12px); 
-    }
-
-    /* Badge components */
-    .badge-red {
-      color: #b91c1c; 
-      background: rgba(248, 113, 113, .2); 
-      border-radius: .375rem; 
-      padding: 2px 8px; 
-      font-size: .75rem; 
-      font-weight: 500; 
-      display: inline-flex; 
-      white-space: nowrap; 
-    }
-    
-    .badge-green {
-      color: #166534; 
-      background: rgba(74, 222, 128, .2); 
-      border-radius: .375rem; 
-      padding: 2px 8px; 
-      font-size: .75rem; 
-      font-weight: 500; 
-      display: inline-flex; 
-      white-space: nowrap; 
-    }
-
-    /* Dark mode badges */
-    .dark .badge-red { 
-      color: #fca5a5; 
-      background: rgba(248, 113, 113, .15); 
-    }
-    
-    .dark .badge-green { 
-      color: #86efac; 
-      background: rgba(74, 222, 128, .15); 
-    }
-
-    /* VFM Digital topbar */
-    .pc-topbar header {
-      display: flex;
-      align-items: center;
-      justify-content: flex-end;
-      min-height: 3.5rem;
-      padding: 0.75rem 1.5rem;
-    }
-    
-    .pc-topbar .profile ul {
-      display: flex;
-      align-items: center;
-      gap: 1rem;
-      list-style: none;
-      margin: 0;
-      padding: 0;
-    }
-    
-    .pc-btn-outline {
-      font-size: 0.875rem;
-      font-weight: 500;
-      color: #3f3f46;
-      padding: 0.375rem 0.75rem;
-      border-radius: 0.5rem;
-      transition: background .15s;
-    }
-    
-    .pc-btn-outline:hover { 
-      background: rgba(24, 24, 27, .05); 
-    }
-    
-    .dark .pc-btn-outline { 
-      color: #e4e4e7; 
-    }
-    
-    .dark .pc-btn-outline:hover { 
-      background: rgba(255, 255, 255, .07); 
-    }
-
-    .pc-live-toggle {
-      display: flex;
-      align-items: center;
-      border: 1px solid #d4d4d8;
-      border-radius: 9999px;
-      padding: 0.25rem 0.75rem;
-      gap: 0.5rem;
-    }
-    
-    .dark .pc-live-toggle { 
-      border-color: rgba(63, 63, 70, .75); 
-    }
-
-    /* Touch target optimization */
-    @media (pointer: coarse) {
-      .nav-link, 
-      button:not(.no-min-size), 
-      .clickable {
-        min-height: 44px;
-        min-width: 44px;
-      }
-    }
-
-    /* Page search highlight */
-    .page-search-active { 
-      background: #fff3bf; 
-      transition: background 0.3s ease; 
-    }
-    
-    #topbarPageSearchResults button:hover { 
-      background-color: rgb(239, 244, 249); 
-    }
-
-    /* Focus styles for accessibility */
-    :focus-visible {
-      outline: 2px solid #2563eb;
-      outline-offset: 2px;
-    }
-
-    .dark :focus-visible {
-      outline-color: #60a5fa;
-    }
-
-    html.sidebar-collapsed-init [data-app-sidebar],
-    body.sidebar-collapsed [data-app-sidebar] {
-      width: 4.5rem !important;
-      padding-left: 0.75rem !important;
-      padding-right: 0.75rem !important;
-      overflow-x: hidden;
-    }
-    html.sidebar-collapsed-init [data-app-sidebar] span,
-    body.sidebar-collapsed [data-app-sidebar] span,
-    html.sidebar-collapsed-init [data-app-sidebar] kbd,
-    body.sidebar-collapsed [data-app-sidebar] kbd,
-    html.sidebar-collapsed-init [data-app-sidebar] .sidebar-country,
-    body.sidebar-collapsed [data-app-sidebar] .sidebar-country,
-    html.sidebar-collapsed-init [data-app-sidebar] [data-user-menu] p,
-    body.sidebar-collapsed [data-app-sidebar] [data-user-menu] p,
-    html.sidebar-collapsed-init [data-app-sidebar] .caret-right,
-    body.sidebar-collapsed [data-app-sidebar] .caret-right,
-    html.sidebar-collapsed-init [data-app-sidebar] .caret-down,
-    body.sidebar-collapsed [data-app-sidebar] .caret-down {
-      display: none !important;
-    }
-    html.sidebar-collapsed-init [data-app-sidebar] a,
-    body.sidebar-collapsed [data-app-sidebar] a,
-    html.sidebar-collapsed-init [data-app-sidebar] button,
-    body.sidebar-collapsed [data-app-sidebar] button {
-      justify-content: center;
-      padding-left: 0.5rem !important;
-      padding-right: 0.5rem !important;
-    }
-    html.sidebar-collapsed-init [data-app-sidebar] .disclosure-panel,
-    body.sidebar-collapsed [data-app-sidebar] .disclosure-panel { display: none !important; }
-    html.sidebar-collapsed-init #sidebarCollapseIcon,
-    body.sidebar-collapsed #sidebarCollapseIcon { transform: rotate(180deg); }
-
-    /* Reduced motion preferences */
-    @media (prefers-reduced-motion: reduce) {
-      *,
-      *::before,
-      *::after {
-        animation-duration: 0.01ms !important;
-        animation-iteration-count: 1 !important;
-        transition-duration: 0.01ms !important;
-      }
-    }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration:.01ms!important; animation-iteration-count:1!important; transition-duration:.01ms!important; } }
   </style>
 
   {% block extra_head %}{% endblock %}
 </head>
 
 <body class="font-sans text-zinc-400 antialiased bg-[rgb(239,244,249)] dark:bg-zinc-950 overflow-hidden transition-colors duration-200 {% block body_class %}{% endblock %}">
-
-<!-- Skip navigation link -->
-<a href="#main-content" 
-   class="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:z-50 
-          focus:px-4 focus:py-2 focus:bg-white focus:text-zinc-900 focus:rounded-lg 
-          focus:shadow-lg focus:outline-none focus:ring-2 focus:ring-orange-500">
-  Skip to main content
-</a>
+<a href="#main-content" class="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:z-50 focus:px-4 focus:py-2 focus:bg-white focus:text-zinc-900 focus:rounded-lg focus:shadow-lg focus:outline-none focus:ring-2 focus:ring-orange-500">Skip to main content</a>
 
 {% with active_layout=layout|default:"sidebar" fluid_enabled=fluid|default:False %}
-<div id="app" class="{% if active_layout == 'top' %}block{% else %}flex{% endif %} w-full h-screen overflow-hidden" data-layout="{{ active_layout|default:'sidebar' }}" data-fluid="{{ fluid_enabled|yesno:'true,false' }}">
-
+<div id="app" class="{% if active_layout == 'top' %}block{% else %}flex{% endif %} h-screen w-full overflow-hidden" data-layout="{{ active_layout|default:'sidebar' }}" data-fluid="{{ fluid_enabled|yesno:'true,false' }}">
   {% if active_layout == 'sidebar' %}
     {% include "vfmDigitalSystem/includes/sidebar.html" %}
   {% endif %}
 
-  <div data-main-content-shell class="flex-1 min-w-0 h-screen flex flex-col {% if active_layout == 'top' and fluid_enabled %}p-0 overflow-visible{% else %}p-3 sm:p-4 lg:p-5 overflow-hidden{% endif %} transition-all duration-300 ease-out">
-    <div class="flex-1 min-h-0 bg-transparent {% if active_layout == 'top' and fluid_enabled %}rounded-none shadow-none overflow-visible{% else %}rounded-2xl lg:rounded-3xl shadow-none overflow-y-auto overflow-x-hidden{% endif %} transition-colors duration-200">
-
-      {% include "vfmDigitalSystem/includes/header.html" %}
+  <div data-main-content-shell class="flex h-screen min-w-0 flex-1 flex-col {% if active_layout == 'top' and fluid_enabled %}p-0 overflow-visible{% else %}p-3 sm:p-4 lg:p-5 overflow-hidden{% endif %} transition-all duration-300 ease-out">
+    <div class="flex min-h-0 flex-1 flex-col bg-transparent {% if active_layout == 'top' and fluid_enabled %}rounded-none shadow-none overflow-visible{% else %}rounded-2xl lg:rounded-3xl shadow-none overflow-hidden{% endif %} transition-colors duration-200">
       {% if active_layout == 'top' %}
         {% include "vfmDigitalSystem/includes/topbar.html" %}
+      {% else %}
+        <div class="shrink-0">
+          {% include "vfmDigitalSystem/includes/header.html" %}
+        </div>
       {% endif %}
 
-      <main id="main-content" role="main" class="page-transition">
+      <main id="main-content" role="main" class="page-transition min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
         <div class="{% if active_layout == 'top' and fluid_enabled %}w-full px-3 sm:px-4 lg:px-6 pb-6 lg:pb-8{% else %}px-4 sm:px-6 lg:px-8 pb-6 lg:pb-8{% endif %}">
           {% block content %}{% endblock %}
         </div>
       </main>
-
     </div>
   </div>
 </div>
@@ -453,21 +159,12 @@
 
 {% include "vfmDigitalSystem/includes/lib/javascript.html" %}
 <script>
-  // ─── Utility Functions ───
   const safeGetElement = (id) => {
     const el = document.getElementById(id);
-    if (!el) {
-      console.warn(`Element #${id} not found in DOM`);
-    }
+    if (!el) console.warn(`Element #${id} not found in DOM`);
     return el;
   };
 
-  // ─── Dark Mode Management ───
-  // Same storage key ('app_dark_mode', in both localStorage and the cookie) and the same
-  // window.setVfmDarkMode / window.toggleTheme contract as vfmBatchProcessing/base.html,
-  // since both suites load the shared vfmBatchProcessing/js/topbar.js -- if the two bases
-  // disagree on function names or storage keys, the shared topbar's theme toggle silently
-  // fails on whichever suite doesn't match.
   (function syncDarkModeState() {
     const isDark = document.documentElement.classList.contains('dark');
     document.cookie = 'app_dark_mode=' + (isDark ? '1' : '0') + ';path=/;max-age=31536000;SameSite=Lax';
@@ -488,34 +185,23 @@
     window.setVfmDarkMode(!document.documentElement.classList.contains('dark'));
   };
 
-  // Listen for system theme changes; only auto-switch if the user hasn't manually set a preference
   const darkModeMediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
   darkModeMediaQuery.addEventListener('change', (e) => {
-    if (localStorage.getItem('app_dark_mode') === null) {
-      window.setVfmDarkMode(e.matches);
-    }
+    if (localStorage.getItem('app_dark_mode') === null) window.setVfmDarkMode(e.matches);
   });
 
-  // ─── Navigation & UI Functions ───
   function toggleDisclosure(btnId, panelId) {
     const panel = safeGetElement(panelId);
     const btn = safeGetElement(btnId);
-
     if (!panel) return;
-
-    // When the sidebar is collapsed there's no room to show a disclosure panel --
-    // jump straight to its first link instead (matches vfmBatchProcessing's sidebar).
     if (document.body.classList.contains('sidebar-collapsed')) {
       const firstLink = panel.querySelector('a[href]:not([href=""]):not([href="#"])');
       if (firstLink) { window.location.href = firstLink.href; return; }
     }
-
     const isOpen = panel.classList.toggle('open');
     if (btn) btn.setAttribute('aria-expanded', isOpen);
-
     const caretDown = btn && btn.querySelector('.caret-down');
     const caretRight = btn && btn.querySelector('.caret-right');
-
     if (caretDown && caretRight) {
       caretDown.classList.toggle('hidden', !isOpen);
       caretRight.classList.toggle('hidden', isOpen);
@@ -547,31 +233,25 @@
 
   applySidebarCollapse((() => { try { return localStorage.getItem('vfm_sidebar_collapsed') === '1'; } catch (_) { return false; } })());
 
-  // ─── User Menu ───
   function toggleUserMenu() {
     const dd = safeGetElement('userMenuDropdown');
     if (!dd) return;
-    
     const isHidden = dd.classList.toggle('hidden');
     dd.setAttribute('aria-expanded', !isHidden);
   }
 
-  function closeUserMenu(event) {
-    const dd = safeGetElement('userMenuDropdown');
+  document.addEventListener('click', function closeUserMenu(event) {
+    const dd = document.getElementById('userMenuDropdown');
     if (dd && !event.target.closest('[data-user-menu]')) {
       dd.classList.add('hidden');
       dd.setAttribute('aria-expanded', 'false');
     }
-  }
+  });
 
-  // Close menus on outside click
-  document.addEventListener('click', closeUserMenu);
-  
-  // Close menus on Escape key
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
-      const dd = safeGetElement('userMenuDropdown');
-      if (dd && !dd.classList.contains('hidden')) {
+      const dd = document.getElementById('userMenuDropdown');
+      if (dd) {
         dd.classList.add('hidden');
         dd.setAttribute('aria-expanded', 'false');
       }
@@ -590,53 +270,41 @@
     link.dataset.prefetched = '1';
   }, { passive: true });
 
-  // ─── CSRF Token Setup ───
   function getCSRFToken() {
     const tokenElement = document.querySelector('[name=csrf-token]');
     return tokenElement ? tokenElement.content : '';
   }
 
-  // Add CSRF token to all fetch requests (handles both plain-object headers and Headers instances)
   const originalFetch = window.fetch;
   window.fetch = function(url, options = {}) {
     const method = (options.method || 'GET').toUpperCase();
     if (['POST', 'PUT', 'DELETE', 'PATCH'].includes(method)) {
       const token = getCSRFToken();
       if (options.headers instanceof Headers) {
-        if (!options.headers.has('X-CSRFToken')) {
-          options.headers.set('X-CSRFToken', token);
-        }
+        if (!options.headers.has('X-CSRFToken')) options.headers.set('X-CSRFToken', token);
       } else {
         options.headers = { ...(options.headers || {}) };
-        if (!options.headers['X-CSRFToken']) {
-          options.headers['X-CSRFToken'] = token;
-        }
+        if (!options.headers['X-CSRFToken']) options.headers['X-CSRFToken'] = token;
       }
     }
     return originalFetch.call(this, url, options);
   };
 
-  // ─── Active Navigation Detection ───
-  (function() {
+  (function setActiveNavigation() {
     const currentPath = window.location.pathname;
     const navLinks = document.querySelectorAll('nav a[href], a[data-url-name]');
-
     let bestMatch = null;
     let bestLength = 0;
-
     navLinks.forEach(link => {
       const href = link.getAttribute('href');
       if (!href || href === '' || href === '#') return;
-
       if (currentPath.startsWith(href) && href.length > bestLength) {
         bestLength = href.length;
         bestMatch = link;
       }
     });
-
     if (bestMatch) {
       bestMatch.setAttribute('data-current', '');
-      
       const panel = bestMatch.closest('.disclosure-panel');
       if (panel) {
         panel.classList.add('open');
@@ -644,20 +312,14 @@
         if (btn) {
           btn.setAttribute('aria-expanded', 'true');
           btn.setAttribute('data-current', '');
-          const caretRight = btn.querySelector('.caret-right');
-          const caretDown = btn.querySelector('.caret-down');
-          if (caretRight) caretRight.classList.add('hidden');
-          if (caretDown) caretDown.classList.remove('hidden');
+          btn.querySelector('.caret-right')?.classList.add('hidden');
+          btn.querySelector('.caret-down')?.classList.remove('hidden');
         }
       }
     }
   })();
-
-  // Note: window.toggleTheme / window.toggleDarkMode / window.setVfmDarkMode are already
-  // defined above, in the Dark Mode Management section.
 </script>
 {% block content_js %}{% endblock %}
-
 {% block extra_scripts %}{% endblock %}
 </body>
 </html>
