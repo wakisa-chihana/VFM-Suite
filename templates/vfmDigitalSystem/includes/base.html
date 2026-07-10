@@ -418,7 +418,7 @@
   {% block extra_head %}{% endblock %}
 </head>
 
-<body class="font-sans text-zinc-400 antialiased bg-[#e6edf5] dark:bg-zinc-950 {% block body_class %}{% endblock %}">
+<body class="font-sans text-zinc-400 antialiased bg-[#e6edf5] dark:bg-zinc-950 overflow-hidden {% block body_class %}{% endblock %}">
 
 <!-- Skip navigation link -->
 <a href="#main-content" 
@@ -429,13 +429,13 @@
 </a>
 
 {% with active_layout=layout|default:"sidebar" fluid_enabled=fluid|default:False %}
-<div id="app" class="{% if active_layout == 'top' %}block{% else %}flex{% endif %} w-full min-h-screen" data-layout="{{ active_layout }}" data-fluid="{{ fluid_enabled|yesno:'true,false' }}">
+<div id="app" class="{% if active_layout == 'top' %}block{% else %}flex{% endif %} w-full h-screen overflow-hidden" data-layout="{{ active_layout }}" data-fluid="{{ fluid_enabled|yesno:'true,false' }}">
 
   {% if active_layout == 'sidebar' %}
     {% include "vfmDigitalSystem/includes/sidebar.html" %}
   {% endif %}
 
-  <div class="flex-1 min-w-0 flex flex-col {% if active_layout == 'top' and fluid_enabled %}p-0{% else %}p-3 sm:p-4 lg:p-5{% endif %} overflow-hidden">
+  <div class="flex-1 min-w-0 h-screen flex flex-col {% if active_layout == 'top' and fluid_enabled %}p-0{% else %}p-3 sm:p-4 lg:p-5{% endif %} overflow-hidden">
     <div class="flex-1 min-h-0 bg-white dark:bg-zinc-900 {% if active_layout == 'top' and fluid_enabled %}rounded-none shadow-none{% else %}rounded-2xl lg:rounded-3xl shadow-sm{% endif %} overflow-y-auto overflow-x-hidden">
 
       {% include "vfmDigitalSystem/includes/header.html" %}
