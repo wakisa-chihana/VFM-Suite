@@ -1,112 +1,164 @@
 <!-- CREATE SCHEDULE MODAL -->
-<div class="modal fade" id="createScheduleModal" tabindex="-1" aria-hidden="true">
-  <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
-    <div class="modal-content border-0 shadow">
-      <div class="modal-header bg-light border-bottom py-2 px-3">
-        <div>
-          <h6 class="modal-title fw-bold small">Create New Schedule</h6>
-          <small style="font-size: 0.65rem;" class="text-secondary">Configure rotation pattern and assign team members</small>
+<div class="modal fade" id="createScheduleModal" tabindex="-1" aria-hidden="true" aria-labelledby="createScheduleModalTitle">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable w-[min(92vw,1040px)] max-w-none">
+    <div class="modal-content overflow-hidden rounded-2xl border border-zinc-200 bg-white text-zinc-800 shadow-none dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100">
+      <div class="flex items-start justify-between gap-4 border-b border-zinc-200 bg-zinc-50 px-5 py-4 dark:border-zinc-800 dark:bg-zinc-900">
+        <div class="flex min-w-0 items-start gap-3">
+          <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-900/50 dark:bg-orange-950/30 dark:text-orange-300" aria-hidden="true">
+            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="3" y="4" width="18" height="18" rx="2"/>
+              <path d="M16 2v4M8 2v4M3 10h18M12 14v5M9.5 16.5h5"/>
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <h5 id="createScheduleModalTitle" class="m-0 text-base font-bold leading-6 text-zinc-900 dark:text-white">Create New Schedule</h5>
+            <p class="m-0 mt-1 max-w-3xl text-xs leading-5 text-zinc-500 dark:text-zinc-400">Configure the COB rotation pattern, coverage period, and ordered team sequence.</p>
+          </div>
         </div>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" style="font-size: 0.7rem;"></button>
+        <button type="button" class="btn-close shrink-0" data-bs-dismiss="modal" aria-label="Close" style="font-size:0.7rem;"></button>
       </div>
-      <div class="modal-body p-3">
-        <form id="createScheduleForm">
-          {% csrf_token %}
-          <div class="row g-2">
-            <div class="col-md-6">
-              <label class="form-label fw-medium" style="font-size: 0.7rem;">Schedule Name *</label>
-              <input type="text" name="name" class="form-control form-control-sm small" placeholder="e.g., Evening COB Duty" required>
-            </div>
-            <div class="col-md-6">
-              <label class="form-label fw-medium" style="font-size: 0.7rem;">Start Date *</label>
-              <div class="input-group input-group-sm">
-                <span class="input-group-text bg-white"><i class="ti ti-calendar" style="font-size: 0.7rem;"></i></span>
-                <input type="date" name="start_date" class="form-control form-control-sm small" required id="scheduleStartDate">
-              </div>
-              <small class="text-danger d-none" id="startDateError" style="font-size: 0.6rem; display: block; margin-top: 2px;"></small>
-            </div>
-            <div class="col-md-6">
-              <label class="form-label fw-medium" style="font-size: 0.7rem;">End Date *</label>
-              <div class="input-group input-group-sm">
-                <span class="input-group-text bg-white"><i class="ti ti-calendar" style="font-size: 0.7rem;"></i></span>
-                <input type="date" name="end_date" class="form-control form-control-sm small" required id="scheduleEndDate">
-              </div>
-              <small class="text-danger d-none" id="endDateError" style="font-size: 0.6rem; display: block; margin-top: 2px;"></small>
-            </div>
-            <div class="col-md-6">
-              <label class="form-label fw-medium" style="font-size: 0.7rem;">Rotation Type *</label>
-              <select class="form-select form-select-sm small" name="rotation_type" id="modalRotationType" required>
-                <option value="daily">Daily</option>
-                <option value="weekly" selected>Weekly</option>
-                <option value="biweekly">Bi-weekly</option>
-                <option value="monthly">Monthly</option>
-                <option value="custom">Custom Interval</option>
-              </select>
-            </div>
-            <div class="col-md-6" id="modalCustomDays" style="display: none;">
-              <label class="form-label fw-medium" style="font-size: 0.7rem;">Custom Days</label>
-              <input type="number" name="rotation_interval" class="form-control form-control-sm small" value="2" min="1" id="customDaysInput">
-            </div>
-            
-            <div class="col-12">
-              <label class="form-label fw-medium" style="font-size: 0.7rem;">Description</label>
-              <textarea name="description" class="form-control form-control-sm small" rows="2" placeholder="Optional description..."></textarea>
-            </div>
 
-            <div class="col-12">
-              <label class="form-label fw-medium" style="font-size: 0.7rem;">EOD Support - Officer Name</label>
-              <select class="form-select form-select-sm small" name="eod_support_officer" required>
-                <option value="">Select one officer...</option>
-              </select>
-              <small class="text-secondary d-block mt-1" style="font-size: 0.6rem;">Choose one person only for the EOD support column.</small>
-            </div>
-            
-            <!-- Members -->
-            <div class="col-12">
-              <label class="form-label fw-medium" style="font-size: 0.7rem;">Team Members Sequence</label>
-              <div id="memberSequence">
-                <div class="d-flex align-items-center gap-1 mb-1 member-row">
-                  <span class="badge bg-secondary rounded-pill" style="font-size: 0.55rem;">1</span>
-                  <select class="form-select form-select-sm small flex-grow-1" name="user[]">
-                    <option>Select team member...</option>
-                  </select>
-                  <input type="number" name="duration_days[]" class="form-control form-control-sm small" value="7" style="width: 55px;" min="1">
-                  <span class="text-secondary" style="font-size: 0.6rem;">d</span>
-                  <button class="btn btn-sm btn-outline-danger py-0 px-1 remove-member" style="font-size: 0.6rem;">×</button>
+      <form id="createScheduleForm">
+        {% csrf_token %}
+        <div class="max-h-[calc(100vh-16rem)] overflow-y-auto px-5 py-4">
+          <div class="grid grid-cols-1 gap-3 xl:grid-cols-[0.95fr_1.2fr]">
+            <section class="rounded-2xl border border-zinc-200 bg-white p-3.5 dark:border-zinc-800 dark:bg-zinc-900" aria-labelledby="createScheduleBasicsTitle">
+              <div class="mb-4 border-b border-zinc-100 pb-3 dark:border-zinc-800">
+                <span class="text-[10px] font-extrabold uppercase tracking-[0.16em] text-orange-700 dark:text-orange-400">Step 1</span>
+                <h6 id="createScheduleBasicsTitle" class="m-0 mt-1 text-sm font-bold text-zinc-900 dark:text-white">Schedule details</h6>
+                <p class="m-0 mt-1 text-xs leading-5 text-zinc-500 dark:text-zinc-400">Name the schedule and define the active coverage window.</p>
+              </div>
+
+              <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
+                <div class="md:col-span-2">
+                  <label for="createScheduleName" class="mb-1.5 block text-xs font-semibold text-zinc-700 dark:text-zinc-300">Schedule Name <span class="text-red-600" aria-hidden="true">*</span></label>
+                  <input id="createScheduleName" type="text" name="name" class="form-control form-control-sm small min-h-9 rounded-lg" placeholder="e.g., Evening COB Duty" required>
                 </div>
 
-              </div>
-              <button class="btn btn-sm btn-outline-primary small mt-1 py-0" id="addMember" type="button">
-                <i class="ti ti-plus me-1" style="font-size: 0.6rem;"></i>Add Member
-              </button>
-            </div>
-            
-            <div class="col-12">
-              <div class="row g-2">
-                <div class="col-md-4"><div class="form-check form-switch small"><input class="form-check-input" type="checkbox" name="auto_rotate" checked><label class="form-check-label" style="font-size: 0.65rem;">Auto-Rotation</label></div></div>
-                <div class="col-md-4"><div class="form-check form-switch small"><input class="form-check-input" type="checkbox" name="skip_weekends"><label class="form-check-label" style="font-size: 0.65rem;">Skip Weekends</label></div></div>
-                <div class="col-md-4"><div class="form-check form-switch small"><input class="form-check-input" type="checkbox" name="skip_holidays"><label class="form-check-label" style="font-size: 0.65rem;">Skip Holidays</label></div></div>
-              </div>
-            </div>
-          </div>
+                <div>
+                  <label for="scheduleStartDate" class="mb-1.5 block text-xs font-semibold text-zinc-700 dark:text-zinc-300">Start Date <span class="text-red-600" aria-hidden="true">*</span></label>
+                  <input type="date" name="start_date" class="form-control form-control-sm small min-h-9 rounded-lg" required id="scheduleStartDate">
+                  <small class="text-danger d-none mt-1 block text-[10px]" id="startDateError"></small>
+                </div>
 
-            <script>
-            // Ensure member selects are populated when modal opens
-            document.addEventListener('DOMContentLoaded', function() {
-              var createModal = document.getElementById('createScheduleModal');
-              if (!createModal) return;
-              createModal.addEventListener('show.bs.modal', function () {
-                if (window.scheduleManager && typeof window.scheduleManager.populateMemberSelects === 'function') {
-                  window.scheduleManager.populateMemberSelects();
-                }
-              });
+                <div>
+                  <label for="scheduleEndDate" class="mb-1.5 block text-xs font-semibold text-zinc-700 dark:text-zinc-300">End Date <span class="text-red-600" aria-hidden="true">*</span></label>
+                  <input type="date" name="end_date" class="form-control form-control-sm small min-h-9 rounded-lg" required id="scheduleEndDate">
+                  <small class="text-danger d-none mt-1 block text-[10px]" id="endDateError"></small>
+                </div>
+
+                <div>
+                  <label for="modalRotationType" class="mb-1.5 block text-xs font-semibold text-zinc-700 dark:text-zinc-300">Rotation Type <span class="text-red-600" aria-hidden="true">*</span></label>
+                  <select class="form-select form-select-sm small min-h-9 rounded-lg" name="rotation_type" id="modalRotationType" required>
+                    <option value="daily">Daily</option>
+                    <option value="weekly" selected>Weekly</option>
+                    <option value="biweekly">Bi-weekly</option>
+                    <option value="monthly">Monthly</option>
+                    <option value="custom">Custom Interval</option>
+                  </select>
+                </div>
+
+                <div id="modalCustomDays" style="display:none;">
+                  <label for="customDaysInput" class="mb-1.5 block text-xs font-semibold text-zinc-700 dark:text-zinc-300">Custom Days</label>
+                  <input type="number" name="rotation_interval" class="form-control form-control-sm small min-h-9 rounded-lg" value="2" min="1" id="customDaysInput">
+                </div>
+
+                <div class="md:col-span-2">
+                  <label for="createScheduleDescription" class="mb-1.5 block text-xs font-semibold text-zinc-700 dark:text-zinc-300">Description</label>
+                  <textarea id="createScheduleDescription" name="description" class="form-control form-control-sm small rounded-lg" rows="5" placeholder="Optional operational notes for this schedule..."></textarea>
+                </div>
+              </div>
+            </section>
+
+            <section class="rounded-2xl border border-zinc-200 bg-white p-3.5 dark:border-zinc-800 dark:bg-zinc-900" aria-labelledby="createScheduleCoverageTitle">
+              <div class="mb-4 border-b border-zinc-100 pb-3 dark:border-zinc-800">
+                <span class="text-[10px] font-extrabold uppercase tracking-[0.16em] text-orange-700 dark:text-orange-400">Step 2</span>
+                <h6 id="createScheduleCoverageTitle" class="m-0 mt-1 text-sm font-bold text-zinc-900 dark:text-white">Coverage and sequence</h6>
+                <p class="m-0 mt-1 text-xs leading-5 text-zinc-500 dark:text-zinc-400">Select the EOD support officer and arrange the rotation order.</p>
+              </div>
+
+              <div>
+                <label for="eodSupportOfficerSelect" class="mb-1.5 block text-xs font-semibold text-zinc-700 dark:text-zinc-300">EOD Support - Officer Name <span class="text-red-600" aria-hidden="true">*</span></label>
+                <select id="eodSupportOfficerSelect" class="form-select form-select-sm small min-h-9 rounded-lg" name="eod_support_officer" required>
+                  <option value="">Select one officer...</option>
+                </select>
+                <small class="mt-1.5 block text-[11px] leading-4 text-zinc-500 dark:text-zinc-400">Choose one person only for the EOD support column.</small>
+              </div>
+
+              <div class="mt-4 overflow-hidden rounded-2xl border border-zinc-200 dark:border-zinc-800">
+                <div class="flex items-center justify-between gap-3 border-b border-zinc-200 bg-zinc-50 px-3 py-3 dark:border-zinc-800 dark:bg-zinc-800/50">
+                  <div class="min-w-0">
+                    <label class="block text-xs font-bold text-zinc-800 dark:text-zinc-200">Team Members Sequence</label>
+                    <p class="m-0 mt-0.5 text-[11px] leading-4 text-zinc-500 dark:text-zinc-400">Order determines the generated rotation sequence.</p>
+                  </div>
+                  <button class="btn btn-sm btn-outline-primary small shrink-0 py-0" id="addMember" type="button">
+                    <i class="ti ti-plus me-1" style="font-size:0.6rem;"></i>Add Member
+                  </button>
+                </div>
+
+                <div id="memberSequence" class="grid max-h-72 gap-2 overflow-y-auto p-3">
+                  <div class="member-row grid grid-cols-[1.75rem_minmax(0,1fr)_6.5rem_1.75rem] items-center gap-2">
+                    <span class="flex h-6 w-6 items-center justify-center rounded-full bg-zinc-100 text-[11px] font-extrabold text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">1</span>
+                    <select class="form-select form-select-sm small min-h-9 rounded-lg" name="user[]">
+                      <option>Select team member...</option>
+                    </select>
+                    <div class="flex items-center gap-1.5">
+                      <input type="number" name="duration_days[]" class="form-control form-control-sm small min-h-9 rounded-lg text-center" value="7" min="1" aria-label="Duration in days">
+                      <span class="text-[11px] text-zinc-500 dark:text-zinc-400">days</span>
+                    </div>
+                    <button class="btn btn-sm btn-outline-danger py-0 px-1 remove-member" style="font-size:0.6rem;" type="button" aria-label="Remove member">×</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="mt-4 grid grid-cols-1 gap-2 md:grid-cols-3">
+                <label class="flex cursor-pointer items-start gap-2 rounded-xl border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-900">
+                  <input class="mt-0.5 accent-orange-600" type="checkbox" name="auto_rotate" checked>
+                  <span class="min-w-0">
+                    <strong class="block text-xs text-zinc-800 dark:text-zinc-200">Auto-Rotation</strong>
+                    <small class="mt-0.5 block text-[10px] leading-4 text-zinc-500 dark:text-zinc-400">Advance assignments automatically.</small>
+                  </span>
+                </label>
+                <label class="flex cursor-pointer items-start gap-2 rounded-xl border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-900">
+                  <input class="mt-0.5 accent-orange-600" type="checkbox" name="skip_weekends">
+                  <span class="min-w-0">
+                    <strong class="block text-xs text-zinc-800 dark:text-zinc-200">Skip Weekends</strong>
+                    <small class="mt-0.5 block text-[10px] leading-4 text-zinc-500 dark:text-zinc-400">Exclude Saturday and Sunday.</small>
+                  </span>
+                </label>
+                <label class="flex cursor-pointer items-start gap-2 rounded-xl border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-900">
+                  <input class="mt-0.5 accent-orange-600" type="checkbox" name="skip_holidays">
+                  <span class="min-w-0">
+                    <strong class="block text-xs text-zinc-800 dark:text-zinc-200">Skip Holidays</strong>
+                    <small class="mt-0.5 block text-[10px] leading-4 text-zinc-500 dark:text-zinc-400">Exclude configured public holidays.</small>
+                  </span>
+                </label>
+              </div>
+            </section>
+          </div>
+        </div>
+
+        <script>
+          // Ensure member selects are populated when modal opens
+          document.addEventListener('DOMContentLoaded', function() {
+            var createModal = document.getElementById('createScheduleModal');
+            if (!createModal) return;
+            createModal.addEventListener('show.bs.modal', function () {
+              if (window.scheduleManager && typeof window.scheduleManager.populateMemberSelects === 'function') {
+                window.scheduleManager.populateMemberSelects();
+              }
             });
-            </script>
-        </form>
-      </div>
-      <div class="modal-footer bg-light border-top py-2 px-3">
-        <button type="button" class="btn btn-outline-secondary btn-sm small" data-bs-dismiss="modal">Cancel</button>
-        <button type="submit" form="createScheduleForm" class="btn btn-sm small px-3" style="background-color: #C2410C; border-color: #C2410C; color: #fff;">Create Schedule</button>
+            createModal.addEventListener('shown.bs.modal', function () {
+              var first = document.getElementById('createScheduleName');
+              if (first) first.focus();
+            });
+          });
+        </script>
+      </form>
+
+      <div class="flex items-center justify-end gap-2 border-t border-zinc-200 bg-zinc-50 px-5 py-4 dark:border-zinc-800 dark:bg-zinc-900">
+        <button type="button" class="btn btn-outline-secondary btn-sm small min-w-28" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" form="createScheduleForm" class="btn btn-sm small min-w-36 px-4" style="background-color:#C2410C;border-color:#C2410C;color:#fff;">Create Schedule</button>
       </div>
     </div>
   </div>

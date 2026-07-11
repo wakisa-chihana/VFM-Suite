@@ -810,7 +810,7 @@ class ScheduleManager {
 
         const count = memberSequence.querySelectorAll('.member-row').length + 1;
         const row = document.createElement('div');
-        row.className = 'd-flex align-items-center gap-1 mb-1 member-row';
+        row.className = 'member-row grid grid-cols-[1.75rem_minmax(0,1fr)_6.5rem_1.75rem] items-center gap-2';
         
         // Get current rotation type to set default duration
         let rotationType = 'weekly';
@@ -821,13 +821,15 @@ class ScheduleManager {
         const defaultDays = this.getRotationDefaultDays(rotationType);
         
         row.innerHTML = `
-            <span class="badge bg-secondary rounded-pill" style="font-size: 0.55rem;">${count}</span>
-            <select class="form-select form-select-sm small flex-grow-1" name="user[]">
+            <span class="member-index flex h-6 w-6 items-center justify-center rounded-full bg-zinc-100 text-[11px] font-extrabold text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">${count}</span>
+            <select class="form-select form-select-sm small min-h-9 rounded-lg" name="user[]">
                 <option value="">Select team member...</option>
             </select>
-            <input type="number" class="form-control form-control-sm small" name="duration_days[]" value="${defaultDays}" style="width: 55px;" min="1">
-            <span class="text-secondary" style="font-size: 0.6rem;">d</span>
-            <button class="btn btn-sm btn-outline-danger py-0 px-1 remove-member" style="font-size: 0.6rem;">×</button>
+            <div class="flex items-center gap-1.5">
+                <input type="number" class="form-control form-control-sm small min-h-9 rounded-lg text-center" name="duration_days[]" value="${defaultDays}" min="1" aria-label="Duration in days">
+                <span class="text-[11px] text-zinc-500 dark:text-zinc-400">days</span>
+            </div>
+            <button class="btn btn-sm btn-outline-danger py-0 px-1 remove-member" style="font-size: 0.6rem;" type="button" aria-label="Remove member">×</button>
         `;
 
         memberSequence.appendChild(row);
@@ -840,7 +842,7 @@ class ScheduleManager {
     updateMemberNumbers() {
         const rows = document.querySelectorAll('.member-row');
         rows.forEach((row, index) => {
-            const badge = row.querySelector('.badge');
+            const badge = row.querySelector('.member-index, .badge');
             if (badge) badge.textContent = index + 1;
         });
     }

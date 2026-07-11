@@ -249,6 +249,10 @@
   .vfm-schedules-fallback-backdrop { position: fixed; inset: 0; z-index: 40; background: rgba(15,23,42,.38); backdrop-filter: blur(8px) saturate(115%); -webkit-backdrop-filter: blur(8px) saturate(115%); }
   .modal.show { display: block; overflow-x: hidden; overflow-y: auto; }
   .modal.show .modal-dialog { pointer-events: auto; }
+  #createScheduleModal .modal-dialog { width:min(92vw,1040px)!important; max-width:min(92vw,1040px)!important; margin:1.25rem auto!important; }
+  #createScheduleModal .modal-content { width:100%!important; max-width:none!important; overflow:hidden!important; }
+  #createScheduleModal .form-control,
+  #createScheduleModal .form-select { width:100%; }
 
   /* ─── Rotation skeleton ──────────────────────────────────────────────────── */
   .rotation-skel-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid #f4f4f5; }
@@ -334,6 +338,31 @@
   .vfm-schedules-page #overrideActionMenu,
   .vfm-schedules-page #quickActionsMenu,
   .vfm-schedules-page .__schedule-toast { box-shadow: none !important; }
+
+  .schedule-modal-body { padding: 0 !important; }
+  .schedule-modal-header { display:flex; align-items:flex-start; justify-content:space-between; gap:1rem; padding:1rem 1.125rem .875rem; border-bottom:1px solid #e4e4e7; background:linear-gradient(180deg,#fafafa,#fff); }
+  .dark .schedule-modal-header { border-bottom-color:#27272a; background:linear-gradient(180deg,#18181b,#18181b); }
+  .schedule-modal-title-row { display:flex; align-items:flex-start; gap:.75rem; min-width:0; }
+  .schedule-modal-icon { width:2.25rem; height:2.25rem; border-radius:.75rem; display:flex; align-items:center; justify-content:center; flex:0 0 auto; background:#fff7ed; color:#c2410c; border:1px solid #fed7aa; }
+  .dark .schedule-modal-icon { background:rgba(154,52,18,.24); color:#fb923c; border-color:rgba(251,146,60,.28); }
+  .schedule-modal-title { margin:0 0 .2rem; font-size:.95rem; line-height:1.25; font-weight:700; color:#18181b; }
+  .dark .schedule-modal-title { color:#fff; }
+  .schedule-modal-subtitle { margin:0; font-size:.75rem; line-height:1.45; color:#71717a; }
+  .dark .schedule-modal-subtitle { color:#a1a1aa; }
+  .schedule-modal-content { padding:1rem 1.125rem; }
+  .schedule-form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.75rem; }
+  .schedule-info-panel { display:flex; align-items:flex-start; gap:.5rem; border:1px solid #e4e4e7; background:#fafafa; border-radius:.75rem; padding:.65rem .75rem; }
+  .dark .schedule-info-panel { border-color:#3f3f46; background:#27272a; }
+  .schedule-modal-actions { display:flex; justify-content:flex-end; gap:.5rem; padding:.875rem 1.125rem 1rem; border-top:1px solid #e4e4e7; background:#fafafa; }
+  .dark .schedule-modal-actions { border-top-color:#27272a; background:#18181b; }
+  .schedule-modal-actions .btn-3d { min-width:7.5rem; }
+  .schedule-details-list { display:grid; grid-template-columns:1fr; gap:.625rem; }
+  .schedule-detail-row { display:grid; grid-template-columns:7rem minmax(0,1fr); align-items:start; gap:.75rem; padding:.65rem .75rem; border:1px solid #e4e4e7; border-radius:.75rem; background:#fff; }
+  .dark .schedule-detail-row { border-color:#27272a; background:#18181b; }
+  .schedule-detail-label { font-size:.625rem; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:#a1a1aa; }
+  .schedule-detail-value { min-width:0; font-size:.8125rem; color:#27272a; }
+  .dark .schedule-detail-value { color:#f4f4f5; }
+  @media (max-width: 640px) { .schedule-form-grid, .schedule-detail-row { grid-template-columns:1fr; } .schedule-modal-actions { flex-direction:column-reverse; } .schedule-modal-actions .btn-3d, .schedule-modal-actions .btn { width:100%; } }
 </style>
 {% endblock %}
 
@@ -770,20 +799,23 @@
   data-bs-backdrop="static" data-bs-keyboard="false">
   <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable" style="max-width:620px;">
     <div class="modal-content border-0 shadow bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-200">
-      <div class="modal-body p-4">
-        <div class="d-flex align-items-start gap-3 mb-3">
-          <div class="bg-amber-100 dark:bg-amber-900/30 rounded-circle d-flex align-items-center justify-content-center" style="width:42px;height:42px;flex:0 0 auto;">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#d97706" stroke-width="2">
-              <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
-              <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
-            </svg>
-          </div>
-          <div class="flex-grow-1">
-            <h5 id="overrideModalTitle" class="fw-bold mb-2 text-zinc-800 dark:text-white">Temporary Override</h5>
-            <p class="text-zinc-500 dark:text-zinc-400 small mb-0" style="line-height:1.6;">Replace current assignee for specified dates</p>
+      <div class="modal-body schedule-modal-body">
+        <div class="schedule-modal-header">
+          <div class="schedule-modal-title-row">
+            <div class="schedule-modal-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
+                <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+              </svg>
+            </div>
+            <div class="min-w-0">
+              <h5 id="overrideModalTitle" class="schedule-modal-title">Temporary Override</h5>
+              <p class="schedule-modal-subtitle">Replace the scheduled assignee for a defined date range.</p>
+            </div>
           </div>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close" style="font-size:0.7rem;"></button>
         </div>
+        <div class="schedule-modal-content">
         <form id="overrideForm" class="space-y-3" novalidate>
           <input type="hidden" name="override_id" id="overrideIdField" value="">
           <input type="hidden" name="updated_at" id="overrideUpdatedAtField" value="">
@@ -836,7 +868,7 @@
               <option value="Training">Training</option>
             </select>
           </div>
-          <div class="bg-zinc-50 dark:bg-zinc-800 rounded-lg p-2.5 flex items-start gap-2">
+          <div class="schedule-info-panel">
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="2" class="mt-0.5 flex-shrink-0">
               <circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>
             </svg>
@@ -849,11 +881,12 @@
               <span id="overrideFormErrorText">Something went wrong. Please try again.</span>
             </div>
           </div>
-          <div class="d-flex gap-2 mt-4">
-            <button type="button" class="btn-3d btn-3d-secondary flex-grow-1" data-bs-dismiss="modal">Cancel</button>
-            <button type="submit" form="overrideForm" id="overrideSubmitBtn" class="btn-3d btn-3d-primary flex-grow-1">Apply Override</button>
-          </div>
         </form>
+        </div>
+        <div class="schedule-modal-actions">
+          <button type="button" class="btn-3d btn-3d-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" form="overrideForm" id="overrideSubmitBtn" class="btn-3d btn-3d-primary">Apply Override</button>
+        </div>
       </div>
     </div>
   </div>
@@ -889,14 +922,20 @@
   data-bs-backdrop="static" data-bs-keyboard="false">
   <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable" style="max-width:760px;">
     <div class="modal-content border-0 shadow bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-200">
-      <div class="modal-body p-4">
-        <div class="d-flex align-items-start justify-content-between gap-3 mb-3">
-          <div>
-            <h5 id="swapModalTitle" class="fw-bold mb-2 text-zinc-800 dark:text-white">Swap Schedule Coverage</h5>
-            <p class="text-zinc-500 dark:text-zinc-400 small mb-0" style="line-height:1.6;">Choose a mode, preview the result, then execute the swap.</p>
+      <div class="modal-body schedule-modal-body">
+        <div class="schedule-modal-header">
+          <div class="schedule-modal-title-row">
+            <div class="schedule-modal-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 3h5v5M8 3H3v5M21 16v5h-5M3 16v5h5"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+            </div>
+            <div class="min-w-0">
+              <h5 id="swapModalTitle" class="schedule-modal-title">Swap Schedule Coverage</h5>
+              <p class="schedule-modal-subtitle">Choose a mode, preview the result, then execute the swap.</p>
+            </div>
           </div>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close" style="font-size:0.7rem;"></button>
         </div>
+        <div class="schedule-modal-content">
         <form id="swapForm" class="space-y-3" novalidate>
           <div>
             <label class="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1" for="swapScheduleSelect">Schedule</label>
@@ -971,7 +1010,8 @@
             </div>
           </div>
         </form>
-        <div class="d-flex flex-wrap gap-2 justify-content-end mt-4">
+        </div>
+        <div class="schedule-modal-actions">
           <button type="button" class="btn-3d btn-3d-secondary" data-bs-dismiss="modal">Cancel</button>
           <button type="button" id="swapPreviewBtn" class="btn-3d btn-3d-secondary">Preview Swap</button>
           <button type="submit" form="swapForm" id="swapExecuteBtn" disabled title="Run a successful preview first" class="btn-3d btn-3d-primary">Execute Swap</button>
@@ -986,9 +1026,10 @@
   aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false">
   <div class="modal-dialog modal-dialog-centered" style="max-width:460px;">
     <div class="modal-content border-0 shadow bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-200">
-      <div class="modal-body p-4">
+      <div class="modal-body schedule-modal-body">
+        <div class="schedule-modal-content">
         <div class="d-flex align-items-start gap-3">
-          <div class="bg-amber-100 dark:bg-amber-900/30 rounded-circle d-flex align-items-center justify-content-center" style="width:42px;height:42px;flex:0 0 auto;">
+          <div class="schedule-modal-icon">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#d97706" stroke-width="2">
               <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
               <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
@@ -999,9 +1040,10 @@
             <p class="text-zinc-500 dark:text-zinc-400 small mb-0" id="scheduleActionConfirmBody" style="line-height:1.6;">Are you sure?</p>
           </div>
         </div>
-        <div class="d-flex gap-2 mt-4">
-          <button type="button" class="btn-3d btn-3d-secondary flex-grow-1" data-bs-dismiss="modal">Cancel</button>
-          <button type="button" class="btn-3d btn-3d-primary flex-grow-1" id="scheduleActionConfirmBtn">Confirm &amp; Continue</button>
+        </div>
+        <div class="schedule-modal-actions">
+          <button type="button" class="btn-3d btn-3d-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="button" class="btn-3d btn-3d-primary" id="scheduleActionConfirmBtn">Confirm &amp; Continue</button>
         </div>
       </div>
     </div>
@@ -1012,39 +1054,47 @@
 <div class="modal fade" id="eventDetailsModal" tabindex="-1" aria-labelledby="eventDetailsTitle" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered" style="max-width:420px;">
     <div class="modal-content border-0 shadow bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-200">
-      <div class="modal-body p-4">
-        <div class="d-flex align-items-start justify-content-between gap-3 mb-3">
-          <div>
-            <h5 class="fw-bold mb-2 text-zinc-800 dark:text-white" id="eventDetailsTitle">Event Details</h5>
-            <p class="text-zinc-500 dark:text-zinc-400 small mb-0" id="eventDetailsSubtitle" style="line-height:1.6;">Schedule information</p>
+      <div class="modal-body schedule-modal-body">
+        <div class="schedule-modal-header">
+          <div class="schedule-modal-title-row">
+            <div class="schedule-modal-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+            </div>
+            <div class="min-w-0">
+              <h5 class="schedule-modal-title" id="eventDetailsTitle">Event Details</h5>
+              <p class="schedule-modal-subtitle" id="eventDetailsSubtitle">Schedule information</p>
+            </div>
           </div>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close" style="font-size:0.7rem;"></button>
         </div>
-        <div class="space-y-3">
-          <div>
-            <span class="text-[0.625rem] text-zinc-500 dark:text-zinc-400 block" id="eventDetailsNameLabel">Operator</span>
-            <strong class="text-sm text-zinc-800 dark:text-white" id="eventDetailsNameValue"></strong>
+        <div class="schedule-modal-content">
+        <div class="schedule-details-list">
+          <div class="schedule-detail-row">
+            <span class="schedule-detail-label" id="eventDetailsNameLabel">Operator</span>
+            <strong class="schedule-detail-value" id="eventDetailsNameValue"></strong>
           </div>
-          <div>
-            <span class="text-[0.625rem] text-zinc-500 dark:text-zinc-400 block" id="eventDetailsRoleLabel">Role</span>
-            <strong class="text-sm text-zinc-800 dark:text-white" id="eventDetailsRole"></strong>
+          <div class="schedule-detail-row">
+            <span class="schedule-detail-label" id="eventDetailsRoleLabel">Role</span>
+            <strong class="schedule-detail-value" id="eventDetailsRole"></strong>
           </div>
-          <div>
-            <span class="text-[0.625rem] text-zinc-500 dark:text-zinc-400 block">Type</span>
-            <span class="inline-block px-2 py-0.5 text-[0.625rem] font-medium bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 rounded-full mt-0.5" id="eventDetailsType"></span>
+          <div class="schedule-detail-row">
+            <span class="schedule-detail-label">Type</span>
+            <span class="schedule-detail-value"><span class="inline-block px-2 py-0.5 text-[0.625rem] font-medium bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 rounded-full" id="eventDetailsType"></span></span>
           </div>
-          <div>
-            <span class="text-[0.625rem] text-zinc-500 dark:text-zinc-400 block">Period</span>
-            <strong class="text-sm text-zinc-800 dark:text-white" id="eventDetailsPeriod"></strong>
+          <div class="schedule-detail-row">
+            <span class="schedule-detail-label">Period</span>
+            <strong class="schedule-detail-value" id="eventDetailsPeriod"></strong>
           </div>
           <div class="bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-lg px-3 py-2">
             <p class="text-xs text-zinc-600 dark:text-zinc-400" id="eventDetailsNote"></p>
           </div>
         </div>
-        <div class="d-flex gap-2 mt-4">
-          <button id="eventDetailsModifyBtn" class="hidden btn-3d btn-3d-amber flex-grow-1">Modify Override</button>
-          <button id="eventDetailsDeleteBtn" class="hidden btn-3d btn-3d-danger flex-grow-1">Delete Override</button>
-          <button type="button" class="btn-3d btn-3d-secondary flex-grow-1" data-bs-dismiss="modal">Close</button>
+        </div>
+        </div>
+        <div class="schedule-modal-actions">
+          <button id="eventDetailsModifyBtn" class="hidden btn-3d btn-3d-amber">Modify Override</button>
+          <button id="eventDetailsDeleteBtn" class="hidden btn-3d btn-3d-danger">Delete Override</button>
+          <button type="button" class="btn-3d btn-3d-secondary" data-bs-dismiss="modal">Close</button>
         </div>
       </div>
     </div>
