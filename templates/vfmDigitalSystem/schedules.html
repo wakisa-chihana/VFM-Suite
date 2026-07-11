@@ -235,14 +235,20 @@
 
   /* ─── Bootstrap modal overrides ─────────────────────────────────────────── */
   .modal-backdrop.show {
-    background: rgba(0,0,0,0.45) !important;
-    backdrop-filter: blur(12px) saturate(130%);
-    -webkit-backdrop-filter: blur(12px) saturate(130%);
-    z-index: 1050 !important; /* standard Bootstrap backdrop z-index */
+    background: rgba(15,23,42,0.38) !important;
+    backdrop-filter: blur(8px) saturate(115%);
+    -webkit-backdrop-filter: blur(8px) saturate(115%);
+    z-index: 40 !important;
     opacity: 1;
   }
-  .modal { z-index: 1060 !important; } /* standard Bootstrap modal z-index */
-  .modal-content { animation: modalSlideIn 0.2s ease-out; border-radius: 0.75rem !important; }
+  .modal { z-index: 50 !important; }
+  .modal-content { animation: modalSlideIn 0.2s ease-out; border-radius: 0.875rem !important; box-shadow: none !important; border: 1px solid #e4e4e7 !important; }
+  .dark .modal-content { border-color: #3f3f46 !important; }
+  .modal-dialog { margin: 1.25rem auto !important; }
+  .modal-body { max-height: calc(100vh - 3rem); overflow-y: auto; }
+  .vfm-schedules-fallback-backdrop { position: fixed; inset: 0; z-index: 40; background: rgba(15,23,42,.38); backdrop-filter: blur(8px) saturate(115%); -webkit-backdrop-filter: blur(8px) saturate(115%); }
+  .modal.show { display: block; overflow-x: hidden; overflow-y: auto; }
+  .modal.show .modal-dialog { pointer-events: auto; }
 
   /* ─── Rotation skeleton ──────────────────────────────────────────────────── */
   .rotation-skel-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid #f4f4f5; }
@@ -310,21 +316,39 @@
   .btn-3d-amber { background: linear-gradient(to bottom, #fbbf24, #f59e0b, #d97706); border-color: #b45309; border-top-color: rgba(253,230,138,0.4); color: #ffffff; box-shadow: 0 1.5px 3px rgba(245,158,11,0.2), inset 0 1px 0 rgba(255,255,255,0.3); }
   .btn-3d-amber:hover { background: linear-gradient(to bottom, #fcd34d, #fbbf24); filter: brightness(1.02); transform: translateY(-0.5px); }
   .btn-3d-amber:active { transform: translateY(1.5px); box-shadow: inset 0 1.5px 3px rgba(0,0,0,0.25); }
+
+  /* ─── Flat enterprise surfaces ──────────────────────────────────────────── */
+  .vfm-schedules-page .shadow,
+  .vfm-schedules-page .shadow-sm,
+  .vfm-schedules-page .shadow-md,
+  .vfm-schedules-page .shadow-lg,
+  .vfm-schedules-page .shadow-xl,
+  .vfm-schedules-page .shadow-2xl,
+  .vfm-schedules-page .hover\:shadow-sm:hover,
+  .vfm-schedules-page .hover\:shadow-md:hover { box-shadow: none !important; }
+  .vfm-schedules-page .transition-shadow { transition-property: border-color, background-color, color !important; }
+  .vfm-schedules-page .stat-card { background-image: linear-gradient(180deg, rgba(250,250,250,.65), rgba(255,255,255,0)); }
+  .dark .vfm-schedules-page .stat-card { background-image: linear-gradient(180deg, rgba(39,39,42,.45), rgba(24,24,27,0)); }
+  .vfm-schedules-page .modal-content,
+  .vfm-schedules-page .override-confirm-modal,
+  .vfm-schedules-page #overrideActionMenu,
+  .vfm-schedules-page #quickActionsMenu,
+  .vfm-schedules-page .__schedule-toast { box-shadow: none !important; }
 </style>
 {% endblock %}
 
 {% block content %}
-<div class="max-w-[1600px] mx-auto px-3 py-3">
+<div class="vfm-schedules-page max-w-[1600px] mx-auto px-3 py-3">
 
   <!-- TOP BAR
        FIX: z-index dropped from 99999 → 100 (page chrome, below modals at 1050+) -->
   <div class="animate-element-run [animation-delay:350ms] flex items-center justify-between flex-wrap gap-2 mb-3 no-print"
-       style="position: relative; z-index: 100;">
+       style="position: relative; z-index: 10;">
     <div class="ml-auto flex items-center gap-2 justify-end flex-wrap">
 
       <!-- Quick Actions dropdown
            FIX: z-index dropped from 999999 → 200 (dropdown, below modals at 1050+) -->
-      <div style="position: relative; z-index: 200;" id="quickActionsDropdown">
+      <div style="position: relative; z-index: 20;" id="quickActionsDropdown">
         <button type="button" id="quickActionsToggle" aria-haspopup="true" aria-expanded="false"
           aria-controls="quickActionsMenu" class="btn-3d btn-3d-secondary">
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-zinc-500 dark:text-zinc-400">
@@ -335,8 +359,8 @@
         </button>
         <!-- FIX: inline z-index dropped from 999999 → 200 -->
         <div id="quickActionsMenu" role="menu" hidden
-          class="absolute right-0 top-full mt-2 w-60 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 rounded-xl shadow-xl py-1 overflow-hidden animate-fadeIn"
-          style="z-index: 200;">
+          class="absolute right-0 top-full mt-2 w-60 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 rounded-xl py-1 overflow-hidden animate-fadeIn"
+          style="z-index: 20;">
           <a href="{% url 'vfmDigitalSystem:schedules_export_excel' %}" role="menuitem" tabindex="-1"
             class="flex items-center gap-2 px-3.5 py-2 text-xs text-zinc-600 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors">
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#166534" stroke-width="2">
@@ -572,8 +596,7 @@
   </div>
 
   <!-- ─── Calendar ────────────────────────────────────────────────────────── -->
-  <div class="animate-calendar-reveal bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl overflow-hidden mb-3 shadow-sm hover:shadow-md transition-shadow duration-300"
-    style="animation: calendarGlow 4s ease-in-out infinite;">
+  <div class="animate-calendar-reveal bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl overflow-hidden mb-3 transition-colors duration-300">
     <div class="relative flex items-center justify-between px-5 py-3 border-b border-zinc-100 dark:border-zinc-800 bg-gradient-to-r from-zinc-50/80 via-white to-zinc-50/80 dark:from-zinc-900 dark:via-zinc-900 dark:to-zinc-800/50">
       <div class="flex items-center gap-4">
         <h5 class="text-base font-bold text-zinc-800 dark:text-white tracking-tight" id="monthYearTitle">
@@ -1099,6 +1122,9 @@
 
       var el = document.createElement('div');
       el.className = '__schedule-toast toast-' + type;
+      el.style.position = 'fixed';
+      el.style.right = '1rem';
+      el.style.bottom = '1rem';
       el.setAttribute('role', 'status');
       el.setAttribute('aria-live', type === 'error' ? 'assertive' : 'polite');
       el.innerHTML =
@@ -1147,15 +1173,86 @@
       if (!el || !window.bootstrap || !bootstrap.Modal) return null;
       return bootstrap.Modal.getOrCreateInstance(el);
     }
-    function showModal(id) { var m = getBootstrapModal(id); if (m) m.show(); }
+    var lastFocusedBeforeModal = null;
+    function ensureFallbackBackdrop() {
+      var backdrop = document.querySelector('.vfm-schedules-fallback-backdrop');
+      if (!backdrop) {
+        backdrop = document.createElement('div');
+        backdrop.className = 'vfm-schedules-fallback-backdrop';
+        backdrop.setAttribute('data-fallback-modal-backdrop', '');
+        document.body.appendChild(backdrop);
+      }
+      return backdrop;
+    }
+    function removeFallbackBackdrop() {
+      var backdrop = document.querySelector('.vfm-schedules-fallback-backdrop');
+      if (backdrop) backdrop.remove();
+    }
+    function focusFirstModalControl(el) {
+      var target = el.querySelector('[autofocus], input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), a[href]');
+      setTimeout(function () { (target || el).focus && (target || el).focus(); }, 40);
+    }
+    function fallbackShowModal(el) {
+      if (!el) return;
+      lastFocusedBeforeModal = document.activeElement;
+      ensureFallbackBackdrop().addEventListener('click', function () {
+        if (el.getAttribute('data-bs-backdrop') !== 'static' && el.id) hideModal(el.id);
+      }, { once: true });
+      el.style.display = 'block';
+      el.removeAttribute('aria-hidden');
+      el.setAttribute('aria-modal', 'true');
+      el.setAttribute('role', el.getAttribute('role') || 'dialog');
+      el.tabIndex = -1;
+      el.classList.add('show');
+      document.body.classList.add('modal-open');
+      focusFirstModalControl(el);
+      el.dispatchEvent(new Event('shown.bs.modal'));
+    }
+    function fallbackHideModal(el) {
+      if (!el) return;
+      el.classList.remove('show');
+      el.style.display = 'none';
+      el.setAttribute('aria-hidden', 'true');
+      el.removeAttribute('aria-modal');
+      removeFallbackBackdrop();
+      document.body.classList.remove('modal-open');
+      el.dispatchEvent(new Event('hidden.bs.modal'));
+      if (lastFocusedBeforeModal && typeof lastFocusedBeforeModal.focus === 'function') lastFocusedBeforeModal.focus();
+      lastFocusedBeforeModal = null;
+    }
+    function showModal(id) {
+      var el = document.getElementById(id);
+      if (!el) { console.warn('[SchedulePage] Modal #' + id + ' not found'); return; }
+      var m = getBootstrapModal(id);
+      if (m) m.show(); else fallbackShowModal(el);
+    }
     function hideModal(id) {
       var active = document.activeElement;
       var modalEl = document.getElementById(id);
       if (active && modalEl && modalEl.contains(active) && typeof active.blur === 'function') active.blur();
-      var m = getBootstrapModal(id); if (m) m.hide();
+      var m = getBootstrapModal(id);
+      if (m) m.hide(); else fallbackHideModal(modalEl);
     }
     window.showScheduleModal = showModal;
     window.hideScheduleModal = hideModal;
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape') return;
+      var openModal = document.querySelector('.modal.show');
+      if (openModal && openModal.id && openModal.getAttribute('data-bs-keyboard') !== 'false') hideModal(openModal.id);
+    });
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Tab') return;
+      var openModal = document.querySelector('.modal.show');
+      if (!openModal) return;
+      var focusable = Array.from(openModal.querySelectorAll('a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), [tabindex]:not([tabindex="-1"])')).filter(function (el) { return el.offsetParent !== null; });
+      if (!focusable.length) return;
+      var first = focusable[0];
+      var last = focusable[focusable.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    });
 
     function confirmAction(title, body) {
       return new Promise(function (resolve) {
@@ -1732,7 +1829,7 @@
             });
             return;
           }
-          showModal(modalId);
+          fetchSchedulesAndUsers().finally(function () { showModal(modalId); });
         });
         toggle.addEventListener('keydown', function (e) {
           if (e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ') {
@@ -1753,6 +1850,24 @@
         document.addEventListener('click', function (e) { if (dropdown && !dropdown.contains(e.target)) closeMenu(); });
       }
       if (menu) menu.querySelectorAll('[data-modal-action]').forEach(function (btn) { btn.setAttribute('tabindex', '-1'); });
+    }
+
+    /* ─── Bootstrap data API fallback ───────────────────────────────────── */
+    function initModalFallbacks() {
+      document.querySelectorAll('[data-bs-toggle="modal"][data-bs-target]').forEach(function (trigger) {
+        trigger.addEventListener('click', function (e) {
+          var target = trigger.getAttribute('data-bs-target');
+          if (!target) return;
+          e.preventDefault();
+          fetchSchedulesAndUsers().finally(function () { showModal(target.replace(/^#/, '')); });
+        });
+      });
+      document.querySelectorAll('[data-bs-dismiss="modal"]').forEach(function (trigger) {
+        trigger.addEventListener('click', function () {
+          var modal = trigger.closest('.modal');
+          if (modal && modal.id) hideModal(modal.id);
+        });
+      });
     }
 
     /* ─── Keyboard shortcuts ────────────────────────────────────────────── */
@@ -1961,6 +2076,7 @@
       initSwapMode();
       initSwapScheduleChange();
       initQuickActions();
+      initModalFallbacks();
       initKeyboardShortcuts();
       initTableFilters();
       initTableSort();
