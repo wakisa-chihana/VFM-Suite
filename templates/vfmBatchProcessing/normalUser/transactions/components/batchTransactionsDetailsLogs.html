@@ -4,7 +4,7 @@
 {% block title %}Batch Processing Results - {{ batch.reference_number }}{% endblock %}
 
 {% block content %}
-<div class="min-h-screen dark:bg-zinc-950 px-4 py-6 md:px-8 max-w-[1400px] mx-auto transition-colors duration-300">
+<div class="min-h-screen dark:bg-zinc-950 px-4 py-6 md:px-8 max-w-350 mx-auto transition-colors duration-300">
 
 <style>
   /* Enhanced Animations */
@@ -139,12 +139,16 @@
     padding-top: 0.75rem;
     padding-bottom: 0.75rem;
   }
+
+  #batchActionsMenu::after {
+    left: var(--dropdown-arrow-left, 50%);
+  }
 </style>
 
 <!-- ═══ TOP BAR ═══ -->
-<div class="animate-element-run [animation-delay:50ms] flex items-center justify-between mb-4">
+<div class="animate-element-run [animation-delay:50ms] relative z-50 flex items-center justify-between mb-4">
   <div class="flex items-center gap-3">
-    <a href="{% url 'vfmBatchProcessing:batch_transaction_details' batch.id %}" class="size-8 rounded-lg bg-gradient-to-b from-white to-zinc-50 dark:from-zinc-800 dark:to-zinc-850 border border-zinc-300 dark:border-zinc-700 flex items-center justify-center shadow-[0_1px_2px_rgba(0,0,0,0.05),inset_0_1px_0_rgba(255,255,255,0.8)] dark:shadow-[0_1px_2px_rgba(0,0,0,0.3),inset_0_1px_0_rgba(255,255,255,0.05)] transition-all duration-75 hover:-translate-y-[0.5px] active:translate-y-[1.5px] cursor-pointer select-none">
+    <a href="{% url 'vfmBatchProcessing:batch_transaction_details' batch.id %}" class="size-8 rounded-lg bg-linear-to-b from-white to-zinc-50 dark:from-zinc-800 dark:to-zinc-850 border border-zinc-300 dark:border-zinc-700 flex items-center justify-center shadow-[0_1px_2px_rgba(0,0,0,0.05),inset_0_1px_0_rgba(255,255,255,0.8)] dark:shadow-[0_1px_2px_rgba(0,0,0,0.3),inset_0_1px_0_rgba(255,255,255,0.05)] transition-all duration-75 hover:translate-y-[-0.5px] active:translate-y-[1.5px] cursor-pointer select-none">
       <svg class="size-4 text-zinc-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18"/></svg>
     </a>
     <div>
@@ -153,20 +157,30 @@
       <p class="text-[10px] text-zinc-500 dark:text-zinc-400 mt-0.5">Results file: {{ latest_submission.results_filename|default:'Not received yet' }}</p>
     </div>
   </div>
-  <div class="flex items-center gap-2">
-    <button onclick="copyAllRecords()" id="copyAllBtn" class="inline-flex items-center justify-center size-8 rounded-lg bg-gradient-to-b from-white to-zinc-50 dark:from-zinc-800 dark:to-zinc-850 text-zinc-600 dark:text-zinc-300 border border-zinc-300 dark:border-zinc-700 shadow-[0_1.5px_2px_rgba(0,0,0,0.06),inset_0_1px_0_rgba(255,255,255,0.8)] dark:shadow-[0_1.5px_2px_rgba(0,0,0,0.3),inset_0_1px_0_rgba(255,255,255,0.05)] transition-all duration-75 hover:-translate-y-[0.5px] active:translate-y-[1.5px] cursor-pointer select-none relative" title="Copy All Records"><svg id="copyAllIcon" class="size-4 transition-all duration-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0 0 13.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 0 1-.75.75H9a.75.75 0 0 1-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184"/></svg><svg id="copyAllCheck" class="size-4 absolute transition-all duration-300 hidden" fill="none" stroke="#10b981" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg></button>
-    {% if latest_submission and latest_submission.results_file %}<a href="{{ latest_submission.results_file.url }}" download class="inline-flex items-center gap-1.5 h-8 px-3 text-[10px] font-medium bg-gradient-to-b from-orange-400 via-orange-500 to-orange-600 text-white rounded-lg border border-orange-500/80 border-t-orange-400/30 shadow-[0_2px_4px_rgba(234,88,12,0.25),inset_0_1px_0_rgba(255,255,255,0.25)] transition-all duration-75 hover:brightness-[1.03] hover:-translate-y-[0.5px] active:translate-y-[1.5px] cursor-pointer select-none">Download Results File</a>{% endif %}
+  <div class="relative flex items-center gap-2" id="batchActionsWrap">
+    <button type="button" onclick="toggleActionsDropdown()" id="batchActionsBtn" aria-haspopup="true" aria-expanded="false" class="inline-flex items-center justify-between gap-2 h-8 min-w-32 px-3 text-[10px] font-semibold rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 shadow-sm hover:bg-zinc-50 dark:hover:bg-zinc-800/80 transition-all duration-150 cursor-pointer select-none">
+      <span>Actions</span>
+      <svg class="size-3.5 text-zinc-500 dark:text-zinc-400 transition-transform duration-150" id="batchActionsChevron" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5"/></svg>
+    </button>
+    <div id="batchActionsMenu" class="hidden fixed z-9999 w-56 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-2xl ring-1 ring-black/5 py-1 text-[11px] after:content-[''] after:absolute after:-top-1.5 after:size-3 after:rotate-45 after:bg-white after:dark:bg-zinc-900 after:border-l after:border-t after:border-zinc-200 after:dark:border-zinc-700">
+      <button type="button" onclick="copyAllRecords(); closeActionsDropdown();" class="w-full px-3 py-2 text-left hover:bg-zinc-50 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-200">Copy all records</button>
+      <button type="button" onclick="downloadTableAsExcel('successful'); closeActionsDropdown();" class="w-full px-3 py-2 text-left hover:bg-emerald-50 dark:hover:bg-emerald-900/20 text-emerald-700 dark:text-emerald-400">Download successful Excel</button>
+      <button type="button" onclick="downloadTableAsExcel('failed'); closeActionsDropdown();" class="w-full px-3 py-2 text-left hover:bg-red-50 dark:hover:bg-red-900/20 text-red-700 dark:text-red-400">Download failed Excel</button>
+      <button type="button" onclick="downloadLogsTxt(); closeActionsDropdown();" class="w-full px-3 py-2 text-left hover:bg-zinc-50 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-200">Download logs TXT</button>
+    </div>
   </div>
 </div>
 
+<div id="batchLogsNoResults" class="hidden mb-4 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/20 px-4 py-3 text-xs text-amber-800 dark:text-amber-300">No records match your current search.</div>
+
 <div class="animate-element-run [animation-delay:100ms] grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
-  <div class="bg-white dark:bg-zinc-900 border border-zinc-200/90 dark:border-zinc-800/90 rounded-xl p-3 shadow-sm transition-all duration-200 hover:shadow-md"><div class="flex items-center gap-2.5"><div class="w-8 h-8 rounded-lg bg-zinc-200 dark:bg-zinc-700 text-zinc-600 dark:text-zinc-400 flex items-center justify-center flex-shrink-0"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 12h16.5m-16.5 3.75h16.5M3.75 19.5h16.5"/></svg></div><div><div class="text-[8px] text-zinc-400 uppercase tracking-wider font-semibold">Total Records</div><div class="text-sm font-bold text-zinc-900 dark:text-white">{{ result_total|default:0 }}</div></div></div></div>
-  <div class="bg-white dark:bg-zinc-900 border border-zinc-200/90 dark:border-zinc-800/90 rounded-xl p-3 shadow-sm transition-all duration-200 hover:shadow-md"><div class="flex items-center gap-2.5"><div class="w-8 h-8 rounded-lg bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center flex-shrink-0"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg></div><div><div class="text-[8px] text-zinc-400 uppercase tracking-wider font-semibold">Successful</div><div class="text-sm font-bold text-emerald-700 dark:text-emerald-400">{{ result_successful|default:0 }}</div></div></div></div>
-  <div class="bg-white dark:bg-zinc-900 border border-red-200/90 dark:border-red-800/90 rounded-xl p-3 shadow-sm transition-all duration-200 hover:shadow-md"><div class="flex items-center gap-2.5"><div class="w-8 h-8 rounded-lg bg-red-100 dark:bg-red-900/40 text-red-600 dark:text-red-400 flex items-center justify-center flex-shrink-0 animate-pulse"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m0 3.75h.007"/></svg></div><div><div class="text-[8px] text-zinc-400 uppercase tracking-wider font-semibold">Failed</div><div class="text-sm font-bold text-red-700 dark:text-red-400">{{ result_failed|default:0 }}</div></div></div></div>
-  <div class="bg-white dark:bg-zinc-900 border border-zinc-200/90 dark:border-zinc-800/90 rounded-xl p-3 shadow-sm transition-all duration-200 hover:shadow-md"><div class="flex items-center gap-2.5"><div class="w-8 h-8 rounded-lg bg-amber-100 dark:bg-amber-900/40 text-amber-600 dark:text-amber-400 flex items-center justify-center flex-shrink-0"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v12m-3-2.818.879.659c1.171.879 3.07.879 4.242 0"/></svg></div><div><div class="text-[8px] text-zinc-400 uppercase tracking-wider font-semibold">Total Value</div><div class="text-sm font-bold text-zinc-900 dark:text-white">MWK {{ result_total_amount|floatformat:2|intcomma }}</div></div></div></div>
+  <div class="bg-white dark:bg-zinc-900 border border-zinc-200/90 dark:border-zinc-800/90 rounded-xl p-3 shadow-sm transition-all duration-200 hover:shadow-md"><div class="flex items-center gap-2.5"><div class="w-8 h-8 rounded-lg bg-zinc-200 dark:bg-zinc-700 text-zinc-600 dark:text-zinc-400 flex items-center justify-center shrink-0"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 12h16.5m-16.5 3.75h16.5M3.75 19.5h16.5"/></svg></div><div><div class="text-[8px] text-zinc-400 uppercase tracking-wider font-semibold">Total Records</div><div class="text-sm font-bold text-zinc-900 dark:text-white">{{ result_total|default:0 }}</div></div></div></div>
+  <div class="bg-white dark:bg-zinc-900 border border-zinc-200/90 dark:border-zinc-800/90 rounded-xl p-3 shadow-sm transition-all duration-200 hover:shadow-md"><div class="flex items-center gap-2.5"><div class="w-8 h-8 rounded-lg bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg></div><div><div class="text-[8px] text-zinc-400 uppercase tracking-wider font-semibold">Successful</div><div class="text-sm font-bold text-emerald-700 dark:text-emerald-400">{{ result_successful|default:0 }}</div></div></div></div>
+  <div class="bg-white dark:bg-zinc-900 border border-red-200/90 dark:border-red-800/90 rounded-xl p-3 shadow-sm transition-all duration-200 hover:shadow-md"><div class="flex items-center gap-2.5"><div class="w-8 h-8 rounded-lg bg-red-100 dark:bg-red-900/40 text-red-600 dark:text-red-400 flex items-center justify-center shrink-0 animate-pulse"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m0 3.75h.007"/></svg></div><div><div class="text-[8px] text-zinc-400 uppercase tracking-wider font-semibold">Failed</div><div class="text-sm font-bold text-red-700 dark:text-red-400">{{ result_failed|default:0 }}</div></div></div></div>
+  <div class="bg-white dark:bg-zinc-900 border border-zinc-200/90 dark:border-zinc-800/90 rounded-xl p-3 shadow-sm transition-all duration-200 hover:shadow-md"><div class="flex items-center gap-2.5"><div class="w-8 h-8 rounded-lg bg-amber-100 dark:bg-amber-900/40 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v12m-3-2.818.879.659c1.171.879 3.07.879 4.242 0"/></svg></div><div><div class="text-[8px] text-zinc-400 uppercase tracking-wider font-semibold">Total Value</div><div class="text-sm font-bold text-zinc-900 dark:text-white">MWK {{ result_total_amount|floatformat:2|intcomma }}</div></div></div></div>
 </div>
 
-<div class="animate-panel-run relative overflow-hidden rounded-xl bg-white dark:bg-zinc-900 shadow-[0_4px_12px_-4px_rgba(0,0,0,0.03),inset_0_1px_0_rgba(255,255,255,0.9)] dark:shadow-[0_4px_12px_-4px_rgba(0,0,0,0.2),inset_0_1px_0_rgba(255,255,255,0.04)] transition-all duration-300">
+<div class="animate-panel-run relative z-0 overflow-visible rounded-xl bg-white dark:bg-zinc-900 shadow-[0_4px_12px_-4px_rgba(0,0,0,0.03),inset_0_1px_0_rgba(255,255,255,0.9)] dark:shadow-[0_4px_12px_-4px_rgba(0,0,0,0.2),inset_0_1px_0_rgba(255,255,255,0.04)] transition-all duration-300">
   <div class="bg-zinc-50/80 dark:bg-zinc-800/30 transition-all duration-300" role="tablist" aria-label="Batch result tabs"><div class="flex items-center px-4">
     <button onclick="switchTab('all')" id="tab-all" role="tab" aria-selected="true" aria-controls="content-all" class="tab-btn px-5 py-3.5 text-[11px] font-semibold border-b-2 border-orange-500 text-orange-600 dark:text-orange-400 transition-all duration-300">All Records <span class="tab-count bg-zinc-200 dark:bg-zinc-700 text-zinc-600 dark:text-zinc-400 px-1.5 py-0.5 rounded text-[10px]">{{ result_total|default:0 }}</span></button>
     <button onclick="switchTab('successful')" id="tab-successful" role="tab" aria-selected="false" aria-controls="content-successful" class="tab-btn px-5 py-3.5 text-[11px] font-semibold border-b-2 border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-300 transition-all duration-300">Successful <span class="tab-count bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-400 px-1.5 py-0.5 rounded text-[10px]">{{ result_successful|default:0 }}</span></button>
@@ -190,7 +204,7 @@
       </thead>
       <tbody class="text-[11px]">
         {% for record in t24_result_records %}
-        <tr class="animate-row table-row-transition hover:bg-zinc-50/50 dark:hover:bg-zinc-800/10 transition-all duration-300 row-line {% if record.success %}row-line-success{% else %}row-line-error{% endif %}" tabindex="0">
+        <tr data-result-row data-result-status="{% if record.success %}successful{% else %}failed{% endif %}" data-result-search="{{ record.row_number|escape }} {{ record.ft_id|default:''|escape }} {{ record.cr_full_name|default:''|escape }} {{ record.error_message|default:''|escape }} {{ record.credit_acct_no|default:''|escape }} {{ record.debit_amount|default:''|escape }} {{ record.amount_credited|default:''|escape }} {{ record.status|default:''|escape }} {{ record.created_at|date:'d M Y H:i'|escape }}" class="animate-row table-row-transition hover:bg-zinc-50/50 dark:hover:bg-zinc-800/10 transition-all duration-300 row-line {% if record.success %}row-line-success{% else %}row-line-error{% endif %}" tabindex="0">
           <td class="py-3 px-4 {% if record.success %}text-zinc-400{% else %}text-red-500{% endif %} font-mono font-semibold">{{ record.row_number }}</td>
           <td class="py-3 px-4"><span class="font-mono font-semibold {% if record.success %}text-zinc-600 dark:text-zinc-400{% else %}text-red-600 dark:text-red-400{% endif %}">{{ record.ft_id|default:'—' }}</span></td>
           <td class="py-3 px-4"><span class="font-medium {% if record.success %}text-zinc-700 dark:text-zinc-300{% else %}text-red-500 italic{% endif %}">{{ record.cr_full_name|default:record.error_message|default:'—'|truncatechars:80 }}</span></td>
@@ -225,7 +239,7 @@
       </thead>
       <tbody class="text-[11px]">
         {% for record in t24_success_records %}
-        <tr class="animate-row table-row-transition hover:bg-zinc-50/50 dark:hover:bg-zinc-800/10 transition-all duration-300 row-line {% if record.success %}row-line-success{% else %}row-line-error{% endif %}" tabindex="0">
+        <tr data-result-row data-result-status="{% if record.success %}successful{% else %}failed{% endif %}" data-result-search="{{ record.row_number|escape }} {{ record.ft_id|default:''|escape }} {{ record.cr_full_name|default:''|escape }} {{ record.error_message|default:''|escape }} {{ record.credit_acct_no|default:''|escape }} {{ record.debit_amount|default:''|escape }} {{ record.amount_credited|default:''|escape }} {{ record.status|default:''|escape }} {{ record.created_at|date:'d M Y H:i'|escape }}" class="animate-row table-row-transition hover:bg-zinc-50/50 dark:hover:bg-zinc-800/10 transition-all duration-300 row-line {% if record.success %}row-line-success{% else %}row-line-error{% endif %}" tabindex="0">
           <td class="py-3 px-4 {% if record.success %}text-zinc-400{% else %}text-red-500{% endif %} font-mono font-semibold">{{ record.row_number }}</td>
           <td class="py-3 px-4"><span class="font-mono font-semibold {% if record.success %}text-zinc-600 dark:text-zinc-400{% else %}text-red-600 dark:text-red-400{% endif %}">{{ record.ft_id|default:'—' }}</span></td>
           <td class="py-3 px-4"><span class="font-medium {% if record.success %}text-zinc-700 dark:text-zinc-300{% else %}text-red-500 italic{% endif %}">{{ record.cr_full_name|default:record.error_message|default:'—'|truncatechars:80 }}</span></td>
@@ -260,7 +274,7 @@
       </thead>
       <tbody class="text-[11px]">
         {% for record in t24_failed_records %}
-        <tr class="animate-row table-row-transition hover:bg-zinc-50/50 dark:hover:bg-zinc-800/10 transition-all duration-300 row-line {% if record.success %}row-line-success{% else %}row-line-error{% endif %}" tabindex="0">
+        <tr data-result-row data-result-status="{% if record.success %}successful{% else %}failed{% endif %}" data-result-search="{{ record.row_number|escape }} {{ record.ft_id|default:''|escape }} {{ record.cr_full_name|default:''|escape }} {{ record.error_message|default:''|escape }} {{ record.credit_acct_no|default:''|escape }} {{ record.debit_amount|default:''|escape }} {{ record.amount_credited|default:''|escape }} {{ record.status|default:''|escape }} {{ record.created_at|date:'d M Y H:i'|escape }}" class="animate-row table-row-transition hover:bg-zinc-50/50 dark:hover:bg-zinc-800/10 transition-all duration-300 row-line {% if record.success %}row-line-success{% else %}row-line-error{% endif %}" tabindex="0">
           <td class="py-3 px-4 {% if record.success %}text-zinc-400{% else %}text-red-500{% endif %} font-mono font-semibold">{{ record.row_number }}</td>
           <td class="py-3 px-4"><span class="font-mono font-semibold {% if record.success %}text-zinc-600 dark:text-zinc-400{% else %}text-red-600 dark:text-red-400{% endif %}">{{ record.ft_id|default:'—' }}</span></td>
           <td class="py-3 px-4"><span class="font-medium {% if record.success %}text-zinc-700 dark:text-zinc-300{% else %}text-red-500 italic{% endif %}">{{ record.cr_full_name|default:record.error_message|default:'—'|truncatechars:80 }}</span></td>
@@ -278,10 +292,34 @@
   </div>
 </div>
 
-  <div id="content-raw" role="tabpanel" aria-labelledby="tab-raw" class="tab-content hidden transition-all duration-300"><div class="custom-scroll overflow-auto bg-zinc-950 text-zinc-300 font-mono text-[11px] p-4" style="max-height: 700px;">{% if latest_submission and latest_submission.results_content %}{% for line in latest_submission.results_content.splitlines %}<div class="flex hover:bg-zinc-800/50 px-1 py-0.5 -mx-1 transition-all duration-300"><span class="text-zinc-600 select-none w-10 flex-shrink-0">{{ forloop.counter|stringformat:'03d' }}</span><span class="text-zinc-400">{{ line }}</span></div>{% endfor %}{% else %}<div class="text-zinc-500">No raw results file content has been saved for this batch.</div>{% endif %}</div></div>
+  <div id="content-raw" role="tabpanel" aria-labelledby="tab-raw" class="tab-content hidden transition-all duration-300"><div class="custom-scroll overflow-auto bg-zinc-950 text-zinc-300 font-mono text-[11px] p-4" style="max-height: 700px;">{% if latest_submission and latest_submission.results_content %}{% for line in latest_submission.results_content.splitlines %}<div class="flex hover:bg-zinc-800/50 px-1 py-0.5 -mx-1 transition-all duration-300"><span class="text-zinc-600 select-none w-10 shrink-0">{{ forloop.counter|stringformat:'03d' }}</span><span class="text-zinc-400">{{ line }}</span></div>{% endfor %}{% else %}<div class="text-zinc-500">No raw results file content has been saved for this batch.</div>{% endif %}</div></div>
 </div>
 
+<script id="batchRecordsJson" type="application/json">[
+{% for record in t24_result_records %}{"row":"{{ record.row_number|escapejs }}","ft":"{{ record.ft_id|default:'—'|escapejs }}","beneficiary":"{{ record.cr_full_name|default:record.error_message|default:'—'|escapejs }}","account":"{{ record.credit_acct_no|default:'—'|escapejs }}","amount":"{% if record.debit_amount %}MWK {{ record.debit_amount|escapejs }}{% elif record.amount_credited %}{{ record.amount_credited|escapejs }}{% else %}—{% endif %}","status":"{% if record.success %}Success{% else %}Failed{% endif %}","datetime":"{{ record.created_at|date:'d M Y H:i'|escapejs }}"}{% if not forloop.last %},{% endif %}{% endfor %}
+]</script>
+
 <script>
+let batchLogsSearchTerm = '';
+
+function applyBatchLogsSearch() {
+  const query = batchLogsSearchTerm.trim().toLowerCase();
+  let visibleCount = 0;
+
+  document.querySelectorAll('[data-result-row]').forEach(row => {
+    const visible = !query || (row.dataset.resultSearch || row.textContent || '').toLowerCase().includes(query);
+    row.classList.toggle('hidden', !visible);
+    if (visible) visibleCount += 1;
+  });
+
+  document.getElementById('batchLogsNoResults')?.classList.toggle('hidden', visibleCount > 0);
+}
+
+function setBatchLogsSearch(value) {
+  batchLogsSearchTerm = value || '';
+  applyBatchLogsSearch();
+}
+
 // Keyboard shortcuts
 document.addEventListener('keydown', function(e) {
   // Ctrl+Shift+C to copy all records
@@ -398,49 +436,159 @@ function copyRow(button, text) {
   });
 }
 
+function getBatchRecords() {
+  try {
+    return JSON.parse(document.getElementById('batchRecordsJson')?.textContent || '[]');
+  } catch (error) {
+    console.error('Failed to read batch records JSON:', error);
+    return [];
+  }
+}
+
+function batchFileBaseName(suffix) {
+  const reference = '{{ batch.reference_number|default:batch.id|escapejs }}'.replace(/[^a-z0-9_-]+/gi, '_');
+  return `${reference}_${suffix}`;
+}
+
+function triggerTextDownload(filename, content, mimeType) {
+  const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
+function recordsToDelimited(records) {
+  const headers = ['Row', 'FT Reference', 'Beneficiary', 'Account No', 'Amount', 'Status', 'Date/Time'];
+  const escapeCell = (value) => `"${String(value ?? '').replace(/"/g, '""')}"`;
+  return [headers, ...records.map(record => [record.row, record.ft, record.beneficiary, record.account, record.amount, record.status, record.datetime])]
+    .map(row => row.map(escapeCell).join('\t'))
+    .join('\n');
+}
+
+function downloadTableAsExcel(type) {
+  const records = getBatchRecords().filter(record => type === 'successful' ? record.status === 'Success' : record.status === 'Failed');
+  if (!records.length) {
+    alert(`No ${type === 'successful' ? 'successful' : 'failed'} records available to download.`);
+    return;
+  }
+  triggerTextDownload(batchFileBaseName(`${type}_records.xls`), recordsToDelimited(records), 'application/vnd.ms-excel;charset=utf-8');
+}
+
+function downloadLogsTxt() {
+  const records = getBatchRecords();
+  const lines = [
+    'BATCH PROCESSING LOGS - {{ batch.reference_number|escapejs }}',
+    '{{ batch.name|escapejs }}',
+    'Total Records: {{ result_total|default:0 }} | Successful: {{ result_successful|default:0 }} | Failed: {{ result_failed|default:0 }} | Total Value: MWK {{ result_total_amount|floatformat:2|intcomma }}',
+    '',
+    '--- RECORDS ---',
+    ...records.map(record => `${record.row} | ${record.ft} | ${record.beneficiary} | ${record.account} | ${record.amount} | ${record.status} | ${record.datetime}`)
+  ];
+  triggerTextDownload(batchFileBaseName('logs.txt'), lines.join('\n'), 'text/plain;charset=utf-8');
+}
+
+function positionActionsDropdown() {
+  const menu = document.getElementById('batchActionsMenu');
+  const button = document.getElementById('batchActionsBtn');
+  if (!menu || !button || menu.classList.contains('hidden')) return;
+
+  if (menu.parentElement !== document.body) {
+    document.body.appendChild(menu);
+  }
+
+  const buttonRect = button.getBoundingClientRect();
+  const menuWidth = menu.offsetWidth || 224;
+  const menuHeight = menu.offsetHeight || 160;
+  const gap = 10;
+  const pagePadding = 12;
+  const spaceBelow = window.innerHeight - buttonRect.bottom;
+  const opensUp = spaceBelow < menuHeight + gap + pagePadding && buttonRect.top > menuHeight + gap;
+  const preferredLeft = buttonRect.right - menuWidth;
+  const left = Math.max(pagePadding, Math.min(preferredLeft, window.innerWidth - menuWidth - pagePadding));
+  const top = opensUp ? buttonRect.top - menuHeight - gap : buttonRect.bottom + gap;
+  const buttonCenter = buttonRect.left + (buttonRect.width / 2);
+  const arrowLeft = Math.max(16, Math.min(buttonCenter - left - 6, menuWidth - 22));
+
+  menu.style.left = `${left}px`;
+  menu.style.top = `${top}px`;
+  menu.style.setProperty('--dropdown-arrow-left', `${arrowLeft}px`);
+  menu.classList.toggle('after:-top-1.5', !opensUp);
+  menu.classList.toggle('after:-bottom-1.5', opensUp);
+  menu.classList.toggle('after:border-l', !opensUp);
+  menu.classList.toggle('after:border-t', !opensUp);
+  menu.classList.toggle('after:border-r', opensUp);
+  menu.classList.toggle('after:border-b', opensUp);
+}
+
+function toggleActionsDropdown() {
+  const menu = document.getElementById('batchActionsMenu');
+  const button = document.getElementById('batchActionsBtn');
+  const isHidden = menu.classList.toggle('hidden');
+  button.setAttribute('aria-expanded', String(!isHidden));
+  document.getElementById('batchActionsChevron')?.classList.toggle('rotate-180', !isHidden);
+  if (!isHidden) positionActionsDropdown();
+}
+
+function closeActionsDropdown() {
+  document.getElementById('batchActionsMenu')?.classList.add('hidden');
+  document.getElementById('batchActionsBtn')?.setAttribute('aria-expanded', 'false');
+  document.getElementById('batchActionsChevron')?.classList.remove('rotate-180');
+}
+
+document.addEventListener('click', function(e) {
+  const menu = document.getElementById('batchActionsMenu');
+  const button = document.getElementById('batchActionsBtn');
+  if (menu && button && !menu.contains(e.target) && !button.contains(e.target)) closeActionsDropdown();
+});
+
+window.addEventListener('resize', positionActionsDropdown);
+window.addEventListener('scroll', positionActionsDropdown, true);
+
+function showBatchToast(message, type = 'success', timeout = 3500) {
+  const existingToast = document.getElementById('batchToast');
+  if (existingToast) existingToast.remove();
+
+  const palette = {
+    success: 'bg-emerald-600 text-white',
+    error: 'bg-red-600 text-white',
+    warning: 'bg-amber-500 text-white',
+    info: 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900',
+  };
+  const toast = document.createElement('div');
+  toast.id = 'batchToast';
+  toast.className = `fixed bottom-5 right-5 z-[10000] max-w-sm rounded-lg px-4 py-2.5 text-xs font-semibold shadow-2xl transition-all duration-200 ${palette[type] || palette.success}`;
+  toast.setAttribute('role', type === 'error' ? 'alert' : 'status');
+  toast.textContent = message || '';
+  document.body.appendChild(toast);
+
+  setTimeout(() => {
+    toast.style.opacity = '0';
+    toast.style.transform = 'translateY(8px)';
+    setTimeout(() => toast.remove(), 220);
+  }, timeout);
+}
+
 function copyAllRecords() {
-  // Collect all visible row data
+  const records = getBatchRecords();
   const allData = [
-    'BATCH PROCESSING LOGS - BT-0001',
-    'Monthly Payroll',
-    'Total Records: 51 | Successful: 48 | Failed: 3 | Total Value: MWK 163.9M',
+    'BATCH PROCESSING LOGS - {{ batch.reference_number|escapejs }}',
+    '{{ batch.name|escapejs }}',
+    'Total Records: {{ result_total|default:0 }} | Successful: {{ result_successful|default:0 }} | Failed: {{ result_failed|default:0 }} | Total Value: MWK {{ result_total_amount|floatformat:2|intcomma }}',
     '',
     '--- ALL RECORDS ---',
-    '1 | FT26153YJ12T | Missing Account | 2573666 | — | Failed | 02 Jun 2026 14:24',
-    '2 | FT26153BD3C1 | MITAWA KANJEZA FAST-KINGSLEY | 8726817 | MWK 500,000.00 | Success | 02 Jun 2026 14:24',
-    '3 | FT26153JRWDZ | TAKUMANA MPHENZI --KINGSLEY | 8726825 | MWK 500,000.00 | Success | 02 Jun 2026 14:24',
-    '4 | FT261533DPSW | NTHEMBE KWALE FAST | 8232105 | MWK 1,100,000.00 | Success | 02 Jun 2026 14:24',
-    '5 | FT26153K9LM2 | CHIMWEMWE BANDA | 7734192 | MWK 750,000.00 | Success | 02 Jun 2026 14:24',
-    '6 | FT26153P7QN4 | GRACE PHIRI | 6612847 | MWK 320,000.00 | Success | 02 Jun 2026 14:24',
-    '7 | FT26153W2ER8 | PETER KAMANGA | 9912345 | MWK 1,450,000.00 | Success | 02 Jun 2026 14:24',
-    '8 | FT26153T6HY1 | MARY NYIRENDA | 5543218 | MWK 890,000.00 | Success | 02 Jun 2026 14:24',
-    '9 | FT26153A8KL3 | JOHN TEMBO | 4421567 | MWK 2,100,000.00 | Success | 02 Jun 2026 14:25',
-    '10 | FT26153B2MN5 | SARAH CHILIMA | 3389712 | MWK 670,000.00 | Success | 02 Jun 2026 14:25'
+    ...records.map(record => `${record.row} | ${record.ft} | ${record.beneficiary} | ${record.account} | ${record.amount} | ${record.status} | ${record.datetime}`)
   ].join('\n');
   
   navigator.clipboard.writeText(allData).then(() => {
-    const copyAllIcon = document.getElementById('copyAllIcon');
-    const copyAllCheck = document.getElementById('copyAllCheck');
-    const copyAllBtn = document.getElementById('copyAllBtn');
-    
-    // Show checkmark
-    copyAllIcon.classList.add('hidden');
-    copyAllCheck.classList.remove('hidden');
-    copyAllCheck.style.animation = 'none';
-    copyAllCheck.offsetHeight;
-    copyAllCheck.style.animation = 'copySuccessPulse 0.6s ease-out';
-    
-    // Add success styling
-    copyAllBtn.classList.add('bg-emerald-50', 'dark:bg-emerald-900/30', 'border-emerald-300', 'dark:border-emerald-700');
-    
-    // Reset after 1.5 seconds
-    setTimeout(() => {
-      copyAllCheck.classList.add('hidden');
-      copyAllIcon.classList.remove('hidden');
-      copyAllBtn.classList.remove('bg-emerald-50', 'dark:bg-emerald-900/30', 'border-emerald-300', 'dark:border-emerald-700');
-    }, 1500);
+    showBatchToast('Batch records copied to clipboard.', 'success');
   }).catch(err => {
     console.error('Failed to copy all records: ', err);
+    showBatchToast('Unable to copy records. Please try again.', 'error');
   });
 }
 
@@ -452,6 +600,14 @@ document.addEventListener('DOMContentLoaded', function() {
     activeTab.style.transform = 'translateY(0)';
     activeTab.style.transition = 'opacity 300ms ease-out, transform 300ms ease-out';
   }
+
+  document.querySelectorAll('[data-topnav-search]').forEach(input => {
+    input.addEventListener('input', function(e) {
+      setBatchLogsSearch(e.target.value);
+    });
+  });
+
+  applyBatchLogsSearch();
 });
 </script>
 
