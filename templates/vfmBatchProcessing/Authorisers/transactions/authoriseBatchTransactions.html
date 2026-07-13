@@ -1096,7 +1096,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const params = new URLSearchParams({
       page: String(currentPage),
       per_page: String(rowsPerPage),
-      search: document.getElementById('searchInput')?.value || '',
+      search: getAuthoriserHeaderSearchValue(),
       type: document.getElementById('typeFilter')?.value || 'all',
       auth_status: document.getElementById('authStatusFilter')?.value || 'all',
       date: document.getElementById('dateFilter')?.value || 'all',
@@ -1158,6 +1158,33 @@ document.addEventListener('DOMContentLoaded', function () {
     if (completedValueEl) completedValueEl.innerText = stats.completed_value_display || 'MWK 0';
     const totalValueEl = document.getElementById('statTotalValue');
     if (totalValueEl) totalValueEl.innerText = stats.total_value_display || 'MWK 0';
+  }
+
+  function getAuthoriserHeaderSearchValue() {
+    const input = document.querySelector('[data-topnav-search], [data-header-search], input[type="search"][aria-label*="Filter"], input[type="search"][placeholder*="Filter"]');
+    return input ? input.value.trim() : '';
+  }
+
+  function bindAuthoriserHeaderSearch() {
+    document.querySelectorAll('[data-topnav-search], [data-header-search], input[type="search"][aria-label*="Filter"], input[type="search"][placeholder*="Filter"]').forEach(input => {
+      if (input.dataset.authoriserBatchSearchBound === 'true') return;
+      input.dataset.authoriserBatchSearchBound = 'true';
+      input.addEventListener('input', () => {
+        clearTimeout(searchDebounce);
+        searchDebounce = setTimeout(() => {
+          currentPage = 1;
+          refreshAuthoriserBatches({ preservePage: true });
+        }, 300);
+      });
+      input.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          input.value = '';
+          currentPage = 1;
+          refreshAuthoriserBatches({ preservePage: true });
+        }
+      });
+    });
   }
 
   function applyFilters(options = {}) {
@@ -1473,14 +1500,15 @@ document.addEventListener('DOMContentLoaded', function () {
   
   // Event Listeners
   let searchDebounce;
-  document.getElementById('searchInput')?.addEventListener('input', () => { clearTimeout(searchDebounce); searchDebounce = setTimeout(() => applyFilters(), 350); });
+  bindAuthoriserHeaderSearch();
+  setTimeout(bindAuthoriserHeaderSearch, 250);
   document.getElementById('typeFilter')?.addEventListener('change', () => applyFilters());
   document.getElementById('authStatusFilter')?.addEventListener('change', () => applyFilters());
   document.getElementById('dateFilter')?.addEventListener('change', () => applyFilters());
   document.getElementById('retryLoadBtn')?.addEventListener('click', () => refreshAuthoriserBatches({ preservePage: true }));
   document.getElementById('exportBatchesBtn')?.addEventListener('click', () => {
     const params = new URLSearchParams({
-      search: document.getElementById('searchInput')?.value || '',
+      search: getAuthoriserHeaderSearchValue(),
       type: document.getElementById('typeFilter')?.value || 'all',
       auth_status: document.getElementById('authStatusFilter')?.value || 'all',
       date: document.getElementById('dateFilter')?.value || 'all',
@@ -1527,12 +1555,12 @@ document.addEventListener('DOMContentLoaded', function () {
 
     if (ctrlOrMeta && key === 'k') {
       event.preventDefault();
-      document.getElementById('searchInput')?.focus();
+      document.querySelector('[data-topnav-search], [data-header-search], input[type="search"][aria-label*="Filter"], input[type="search"][placeholder*="Filter"]')?.focus();
       return;
     }
     if (key === '/') {
       event.preventDefault();
-      document.getElementById('searchInput')?.focus();
+      document.querySelector('[data-topnav-search], [data-header-search], input[type="search"][aria-label*="Filter"], input[type="search"][placeholder*="Filter"]')?.focus();
       return;
     }
     if (key === 'r') {

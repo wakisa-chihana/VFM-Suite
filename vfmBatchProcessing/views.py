@@ -920,13 +920,30 @@ def get_authoriser_batch_payload(user, params=None):
 
     search = (params.get('search') or '').strip()
     if search:
-        qs = qs.filter(
-            Q(name__icontains=search) |
-            Q(reference_number__icontains=search) |
-            Q(created_by__first_name__icontains=search) |
-            Q(created_by__last_name__icontains=search) |
-            Q(created_by__username__icontains=search)
-        )
+        search_terms = [term for term in search.split() if term]
+        for term in search_terms:
+            amount_query = Q()
+            normalized_amount = term.replace(',', '').replace('MWK', '').replace('mwk', '').strip()
+            try:
+                amount_query = Q(total_amount=Decimal(normalized_amount))
+            except Exception:
+                amount_query = Q()
+            qs = qs.filter(
+                Q(name__icontains=term) |
+                Q(reference_number__icontains=term) |
+                Q(payment_type__icontains=term) |
+                Q(status__icontains=term) |
+                Q(created_at__icontains=term) |
+                Q(created_by__first_name__icontains=term) |
+                Q(created_by__last_name__icontains=term) |
+                Q(created_by__username__icontains=term) |
+                Q(created_by__email__icontains=term) |
+                Q(approval_groups__members__user__first_name__icontains=term) |
+                Q(approval_groups__members__user__last_name__icontains=term) |
+                Q(approval_groups__members__user__username__icontains=term) |
+                Q(approval_groups__members__user__email__icontains=term) |
+                amount_query
+            )
 
     payment_type = params.get('type') or 'all'
     if payment_type != 'all':
