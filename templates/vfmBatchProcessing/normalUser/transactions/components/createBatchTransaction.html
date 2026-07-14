@@ -1904,8 +1904,25 @@ function collectDraftPayload(autosave = true) {
 }
 
 // ── Draft Save/Load ──
+function draftPayloadHasMeaningfulContent(payload) {
+  const batchName = (payload.batch_name || '').trim().toLowerCase();
+  return Boolean(
+    (batchName && batchName !== 'untitled batch' && batchName !== 'untitled_batch') ||
+    (payload.payment_type || '').trim() ||
+    (payload.description || '').trim() ||
+    (payload.transactions || []).length ||
+    (payload.approval_groups || []).length
+  );
+}
+
 async function saveDraftToDatabase(autosave = true) {
   if (!BATCH_ID || isHydrating) return false;
+  const payload = collectDraftPayload(autosave);
+  if (autosave && !draftPayloadHasMeaningfulContent(payload)) {
+    clearTimeout(autosaveTimeout);
+    setAutosaveStatus('hidden');
+    return true;
+  }
 
   if (autosaveInFlight) {
     pendingAutosave = true;
@@ -1916,7 +1933,6 @@ async function saveDraftToDatabase(autosave = true) {
   setAutosaveStatus('saving', 'Saving…');
 
   try {
-    const payload = collectDraftPayload(autosave);
     console.log('Saving draft payload:', JSON.stringify(payload, null, 2));
 
     const response = await fetch(DRAFT_SAVE_URL, {

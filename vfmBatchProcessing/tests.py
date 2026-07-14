@@ -84,6 +84,44 @@ class BatchNameGenerationTests(TestCase):
         self.assertEqual(response.json()['generated_name'], 'Loans_20260703_0002')
 
     @patch('vfmBatchProcessing.batch_services.timezone.localdate')
+    def test_create_batch_reuses_empty_generated_draft(self, localdate_mock):
+        localdate_mock.return_value = timezone.datetime(2026, 7, 3).date()
+        self.client.force_login(self.user)
+
+        first = self.client.post(reverse('vfmBatchProcessing:create_batch_transaction'))
+        second = self.client.post(reverse('vfmBatchProcessing:create_batch_transaction'))
+
+        self.assertEqual(first.status_code, 201)
+        self.assertEqual(second.status_code, 201)
+        self.assertEqual(first.json()['batch_id'], second.json()['batch_id'])
+        self.assertEqual(Batch.objects.filter(created_by=self.user, status=Batch.Status.DRAFT).count(), 1)
+
+    @patch('vfmBatchProcessing.batch_services.timezone.localdate')
+    def test_empty_autosave_does_not_update_draft_shell(self, localdate_mock):
+        localdate_mock.return_value = timezone.datetime(2026, 7, 3).date()
+        draft = batch_services.create_draft_batch(self.user)
+        original_updated_at = draft.updated_at
+        self.client.force_login(self.user)
+
+        response = self.client.post(
+            reverse('vfmBatchProcessing:batch_draft_save', kwargs={'batch_id': draft.id}),
+            data={
+                'batch_name': '',
+                'payment_type': '',
+                'description': '',
+                'approval_groups': [],
+                'transactions': [],
+                'autosave': True,
+            },
+            content_type='application/json',
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()['skipped'])
+        draft.refresh_from_db()
+        self.assertEqual(draft.updated_at, original_updated_at)
+
+    @patch('vfmBatchProcessing.batch_services.timezone.localdate')
     def test_submit_rechecks_generated_name_before_assigning(self, localdate_mock):
         localdate_mock.return_value = timezone.datetime(2026, 7, 3).date()
         Batch.objects.create(name='Loan_20260703_0001', created_by=self.user, status=Batch.Status.DRAFT)

@@ -105,6 +105,48 @@ def create_draft_batch(user, *, request=None) -> Batch:
     return batch
 
 
+def is_empty_generated_draft(batch: Batch) -> bool:
+    """Return True for system-created draft shells with no user-entered content."""
+    if batch.status != Batch.Status.DRAFT:
+        return False
+    if batch.payment_type or (batch.description or '').strip():
+        return False
+    if not _is_generated_untitled_batch_name(batch.name or ''):
+        return False
+    return not batch.transactions.exists() and not batch.supporting_documents.exists() and not batch.approval_groups.exists()
+
+
+def get_reusable_empty_draft(user) -> Optional[Batch]:
+    """Find the newest empty draft shell for this user so New Batch does not create duplicates."""
+    for batch in Batch.objects.filter(created_by=user, status=Batch.Status.DRAFT).order_by('-created_at')[:25]:
+        if is_empty_generated_draft(batch):
+            return batch
+    return None
+
+
+def get_or_create_reusable_draft_batch(user, *, request=None) -> Batch:
+    reusable = get_reusable_empty_draft(user)
+    if reusable:
+        return reusable
+    return create_draft_batch(user, request=request)
+
+
+def draft_payload_has_meaningful_content(data: Dict[str, Any]) -> bool:
+    """Detect whether a save payload contains user-entered draft content worth persisting."""
+    batch_name = _normalise_batch_base_name(data.get('batch_name') or data.get('name') or '')
+    if batch_name and batch_name.lower() not in {'untitled batch', 'untitled_batch'}:
+        return True
+    if (data.get('payment_type') or '').strip():
+        return True
+    if (data.get('description') or '').strip():
+        return True
+    if data.get('transactions'):
+        return True
+    if data.get('approval_groups'):
+        return True
+    return False
+
+
 def get_editable_batch(batch_id, user, *, for_update: bool = False) -> Batch:
     qs = Batch.objects.filter(
         id=batch_id,

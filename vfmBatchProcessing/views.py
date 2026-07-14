@@ -1090,13 +1090,13 @@ def _forbidden_for_approver(request):
 
 @method_decorator(login_required, name='dispatch')
 class CreateNewBatchView(View):
-    """Create a draft batch in the database and redirect to the edit page."""
+    """Open the draft editor, reusing an empty shell instead of creating duplicate drafts."""
 
     def _create_batch(self, request):
         denied = _forbidden_for_approver(request)
         if denied:
             return None, denied
-        return batch_services.create_draft_batch(request.user, request=request), None
+        return batch_services.get_or_create_reusable_draft_batch(request.user, request=request), None
 
     def post(self, request):
         batch, denied = self._create_batch(request)
@@ -1208,6 +1208,14 @@ class BatchDraftSaveView(View):
         try:
             data = json.loads(request.body)
             data['autosave'] = data.get('autosave', True)
+            if data['autosave'] and batch_services.is_empty_generated_draft(batch) and not batch_services.draft_payload_has_meaningful_content(data):
+                return JsonResponse({
+                    'success': True,
+                    'message': 'No draft changes to save',
+                    'updated_at': batch.updated_at.isoformat(),
+                    'data': batch_services.serialize_batch_draft(batch),
+                    'skipped': True,
+                })
             batch = batch_services.save_batch_draft(batch, data, request.user, request=request)
             batch.refresh_from_db()
             return JsonResponse({
