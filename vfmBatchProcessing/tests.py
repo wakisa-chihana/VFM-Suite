@@ -42,22 +42,27 @@ class BatchCSVParserHeaderTests(TestCase):
         self.assertEqual(transactions[0]['reference'], 'REF001')
         self.assertTrue(transactions[0]['is_valid'])
 
-    def test_parser_preserves_backward_compatibility_with_old_headers(self):
+    def test_parser_rejects_old_headers_for_strict_template_validation(self):
         csv_content = (
             'source_account,credited_account,credited_account_name,amount,reference\n'
             '10001,20002,Jane Doe,1500.50,REF001\n'
         )
 
         valid, message, _preview = batch_services.BatchCSVParser.validate_format(io.BytesIO(csv_content.encode('utf-8')))
-        self.assertTrue(valid, message)
 
-    def test_header_error_uses_new_display_headers(self):
-        csv_content = 'source_account,credited_account,amount,reference\n10001,20002,1500.50,REF001\n'
+        self.assertFalse(valid)
+        self.assertIn('Invalid batch template detected', message)
+        self.assertIn('A1: expected "Debit Account"', message)
+
+    def test_header_error_identifies_wrong_position(self):
+        csv_content = 'Credit Account,Debit Account,Credit Account Name,Transaction Amount,Transaction Reference\n20002,10001,Jane Doe,1500.50,REF001\n'
 
         valid, message, _preview = batch_services.BatchCSVParser.validate_format(io.BytesIO(csv_content.encode('utf-8')))
 
         self.assertFalse(valid)
-        self.assertIn('Debit Account, Credit Account, Credit Account Name, Transaction Amount, Transaction Reference', message)
+        self.assertIn('Invalid batch template detected', message)
+        self.assertIn('A1: expected "Debit Account"', message)
+        self.assertIn('B1: expected "Credit Account"', message)
 
 
 class BatchNameGenerationTests(TestCase):

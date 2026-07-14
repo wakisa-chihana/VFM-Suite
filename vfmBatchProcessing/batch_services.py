@@ -714,15 +714,14 @@ def _excel_to_csv_text(raw_bytes: bytes) -> str:
     writer.writerow(BatchCSVParser.display_headers())
 
     excel_headers = [
-        BatchCSVParser.clean_text(worksheet.cell(row=4, column=column).value).lower()
+        BatchCSVParser.clean_text(worksheet.cell(row=4, column=column).value)
         for column in range(1, 6)
     ]
-    header_mapping = BatchCSVParser._header_mapping(excel_headers)
-    if any(field not in header_mapping for field in BatchCSVParser.REQUIRED_HEADERS):
-        raise ValueError(
-            'Invalid Excel template headers. Expected row 4 columns A-E to include: '
-            f"{BatchCSVParser.display_header_text()}"
-        )
+    try:
+        BatchCSVParser.validate_official_headers(excel_headers, row_number=4)
+    except ValueError as exc:
+        workbook.close()
+        raise ValueError(str(exc)) from exc
 
     for row in worksheet.iter_rows(min_row=5, min_col=1, max_col=5, values_only=True):
         cleaned = [BatchCSVParser.clean_text(value) for value in row]

@@ -31,26 +31,7 @@ class BatchCSVParser:
         'Transaction Amount',
         'Transaction Reference',
     ]
-    HEADER_ALIASES = {
-        'debit account': 'source_account',
-        'debit_account': 'source_account',
-        'source account': 'source_account',
-        'source_account': 'source_account',
-        'credit account': 'credited_account',
-        'credit_account': 'credited_account',
-        'credited account': 'credited_account',
-        'credited_account': 'credited_account',
-        'credit account name': 'credited_account_name',
-        'credit_account_name': 'credited_account_name',
-        'credited account name': 'credited_account_name',
-        'credited_account_name': 'credited_account_name',
-        'transaction amount': 'amount',
-        'transaction_amount': 'amount',
-        'amount': 'amount',
-        'transaction reference': 'reference',
-        'transaction_reference': 'reference',
-        'reference': 'reference',
-    }
+    INVALID_TEMPLATE_MESSAGE = 'Invalid batch template detected. Please download and use the latest VFM Batch Transactions template.'
     MAX_ACCOUNT_LENGTH = 50
     MAX_ACCOUNT_NAME_LENGTH = 200
     MAX_REFERENCE_LENGTH = 100
@@ -102,19 +83,17 @@ class BatchCSVParser:
         return cls.FIELD_LABELS.get(field, field)
 
     @classmethod
-    def _normalise_header(cls, header: str) -> str:
-        cleaned = cls.clean_text(header).lower().replace('-', ' ').replace('_', ' ')
-        cleaned = re.sub(r'\s+', ' ', cleaned).strip()
-        return cls.HEADER_ALIASES.get(cleaned) or cls.HEADER_ALIASES.get(cleaned.replace(' ', '_'), '')
-
-    @classmethod
-    def _header_mapping(cls, headers: List[str]) -> Dict[str, int]:
-        mapping = {}
-        for index, header in enumerate(headers):
-            field = cls._normalise_header(header)
-            if field and field not in mapping:
-                mapping[field] = index
-        return mapping
+    def validate_official_headers(cls, headers: List[str], *, row_number: int = 1) -> None:
+        cleaned = [cls.clean_text(header) for header in headers[:5]]
+        expected = cls.DISPLAY_HEADERS
+        if len(cleaned) < 5 or [value.lower() for value in cleaned] != [value.lower() for value in expected]:
+            columns = ['A', 'B', 'C', 'D', 'E']
+            details = []
+            for index, expected_header in enumerate(expected):
+                actual = cleaned[index] if index < len(cleaned) else ''
+                if actual.lower() != expected_header.lower():
+                    details.append(f'{columns[index]}{row_number}: expected "{expected_header}" but found "{actual or "blank"}"')
+            raise ValueError(f'{cls.INVALID_TEMPLATE_MESSAGE} ' + ' '.join(details))
 
     @classmethod
     def _decode_bytes_safely(cls, byte_content: bytes) -> str:
@@ -179,13 +158,7 @@ class BatchCSVParser:
             # Parse and clean headers
             headers = [cls.clean_text(h) for h in next(reader, [])]
             
-            header_mapping = cls._header_mapping(headers)
-            missing_headers = [field for field in cls.REQUIRED_HEADERS if field not in header_mapping]
-            if missing_headers:
-                return False, (
-                    "Invalid upload headers. Expected columns: "
-                    f"{cls.display_header_text()}"
-                ), []
+            cls.validate_official_headers(headers, row_number=1)
             
             # Validate every data row before anything is persisted.  This catches
             # malformed CSV rows and duplicate references even if they appear
@@ -199,16 +172,13 @@ class BatchCSVParser:
                     continue
 
                 data_rows += 1
-                required_values = {
+                row_data = {
                     field: cleaned_row[index] if index < len(cleaned_row) else ''
-                    for field, index in header_mapping.items()
-                    if field in cls.REQUIRED_HEADERS
+                    for index, field in enumerate(cls.REQUIRED_HEADERS)
                 }
 
                 if len(preview_data) < cls.PREVIEW_ROWS:
-                    preview_data.append([required_values.get(field, '') for field in cls.REQUIRED_HEADERS])
-
-                row_data = {field: required_values.get(field, '') for field in cls.REQUIRED_HEADERS}
+                    preview_data.append([row_data.get(field, '') for field in cls.REQUIRED_HEADERS])
                 missing_fields = [field for field in cls.REQUIRED_HEADERS if not row_data.get(field)]
                 if missing_fields:
                     return False, (
@@ -231,9 +201,9 @@ class BatchCSVParser:
             return True, "", preview_data
             
         except StopIteration:
-            return False, "CSV file is empty or has no headers", []
+            return False, cls.INVALID_TEMPLATE_MESSAGE, []
         except Exception as e:
-            return False, f"CSV validation failed: {str(e)}", []
+            return False, f"Batch template validation failed: {str(e)}", []
 
     @classmethod
     def parse_csv(cls, csv_file: Union[str, Path, io.IOBase]) -> List[Dict[str, Any]]:
@@ -249,10 +219,7 @@ class BatchCSVParser:
         text_content = cls._read_csv_content(csv_file)
         reader = csv.reader(io.StringIO(text_content))
         headers = [cls.clean_text(h) for h in next(reader, [])]
-        header_mapping = cls._header_mapping(headers)
-        missing_headers = [field for field in cls.REQUIRED_HEADERS if field not in header_mapping]
-        if missing_headers:
-            raise ValueError(f"Invalid upload headers. Expected columns: {cls.display_header_text()}")
+        cls.validate_official_headers(headers, row_number=1)
         transactions = []
         
         seen_references = {}
@@ -263,8 +230,7 @@ class BatchCSVParser:
             # Extract and clean fields using display headers while preserving backend field names.
             row_data = {
                 field: cls.clean_text(row[index]) if index < len(row) else ''
-                for field, index in header_mapping.items()
-                if field in cls.REQUIRED_HEADERS
+                for index, field in enumerate(cls.REQUIRED_HEADERS)
             }
             src = row_data.get('source_account', '')
             dest = row_data.get('credited_account', '')
