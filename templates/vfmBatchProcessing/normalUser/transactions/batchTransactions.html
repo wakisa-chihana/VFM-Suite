@@ -129,7 +129,7 @@
         </div>
 
         <div class="animate-element-run [animation-delay:300ms] flex items-center gap-2">
-          <input type="file" id="quickImportCsvInput" accept=".csv,.xlsx,.xlsm,.xltx,.xltm,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="hidden" aria-hidden="true">
+          <input type="file" id="quickImportCsvInput" accept=".xlsx,.xlsm,.xltx,.xltm,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="hidden" aria-hidden="true">
           <button id="exportBatchesBtn" type="button" class="inline-flex items-center gap-1.5 px-3 h-7 bg-gradient-to-b from-white to-zinc-50 dark:from-zinc-800 dark:to-zinc-850 text-zinc-700 dark:text-zinc-200 text-[11px] font-medium rounded-md border border-zinc-300 dark:border-zinc-700 shadow-sm transition-all duration-75 hover:-translate-y-[0.5px] active:translate-y-[1.5px] cursor-pointer select-none">
             <svg class="w-3 h-3 text-zinc-500 dark:text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0 0 4-4m-4 4-4-4M4 17.25V19a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-1.75"/></svg>
             Export
@@ -139,7 +139,7 @@
           </button>
           <button id="importCsvBtn" type="button" class="inline-flex items-center gap-1.5 px-3 h-7 bg-gradient-to-b from-white to-zinc-50 dark:from-zinc-800 dark:to-zinc-850 text-zinc-700 dark:text-zinc-200 text-[11px] font-medium rounded-md border border-zinc-300 dark:border-zinc-700 shadow-[0_1.5px_2px_rgba(0,0,0,0.06),0_1px_0_rgba(0,0,0,0.02),inset_0_1px_0_rgba(255,255,255,0.8)] dark:shadow-[0_1.5px_2px_rgba(0,0,0,0.3),inset_0_1px_0_rgba(255,255,255,0.05)] transition-all duration-75 hover:from-white hover:to-zinc-100 dark:hover:from-zinc-750 dark:hover:to-zinc-800 hover:border-zinc-400/80 dark:hover:border-zinc-600 hover:-translate-y-[0.5px] active:translate-y-[1.5px] active:shadow-[inset_0_1.5px_3px_rgba(0,0,0,0.05)] dark:active:shadow-[inset_0_1.5px_3px_rgba(0,0,0,0.4)] cursor-pointer select-none">
             <svg class="w-3 h-3 text-zinc-500 dark:text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3"/></svg>
-            Import CSV
+            Import Excel
           </button>
 
           <a href="{% url 'vfmBatchProcessing:create_batch_transaction' %}" class="inline-flex items-center gap-1.5 px-3 h-7 bg-gradient-to-b from-orange-500 via-orange-550 to-orange-600 dark:from-orange-600 dark:via-orange-650 dark:to-orange-700 text-white text-[11px] font-medium rounded-md border border-orange-600 dark:border-orange-700 border-t-orange-400/30 dark:border-t-orange-500/40 shadow-[0_2px_4px_rgba(234,88,12,0.2),0_1px_0_rgba(0,0,0,0.05),inset_0_1px_0_rgba(255,255,255,0.25)] transition-all duration-75 hover:from-orange-450 hover:to-orange-550 hover:brightness-[1.02] hover:-translate-y-[0.5px] active:translate-y-[1.5px] active:shadow-[inset_0_1.5px_3px_rgba(0,0,0,0.25)] cursor-pointer select-none">
@@ -1473,13 +1473,13 @@ document.addEventListener('DOMContentLoaded', function () {
   quickImportInput?.addEventListener('change', async function () {
     const file = this.files?.[0];
     if (!file) return;
-    if (!/\.(csv|xlsx|xlsm|xltx|xltm)$/i.test(file.name)) {
-      showToast('Please choose a CSV file.', 'error');
+    if (!/\.(xlsx|xlsm|xltx|xltm)$/i.test(file.name)) {
+      showToast('Please choose an Excel batch template file.', 'error');
       this.value = '';
       return;
     }
     if (file.size > 10 * 1024 * 1024) {
-      showToast('CSV file must be 10MB or smaller.', 'error');
+      showToast('Excel file must be 10MB or smaller.', 'error');
       this.value = '';
       return;
     }
@@ -1503,7 +1503,7 @@ document.addEventListener('DOMContentLoaded', function () {
         throw new Error(createPayload.error || 'Could not create draft batch.');
       }
 
-      showToast('Uploading CSV into the new draft…', 'info');
+      showToast('Uploading Excel template into the new draft…', 'info');
       const formData = new FormData();
       formData.append('csv_file', file);
       const uploadResponse = await fetchWithTimeout(`/vfmBatchProcessing/api/v1/batches/${createPayload.batch_id}/upload-csv/`, {
@@ -1516,10 +1516,10 @@ document.addEventListener('DOMContentLoaded', function () {
       });
       const uploadPayload = await uploadResponse.json().catch(() => ({}));
       if (!uploadResponse.ok || !uploadPayload.success) {
-        throw new Error(uploadPayload.error || 'Draft was created, but CSV upload failed.');
+        throw new Error(uploadPayload.error || 'Draft was created, but Excel upload failed.');
       }
 
-      showToast('Draft batch created with CSV imported.', 'success');
+      showToast('Draft batch created with Excel transactions imported.', 'success');
       window.batchDataCache[createPayload.batch.id] = createPayload.batch;
       window.currentBatchPage = [createPayload.batch, ...(window.currentBatchPage || []).filter(batch => String(batch.id) !== String(createPayload.batch.id))];
       if (currentView === 'table') renderTable(window.currentBatchPage);
@@ -1528,8 +1528,8 @@ document.addEventListener('DOMContentLoaded', function () {
       window.loadBatchStats?.();
       window.loadBatchList?.(createPayload.batch.id);
     } catch (error) {
-      console.error('Quick CSV import error:', error);
-      showToast(error.message || 'Could not import CSV into a draft. Please try again.', 'error', 7000);
+      console.error('Quick Excel import error:', error);
+      showToast(error.message || 'Could not import Excel into a draft. Please try again.', 'error', 7000);
     } finally {
       if (importBtn) {
         importBtn.disabled = false;

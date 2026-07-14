@@ -330,7 +330,7 @@
 .cbp-hint { font-size: 10px; color: #aaa9a4; margin-top: 3px; }
 
 /* ═══════════════════════════════════════════════════════════════════
-   CSV UPLOAD ZONE
+   EXCEL UPLOAD ZONE
    ═══════════════════════════════════════════════════════════════════ */
 .cbp-upload-grid {
   display: grid;
@@ -1378,19 +1378,19 @@
         </div>
         <div>
           <div class="cbp-section-title">Upload Transactions</div>
-          <div class="cbp-section-sub">Upload a CSV file or enter rows manually</div>
+          <div class="cbp-section-sub">Upload the official Excel batch template or enter rows manually</div>
         </div>
       </div>
 
-      <!-- CSV Drop Zone + Stats -->
+      <!-- Excel Drop Zone + Stats -->
       <div class="cbp-upload-grid">
         <div class="cbp-dropzone" id="csvDropZone">
           <div class="cbp-dropzone-icon">
             <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m3.75 9v6m3-3H9m1.5-12H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z"/></svg>
           </div>
-          <p id="csvDropLabel">Drop CSV here or <span>browse</span></p>
-          <small>CSV files up to 10MB</small>
-          <input type="file" accept=".csv,.xlsx,.xlsm,.xltx,.xltm,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="hidden" id="csvInput" style="display:none">
+          <p id="csvDropLabel">Drop Excel template here or <span>browse</span></p>
+          <small>XLSX template files up to 10MB</small>
+          <input type="file" accept=".xlsx,.xlsm,.xltx,.xltm,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="hidden" id="csvInput" style="display:none">
         </div>
 
         <div>
@@ -1484,7 +1484,7 @@
 
       <div class="cbp-format-tags">
         <span class="cbp-fmt-tag">PDF</span><span class="cbp-fmt-tag">DOCX</span>
-        <span class="cbp-fmt-tag">XLSX</span><span class="cbp-fmt-tag">CSV</span>
+        <span class="cbp-fmt-tag">XLSX</span>
         <span class="cbp-fmt-tag">JPG</span><span class="cbp-fmt-tag">PNG</span>
       </div>
     </div>
@@ -2356,18 +2356,18 @@ function renderDocFiles() {
   }
 }
 
-// ── CSV Upload ──
+// ── Excel Upload ──
 const csvDropZone = document.getElementById('csvDropZone');
 const csvInput = document.getElementById('csvInput');
 
 if (csvDropZone && csvInput) {
   const importParams = new URLSearchParams(window.location.search);
-  const importIntent = importParams.get('intent') === 'csv' || window.location.hash === '#csv-upload';
+  const importIntent = ['excel', 'csv'].includes(importParams.get('intent')) || ['#excel-upload', '#csv-upload'].includes(window.location.hash);
   const autoUploadImport = importParams.get('autoUpload') === '1';
 
   function dataUrlToFile(dataUrl, filename, type) {
     const parts = String(dataUrl || '').split(',');
-    if (parts.length < 2) throw new Error('Invalid stored CSV payload.');
+    if (parts.length < 2) throw new Error('Invalid stored Excel payload.');
     const binary = atob(parts[1]);
     const bytes = new Uint8Array(binary.length);
     for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
@@ -2381,7 +2381,7 @@ if (csvDropZone && csvInput) {
     const pending = JSON.parse(raw);
     if (!pending?.dataUrl || !pending?.name) return false;
     if (Date.now() - Number(pending.createdAt || 0) > 10 * 60 * 1000) {
-      showToast('Stored CSV import expired. Please choose the file again.', 'error');
+      showToast('Stored Excel import expired. Please choose the file again.', 'error');
       return false;
     }
     const file = dataUrlToFile(pending.dataUrl, pending.name, pending.type);
@@ -2399,11 +2399,11 @@ if (csvDropZone && csvInput) {
       csvDropZone.classList.add('active-blue');
       const consumed = autoUploadImport ? await consumePendingCsvImport().catch(error => {
         console.error('Pending CSV import failed:', error);
-        showToast('Could not upload the selected CSV. Please choose it again.', 'error');
+        showToast('Could not upload the selected Excel template. Please choose it again.', 'error');
         return false;
       }) : false;
       if (!consumed) {
-        showToast('Choose a CSV file to import transactions.', 'info');
+        showToast('Choose an Excel batch template to import transactions.', 'info');
         setTimeout(() => csvInput.click(), 450);
         setTimeout(() => csvDropZone.classList.remove('active-blue'), 2200);
       }
@@ -2425,7 +2425,7 @@ if (csvDropZone && csvInput) {
     e.preventDefault();
     csvDropZone.classList.remove('active-blue');
     const file = e.dataTransfer.files[0];
-    if (file && /\.(csv|xlsx|xlsm|xltx|xltm)$/i.test(file.name)) {
+    if (file && /\.(xlsx|xlsm|xltx|xltm)$/i.test(file.name)) {
       handleCSV(file);
     }
   });
@@ -2439,7 +2439,11 @@ if (csvDropZone && csvInput) {
 }
 
 async function handleCSV(file) {
-  showToast('Uploading CSV…', 'info');
+  if (!/\.(xlsx|xlsm|xltx|xltm)$/i.test(file.name)) {
+    showToast('Please upload the official Excel batch template.', 'error');
+    return;
+  }
+  showToast('Uploading Excel template…', 'info');
 
   const formData = new FormData();
   formData.append('csv_file', file);
@@ -2463,14 +2467,14 @@ async function handleCSV(file) {
 
       // Reload full draft to get transactions
       await loadDraftFromDatabase();
-      showToast('CSV uploaded successfully');
+      showToast('Excel template uploaded successfully');
       debouncedAutoSave();
     } else {
-      showToast(data.error || 'Invalid CSV file', 'error');
+      showToast(data.error || 'Invalid Excel batch template', 'error');
     }
   } catch (error) {
-    console.error('CSV upload error:', error);
-    showToast('Error uploading CSV', 'error');
+    console.error('Excel upload error:', error);
+    showToast('Error uploading Excel template', 'error');
   }
 }
 
@@ -2896,7 +2900,7 @@ document.getElementById('batchForm')?.addEventListener('submit', async function 
   }
 
   if (!csvStatistics || csvStatistics.total_transactions === 0) {
-    showToast('Please upload a CSV file with transactions first', 'error');
+    showToast('Please upload an Excel batch template with transactions first', 'error');
     return;
   }
 
