@@ -1,5 +1,6 @@
 from datetime import timedelta
 from decimal import Decimal
+import io
 from unittest.mock import MagicMock, patch
 
 from django.contrib.auth import get_user_model
@@ -20,6 +21,43 @@ from .tasks import (
 
 
 User = get_user_model()
+
+
+class BatchCSVParserHeaderTests(TestCase):
+    def test_parser_accepts_new_display_headers_and_maps_to_backend_fields(self):
+        csv_content = (
+            'Debit Account,Credit Account,Credit Account Name,Transaction Amount,Transaction Reference\n'
+            '10001,20002,Jane Doe,1500.50,REF001\n'
+        )
+
+        valid, message, preview = batch_services.BatchCSVParser.validate_format(io.BytesIO(csv_content.encode('utf-8')))
+        self.assertTrue(valid, message)
+        transactions = batch_services.BatchCSVParser.parse_csv(io.BytesIO(csv_content.encode('utf-8')))
+
+        self.assertEqual(preview, [['10001', '20002', 'Jane Doe', '1500.50', 'REF001']])
+        self.assertEqual(transactions[0]['source_account'], '10001')
+        self.assertEqual(transactions[0]['credited_account'], '20002')
+        self.assertEqual(transactions[0]['credited_account_name'], 'Jane Doe')
+        self.assertEqual(transactions[0]['amount'], '1500.50')
+        self.assertEqual(transactions[0]['reference'], 'REF001')
+        self.assertTrue(transactions[0]['is_valid'])
+
+    def test_parser_preserves_backward_compatibility_with_old_headers(self):
+        csv_content = (
+            'source_account,credited_account,credited_account_name,amount,reference\n'
+            '10001,20002,Jane Doe,1500.50,REF001\n'
+        )
+
+        valid, message, _preview = batch_services.BatchCSVParser.validate_format(io.BytesIO(csv_content.encode('utf-8')))
+        self.assertTrue(valid, message)
+
+    def test_header_error_uses_new_display_headers(self):
+        csv_content = 'source_account,credited_account,amount,reference\n10001,20002,1500.50,REF001\n'
+
+        valid, message, _preview = batch_services.BatchCSVParser.validate_format(io.BytesIO(csv_content.encode('utf-8')))
+
+        self.assertFalse(valid)
+        self.assertIn('Debit Account, Credit Account, Credit Account Name, Transaction Amount, Transaction Reference', message)
 
 
 class BatchNameGenerationTests(TestCase):

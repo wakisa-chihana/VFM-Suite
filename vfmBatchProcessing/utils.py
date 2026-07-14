@@ -16,7 +16,41 @@ class BatchCSVParser:
     """
     
     # Class constants for better maintainability
-    REQUIRED_HEADERS = ['source_account', 'credited_account', 'credited_account_name', 'amount', 'reference']
+    FIELD_LABELS = {
+        'source_account': 'Debit Account',
+        'credited_account': 'Credit Account',
+        'credited_account_name': 'Credit Account Name',
+        'amount': 'Transaction Amount',
+        'reference': 'Transaction Reference',
+    }
+    REQUIRED_HEADERS = list(FIELD_LABELS.keys())
+    DISPLAY_HEADERS = [
+        'Debit Account',
+        'Credit Account',
+        'Credit Account Name',
+        'Transaction Amount',
+        'Transaction Reference',
+    ]
+    HEADER_ALIASES = {
+        'debit account': 'source_account',
+        'debit_account': 'source_account',
+        'source account': 'source_account',
+        'source_account': 'source_account',
+        'credit account': 'credited_account',
+        'credit_account': 'credited_account',
+        'credited account': 'credited_account',
+        'credited_account': 'credited_account',
+        'credit account name': 'credited_account_name',
+        'credit_account_name': 'credited_account_name',
+        'credited account name': 'credited_account_name',
+        'credited_account_name': 'credited_account_name',
+        'transaction amount': 'amount',
+        'transaction_amount': 'amount',
+        'amount': 'amount',
+        'transaction reference': 'reference',
+        'transaction_reference': 'reference',
+        'reference': 'reference',
+    }
     MAX_ACCOUNT_LENGTH = 50
     MAX_ACCOUNT_NAME_LENGTH = 200
     MAX_REFERENCE_LENGTH = 100
@@ -54,6 +88,33 @@ class BatchCSVParser:
             text = text.replace(old, new)
         
         return text.strip()
+
+    @classmethod
+    def display_headers(cls) -> List[str]:
+        return list(cls.DISPLAY_HEADERS)
+
+    @classmethod
+    def display_header_text(cls) -> str:
+        return ', '.join(cls.DISPLAY_HEADERS)
+
+    @classmethod
+    def label_for(cls, field: str) -> str:
+        return cls.FIELD_LABELS.get(field, field)
+
+    @classmethod
+    def _normalise_header(cls, header: str) -> str:
+        cleaned = cls.clean_text(header).lower().replace('-', ' ').replace('_', ' ')
+        cleaned = re.sub(r'\s+', ' ', cleaned).strip()
+        return cls.HEADER_ALIASES.get(cleaned) or cls.HEADER_ALIASES.get(cleaned.replace(' ', '_'), '')
+
+    @classmethod
+    def _header_mapping(cls, headers: List[str]) -> Dict[str, int]:
+        mapping = {}
+        for index, header in enumerate(headers):
+            field = cls._normalise_header(header)
+            if field and field not in mapping:
+                mapping[field] = index
+        return mapping
 
     @classmethod
     def _decode_bytes_safely(cls, byte_content: bytes) -> str:
@@ -118,11 +179,12 @@ class BatchCSVParser:
             # Parse and clean headers
             headers = [cls.clean_text(h) for h in next(reader, [])]
             
-            # Validate exact required headers and order for predictable downstream processing.
-            if headers != cls.REQUIRED_HEADERS:
+            header_mapping = cls._header_mapping(headers)
+            missing_headers = [field for field in cls.REQUIRED_HEADERS if field not in header_mapping]
+            if missing_headers:
                 return False, (
-                    "Invalid CSV headers. Expected exactly: "
-                    f"{', '.join(cls.REQUIRED_HEADERS)}"
+                    "Invalid upload headers. Expected columns: "
+                    f"{cls.display_header_text()}"
                 ), []
             
             # Validate every data row before anything is persisted.  This catches
@@ -137,21 +199,21 @@ class BatchCSVParser:
                     continue
 
                 data_rows += 1
-                if len(cleaned_row) != len(cls.REQUIRED_HEADERS):
-                    return False, (
-                        f"Row {idx} has {len(cleaned_row)} column(s). Expected "
-                        f"{len(cls.REQUIRED_HEADERS)} column(s): {', '.join(cls.REQUIRED_HEADERS)}"
-                    ), preview_data
+                required_values = {
+                    field: cleaned_row[index] if index < len(cleaned_row) else ''
+                    for field, index in header_mapping.items()
+                    if field in cls.REQUIRED_HEADERS
+                }
 
                 if len(preview_data) < cls.PREVIEW_ROWS:
-                    preview_data.append(cleaned_row)
+                    preview_data.append([required_values.get(field, '') for field in cls.REQUIRED_HEADERS])
 
-                row_data = dict(zip(cls.REQUIRED_HEADERS, cleaned_row))
+                row_data = {field: required_values.get(field, '') for field in cls.REQUIRED_HEADERS}
                 missing_fields = [field for field in cls.REQUIRED_HEADERS if not row_data.get(field)]
                 if missing_fields:
                     return False, (
                         f"Row {idx} is missing required field(s): "
-                        f"{', '.join(missing_fields)}"
+                        f"{', '.join(cls.label_for(field) for field in missing_fields)}"
                     ), preview_data
 
                 reference = row_data['reference']
@@ -185,7 +247,12 @@ class BatchCSVParser:
             List of transaction dictionaries with validation status
         """
         text_content = cls._read_csv_content(csv_file)
-        reader = csv.DictReader(io.StringIO(text_content))
+        reader = csv.reader(io.StringIO(text_content))
+        headers = [cls.clean_text(h) for h in next(reader, [])]
+        header_mapping = cls._header_mapping(headers)
+        missing_headers = [field for field in cls.REQUIRED_HEADERS if field not in header_mapping]
+        if missing_headers:
+            raise ValueError(f"Invalid upload headers. Expected columns: {cls.display_header_text()}")
         transactions = []
         
         seen_references = {}
@@ -193,45 +260,50 @@ class BatchCSVParser:
         for idx, row in enumerate(reader, start=2):  # start=2 because row 1 is headers
             errors = []
             
-            # Extract and clean fields
-            src = cls.clean_text(row.get('source_account', ''))
-            dest = cls.clean_text(row.get('credited_account', ''))
-            credited_name = cls.clean_text(row.get('credited_account_name', ''))
-            amt_str = cls.clean_text(row.get('amount', '0'))
-            ref = cls.clean_text(row.get('reference', ''))
+            # Extract and clean fields using display headers while preserving backend field names.
+            row_data = {
+                field: cls.clean_text(row[index]) if index < len(row) else ''
+                for field, index in header_mapping.items()
+                if field in cls.REQUIRED_HEADERS
+            }
+            src = row_data.get('source_account', '')
+            dest = row_data.get('credited_account', '')
+            credited_name = row_data.get('credited_account_name', '')
+            amt_str = row_data.get('amount', '0')
+            ref = row_data.get('reference', '')
             
             # Remove any commas from amount string
             amt_str = amt_str.replace(',', '').strip()
             
             # Validate required fields
             if not src:
-                errors.append("Source account is required")
+                errors.append("Debit Account is required")
             elif len(src) > cls.MAX_ACCOUNT_LENGTH:
-                errors.append(f"Source account must not exceed {cls.MAX_ACCOUNT_LENGTH} characters")
+                errors.append(f"Debit Account must not exceed {cls.MAX_ACCOUNT_LENGTH} characters")
             elif not cls.ACCOUNT_PATTERN.fullmatch(src):
-                errors.append("Source account may contain letters and numbers only")
+                errors.append("Debit Account may contain letters and numbers only")
             if not dest:
-                errors.append("Credited account is required")
+                errors.append("Credit Account is required")
             elif len(dest) > cls.MAX_ACCOUNT_LENGTH:
-                errors.append(f"Credited account must not exceed {cls.MAX_ACCOUNT_LENGTH} characters")
+                errors.append(f"Credit Account must not exceed {cls.MAX_ACCOUNT_LENGTH} characters")
             elif not cls.ACCOUNT_PATTERN.fullmatch(dest):
-                errors.append("Credited account may contain letters and numbers only")
+                errors.append("Credit Account may contain letters and numbers only")
             if src and dest and src == dest:
-                errors.append("Source account and credited account cannot be the same")
+                errors.append("Debit Account and Credit Account cannot be the same")
             if not credited_name:
-                errors.append("Credited account name is required")
+                errors.append("Credit Account Name is required")
             elif len(credited_name) > cls.MAX_ACCOUNT_NAME_LENGTH:
-                errors.append(f"Credited account name must not exceed {cls.MAX_ACCOUNT_NAME_LENGTH} characters")
+                errors.append(f"Credit Account Name must not exceed {cls.MAX_ACCOUNT_NAME_LENGTH} characters")
             elif not cls.ACCOUNT_NAME_PATTERN.fullmatch(credited_name):
-                errors.append("Credited account name must contain letters only; spaces, apostrophes, hyphens, and full stops are allowed")
+                errors.append("Credit Account Name must contain letters only; spaces, apostrophes, hyphens, and full stops are allowed")
             if not ref:
-                errors.append("Reference is required")
+                errors.append("Transaction Reference is required")
             elif len(ref) > cls.MAX_REFERENCE_LENGTH:
-                errors.append(f"Reference must not exceed {cls.MAX_REFERENCE_LENGTH} characters")
+                errors.append(f"Transaction Reference must not exceed {cls.MAX_REFERENCE_LENGTH} characters")
             else:
                 first_seen_row = seen_references.get(ref)
                 if first_seen_row:
-                    errors.append(f"Duplicate reference detected; reference must be unique and was first used on row {first_seen_row}")
+                    errors.append(f"Duplicate Transaction Reference detected; Transaction Reference must be unique and was first used on row {first_seen_row}")
                 else:
                     seen_references[ref] = idx
             
@@ -239,10 +311,10 @@ class BatchCSVParser:
             try:
                 amount = Decimal(amt_str)
                 if amount <= 0:
-                    errors.append(f"Amount must be positive (got: {amount})")
+                    errors.append(f"Transaction Amount must be positive (got: {amount})")
             except (InvalidOperation, ValueError):
                 amount = Decimal('0.00')
-                errors.append(f"Invalid amount format: '{row.get('amount', '')}'")
+                errors.append(f"Invalid Transaction Amount format: '{row_data.get('amount', '')}'")
 
             transactions.append({
                 'row_number': idx,

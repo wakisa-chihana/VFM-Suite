@@ -1422,9 +1422,9 @@
         </div>
         <div class="cbp-manual-body">
           <div class="cbp-manual-inputs">
-            <input id="manualSourceAccount" type="text" maxlength="50" pattern="[A-Za-z0-9]+" inputmode="text" autocomplete="off" placeholder="Source account" title="Letters and numbers are allowed" class="cbp-input">
-            <input id="manualBeneficiaryAccount" type="text" maxlength="50" pattern="[A-Za-z0-9]+" inputmode="text" autocomplete="off" placeholder="Credited account number" title="Letters and numbers are allowed" class="cbp-input">
-            <input id="manualBeneficiaryAccountName" type="text" maxlength="200" pattern="[A-Za-z][A-Za-z .'-]*" placeholder="Credited account holder name" title="Name of the credited account holder" class="cbp-input">
+            <input id="manualSourceAccount" type="text" maxlength="50" pattern="[A-Za-z0-9]+" inputmode="text" autocomplete="off" placeholder="Debit Account" title="Letters and numbers are allowed" class="cbp-input">
+            <input id="manualBeneficiaryAccount" type="text" maxlength="50" pattern="[A-Za-z0-9]+" inputmode="text" autocomplete="off" placeholder="Credit Account" title="Letters and numbers are allowed" class="cbp-input">
+            <input id="manualBeneficiaryAccountName" type="text" maxlength="200" pattern="[A-Za-z][A-Za-z .'-]*" placeholder="Credit Account Name" title="Name of the credit account holder" class="cbp-input">
             <input id="manualAmount" type="number" step="0.01" min="0.01" placeholder="Amount" class="cbp-input">
             <input id="manualReference" type="text" maxlength="100" placeholder="Reference" class="cbp-input">
             <button type="button" id="addManualTransactionBtn" class="cbp-btn cbp-btn-orange">Add Row</button>
@@ -2158,21 +2158,21 @@ function addManualTransaction() {
 
   const errors = [];
   const accountPattern = /^[A-Za-z0-9]+$/;
-  if (!source) errors.push('Source account is required.');
-  if (source.length > 50) errors.push('Source account must not exceed 50 characters.');
-  if (source && !accountPattern.test(source)) errors.push('Source account may contain letters and numbers only.');
-  if (!beneficiary) errors.push('Credited account is required.');
-  if (beneficiary.length > 50) errors.push('Credited account must not exceed 50 characters.');
-  if (beneficiary && !accountPattern.test(beneficiary)) errors.push('Credited account may contain letters and numbers only.');
-  if (source && beneficiary && source === beneficiary) errors.push('Source account and credited account cannot be the same.');
-  if (!beneficiaryName) errors.push('Credited account name is required.');
-  if (beneficiaryName.length > 200) errors.push('Credited account name must not exceed 200 characters.');
+  if (!source) errors.push('Debit Account is required.');
+  if (source.length > 50) errors.push('Debit Account must not exceed 50 characters.');
+  if (source && !accountPattern.test(source)) errors.push('Debit Account may contain letters and numbers only.');
+  if (!beneficiary) errors.push('Credit Account is required.');
+  if (beneficiary.length > 50) errors.push('Credit Account must not exceed 50 characters.');
+  if (beneficiary && !accountPattern.test(beneficiary)) errors.push('Credit Account may contain letters and numbers only.');
+  if (source && beneficiary && source === beneficiary) errors.push('Debit Account and Credit Account cannot be the same.');
+  if (!beneficiaryName) errors.push('Credit Account Name is required.');
+  if (beneficiaryName.length > 200) errors.push('Credit Account Name must not exceed 200 characters.');
   if (beneficiaryName && !/^[A-Za-z][A-Za-z .'-]*$/.test(beneficiaryName)) {
-    errors.push('Credited account name must contain letters only; spaces, apostrophes, hyphens, and full stops are allowed.');
+    errors.push('Credit Account Name must contain letters only; spaces, apostrophes, hyphens, and full stops are allowed.');
   }
-  if (isNaN(amount) || amount <= 0) errors.push('Amount must be greater than zero.');
-  if (!reference) errors.push('Reference is required.');
-  if (reference.length > 100) errors.push('Reference must not exceed 100 characters.');
+  if (isNaN(amount) || amount <= 0) errors.push('Transaction Amount must be greater than zero.');
+  if (!reference) errors.push('Transaction Reference is required.');
+  if (reference.length > 100) errors.push('Transaction Reference must not exceed 100 characters.');
 
   const amountKey = isNaN(amount) ? '' : amount.toFixed(2);
   const duplicateRow = draftTransactions.find(txn =>
@@ -2182,7 +2182,7 @@ function addManualTransaction() {
     (txn.reference || '').trim() === reference
   );
   if (duplicateRow) {
-    errors.push('Duplicate transaction detected. This source account, credited account, amount, and reference already exists.');
+    errors.push('Duplicate transaction detected. This Debit Account, Credit Account, Transaction Amount, and Transaction Reference already exists.');
   }
 
   if (errors.length > 0) {

@@ -592,21 +592,21 @@ def replace_batch_transactions(batch: Batch, transactions: List[Dict], user) -> 
         validation_errors = list(trans_data.get('validation_errors') or [])
 
         if not source_account:
-            validation_errors.append('Source account is required')
+            validation_errors.append('Debit Account is required')
         elif not ACCOUNT_PATTERN.fullmatch(source_account):
-            validation_errors.append('Source account may contain letters and numbers only')
+            validation_errors.append('Debit Account may contain letters and numbers only')
         if not credited_account:
-            validation_errors.append('Credited account is required')
+            validation_errors.append('Credit Account is required')
         elif not ACCOUNT_PATTERN.fullmatch(credited_account):
-            validation_errors.append('Credited account may contain letters and numbers only')
+            validation_errors.append('Credit Account may contain letters and numbers only')
         if source_account and credited_account and source_account == credited_account:
-            validation_errors.append('Source account and credited account cannot be the same')
+            validation_errors.append('Debit Account and Credit Account cannot be the same')
         if not credited_account_name:
-            validation_errors.append('Credited account name is required')
+            validation_errors.append('Credit Account Name is required')
         elif not ACCOUNT_NAME_PATTERN.fullmatch(credited_account_name):
-            validation_errors.append('Credited account name must contain letters only; spaces, apostrophes, hyphens, and full stops are allowed')
+            validation_errors.append('Credit Account Name must contain letters only; spaces, apostrophes, hyphens, and full stops are allowed')
         if not reference:
-            validation_errors.append('Reference is required')
+            validation_errors.append('Transaction Reference is required')
 
         raw_amount = trans_data.get('amount', '0')
         if raw_amount in (None, ''):
@@ -614,10 +614,10 @@ def replace_batch_transactions(batch: Batch, transactions: List[Dict], user) -> 
         try:
             amount = Decimal(str(raw_amount).replace(',', '').strip())
             if amount <= 0:
-                validation_errors.append('Amount must be greater than zero')
+                validation_errors.append('Transaction Amount must be greater than zero')
         except Exception:
             amount = Decimal('0.00')
-            validation_errors.append('Invalid amount format')
+            validation_errors.append('Invalid Transaction Amount format')
 
         try:
             row_number = int(trans_data.get('row_number') or index)
@@ -630,7 +630,7 @@ def replace_batch_transactions(batch: Batch, transactions: List[Dict], user) -> 
             first_seen_row = seen_transaction_keys.get(transaction_key)
             if first_seen_row:
                 validation_errors.append(
-                    f'Duplicate transaction detected; same source, credited account, amount, and reference as row {first_seen_row}'
+                    f'Duplicate transaction detected; same Debit Account, Credit Account, Transaction Amount, and Transaction Reference as row {first_seen_row}'
                 )
             else:
                 seen_transaction_keys[transaction_key] = trans_data.get('row_number') or index
@@ -711,17 +711,17 @@ def _excel_to_csv_text(raw_bytes: bytes) -> str:
     worksheet = workbook.active
     output = io.StringIO()
     writer = csv.writer(output, lineterminator='\n')
-    writer.writerow(BatchCSVParser.REQUIRED_HEADERS)
+    writer.writerow(BatchCSVParser.display_headers())
 
     excel_headers = [
         BatchCSVParser.clean_text(worksheet.cell(row=4, column=column).value).lower()
         for column in range(1, 6)
     ]
-    expected_headers = [header.lower() for header in BatchCSVParser.REQUIRED_HEADERS]
-    if excel_headers != expected_headers:
+    header_mapping = BatchCSVParser._header_mapping(excel_headers)
+    if any(field not in header_mapping for field in BatchCSVParser.REQUIRED_HEADERS):
         raise ValueError(
-            'Invalid Excel template headers. Expected row 4 columns A-E to be exactly: '
-            f"{', '.join(BatchCSVParser.REQUIRED_HEADERS)}"
+            'Invalid Excel template headers. Expected row 4 columns A-E to include: '
+            f"{BatchCSVParser.display_header_text()}"
         )
 
     for row in worksheet.iter_rows(min_row=5, min_col=1, max_col=5, values_only=True):

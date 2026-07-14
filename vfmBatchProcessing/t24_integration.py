@@ -290,7 +290,7 @@ def build_csv_payload(batch) -> str:
                     raise T24SendError(
                         f"Batch {batch.reference_number}: CSV row has only "
                         f"{len(cleaned)} column(s); expected 4 "
-                        f"(source_account, credited_account, amount, reference)."
+                        f"(Debit Account, Credit Account, Transaction Amount, Transaction Reference)."
                     )
                 data_row = cleaned[:4]  # take exactly the first 4, drop any extras
 
