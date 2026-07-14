@@ -738,15 +738,8 @@ def _uploaded_batch_file_to_csv_text(raw_bytes: bytes, filename: str) -> str:
     if suffix in {'xlsx', 'xlsm', 'xltx', 'xltm'}:
         return _excel_to_csv_text(raw_bytes)
     if suffix == 'xls':
-        raise ValueError('Legacy .xls files are not supported. Please save the workbook as .xlsx and upload again.')
-
-    try:
-        return raw_bytes.decode('utf-8-sig')
-    except UnicodeDecodeError:
-        try:
-            return raw_bytes.decode('utf-8')
-        except UnicodeDecodeError:
-            return raw_bytes.decode('cp1252')
+        raise ValueError('Legacy .xls files are not supported. Please download the latest VFM Batch Transactions template as .xlsx and upload again.')
+    raise ValueError('Only the official Excel VFM Batch Transactions template (.xlsx) can be uploaded.')
 
 
 def parse_and_store_csv(batch: Batch, raw_bytes: bytes, filename: str, user, *, request=None) -> Dict[str, Any]:
