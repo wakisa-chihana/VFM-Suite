@@ -1337,7 +1337,7 @@
         <div class="cbp-field col-4">
           <label>Batch Name <span class="req">*</span></label>
           <input type="text" id="batchName" required maxlength="200" placeholder="e.g., Loans" class="cbp-input">
-          <div class="cbp-hint">Enter the base name only. The system generates the unique T24 file name in this field: <span id="generatedBatchNamePreview">BatchName_YYYYMMDD_0001</span></div>
+          <div class="cbp-hint">Enter a batch name. The unique T24 file name is generated when you leave this field: <span id="generatedBatchNamePreview">BatchName_YYYYMMDD_0001</span></div>
         </div>
         <div class="cbp-field col-2">
           <label>Reference Number</label>
@@ -1830,7 +1830,7 @@ function getBatchNameInputBaseValue() {
   return getBatchBaseNameFromGenerated(inputValue);
 }
 
-function updateGeneratedBatchNamePreview() {
+function updateGeneratedBatchNamePreview({ commitToInput = false } = {}) {
   const input = document.getElementById('batchName');
   const preview = document.getElementById('generatedBatchNamePreview');
   if (!input || !preview) return;
@@ -1840,6 +1840,7 @@ function updateGeneratedBatchNamePreview() {
   clearTimeout(batchNamePreviewTimeout);
 
   if (!baseName) {
+    generatedBatchNameValue = '';
     preview.textContent = 'BatchName_YYYYMMDD_0001';
     preview.title = '';
     return;
@@ -1860,16 +1861,17 @@ function updateGeneratedBatchNamePreview() {
       if (!response.ok || !data.success) throw new Error(data.error || 'Could not preview generated name');
       if (getBatchNameInputBaseValue() === baseName) {
         generatedBatchNameValue = data.generated_name;
-        input.value = data.generated_name;
         preview.textContent = data.generated_name;
         preview.title = 'This is the next available generated T24 file name. It is checked again when saving and submitting.';
+        if (commitToInput) input.value = data.generated_name;
       }
     } catch (error) {
       if (error.name === 'AbortError') return;
+      generatedBatchNameValue = '';
       preview.textContent = 'Enter a valid batch name to preview';
       preview.title = error.message || '';
     }
-  }, 250);
+  }, commitToInput ? 0 : 250);
 }
 
 function collectDraftPayload(autosave = true) {
@@ -2974,9 +2976,14 @@ initialize().then(() => {
   batchNameInput?.addEventListener('input', () => {
     userEnteredBatchBaseName = getBatchBaseNameFromGenerated(batchNameInput.value.trim());
     generatedBatchNameValue = '';
-    updateGeneratedBatchNamePreview();
+    clearTimeout(batchNamePreviewTimeout);
+    const preview = document.getElementById('generatedBatchNamePreview');
+    if (preview) {
+      preview.textContent = userEnteredBatchBaseName ? 'T24 file name will be generated when you leave this field' : 'BatchName_YYYYMMDD_0001';
+      preview.title = '';
+    }
   });
-  batchNameInput?.addEventListener('blur', updateGeneratedBatchNamePreview);
+  batchNameInput?.addEventListener('blur', () => updateGeneratedBatchNamePreview({ commitToInput: true }));
   trackFormChanges();
   console.log('Batch form ready');
 });
