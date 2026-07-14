@@ -2507,6 +2507,28 @@ function updateNoGroupsMessage() {
   }
 }
 
+function getSelectedApproverIds(excludeSelect = null) {
+  const ids = new Set();
+  document.querySelectorAll('.member-select').forEach(select => {
+    if (excludeSelect && select === excludeSelect) return;
+    const selectedId = getSelectedApproverId(select);
+    if (selectedId) ids.add(String(selectedId));
+  });
+  return ids;
+}
+
+function refreshApproverSelectOptions() {
+  const selectedIds = getSelectedApproverIds();
+  document.querySelectorAll('.member-select').forEach(select => {
+    const ownValue = getSelectedApproverId(select);
+    Array.from(select.options).forEach(option => {
+      if (!option.value) return;
+      option.hidden = selectedIds.has(String(option.value)) && String(option.value) !== String(ownValue);
+      option.disabled = option.hidden;
+    });
+  });
+}
+
 function createApproverSelect(selectedUserId = null) {
   const select = document.createElement('select');
   select.className = 'member-select cbp-member-select';
@@ -2517,6 +2539,7 @@ function createApproverSelect(selectedUserId = null) {
   emptyOption.textContent = 'Select person…';
   select.appendChild(emptyOption);
 
+  const alreadySelected = getSelectedApproverIds();
   approversList.forEach(approver => {
     const option = document.createElement('option');
     option.value = approver.user_id || approver.id;
@@ -2525,6 +2548,9 @@ function createApproverSelect(selectedUserId = null) {
     option.textContent = `${name}${email ? ` (${email})` : ''}`;
     if (selectedUserId && String(option.value) === String(selectedUserId)) {
       option.selected = true;
+    } else if (alreadySelected.has(String(option.value))) {
+      option.hidden = true;
+      option.disabled = true;
     }
     select.appendChild(option);
   });
@@ -2544,6 +2570,7 @@ function createApproverSelect(selectedUserId = null) {
       avatar.classList.remove('set');
     }
 
+    refreshApproverSelectOptions();
     debouncedAutoSave();
   });
 
@@ -2585,6 +2612,7 @@ function addMemberElement(container, selectedUserId = null) {
     memberRow.style.transition = 'all 0.2s ease';
     setTimeout(() => {
       memberRow.remove();
+      refreshApproverSelectOptions();
       debouncedAutoSave();
     }, 200);
   };
@@ -2593,6 +2621,7 @@ function addMemberElement(container, selectedUserId = null) {
   memberRow.appendChild(select);
   memberRow.appendChild(removeBtn);
   container.appendChild(memberRow);
+  refreshApproverSelectOptions();
 
   return memberRow;
 }
@@ -2677,6 +2706,11 @@ function buildGroupEl(groupData, num) {
   addMemberBtn.innerHTML = '<svg width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg> Add Person';
   addMemberBtn.onclick = (e) => {
     e.stopPropagation();
+    const selectedIds = getSelectedApproverIds();
+    if (selectedIds.size >= approversList.length) {
+      showToast('All available approvers have already been added.', 'info');
+      return;
+    }
     addMemberElement(membersContainer);
     debouncedAutoSave();
   };
@@ -2708,7 +2742,13 @@ function validateBatch() {
   document.querySelectorAll('.auth-group').forEach((group, idx) => {
     const groupName = group.querySelector('.group-name')?.value?.trim() || `Group ${idx + 1}`;
     const memberSelects = Array.from(group.querySelectorAll('.member-select'));
-    const actualMembers = memberSelects.filter(s => getSelectedApproverId(s)).length;
+    const selectedMembers = memberSelects.map(s => getSelectedApproverId(s)).filter(Boolean);
+    const actualMembers = selectedMembers.length;
+    const duplicateMembers = selectedMembers.filter((id, index) => selectedMembers.indexOf(id) !== index);
+
+    if (duplicateMembers.length) {
+      errors.push(`Approval group "${groupName}" contains the same approver more than once`);
+    }
 
     if (actualMembers === 0) {
       errors.push(`Approval group "${groupName}" has no members selected`);
