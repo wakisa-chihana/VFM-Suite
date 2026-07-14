@@ -2736,8 +2736,71 @@ function createGroupElementWithData(groupData) {
 }
 
 // ── Validation ──
-function validateBatch() {
+function validateTransactionsForSubmit() {
   const errors = [];
+  if (!draftTransactions.length) {
+    errors.push('At least one transaction is required.');
+    return errors;
+  }
+
+  const referenceRows = new Map();
+  const transactionRows = new Map();
+  const accountPattern = /^[A-Za-z0-9]+$/;
+  const namePattern = /^[A-Za-z][A-Za-z .'-]*$/;
+
+  draftTransactions.forEach((txn, index) => {
+    const rowNumber = txn.row_number || index + 1;
+    const debit = String(txn.source_account || '').trim();
+    const credit = String(txn.credited_account || '').trim();
+    const creditName = String(txn.credited_account_name || txn.beneficiary_name || '').trim();
+    const amountRaw = String(txn.amount || '').replace(/,/g, '').trim();
+    const reference = String(txn.reference || '').trim();
+    const amount = Number(amountRaw);
+
+    if (!debit) errors.push(`Row ${rowNumber}: Debit Account is required.`);
+    else if (debit.length > 50) errors.push(`Row ${rowNumber}: Debit Account must not exceed 50 characters.`);
+    else if (!accountPattern.test(debit)) errors.push(`Row ${rowNumber}: Debit Account may contain letters and numbers only.`);
+
+    if (!credit) errors.push(`Row ${rowNumber}: Credit Account is required.`);
+    else if (credit.length > 50) errors.push(`Row ${rowNumber}: Credit Account must not exceed 50 characters.`);
+    else if (!accountPattern.test(credit)) errors.push(`Row ${rowNumber}: Credit Account may contain letters and numbers only.`);
+
+    if (debit && credit && debit === credit) errors.push(`Row ${rowNumber}: Debit Account and Credit Account cannot be the same.`);
+
+    if (!creditName) errors.push(`Row ${rowNumber}: Credit Account Name is required.`);
+    else if (creditName.length > 200) errors.push(`Row ${rowNumber}: Credit Account Name must not exceed 200 characters.`);
+    else if (!namePattern.test(creditName)) errors.push(`Row ${rowNumber}: Credit Account Name must contain letters only; spaces, apostrophes, hyphens, and full stops are allowed.`);
+
+    if (!amountRaw) errors.push(`Row ${rowNumber}: Transaction Amount is required.`);
+    else if (!Number.isFinite(amount) || amount <= 0) errors.push(`Row ${rowNumber}: Transaction Amount must be greater than zero.`);
+
+    if (!reference) errors.push(`Row ${rowNumber}: Transaction Reference is required.`);
+    else if (reference.length > 100) errors.push(`Row ${rowNumber}: Transaction Reference must not exceed 100 characters.`);
+
+    if (reference) {
+      const firstReferenceRow = referenceRows.get(reference);
+      if (firstReferenceRow) errors.push(`Row ${rowNumber}: Duplicate Transaction Reference "${reference}"; first used on row ${firstReferenceRow}.`);
+      else referenceRows.set(reference, rowNumber);
+    }
+
+    const amountKey = Number.isFinite(amount) ? amount.toFixed(2) : amountRaw;
+    const transactionKey = [debit, credit, amountKey, reference].join('|');
+    if (debit && credit && amountRaw && reference) {
+      const firstTransactionRow = transactionRows.get(transactionKey);
+      if (firstTransactionRow) errors.push(`Row ${rowNumber}: Duplicate transaction; same Debit Account, Credit Account, Transaction Amount, and Transaction Reference as row ${firstTransactionRow}.`);
+      else transactionRows.set(transactionKey, rowNumber);
+    }
+
+    if (txn.is_valid === false && Array.isArray(txn.validation_errors) && txn.validation_errors.length) {
+      errors.push(`Row ${rowNumber}: ${txn.validation_errors.join('; ')}`);
+    }
+  });
+
+  return Array.from(new Set(errors));
+}
+
+function validateBatch() {
+  const errors = validateTransactionsForSubmit();
 
   document.querySelectorAll('.auth-group').forEach((group, idx) => {
     const groupName = group.querySelector('.group-name')?.value?.trim() || `Group ${idx + 1}`;

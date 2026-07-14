@@ -775,6 +775,11 @@ def parse_and_store_csv(batch: Batch, raw_bytes: bytes, filename: str, user, *, 
 
 def validate_batch_for_submit(batch: Batch) -> List[str]:
     errors = []
+    duplicate_file_batches = find_similar_existing_batches(batch, limit=5)
+    exact_file_matches = [match for match in duplicate_file_batches if match.get('reason') == 'same uploaded file hash']
+    if exact_file_matches:
+        refs = ', '.join(match['batch'].reference_number or str(match['batch'].id) for match in exact_file_matches)
+        errors.append(f'This Excel batch template has already been used in submitted/processed batch(es): {refs}')
     if not (batch.name or '').strip():
         errors.append('Batch name is required')
     elif not GENERATED_BATCH_NAME_PATTERN.fullmatch(batch.name):
