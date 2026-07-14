@@ -386,26 +386,6 @@ def _validate_unique_batch_name_for_t24(batch, filename: str) -> None:
             "Use a unique batch name before sending this file to T24."
         )
 
-    try:
-        from .batch_services import _extract_generated_batch_base, _safe_batch_base_name
-        base_name = _extract_generated_batch_base(batch_name)
-        safe_base = _safe_batch_base_name(base_name).replace('_', ' ').lower()
-        for existing_name, reference_number in (
-            Batch.objects
-            .exclude(pk=batch.pk)
-            .exclude(status=Batch.Status.CANCELLED)
-            .values_list('name', 'reference_number')
-        ):
-            existing_base = _extract_generated_batch_base(existing_name)
-            existing_safe_base = _safe_batch_base_name(existing_base).replace('_', ' ').lower()
-            if existing_base.lower() == base_name.lower() or existing_safe_base == safe_base:
-                raise T24SendError(
-                    f"Batch base name '{base_name}' is already used by {reference_number}. "
-                    "Use a unique base name before sending this file to T24."
-                )
-    except T24SendError:
-        raise
-
     duplicate_filename = (
         Batch.objects
         .filter(t24_csv_filename__iexact=filename)

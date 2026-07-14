@@ -9,6 +9,7 @@ from django.utils import timezone
 
 from .models import Batch, BatchApprovalGroup, BatchApprovalMember, BatchTransaction
 from . import batch_services
+from .t24_integration import _validate_unique_batch_name_for_t24
 from .tasks import (
     calculate_t24_retry_delay,
     check_t24_reachability_and_retry_pending_batches,
@@ -208,6 +209,20 @@ class T24RetryWorkflowTests(TestCase):
         batch.refresh_from_db()
         self.assertEqual(batch.status, Batch.Status.APPROVED)
         self.assertNotEqual(batch.t24_csv_filename, '')
+
+    def test_t24_duplicate_validation_allows_same_base_when_full_names_differ(self):
+        existing = self.create_batch(
+            name='Salary_20260703_0001',
+            reference_number='BATCH-001',
+            t24_csv_filename='Salary_20260703_0001.csv',
+        )
+        batch = self.create_batch(
+            name='Salary_20260703_0002',
+            reference_number='BATCH-002',
+            t24_csv_filename='',
+        )
+
+        _validate_unique_batch_name_for_t24(batch, 'Salary_20260703_0002.csv')
 
     def test_submit_task_skips_when_filename_already_exists(self):
         batch = self.create_batch(t24_csv_filename='already_sent.csv')
