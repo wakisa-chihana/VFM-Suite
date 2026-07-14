@@ -308,7 +308,7 @@ class IncidentReportForm(forms.ModelForm):
 
     signature_data = forms.CharField(
         required=True,
-        widget=forms.HiddenInput(attrs={'id': 'signatureData'}),
+        widget=forms.HiddenInput(attrs={'id': 'id_signature_data'}),
         error_messages={'required': 'Signature is required before submitting the report.'}
     )
     
@@ -384,8 +384,8 @@ class IncidentReportForm(forms.ModelForm):
                 'rows': 4,
                 'placeholder': 'Describe the reputational impact',
             }),
-            'signature_data': forms.HiddenInput(attrs={'id': 'signatureData'}),
-            'evidence_image_data': forms.HiddenInput(attrs={'id': 'evidenceImageData'}),
+            'signature_data': forms.HiddenInput(attrs={'id': 'id_signature_data'}),
+            'evidence_image_data': forms.HiddenInput(attrs={'id': 'id_evidence_image_data'}),
             'notes': forms.Textarea(attrs={
                 'class': 'form-control form-control-sm',
                 'rows': 3,

@@ -2,6 +2,7 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.urls import reverse
 from django.views.decorators.http import require_http_methods
 from userManagement.decorators import app_view
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse, HttpResponse, Http404
 from django.db.models import Q, Prefetch, Count
@@ -740,7 +741,10 @@ def reports(request):
             report.submitted_at = timezone.now()
             report.status = IncidentReport.STATUS_SUBMITTED
             report.save()
-            return redirect('reports')
+            messages.success(request, f'Incident report {report.ir_ref_no} submitted successfully.')
+            return redirect('vfmDigitalSystem:reports')
+        else:
+            messages.error(request, 'Incident report could not be submitted. Please fix the highlighted errors and try again.')
     else:
         form = IncidentReportForm()
     

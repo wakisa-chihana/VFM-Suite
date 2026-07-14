@@ -39,6 +39,14 @@
     </div>
   </div>
 
+  {% if messages %}
+  <div id="irServerMessages" class="hidden" aria-hidden="true">
+    {% for message in messages %}
+    <div data-message-tag="{{ message.tags|escape }}" data-message-text="{{ message|escape }}"></div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
   <style>
     .ir-tab {
       color: #6b7280;
@@ -99,8 +107,23 @@
     .ir-paste-area.has-img { border-color:#16a34a; background:#f0fdf4; color:#16a34a; }
 
     /* Toast */
-    .__ir-toast { position:fixed; bottom:20px; right:20px; z-index:99999; padding:9px 16px; border-radius:6px; font-size:12.5px; font-weight:500; box-shadow:0 2px 10px rgba(0,0,0,.15); display:flex; align-items:center; gap:7px; animation:irToastIn .2s ease; }
-    @keyframes irToastIn { from { transform:translateY(10px); opacity:0; } to { transform:translateY(0); opacity:1; } }
+    .__ir-toast { position:fixed; bottom:20px; right:20px; z-index:99999; max-width:min(420px, calc(100vw - 32px)); padding:12px 16px; border-radius:10px; font-size:12.5px; font-weight:600; line-height:1.4; box-shadow:0 14px 34px rgba(15,23,42,.22); display:flex; align-items:flex-start; gap:9px; animation:irToastIn .22s ease; }
+    .__ir-toast-success { background:#059669; color:#fff; }
+    .__ir-toast-error { background:#dc2626; color:#fff; }
+    @keyframes irToastIn { from { transform:translate(14px,10px); opacity:0; } to { transform:translate(0,0); opacity:1; } }
+
+    /* Compact 3D buttons, matched to schedules page */
+    .btn-3d { display:inline-flex; align-items:center; justify-content:center; gap:0.375rem; height:1.75rem; padding:0 0.75rem; font-size:0.6875rem; font-weight:500; border-radius:0.375rem; border-width:1px; cursor:pointer; user-select:none; transition:all 75ms ease; text-decoration:none; white-space:nowrap; }
+    .btn-3d svg { width:0.75rem; height:0.75rem; flex-shrink:0; }
+    .btn-3d-primary { background:linear-gradient(to bottom,#f97316,#ea580c,#c2410c); border-color:#c2410c; border-top-color:rgba(251,146,60,0.3); color:#fff; box-shadow:0 2px 4px rgba(234,88,12,0.2),0 1px 0 rgba(0,0,0,0.05),inset 0 1px 0 rgba(255,255,255,0.25); }
+    .btn-3d-primary:hover { background:linear-gradient(to bottom,#fb923c,#f97316); filter:brightness(1.02); transform:translateY(-0.5px); color:#fff; }
+    .btn-3d-primary:active { transform:translateY(1.5px); box-shadow:inset 0 1.5px 3px rgba(0,0,0,0.25); }
+    .btn-3d-secondary { background:linear-gradient(to bottom,#ffffff,#fafafa); border-color:#d4d4d8; border-top-color:rgba(255,255,255,0.8); color:#3f3f46; box-shadow:0 1.5px 2px rgba(0,0,0,0.06),0 1px 0 rgba(0,0,0,0.02),inset 0 1px 0 rgba(255,255,255,0.8); }
+    .btn-3d-secondary:hover { background:linear-gradient(to bottom,#fafafa,#f4f4f5); transform:translateY(-0.5px); color:#18181b; }
+    .btn-3d-secondary:active { transform:translateY(1.5px); box-shadow:inset 0 1.5px 3px rgba(0,0,0,0.1); }
+    .btn-3d-danger { background:linear-gradient(to bottom,#ef4444,#dc2626); border-color:#b91c1c; border-top-color:rgba(252,165,165,0.3); color:#fff; box-shadow:0 1.5px 3px rgba(239,68,68,0.2),inset 0 1px 0 rgba(255,255,255,0.2); }
+    .btn-3d-danger:hover { background:linear-gradient(to bottom,#f87171,#ef4444); filter:brightness(1.02); transform:translateY(-0.5px); color:#fff; }
+    .btn-3d-danger:active { transform:translateY(1.5px); box-shadow:inset 0 1.5px 3px rgba(0,0,0,0.25); }
 
     /* Loading dots */
     .ir-dot { width:5px; height:5px; border-radius:50%; background:currentColor; display:inline-block; animation:irDotP 1s infinite ease-in-out; }
@@ -460,21 +483,21 @@
     </div>
     <div id="irSlideoverContent" class="hidden"></div>
     <div id="irSlideoverError" class="hidden text-center py-8">
-      <p id="irSlideoverErrorMsg" class="text-sm text-red-600 mb-3">Failed to load report.</p>
-      <button id="irSlideoverRetry" class="text-xs border border-gray-300 rounded-md px-3 py-1.5 text-gray-600 hover:bg-gray-50 transition-colors">Retry</button>
+      <p id="irSlideoverErrorMsg" class="text-sm text-red-600 mb-3">We couldn’t open this report right now. Please try again.</p>
+      <button id="irSlideoverRetry" class="inline-flex items-center justify-center rounded-lg border border-orange-200 bg-orange-50 px-4 py-2 text-xs font-semibold text-orange-700 shadow-sm transition-all hover:bg-orange-100 hover:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:ring-offset-2 active:scale-95">Try again</button>
     </div>
   </div>
-  <div id="irSlideoverToolbar" class="hidden flex-wrap gap-2 px-4 py-3 border-t border-gray-100 bg-gray-50 flex-shrink-0">
-    <a href="#" id="irSlideoverFullView" class="flex items-center gap-1.5 text-xs border border-gray-300 rounded-md px-3 py-1.5 text-gray-600 bg-white hover:bg-gray-50 transition-colors">
-      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-      Full View
+  <div id="irSlideoverToolbar" class="hidden flex-nowrap items-center gap-1.5 px-4 py-2 border-t border-gray-100 bg-gray-50 flex-shrink-0 overflow-x-auto">
+    <a href="#" id="irSlideoverFullView" class="btn-3d btn-3d-primary">
+      <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+      Full view
     </a>
-    <a href="#" id="irSlideoverExportPdf" class="flex items-center gap-1.5 text-xs border border-gray-300 rounded-md px-3 py-1.5 text-gray-600 bg-white hover:bg-gray-50 transition-colors">
-      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-      Export PDF
+    <a href="#" id="irSlideoverExportPdf" class="btn-3d btn-3d-secondary">
+      <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+      Export
     </a>
-    <button id="irSlideoverDeleteBtn" class="ml-auto flex items-center gap-1.5 text-xs border border-gray-300 rounded-md px-3 py-1.5 text-red-600 bg-white hover:bg-red-50 transition-colors">
-      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/></svg>
+    <button id="irSlideoverDeleteBtn" class="btn-3d btn-3d-danger ml-auto">
+      <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/></svg>
       Trash
     </button>
   </div>
@@ -683,12 +706,12 @@ window.irSigSwitchTab = function(tab) {
 window.irToast = function(msg, ok) {
   document.querySelectorAll('.__ir-toast').forEach(function(t){ t.remove(); });
   var el = document.createElement('div');
-  el.className = '__ir-toast';
-  el.style.cssText = 'background:' + (ok ? '#16a34a' : '#dc2626') + ';color:#fff;font-family:inherit;';
-  el.setAttribute('role', 'status');
-  el.textContent = (ok ? '✓ ' : '✗ ') + msg;
+  el.className = '__ir-toast ' + (ok ? '__ir-toast-success' : '__ir-toast-error');
+  el.setAttribute('role', ok ? 'status' : 'alert');
+  el.setAttribute('aria-live', ok ? 'polite' : 'assertive');
+  el.textContent = (ok ? '✓ ' : '✕ ') + msg;
   document.body.appendChild(el);
-  setTimeout(function(){ el.style.transition='opacity .25s'; el.style.opacity='0'; setTimeout(function(){ el.remove(); }, 260); }, 2500);
+  setTimeout(function(){ el.style.transition='opacity .25s, transform .25s'; el.style.opacity='0'; el.style.transform='translate(14px,10px)'; setTimeout(function(){ el.remove(); }, 260); }, 4500);
 };
 
 /* ═══════════════════════════════════════════════════════
@@ -715,14 +738,15 @@ function getCookie(name) {
 }
 
 function irToast(msg, ok) {
+  if (window.irToast && window.irToast !== irToast) return window.irToast(msg, ok);
   document.querySelectorAll('.__ir-toast').forEach(function(t){ t.remove(); });
   var el = document.createElement('div');
-  el.className = '__ir-toast';
-  el.style.cssText = 'background:' + (ok ? '#16a34a' : '#dc2626') + ';color:#fff;font-family:inherit;';
-  el.setAttribute('role', 'status');
-  el.textContent = (ok ? '✓ ' : '✗ ') + msg;
+  el.className = '__ir-toast ' + (ok ? '__ir-toast-success' : '__ir-toast-error');
+  el.setAttribute('role', ok ? 'status' : 'alert');
+  el.setAttribute('aria-live', ok ? 'polite' : 'assertive');
+  el.textContent = (ok ? '✓ ' : '✕ ') + msg;
   document.body.appendChild(el);
-  setTimeout(function(){ el.style.transition='opacity .25s'; el.style.opacity='0'; setTimeout(function(){ el.remove(); }, 260); }, 2500);
+  setTimeout(function(){ el.style.transition='opacity .25s, transform .25s'; el.style.opacity='0'; el.style.transform='translate(14px,10px)'; setTimeout(function(){ el.remove(); }, 260); }, 4500);
 }
 
 /* ── Tab switching ── */
@@ -808,7 +832,8 @@ function irSigSwitchTab(tab) {
       var ev = document.getElementById('id_evidence_image_data');
       if (ev && ev.value) data['__evidence_image_data'] = ev.value;
       var hasContent = FIELDS.some(function(n){ return data[n] && data[n].trim(); });
-      if (!hasContent) { setStatus('unsaved','Start filling the form — your draft will save automatically'); isDirty=false; return; }
+      var hasImages = !!(data['__signature_data'] || data['__evidence_image_data']);
+      if (!hasContent && !hasImages) { setStatus('unsaved','Start filling the form — your draft will save automatically'); isDirty=false; return; }
       localStorage.setItem(DRAFT_KEY, JSON.stringify(data));
       localStorage.setItem(DRAFT_TS_KEY, String(Date.now()));
       isDirty = false;
@@ -848,7 +873,8 @@ function irSigSwitchTab(tab) {
       if (!raw) return;
       var data = JSON.parse(raw);
       var hasContent = FIELDS.some(function(n){ return data[n] && data[n].trim(); });
-      if (!hasContent) return;
+      var hasImages = !!(data['__signature_data'] || data['__evidence_image_data']);
+      if (!hasContent && !hasImages) return;
       FIELDS.forEach(function(n){
         if (data[n] === undefined) return;
         var el = getEl(n); if (!el) return;
@@ -879,6 +905,20 @@ function irSigSwitchTab(tab) {
   }
 
   document.addEventListener('DOMContentLoaded', function() {
+    var serverMessages = Array.from(document.querySelectorAll('#irServerMessages [data-message-text]'));
+    var hasSuccessMessage = serverMessages.some(function(el){ return (el.dataset.messageTag || '').indexOf('success') !== -1; });
+    if (hasSuccessMessage) {
+      try {
+        sessionStorage.removeItem('ir_pending_signature_data');
+        sessionStorage.removeItem('ir_pending_evidence_image_data');
+      } catch(e) {}
+    }
+    serverMessages.forEach(function(el, idx) {
+      var tags = el.dataset.messageTag || '';
+      var ok = tags.indexOf('error') === -1 && tags.indexOf('danger') === -1;
+      setTimeout(function(){ irToast(el.dataset.messageText || '', ok); }, idx * 180);
+    });
+
     var form = document.getElementById('incidentReportForm');
     if (!form) {
       irError('Form #incidentReportForm not found');
@@ -1264,7 +1304,7 @@ function irSigSwitchTab(tab) {
         }).catch(function(err){
           if(token!==dashLoadToken) return;
           irError('Stats load failed:', err);
-          showError(statsRegion, 'Failed to load statistics: ' + err.message, function() { 
+          showError(statsRegion, 'We couldn’t refresh the summary. Please try again.', function() { 
             loadDashboard(url, false); 
           });
         });
@@ -1296,7 +1336,7 @@ function irSigSwitchTab(tab) {
         }).catch(function(err){
           if(token!==dashLoadToken) return;
           irError('Chart load failed:', err);
-          showError(chartRegion, 'Failed to load chart: ' + err.message);
+          showError(chartRegion, 'We couldn’t refresh the chart. Please try again.');
         });
     }
 
@@ -1342,7 +1382,7 @@ function irSigSwitchTab(tab) {
           }
           if(token!==dashLoadToken) return;
           irError('Table load failed:', err);
-          showError(tableRegion, 'Failed to load reports: ' + err.message, function() {
+          showError(tableRegion, 'We couldn’t refresh the reports list. Please try again.', function() {
             loadDashboard(url, false);
           });
         });
@@ -1566,7 +1606,7 @@ function irSigSwitchTab(tab) {
             irError('Delete failed:', err);
             delOverlay.classList.add('hidden'); 
             delOverlay.classList.remove('flex');
-            irToast(err.message||'Error moving report to trash',false);
+            irToast('We couldn’t move this report to trash. Please try again.',false);
           }).finally(function(){ 
             delConfirm.disabled=false; 
             delConfirm.textContent='Move to Trash'; 
@@ -1591,7 +1631,7 @@ function irSigSwitchTab(tab) {
     } else {
       irError('API URLs not configured in container dataset');
       if (tableRegion) {
-        showError(tableRegion, 'Dashboard configuration error. API endpoints not configured.', function() {
+        showError(tableRegion, 'We couldn’t prepare the reports page. Please refresh and try again.', function() {
           window.location.reload();
         });
       }
@@ -1741,7 +1781,7 @@ function irSigSwitchTab(tab) {
     if(content) { content.innerHTML=''; content.classList.add('hidden'); }
     if(toolbar) toolbar.classList.add('hidden');
     if(errorBox) errorBox.classList.remove('hidden');
-    if(errorMsg) errorMsg.textContent = msg || 'Failed to load report.';
+    if(errorMsg) errorMsg.textContent = msg || 'We couldn’t open this report right now. Please try again.';
   }
 
   function loadReport(reportId, detailUrl) {
@@ -1770,7 +1810,7 @@ function irSigSwitchTab(tab) {
       })
       .catch(function(err) { 
         irError('Slideover load failed:', err);
-        showError(err.message || 'Failed to load report.'); 
+        showError('We couldn’t open this report right now. Please try again.'); 
       });
   }
 
@@ -1908,7 +1948,7 @@ function irSigSwitchTab(tab) {
           irToast('Signature added', true);
         } catch(e) {
           irError('Failed to save signature:', e);
-          irToast('Failed to save signature', false);
+          irToast('We couldn’t save your signature. Please try again.', false);
         }
       });
     }
@@ -1932,7 +1972,7 @@ function irSigSwitchTab(tab) {
           if(confirmUpload) confirmUpload.classList.remove('hidden'); 
         }; 
         reader.onerror=function() {
-          irToast('Failed to read file', false);
+          irToast('We couldn’t read that file. Please choose it again.', false);
         };
         reader.readAsDataURL(file);
       });
@@ -2001,7 +2041,7 @@ function irSigSwitchTab(tab) {
           irToast('Screenshot pasted', true);
         }; 
         reader.onerror=function() {
-          irToast('Failed to read image', false);
+          irToast('We couldn’t read that image. Please try again.', false);
         };
         reader.readAsDataURL(file);
       });
@@ -2017,7 +2057,7 @@ function irSigSwitchTab(tab) {
         setEvidence(ev.target.result); 
       }; 
       reader.onerror=function() {
-        irToast('Failed to read image', false);
+        irToast('We couldn’t read that image. Please try again.', false);
       };
       reader.readAsDataURL(file);
     });
@@ -2057,7 +2097,39 @@ function irSigSwitchTab(tab) {
       openSubmitModal();
     });
 
-    if(form) form.addEventListener('submit', function(e){ if(!allowSubmit){ e.preventDefault(); openSubmitModal(); } });
+    function preserveSubmitImages() {
+      try {
+        if (sigDataInput && sigDataInput.value) sessionStorage.setItem('ir_pending_signature_data', sigDataInput.value);
+        if (evidenceData && evidenceData.value) sessionStorage.setItem('ir_pending_evidence_image_data', evidenceData.value);
+      } catch(e) {
+        irError('Unable to preserve incident images before submit:', e);
+      }
+    }
+
+    function restorePendingSubmitImages() {
+      try {
+        var pendingSig = sessionStorage.getItem('ir_pending_signature_data');
+        var pendingEvidence = sessionStorage.getItem('ir_pending_evidence_image_data');
+        if (pendingSig && sigDataInput && !sigDataInput.value) {
+          sigDataInput.value = pendingSig;
+          if(sigImage) sigImage.src = pendingSig;
+          if(sigDisplay) sigDisplay.classList.remove('hidden');
+          if(sigContainer) sigContainer.style.display = 'none';
+        }
+        if (pendingEvidence && evidenceData && !evidenceData.value) {
+          setEvidence(pendingEvidence);
+        }
+      } catch(e) {
+        irError('Unable to restore pending incident images:', e);
+      }
+    }
+
+    restorePendingSubmitImages();
+
+    if(form) form.addEventListener('submit', function(e){
+      if(!allowSubmit){ e.preventDefault(); openSubmitModal(); return; }
+      preserveSubmitImages();
+    });
 
     if(subConfirm) {
       subConfirm.addEventListener('click', function(){
@@ -2068,8 +2140,17 @@ function irSigSwitchTab(tab) {
         subOverlay.classList.add('hidden'); subOverlay.classList.remove('flex');
         if(submitBtn) submitBtn.disabled=true;
         if(submitBtnTxt) submitBtnTxt.innerHTML='<span class="flex gap-1"><span class="ir-dot"></span><span class="ir-dot"></span><span class="ir-dot"></span></span>';
-        if(window.__irClearDraft) window.__irClearDraft();
-        form.dispatchEvent(new Event('irFormSubmitted'));
+        if(!sigDataInput || !sigDataInput.value || !String(sigDataInput.value).startsWith('data:image/')) {
+          allowSubmit=false;
+          subConfirm.disabled=false;
+          if(submitBtn) submitBtn.disabled=false;
+          if(subConfirmTxt) subConfirmTxt.textContent='Confirm Submit';
+          if(submitBtnTxt) submitBtnTxt.innerHTML='<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg> Submit Report';
+          irToast('Signature is missing. Please re-add your signature before submitting.', false);
+          return;
+        }
+        preserveSubmitImages();
+        form.dispatchEvent(new Event('irFormSubmitting'));
         form.requestSubmit();
       });
     }
