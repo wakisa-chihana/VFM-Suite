@@ -875,11 +875,11 @@ function irSigSwitchTab(tab) {
       var hasContent = FIELDS.some(function(n){ return data[n] && data[n].trim(); });
       var hasImages = !!(data['__signature_data'] || data['__evidence_image_data']);
       if (!hasContent && !hasImages) return;
+      if (saveTimer) clearTimeout(saveTimer);
       FIELDS.forEach(function(n){
         if (data[n] === undefined) return;
         var el = getEl(n); if (!el) return;
         el.value = data[n];
-        el.dispatchEvent(new Event('input',{bubbles:true}));
       });
       if (data['__signature_data']) {
         var si = document.getElementById('id_signature_data'); if(si) si.value = data['__signature_data'];
@@ -952,10 +952,6 @@ function irSigSwitchTab(tab) {
     });
 
     form.addEventListener('irFormSubmitted', function(){ clearDraft(); });
-
-    window.addEventListener('beforeunload', function(e){
-      if (isDirty){ e.preventDefault(); e.returnValue='You have unsaved changes. Are you sure you want to leave?'; return e.returnValue; }
-    });
 
     document.getElementById('irTabCreate').addEventListener('click', function(){ setTimeout(restoreDraft, 80); });
     window.__irClearDraft = clearDraft;

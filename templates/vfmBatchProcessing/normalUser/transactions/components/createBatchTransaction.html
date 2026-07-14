@@ -2869,6 +2869,11 @@ document.getElementById('batchForm')?.addEventListener('submit', async function 
   }
   await new Promise(resolve => setTimeout(resolve, 50));
 
+  const batchNameInput = document.getElementById('batchName');
+  if (batchNameInput && document.activeElement === batchNameInput) {
+    batchNameInput.blur();
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
   const payload = collectDraftPayload(false);
 
   // Validate required fields
@@ -2879,7 +2884,7 @@ document.getElementById('batchForm')?.addEventListener('submit', async function 
   }
 
   if (!/^[A-Za-z][A-Za-z0-9 -]*$/.test(payload.batch_name)) {
-    showToast('Batch base name must start with a letter and may only contain letters, numbers, spaces, and hyphens', 'error');
+    showToast('Batch name must start with a letter and may only contain letters, numbers, spaces, and hyphens', 'error');
     document.getElementById('batchName')?.focus();
     return;
   }

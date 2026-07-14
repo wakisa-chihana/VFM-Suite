@@ -699,23 +699,69 @@ def api_authoriser_header_search(request):
     return JsonResponse({'results': results[:10]})
 
 
+def _serialize_notification(notification):
+    return {
+        'id': str(notification.id),
+        'title': notification.title,
+        'message': notification.message,
+        'url': notification.url or '#',
+        'is_read': notification.is_read,
+        'notification_type': notification.notification_type,
+        'notification_type_label': notification.get_notification_type_display(),
+        'created_at': notification.created_at.strftime('%d %b %Y, %H:%M'),
+        'batch_reference': notification.batch.reference_number if notification.batch_id and notification.batch else '—',
+    }
+
+
 @login_required
-def notification_center(request):
-    notifications = (
+def api_notifications_list(request):
+    try:
+        page = max(1, int(request.GET.get('page', 1)))
+    except (TypeError, ValueError):
+        page = 1
+    try:
+        per_page = min(50, max(10, int(request.GET.get('per_page', 25))))
+    except (TypeError, ValueError):
+        per_page = 25
+
+    qs = (
         BatchNotification.objects
         .filter(user=request.user)
         .select_related('batch')
-        .order_by('-created_at')[:200]
+        .order_by('-created_at')
     )
+    paginator = Paginator(qs, per_page)
+    try:
+        page_obj = paginator.page(page)
+    except EmptyPage:
+        return JsonResponse({
+            'success': True,
+            'notifications': [],
+            'pagination': {'page': page, 'has_next': False, 'total': paginator.count},
+        })
+
+    return JsonResponse({
+        'success': True,
+        'notifications': [_serialize_notification(item) for item in page_obj.object_list],
+        'pagination': {
+            'page': page_obj.number,
+            'has_next': page_obj.has_next(),
+            'total': paginator.count,
+        },
+    })
+
+
+@login_required
+def notification_center(request):
     base_template = (
         'vfmBatchProcessing/Authorisers/includes/base.html'
         if is_batch_approver(request.user)
         else 'vfmBatchProcessing/normalUser/includes/base.html'
     )
     return render(request, 'vfmBatchProcessing/notifications/table.html', {
-        'notifications': notifications,
         'unread_count': BatchNotification.objects.filter(user=request.user, is_read=False).count(),
         'notification_base_template': base_template,
+        'notifications_page_size': 25,
     })
 
 
