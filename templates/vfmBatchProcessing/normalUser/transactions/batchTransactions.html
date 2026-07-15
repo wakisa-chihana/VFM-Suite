@@ -803,12 +803,25 @@ document.addEventListener('DOMContentLoaded', function () {
   }
 
   // ── Pagination ──────────────────────────────────────────────────────────
+  function getPaginationRange(page, totalPages) {
+    if (totalPages <= 7) return Array.from({ length: totalPages }, (_, i) => i + 1);
+    if (page <= 4) return [1, 2, 3, 4, 5, '…', totalPages];
+    if (page >= totalPages - 3) return [1, '…', totalPages - 4, totalPages - 3, totalPages - 2, totalPages - 1, totalPages];
+    return [1, '…', page - 1, page, page + 1, '…', totalPages];
+  }
+
   function renderPagination(pg, containerId) {
     const c = document.getElementById(containerId);
     if (!c || !pg) return;
     const { page, pages, total, per_page: perPage = currentPerPage } = pg;
+    const totalPages = pages || 1;
     const start = total ? ((page - 1) * perPage) + 1 : 0;
     const end = total ? Math.min(page * perPage, total) : 0;
+    const pageItems = totalPages > 1 ? getPaginationRange(page, totalPages).map(item => {
+      if (item === '…') return '<span class="inline-flex h-7 min-w-7 items-center justify-center px-1 text-[10px] font-semibold text-zinc-400 dark:text-zinc-500">…</span>';
+      const active = item === page;
+      return `<button type="button" data-page="${item}" aria-label="Go to page ${item}" ${active ? 'aria-current="page"' : ''} class="pagination-btn inline-flex h-7 min-w-7 items-center justify-center rounded-md border px-2 text-[10px] font-semibold transition-colors duration-150 ${active ? 'border-orange-600 bg-orange-600 text-white shadow-sm' : 'border-zinc-200 text-zinc-600 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800'}">${item}</button>`;
+    }).join('') : '';
     c.innerHTML = `
       <div class="flex items-center gap-2">
         <span class="text-[10px] text-zinc-500">Showing ${start}-${end} of ${total} batch${total !== 1 ? 'es' : ''}</span>
@@ -820,14 +833,14 @@ document.addEventListener('DOMContentLoaded', function () {
           <option value="100" ${perPage === 100 ? 'selected' : ''}>100</option>
         </select>
       </div>
-      <div class="flex items-center gap-1">
-        <button data-page="${page-1}" class="pagination-btn px-2 h-6 text-[10px] rounded border ${page <= 1 ? 'opacity-40 cursor-not-allowed' : 'hover:bg-zinc-50 dark:hover:bg-zinc-800'}" ${page <= 1 ? 'disabled' : ''}>Prev</button>
-        <span class="text-[10px] text-zinc-600 px-2">Page ${page} of ${pages || 1}</span>
-        <button data-page="${page+1}" class="pagination-btn px-2 h-6 text-[10px] rounded border ${page >= pages ? 'opacity-40 cursor-not-allowed' : 'hover:bg-zinc-50 dark:hover:bg-zinc-800'}" ${page >= pages ? 'disabled' : ''}>Next</button>
-      </div>`;
+      <nav class="flex items-center gap-1" aria-label="Pagination">
+        <button type="button" data-page="${page - 1}" aria-label="Previous page" class="pagination-btn inline-flex h-7 min-w-7 items-center justify-center rounded-md border border-zinc-200 px-2 text-[10px] font-semibold text-zinc-500 transition-colors duration-150 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800 ${page <= 1 ? 'opacity-40 cursor-not-allowed' : ''}" ${page <= 1 ? 'disabled' : ''}>‹</button>
+        ${pageItems}
+        <button type="button" data-page="${page + 1}" aria-label="Next page" class="pagination-btn inline-flex h-7 min-w-7 items-center justify-center rounded-md border border-zinc-200 px-2 text-[10px] font-semibold text-zinc-500 transition-colors duration-150 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800 ${page >= totalPages ? 'opacity-40 cursor-not-allowed' : ''}" ${page >= totalPages ? 'disabled' : ''}>›</button>
+      </nav>`;
     c.querySelectorAll('.pagination-btn').forEach(b => b.addEventListener('click', () => {
       const np = parseInt(b.dataset.page, 10);
-      if (np >= 1 && np <= pages) { currentPage = np; loadBatchList(); }
+      if (np >= 1 && np <= totalPages && np !== currentPage) { currentPage = np; loadBatchList(); }
     }));
     c.querySelector('[data-page-size-select]')?.addEventListener('change', (event) => {
       currentPerPage = Math.min(100, Math.max(1, parseInt(event.target.value, 10) || 25));

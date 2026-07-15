@@ -1382,7 +1382,6 @@ class BatchDraftSaveView(View):
 
 
 @method_decorator(login_required, name='dispatch')
-@method_decorator(rate_limit(key='user', rate='10/h', methods=('POST',), namespace='batch_upload_csv'), name='dispatch')
 class BatchUploadCSVView(View):
     """Upload CSV/Excel and persist transactions directly on the batch."""
 

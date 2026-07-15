@@ -6,12 +6,15 @@ Run a worker with:
 
 import os
 import pickle
+import dbm
 import shelve
 import shutil
 from datetime import datetime
 from pathlib import Path
 
 from celery import Celery
+
+DBM_ERRORS = tuple(dbm.error) if isinstance(dbm.error, (tuple, list)) else (dbm.error,)
 
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'vfmSuite.settings')
 
@@ -34,16 +37,16 @@ def _recover_corrupt_beat_schedule(schedule_path):
         Path(str(path) + '.bak'),
     ])
 
-    for candidate in candidate_paths:
-        if not candidate.exists():
-            continue
+    existing_candidates = [candidate for candidate in candidate_paths if candidate.exists()]
+    if not existing_candidates:
+        return
 
-        try:
-            with shelve.open(str(path), flag='r') as db:
-                db['entries']
-            return
-        except (EOFError, pickle.UnpicklingError, AttributeError, ValueError):
-            break
+    try:
+        with shelve.open(str(path), flag='r') as db:
+            db['entries']
+        return
+    except (*DBM_ERRORS, EOFError, pickle.UnpicklingError, AttributeError, ValueError, KeyError):
+        pass
 
     backup_dir = path.parent / f"{path.name}.corrupt-{datetime.now().strftime('%Y%m%d%H%M%S')}"
     backup_dir.mkdir(parents=True, exist_ok=True)
