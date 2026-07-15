@@ -205,8 +205,17 @@ def _get_ssh_client():
 # CSV helpers
 # ---------------------------------------------------------------------------
 
-# The exact 4 columns T24 expects — in this order, no others.
+# The exact 4 backend fields T24 expects — in this order, no others.
+# User uploads use display headers; the outgoing T24 file must still be
+# headerless and contain only Debit Account, Credit Account,
+# Transaction Amount, Transaction Reference values in this order.
 T24_COLUMNS = ('source_account', 'credited_account', 'amount', 'reference')
+T24_DISPLAY_HEADERS = {
+    'debit account': 'source_account',
+    'credit account': 'credited_account',
+    'transaction amount': 'amount',
+    'transaction reference': 'reference',
+}
 
 
 def _clean_cell(value: str) -> str:
@@ -214,10 +223,18 @@ def _clean_cell(value: str) -> str:
     return str(value).replace('\xa0', '').strip()
 
 
-def _is_header_row(row: List[str]) -> bool:
-    """Return True if the row looks like a heading (contains the column names)."""
-    normalised = {_clean_cell(c).lower() for c in row}
-    return set(T24_COLUMNS).issubset(normalised)
+def _header_column_index(row: List[str]) -> Optional[Dict[str, int]]:
+    """Return T24 field -> column index when row is a supported heading row."""
+    mapping: Dict[str, int] = {}
+    for index, cell in enumerate(row):
+        header = _clean_cell(cell).lower()
+        field = T24_DISPLAY_HEADERS.get(header, header)
+        if field in T24_COLUMNS and field not in mapping:
+            mapping[field] = index
+
+    if set(T24_COLUMNS).issubset(mapping):
+        return mapping
+    return None
 
 
 def build_csv_payload(batch) -> str:
@@ -258,13 +275,10 @@ def build_csv_payload(batch) -> str:
         if not rows:
             raise T24SendError(f"Batch {batch.reference_number}: stored CSV is empty.")
 
-        # Detect and consume the heading row
-        col_index = None  # mapping: {col_name: column_index}
-        start_row = 0
-        if _is_header_row(rows[0]):
-            header = [_clean_cell(c).lower() for c in rows[0]]
-            col_index = {col: header.index(col) for col in T24_COLUMNS}
-            start_row = 1
+        # Detect and consume the heading row. Supports both the current
+        # user-facing upload template headers and the legacy internal field names.
+        col_index = _header_column_index(rows[0])  # mapping: {field_name: column_index}
+        start_row = 1 if col_index else 0
 
         output = io.StringIO()
         writer = csv.writer(output, lineterminator='\n')

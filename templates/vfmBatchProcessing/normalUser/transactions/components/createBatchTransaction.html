@@ -30,6 +30,23 @@
   from { opacity: 0; transform: translateY(12px) scale(0.96); } 
   to { opacity: 1; transform: translateY(0) scale(1); } 
 }
+@keyframes slideInRight {
+  from { transform: translateX(100%); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+@keyframes slideOutRight {
+  from { transform: translateX(0); opacity: 1; }
+  to { transform: translateX(100%); opacity: 0; }
+}
+@keyframes progress-shrink {
+  from { width: 100%; }
+  to { width: 0%; }
+}
+@keyframes approveRingPulse {
+  0% { transform: scale(0.82); opacity: .85; }
+  70% { transform: scale(1.28); opacity: 0; }
+  100% { transform: scale(1.28); opacity: 0; }
+}
 @keyframes fadeIn { 
   from { opacity: 0; transform: translateY(-4px); } 
   to { opacity: 1; transform: translateY(0); } 
@@ -871,48 +888,6 @@
   font-weight: 500 !important;
 }
 
-/* Blocking submit progress popup — copied from approval loading */
-.approval-progress-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 10050;
-  display: none;
-  align-items: center;
-  justify-content: center;
-  padding: 1rem;
-  background: rgba(24, 24, 27, 0.46);
-  backdrop-filter: blur(8px);
-  animation: modalOverlayIn 0.18s ease-out;
-}
-.approval-progress-card {
-  border-radius: 999px;
-  background: rgba(255,255,255,.92);
-  border: 1px solid rgba(228,228,231,.9);
-  box-shadow: 0 18px 45px rgba(0,0,0,.18), inset 0 1px 0 rgba(255,255,255,.9);
-  padding: 14px 18px;
-  animation: modalContentIn .2s ease-out;
-}
-.dark .approval-progress-card {
-  background: rgba(24,24,27,.92);
-  border-color: rgba(63,63,70,.9);
-  box-shadow: 0 18px 45px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.06);
-}
-.approval-progress-dots {
-  display: flex;
-  justify-content: center;
-  gap: 8px;
-}
-.approval-progress-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 999px;
-  background: #16a34a;
-  animation: approveDotBounce 1.15s infinite ease-in-out;
-}
-.approval-progress-overlay.is-visible { display: flex; }
-.approval-progress-dot:nth-child(2) { animation-delay: .16s; }
-.approval-progress-dot:nth-child(3) { animation-delay: .32s; }
-
 /* ═══════════════════════════════════════════════════════════════════
    ACTION FOOTER
    ═══════════════════════════════════════════════════════════════════ */
@@ -1161,24 +1136,53 @@
 }
 
 /* ═══════════════════════════════════════════════════════════════════
-   TOAST
+   TOAST - copied from authoriser batch list
    ═══════════════════════════════════════════════════════════════════ */
-@keyframes toastUp { from { opacity: 0; transform: translateY(10px) scale(0.95); } to { opacity: 1; transform: translateY(0) scale(1); } }
-.cbp-toast {
-  position: fixed; bottom: 24px; right: 24px;
-  display: flex; align-items: center; gap: 10px;
-  padding: 12px 16px; border-radius: 12px;
-  font-size: 12px; font-weight: 500; z-index: 1100;
-  animation: toastUp 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-  border: 1px solid transparent;
-  box-shadow: 0 8px 32px rgba(0,0,0,0.15);
-  background: #18181b;
-  color: #fff;
+#toast-container {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  z-index: 10000;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  pointer-events: none;
 }
-.dark .cbp-toast { background: #fafafa; color: #18181b; }
-.cbp-toast.success { border-left: 3px solid #10b981; }
-.cbp-toast.error   { border-left: 3px solid #ef4444; }
-.cbp-toast.info    { border-left: 3px solid #3b82f6; }
+.toast {
+  min-width: 280px;
+  max-width: 380px;
+  background: white;
+  border-radius: 12px;
+  box-shadow: 0 10px 40px rgba(0,0,0,0.12), 0 2px 8px rgba(0,0,0,0.06);
+  pointer-events: auto;
+  animation: slideInRight 0.3s ease-out forwards;
+  overflow: hidden;
+}
+.dark .toast {
+  background: #18181b;
+  border: 1px solid #3f3f46;
+  box-shadow: 0 10px 40px rgba(0,0,0,0.4);
+}
+.toast.toast-hiding { animation: slideOutRight 0.3s ease-in forwards; }
+.toast-content { display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px; }
+.toast-icon { flex-shrink: 0; width: 20px; height: 20px; border-radius: 10px; display: flex; align-items: center; justify-content: center; }
+.toast-message { flex: 1; font-size: 12px; font-weight: 500; color: #18181b; line-height: 1.4; }
+.dark .toast-message { color: #f4f4f5; }
+.toast-close { flex-shrink: 0; width: 20px; height: 20px; background: transparent; border: none; cursor: pointer; color: #9ca3af; display: flex; align-items: center; justify-content: center; border-radius: 4px; transition: all 0.1s; }
+.toast-close:hover { background: #f4f4f5; color: #3f3f46; }
+.dark .toast-close:hover { background: #3f3f46; color: #e4e4e7; }
+.toast-progress { height: 3px; width: 100%; background: #e4e4e7; }
+.dark .toast-progress { background: #3f3f46; }
+.toast-progress-bar { height: 100%; width: 100%; background: #ea580c; animation: progress-shrink 4s linear forwards; }
+.toast-success .toast-icon { background: #dcfce7; color: #16a34a; }
+.toast-error .toast-icon { background: #fee2e2; color: #dc2626; }
+.toast-warning .toast-icon { background: #fef3c7; color: #d97706; }
+.toast-info .toast-icon { background: #dbeafe; color: #2563eb; }
+.dark .toast-success .toast-icon { background: #14532d; color: #4ade80; }
+.dark .toast-error .toast-icon { background: #7f1d1d; color: #f87171; }
+.dark .toast-warning .toast-icon { background: #78350f; color: #fbbf24; }
+.dark .toast-info .toast-icon { background: #1e3a8a; color: #60a5fa; }
+.toast-loading .toast-icon svg { animation: approveRingPulse .8s linear infinite; }
 
 /* ═══════════════════════════════════════════════════════════════════
    SCROLLBARS
@@ -1544,13 +1548,7 @@
      CONFIRMATION MODAL CONTAINER
      ═══════════════════════════════════════════════════════════════════ -->
 <div id="confirmationModalContainer"></div>
-
-<!-- Submit Loading Popup -->
-<div id="submitProgressOverlay" class="approval-progress-overlay" role="status" aria-live="polite" aria-label="Submitting batch" aria-busy="true">
-  <div class="approval-progress-card">
-    <div class="approval-progress-dots" aria-hidden="true"><span class="approval-progress-dot"></span><span class="approval-progress-dot"></span><span class="approval-progress-dot"></span></div>
-  </div>
-</div>
+<div id="toast-container"></div>
 
 </div>
 
@@ -1586,8 +1584,8 @@ const DELETE_DRAFT_URL = `/vfmBatchProcessing/api/v1/batches/${BATCH_ID}/delete/
 const APPROVERS_URL = "{% url 'vfmBatchProcessing:get_approvers_list' %}";
 
 // ── Application State ──
-const submitProgressOverlay = document.getElementById('submitProgressOverlay');
 let activeSubmitButton = null;
+let submitProgressToast = null;
 let uploadedDocs = [];
 let csvStatistics = null;
 let approversList = [];
@@ -1609,14 +1607,13 @@ function setSubmitButtonsDisabled(disabled) {
 
 function showSubmitProgress(triggerButton = null) {
   activeSubmitButton = triggerButton;
-  if (submitProgressOverlay) submitProgressOverlay.classList.add('is-visible');
-  document.body.style.overflow = 'hidden';
   setSubmitButtonsDisabled(true);
+  submitProgressToast = showToast('Submitting batch… please wait', 'loading', { persist: true });
 }
 
 function hideSubmitProgress() {
-  if (submitProgressOverlay) submitProgressOverlay.classList.remove('is-visible');
-  document.body.style.overflow = '';
+  if (submitProgressToast?.parentNode) submitProgressToast.remove();
+  submitProgressToast = null;
   setSubmitButtonsDisabled(false);
   activeSubmitButton = null;
 }
@@ -1641,29 +1638,46 @@ function getFileIcon(ext) {
 }
 
 // ── Toast Notifications ──
-function showToast(message, type = 'success') {
-  const existingToasts = document.querySelectorAll('.cbp-toast');
-  existingToasts.forEach(t => t.remove());
+function showToast(message, type = 'success', options = {}) {
+  const toastContainer = document.getElementById('toast-container');
+  if (!toastContainer) return null;
 
   const toast = document.createElement('div');
-  toast.className = `cbp-toast ${type}`;
-  const icons = {
-    success: '<path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/>',
-    error: '<path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/>',
-    info: '<path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m0 3.75v.008M12 21a9 9 0 100-18 9 9 0 000 18z"/>',
-  };
-  toast.innerHTML = `
-    <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">${icons[type] || icons.info}</svg>
-    <span>${escapeHtml(message)}</span>
-  `;
-  document.body.appendChild(toast);
+  toast.className = `toast toast-${type}`;
 
-  setTimeout(() => {
-    toast.style.opacity = '0';
-    toast.style.transform = 'translateY(8px) scale(0.95)';
-    toast.style.transition = 'all 0.3s ease';
-    setTimeout(() => toast.remove(), 300);
-  }, 3500);
+  let iconSvg = '';
+  if (type === 'success') iconSvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>';
+  else if (type === 'error') iconSvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M18.364 18.364A9 9 0 0 0 5.636 5.636m12.728 12.728A9 9 0 0 1 5.636 5.636m12.728 12.728L5.636 5.636"/></svg>';
+  else if (type === 'warning') iconSvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z"/></svg>';
+  else if (type === 'loading') iconSvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v3m0 12v3m9-9h-3M6 12H3m15.364-6.364-2.121 2.121M7.757 16.243l-2.121 2.121m12.728 0-2.121-2.121M7.757 7.757 5.636 5.636"/></svg>';
+  else iconSvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="m11.25 11.25.041-.02a.75.75 0 0 1 1.063.852l-.708 2.836a.75.75 0 0 0 1.063.853l.041-.021M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9-3.75h.008v.008H12V8.25Z"/></svg>';
+
+  toast.innerHTML = `
+    <div class="toast-content">
+      <div class="toast-icon">${iconSvg}</div>
+      <div class="toast-message">${escapeHtml(message)}</div>
+      ${options.persist ? '' : '<button class="toast-close">×</button>'}
+    </div>
+    <div class="toast-progress"><div class="toast-progress-bar"${options.persist ? ' style="animation:none;width:100%;background:#16a34a"' : ''}></div></div>
+  `;
+
+  toastContainer.appendChild(toast);
+
+  function dismissToast(toastElement) {
+    toastElement.classList.add('toast-hiding');
+    setTimeout(() => { if (toastElement.parentNode) toastElement.remove(); }, 300);
+  }
+
+  if (!options.persist) {
+    const closeBtn = toast.querySelector('.toast-close');
+    let timeoutId = setTimeout(() => dismissToast(toast), options.duration || 4000);
+    closeBtn?.addEventListener('click', () => {
+      clearTimeout(timeoutId);
+      dismissToast(toast);
+    });
+  }
+
+  return toast;
 }
 
 // ── Confirmation Modal ──
@@ -3048,6 +3062,7 @@ document.getElementById('batchForm')?.addEventListener('submit', async function 
     const data = await response.json();
 
     if (data.success) {
+      hideSubmitProgress();
       showToast(`Batch ${data.reference_number || ''} submitted for approval!`);
       setTimeout(() => {
         window.location.href = BATCH_LIST_URL;

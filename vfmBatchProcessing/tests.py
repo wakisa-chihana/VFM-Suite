@@ -10,7 +10,7 @@ from django.utils import timezone
 
 from .models import Batch, BatchApprovalGroup, BatchApprovalMember, BatchTransaction
 from . import batch_services
-from .t24_integration import _validate_unique_batch_name_for_t24
+from .t24_integration import _validate_unique_batch_name_for_t24, build_csv_payload
 from .tasks import (
     calculate_t24_retry_delay,
     check_t24_reachability_and_retry_pending_batches,
@@ -203,6 +203,60 @@ class BatchNameGenerationTests(TestCase):
         batch.refresh_from_db()
         self.assertEqual(batch.name, 'Loan_20260703_0002')
         self.assertEqual(batch.status, Batch.Status.PENDING_APPROVAL)
+
+
+class T24CSVPayloadTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username='t24_payload_tester',
+            email='t24-payload@example.com',
+            first_name='T24',
+            last_name='Payload',
+            password='pass12345',
+        )
+
+    def test_uploaded_template_headers_are_removed_and_only_four_required_columns_are_sent(self):
+        batch = Batch.objects.create(
+            name='T24 Payload Test',
+            reference_number='BATCH-T24-PAYLOAD-1',
+            created_by=self.user,
+            csv_content=(
+                'Debit Account,Credit Account,Credit Account Name,Transaction Amount,Transaction Reference\n'
+                '10001,20002,Jane Doe,1500.50,REF001\n'
+                '10003,20004,John Doe,99.00,REF002\n'
+            ).encode('utf-8'),
+        )
+
+        payload = build_csv_payload(batch)
+
+        self.assertEqual(payload, '10001,20002,1500.50,REF001\n10003,20004,99.00,REF002\n')
+        for line in payload.splitlines():
+            self.assertEqual(len(line.split(',')), 4)
+        self.assertNotIn('Debit Account', payload)
+        self.assertNotIn('Credit Account Name', payload)
+
+    def test_transaction_fallback_is_headerless_and_in_t24_column_order(self):
+        batch = Batch.objects.create(
+            name='T24 Transaction Fallback Test',
+            reference_number='BATCH-T24-PAYLOAD-2',
+            created_by=self.user,
+        )
+        BatchTransaction.objects.create(
+            batch=batch,
+            source_account='DEBIT1',
+            credited_account='CREDIT1',
+            beneficiary_name='Ignored Name',
+            amount=Decimal('250.00'),
+            reference='REF-FALLBACK',
+            row_number=1,
+            is_valid=True,
+        )
+
+        payload = build_csv_payload(batch)
+
+        self.assertEqual(payload, 'DEBIT1,CREDIT1,250.00,REF-FALLBACK\n')
+        self.assertEqual(len(payload.strip().split(',')), 4)
+        self.assertNotIn('Ignored Name', payload)
 
 
 class T24RetryWorkflowTests(TestCase):
