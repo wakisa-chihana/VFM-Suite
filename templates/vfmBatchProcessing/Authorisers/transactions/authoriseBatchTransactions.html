@@ -628,10 +628,10 @@
         <option value="10">10</option><option value="25" selected>25</option><option value="50">50</option><option value="100">100</option>
       </select>
     </div>
-    <div class="flex items-center gap-1">
-      <button id="prevPageBtn" class="px-2 py-0.5 text-[10px] rounded text-zinc-400 dark:text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors duration-150">Previous</button>
-      <div id="paginationNumbers" class="flex items-center gap-1"></div>
-      <button id="nextPageBtn" class="px-2 py-0.5 text-[10px] rounded text-zinc-400 dark:text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors duration-150">Next</button>
+    <div class="flex flex-wrap items-center justify-end gap-1.5">
+      <button id="prevPageBtn" class="inline-flex h-7 items-center gap-1 rounded-md px-2 text-[10px] font-semibold text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors duration-150"><span aria-hidden="true">‹</span><span>Prev</span></button>
+      <div id="paginationNumbers" class="flex flex-wrap items-center justify-center gap-1"></div>
+      <button id="nextPageBtn" class="inline-flex h-7 items-center gap-1 rounded-md px-2 text-[10px] font-semibold text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors duration-150"><span>Next</span><span aria-hidden="true">›</span></button>
     </div>
   </div>
 </div>
@@ -649,10 +649,10 @@
         <option value="10">10</option><option value="25" selected>25</option><option value="50">50</option><option value="100">100</option>
       </select>
     </div>
-    <div class="flex items-center gap-1">
-      <button id="gridPrevPageBtn" class="px-2 py-0.5 text-[10px] rounded text-zinc-400 dark:text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors duration-150">Previous</button>
-      <div id="gridPaginationNumbers" class="flex items-center gap-1"></div>
-      <button id="gridNextPageBtn" class="px-2 py-0.5 text-[10px] rounded text-zinc-400 dark:text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors duration-150">Next</button>
+    <div class="flex flex-wrap items-center justify-end gap-1.5">
+      <button id="gridPrevPageBtn" class="inline-flex h-7 items-center gap-1 rounded-md px-2 text-[10px] font-semibold text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors duration-150"><span aria-hidden="true">‹</span><span>Prev</span></button>
+      <div id="gridPaginationNumbers" class="flex flex-wrap items-center justify-center gap-1"></div>
+      <button id="gridNextPageBtn" class="inline-flex h-7 items-center gap-1 rounded-md px-2 text-[10px] font-semibold text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors duration-150"><span>Next</span><span aria-hidden="true">›</span></button>
     </div>
   </div>
 </div>
@@ -971,16 +971,23 @@ document.addEventListener('DOMContentLoaded', function () {
   }
 
   function getBatchStatusDisplay(status) {
-    if (status === 'draft') return '<span class="inline-flex items-center px-1.5 py-0.5 text-[9px] font-medium rounded text-slate-700 bg-slate-100 dark:bg-slate-950/50 dark:text-slate-400">Draft</span>';
-    if (status === 'pending_approval') return '<span class="inline-flex items-center px-1.5 py-0.5 text-[9px] font-medium rounded text-amber-700 bg-amber-100 dark:bg-amber-950/50 dark:text-amber-400 animate-pulse">Pending Approval</span>';
-    if (status === 'approved') return '<span class="inline-flex items-center px-1.5 py-0.5 text-[9px] font-medium rounded text-emerald-700 bg-emerald-100 dark:bg-emerald-950/50 dark:text-emerald-400">Approved</span>';
-    if (status === 'processing') return '<span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[9px] font-medium rounded text-blue-700 bg-blue-100 dark:bg-blue-950/50 dark:text-blue-400"><svg class="w-2.5 h-2.5 animate-spin" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" stroke-opacity="0.25"/><path d="M12 2a10 10 0 0 1 10 10"/></svg>Processing</span>';
-    if (status === 'processed') return '<span class="inline-flex items-center px-1.5 py-0.5 text-[9px] font-medium rounded text-blue-700 bg-blue-100 dark:bg-blue-950/50 dark:text-blue-400">Processed</span>';
-    if (status === 'completed') return '<span class="inline-flex items-center gap-1 px-2.5 py-1 text-[9px] font-black rounded-lg text-white bg-gradient-to-b from-orange-400 via-orange-600 to-orange-700 border border-orange-700 shadow-[0_2px_4px_rgba(234,88,12,.25),inset_0_1px_0_rgba(255,255,255,.35)]"><span class="w-1.5 h-1.5 rounded-full bg-white shadow-sm"></span>Completed</span>';
-    if (status === 'rejected') return '<span class="inline-flex items-center px-1.5 py-0.5 text-[9px] font-medium rounded text-red-700 bg-red-100 dark:bg-red-950/50 dark:text-red-400">Rejected</span>';
-    if (status === 'failed') return '<span class="inline-flex items-center px-1.5 py-0.5 text-[9px] font-medium rounded text-red-700 bg-red-100 dark:bg-red-950/50 dark:text-red-400">Failed</span>';
-    if (status === 'cancelled') return '<span class="inline-flex items-center px-1.5 py-0.5 text-[9px] font-medium rounded text-zinc-700 bg-zinc-100 dark:bg-zinc-950/50 dark:text-zinc-400">Cancelled</span>';
-    return '';
+    const statusMap = {
+      draft: { label: 'Draft', bg: '#f4f4f5', text: '#3f3f46', border: '#d4d4d8', dot: '#71717a' },
+      pending_approval: { label: 'Pending', bg: '#fffbeb', text: '#92400e', border: '#fcd34d', dot: '#f59e0b' },
+      approved: { label: 'Approved', bg: '#ecfdf5', text: '#065f46', border: '#6ee7b7', dot: '#10b981' },
+      processing: { label: 'Processing', bg: '#f0f9ff', text: '#075985', border: '#7dd3fc', dot: '#0ea5e9' },
+      pending_retry: { label: 'Retry', bg: '#fdf4ff', text: '#86198f', border: '#f0abfc', dot: '#d946ef' },
+      processed: { label: 'Processed', bg: '#ecfeff', text: '#155e75', border: '#67e8f9', dot: '#06b6d4' },
+      completed: { label: 'Completed', bg: '#fff7ed', text: '#9a3412', border: '#fdba74', dot: '#f97316' },
+      rejected: { label: 'Rejected', bg: '#fff1f2', text: '#9f1239', border: '#fda4af', dot: '#f43f5e' },
+      failed: { label: 'Failed', bg: '#fef2f2', text: '#991b1b', border: '#fca5a5', dot: '#ef4444' },
+      cancelled: { label: 'Cancelled', bg: '#f4f4f5', text: '#52525b', border: '#d4d4d8', dot: '#71717a' },
+    };
+    const config = statusMap[status] || { label: String(status || 'Unknown').replace(/_/g, ' '), bg: '#f4f4f5', text: '#3f3f46', border: '#d4d4d8', dot: '#71717a' };
+    const label = escapeHtml(config.label);
+    const chipStyle = `height:20px;width:78px;display:inline-flex;align-items:center;justify-content:center;gap:6px;overflow:hidden;white-space:nowrap;border-radius:9999px;padding:0 6px;font-size:9px;font-weight:700;line-height:1;letter-spacing:.025em;background:${config.bg};color:${config.text};border:1px solid ${config.border};box-sizing:border-box;vertical-align:middle;`;
+    const dotStyle = `height:6px;width:6px;flex:0 0 6px;border-radius:9999px;background:${config.dot};`;
+    return `<span style="${chipStyle}" aria-label="Batch status: ${label}" title="${label}"><span style="${dotStyle}" aria-hidden="true"></span><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${label}</span></span>`;
   }
 
   function renderAuthorizerInitials(batch) {
@@ -1194,16 +1201,37 @@ document.addEventListener('DOMContentLoaded', function () {
   function buildPaginationButtons(container, totalPages) {
     if (!container) return;
     const pages = [];
-    if (totalPages <= 7) {
-      for (let i = 1; i <= totalPages; i++) pages.push(i);
+    const siblingCount = 4; // show many nearby pages so navigation is easier
+    const addPage = (page) => {
+      if (page >= 1 && page <= totalPages && !pages.includes(page)) pages.push(page);
+    };
+
+    if (totalPages <= 15) {
+      for (let i = 1; i <= totalPages; i++) addPage(i);
     } else {
-      pages.push(1);
-      if (currentPage > 4) pages.push('…');
-      for (let i = Math.max(2, currentPage - 1); i <= Math.min(totalPages - 1, currentPage + 1); i++) pages.push(i);
-      if (currentPage < totalPages - 3) pages.push('…');
-      pages.push(totalPages);
+      addPage(1);
+      addPage(2);
+      for (let i = currentPage - siblingCount; i <= currentPage + siblingCount; i++) addPage(i);
+      addPage(totalPages - 1);
+      addPage(totalPages);
     }
-    pages.forEach(page => {
+
+    pages.sort((a, b) => a - b);
+    const displayPages = [];
+    pages.forEach((page, index) => {
+      const previous = pages[index - 1];
+      if (index > 0 && page - previous > 1) displayPages.push('…');
+      displayPages.push(page);
+    });
+
+    const firstBtn = document.createElement('button');
+    firstBtn.textContent = 'First';
+    firstBtn.disabled = currentPage <= 1;
+    firstBtn.className = `h-6 px-2 text-[10px] font-medium rounded transition-colors duration-150 ${currentPage <= 1 ? 'text-zinc-300 dark:text-zinc-600 cursor-not-allowed' : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800'}`;
+    firstBtn.onclick = () => { if (currentPage > 1) { currentPage = 1; refreshAuthoriserBatches({ preservePage: true }); } };
+    container.appendChild(firstBtn);
+
+    displayPages.forEach(page => {
       if (page === '…') {
         const span = document.createElement('span');
         span.className = 'px-1 text-[10px] text-zinc-400';
@@ -1213,10 +1241,18 @@ document.addEventListener('DOMContentLoaded', function () {
       }
       const btn = document.createElement('button');
       btn.textContent = page;
-      btn.className = `w-6 h-6 text-[10px] font-medium rounded transition-colors duration-150 ${page === currentPage ? 'bg-orange-600 text-white' : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800'}`;
+      btn.setAttribute('aria-label', `Go to page ${page}`);
+      btn.className = `min-w-6 h-6 px-1.5 text-[10px] font-medium rounded transition-colors duration-150 ${page === currentPage ? 'bg-orange-600 text-white' : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800'}`;
       btn.onclick = () => { currentPage = page; refreshAuthoriserBatches({ preservePage: true }); };
       container.appendChild(btn);
     });
+
+    const lastBtn = document.createElement('button');
+    lastBtn.textContent = 'Last';
+    lastBtn.disabled = currentPage >= totalPages;
+    lastBtn.className = `h-6 px-2 text-[10px] font-medium rounded transition-colors duration-150 ${currentPage >= totalPages ? 'text-zinc-300 dark:text-zinc-600 cursor-not-allowed' : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800'}`;
+    lastBtn.onclick = () => { if (currentPage < totalPages) { currentPage = totalPages; refreshAuthoriserBatches({ preservePage: true }); } };
+    container.appendChild(lastBtn);
   }
 
   function wirePageSizeSelectors() {

@@ -14,7 +14,7 @@ from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.http import HttpResponse, JsonResponse, HttpResponseForbidden
 from django.contrib.auth.decorators import login_required
-from django.db.models import Count, Prefetch, Q, Sum, Max
+from django.db.models import Count, Prefetch, Q, Sum, Max, Case, When, Value, BooleanField
 from django.db import transaction
 from django.views import View
 from django.utils import timezone
@@ -1070,18 +1070,55 @@ def get_authoriser_batch_payload(user, params=None):
             batch._successful_t24_result_amount = completed_amounts.get(batch.id, batch.total_amount or Decimal('0.00'))
         return batches
 
-    stats_qs = hydrate_authoriser_batch_helpers(list(qs))
-    stats_data = [serialize_authoriser_batch(batch, user) for batch in stats_qs]
-    completed_batches = [batch for batch in stats_qs if batch.status == Batch.Status.COMPLETED]
+    base_stats = qs.aggregate(
+        total=Count('id', distinct=True),
+        rejected=Count('id', filter=Q(status__in=[Batch.Status.REJECTED, Batch.Status.FAILED]), distinct=True),
+        completed=Count('id', filter=Q(status=Batch.Status.COMPLETED), distinct=True),
+        total_value=Sum('total_amount'),
+    )
+    awaiting_me = qs.filter(
+        status=Batch.Status.PENDING_APPROVAL,
+        approval_groups__members__user=user,
+        approval_groups__members__has_approved=False,
+    ).distinct().count()
+    approved = qs.filter(
+        approval_groups__members__user=user,
+        approval_groups__members__has_approved=True,
+    ).distinct().count()
+    pending_other = qs.exclude(status=Batch.Status.DRAFT).exclude(
+        status__in=[Batch.Status.REJECTED, Batch.Status.FAILED]
+    ).exclude(
+        approval_groups__members__user=user,
+        approval_groups__members__has_approved=False,
+    ).distinct().count()
+    completed_value = BatchT24ResultRecord.objects.filter(
+        success=True,
+        batch__in=qs.filter(status=Batch.Status.COMPLETED),
+    ).annotate(
+        parsed_amount=Case(
+            When(credit_amount__gt='', then='credit_amount'),
+            When(amount_credited__gt='', then='amount_credited'),
+            When(loc_amt_credited__gt='', then='loc_amt_credited'),
+            When(debit_amount__gt='', then='debit_amount'),
+            default=Value('0'),
+        )
+    )
+    # T24 amounts are stored as strings and may contain separators, so keep the
+    # expensive parsing scoped to completed result records instead of hydrating
+    # every batch on the authoriser list.
+    completed_value_total = sum(
+        (batch_services._parse_t24_amount(record.parsed_amount) or Decimal('0.00'))
+        for record in completed_value.only('credit_amount', 'amount_credited', 'loc_amt_credited', 'debit_amount')
+    )
     stats = {
-        'total': len(stats_data),
-        'awaiting_me': sum(1 for batch in stats_data if batch['myActionStatus'] == 'awaiting-me'),
-        'pending_other': sum(1 for batch in stats_data if batch['myActionStatus'] == 'pending-other'),
-        'approved': sum(1 for batch in stats_data if batch['myActionStatus'] == 'approved'),
-        'rejected': sum(1 for batch in stats_data if batch['batchStatus'] in {Batch.Status.REJECTED, Batch.Status.FAILED}),
-        'completed': len(completed_batches),
-        'completed_value_display': f"MWK {sum(batch_services.get_successful_t24_result_amount(batch) for batch in completed_batches):,.0f}" if completed_batches else 'MWK 0',
-        'total_value_display': f"MWK {sum(batch.total_amount for batch in stats_qs):,.0f}" if stats_qs else 'MWK 0',
+        'total': base_stats['total'] or 0,
+        'awaiting_me': awaiting_me,
+        'pending_other': pending_other,
+        'approved': approved,
+        'rejected': base_stats['rejected'] or 0,
+        'completed': base_stats['completed'] or 0,
+        'completed_value_display': f"MWK {completed_value_total:,.0f}" if completed_value_total else 'MWK 0',
+        'total_value_display': f"MWK {(base_stats['total_value'] or Decimal('0.00')):,.0f}",
     }
 
     sort = (params.get('sort') or 'created_at').strip().lower()

@@ -17,11 +17,12 @@ Including another URLconf
 
 from django.contrib import admin
 from django.urls import path, include
-from vfmSuite.views import home
+from vfmSuite.views import favicon, home
 
 handler404 = 'vfmSuite.views.custom_404'
 
 urlpatterns = [
+    path("favicon.ico", favicon, name="favicon"),
     path("admin.vfmsuite/", admin.site.urls),
     # Include Django's auth URL patterns so password reset views are available
     path('accounts/', include('django.contrib.auth.urls')),
