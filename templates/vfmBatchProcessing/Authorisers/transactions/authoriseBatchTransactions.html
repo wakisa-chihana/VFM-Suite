@@ -401,34 +401,6 @@
     overflow-y: auto;
     padding-right: 4px;
   }
-
-  /* Keyboard focus states (rows / cards / interactive controls) */
-  tr[data-details-url]:focus-visible,
-  .grid-card:focus-visible,
-  button:focus-visible,
-  a:focus-visible,
-  input:focus-visible,
-  select:focus-visible,
-  .auth-trigger:focus-visible {
-    outline: 2px solid #ea580c;
-    outline-offset: 2px;
-    border-radius: 4px;
-  }
-  tr[data-details-url]:focus-visible { outline-offset: -2px; }
-
-  /* Realtime connection indicator */
-  .conn-dot { width: 6px; height: 6px; border-radius: 999px; display: inline-block; transition: background-color .2s ease; }
-  .conn-dot.is-live { background: #16a34a; box-shadow: 0 0 0 3px rgba(22,163,74,.15); }
-  .conn-dot.is-connecting { background: #d97706; animation: pulse 1.4s ease-in-out infinite; }
-  .conn-dot.is-offline { background: #a1a1aa; }
-
-  /* Disabled action buttons mid-request */
-  button[disabled].approve-btn, button[disabled].reject-btn,
-  button[disabled].grid-approve-btn, button[disabled].grid-reject-btn {
-    opacity: .5;
-    cursor: not-allowed;
-    pointer-events: none;
-  }
 </style>
 
 <div class="w-full select-none">
@@ -458,13 +430,7 @@
     <div class="relative z-10">
       <div class="flex items-start justify-between mb-4">
         <div class="animate-element-run [animation-delay:200ms]">
-          <div class="flex items-center gap-2">
-            <h1 class="text-base font-semibold text-zinc-900 dark:text-white tracking-tight">Batch Authorisation</h1>
-            <span id="connIndicator" class="inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800" title="Live update status">
-              <span id="connDot" class="conn-dot is-connecting"></span>
-              <span id="connLabel" class="text-[9px] font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">Connecting</span>
-            </span>
-          </div>
+          <h1 class="text-base font-semibold text-zinc-900 dark:text-white tracking-tight"></h1>
           <p class="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">Review and approve pending batch payment requests</p>
         </div>
         
@@ -474,8 +440,8 @@
             Export
           </button>
           <button id="bulkApproveBtn" class="inline-flex items-center gap-1.5 px-3 h-7 bg-gradient-to-b from-orange-500 via-orange-550 to-orange-600 dark:from-orange-600 dark:via-orange-650 dark:to-orange-700 text-white text-[11px] font-medium rounded-md border border-orange-600 dark:border-orange-700 border-t-orange-400/30 shadow-[0_2px_4px_rgba(234,88,12,0.2),inset_0_1px_0_rgba(255,255,255,0.25)] transition-all duration-75 hover:from-orange-450 hover:to-orange-550 hover:-translate-y-[0.5px] active:translate-y-[1.5px]">
-            <svg class="w-3 h-3 text-orange-50" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12c0 1.268-.63 2.39-1.593 3.068a3.745 3.745 0 0 1-1.043 3.296 3.745 3.745 0 0 1-3.296 1.043A3.745 3.745 0 0 1 12 21c-1.268 0-2.39-.63-3.068-1.593a3.746 3.746 0 0 1-3.296-1.043 3.746 3.746 0 0 1-1.043-3.296A3.745 3.745 0 0 1 21 12z"/></svg>
-            <span id="bulkApproveLabel">Approve Selected</span>
+            <svg class="w-3 h-3 text-orange-50" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12c0 1.268-.63 2.39-1.593 3.068a3.745 3.745 0 0 1-1.043 3.296 3.745 3.745 0 0 1-3.296 1.043A3.745 3.745 0 0 1 12 21c-1.268 0-2.39-.63-3.068-1.593a3.746 3.746 0 0 1-3.296-1.043 3.746 3.746 0 0 1-1.043-3.296A3.745 3.745 0 0 1 3 12c0-1.268.63-2.39 1.593-3.068a3.745 3.745 0 0 1 1.043-3.296 3.746 3.746 0 0 1 3.296-1.043A3.746 3.746 0 0 1 12 3c1.268 0 2.39.63 3.068 1.593a3.746 3.746 0 0 1 3.296 1.043 3.746 3.746 0 0 1 1.043 3.296A3.745 3.745 0 0 1 21 12z"/></svg>
+            Approve Selected
           </button>
         </div>
       </div>
@@ -570,7 +536,6 @@
           </select>
           <svg class="absolute right-2 top-1/2 -translate-y-1/2 w-3 h-3 text-zinc-400 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m19 9-7 7-7-7"/></svg>
         </div>
-        <button id="clearFiltersBtn" type="button" class="hidden h-7 px-2.5 text-[11px] font-medium text-orange-600 dark:text-orange-400 hover:underline">Clear filters</button>
       </div>
     </div>
     
@@ -587,9 +552,8 @@
 <!-- EMPTY STATE -->
 <div id="emptyState" class="hidden py-16 text-center">
   <svg class="size-12 mx-auto mb-3 text-zinc-300 dark:text-zinc-600" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20.25 7.5l-.625 10.632a2.25 2.25 0 01-2.247 2.118H6.622a2.25 2.25 0 01-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125z"/></svg>
-  <p id="emptyStateTitle" class="text-sm font-medium text-zinc-600 dark:text-zinc-400">No batches found</p>
-  <p id="emptyStateSubtitle" class="text-xs text-zinc-400 dark:text-zinc-500 mt-1">No batch records were returned from the database.</p>
-  <button id="emptyStateClearBtn" type="button" class="hidden mt-3 inline-flex items-center gap-1.5 px-3 h-7 bg-orange-600 hover:bg-orange-700 text-white text-[11px] font-medium rounded-md transition-colors">Clear filters</button>
+  <p class="text-sm font-medium text-zinc-600 dark:text-zinc-400">No batches found</p>
+  <p class="text-xs text-zinc-400 dark:text-zinc-500 mt-1">No batch records were returned from the database.</p>
 </div>
 
 <!-- SKELETON LOADER -->
@@ -639,7 +603,7 @@
       <thead class="sticky top-0 z-10 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-sm">
         <tr class="border-b border-zinc-200 dark:border-zinc-800 text-[11px] font-medium text-zinc-800 dark:text-white">
           <th class="py-2 px-2 first:pl-0 w-8">
-            <input type="checkbox" id="selectAllCheckbox" class="checkbox-custom rounded" aria-label="Select all batches">
+            <input type="checkbox" id="selectAllCheckbox" class="checkbox-custom rounded">
           </th>
           <th class="py-2 px-2 cursor-pointer select-none hover:text-zinc-500 transition-colors sortable-header" data-sort="batch"><div class="flex items-center gap-0.5">Batch<span class="sort-indicator text-zinc-400">↕</span></div></th>
           <th class="py-2 px-2 cursor-pointer select-none hover:text-zinc-500 transition-colors sortable-header" data-sort="ref"><div class="flex items-center gap-0.5">Ref<span class="sort-indicator text-zinc-400">↕</span></div></th>
@@ -697,7 +661,7 @@
 <div id="auditDrawer" class="fixed right-0 top-0 z-[9999] h-full w-full max-w-md translate-x-full bg-white dark:bg-zinc-900 border-l border-zinc-200 dark:border-zinc-800 shadow-2xl transition-transform duration-200">
   <div class="flex items-center justify-between border-b border-zinc-200 dark:border-zinc-800 px-4 py-3">
     <div><div class="text-[10px] uppercase tracking-wider text-zinc-400 font-semibold">Quick Audit</div><h2 id="auditDrawerTitle" class="text-sm font-bold text-zinc-900 dark:text-white">Batch audit</h2></div>
-    <button type="button" onclick="closeAuditDrawer()" class="size-8 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-500" aria-label="Close audit drawer">×</button>
+    <button type="button" onclick="closeAuditDrawer()" class="size-8 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-500">×</button>
   </div>
   <div id="auditDrawerBody" class="p-4 text-xs text-zinc-600 dark:text-zinc-300">Select a batch to view recent audit events.</div>
   <div class="border-t border-zinc-200 dark:border-zinc-800 px-4 py-3"><a id="auditDrawerViewAll" href="#" class="hidden inline-flex w-full items-center justify-center gap-1.5 h-8 rounded-lg bg-orange-600 text-white text-[11px] font-semibold hover:bg-orange-700 transition-colors">View all changes</a></div>
@@ -720,12 +684,12 @@
 </div>
 
 <!-- Toast Container -->
-<div id="toast-container" aria-live="polite"></div>
+<div id="toast-container"></div>
 
 <!-- Confirmation Modal Template (hidden) -->
 <div id="confirmationModalTemplate" style="display: none;">
   <div class="modal-overlay">
-    <div class="modal-container" role="dialog" aria-modal="true">
+    <div class="modal-container">
       <div class="modal-header">
         <div class="modal-icon" id="modalIcon"></div>
         <div class="modal-title" id="modalTitle"></div>
@@ -742,19 +706,8 @@
   </div>
 </div>
 
-<!-- Batch data handed off from Django as an inert JSON island (never parsed as a JS string literal) -->
-{{ batches_json|json_script:"batchesJsonData" }}
-
 <script>
 document.addEventListener('DOMContentLoaded', function () {
-  // ========================
-  // Small shared escaping helper (single source of truth — used everywhere
-  // dynamic text is interpolated into innerHTML).
-  // ========================
-  function escapeHtml(value) {
-    return String(value ?? '').replace(/[&<>'"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));
-  }
-
   // ========================
   // Toast Notification System
   // ========================
@@ -773,8 +726,8 @@ document.addEventListener('DOMContentLoaded', function () {
     toast.innerHTML = `
       <div class="toast-content">
         <div class="toast-icon">${iconSvg}</div>
-        <div class="toast-message">${escapeHtml(message)}</div>
-        <button class="toast-close" aria-label="Dismiss notification">×</button>
+        <div class="toast-message">${message}</div>
+        <button class="toast-close">×</button>
       </div>
       <div class="toast-progress"><div class="toast-progress-bar"></div></div>
     `;
@@ -800,14 +753,14 @@ document.addEventListener('DOMContentLoaded', function () {
   // ========================
   let activeApprovalToast = null;
 
-  function showApprovalProgress(label) {
+  function showApprovalProgress() {
     if (activeApprovalToast?.parentNode) activeApprovalToast.remove();
     const toast = document.createElement('div');
     toast.className = 'toast toast-loading';
     toast.innerHTML = `
       <div class="toast-content">
         <div class="toast-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v3m0 12v3m9-9h-3M6 12H3m15.364-6.364-2.121 2.121M7.757 16.243l-2.121 2.121m12.728 0-2.121-2.121M7.757 7.757 5.636 5.636"/></svg></div>
-        <div class="toast-message">${escapeHtml(label || 'Approving batch… please wait.')}</div>
+        <div class="toast-message">Approving batch… please wait.</div>
       </div>
       <div class="toast-progress"><div class="toast-progress-bar" style="animation:none;width:100%;background:#16a34a"></div></div>
     `;
@@ -822,6 +775,17 @@ document.addEventListener('DOMContentLoaded', function () {
       setTimeout(() => { if (toast.parentNode) toast.remove(); }, 300);
       activeApprovalToast = null;
     }
+  }
+
+  function showApprovalSuccess(message) {
+    showConfirmationModal({
+      title: 'Approval completed',
+      message: message || 'Your approval was recorded successfully.',
+      confirmText: 'Done',
+      cancelText: '',
+      type: 'success',
+      hideCancel: true
+    });
   }
 
   // ========================
@@ -874,32 +838,24 @@ document.addEventListener('DOMContentLoaded', function () {
       cancelBtn.onclick = cancelModal;
       if (closeBtn) closeBtn.onclick = cancelModal;
       modalDiv.onclick = (e) => { if (e.target === modalDiv) cancelModal(); };
-      confirmBtn.focus();
     });
   }
 
   // ========================
-  // Batch Data (from Django template, via a safe JSON script island —
-  // no string-literal parsing, so batch names/refs can contain quotes,
-  // backslashes, or closing-tag-like sequences without breaking or
-  // enabling injection).
+  // Batch Data (from Django template)
   // ========================
-  const batchesDataEl = document.getElementById('batchesJsonData');
-  let rawBatches = [];
-  try {
-    const parsed = batchesDataEl ? JSON.parse(batchesDataEl.textContent) : [];
-    rawBatches = Array.isArray(parsed) ? parsed : [];
-  } catch (error) {
-    console.error('Could not parse initial batch data:', error);
-    rawBatches = [];
-  }
+  const rawBatches = JSON.parse('{{ batches_json|safe }}');
   window.batchDataCache = {};
   let pagination = { page: 1, per_page: 25, total: rawBatches.length, pages: Math.ceil(rawBatches.length / 25) || 0 };
   let sortState = { field: 'created', direction: 'desc' };
   let isLoadingBatches = false;
   let authoriserListAbortController = null;
   let authoriserListRequestSeq = 0;
-  let hasActiveFilters = false;
+  
+  // Helper function to generate consistent colors based on batch ID
+  function escapeHtml(value) {
+    return String(value ?? '').replace(/[&<>'"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));
+  }
 
   function getIconBgColor(status) {
     if (status === 'awaiting-me') return 'bg-amber-100 dark:bg-amber-950/40';
@@ -912,7 +868,7 @@ document.addEventListener('DOMContentLoaded', function () {
   
   // Helper function to generate initials from batch name
   function getInitials(name) {
-    return String(name || '').split(' ').filter(Boolean).map(word => word[0]).join('').substring(0, 2).toUpperCase() || '—';
+    return name.split(' ').map(word => word[0]).join('').substring(0, 2).toUpperCase();
   }
   
   function normalizeBatch(batch) {
@@ -922,7 +878,6 @@ document.addEventListener('DOMContentLoaded', function () {
       name: batch.name,
       creator: batch.creator,
       amount: batch.amount,
-      amountValue: typeof batch.amount_value === 'number' ? batch.amount_value : null,
       type: batch.type,
       typeLabel: batch.typeLabel || batch.type,
       date: batch.date,
@@ -935,7 +890,6 @@ document.addEventListener('DOMContentLoaded', function () {
       authorizers: batch.authorizers || [],
       approval_groups: batch.approval_groups || [],
       reference_number: batch.reference_number,
-      version: batch.version != null ? batch.version : Date.now(),
       details_url: batch.authoriser_details_url || `/vfmBatchProcessing/authoriser/transactions/batch/${batch.id}/details/`,
     };
     window.batchDataCache[normalized.id] = normalized;
@@ -953,14 +907,7 @@ document.addEventListener('DOMContentLoaded', function () {
   let rowsPerPage = 25;
   let filteredBatches = [...allBatches];
   
-  // Parse a display amount like "MWK 12,345.67" into a number safely.
-  function parseAmount(batch) {
-    if (typeof batch.amountValue === 'number' && !Number.isNaN(batch.amountValue)) return batch.amountValue;
-    const cleaned = String(batch.amount || '').replace(/[^\d.-]/g, '');
-    const value = Number(cleaned);
-    return Number.isFinite(value) ? value : 0;
-  }
-
+  // Helper Functions
   function updateStats() {
     const total = pagination.total || 0;
     const awaiting = filteredBatches.filter(b => b.myActionStatus === 'awaiting-me').length;
@@ -969,9 +916,9 @@ document.addEventListener('DOMContentLoaded', function () {
     const completed = filteredBatches.filter(b => b.batchStatus === 'completed').length;
     const completedValue = filteredBatches
       .filter(b => b.batchStatus === 'completed')
-      .reduce((sum, b) => sum + parseAmount(b), 0);
+      .reduce((sum, b) => sum + Number(String(b.amount || '').replace(/[^\d.-]/g, '') || 0), 0);
     const totalValue = filteredBatches
-      .reduce((sum, b) => sum + parseAmount(b), 0);
+      .reduce((sum, b) => sum + Number(String(b.amount || '').replace(/[^\d.-]/g, '') || 0), 0);
     document.getElementById('statTotal').innerText = total;
     document.getElementById('statAwaitingMe').innerText = awaiting;
     document.getElementById('statPendingOther').innerText = pendingOther;
@@ -984,53 +931,11 @@ document.addEventListener('DOMContentLoaded', function () {
     if (totalValueEl) totalValueEl.innerText = `MWK ${totalValue.toLocaleString()}`;
   }
 
-  function currentFiltersActive() {
-    const search = getAuthoriserHeaderSearchValue();
-    const type = document.getElementById('typeFilter')?.value || 'all';
-    const authStatus = document.getElementById('authStatusFilter')?.value || 'all';
-    const date = document.getElementById('dateFilter')?.value || 'all';
-    return !!search || type !== 'all' || authStatus !== 'all' || date !== 'all';
-  }
-
-  function resetAllFilters() {
-    const searchInput = document.querySelector('[data-topnav-search], [data-header-search], input[type="search"][aria-label*="Filter"], input[type="search"][placeholder*="Filter"]');
-    if (searchInput) searchInput.value = '';
-    const typeFilter = document.getElementById('typeFilter');
-    const authStatusFilter = document.getElementById('authStatusFilter');
-    const dateFilter = document.getElementById('dateFilter');
-    if (typeFilter) typeFilter.value = 'all';
-    if (authStatusFilter) authStatusFilter.value = 'all';
-    if (dateFilter) dateFilter.value = 'all';
-    currentPage = 1;
-    refreshAuthoriserBatches({ preservePage: true });
-  }
-  document.getElementById('clearFiltersBtn')?.addEventListener('click', resetAllFilters);
-  document.getElementById('emptyStateClearBtn')?.addEventListener('click', resetAllFilters);
-
   function setEmptyStateVisible(isVisible) {
     const emptyState = document.getElementById('emptyState');
     const tableView = document.getElementById('tableViewContainer');
     const gridView = document.getElementById('gridViewContainer');
     const skeleton = document.getElementById('skeletonLoader');
-    const emptyTitle = document.getElementById('emptyStateTitle');
-    const emptySubtitle = document.getElementById('emptyStateSubtitle');
-    const emptyClearBtn = document.getElementById('emptyStateClearBtn');
-    const clearFiltersBtn = document.getElementById('clearFiltersBtn');
-
-    hasActiveFilters = currentFiltersActive();
-    clearFiltersBtn?.classList.toggle('hidden', !hasActiveFilters);
-
-    if (isVisible) {
-      if (hasActiveFilters) {
-        if (emptyTitle) emptyTitle.textContent = 'No batches match your filters';
-        if (emptySubtitle) emptySubtitle.textContent = 'Try a different search term, or clear filters to see everything again.';
-        emptyClearBtn?.classList.remove('hidden');
-      } else {
-        if (emptyTitle) emptyTitle.textContent = 'No batches yet';
-        if (emptySubtitle) emptySubtitle.textContent = 'New batch payment requests will show up here as soon as they are submitted.';
-        emptyClearBtn?.classList.add('hidden');
-      }
-    }
 
     if (emptyState) emptyState.classList.toggle('hidden', !isVisible);
     if (tableView) tableView.classList.toggle('hidden', isVisible || currentView !== 'table');
@@ -1085,28 +990,19 @@ document.addEventListener('DOMContentLoaded', function () {
       return '<div class="w-5 h-5 rounded-full border-2 border-white dark:border-zinc-900 bg-zinc-200 dark:bg-zinc-700 text-zinc-500 dark:text-zinc-400 flex items-center justify-center text-[8px] font-bold">—</div>';
     }
     return visible.map((authorizer) => {
-      const initials = escapeHtml((authorizer.initials || getInitials(authorizer.name || 'A')).substring(0, 2));
+      const initials = (authorizer.initials || getInitials(authorizer.name || 'A')).substring(0, 2);
       const approved = !!authorizer.has_approved;
       const cls = approved
         ? 'bg-green-100 dark:bg-green-900/50 text-green-700 dark:text-green-400'
         : 'bg-zinc-200 dark:bg-zinc-700 text-zinc-500 dark:text-zinc-400';
-      const title = escapeHtml(`${authorizer.name || 'Authorizer'}${approved ? ' approved' : ' pending'}`);
+      const title = `${authorizer.name || 'Authorizer'}${approved ? ' approved' : ' pending'}`;
       return `<div title="${title}" class="w-5 h-5 rounded-full border-2 border-white dark:border-zinc-900 ${cls} flex items-center justify-center text-[8px] font-bold">${initials}</div>`;
     }).join('');
   }
 
   function getCsrfToken() {
-    const cookieMatch = document.cookie.match(/(?:^|; )csrftoken=([^;]*)/);
-    if (cookieMatch) return decodeURIComponent(cookieMatch[1]);
-    // Fallback for httponly/cross-origin cookie setups: a hidden input
-    // rendered by {% csrf_token %} elsewhere on the page, if present.
-    const inputToken = document.querySelector('input[name="csrfmiddlewaretoken"]');
-    return inputToken ? inputToken.value : '';
-  }
-
-  function setActionButtonsDisabled(batchId, disabled) {
-    document.querySelectorAll(`.approve-btn[data-batch-id="${batchId}"], .reject-btn[data-batch-id="${batchId}"], .grid-approve-btn[data-batch-id="${batchId}"], .grid-reject-btn[data-batch-id="${batchId}"]`)
-      .forEach(btn => { btn.disabled = disabled; });
+    const match = document.cookie.match(/(?:^|; )csrftoken=([^;]*)/);
+    return match ? decodeURIComponent(match[1]) : '';
   }
   
   async function handleApprove(batchId) {
@@ -1121,18 +1017,8 @@ document.addEventListener('DOMContentLoaded', function () {
     });
     if (!confirmed) return;
 
-    // Guard against another authoriser (or another tab) changing this batch
-    // while the confirmation modal was open.
-    const stillPending = window.batchDataCache[batchId]?.myActionStatus === 'awaiting-me';
-    if (!stillPending) {
-      showToast('This batch was updated while your confirmation was open. Refreshing the list.', 'warning', 6000);
-      refreshAuthoriserBatches({ preservePage: true });
-      return;
-    }
-
-    setActionButtonsDisabled(batchId, true);
     try {
-      showApprovalProgress('Approving batch… please wait.');
+      showApprovalProgress();
       await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       const response = await fetch(`/vfmBatchProcessing/api/batches/${batchId}/approve/`, {
         method: 'POST',
@@ -1156,8 +1042,6 @@ document.addEventListener('DOMContentLoaded', function () {
     } catch (error) {
       hideApprovalProgress();
       showToast(error.message || 'Approval failed. Please try again or contact Operations.', 'error', 7000);
-    } finally {
-      setActionButtonsDisabled(batchId, false);
     }
   }
   
@@ -1167,20 +1051,12 @@ document.addEventListener('DOMContentLoaded', function () {
     
     const confirmed = await showConfirmationModal({
       title: 'Reject Batch',
-      message: `Are you sure you want to reject "${batch.name}" (${batch.reference_number || batch.ref || batchId})? This action will be recorded against your name and cannot be undone.`,
+      message: `Are you sure you want to reject "${batch.name}" (${batchId})?`,
       confirmText: 'Yes, Reject',
       type: 'danger'
     });
     if (!confirmed) return;
 
-    const stillPending = window.batchDataCache[batchId]?.myActionStatus === 'awaiting-me';
-    if (!stillPending) {
-      showToast('This batch was updated while your confirmation was open. Refreshing the list.', 'warning', 6000);
-      refreshAuthoriserBatches({ preservePage: true });
-      return;
-    }
-
-    setActionButtonsDisabled(batchId, true);
     try {
       const response = await fetch(`/vfmBatchProcessing/api/batches/${batchId}/reject/`, {
         method: 'POST',
@@ -1195,88 +1071,10 @@ document.addEventListener('DOMContentLoaded', function () {
       }
 
       showToast(payload.message || `Batch "${batch.name}" rejected.`, 'warning');
-      refreshAuthoriserBatches({ preservePage: true });
+      window.location.reload();
     } catch (error) {
       showToast(error.message || 'Rejection failed.', 'error');
-      setActionButtonsDisabled(batchId, false);
     }
-  }
-
-  // ========================
-  // Bulk approve — processes each selected batch against the real
-  // single-batch endpoint sequentially, so every server response is
-  // verified before moving to the next one. Progress and per-batch
-  // failures are both surfaced, rather than silently no-op'ing.
-  // ========================
-  let bulkApproveInFlight = false;
-
-  async function approveBatchSilently(batchId) {
-    const response = await fetch(`/vfmBatchProcessing/api/batches/${batchId}/approve/`, {
-      method: 'POST',
-      headers: {
-        'X-CSRFToken': getCsrfToken(),
-        'Accept': 'application/json',
-      },
-    });
-    const payload = await response.json().catch(() => ({}));
-    if (!response.ok || !payload.success) {
-      throw new Error(payload.error || 'Unable to approve batch.');
-    }
-    return payload;
-  }
-
-  async function handleBulkApprove() {
-    if (bulkApproveInFlight) return;
-    const selector = currentView === 'table' ? '.batch-checkbox:checked:not([disabled])' : '.grid-batch-checkbox:checked:not([disabled])';
-    const selectedRefs = Array.from(document.querySelectorAll(selector)).map(cb => cb.getAttribute('data-batch-id'));
-    const selectedBatches = filteredBatches.filter(b => selectedRefs.includes(b.ref) && b.myActionStatus === 'awaiting-me');
-
-    if (selectedBatches.length === 0) {
-      showToast('Please select at least one batch awaiting your approval.', 'warning');
-      return;
-    }
-
-    const confirmed = await showConfirmationModal({
-      title: 'Bulk Approve',
-      message: `You are about to approve ${selectedBatches.length} batch(es) one at a time. Each approval is recorded individually and this cannot be undone.`,
-      confirmText: `Yes, Approve ${selectedBatches.length}`,
-      type: 'warning'
-    });
-    if (!confirmed) return;
-
-    bulkApproveInFlight = true;
-    const bulkBtn = document.getElementById('bulkApproveBtn');
-    const bulkLabel = document.getElementById('bulkApproveLabel');
-    if (bulkBtn) bulkBtn.disabled = true;
-
-    let succeeded = 0;
-    const failures = [];
-    for (let i = 0; i < selectedBatches.length; i++) {
-      const batch = selectedBatches[i];
-      if (bulkLabel) bulkLabel.textContent = `Approving ${i + 1}/${selectedBatches.length}…`;
-      setActionButtonsDisabled(batch.id, true);
-      try {
-        const payload = await approveBatchSilently(batch.id);
-        if (payload.batch) replaceBatchRow(payload.batch);
-        succeeded += 1;
-      } catch (error) {
-        failures.push({ name: batch.name, error: error.message || 'Unknown error' });
-      } finally {
-        setActionButtonsDisabled(batch.id, false);
-      }
-    }
-
-    if (bulkLabel) bulkLabel.textContent = 'Approve Selected';
-    if (bulkBtn) bulkBtn.disabled = false;
-    bulkApproveInFlight = false;
-
-    if (succeeded > 0) {
-      showToast(`${succeeded} batch(es) approved successfully.`, 'success', 6500);
-    }
-    if (failures.length > 0) {
-      showToast(`${failures.length} batch(es) could not be approved: ${failures.map(f => f.name).join(', ')}.`, 'error', 8000);
-    }
-    refreshAuthoriserBatches({ preservePage: true });
   }
   
   function replaceBatchRow(batchPayload) {
@@ -1316,48 +1114,35 @@ document.addEventListener('DOMContentLoaded', function () {
       activeContainer.classList.add('batch-list-refreshing', 'batch-view-soft-refresh');
       activeContainer.classList.remove('batch-view-soft-refresh-done');
     }
-    let attempt = 0;
-    const maxAttempts = 3;
-    while (attempt < maxAttempts) {
-      attempt += 1;
-      try {
-        const response = await fetch(`/vfmBatchProcessing/authoriser/transactions/batch/data/?${params.toString()}`, { headers: { 'Accept': 'application/json' }, signal: authoriserListAbortController.signal });
-        if (requestId !== authoriserListRequestSeq) return;
-        const payload = await response.json().catch(() => ({}));
-        if (response.status >= 500 && attempt < maxAttempts) {
-          await new Promise(r => setTimeout(r, 400 * attempt));
-          continue;
-        }
-        if (!response.ok || !payload.success) throw new Error(payload.error || 'Could not refresh the batch list.');
-        window.batchDataCache = {};
-        allBatches = (payload.batches || []).map(normalizeBatch);
-        filteredBatches = [...allBatches];
-        pagination = payload.pagination || pagination;
-        updateStatsFromServer(payload.stats);
-        renderCurrentView();
-        updateSortIndicators();
-        if (options.highlightBatchId) {
-          document.querySelectorAll(`[data-batch-id="${options.highlightBatchId}"]`).forEach(el => el.classList.add('live-row-enter'));
-        }
-        break;
-      } catch (error) {
-        if (error.name === 'AbortError') return;
-        if (attempt < maxAttempts) {
-          await new Promise(r => setTimeout(r, 400 * attempt));
-          continue;
-        }
-        const message = error.message || 'We could not load batches. Check your connection and retry.';
-        document.getElementById('tableErrorMessage').textContent = message;
-        if (errorBox) errorBox.classList.remove('hidden');
-        showToast(message, 'error', 7000);
+    try {
+      const response = await fetch(`/vfmBatchProcessing/authoriser/transactions/batch/data/?${params.toString()}`, { headers: { 'Accept': 'application/json' }, signal: authoriserListAbortController.signal });
+      if (requestId !== authoriserListRequestSeq) return;
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || !payload.success) throw new Error(payload.error || 'Could not refresh the batch list.');
+      window.batchDataCache = {};
+      allBatches = (payload.batches || []).map(normalizeBatch);
+      filteredBatches = [...allBatches];
+      pagination = payload.pagination || pagination;
+      updateStatsFromServer(payload.stats);
+      renderCurrentView();
+      updateSortIndicators();
+      if (options.highlightBatchId) {
+        document.querySelectorAll(`[data-batch-id="${options.highlightBatchId}"]`).forEach(el => el.classList.add('live-row-enter'));
       }
-    }
-    isLoadingBatches = false;
-    if (skeleton) skeleton.classList.add('hidden');
-    if (!isInitialLoad && activeContainer) {
-      activeContainer.classList.remove('batch-list-refreshing', 'batch-view-soft-refresh');
-      activeContainer.classList.add('batch-view-soft-refresh-done');
-      setTimeout(() => activeContainer.classList.remove('batch-view-soft-refresh-done'), 260);
+    } catch (error) {
+      if (error.name === 'AbortError') return;
+      const message = error.message || 'We could not load batches. Check your connection and retry.';
+      document.getElementById('tableErrorMessage').textContent = message;
+      if (errorBox) errorBox.classList.remove('hidden');
+      showToast(message, 'error', 7000);
+    } finally {
+      isLoadingBatches = false;
+      if (skeleton) skeleton.classList.add('hidden');
+      if (!isInitialLoad && activeContainer) {
+        activeContainer.classList.remove('batch-list-refreshing', 'batch-view-soft-refresh');
+        activeContainer.classList.add('batch-view-soft-refresh-done');
+        setTimeout(() => activeContainer.classList.remove('batch-view-soft-refresh-done'), 260);
+      }
     }
   }
 
@@ -1427,9 +1212,7 @@ document.addEventListener('DOMContentLoaded', function () {
         return;
       }
       const btn = document.createElement('button');
-      btn.type = 'button';
       btn.textContent = page;
-      btn.setAttribute('aria-label', `Go to page ${page}`);
       btn.className = `w-6 h-6 text-[10px] font-medium rounded transition-colors duration-150 ${page === currentPage ? 'bg-orange-600 text-white' : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800'}`;
       btn.onclick = () => { currentPage = page; refreshAuthoriserBatches({ preservePage: true }); };
       container.appendChild(btn);
@@ -1457,34 +1240,30 @@ document.addEventListener('DOMContentLoaded', function () {
     
     tbody.innerHTML = '';
     pageBatches.forEach((batch, visibleIdx) => {
+      const actualIdx = filteredBatches.indexOf(batch);
       const isDisabled = batch.myActionStatus !== 'awaiting-me';
       const totalGroups = (batch.approval_groups || []).length;
       const approvedGroups = (batch.approval_groups || []).filter(group => group.approvals_count >= group.required_approvals).length;
       const groupProgress = totalGroups > 0 ? `${approvedGroups}/${totalGroups}` : (batch.authorizersCount || '0/0');
-      const safeName = escapeHtml(batch.name);
-      const safeCreator = escapeHtml(batch.creator);
       const tr = document.createElement('tr');
       tr.className = `group hover:bg-zinc-50 dark:hover:bg-white/5 transition-colors duration-150 cursor-pointer ${getBatchRowClass(batch)}`;
       tr.dataset.batchId = batch.id;
       tr.dataset.detailsUrl = batch.details_url;
       tr.title = 'Click to view full batch details';
-      tr.tabIndex = 0;
-      tr.setAttribute('role', 'link');
-      tr.setAttribute('aria-label', `View details for batch ${batch.name}`);
       tr.innerHTML = `
-        <td class="py-2 px-2 pl-0"><input type="checkbox" class="batch-checkbox checkbox-custom rounded" data-batch-id="${escapeHtml(batch.ref)}" aria-label="Select batch ${safeName}" ${isDisabled ? 'disabled' : ''}></td>
-        <td class="py-2 px-2 overflow-hidden"><div class="flex items-center gap-2 min-w-0"><div class="w-6 h-6 rounded-md flex-shrink-0 ${batch.iconBg} text-orange-700 dark:text-orange-400 flex items-center justify-center text-[10px] font-semibold group-hover:scale-110 transition-transform duration-200">${escapeHtml(batch.iconText)}</div><div class="min-w-0 max-w-full overflow-hidden"><a href="${batch.details_url}" class="block truncate text-xs font-medium text-zinc-900 dark:text-white hover:text-orange-600 dark:hover:text-orange-400" title="${safeName}" onclick="event.stopPropagation()">${safeName}</a><div class="truncate text-[10px] text-zinc-500 dark:text-zinc-400 mt-0.5" title="${safeCreator}">${safeCreator}</div></div></div></td>
-        <td class="py-2 px-2"><span class="text-[10px] font-mono text-zinc-500 dark:text-zinc-400">${escapeHtml(batch.ref)}</span></td>
+        <td class="py-2 px-2 pl-0"><input type="checkbox" class="batch-checkbox checkbox-custom rounded" data-batch-id="${batch.ref}" ${isDisabled ? 'disabled' : ''}></td>
+        <td class="py-2 px-2 overflow-hidden"><div class="flex items-center gap-2 min-w-0"><div class="w-6 h-6 rounded-md flex-shrink-0 ${batch.iconBg} text-orange-700 dark:text-orange-400 flex items-center justify-center text-[10px] font-semibold group-hover:scale-110 transition-transform duration-200">${batch.iconText}</div><div class="min-w-0 max-w-full overflow-hidden"><a href="${batch.details_url}" class="block truncate text-xs font-medium text-zinc-900 dark:text-white hover:text-orange-600 dark:hover:text-orange-400" title="${batch.name.replace(/"/g, '&quot;')}" onclick="event.stopPropagation()">${batch.name}</a><div class="truncate text-[10px] text-zinc-500 dark:text-zinc-400 mt-0.5" title="${batch.creator.replace(/"/g, '&quot;')}">${batch.creator}</div></div></div></td>
+        <td class="py-2 px-2"><span class="text-[10px] font-mono text-zinc-500 dark:text-zinc-400">${batch.ref}</span></td>
         <td class="py-2 px-2">
-          ${batch.is_completed_batch ? `<div class="text-[10px] font-black text-orange-700 dark:text-orange-300">${escapeHtml(batch.completed_amount || batch.completed_success_amount || batch.amount)}</div><div class="text-[8px] text-zinc-400">Batch: ${escapeHtml(batch.batch_amount || batch.amount)}</div>` : `<span class="text-[10px] font-semibold text-zinc-900 dark:text-white">${escapeHtml(batch.amount)}</span>`}
+          ${batch.is_completed_batch ? `<div class="text-[10px] font-black text-orange-700 dark:text-orange-300">${batch.completed_amount || batch.completed_success_amount || batch.amount}</div><div class="text-[8px] text-zinc-400">Batch: ${batch.batch_amount || batch.amount}</div>` : `<span class="text-[10px] font-semibold text-zinc-900 dark:text-white">${batch.amount}</span>`}
         </td>
-        <td class="py-2 px-2"><div class="flex items-center gap-1 auth-trigger cursor-pointer hover:bg-orange-50 dark:hover:bg-orange-900/10 rounded p-0.5 transition-colors" data-batch-id="${batch.id}" tabindex="0" role="button" aria-label="View authorizers for ${safeName}"><div class="flex -space-x-1">${renderAuthorizerInitials(batch)}</div><span class="text-[10px] text-zinc-400 dark:text-zinc-500 font-medium">${escapeHtml(groupProgress)}</span></div></td>
+        <td class="py-2 px-2"><div class="flex items-center gap-1 auth-trigger cursor-pointer hover:bg-orange-50 dark:hover:bg-orange-900/10 rounded p-0.5 transition-colors" data-batch-id="${batch.id}"><div class="flex -space-x-1">${renderAuthorizerInitials(batch)}</div><span class="text-[10px] text-zinc-400 dark:text-zinc-500 font-medium">${groupProgress}</span></div></td>
         <td class="py-2 px-2">${getMyActionDisplay(batch.myActionStatus)}</td>
         <td class="py-2 px-2">${getBatchStatusDisplay(batch.batchStatus)}</td>
-        <td class="py-2 px-2"><span class="text-[10px] text-zinc-500 dark:text-zinc-400">${escapeHtml(batch.date)}</span></td>
-        <td class="py-2 px-2"><span class="text-[10px] text-zinc-500 dark:text-zinc-400">${safeCreator}</span></td>
-        <td class="py-2 px-2"><span class="text-[10px] text-zinc-500 dark:text-zinc-400">${escapeHtml(batch.date)}</span></td>
-        <td class="py-2 px-2"><div class="flex gap-1.5"><button type="button" class="audit-btn px-2 py-1 text-[9px] font-medium rounded bg-zinc-100 hover:bg-zinc-200 text-zinc-600 dark:bg-zinc-800 dark:hover:bg-zinc-700 dark:text-zinc-300" data-batch-id="${batch.id}">Audit</button>${batch.myActionStatus === 'awaiting-me' ? `<button type="button" class="approve-btn px-2 py-1 text-[9px] font-medium rounded bg-green-600 hover:bg-green-700 text-white" data-batch-id="${batch.id}">Approve</button><button type="button" class="reject-btn px-2 py-1 text-[9px] font-medium rounded bg-red-600 hover:bg-red-700 text-white" data-batch-id="${batch.id}">Reject</button>` : `<button type="button" class="px-2 py-1 text-[9px] font-medium rounded bg-zinc-200 text-zinc-500 dark:bg-zinc-700 dark:text-zinc-400 cursor-default" disabled>${batch.myActionStatus === 'approved' ? 'Approved' : (batch.myActionStatus === 'draft' ? 'Draft' : 'Pending')}</button>`}</div></td>
+        <td class="py-2 px-2"><span class="text-[10px] text-zinc-500 dark:text-zinc-400">${batch.date}</span></td>
+        <td class="py-2 px-2"><span class="text-[10px] text-zinc-500 dark:text-zinc-400">${batch.creator}</span></td>
+        <td class="py-2 px-2"><span class="text-[10px] text-zinc-500 dark:text-zinc-400">${batch.date}</span></td>
+        <td class="py-2 px-2"><div class="flex gap-1.5"><button class="audit-btn px-2 py-1 text-[9px] font-medium rounded bg-zinc-100 hover:bg-zinc-200 text-zinc-600 dark:bg-zinc-800 dark:hover:bg-zinc-700 dark:text-zinc-300" data-batch-id="${batch.id}">Audit</button>${batch.myActionStatus === 'awaiting-me' ? `<button class="approve-btn px-2 py-1 text-[9px] font-medium rounded bg-green-600 hover:bg-green-700 text-white" data-batch-id="${batch.id}">Approve</button><button class="reject-btn px-2 py-1 text-[9px] font-medium rounded bg-red-600 hover:bg-red-700 text-white" data-batch-id="${batch.id}">Reject</button>` : `<button class="px-2 py-1 text-[9px] font-medium rounded bg-zinc-200 text-zinc-500 dark:bg-zinc-700 dark:text-zinc-400 cursor-default">${batch.myActionStatus === 'approved' ? 'Approved' : (batch.myActionStatus === 'draft' ? 'Draft' : 'Pending')}</button>`}</div></td>
       `;
       tbody.appendChild(tr);
     });
@@ -1514,14 +1293,6 @@ document.addEventListener('DOMContentLoaded', function () {
       const row = event.target.closest('tr[data-details-url]');
       if (row && !event.target.closest('button, input, a, .auth-trigger')) window.location.href = row.dataset.detailsUrl;
     };
-    tbody.onkeydown = (event) => {
-      if (event.key !== 'Enter' && event.key !== ' ') return;
-      const row = event.target.closest('tr[data-details-url]');
-      if (row && event.target === row) {
-        event.preventDefault();
-        window.location.href = row.dataset.detailsUrl;
-      }
-    };
     
     // Select All logic
     const selectAll = document.getElementById('selectAllCheckbox');
@@ -1544,45 +1315,41 @@ document.addEventListener('DOMContentLoaded', function () {
     
     container.innerHTML = '';
     pageBatches.forEach((batch, visibleIdx) => {
+      const actualIdx = filteredBatches.indexOf(batch);
       const isDisabled = batch.myActionStatus !== 'awaiting-me';
       const totalGroups = (batch.approval_groups || []).length;
       const approvedGroups = (batch.approval_groups || []).filter(group => group.approvals_count >= group.required_approvals).length;
       const groupProgress = totalGroups > 0 ? `${approvedGroups}/${totalGroups}` : (batch.authorizersCount || '0/0');
-      const safeName = escapeHtml(batch.name);
-      const safeCreator = escapeHtml(batch.creator);
       const card = document.createElement('div');
       card.className = `grid-card border rounded-xl p-3 shadow-sm transition-all grid-card-visible cursor-pointer hover:border-orange-300 dark:hover:border-orange-700 ${getBatchCardClass(batch)}`;
       card.dataset.batchId = batch.id;
       card.dataset.detailsUrl = batch.details_url;
       card.title = 'Click to view full batch details';
       card.style.animationDelay = `${visibleIdx * 0.03}s`;
-      card.tabIndex = 0;
-      card.setAttribute('role', 'link');
-      card.setAttribute('aria-label', `View details for batch ${batch.name}`);
       card.innerHTML = `
         <div class="flex justify-between items-start">
           <div class="flex items-center gap-2">
-            <div class="w-8 h-8 rounded-md ${batch.iconBg} flex items-center justify-center text-sm font-bold text-orange-700 dark:text-orange-400">${escapeHtml(batch.iconText)}</div>
-            <div><a href="${batch.details_url}" class="font-semibold text-sm text-zinc-900 dark:text-white hover:text-orange-600 dark:hover:text-orange-400" onclick="event.stopPropagation()">${safeName}</a><div class="text-[10px] text-zinc-500">${escapeHtml(batch.ref)}</div></div>
+            <div class="w-8 h-8 rounded-md ${batch.iconBg} flex items-center justify-center text-sm font-bold text-orange-700 dark:text-orange-400">${batch.iconText}</div>
+            <div><a href="${batch.details_url}" class="font-semibold text-sm text-zinc-900 dark:text-white hover:text-orange-600 dark:hover:text-orange-400" onclick="event.stopPropagation()">${batch.name}</a><div class="text-[10px] text-zinc-500">${batch.ref}</div></div>
           </div>
           <div class="flex flex-col items-end gap-1">
             ${getBatchStatusDisplay(batch.batchStatus)}
-            <input type="checkbox" class="grid-batch-checkbox checkbox-custom mt-1" data-batch-id="${escapeHtml(batch.ref)}" aria-label="Select batch ${safeName}" ${isDisabled ? 'disabled' : ''}>
+            <input type="checkbox" class="grid-batch-checkbox checkbox-custom mt-1" data-batch-id="${batch.ref}" ${isDisabled ? 'disabled' : ''}>
           </div>
         </div>
-        ${batch.batchStatus === 'completed' ? `<div class="mt-3 rounded-lg bg-gradient-to-b from-orange-500 via-orange-600 to-orange-700 border border-orange-700 px-3 py-2 text-white shadow-[0_4px_10px_rgba(234,88,12,.22),inset_0_1px_0_rgba(255,255,255,.32)]"><div class="flex items-center justify-between gap-2"><span class="text-[9px] font-black uppercase tracking-wider">Completed Amount</span><span class="text-[11px] font-black">${escapeHtml(batch.completed_amount || batch.completed_success_amount || batch.amount)}</span></div><div class="mt-0.5 text-[8px] text-orange-100">Batch: ${escapeHtml(batch.batch_amount || batch.amount)}</div></div>` : ''}
+        ${batch.batchStatus === 'completed' ? `<div class="mt-3 rounded-lg bg-gradient-to-b from-orange-500 via-orange-600 to-orange-700 border border-orange-700 px-3 py-2 text-white shadow-[0_4px_10px_rgba(234,88,12,.22),inset_0_1px_0_rgba(255,255,255,.32)]"><div class="flex items-center justify-between gap-2"><span class="text-[9px] font-black uppercase tracking-wider">Completed Amount</span><span class="text-[11px] font-black">${batch.completed_amount || batch.completed_success_amount || batch.amount}</span></div><div class="mt-0.5 text-[8px] text-orange-100">Batch: ${batch.batch_amount || batch.amount}</div></div>` : ''}
         <div class="mt-2 grid grid-cols-2 gap-1 text-[11px]">
-          <div><span class="text-zinc-500">Amount:</span><span class="font-medium ml-1 ${batch.batchStatus === 'completed' ? 'text-orange-700 dark:text-orange-300 font-black' : 'text-zinc-900 dark:text-white'}">${batch.batchStatus === 'completed' ? escapeHtml(batch.completed_amount || batch.completed_success_amount || batch.amount) : escapeHtml(batch.amount)}</span></div>
-          <div><span class="text-zinc-500">Type:</span><span class="ml-1 text-zinc-700 dark:text-zinc-300">${escapeHtml(batch.typeLabel)}</span></div>
-          <div><span class="text-zinc-500">Created:</span><span class="ml-1 text-zinc-700 dark:text-zinc-300">${escapeHtml(batch.date)}</span></div>
-          <div><span class="text-zinc-500">Creator:</span><span class="ml-1 text-zinc-700 dark:text-zinc-300">${safeCreator}</span></div>
+          <div><span class="text-zinc-500">Amount:</span><span class="font-medium ml-1 ${batch.batchStatus === 'completed' ? 'text-orange-700 dark:text-orange-300 font-black' : 'text-zinc-900 dark:text-white'}">${batch.batchStatus === 'completed' ? (batch.completed_amount || batch.completed_success_amount || batch.amount) : batch.amount}</span></div>
+          <div><span class="text-zinc-500">Type:</span><span class="ml-1 text-zinc-700 dark:text-zinc-300">${batch.typeLabel}</span></div>
+          <div><span class="text-zinc-500">Created:</span><span class="ml-1 text-zinc-700 dark:text-zinc-300">${batch.date}</span></div>
+          <div><span class="text-zinc-500">Creator:</span><span class="ml-1 text-zinc-700 dark:text-zinc-300">${batch.creator}</span></div>
         </div>
         <div class="mt-2 flex justify-between items-center gap-2">
           <div>${getMyActionDisplay(batch.myActionStatus)}</div>
-          <div class="flex items-center gap-1 auth-trigger cursor-pointer hover:bg-orange-50 dark:hover:bg-orange-900/10 rounded p-0.5 transition-colors" data-batch-id="${batch.id}" tabindex="0" role="button" aria-label="View authorizers for ${safeName}"><div class="flex -space-x-1">${renderAuthorizerInitials(batch)}</div><span class="text-[10px] text-zinc-400 dark:text-zinc-500 font-medium">${escapeHtml(groupProgress)}</span></div>
+          <div class="flex items-center gap-1 auth-trigger cursor-pointer hover:bg-orange-50 dark:hover:bg-orange-900/10 rounded p-0.5 transition-colors" data-batch-id="${batch.id}"><div class="flex -space-x-1">${renderAuthorizerInitials(batch)}</div><span class="text-[10px] text-zinc-400 dark:text-zinc-500 font-medium">${groupProgress}</span></div>
         </div>
         <div class="mt-2 flex gap-2 justify-end">
-          <button type="button" class="grid-audit-btn px-3 py-1 text-[10px] font-medium rounded bg-zinc-100 hover:bg-zinc-200 text-zinc-600 dark:bg-zinc-800 dark:hover:bg-zinc-700 dark:text-zinc-300" data-batch-id="${batch.id}">Audit</button>${batch.myActionStatus === 'awaiting-me' ? `<button type="button" class="grid-approve-btn px-3 py-1 text-[10px] font-medium rounded bg-green-600 hover:bg-green-700 text-white" data-batch-id="${batch.id}">Approve</button><button type="button" class="grid-reject-btn px-3 py-1 text-[10px] font-medium rounded bg-red-600 hover:bg-red-700 text-white" data-batch-id="${batch.id}">Reject</button>` : `<button type="button" class="px-3 py-1 text-[10px] rounded bg-zinc-200 text-zinc-500 dark:bg-zinc-700 dark:text-zinc-400 cursor-default" disabled>${batch.myActionStatus === 'approved' ? 'Approved' : (batch.myActionStatus === 'draft' ? 'Draft' : 'Pending')}</button>`}
+          <button class="grid-audit-btn px-3 py-1 text-[10px] font-medium rounded bg-zinc-100 hover:bg-zinc-200 text-zinc-600 dark:bg-zinc-800 dark:hover:bg-zinc-700 dark:text-zinc-300" data-batch-id="${batch.id}">Audit</button>${batch.myActionStatus === 'awaiting-me' ? `<button class="grid-approve-btn px-3 py-1 text-[10px] font-medium rounded bg-green-600 hover:bg-green-700 text-white" data-batch-id="${batch.id}">Approve</button><button class="grid-reject-btn px-3 py-1 text-[10px] font-medium rounded bg-red-600 hover:bg-red-700 text-white" data-batch-id="${batch.id}">Reject</button>` : `<button class="px-3 py-1 text-[10px] rounded bg-zinc-200 text-zinc-500 dark:bg-zinc-700 dark:text-zinc-400 cursor-default">${batch.myActionStatus === 'approved' ? 'Approved' : (batch.myActionStatus === 'draft' ? 'Draft' : 'Pending')}</button>`}
         </div>
       `;
       container.appendChild(card);
@@ -1612,14 +1379,6 @@ document.addEventListener('DOMContentLoaded', function () {
       }
       const card = event.target.closest('.grid-card[data-details-url]');
       if (card && !event.target.closest('button, input, a, .auth-trigger')) window.location.href = card.dataset.detailsUrl;
-    };
-    container.onkeydown = (event) => {
-      if (event.key !== 'Enter' && event.key !== ' ') return;
-      const card = event.target.closest('.grid-card[data-details-url]');
-      if (card && event.target === card) {
-        event.preventDefault();
-        window.location.href = card.dataset.detailsUrl;
-      }
     };
   }
   
@@ -1716,8 +1475,28 @@ document.addEventListener('DOMContentLoaded', function () {
     renderCurrentView();
   }
   
-  // Bulk Approve — wired to the real sequential-approval implementation above.
-  document.getElementById('bulkApproveBtn')?.addEventListener('click', handleBulkApprove);
+  // Bulk Approve
+  const bulkApproveBtn = document.getElementById('bulkApproveBtn');
+  if (bulkApproveBtn) {
+    bulkApproveBtn.addEventListener('click', async () => {
+      const selector = currentView === 'table' ? '.batch-checkbox:checked:not([disabled])' : '.grid-batch-checkbox:checked:not([disabled])';
+      const selected = document.querySelectorAll(selector);
+      if (selected.length === 0) {
+        showToast('Please select at least one batch to approve.', 'warning');
+        return;
+      }
+      
+      const confirmed = await showConfirmationModal({
+        title: 'Bulk Approve',
+        message: `You are about to approve ${selected.length} batch(es). This action cannot be undone.`,
+        confirmText: 'Yes, Approve All',
+        type: 'warning'
+      });
+      if (!confirmed) return;
+      
+      showToast('Bulk approval must be completed one batch at a time so each server response can be verified. Please use the Approve button on each batch.', 'warning', 6000);
+    });
+  }
   
   // Event Listeners
   let searchDebounce;
@@ -1901,7 +1680,7 @@ document.addEventListener('DOMContentLoaded', function () {
       if (body) body.innerHTML = logs.length ? `
         <div class="overflow-auto" style="max-height: calc(100vh - 180px);"><table class="w-full text-left border-collapse whitespace-nowrap"><thead class="sticky top-0 z-10 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-sm"><tr class="border-b border-zinc-200 dark:border-zinc-800 text-[10px] font-medium text-zinc-800 dark:text-white"><th class="px-2 py-2 font-medium">Action</th><th class="px-2 py-2 font-medium">User</th><th class="px-2 py-2 font-medium">Date/Time</th></tr></thead><tbody class="divide-y divide-zinc-200 dark:divide-zinc-800 text-[11px]">${logs.map(log => `<tr class="hover:bg-zinc-50 dark:hover:bg-zinc-800/50 transition-colors"><td class="px-2 py-2 font-semibold text-zinc-900 dark:text-white">${escapeHtml(log.action)}</td><td class="px-2 py-2 text-zinc-600 dark:text-zinc-300">${escapeHtml(log.performed_by)}</td><td class="px-2 py-2 text-zinc-400">${escapeHtml(log.performed_at)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="text-zinc-400">No audit events recorded yet.</div>';
     } catch (error) {
-      if (body) body.innerHTML = `<div class="text-red-600">${escapeHtml(error.message || 'Unable to load audit events.')}</div>`;
+      if (body) body.innerHTML = `<div class="text-red-600">${error.message || 'Unable to load audit events.'}</div>`;
     }
   }
   window.openAuditDrawer = openAuditDrawer;
@@ -1924,26 +1703,6 @@ document.addEventListener('DOMContentLoaded', function () {
     scheduleAuthoriserPatch(batchId, payload.change || 'updated');
   }
 
-  // ========================
-  // Connection status indicator
-  // ========================
-  function setConnIndicator(state) {
-    const dot = document.getElementById('connDot');
-    const label = document.getElementById('connLabel');
-    if (!dot || !label) return;
-    dot.classList.remove('is-live', 'is-connecting', 'is-offline');
-    if (state === 'live') {
-      dot.classList.add('is-live');
-      label.textContent = 'Live';
-    } else if (state === 'offline') {
-      dot.classList.add('is-offline');
-      label.textContent = 'Polling';
-    } else {
-      dot.classList.add('is-connecting');
-      label.textContent = 'Connecting';
-    }
-  }
-
   const authoriserRealtime = {
     socket: null,
     reconnectTimer: null,
@@ -1961,7 +1720,6 @@ document.addEventListener('DOMContentLoaded', function () {
     start() {
       if (!('WebSocket' in window)) {
         this.state = 'unsupported';
-        setConnIndicator('offline');
         this.startFallback('Live updates are not supported by this browser; using timed refresh.');
         return;
       }
@@ -1983,7 +1741,6 @@ document.addEventListener('DOMContentLoaded', function () {
         this.socket.onclose = null;
         this.socket.close();
       }
-      setConnIndicator('connecting');
       const protocol = window.location.protocol === 'https:' ? 'wss' : 'ws';
       const socket = new WebSocket(`${protocol}://${window.location.host}/ws/vfmBatchProcessing/authoriser/batches/`);
       this.socket = socket;
@@ -1998,7 +1755,6 @@ document.addEventListener('DOMContentLoaded', function () {
         this.lastMessageAt = Date.now();
         this.stopFallback();
         this.startHeartbeat();
-        setConnIndicator('live');
       };
       socket.onmessage = (event) => {
         if (this.socket !== socket) return;
@@ -2009,7 +1765,6 @@ document.addEventListener('DOMContentLoaded', function () {
         if (this.socket !== socket || this.manuallyClosed) return;
         this.state = 'disconnected';
         this.stopHeartbeat();
-        setConnIndicator('offline');
         this.scheduleReconnect();
       };
       socket.onerror = () => socket.close();
@@ -2037,7 +1792,6 @@ document.addEventListener('DOMContentLoaded', function () {
     },
     stopHeartbeat() { clearInterval(this.heartbeatTimer); this.heartbeatTimer = null; },
     startFallback(message) {
-      setConnIndicator('offline');
       if (message && !this.warningShown) {
         showToast(message, 'warning', 5000);
         this.warningShown = true;
@@ -2094,6 +1848,15 @@ document.addEventListener('DOMContentLoaded', function () {
   // ========================
   // AUTH POPOVER
   // ========================
+  function escapeHtml(value) {
+    return String(value || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
   function closeAuthPopover() {
     const popover = document.getElementById('authPopover');
     if (!popover || popover.classList.contains('hidden')) return;
@@ -2149,7 +1912,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 <div class="flex items-center justify-between mb-1.5">
                   <div class="flex items-center gap-1.5 min-w-0">
                     <div class="w-5 h-5 rounded ${isComplete ? 'bg-gradient-to-br from-green-400 to-green-600' : 'bg-gradient-to-br from-orange-400 to-orange-600'} flex items-center justify-center flex-shrink-0">
-                      <span class="text-[7px] font-bold text-white">${escapeHtml(group.approvals_count)}</span>
+                      <span class="text-[7px] font-bold text-white">${group.approvals_count}</span>
                     </div>
                     <div class="min-w-0">
                       <span class="text-[8px] text-zinc-400 dark:text-zinc-500 uppercase tracking-wider block leading-none mb-0.5">Group</span>
@@ -2157,7 +1920,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     </div>
                   </div>
                   <span class="text-[9px] ${isComplete ? 'text-green-600 dark:text-green-400' : 'text-amber-600 dark:text-amber-400'} font-medium flex-shrink-0 ml-2">
-                    ${escapeHtml(group.approvals_count)}/${escapeHtml(group.required_approvals)}${isComplete ? ' ✓' : ''}
+                    ${group.approvals_count}/${group.required_approvals}${isComplete ? ' ✓' : ''}
                   </span>
                 </div>
                 <div class="space-y-0.5">
@@ -2248,14 +2011,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
   });
 
-  document.addEventListener('keydown', function(e) {
-    if (e.key !== 'Enter' && e.key !== ' ') { if (e.key === 'Escape') closeAuthPopover(); return; }
-    const trigger = e.target.closest('.auth-trigger');
-    if (trigger && e.target === trigger) {
-      e.preventDefault();
-      showAuthPopover(trigger, trigger.dataset.batchId);
-    }
-  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeAuthPopover(); });
   document.addEventListener('scroll', closeAuthPopover, true);
 });
 </script>

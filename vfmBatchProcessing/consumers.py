@@ -1,10 +1,13 @@
 import json
+import logging
 
 from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncWebsocketConsumer
 from django.utils import timezone
 
 from .models import BatchApprover
+
+logger = logging.getLogger(__name__)
 
 
 def event_timestamp():
@@ -40,10 +43,24 @@ class BatchUpdateConsumer(AsyncWebsocketConsumer):
 
     async def disconnect(self, close_code):
         if self.channel_layer:
-            await self.channel_layer.group_discard(self.group_name, self.channel_name)
+            try:
+                await self.channel_layer.group_discard(self.group_name, self.channel_name)
+            except Exception:
+                logger.exception(
+                    "Failed to discard websocket channel %s from group %s",
+                    self.channel_name,
+                    self.group_name,
+                )
 
     async def batch_updated(self, event):
-        await self.send(text_data=json.dumps(realtime_payload(event)))
+        try:
+            await self.send(text_data=json.dumps(realtime_payload(event)))
+        except Exception:
+            logger.debug(
+                "Skipped batch update send to disconnected websocket %s",
+                self.channel_name,
+                exc_info=True,
+            )
 
 
 class AuthoriserBatchConsumer(AsyncWebsocketConsumer):
@@ -66,10 +83,24 @@ class AuthoriserBatchConsumer(AsyncWebsocketConsumer):
 
     async def disconnect(self, close_code):
         if self.channel_layer:
-            await self.channel_layer.group_discard(self.group_name, self.channel_name)
+            try:
+                await self.channel_layer.group_discard(self.group_name, self.channel_name)
+            except Exception:
+                logger.exception(
+                    "Failed to discard websocket channel %s from group %s",
+                    self.channel_name,
+                    self.group_name,
+                )
 
     async def batch_updated(self, event):
-        await self.send(text_data=json.dumps(realtime_payload(event)))
+        try:
+            await self.send(text_data=json.dumps(realtime_payload(event)))
+        except Exception:
+            logger.debug(
+                "Skipped authoriser batch update send to disconnected websocket %s",
+                self.channel_name,
+                exc_info=True,
+            )
 
     async def _is_approver(self, user):
         return await user_is_active_batch_approver(user.id)
