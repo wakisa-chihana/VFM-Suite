@@ -679,8 +679,27 @@ def find_similar_existing_batches(batch: Batch, *, limit: int = 5) -> List[Dict[
     return matches
 
 
-def save_csv_to_batch(batch: Batch, csv_text: str, filename: str, original_bytes: bytes = None) -> None:
-    csv_bytes = csv_text.encode('utf-8-sig')
+def build_t24_csv_text_from_transactions(transactions: List[Dict]) -> str:
+    """Return the exact headerless 4-column CSV that T24 expects.
+
+    The user-facing upload template has five columns including Credit Account
+    Name. T24 must never receive that name column or any header row; it expects
+    Debit Account, Credit Account, Transaction Amount, Transaction Reference.
+    """
+    output = io.StringIO()
+    writer = csv.writer(output, lineterminator='\n')
+    for trans_data in transactions:
+        writer.writerow([
+            BatchCSVParser.clean_text(trans_data.get('source_account')),
+            BatchCSVParser.clean_text(trans_data.get('credited_account')),
+            BatchCSVParser.clean_text(trans_data.get('t24_amount', trans_data.get('amount'))),
+            BatchCSVParser.clean_text(trans_data.get('reference')),
+        ])
+    return output.getvalue()
+
+
+def save_csv_to_batch(batch: Batch, t24_csv_text: str, filename: str, original_bytes: bytes = None) -> None:
+    csv_bytes = t24_csv_text.encode('utf-8')
     original_bytes = original_bytes if original_bytes is not None else csv_bytes
     batch.csv_content = csv_bytes
     batch.original_upload_content = original_bytes
@@ -753,8 +772,10 @@ def parse_and_store_csv(batch: Batch, raw_bytes: bytes, filename: str, user, *, 
     string_io.seek(0)
     transactions = BatchCSVParser.parse_csv(string_io)
 
+    t24_csv_text = build_t24_csv_text_from_transactions(transactions)
+
     with transaction.atomic():
-        save_csv_to_batch(batch, csv_text, filename, original_bytes=raw_bytes)
+        save_csv_to_batch(batch, t24_csv_text, filename, original_bytes=raw_bytes)
         statistics = replace_batch_transactions(batch, transactions, user)
         meta = get_client_meta(request)
         BatchAuditLog.log_action(

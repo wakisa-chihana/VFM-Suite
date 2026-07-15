@@ -42,6 +42,48 @@ class BatchCSVParserHeaderTests(TestCase):
         self.assertEqual(transactions[0]['reference'], 'REF001')
         self.assertTrue(transactions[0]['is_valid'])
 
+    def test_save_csv_to_batch_stores_canonical_headerless_t24_csv_only(self):
+        batch = Batch.objects.create(
+            name='Canonical T24 Store Test',
+            reference_number='BATCH-CANONICAL-T24',
+            created_by=User.objects.create_user(
+                username='canonical_t24_user',
+                email='canonical-t24@example.com',
+                first_name='Canonical',
+                last_name='T24',
+                password='pass12345',
+            ),
+        )
+        transactions = [
+            {
+                'source_account': '10049',
+                'credited_account': '8010889',
+                'credited_account_name': 'Dorothy Kachale',
+                'amount': '1311550',
+                'reference': 'REF-DOROTHY-001',
+            }
+        ]
+
+        t24_csv = batch_services.build_t24_csv_text_from_transactions(transactions)
+        batch_services.save_csv_to_batch(batch, t24_csv, 'template.xlsx', original_bytes=b'original excel bytes')
+        batch.refresh_from_db()
+
+        self.assertEqual(bytes(batch.csv_content).decode('utf-8'), '10049,8010889,1311550,REF-DOROTHY-001\n')
+        self.assertNotIn('Dorothy Kachale', bytes(batch.csv_content).decode('utf-8'))
+        self.assertNotIn('Debit Account', bytes(batch.csv_content).decode('utf-8'))
+        self.assertEqual(bytes(batch.original_upload_content), b'original excel bytes')
+
+    def test_t24_csv_preserves_uploaded_amount_without_rounding(self):
+        csv_content = (
+            'Debit Account,Credit Account,Credit Account Name,Transaction Amount,Transaction Reference\n'
+            '10049,8010889,Dorothy Kachale,1311550.5678,REF-DOROTHY-001\n'
+        )
+        transactions = batch_services.BatchCSVParser.parse_csv(io.BytesIO(csv_content.encode('utf-8')))
+
+        t24_csv = batch_services.build_t24_csv_text_from_transactions(transactions)
+
+        self.assertEqual(t24_csv, '10049,8010889,1311550.5678,REF-DOROTHY-001\n')
+
     def test_parser_rejects_old_headers_for_strict_template_validation(self):
         csv_content = (
             'source_account,credited_account,credited_account_name,amount,reference\n'
@@ -234,6 +276,31 @@ class T24CSVPayloadTests(TestCase):
             self.assertEqual(len(line.split(',')), 4)
         self.assertNotIn('Debit Account', payload)
         self.assertNotIn('Credit Account Name', payload)
+
+    def test_incomplete_template_header_is_rejected_instead_of_sent_positionally(self):
+        batch = Batch.objects.create(
+            name='T24 Bad Header Test',
+            reference_number='BATCH-T24-BAD-HEADER',
+            created_by=self.user,
+            csv_content=(
+                'Debit Account,Credit Account,Credit Account Name,Transaction Amount\n'
+                '10049,8010889,Dorothy Kachale,1311550\n'
+            ).encode('utf-8'),
+        )
+
+        with self.assertRaisesMessage(Exception, 'missing required T24 column'):
+            build_csv_payload(batch)
+
+    def test_headerless_five_column_template_row_is_rejected_as_ambiguous(self):
+        batch = Batch.objects.create(
+            name='T24 Headerless Template Row Test',
+            reference_number='BATCH-T24-HEADERLESS-5-COL',
+            created_by=self.user,
+            csv_content='10049,8010889,Dorothy Kachale,1311550,REF001\n'.encode('utf-8'),
+        )
+
+        with self.assertRaisesMessage(Exception, 'expected exactly 4 headerless T24 columns'):
+            build_csv_payload(batch)
 
     def test_transaction_fallback_is_headerless_and_in_t24_column_order(self):
         batch = Batch.objects.create(
