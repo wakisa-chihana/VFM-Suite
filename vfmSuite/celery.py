@@ -5,10 +5,60 @@ Run a worker with:
 """
 
 import os
+import pickle
+import shelve
+import shutil
+from datetime import datetime
+from pathlib import Path
 
 from celery import Celery
 
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'vfmSuite.settings')
+
+from django.conf import settings
+
+
+def _recover_corrupt_beat_schedule(schedule_path):
+    """Recover from a corrupted Celery beat shelve file by moving it aside."""
+    if not schedule_path:
+        return
+
+    path = Path(schedule_path).expanduser().resolve()
+    if not path.parent.exists():
+        path.parent.mkdir(parents=True, exist_ok=True)
+
+    candidate_paths = [path]
+    candidate_paths.extend([
+        Path(str(path) + '.dat'),
+        Path(str(path) + '.dir'),
+        Path(str(path) + '.bak'),
+    ])
+
+    for candidate in candidate_paths:
+        if not candidate.exists():
+            continue
+
+        try:
+            with shelve.open(str(path), flag='r') as db:
+                db['entries']
+            return
+        except (EOFError, pickle.UnpicklingError, AttributeError, ValueError):
+            break
+
+    backup_dir = path.parent / f"{path.name}.corrupt-{datetime.now().strftime('%Y%m%d%H%M%S')}"
+    backup_dir.mkdir(parents=True, exist_ok=True)
+
+    for candidate in candidate_paths:
+        if candidate.exists():
+            shutil.move(str(candidate), str(backup_dir / candidate.name))
+
+
+def _recover_celery_beat_schedule():
+    schedule_path = getattr(settings, 'CELERY_BEAT_SCHEDULE_FILENAME', None)
+    _recover_corrupt_beat_schedule(schedule_path)
+
+
+_recover_celery_beat_schedule()
 
 app = Celery('vfmSuite')
 app.config_from_object('django.conf:settings', namespace='CELERY')
