@@ -21,6 +21,8 @@
 }
 @keyframes modalOverlayIn { 0% { opacity: 0; backdrop-filter: blur(0px); } 100% { opacity: 1; backdrop-filter: blur(8px); } }
 @keyframes modalContentIn { 0% { opacity: 0; transform: translateY(20px) scale(0.96); } 100% { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes modalFadeIn { from { opacity: 0; backdrop-filter: blur(0px); } to { opacity: 1; backdrop-filter: blur(10px); } }
+@keyframes modalScaleIn { from { transform: translateY(18px) scale(0.97); opacity: 0; } to { transform: translateY(0) scale(1); opacity: 1; } }
 @keyframes toastUp { from { opacity: 0; transform: translateY(12px) scale(0.96); } to { opacity: 1; transform: translateY(0) scale(1); } }
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes fadeInUp { 0% { opacity: 0; transform: translateY(20px); } 100% { opacity: 1; transform: translateY(0); } }
@@ -283,6 +285,42 @@
 .bdp-field label { display: block; font-size: 11px; font-weight: 500; color: #666661; margin-bottom: 5px; }
 .dark .bdp-field label { color: #888884; }
 
+/* ── Authoriser confirmation modal — exact batch-list modal style ── */
+.modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); backdrop-filter: blur(4px); z-index: 10060; display: flex; align-items: center; justify-content: center; }
+.modal-container { background: white; border-radius: 16px; width: 90%; max-width: 420px; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.25); overflow: hidden; }
+.dark .modal-container { background: #18181b; border: 1px solid #3f3f46; }
+.modal-header { padding: 20px 24px 0 24px; display: flex; align-items: center; gap: 12px; }
+.modal-close-btn { display: none; }
+.modal-icon { width: 40px; height: 40px; border-radius: 999px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.modal-icon.warning { background: #fef3c7; color: #d97706; }
+.modal-icon.success { background: #dcfce7; color: #16a34a; }
+.modal-icon.error { background: #fee2e2; color: #dc2626; }
+.dark .modal-icon.warning { background: #78350f; color: #fbbf24; }
+.dark .modal-icon.success { background: #14532d; color: #4ade80; }
+.dark .modal-icon.error { background: #7f1d1d; color: #f87171; }
+.modal-title { font-size: 18px; font-weight: 600; color: #18181b; }
+.dark .modal-title { color: #f4f4f5; }
+.modal-body { padding: 16px 24px; font-size: 13px; color: #3f3f46; line-height: 1.5; }
+.dark .modal-body { color: #a1a1aa; }
+.modal-footer { padding: 16px 24px 20px 24px; display: flex; gap: 12px; justify-content: flex-end; border-top: 1px solid #e4e4e7; }
+.dark .modal-footer { border-top-color: #3f3f46; }
+.modal-btn { padding: 8px 16px; border-radius: 8px; font-size: 12px; font-weight: 500; cursor: pointer; transition: all 0.15s; border: none; }
+.modal-btn-primary { background: #ea580c; color: white; }
+.modal-btn-primary:hover { background: #c2410c; }
+.modal-btn-secondary { background: #f4f4f5; color: #3f3f46; }
+.modal-btn-secondary:hover { background: #e4e4e7; }
+.dark .modal-btn-secondary { background: #3f3f46; color: #e4e4e7; }
+.dark .modal-btn-secondary:hover { background: #52525b; }
+.modal-btn-danger { background: #dc2626; color: white; }
+.modal-btn-danger:hover { background: #b91c1c; }
+
+.authoriser-decision-bar { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding-top: 4px; }
+.authoriser-decision-btn { display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; height: 28px; font-size: 11px; font-weight: 500; border-radius: 6px; transition: filter 75ms, transform 75ms, box-shadow 75ms; cursor: pointer; user-select: none; }
+.authoriser-decision-btn:hover { filter: brightness(1.04); transform: translateY(-0.5px); }
+.authoriser-decision-btn:active { transform: translateY(1.5px); box-shadow: inset 0 1.5px 3px rgba(0,0,0,0.25); }
+.authoriser-decision-reject { color: #b91c1c; background: linear-gradient(to bottom,#fff,#fef2f2); border: 1px solid #fecaca; box-shadow: 0 1.5px 2px rgba(0,0,0,0.06), inset 0 1px 0 rgba(255,255,255,0.8); }
+.authoriser-decision-approve { color: #fff; background: linear-gradient(to bottom,#22c55e,#16a34a,#15803d); border: 1px solid #15803d; border-top-color: rgba(134,239,172,.45); box-shadow: 0 2px 4px rgba(22,163,74,.22), inset 0 1px 0 rgba(255,255,255,0.25); }
+
 /* ── Toast ── */
 .bdp-toast { position: fixed; bottom: 24px; right: 24px; display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-radius: 12px; font-size: 12px; font-weight: 500; z-index: 10100; animation: toastUp 0.25s cubic-bezier(0.16,1,0.3,1); box-shadow: 0 8px 32px rgba(0,0,0,0.15); background: #18181b; color: #fff; border-left: 3px solid #10b981; }
 .dark .bdp-toast { background: #fafafa; color: #18181b; }
@@ -356,6 +394,23 @@
           <div class="w-10 h-10 border-4 rounded-full" style="border-color:rgba(255,255,255,0.15);"></div>
           <div class="absolute top-0 left-0 w-10 h-10 border-4 rounded-full animate-spin" style="border-color:#fff transparent #fff #fff;"></div>
         </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- CONFIRMATION MODAL TEMPLATE -->
+<div id="confirmationModalTemplate" style="display:none;">
+  <div class="modal-overlay">
+    <div class="modal-container">
+      <div class="modal-header">
+        <div class="modal-icon" id="modalIcon"></div>
+        <div class="modal-title" id="modalTitle"></div>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+      <div class="modal-footer">
+        <button class="modal-btn modal-btn-secondary" id="modalCancelBtn">Cancel</button>
+        <button class="modal-btn" id="modalConfirmBtn">Confirm</button>
       </div>
     </div>
   </div>
@@ -882,38 +937,18 @@
 </div>
 
 <!-- BOTTOM ACTION BAR -->
-<div class="animate-element-run [animation-delay:300ms] flex flex-wrap items-center justify-between gap-2 pt-1">
-  <button type="button" id="backToPreviousPageBtn" class="btn-secondary btn-secondary-lg">
-    <svg class="w-2 h-2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18"/></svg>
-    Back
+{% if user_can_approve %}
+<div class="animate-element-run [animation-delay:300ms] authoriser-decision-bar">
+  <button id="rejectBatchBtn" class="authoriser-decision-btn authoriser-decision-reject">
+    <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/></svg>
+    Reject
   </button>
-  {% if user_can_approve %}
-  <div class="flex items-center gap-2">
-    <button id="rejectBatchBtn" class="btn-secondary btn-secondary-lg" style="background:#fef2f2;color:#b91c1c;border-color:#fecaca;">
-      <svg class="w-2 h-2" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/></svg>
-      Reject
-    </button>
-    <button id="approveBatchBtn" class="btn-primary btn-primary-lg" style="background:#16a34a;border-color:#15803d;">
-      <svg class="w-2 h-2" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg>
-      Approve
-    </button>
-  </div>
-  {% endif %}
-  <div class="flex items-center gap-2">
-    <button id="shareBatchBtn" class="btn-secondary btn-secondary-lg">
-      <svg class="w-2 h-2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7.217 10.907a2.25 2.25 0 1 0 0 2.186m0-2.186c.18.324.283.696.283 1.093s-.103.77-.283 1.093m0-2.186 9.566-5.314m-9.566 7.5 9.566 5.314m0 0a2.25 2.25 0 1 0 3.935 2.186 2.25 2.25 0 0 0-3.935-2.186Zm0-12.814a2.25 2.25 0 1 0 3.933-2.185 2.25 2.25 0 0 0-3.933 2.185Z"/></svg>
-      Share
-    </button>
-    <button id="exportFullReportBtn" class="btn-primary btn-primary-lg">
-      <svg class="w-2 h-2" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3"/></svg>
-      Export Full Report
-    </button>
-    <button onclick="window.print()" class="btn-secondary btn-secondary-lg">
-      <svg class="w-2 h-2" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0 1 10.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096L17.66 18m0 0 .229 2.523a1.125 1.125 0 0 1-1.12 1.227H7.231c-.662 0-1.18-.568-1.12-1.227L6.34 18m11.318 0h1.091A2.25 2.25 0 0 0 21 15.75V9.456c0-1.081-.768-2.015-1.837-2.175a48.055 48.055 0 0 0-1.913-.247M6.34 18H5.25A2.25 2.25 0 0 1 3 15.75V9.456c0-1.081.768-2.015 1.837-2.175a48.041 48.041 0 0 1 1.913-.247m10.5 0a48.536 48.536 0 0 0-10.5 0m10.5 0V3.375c0-.621-.504-1.125-1.125-1.125h-8.25c-.621 0-1.125.504-1.125 1.125v3.659M18 10.5h.008v.008H18V10.5Zm-3 0h.008v.008H15V10.5Z"/></svg>
-      Print
-    </button>
-  </div>
+  <button id="approveBatchBtn" class="authoriser-decision-btn authoriser-decision-approve">
+    <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg>
+    Approve
+  </button>
 </div>
+{% endif %}
 
 </div>
 
@@ -1169,7 +1204,54 @@ function getCookie(name) {
   return value;
 }
 function showConfirmationModal(options) {
-  return Promise.resolve(window.confirm(options.message || options.title || 'Are you sure?'));
+  return new Promise((resolve) => {
+    const template = document.getElementById('confirmationModalTemplate');
+    if (!template) { resolve(window.confirm(options.message || options.title || 'Are you sure?')); return; }
+    const modalDiv = template.cloneNode(true);
+    modalDiv.style.display = 'flex';
+    modalDiv.id = 'activeModal';
+
+    const iconDiv = modalDiv.querySelector('#modalIcon');
+    const titleDiv = modalDiv.querySelector('#modalTitle');
+    const bodyDiv = modalDiv.querySelector('#modalBody');
+    const confirmBtn = modalDiv.querySelector('#modalConfirmBtn');
+    const cancelBtn = modalDiv.querySelector('#modalCancelBtn');
+    const closeBtn = modalDiv.querySelector('#modalCloseBtn');
+
+    if (options.type === 'danger') {
+      iconDiv.className = 'modal-icon error';
+      iconDiv.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z"/></svg>';
+      confirmBtn.className = 'modal-btn modal-btn-danger';
+    } else if (options.type === 'success') {
+      iconDiv.className = 'modal-icon success';
+      iconDiv.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>';
+      confirmBtn.className = 'modal-btn modal-btn-primary';
+    } else {
+      iconDiv.className = 'modal-icon warning';
+      iconDiv.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z"/></svg>';
+      confirmBtn.className = 'modal-btn modal-btn-primary';
+    }
+
+    titleDiv.textContent = options.title || 'Confirm Action';
+    bodyDiv.textContent = options.message || 'Are you sure?';
+    confirmBtn.textContent = options.confirmText || 'Confirm';
+    cancelBtn.textContent = options.cancelText || 'Cancel';
+
+    document.body.appendChild(modalDiv);
+    document.body.style.overflow = 'hidden';
+    modalDiv.setAttribute('role', 'dialog');
+    modalDiv.setAttribute('aria-modal', 'true');
+    modalDiv.setAttribute('aria-labelledby', 'modalTitle');
+    setTimeout(() => confirmBtn.focus(), 0);
+
+    const cleanup = () => { if (modalDiv.parentNode) modalDiv.remove(); document.body.style.overflow = ''; };
+    const cancelModal = () => { cleanup(); resolve(false); };
+    confirmBtn.onclick = () => { cleanup(); resolve(true); };
+    cancelBtn.onclick = cancelModal;
+    if (closeBtn) closeBtn.onclick = cancelModal;
+    modalDiv.onclick = (event) => { if (event.target === modalDiv) cancelModal(); };
+    modalDiv.addEventListener('keydown', (event) => { if (event.key === 'Escape') cancelModal(); });
+  });
 }
 async function submitAuthoriserDecision(action) {
   const isApprove = action === 'approve';
@@ -1178,6 +1260,9 @@ async function submitAuthoriserDecision(action) {
     message: isApprove
       ? 'Please confirm you have reviewed the batch details, transactions, and supporting documents. This will record your approval and may move the batch to the next step.'
       : 'Please confirm you want to reject this batch. The requester will need to review and resubmit it.',
+    confirmText: isApprove ? 'Reviewed, Approve' : 'Reject Batch',
+    cancelText: 'Cancel',
+    type: isApprove ? 'success' : 'danger',
   });
   if (!confirmed) return;
 
@@ -1207,7 +1292,6 @@ async function submitAuthoriserDecision(action) {
 }
 document.getElementById('approveBatchBtn')?.addEventListener('click', () => submitAuthoriserDecision('approve'));
 document.getElementById('rejectBatchBtn')?.addEventListener('click', () => submitAuthoriserDecision('reject'));
-document.getElementById('backToPreviousPageBtn')?.addEventListener('click', goBackToPreviousPage);
 
 // ========== TIMELINE TOGGLE ==========
 document.getElementById('toggleTimelineView')?.addEventListener('click', function() {
