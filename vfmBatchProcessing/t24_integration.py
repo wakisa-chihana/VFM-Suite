@@ -216,6 +216,7 @@ T24_DISPLAY_HEADERS = {
     'transaction amount': 'amount',
     'transaction reference': 'reference',
 }
+KNOWN_TEMPLATE_HEADERS = set(T24_DISPLAY_HEADERS) | {'credit account name'}
 
 
 def _clean_cell(value: str) -> str:
@@ -224,16 +225,32 @@ def _clean_cell(value: str) -> str:
 
 
 def _header_column_index(row: List[str]) -> Optional[Dict[str, int]]:
-    """Return T24 field -> column index when row is a supported heading row."""
+    """Return T24 field -> column index when row is a supported heading row.
+
+    If a row looks like the VFM user-facing template but is missing one of
+    the T24-required columns, fail loudly. Without this guard, a malformed
+    header such as "Debit Account,Credit Account,Credit Account Name,Transaction Amount"
+    could be treated as positional data and sent to T24 with the account name
+    in the amount column.
+    """
     mapping: Dict[str, int] = {}
+    seen_template_headers = set()
     for index, cell in enumerate(row):
         header = _clean_cell(cell).lower()
+        if header in KNOWN_TEMPLATE_HEADERS:
+            seen_template_headers.add(header)
         field = T24_DISPLAY_HEADERS.get(header, header)
         if field in T24_COLUMNS and field not in mapping:
             mapping[field] = index
 
     if set(T24_COLUMNS).issubset(mapping):
         return mapping
+    if seen_template_headers:
+        missing = [T24_DISPLAY_HEADERS[field] for field in T24_DISPLAY_HEADERS if T24_DISPLAY_HEADERS[field] not in mapping]
+        raise T24SendError(
+            "Stored CSV appears to be a VFM batch template but is missing required "
+            f"T24 column(s): {', '.join(missing)}. Download the latest template and include Transaction Reference."
+        )
     return None
 
 
@@ -249,14 +266,17 @@ def build_csv_payload(batch) -> str:
     - References are cleaned of \\xa0 and stray whitespace.
     - Empty rows are skipped.
 
-    Primary source: batch.csv_content (the uploaded file).
+    Primary source: batch.csv_content, which is stored as the canonical
+    headerless 4-column T24 CSV at upload time.
     Fallback: validated BatchTransaction rows from the database.
     """
     import csv
     import io
 
     # ------------------------------------------------------------------
-    # Primary: use the stored CSV, keeping only the 4 required columns
+    # Primary: use the stored canonical T24 CSV. Older batches may still have
+    # the five-column upload template stored here, so header mapping/rejection
+    # remains as a backwards-compatible safety net.
     # ------------------------------------------------------------------
     if batch.csv_content:
         raw = bytes(batch.csv_content)
@@ -299,19 +319,28 @@ def build_csv_payload(batch) -> str:
                         f"than the heading suggests. Row: {row}"
                     )
             else:
-                # No heading detected — assume positional order: col0–col3
-                if len(cleaned) < 4:
+                # No heading detected. Support the legacy 4-column T24 positional
+                # format only. Five-column VFM template data without a header is
+                # ambiguous and unsafe because column 3 is Credit Account Name,
+                # not Transaction Amount.
+                if len(cleaned) != 4:
                     raise T24SendError(
-                        f"Batch {batch.reference_number}: CSV row has only "
-                        f"{len(cleaned)} column(s); expected 4 "
-                        f"(Debit Account, Credit Account, Transaction Amount, Transaction Reference)."
+                        f"Batch {batch.reference_number}: CSV row has {len(cleaned)} column(s); expected exactly 4 "
+                        f"headerless T24 columns (Debit Account, Credit Account, Transaction Amount, Transaction Reference). "
+                        "If using the VFM template, keep the heading row including Transaction Reference."
                     )
-                data_row = cleaned[:4]  # take exactly the first 4, drop any extras
+                data_row = cleaned
 
             # Validate no empty required values
             if not all(data_row):
                 raise T24SendError(
                     f"Batch {batch.reference_number}: CSV row has an empty required value. "
+                    f"Row: {data_row}"
+                )
+            lowered_data = {_clean_cell(value).lower() for value in data_row}
+            if lowered_data & KNOWN_TEMPLATE_HEADERS:
+                raise T24SendError(
+                    f"Batch {batch.reference_number}: refusing to send CSV header/template values to T24. "
                     f"Row: {data_row}"
                 )
 

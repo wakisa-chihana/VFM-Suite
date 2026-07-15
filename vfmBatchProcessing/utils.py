@@ -238,8 +238,11 @@ class BatchCSVParser:
             amt_str = row_data.get('amount', '0')
             ref = row_data.get('reference', '')
             
-            # Remove any commas from amount string
+            # Preserve the user's amount text for the T24 file, except for
+            # thousands separators/spaces which are formatting artifacts. Do
+            # not quantize or round it; T24 must receive the amount as entered.
             amt_str = amt_str.replace(',', '').strip()
+            raw_amount_for_t24 = amt_str
             
             # Validate required fields
             if not src:
@@ -289,6 +292,7 @@ class BatchCSVParser:
                 'credited_account_name': credited_name,
                 'beneficiary_name': credited_name,
                 'amount': str(amount),
+                't24_amount': raw_amount_for_t24,
                 'reference': ref,
                 'is_valid': len(errors) == 0,
                 'validation_errors': errors
