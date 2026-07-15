@@ -2,6 +2,7 @@ import csv
 import base64
 import io
 import json
+import logging
 import mimetypes
 from collections import Counter, defaultdict
 from datetime import timedelta
@@ -13,7 +14,7 @@ from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.http import HttpResponse, JsonResponse, HttpResponseForbidden
 from django.contrib.auth.decorators import login_required
-from django.db.models import Count, Q, Sum, Max
+from django.db.models import Count, Prefetch, Q, Sum, Max
 from django.db import transaction
 from django.views import View
 from django.utils import timezone
@@ -65,6 +66,8 @@ from .models import (
 from . import batch_services
 from .realtime import broadcast_authoriser_batch_update, broadcast_batch_update
 from .validators import validate_batch_upload_file, validate_supporting_document
+
+logger = logging.getLogger(__name__)
 
 
 def _user_can_view_batch_document(user, document):
@@ -879,10 +882,21 @@ def dashboard(request):
     return render(request, 'vfmBatchProcessing/normalUser/dashboard.html', get_dashboard_context(request.user))
 
 
+
+def _authoriser_success_amount(batch):
+    return getattr(batch, '_successful_t24_result_amount', batch_services.get_successful_t24_result_amount(batch))
+
 def serialize_authoriser_batch(batch, user):
     """Serialize one batch for the authoriser transaction screen."""
-    if batch.status == Batch.Status.PENDING_APPROVAL:
+    member = getattr(batch, '_current_user_approval_member', None)
+    if member is None:
+        prefetched_members = getattr(batch, '_current_user_approval_members', None)
+        if prefetched_members is not None:
+            member = prefetched_members[0] if prefetched_members else None
+    if member is None:
         member = BatchApprovalMember.objects.filter(approval_group__batch=batch, user=user).first()
+
+    if batch.status == Batch.Status.PENDING_APPROVAL:
         if member and not member.has_approved:
             my_action_status = 'awaiting-me'
         elif member and member.has_approved:
@@ -892,13 +906,10 @@ def serialize_authoriser_batch(batch, user):
     elif batch.status == Batch.Status.DRAFT:
         my_action_status = 'draft'
     elif batch.status in [Batch.Status.APPROVED, Batch.Status.PROCESSING, Batch.Status.PROCESSED, Batch.Status.COMPLETED]:
-        member = BatchApprovalMember.objects.filter(approval_group__batch=batch, user=user).first()
         my_action_status = 'approved' if member and member.has_approved else 'pending-other'
     elif batch.status == Batch.Status.REJECTED:
-        member = BatchApprovalMember.objects.filter(approval_group__batch=batch, user=user).first()
         my_action_status = 'rejected' if member and not member.has_approved else ('approved' if member and member.has_approved else 'pending-other')
     elif batch.status == Batch.Status.FAILED:
-        member = BatchApprovalMember.objects.filter(approval_group__batch=batch, user=user).first()
         my_action_status = 'approved' if member and member.has_approved else 'pending-other'
     else:
         my_action_status = 'pending-other'
@@ -941,10 +952,10 @@ def serialize_authoriser_batch(batch, user):
         'reference_number': batch.reference_number,
         'name': batch.name,
         'creator': batch.created_by.get_full_name() or batch.created_by.username,
-        'amount': f"MWK {batch_services.get_successful_t24_result_amount(batch):,.0f}",
+        'amount': f"MWK {_authoriser_success_amount(batch):,.0f}",
         'batch_amount': f"MWK {batch.total_amount:,.0f}" if batch.total_amount else "MWK 0",
-        'completed_amount': f"MWK {batch_services.get_successful_t24_result_amount(batch):,.0f}",
-        'completed_success_amount': f"MWK {batch_services.get_successful_t24_result_amount(batch):,.0f}",
+        'completed_amount': f"MWK {_authoriser_success_amount(batch):,.0f}",
+        'completed_success_amount': f"MWK {_authoriser_success_amount(batch):,.0f}",
         'is_completed_batch': batch.status == Batch.Status.COMPLETED,
         'type': batch.payment_type or 'other',
         'typeLabel': payment_type_label,
@@ -962,7 +973,22 @@ def serialize_authoriser_batch(batch, user):
 def get_authoriser_batch_payload(user, params=None):
     """Build the authoriser batch list payload with server-side filtering/sorting/pagination."""
     params = params or {}
-    qs = Batch.objects.all().select_related('created_by').prefetch_related('approval_groups__members__user').distinct()
+    current_member_prefetch = Prefetch(
+        'members',
+        queryset=BatchApprovalMember.objects.filter(user=user).select_related('user'),
+        to_attr='_current_user_members',
+    )
+    qs = (
+        Batch.objects.all()
+        .select_related('created_by')
+        .prefetch_related(
+            Prefetch(
+                'approval_groups',
+                queryset=BatchApprovalGroup.objects.order_by('group_order').prefetch_related('members__user', current_member_prefetch),
+            )
+        )
+        .distinct()
+    )
 
     search = (params.get('search') or '').strip()
     if search:
@@ -1017,7 +1043,34 @@ def get_authoriser_batch_payload(user, params=None):
         qs = qs.filter(status=Batch.Status.DRAFT)
 
     qs = qs.distinct()
-    stats_qs = list(qs)
+
+    def hydrate_authoriser_batch_helpers(batches):
+        completed_ids = [batch.id for batch in batches if batch.status == Batch.Status.COMPLETED]
+        completed_amounts = {}
+        if completed_ids:
+            result_records = BatchT24ResultRecord.objects.filter(batch_id__in=completed_ids, success=True).only(
+                'batch_id', 'credit_amount', 'amount_credited', 'loc_amt_credited', 'debit_amount',
+                'source_transaction__amount',
+            ).select_related('source_transaction')
+            for record in result_records:
+                completed_amounts.setdefault(record.batch_id, Decimal('0.00'))
+                completed_amounts[record.batch_id] += (
+                    batch_services._parse_t24_amount(record.credit_amount)
+                    or batch_services._parse_t24_amount(record.amount_credited)
+                    or batch_services._parse_t24_amount(record.loc_amt_credited)
+                    or batch_services._parse_t24_amount(record.debit_amount)
+                    or (record.source_transaction.amount if record.source_transaction_id else Decimal('0.00'))
+                )
+        for batch in batches:
+            members = []
+            for group in getattr(batch, '_prefetched_objects_cache', {}).get('approval_groups', []):
+                members.extend(getattr(group, '_current_user_members', []))
+            batch._current_user_approval_members = members
+            batch._current_user_approval_member = members[0] if members else None
+            batch._successful_t24_result_amount = completed_amounts.get(batch.id, batch.total_amount or Decimal('0.00'))
+        return batches
+
+    stats_qs = hydrate_authoriser_batch_helpers(list(qs))
     stats_data = [serialize_authoriser_batch(batch, user) for batch in stats_qs]
     completed_batches = [batch for batch in stats_qs if batch.status == Batch.Status.COMPLETED]
     stats = {
@@ -1031,17 +1084,28 @@ def get_authoriser_batch_payload(user, params=None):
         'total_value_display': f"MWK {sum(batch.total_amount for batch in stats_qs):,.0f}" if stats_qs else 'MWK 0',
     }
 
-    sort = params.get('sort') or 'created_at'
-    direction = params.get('direction') or 'desc'
+    sort = (params.get('sort') or 'created_at').strip().lower()
+    direction = (params.get('direction') or 'desc').strip().lower()
     sort_map = {
         'batch': 'name',
+        'name': 'name',
         'ref': 'reference_number',
+        'reference_number': 'reference_number',
         'amount': 'total_amount',
+        'total_amount': 'total_amount',
         'status': 'status',
         'created': 'created_at',
-        'submitted': 'created_at',
+        'created_at': 'created_at',
+        'submitted': 'submitted_at',
+        'submitted_at': 'submitted_at',
     }
-    order_field = sort_map.get(sort, 'created_at')
+    order_field = sort_map.get(sort)
+    if order_field is None:
+        logger.warning('Ignoring invalid authoriser batch sort field: %r', sort)
+        order_field = 'created_at'
+    if direction not in {'asc', 'desc'}:
+        logger.warning('Ignoring invalid authoriser batch sort direction: %r', direction)
+        direction = 'desc'
     if direction == 'desc':
         order_field = f'-{order_field}'
     qs = qs.order_by(order_field, '-created_at' if order_field != '-created_at' else '-id')
@@ -1061,7 +1125,8 @@ def get_authoriser_batch_payload(user, params=None):
     except EmptyPage:
         page_obj = paginator.page(paginator.num_pages or 1)
 
-    batch_data = [serialize_authoriser_batch(batch, user) for batch in page_obj.object_list]
+    page_batches = hydrate_authoriser_batch_helpers(list(page_obj.object_list))
+    batch_data = [serialize_authoriser_batch(batch, user) for batch in page_batches]
     return {
         'batches': batch_data,
         'stats': stats,
@@ -1098,6 +1163,7 @@ def api_authoriser_batch_payload(request):
     try:
         return JsonResponse({'success': True, **get_authoriser_batch_payload(request.user, request.GET)})
     except Exception:
+        logger.exception('Failed to build authoriser batch payload for user_id=%s params=%s', request.user.id, dict(request.GET))
         return JsonResponse({'success': False, 'error': 'We could not load batches right now. Please retry.'}, status=500)
 
 
