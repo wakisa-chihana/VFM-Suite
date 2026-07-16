@@ -1,6 +1,6 @@
 {% extends "vfmBatchProcessing/authorisers/includes/base.html" %}
 {% load humanize %}
-  
+
 {% block title %}Batch Processing Results - {{ batch.reference_number }}{% endblock %}
 
 {% block content %}
@@ -132,6 +132,26 @@
 .bdp-tab-btn:hover { color: #1a1a18; } .dark .bdp-tab-btn:hover { color: #d4d4d0; }
 .bdp-tab-btn.active { color: #ea580c; border-bottom-color: #ea580c; } .dark .bdp-tab-btn.active { color: #ff9552; border-bottom-color: #ff9552; }
 
+/* ── Tokenized search / filters ── */
+.bdp-filter-shell { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 8px 10px; border: 1px solid #e2e1dc; border-radius: 12px; background: linear-gradient(to bottom, #ffffff, #f8f7f3); box-shadow: inset 0 1px 0 rgba(255,255,255,0.8); }
+.dark .bdp-filter-shell { border-color: #333330; background: linear-gradient(to bottom, #1e1e1c, #181817); box-shadow: inset 0 1px 0 rgba(255,255,255,0.04); }
+.bdp-filter-shell:focus-within { border-color: #f97316; box-shadow: 0 0 0 3px rgba(249,115,22,0.16); }
+.bdp-filter-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 8px; border-radius: 999px; border: 1px solid #f1e3d7; background: #fff7ef; color: #9a3f0a; font-size: 11px; font-weight: 600; white-space: nowrap; }
+.dark .bdp-filter-chip { border-color: #503526; background: #2a1608; color: #ffb580; }
+.bdp-filter-chip button { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; border: none; background: transparent; color: inherit; cursor: pointer; padding: 0; }
+.bdp-filter-chip button:hover { opacity: 0.8; }
+.bdp-filter-input { flex: 1 1 220px; min-width: 180px; border: 0; background: transparent; color: inherit; outline: none; font-size: 12px; font-family: inherit; }
+.bdp-filter-input::placeholder { color: #9a9a94; }
+.bdp-filter-suggestions { position: absolute; left: 0; right: 0; top: calc(100% + 8px); z-index: 20; display: flex; flex-direction: column; gap: 4px; padding: 8px; border: 1px solid #e2e1dc; border-radius: 12px; background: #ffffff; box-shadow: 0 16px 36px rgba(0,0,0,0.15); }
+.dark .bdp-filter-suggestions { border-color: #333330; background: #1a1a18; box-shadow: 0 16px 36px rgba(0,0,0,0.35); }
+.bdp-filter-suggestion { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; border: 0; background: transparent; padding: 8px 10px; border-radius: 8px; text-align: left; cursor: pointer; color: #333330; font-size: 11px; }
+.dark .bdp-filter-suggestion { color: #d4d4d0; }
+.bdp-filter-suggestion:hover { background: #fff5ef; color: #c2410c; }
+.dark .bdp-filter-suggestion:hover { background: #2a1608; color: #ff9552; }
+.bdp-filter-suggestion .bdp-filter-suggestion-label { font-weight: 600; }
+.bdp-filter-suggestion .bdp-filter-suggestion-value { font-family: ui-monospace, monospace; color: #888884; }
+.dark .bdp-filter-suggestion .bdp-filter-suggestion-value { color: #999994; }
+
 /* ── Table ── */
 .bdp-tbl { width: 100%; text-align: left; border-collapse: collapse; }
 .bdp-tbl thead th { padding: 10px 14px; font-size: 10px; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; color: #aaa9a4; background: #faf9f7; border-bottom: 1px solid #e8e7e2; position: sticky; top: 0; z-index: 2; }
@@ -258,6 +278,29 @@ tr:hover .bdp-copy-btn, tr:focus-within .bdp-copy-btn { opacity: 1; }
 
 <div id="batchLogsNoResults" class="hidden mb-4 bdp-status bdp-status-amber" style="display:none;border-radius:10px;padding:10px 14px;width:100%;">No records match your current search.</div>
 
+<div class="animate-element-run [animation-delay:100ms] mb-4">
+  <div class="bdp-card" style="padding:12px 14px;">
+    <div class="flex flex-wrap items-start gap-2">
+      <div class="flex-1 min-w-[280px]">
+        <label for="batchFilterInput" class="bdp-label" style="display:block;margin-bottom:6px;">Pinned filters</label>
+        <div class="bdp-filter-shell">
+          <div id="batchFilterChips" class="flex flex-wrap gap-2"></div>
+          <div class="flex items-center gap-2 flex-1 min-w-0">
+            <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" style="color:#9a9a94;flex-shrink:0;"><path stroke-linecap="round" stroke-linejoin="round" d="m21 21-4.35-4.35m1.85-5.15a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z"/></svg>
+            <input id="batchFilterInput" data-topnav-search type="text" class="bdp-filter-input" placeholder="Filter by reference, status, account, amount, date…" autocomplete="off" spellcheck="false" aria-label="Search and filter records" />
+          </div>
+          <div id="batchFilterSuggestions" class="bdp-filter-suggestions hidden"></div>
+        </div>
+      </div>
+      <button id="batchClearFiltersBtn" type="button" class="bdp-btn bdp-btn-ghost">Clear all</button>
+    </div>
+    <div class="mt-2 flex items-center justify-between gap-2 text-[10px] uppercase tracking-[0.18em]" style="color:#aaa9a4;">
+      <span>Active filters <strong id="batchFilterCount" class="ml-1">0</strong></span>
+      <span>Press Enter to pin a filter, or click a suggestion</span>
+    </div>
+  </div>
+</div>
+
 <!-- ═══ STAT TILES ═══ -->
 <div class="animate-element-run [animation-delay:100ms] grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
   <div class="bdp-card" style="padding:12px;">
@@ -362,7 +405,7 @@ tr:hover .bdp-copy-btn, tr:focus-within .bdp-copy-btn { opacity: 1; }
         <tbody>
           {% for record in t24_result_records %}
           <tr data-result-row data-result-status="{% if record.success %}successful{% else %}failed{% endif %}"
-              data-row="{{ record.row_number }}" data-ft="{{ record.ft_id|default:'—' }}"
+              data-status="{% if record.success %}Successful{% else %}Failed{% endif %}" data-row="{{ record.row_number }}" data-ft="{{ record.ft_id|default:'—' }}"
               data-beneficiary="{{ record.cr_full_name|default:'' }}" data-error="{{ record.error_message|default:'' }}"
               data-account="{{ record.credit_acct_no|default:'—' }}"
               data-amount="{% if record.debit_amount %}MWK {{ record.debit_amount }}{% elif record.amount_credited %}{{ record.amount_credited }}{% else %}—{% endif %}"
@@ -403,7 +446,7 @@ tr:hover .bdp-copy-btn, tr:focus-within .bdp-copy-btn { opacity: 1; }
         <tbody>
           {% for record in t24_success_records %}
           <tr data-result-row data-result-status="successful"
-              data-row="{{ record.row_number }}" data-ft="{{ record.ft_id|default:'—' }}"
+              data-status="Successful" data-row="{{ record.row_number }}" data-ft="{{ record.ft_id|default:'—' }}"
               data-beneficiary="{{ record.cr_full_name|default:'' }}" data-error="{{ record.error_message|default:'' }}"
               data-account="{{ record.credit_acct_no|default:'—' }}"
               data-amount="{% if record.debit_amount %}MWK {{ record.debit_amount }}{% elif record.amount_credited %}{{ record.amount_credited }}{% else %}—{% endif %}"
@@ -444,7 +487,7 @@ tr:hover .bdp-copy-btn, tr:focus-within .bdp-copy-btn { opacity: 1; }
         <tbody>
           {% for record in t24_failed_records %}
           <tr data-result-row data-result-status="failed"
-              data-row="{{ record.row_number }}" data-ft="{{ record.ft_id|default:'—' }}"
+              data-status="Failed" data-row="{{ record.row_number }}" data-ft="{{ record.ft_id|default:'—' }}"
               data-beneficiary="{{ record.cr_full_name|default:'' }}" data-error="{{ record.error_message|default:'' }}"
               data-account="{{ record.credit_acct_no|default:'—' }}"
               data-amount="{% if record.debit_amount %}MWK {{ record.debit_amount }}{% elif record.amount_credited %}{{ record.amount_credited }}{% else %}—{% endif %}"
@@ -496,23 +539,191 @@ tr:hover .bdp-copy-btn, tr:focus-within .bdp-copy-btn { opacity: 1; }
 
 <script>
 let batchLogsSearchTerm = '';
+let batchFilterTokens = [];
 let currentRecordDetail = null;
+
+function getFilterLabelForField(field) {
+  switch (field) {
+    case 'row': return 'Row';
+    case 'ft': return 'Transaction Reference';
+    case 'beneficiary': return 'Beneficiary';
+    case 'account': return 'Account';
+    case 'amount': return 'Amount';
+    case 'status': return 'Status';
+    case 'date': return 'Date';
+    default: return 'Text';
+  }
+}
+
+function getRowFilterValue(row, field) {
+  switch (field) {
+    case 'row': return row.dataset.row || '';
+    case 'ft': return row.dataset.ft || '';
+    case 'beneficiary': return `${row.dataset.beneficiary || ''} ${row.dataset.error || ''}`.trim();
+    case 'account': return row.dataset.account || '';
+    case 'amount': return row.dataset.amount || '';
+    case 'status': return row.dataset.status || '';
+    case 'date': return row.dataset.datetime || '';
+    case 'any':
+    default:
+      return `${row.dataset.row || ''} ${row.dataset.ft || ''} ${row.dataset.beneficiary || ''} ${row.dataset.error || ''} ${row.dataset.account || ''} ${row.dataset.amount || ''} ${row.dataset.status || ''} ${row.dataset.datetime || ''}`;
+  }
+}
+
+function rowMatchesActiveFilters(row) {
+  return batchFilterTokens.every(token => {
+    const haystack = getRowFilterValue(row, token.field);
+    return haystack.toLowerCase().includes(token.value.toLowerCase());
+  });
+}
 
 function applyBatchLogsSearch() {
   const query = batchLogsSearchTerm.trim().toLowerCase();
   let visibleCount = 0;
   document.querySelectorAll('[data-result-row]').forEach(row => {
-    const visible = !query || (row.dataset.resultSearch || row.textContent || '').toLowerCase().includes(query);
+    const textMatch = !query || (row.dataset.resultSearch || row.textContent || '').toLowerCase().includes(query);
+    const filterMatch = batchFilterTokens.length === 0 || rowMatchesActiveFilters(row);
+    const visible = textMatch && filterMatch;
     row.classList.toggle('hidden', !visible);
     if (visible) visibleCount += 1;
   });
   const noResultsEl = document.getElementById('batchLogsNoResults');
-  if (noResultsEl) noResultsEl.style.display = visibleCount > 0 ? 'none' : 'block';
+  if (noResultsEl) {
+    noResultsEl.style.display = visibleCount > 0 ? 'none' : 'block';
+    noResultsEl.textContent = batchFilterTokens.length ? 'No records match the selected filters.' : 'No records match your current search.';
+  }
+  updateFilterSummary();
 }
 
 function setBatchLogsSearch(value) {
   batchLogsSearchTerm = value || '';
   applyBatchLogsSearch();
+}
+
+function updateFilterSummary() {
+  const countEl = document.getElementById('batchFilterCount');
+  const clearBtn = document.getElementById('batchClearFiltersBtn');
+  if (countEl) countEl.textContent = batchFilterTokens.length;
+  if (clearBtn) clearBtn.disabled = !batchFilterTokens.length;
+}
+
+function renderFilterTokens() {
+  const chipsContainer = document.getElementById('batchFilterChips');
+  if (!chipsContainer) return;
+  if (!batchFilterTokens.length) {
+    chipsContainer.innerHTML = '<span class="text-[11px]" style="color:#9a9a94;">No filters pinned yet</span>';
+    updateFilterSummary();
+    return;
+  }
+  chipsContainer.innerHTML = batchFilterTokens.map(token => `
+    <span class="bdp-filter-chip" role="listitem">
+      <span>${escapeHtml(getFilterLabelForField(token.field))}: ${escapeHtml(token.value)}</span>
+      <button type="button" aria-label="Remove ${escapeHtml(token.value)} filter" onclick="removeFilterToken('${escapeHtml(token.field)}::${escapeHtml(token.value)}')">×</button>
+    </span>
+  `).join('');
+  updateFilterSummary();
+}
+
+function getFilterTokenKey(field, value) {
+  return `${field}::${value}`.toLowerCase();
+}
+
+function addFilterToken(field, value, label = '') {
+  const normalized = String(value ?? '').trim();
+  if (!normalized) return;
+  const exists = batchFilterTokens.some(token => token.field === field && token.value.toLowerCase() === normalized.toLowerCase());
+  if (exists) {
+    showBatchToast(`Filter already active: ${label || getFilterLabelForField(field)} • ${normalized}`, 'info');
+    return;
+  }
+  batchFilterTokens.push({ field, value: normalized, label });
+  renderFilterTokens();
+  applyBatchLogsSearch();
+  const filterInput = document.getElementById('batchFilterInput');
+  if (filterInput) {
+    filterInput.value = '';
+    setBatchLogsSearch('');
+    hideFilterSuggestions();
+  }
+  showBatchToast(`Pinned filter: ${label || getFilterLabelForField(field)} • ${normalized}`, 'info');
+}
+
+function removeFilterToken(tokenKey) {
+  const [field, ...valueParts] = tokenKey.split('::');
+  const value = valueParts.join('::');
+  batchFilterTokens = batchFilterTokens.filter(token => !(token.field === field && token.value === value));
+  renderFilterTokens();
+  applyBatchLogsSearch();
+}
+
+function clearFilterTokens() {
+  batchFilterTokens = [];
+  renderFilterTokens();
+  applyBatchLogsSearch();
+  const filterInput = document.getElementById('batchFilterInput');
+  if (filterInput) {
+    filterInput.value = '';
+    setBatchLogsSearch('');
+    hideFilterSuggestions();
+  }
+}
+
+function buildFilterSuggestions(query) {
+  const normalized = query.trim().toLowerCase();
+  const rows = Array.from(document.querySelectorAll('[data-result-row]'));
+  const suggestions = [];
+  const seen = new Set();
+  const addSuggestion = (field, label, value) => {
+    const normalizedValue = String(value ?? '').trim();
+    if (!normalizedValue) return;
+    const key = `${field}|${normalizedValue.toLowerCase()}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    const haystack = `${label} ${normalizedValue}`.toLowerCase();
+    if (!normalized || haystack.includes(normalized)) {
+      suggestions.push({ field, label, value: normalizedValue });
+    }
+  };
+  rows.forEach(row => {
+    addSuggestion('row', 'Row', row.dataset.row);
+    addSuggestion('ft', 'Transaction Reference', row.dataset.ft);
+    const beneficiary = `${row.dataset.beneficiary || ''} ${row.dataset.error || ''}`.trim();
+    addSuggestion('beneficiary', 'Beneficiary', beneficiary);
+    addSuggestion('account', 'Account', row.dataset.account);
+    addSuggestion('amount', 'Amount', row.dataset.amount);
+    addSuggestion('status', 'Status', row.dataset.status === 'Successful' ? 'Successful' : row.dataset.status === 'Failed' ? 'Failed' : '');
+    addSuggestion('date', 'Date', row.dataset.datetime);
+  });
+  return suggestions.slice(0, 8);
+}
+
+function renderFilterSuggestions(query) {
+  const suggestionsEl = document.getElementById('batchFilterSuggestions');
+  const filterInput = document.getElementById('batchFilterInput');
+  if (!suggestionsEl || !filterInput) return;
+
+  const suggestions = buildFilterSuggestions(query);
+  if (!query.trim() || !suggestions.length) {
+    suggestionsEl.innerHTML = '';
+    suggestionsEl.classList.add('hidden');
+    return;
+  }
+
+  suggestionsEl.innerHTML = suggestions.map(suggestion => `
+    <button type="button" class="bdp-filter-suggestion" data-field="${escapeHtml(suggestion.field)}" data-value="${escapeHtml(suggestion.value)}" data-label="${escapeHtml(suggestion.label)}">
+      <span class="bdp-filter-suggestion-label">${escapeHtml(suggestion.label)}</span>
+      <span class="bdp-filter-suggestion-value">${escapeHtml(suggestion.value)}</span>
+    </button>
+  `).join('');
+  suggestionsEl.classList.remove('hidden');
+}
+
+function hideFilterSuggestions() {
+  const suggestionsEl = document.getElementById('batchFilterSuggestions');
+  if (suggestionsEl) {
+    suggestionsEl.innerHTML = '';
+    suggestionsEl.classList.add('hidden');
+  }
 }
 
 // ═══ RECORD DETAIL MODAL ═══
@@ -869,10 +1080,37 @@ document.addEventListener('DOMContentLoaded', function() {
   const activeTab = document.getElementById('content-all');
   if (activeTab) { activeTab.style.opacity = '1'; activeTab.style.transform = 'translateY(0)'; }
 
-  document.querySelectorAll('[data-topnav-search]').forEach(input => {
-    input.addEventListener('input', function(e) { setBatchLogsSearch(e.target.value); });
-  });
+  const filterInput = document.getElementById('batchFilterInput');
+  const suggestionsEl = document.getElementById('batchFilterSuggestions');
+  const clearFiltersBtn = document.getElementById('batchClearFiltersBtn');
 
+  if (filterInput) {
+    filterInput.addEventListener('input', function(e) {
+      setBatchLogsSearch(e.target.value);
+      renderFilterSuggestions(e.target.value);
+    });
+    filterInput.addEventListener('keydown', function(e) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        addFilterToken('any', filterInput.value, 'Text');
+      }
+    });
+    filterInput.addEventListener('blur', function() {
+      setTimeout(hideFilterSuggestions, 140);
+    });
+  }
+
+  if (suggestionsEl) {
+    suggestionsEl.addEventListener('click', function(e) {
+      const suggestion = e.target.closest('.bdp-filter-suggestion');
+      if (!suggestion) return;
+      addFilterToken(suggestion.dataset.field, suggestion.dataset.value, suggestion.dataset.label);
+    });
+  }
+
+  if (clearFiltersBtn) clearFiltersBtn.addEventListener('click', clearFilterTokens);
+
+  renderFilterTokens();
   applyBatchLogsSearch();
 
   // Modern skeleton-loading entrance: show shimmering placeholders briefly,
