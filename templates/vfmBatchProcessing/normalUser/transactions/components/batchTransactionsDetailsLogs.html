@@ -4,295 +4,490 @@
 {% block title %}Batch Processing Results - {{ batch.reference_number }}{% endblock %}
 
 {% block content %}
-<div class="min-h-screen dark:bg-zinc-950 px-4 py-6 md:px-8 max-w-350 mx-auto transition-colors duration-300">
+<div class="bdp-root min-h-screen px-4 py-6 md:px-8 max-w-350 mx-auto transition-colors duration-300">
 
 <style>
-  /* Enhanced Animations */
-  @keyframes highEndPanelEntrance {
-    0% { opacity: 0; transform: translateY(24px) scale(0.985); filter: blur(6px); }
-    100% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
-  }
-  @keyframes complexElementReveal {
-    0% { opacity: 0; transform: translateY(10px); }
-    100% { opacity: 1; transform: translateY(0); }
-  }
-  @keyframes tabFadeIn {
-    0% { opacity: 0; transform: translateY(6px); }
-    100% { opacity: 1; transform: translateY(0); }
-  }
-  @keyframes rowEntrance {
-    0% { opacity: 0; transform: translateX(-20px); }
-    100% { opacity: 1; transform: translateX(0); }
-  }
-  @keyframes copySuccessPulse {
-    0% { transform: scale(1); }
-    50% { transform: scale(1.3); }
-    100% { transform: scale(1); }
-  }
-  @keyframes checkmarkDraw {
-    0% { stroke-dashoffset: 20; opacity: 0; }
-    100% { stroke-dashoffset: 0; opacity: 1; }
-  }
-  @keyframes slideInRight {
-    0% { opacity: 0; transform: translateX(30px); }
-    100% { opacity: 1; transform: translateX(0); }
-  }
-  @keyframes fadeInScale {
-    0% { opacity: 0; transform: scale(0.9); }
-    100% { opacity: 1; transform: scale(1); }
-  }
-  @keyframes tabIndicatorSlide {
-    0% { transform: scaleX(0); }
-    100% { transform: scaleX(1); }
-  }
-  
-  .animate-panel-run { animation: highEndPanelEntrance 800ms cubic-bezier(0.16, 1, 0.3, 1) both; }
-  .animate-element-run { animation: complexElementReveal 600ms cubic-bezier(0.16, 1, 0.3, 1) both; }
-  .animate-tab-content { animation: tabFadeIn 400ms ease-out both; }
-  .animate-row { animation: rowEntrance 800ms cubic-bezier(0.16, 1, 0.3, 1) both; }
-  .animate-copy-success { animation: copySuccessPulse 0.6s ease-out; }
-  .animate-checkmark { animation: checkmarkDraw 0.4s ease-out forwards; }
-  .animate-slide-in { animation: slideInRight 800ms cubic-bezier(0.16, 1, 0.3, 1) both; }
-  .animate-fade-scale { animation: fadeInScale 800ms cubic-bezier(0.16, 1, 0.3, 1) both; }
-  
-  .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
-  .custom-scroll::-webkit-scrollbar-track { background: transparent; }
-  .custom-scroll::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 3px; }
-  .dark .custom-scroll::-webkit-scrollbar-thumb { background: #4b5563; }
-  
-  .copy-icon-btn {
-    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-    cursor: pointer;
-    opacity: 0;
-  }
-  tr:hover .copy-icon-btn, tr:focus-within .copy-icon-btn {
-    opacity: 1;
-  }
-  .copy-icon-btn:hover {
-    transform: scale(1.15);
-  }
-  .copy-icon-btn:active {
-    transform: scale(0.95);
-  }
-  
-  .table-row-transition {
-    transition: all 300ms cubic-bezier(0.16, 1, 0.3, 1);
-  }
-  
-  .tab-content {
-    transition: opacity 300ms ease-out, transform 300ms ease-out;
-  }
-  .tab-content.hidden {
-    display: none;
-  }
-  
-  .header-line {
-    border-bottom: 2px solid #e5e7eb;
-    transition: border-color 300ms ease;
-  }
-  .dark .header-line {
-    border-bottom: 2px solid #3f3f46;
-  }
-  
-  .row-line {
-    border-bottom: 1px solid #f3f4f6;
-    transition: border-color 300ms ease;
-  }
-  .dark .row-line {
-    border-bottom: 1px solid #27272a;
-  }
-  
-  .row-line-error {
-    border-bottom: 1px solid #fee2e2;
-    transition: border-color 300ms ease;
-  }
-  .dark .row-line-error {
-    border-bottom: 1px solid #3b1111;
-  }
-  
-  .row-line-success {
-    border-bottom: 1px solid #d1fae5;
-    transition: border-color 300ms ease;
-  }
-  .dark .row-line-success {
-    border-bottom: 1px solid #064e3b;
-  }
 
-  /* Focus visible styles for keyboard navigation */
-  .tab-btn:focus-visible, button:focus-visible, a:focus-visible {
-    outline: 2px solid #f97316;
-    outline-offset: 2px;
-    border-radius: 4px;
-  }
+@keyframes highEndPanelEntrance {
+  0% { opacity: 0; transform: translateY(24px) scale(0.985); filter: blur(6px); }
+  100% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+}
+@keyframes complexElementReveal {
+  0% { opacity: 0; transform: translateY(10px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+@keyframes modalOverlayIn { 0% { opacity: 0; backdrop-filter: blur(0px); } 100% { opacity: 1; backdrop-filter: blur(8px); } }
+@keyframes modalContentIn { 0% { opacity: 0; transform: translateY(20px) scale(0.96); } 100% { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes toastUp { from { opacity: 0; transform: translateY(12px) scale(0.96); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes rowEntrance { 0% { opacity: 0; transform: translateX(-14px); } 100% { opacity: 1; transform: translateX(0); } }
+@keyframes copySuccessPulse { 0% { transform: scale(1); } 50% { transform: scale(1.3); } 100% { transform: scale(1); } }
 
-  tr:focus-within {
-    background-color: rgba(249, 115, 22, 0.05);
-  }
+.animate-panel-run { animation: highEndPanelEntrance 900ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.animate-element-run { animation: complexElementReveal 700ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.animate-row { animation: rowEntrance 500ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.animate-spin { animation: spin 0.8s linear infinite; }
+.animate-copy-success { animation: copySuccessPulse 0.6s ease-out; }
 
-  /* Enhanced table sizing */
-  .table-text-lg {
-    font-size: 0.875rem;
-    line-height: 1.25rem;
-  }
-  
-  .table-padding-lg {
-    padding-top: 0.75rem;
-    padding-bottom: 0.75rem;
-  }
+/* ── Root / page ── */
+.bdp-root { background: #f8f8f7; font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif; color: #1a1a18; }
+.dark .bdp-root { background: #0f0f0e; color: #f0efec; }
 
-  #batchActionsMenu::after {
-    left: var(--dropdown-arrow-left, 50%);
-  }
+/* ── Card / panel ── */
+.bdp-card { position: relative; background: #ffffff; border: 1px solid #e8e7e2; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.03); overflow: hidden; }
+.dark .bdp-card { background: #141413; border-color: #2a2a27; }
+.bdp-card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 18px; background: linear-gradient(to bottom, #faf9f7, #f5f4f1); border-bottom: 1px solid #e8e7e2; flex-wrap: wrap; }
+.dark .bdp-card-head { background: linear-gradient(to bottom, #1a1a18, #161615); border-color: #2a2a27; }
+.bdp-card-body { padding: 16px 18px; }
+
+.bdp-title-wrap { display: flex; align-items: center; gap: 9px; }
+.bdp-icon { width: 28px; height: 28px; border-radius: 8px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; box-shadow: inset 0 1px 1px rgba(0,0,0,0.05); }
+.bdp-icon svg { width: 14px; height: 14px; }
+.icon-indigo { background: #eeeeff; color: #4848d0; }
+.icon-blue   { background: #e8f2fd; color: #1e6fbf; }
+.icon-violet { background: #f0ecff; color: #6340c0; }
+.icon-amber  { background: #fef3e0; color: #c07800; }
+.icon-slate  { background: #eef1f4; color: #52606d; }
+.icon-green  { background: #edfbf4; color: #1a7a4a; }
+.icon-red    { background: #fdf0f0; color: #c02020; }
+.dark .icon-indigo { background: #1a1a3a; color: #9090f0; }
+.dark .icon-blue   { background: #0a1f3a; color: #60a8f0; }
+.dark .icon-violet { background: #1a1028; color: #a080f0; }
+.dark .icon-amber  { background: #2a2200; color: #f0c060; }
+.dark .icon-slate  { background: #1c2128; color: #9aa7b5; }
+.dark .icon-green  { background: #002a14; color: #40d080; }
+.dark .icon-red    { background: #2a0000; color: #f06060; }
+
+.bdp-eyebrow { font-size: 10px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: #777771; background: #f0efe8; border: 1px solid #e2e1dc; padding: 3px 10px; border-radius: 20px; white-space: nowrap; }
+.dark .bdp-eyebrow { color: #999994; background: #1e1e1c; border-color: #333330; }
+.bdp-label { font-size: 9px; color: #aaa9a4; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 3px; font-weight: 600; }
+.bdp-value { font-size: 13px; font-weight: 700; color: #1a1a18; }
+.dark .bdp-value { color: #f0efec; }
+
+/* ── Status / pills ── */
+.bdp-pill { display: inline-flex; align-items: center; gap: 4px; font-size: 9px; font-weight: 700; padding: 2px 8px; border-radius: 20px; }
+.bdp-pill-green { background: #edfbf4; color: #1a7a4a; } .dark .bdp-pill-green { background: #002a14; color: #40d080; }
+.bdp-pill-amber { background: #fef9ec; color: #9a6b00; } .dark .bdp-pill-amber { background: #2a2200; color: #f0c030; }
+.bdp-pill-red   { background: #fdf0f0; color: #c02020; } .dark .bdp-pill-red   { background: #2a0000; color: #f06060; }
+.bdp-pill-blue  { background: #e8f2fd; color: #1e6fbf; } .dark .bdp-pill-blue  { background: #0a1f3a; color: #60a8f0; }
+.bdp-pill-zinc  { background: #f0efe8; color: #777771; } .dark .bdp-pill-zinc  { background: #1e1e1c; color: #999994; }
+
+.bdp-status { display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px; border-radius: 20px; font-size: 10px; font-weight: 700; letter-spacing: 0.03em; border: 1px solid transparent; }
+.bdp-status .dot { width: 5px; height: 5px; border-radius: 999px; flex-shrink: 0; }
+.bdp-status-amber { background: #fef9ec; color: #9a6b00; border-color: #f0d060; }
+.dark .bdp-status-amber { background: #2a2200; color: #f0c030; border-color: #664800; }
+.bdp-status-amber .dot { background: #9a6b00; } .dark .bdp-status-amber .dot { background: #f0c030; }
+
+/* ── Buttons ── */
+.bdp-btn { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 14px; font-size: 11px; font-weight: 500; border-radius: 7px; cursor: pointer; font-family: inherit; white-space: nowrap; transition: all 0.12s cubic-bezier(0.16, 1, 0.3, 1); user-select: none; text-decoration: none; line-height: 1; border: 1px solid transparent; }
+.bdp-btn svg { width: 12px; height: 12px; flex-shrink: 0; }
+.bdp-btn-sm { height: 27px; padding: 0 11px; font-size: 10.5px; }
+.bdp-btn-ghost { background: linear-gradient(to bottom, #ffffff, #f4f4f5); color: #3f3f46; border: 1px solid #d4d4d8; box-shadow: 0 1.5px 2px rgba(0,0,0,0.06), inset 0 1px 0 rgba(255,255,255,0.9); }
+.dark .bdp-btn-ghost { background: linear-gradient(to bottom, #3f3f46, #27272a); color: #e4e4e7; border-color: #52525b; box-shadow: 0 1.5px 2px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.05); }
+.bdp-btn-ghost:hover { background: linear-gradient(to bottom, #ffffff, #e4e4e7); border-color: #a1a1aa; transform: translateY(-1px); box-shadow: 0 3px 8px rgba(0,0,0,0.08), inset 0 1px 0 rgba(255,255,255,0.9); }
+.dark .bdp-btn-ghost:hover { background: linear-gradient(to bottom, #52525b, #3f3f46); border-color: #71717a; }
+.bdp-btn-ghost:active { transform: translateY(1px); }
+.bdp-btn-orange { background: linear-gradient(to bottom, #f97316, #ea580c, #dc4a08); color: #fff; border: 1px solid #c2410c; border-top-color: rgba(251,146,60,0.35); box-shadow: 0 2px 4px rgba(234,88,12,0.25), 0 1px 0 rgba(0,0,0,0.08), inset 0 1px 0 rgba(255,255,255,0.25); }
+.dark .bdp-btn-orange { background: linear-gradient(to bottom, #ea580c, #c2410c, #9a3412); border-color: #9a3412; border-top-color: rgba(251,146,60,0.45); }
+.bdp-btn-orange:hover { filter: brightness(1.06); transform: translateY(-1px); box-shadow: 0 4px 12px rgba(234,88,12,0.35), inset 0 1px 0 rgba(255,255,255,0.25); }
+.bdp-btn-orange:active { transform: translateY(1px); box-shadow: inset 0 2px 4px rgba(0,0,0,0.3); }
+.bdp-btn-green { background: linear-gradient(to bottom, #16a34a, #15803d); color: #fff; border: 1px solid #166534; box-shadow: 0 2px 4px rgba(21,128,61,0.25), inset 0 1px 0 rgba(255,255,255,0.2); }
+.bdp-btn-green:hover { filter: brightness(1.08); transform: translateY(-1px); }
+.bdp-btn-red { background: linear-gradient(to bottom, #ef4444, #dc2626); color: #fff; border: 1px solid #b91c1c; box-shadow: 0 2px 4px rgba(220,38,38,0.25), inset 0 1px 0 rgba(255,255,255,0.2); }
+.bdp-btn-red:hover { filter: brightness(1.08); transform: translateY(-1px); }
+
+.bdp-icon-btn { display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; flex-shrink: 0; border: 1px solid #e2e1dc; border-radius: 7px; background: linear-gradient(to bottom, #ffffff, #faf9f7); color: #6b6b67; transition: all 0.15s cubic-bezier(0.16, 1, 0.3, 1); text-decoration: none; }
+.bdp-icon-btn svg { width: 13px; height: 13px; }
+.dark .bdp-icon-btn { background: linear-gradient(to bottom, #1e1e1c, #181817); border-color: #333330; color: #999994; }
+.bdp-icon-btn:hover { background: linear-gradient(to bottom, #f0ede8, #e8e5df); color: #1a1a18; border-color: #ccc; transform: translateY(-1px); box-shadow: 0 2px 6px rgba(0,0,0,0.08); }
+.dark .bdp-icon-btn:hover { background: linear-gradient(to bottom, #2a2a27, #242422); color: #f0efec; }
+
+/* ── Top rail ── */
+.bdp-crumb { font-size: 10px; letter-spacing: 0.05em; font-weight: 700; color: #aaa9a4; }
+.bdp-crumb .dot { width: 4px; height: 4px; border-radius: 999px; background: #f97316; display: inline-block; margin: 0 5px; vertical-align: middle; }
+.bdp-h1 { font-size: 15px; font-weight: 700; color: #1a1a18; letter-spacing: -0.01em; }
+.dark .bdp-h1 { color: #f0efec; }
+.bdp-ref { font-size: 11px; font-family: ui-monospace, monospace; color: #888884; background: #f0efe8; padding: 2px 7px; border-radius: 6px; }
+.dark .bdp-ref { background: #1e1e1c; color: #999994; }
+
+/* ── Dropdown ── */
+.bdp-dropdown { background: #ffffff; border: 1px solid #e2e1dc; border-radius: 10px; box-shadow: 0 12px 32px rgba(0,0,0,0.12), 0 1px 0 rgba(0,0,0,0.02); overflow: hidden; }
+.dark .bdp-dropdown { background: #1a1a18; border-color: #333330; box-shadow: 0 12px 32px rgba(0,0,0,0.4); }
+.bdp-dropdown-item { display: flex; align-items: center; gap: 8px; padding: 9px 14px; font-size: 11.5px; color: #333330; transition: background 0.12s ease; text-decoration: none; width: 100%; text-align: left; background: none; border: none; cursor: pointer; font-family: inherit; }
+.dark .bdp-dropdown-item { color: #d4d4d0; }
+.bdp-dropdown-item:hover { background: #fff5ef; color: #c2410c; }
+.dark .bdp-dropdown-item:hover { background: #2a1608; color: #ff9552; }
+.bdp-dropdown-item.green:hover { background: #edfbf4; color: #1a7a4a; } .dark .bdp-dropdown-item.green:hover { background: #002a14; color: #40d080; }
+.bdp-dropdown-item.red:hover { background: #fdf0f0; color: #c02020; } .dark .bdp-dropdown-item.red:hover { background: #2a0000; color: #f06060; }
+
+/* ── Stat tiles ── */
+.bdp-stat-tile { display: flex; align-items: center; gap: 10px; }
+.bdp-stat-icon { width: 32px; height: 32px; border-radius: 9px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+
+/* ── Tabs ── */
+.bdp-tabs-bar { background: #faf9f7; border-bottom: 1px solid #e8e7e2; }
+.dark .bdp-tabs-bar { background: #171716; border-color: #2a2a27; }
+.bdp-tab-btn { padding: 13px 18px; font-size: 11px; font-weight: 600; border-bottom: 2px solid transparent; color: #888884; transition: all 0.2s ease; cursor: pointer; background: none; font-family: inherit; display: inline-flex; align-items: center; gap: 7px; }
+.dark .bdp-tab-btn { color: #78766f; }
+.bdp-tab-btn:hover { color: #1a1a18; } .dark .bdp-tab-btn:hover { color: #d4d4d0; }
+.bdp-tab-btn.active { color: #ea580c; border-bottom-color: #ea580c; } .dark .bdp-tab-btn.active { color: #ff9552; border-bottom-color: #ff9552; }
+
+/* ── Table ── */
+.bdp-tbl { width: 100%; text-align: left; border-collapse: collapse; }
+.bdp-tbl thead th { padding: 10px 14px; font-size: 10px; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; color: #aaa9a4; background: #faf9f7; border-bottom: 1px solid #e8e7e2; position: sticky; top: 0; z-index: 2; }
+.dark .bdp-tbl thead th { background: #171716; color: #666661; border-color: #2a2a27; }
+.bdp-tbl tbody td { padding: 10px 14px; border-top: 1px solid #f0efe8; font-size: 11px; color: #333330; }
+.dark .bdp-tbl tbody td { border-color: #222220; color: #d4d4d0; }
+.bdp-tbl tbody tr { transition: background 0.12s ease; cursor: pointer; }
+.bdp-tbl tbody tr:hover td { background: #faf9f7; }
+.dark .bdp-tbl tbody tr:hover td { background: #1a1a18; }
+.bdp-tbl tbody tr:focus-within td, .bdp-tbl tbody tr:focus-visible td { background: #fff5ef; }
+.dark .bdp-tbl tbody tr:focus-within td { background: #2a1608; }
+.bdp-tbl tbody tr[data-result-status="failed"] td { border-top-color: #fbdada; }
+.dark .bdp-tbl tbody tr[data-result-status="failed"] td { border-top-color: #3b1111; }
+.bdp-tbl tbody tr[data-result-status="successful"] td { border-top-color: #cdf0dd; }
+.dark .bdp-tbl tbody tr[data-result-status="successful"] td { border-top-color: #0c3323; }
+
+.bdp-copy-btn { opacity: 0; transition: all 0.15s cubic-bezier(0.16,1,0.3,1); display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 7px; background: none; border: none; cursor: pointer; }
+tr:hover .bdp-copy-btn, tr:focus-within .bdp-copy-btn { opacity: 1; }
+.bdp-copy-btn:hover { background: #f0efe8; transform: scale(1.1); } .dark .bdp-copy-btn:hover { background: #222220; }
+.bdp-copy-btn:active { transform: scale(0.94); }
+
+/* ── Scrollbars ── */
+.bdp-scroll { scrollbar-width: thin; scrollbar-color: #d8d7d1 transparent; }
+.dark .bdp-scroll { scrollbar-color: #3a3a37 transparent; }
+.bdp-scroll::-webkit-scrollbar { width: 5px; height: 5px; }
+.bdp-scroll::-webkit-scrollbar-track { background: transparent; }
+.bdp-scroll::-webkit-scrollbar-thumb { background: #d8d7d1; border-radius: 99px; background-clip: content-box; border: 1px solid transparent; }
+.dark .bdp-scroll::-webkit-scrollbar-thumb { background: #3a3a37; background-clip: content-box; }
+
+/* ── Modal ── */
+.bdp-modal-overlay { position: fixed; inset: 0; z-index: 9998; display: none; align-items: center; justify-content: center; padding: 1rem; background: rgba(24,24,27,0.42); backdrop-filter: blur(8px); }
+.bdp-modal-overlay.is-visible { display: flex; animation: modalOverlayIn 0.2s ease-out; }
+.bdp-modal { width: 640px; max-width: 94vw; background: #ffffff; border-radius: 12px; box-shadow: 0 20px 60px rgba(0,0,0,0.15), 0 0 0 1px rgba(0,0,0,0.05); animation: modalContentIn 0.22s cubic-bezier(0.16,1,0.3,1); overflow: hidden; }
+.dark .bdp-modal { background: #1a1a18; box-shadow: 0 20px 60px rgba(0,0,0,0.4), 0 0 0 1px rgba(255,255,255,0.05); }
+.bdp-modal-head { display: flex; align-items: center; gap: 12px; padding: 18px 20px 14px; border-bottom: 1px solid #f0efe8; }
+.dark .bdp-modal-head { border-color: #222220; }
+.bdp-modal-body { padding: 16px 20px; max-height: 60vh; overflow-y: auto; }
+.bdp-detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; }
+.bdp-detail-grid .bdp-detail-row.span-2 { grid-column: 1 / -1; }
+.bdp-modal-footer { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 14px 20px 18px; }
+.bdp-detail-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 9px 0; border-bottom: 1px solid #f5f4f1; }
+.dark .bdp-detail-row { border-color: #1e1e1c; }
+.bdp-detail-row:last-child { border-bottom: none; }
+.bdp-detail-key { font-size: 10.5px; font-weight: 600; color: #888884; flex-shrink: 0; padding-top: 1px; }
+.dark .bdp-detail-key { color: #78766f; }
+.bdp-detail-val { font-size: 12px; font-weight: 600; color: #1a1a18; text-align: right; word-break: break-word; }
+.dark .bdp-detail-val { color: #f0efec; }
+.bdp-detail-val.mono { font-family: ui-monospace, monospace; font-weight: 500; }
+.bdp-error-box { background: #fdf0f0; border: 1px solid #f5c5c5; border-radius: 8px; padding: 11px 13px; font-size: 11px; color: #a01e1e; line-height: 1.5; display: flex; gap: 9px; align-items: flex-start; margin-bottom: 12px; }
+.dark .bdp-error-box { background: #2a0000; border-color: #500000; color: #f5a5a5; }
+
+/* ── Toast ── */
+.bdp-toast { position: fixed; bottom: 24px; right: 24px; display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-radius: 12px; font-size: 12px; font-weight: 500; z-index: 10000; animation: toastUp 0.25s cubic-bezier(0.16,1,0.3,1); box-shadow: 0 8px 32px rgba(0,0,0,0.15); background: #18181b; color: #fff; border-left: 3px solid #10b981; }
+.dark .bdp-toast { background: #fafafa; color: #18181b; }
+.bdp-toast.toast-error { border-left-color: #ef4444; }
+.bdp-toast.toast-warning { border-left-color: #f59e0b; }
+.bdp-toast.toast-info { border-left-color: #3b82f6; }
+
+/* ── Skeleton loading ── */
+@keyframes skeletonShimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
+.bdp-skeleton { background: linear-gradient(90deg, #eeece7 25%, #f6f5f2 42%, #eeece7 63%); background-size: 250% 100%; animation: skeletonShimmer 1.4s ease-in-out infinite; border-radius: 6px; }
+.dark .bdp-skeleton { background: linear-gradient(90deg, #1e1e1c 25%, #262623 42%, #1e1e1c 63%); background-size: 250% 100%; }
+.bdp-skeleton-wrap { position: absolute; inset: 0; z-index: 5; background: #fff; padding: 4px 18px; }
+.dark .bdp-skeleton-wrap { background: #141413; }
+.bdp-skeleton-row { display: flex; align-items: center; gap: 18px; padding: 12px 0; border-top: 1px solid #f5f4f1; }
+.dark .bdp-skeleton-row { border-color: #1e1e1c; }
+.bdp-skeleton-row:first-child { border-top: none; }
+.bdp-skeleton-bar { height: 11px; }
+.bdp-fade-swap { transition: opacity 160ms ease, transform 160ms ease; }
+.bdp-fade-swap.is-swapping { opacity: 0; transform: translateY(4px); }
+
+/* ── Modal nav buttons ── */
+.bdp-modal-nav-btn { display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 6px; border: 1px solid #e2e1dc; background: #fff; color: #888884; transition: all 0.12s ease; cursor: pointer; }
+.dark .bdp-modal-nav-btn { background: #1e1e1c; border-color: #333330; color: #999994; }
+.bdp-modal-nav-btn:hover:not(:disabled) { background: #fff5ef; color: #ea580c; border-color: #f0c19a; }
+.dark .bdp-modal-nav-btn:hover:not(:disabled) { background: #2a1608; color: #ff9552; }
+.bdp-modal-nav-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+.bdp-modal-nav-btn svg { width: 12px; height: 12px; }
+.bdp-modal-hint { font-size: 9px; color: #aaa9a4; display: flex; align-items: center; gap: 5px; }
+.bdp-kbd { font-family: ui-monospace, monospace; font-size: 9px; padding: 1px 5px; border-radius: 4px; border: 1px solid #e2e1dc; background: #faf9f7; color: #78766f; }
+.dark .bdp-kbd { border-color: #333330; background: #1e1e1c; color: #999994; }
+
+/* Focus-trap visibility inside modal */
+.bdp-modal :focus-visible { outline: 2px solid #ea580c; outline-offset: 2px; border-radius: 4px; }
+
+@media print {
+  body { background: white; }
+  .no-print, .animate-panel-run, .animate-element-run { animation: none !important; }
+  button, .print-hide { display: none !important; }
+  .bdp-root { background: white !important; }
+  .bdp-card { overflow: visible !important; break-inside: avoid; box-shadow: none !important; }
+  @page { size: A4; margin: 1.5cm; }
+}
 </style>
 
+<!-- ═══ LIVE REGION TOAST (persistent for reliable screen-reader announcements) ═══ -->
+<div id="batchToastLive" class="bdp-toast" style="display:none;" role="status" aria-live="polite" aria-atomic="true"></div>
+
 <!-- ═══ TOP BAR ═══ -->
-<div class="animate-element-run [animation-delay:50ms] relative z-50 flex items-center justify-between mb-4">
+<div class="animate-element-run [animation-delay:50ms] relative z-50 flex items-center justify-between mb-4 flex-wrap gap-3">
   <div class="flex items-center gap-3">
-    <a href="{% url 'vfmBatchProcessing:batch_transaction_details' batch.id %}" class="size-8 rounded-lg bg-linear-to-b from-white to-zinc-50 dark:from-zinc-800 dark:to-zinc-850 border border-zinc-300 dark:border-zinc-700 flex items-center justify-center shadow-[0_1px_2px_rgba(0,0,0,0.05),inset_0_1px_0_rgba(255,255,255,0.8)] dark:shadow-[0_1px_2px_rgba(0,0,0,0.3),inset_0_1px_0_rgba(255,255,255,0.05)] transition-all duration-75 hover:translate-y-[-0.5px] active:translate-y-[1.5px] cursor-pointer select-none">
-      <svg class="size-4 text-zinc-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18"/></svg>
+    <a href="{% url 'vfmBatchProcessing:batch_transaction_details' batch.id %}" class="bdp-icon-btn">
+      <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18"/></svg>
     </a>
     <div>
-      <div class="flex items-center gap-2 text-[10px] text-zinc-500 uppercase tracking-wider font-semibold">BATCH PROCESSING RESULTS</div>
-      <h1 class="text-sm font-bold text-zinc-900 dark:text-white tracking-tight">{{ batch.name }} — {{ batch.reference_number }}</h1>
-      <p class="text-[10px] text-zinc-500 dark:text-zinc-400 mt-0.5">Results file: {{ latest_submission.results_filename|default:'Not received yet' }}</p>
+      <div class="bdp-crumb">BATCH PROCESSING<span class="dot"></span>RESULTS</div>
+      <h1 class="bdp-h1 mt-0.5">{{ batch.name }} <span class="bdp-ref">{{ batch.reference_number }}</span></h1>
+      <p class="text-[10px] mt-0.5" style="color:#aaa9a4;">Results file: {{ latest_submission.results_filename|default:'Not received yet' }}</p>
     </div>
   </div>
   <div class="relative flex items-center gap-2" id="batchActionsWrap">
-    <button type="button" onclick="toggleActionsDropdown()" id="batchActionsBtn" aria-haspopup="true" aria-expanded="false" class="inline-flex items-center justify-between gap-2 h-8 min-w-32 px-3 text-[10px] font-semibold rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-200 shadow-sm hover:bg-zinc-50 dark:hover:bg-zinc-800/80 transition-all duration-150 cursor-pointer select-none">
+    <button type="button" onclick="toggleActionsDropdown()" id="batchActionsBtn" aria-haspopup="true" aria-expanded="false" class="bdp-btn bdp-btn-ghost">
       <span>Actions</span>
-      <svg class="size-3.5 text-zinc-500 dark:text-zinc-400 transition-transform duration-150" id="batchActionsChevron" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5"/></svg>
+      <svg id="batchActionsChevron" class="transition-transform duration-150" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5"/></svg>
     </button>
-    <div id="batchActionsMenu" class="hidden fixed z-9999 w-56 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-2xl ring-1 ring-black/5 py-1 text-[11px] after:content-[''] after:absolute after:-top-1.5 after:size-3 after:rotate-45 after:bg-white after:dark:bg-zinc-900 after:border-l after:border-t after:border-zinc-200 after:dark:border-zinc-700">
-      <button type="button" onclick="copyAllRecords(); closeActionsDropdown();" class="w-full px-3 py-2 text-left hover:bg-zinc-50 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-200">Copy all records</button>
-      <button type="button" onclick="downloadTableAsExcel('successful'); closeActionsDropdown();" class="w-full px-3 py-2 text-left hover:bg-emerald-50 dark:hover:bg-emerald-900/20 text-emerald-700 dark:text-emerald-400">Download successful Excel</button>
-      <button type="button" onclick="downloadTableAsExcel('failed'); closeActionsDropdown();" class="w-full px-3 py-2 text-left hover:bg-red-50 dark:hover:bg-red-900/20 text-red-700 dark:text-red-400">Download failed Excel</button>
-      <button type="button" onclick="downloadLogsTxt(); closeActionsDropdown();" class="w-full px-3 py-2 text-left hover:bg-zinc-50 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-200">Download logs TXT</button>
+    <div id="batchActionsMenu" class="hidden fixed z-9999 w-56 bdp-dropdown py-1">
+      <button type="button" onclick="copyAllRecords(); closeActionsDropdown();" class="bdp-dropdown-item">Copy all records</button>
+      <button type="button" onclick="downloadTableAsExcel('successful'); closeActionsDropdown();" class="bdp-dropdown-item green">Download successful Excel</button>
+      <button type="button" onclick="downloadTableAsExcel('failed'); closeActionsDropdown();" class="bdp-dropdown-item red">Download failed Excel</button>
+      <button type="button" onclick="downloadLogsTxt(); closeActionsDropdown();" class="bdp-dropdown-item">Download logs TXT</button>
     </div>
   </div>
 </div>
 
-<div id="batchLogsNoResults" class="hidden mb-4 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/20 px-4 py-3 text-xs text-amber-800 dark:text-amber-300">No records match your current search.</div>
+<div id="batchLogsNoResults" class="hidden mb-4 bdp-status bdp-status-amber" style="display:none;border-radius:10px;padding:10px 14px;width:100%;">No records match your current search.</div>
 
+<!-- ═══ STAT TILES ═══ -->
 <div class="animate-element-run [animation-delay:100ms] grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
-  <div class="bg-white dark:bg-zinc-900 border border-zinc-200/90 dark:border-zinc-800/90 rounded-xl p-3 shadow-sm transition-all duration-200 hover:shadow-md"><div class="flex items-center gap-2.5"><div class="w-8 h-8 rounded-lg bg-zinc-200 dark:bg-zinc-700 text-zinc-600 dark:text-zinc-400 flex items-center justify-center shrink-0"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 12h16.5m-16.5 3.75h16.5M3.75 19.5h16.5"/></svg></div><div><div class="text-[8px] text-zinc-400 uppercase tracking-wider font-semibold">Total Records</div><div class="text-sm font-bold text-zinc-900 dark:text-white">{{ result_total|default:0 }}</div></div></div></div>
-  <div class="bg-white dark:bg-zinc-900 border border-zinc-200/90 dark:border-zinc-800/90 rounded-xl p-3 shadow-sm transition-all duration-200 hover:shadow-md"><div class="flex items-center gap-2.5"><div class="w-8 h-8 rounded-lg bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg></div><div><div class="text-[8px] text-zinc-400 uppercase tracking-wider font-semibold">Successful</div><div class="text-sm font-bold text-emerald-700 dark:text-emerald-400">{{ result_successful|default:0 }}</div></div></div></div>
-  <div class="bg-white dark:bg-zinc-900 border border-red-200/90 dark:border-red-800/90 rounded-xl p-3 shadow-sm transition-all duration-200 hover:shadow-md"><div class="flex items-center gap-2.5"><div class="w-8 h-8 rounded-lg bg-red-100 dark:bg-red-900/40 text-red-600 dark:text-red-400 flex items-center justify-center shrink-0 animate-pulse"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m0 3.75h.007"/></svg></div><div><div class="text-[8px] text-zinc-400 uppercase tracking-wider font-semibold">Failed</div><div class="text-sm font-bold text-red-700 dark:text-red-400">{{ result_failed|default:0 }}</div></div></div></div>
-  <div class="bg-white dark:bg-zinc-900 border border-zinc-200/90 dark:border-zinc-800/90 rounded-xl p-3 shadow-sm transition-all duration-200 hover:shadow-md"><div class="flex items-center gap-2.5"><div class="w-8 h-8 rounded-lg bg-amber-100 dark:bg-amber-900/40 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v12m-3-2.818.879.659c1.171.879 3.07.879 4.242 0"/></svg></div><div><div class="text-[8px] text-zinc-400 uppercase tracking-wider font-semibold">Total Value</div><div class="text-sm font-bold text-zinc-900 dark:text-white">MWK {{ result_total_amount|floatformat:2|intcomma }}</div></div></div></div>
-</div>
-
-<div class="animate-panel-run relative z-0 overflow-visible rounded-xl bg-white dark:bg-zinc-900 shadow-[0_4px_12px_-4px_rgba(0,0,0,0.03),inset_0_1px_0_rgba(255,255,255,0.9)] dark:shadow-[0_4px_12px_-4px_rgba(0,0,0,0.2),inset_0_1px_0_rgba(255,255,255,0.04)] transition-all duration-300">
-  <div class="bg-zinc-50/80 dark:bg-zinc-800/30 transition-all duration-300" role="tablist" aria-label="Batch result tabs"><div class="flex items-center px-4">
-    <button onclick="switchTab('all')" id="tab-all" role="tab" aria-selected="true" aria-controls="content-all" class="tab-btn px-5 py-3.5 text-[11px] font-semibold border-b-2 border-orange-500 text-orange-600 dark:text-orange-400 transition-all duration-300">All Records <span class="tab-count bg-zinc-200 dark:bg-zinc-700 text-zinc-600 dark:text-zinc-400 px-1.5 py-0.5 rounded text-[10px]">{{ result_total|default:0 }}</span></button>
-    <button onclick="switchTab('successful')" id="tab-successful" role="tab" aria-selected="false" aria-controls="content-successful" class="tab-btn px-5 py-3.5 text-[11px] font-semibold border-b-2 border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-300 transition-all duration-300">Successful <span class="tab-count bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-400 px-1.5 py-0.5 rounded text-[10px]">{{ result_successful|default:0 }}</span></button>
-    <button onclick="switchTab('errors')" id="tab-errors" role="tab" aria-selected="false" aria-controls="content-errors" class="tab-btn px-5 py-3.5 text-[11px] font-semibold border-b-2 border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-300 transition-all duration-300">Failed <span class="tab-count bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-400 px-1.5 py-0.5 rounded text-[10px]">{{ result_failed|default:0 }}</span></button>
-    <button onclick="switchTab('raw')" id="tab-raw" role="tab" aria-selected="false" aria-controls="content-raw" class="tab-btn px-5 py-3.5 text-[11px] font-semibold border-b-2 border-transparent text-zinc-500 dark:text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-300 transition-all duration-300">Raw Output <span class="tab-count bg-zinc-200 dark:bg-zinc-700 text-zinc-600 dark:text-zinc-400 px-1.5 py-0.5 rounded text-[10px]">{{ result_total|default:0 }}</span></button>
-  </div></div>
-  <div id="content-all" role="tabpanel" class="tab-content  transition-all duration-300">
-  <div class="custom-scroll overflow-auto" style="max-height: 700px;">
-    <table class="w-full text-left transition-all duration-300">
-      <thead class="sticky top-0 z-10 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-sm transition-all duration-300">
-        <tr class="text-[10px] text-zinc-500 dark:text-zinc-400 uppercase tracking-wider font-semibold header-line transition-all duration-300">
-          <th class="py-3 px-4 w-12">#</th>
-          <th class="py-3 px-4">FT Reference</th>
-          <th class="py-3 px-4">Beneficiary</th>
-          <th class="py-3 px-4">Account No</th>
-          <th class="py-3 px-4 text-right">Amount</th>
-          <th class="py-3 px-4">Status</th>
-          <th class="py-3 px-4">Date/Time</th>
-          <th class="py-3 px-4 w-12"></th>
-        </tr>
-      </thead>
-      <tbody class="text-[11px]">
-        {% for record in t24_result_records %}
-        <tr data-result-row data-result-status="{% if record.success %}successful{% else %}failed{% endif %}" data-result-search="{{ record.row_number|escape }} {{ record.ft_id|default:''|escape }} {{ record.cr_full_name|default:''|escape }} {{ record.error_message|default:''|escape }} {{ record.credit_acct_no|default:''|escape }} {{ record.debit_amount|default:''|escape }} {{ record.amount_credited|default:''|escape }} {{ record.status|default:''|escape }} {{ record.created_at|date:'d M Y H:i'|escape }}" class="animate-row table-row-transition hover:bg-zinc-50/50 dark:hover:bg-zinc-800/10 transition-all duration-300 row-line {% if record.success %}row-line-success{% else %}row-line-error{% endif %}" tabindex="0">
-          <td class="py-3 px-4 {% if record.success %}text-zinc-400{% else %}text-red-500{% endif %} font-mono font-semibold">{{ record.row_number }}</td>
-          <td class="py-3 px-4"><span class="font-mono font-semibold {% if record.success %}text-zinc-600 dark:text-zinc-400{% else %}text-red-600 dark:text-red-400{% endif %}">{{ record.ft_id|default:'—' }}</span></td>
-          <td class="py-3 px-4"><span class="font-medium {% if record.success %}text-zinc-700 dark:text-zinc-300{% else %}text-red-500 italic{% endif %}">{{ record.cr_full_name|default:record.error_message|default:'—'|truncatechars:80 }}</span></td>
-          <td class="py-3 px-4"><span class="font-mono {% if record.success %}text-zinc-500{% else %}text-red-500{% endif %}">{{ record.credit_acct_no|default:'—' }}</span></td>
-          <td class="py-3 px-4 text-right"><span class="font-semibold text-zinc-900 dark:text-white">{% if record.debit_amount %}MWK {{ record.debit_amount }}{% elif record.amount_credited %}{{ record.amount_credited }}{% else %}—{% endif %}</span></td>
-          <td class="py-3 px-4">{% if record.success %}<span class="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-semibold rounded bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-400">✓ Success</span>{% else %}<span class="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-semibold rounded bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-400">✕ Failed</span>{% endif %}</td>
-          <td class="py-3 px-4 text-zinc-400">{{ record.created_at|date:'d M Y H:i' }}</td>
-          <td class="py-3 px-4"><button onclick="copyRow(this, '{{ record.row_number }} | {{ record.ft_id|escapejs }} | {{ record.cr_full_name|default:record.error_message|escapejs }} | {{ record.credit_acct_no|escapejs }} | {{ record.debit_amount|escapejs }} | {{ record.status|escapejs }}')" class="copy-icon-btn inline-flex items-center justify-center size-7 rounded hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-all duration-300" title="Copy row"><svg class="copy-icon size-4 text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7h8M8 11h8M8 15h5"/></svg><svg class="check-icon size-4 text-emerald-500 hidden" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg></button></td>
-        </tr>
-        {% empty %}
-        <tr><td colspan="8" class="py-10 text-center text-sm text-zinc-500 dark:text-zinc-400">No T24 result records have been imported for this batch yet.</td></tr>
-        {% endfor %}
-      </tbody>
-    </table>
+  <div class="bdp-card" style="padding:12px;">
+    <div class="bdp-stat-tile">
+      <div class="bdp-stat-icon icon-slate"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 12h16.5m-16.5 3.75h16.5M3.75 19.5h16.5"/></svg></div>
+      <div><div class="bdp-label" style="margin-bottom:1px;">Total Records</div><div class="bdp-value">{{ result_total|default:0 }}</div></div>
+    </div>
+  </div>
+  <div class="bdp-card" style="padding:12px;">
+    <div class="bdp-stat-tile">
+      <div class="bdp-stat-icon icon-green"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg></div>
+      <div><div class="bdp-label" style="margin-bottom:1px;">Successful</div><div class="bdp-value" style="color:#1a7a4a;">{{ result_successful|default:0 }}</div></div>
+    </div>
+  </div>
+  <div class="bdp-card" style="padding:12px;border-color:#f5c5c5;">
+    <div class="bdp-stat-tile">
+      <div class="bdp-stat-icon icon-red"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m0 3.75h.007"/></svg></div>
+      <div><div class="bdp-label" style="margin-bottom:1px;">Failed</div><div class="bdp-value" style="color:#c02020;">{{ result_failed|default:0 }}</div></div>
+    </div>
+  </div>
+  <div class="bdp-card" style="padding:12px;">
+    <div class="bdp-stat-tile">
+      <div class="bdp-stat-icon icon-amber"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v12m-3-2.818.879.659c1.171.879 3.07.879 4.242 0"/></svg></div>
+      <div><div class="bdp-label" style="margin-bottom:1px;">Total Value</div><div class="bdp-value">MWK {{ result_total_amount|floatformat:2|intcomma }}</div></div>
+    </div>
   </div>
 </div>
 
-  <div id="content-successful" role="tabpanel" class="tab-content hidden transition-all duration-300">
-  <div class="custom-scroll overflow-auto" style="max-height: 700px;">
-    <table class="w-full text-left transition-all duration-300">
-      <thead class="sticky top-0 z-10 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-sm transition-all duration-300">
-        <tr class="text-[10px] text-zinc-500 dark:text-zinc-400 uppercase tracking-wider font-semibold header-line transition-all duration-300">
-          <th class="py-3 px-4 w-12">#</th>
-          <th class="py-3 px-4">FT Reference</th>
-          <th class="py-3 px-4">Beneficiary</th>
-          <th class="py-3 px-4">Account No</th>
-          <th class="py-3 px-4 text-right">Amount</th>
-          <th class="py-3 px-4">Status</th>
-          <th class="py-3 px-4">Date/Time</th>
-          <th class="py-3 px-4 w-12"></th>
-        </tr>
-      </thead>
-      <tbody class="text-[11px]">
-        {% for record in t24_success_records %}
-        <tr data-result-row data-result-status="{% if record.success %}successful{% else %}failed{% endif %}" data-result-search="{{ record.row_number|escape }} {{ record.ft_id|default:''|escape }} {{ record.cr_full_name|default:''|escape }} {{ record.error_message|default:''|escape }} {{ record.credit_acct_no|default:''|escape }} {{ record.debit_amount|default:''|escape }} {{ record.amount_credited|default:''|escape }} {{ record.status|default:''|escape }} {{ record.created_at|date:'d M Y H:i'|escape }}" class="animate-row table-row-transition hover:bg-zinc-50/50 dark:hover:bg-zinc-800/10 transition-all duration-300 row-line {% if record.success %}row-line-success{% else %}row-line-error{% endif %}" tabindex="0">
-          <td class="py-3 px-4 {% if record.success %}text-zinc-400{% else %}text-red-500{% endif %} font-mono font-semibold">{{ record.row_number }}</td>
-          <td class="py-3 px-4"><span class="font-mono font-semibold {% if record.success %}text-zinc-600 dark:text-zinc-400{% else %}text-red-600 dark:text-red-400{% endif %}">{{ record.ft_id|default:'—' }}</span></td>
-          <td class="py-3 px-4"><span class="font-medium {% if record.success %}text-zinc-700 dark:text-zinc-300{% else %}text-red-500 italic{% endif %}">{{ record.cr_full_name|default:record.error_message|default:'—'|truncatechars:80 }}</span></td>
-          <td class="py-3 px-4"><span class="font-mono {% if record.success %}text-zinc-500{% else %}text-red-500{% endif %}">{{ record.credit_acct_no|default:'—' }}</span></td>
-          <td class="py-3 px-4 text-right"><span class="font-semibold text-zinc-900 dark:text-white">{% if record.debit_amount %}MWK {{ record.debit_amount }}{% elif record.amount_credited %}{{ record.amount_credited }}{% else %}—{% endif %}</span></td>
-          <td class="py-3 px-4">{% if record.success %}<span class="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-semibold rounded bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-400">✓ Success</span>{% else %}<span class="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-semibold rounded bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-400">✕ Failed</span>{% endif %}</td>
-          <td class="py-3 px-4 text-zinc-400">{{ record.created_at|date:'d M Y H:i' }}</td>
-          <td class="py-3 px-4"><button onclick="copyRow(this, '{{ record.row_number }} | {{ record.ft_id|escapejs }} | {{ record.cr_full_name|default:record.error_message|escapejs }} | {{ record.credit_acct_no|escapejs }} | {{ record.debit_amount|escapejs }} | {{ record.status|escapejs }}')" class="copy-icon-btn inline-flex items-center justify-center size-7 rounded hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-all duration-300" title="Copy row"><svg class="copy-icon size-4 text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7h8M8 11h8M8 15h5"/></svg><svg class="check-icon size-4 text-emerald-500 hidden" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg></button></td>
-        </tr>
-        {% empty %}
-        <tr><td colspan="8" class="py-10 text-center text-sm text-zinc-500 dark:text-zinc-400">No successful T24 records found.</td></tr>
-        {% endfor %}
-      </tbody>
-    </table>
+<!-- ═══ RECORD DETAIL MODAL ═══ -->
+<div id="recordDetailModal" class="bdp-modal-overlay" onclick="closeRecordDetail(event)">
+  <div class="bdp-modal" role="dialog" aria-modal="true" aria-labelledby="recordDetailTitle" onclick="event.stopPropagation()">
+    <div class="bdp-modal-head">
+      <div class="bdp-icon" id="recordDetailIcon">
+        <svg id="recordDetailIconSvg" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg>
+      </div>
+      <div class="flex-1 min-w-0">
+        <div class="text-[12px] font-bold" style="color:#1a1a18;" id="recordDetailTitle">Record #—</div>
+        <div class="text-[10px] mt-0.5" style="color:#aaa9a4;" id="recordDetailSubtitle">FT Reference —</div>
+      </div>
+      <div class="flex items-center gap-1">
+        <button onclick="navigateRecordDetail(-1)" id="recordDetailPrevBtn" class="bdp-modal-nav-btn" title="Previous record (Up arrow)" aria-label="Previous record">
+          <svg fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 15.75 7.5-7.5 7.5 7.5"/></svg>
+        </button>
+        <button onclick="navigateRecordDetail(1)" id="recordDetailNextBtn" class="bdp-modal-nav-btn" title="Next record (Down arrow)" aria-label="Next record">
+          <svg fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5"/></svg>
+        </button>
+        <button onclick="closeRecordDetail()" id="recordDetailCloseBtn" class="bdp-icon-btn" style="width:26px;height:26px;margin-left:4px;" aria-label="Close">
+          <svg width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="bdp-modal-body bdp-scroll bdp-fade-swap" id="recordDetailBody">
+      <!-- populated by openRecordDetail() -->
+    </div>
+    <div class="bdp-modal-footer">
+      <span class="bdp-modal-hint"><span class="bdp-kbd">↑</span><span class="bdp-kbd">↓</span> to browse records</span>
+      <div class="flex items-center gap-2">
+        <button onclick="copyRecordDetail()" class="bdp-btn bdp-btn-ghost">
+          <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7h8M8 11h8M8 15h5"/></svg>
+          Copy Details
+        </button>
+        <button onclick="closeRecordDetail()" class="bdp-btn bdp-btn-orange">Close</button>
+      </div>
+    </div>
   </div>
 </div>
 
-  <div id="content-errors" role="tabpanel" class="tab-content hidden transition-all duration-300">
-  <div class="custom-scroll overflow-auto" style="max-height: 700px;">
-    <table class="w-full text-left transition-all duration-300">
-      <thead class="sticky top-0 z-10 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-sm transition-all duration-300">
-        <tr class="text-[10px] text-zinc-500 dark:text-zinc-400 uppercase tracking-wider font-semibold header-line transition-all duration-300">
-          <th class="py-3 px-4 w-12">#</th>
-          <th class="py-3 px-4">FT Reference</th>
-          <th class="py-3 px-4">Beneficiary</th>
-          <th class="py-3 px-4">Account No</th>
-          <th class="py-3 px-4 text-right">Amount</th>
-          <th class="py-3 px-4">Status</th>
-          <th class="py-3 px-4">Date/Time</th>
-          <th class="py-3 px-4 w-12"></th>
-        </tr>
-      </thead>
-      <tbody class="text-[11px]">
-        {% for record in t24_failed_records %}
-        <tr data-result-row data-result-status="{% if record.success %}successful{% else %}failed{% endif %}" data-result-search="{{ record.row_number|escape }} {{ record.ft_id|default:''|escape }} {{ record.cr_full_name|default:''|escape }} {{ record.error_message|default:''|escape }} {{ record.credit_acct_no|default:''|escape }} {{ record.debit_amount|default:''|escape }} {{ record.amount_credited|default:''|escape }} {{ record.status|default:''|escape }} {{ record.created_at|date:'d M Y H:i'|escape }}" class="animate-row table-row-transition hover:bg-zinc-50/50 dark:hover:bg-zinc-800/10 transition-all duration-300 row-line {% if record.success %}row-line-success{% else %}row-line-error{% endif %}" tabindex="0">
-          <td class="py-3 px-4 {% if record.success %}text-zinc-400{% else %}text-red-500{% endif %} font-mono font-semibold">{{ record.row_number }}</td>
-          <td class="py-3 px-4"><span class="font-mono font-semibold {% if record.success %}text-zinc-600 dark:text-zinc-400{% else %}text-red-600 dark:text-red-400{% endif %}">{{ record.ft_id|default:'—' }}</span></td>
-          <td class="py-3 px-4"><span class="font-medium {% if record.success %}text-zinc-700 dark:text-zinc-300{% else %}text-red-500 italic{% endif %}">{{ record.cr_full_name|default:record.error_message|default:'—'|truncatechars:80 }}</span></td>
-          <td class="py-3 px-4"><span class="font-mono {% if record.success %}text-zinc-500{% else %}text-red-500{% endif %}">{{ record.credit_acct_no|default:'—' }}</span></td>
-          <td class="py-3 px-4 text-right"><span class="font-semibold text-zinc-900 dark:text-white">{% if record.debit_amount %}MWK {{ record.debit_amount }}{% elif record.amount_credited %}{{ record.amount_credited }}{% else %}—{% endif %}</span></td>
-          <td class="py-3 px-4">{% if record.success %}<span class="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-semibold rounded bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-400">✓ Success</span>{% else %}<span class="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-semibold rounded bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-400">✕ Failed</span>{% endif %}</td>
-          <td class="py-3 px-4 text-zinc-400">{{ record.created_at|date:'d M Y H:i' }}</td>
-          <td class="py-3 px-4"><button onclick="copyRow(this, '{{ record.row_number }} | {{ record.ft_id|escapejs }} | {{ record.cr_full_name|default:record.error_message|escapejs }} | {{ record.credit_acct_no|escapejs }} | {{ record.debit_amount|escapejs }} | {{ record.status|escapejs }}')" class="copy-icon-btn inline-flex items-center justify-center size-7 rounded hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-all duration-300" title="Copy row"><svg class="copy-icon size-4 text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7h8M8 11h8M8 15h5"/></svg><svg class="check-icon size-4 text-emerald-500 hidden" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg></button></td>
-        </tr>
-        {% empty %}
-        <tr><td colspan="8" class="py-10 text-center text-sm text-zinc-500 dark:text-zinc-400">No failed T24 records found.</td></tr>
-        {% endfor %}
-      </tbody>
-    </table>
+<!-- ═══ MAIN CARD (TABS + TABLE) ═══ -->
+<div class="animate-panel-run bdp-card" style="border:none;box-shadow:none;position:relative;">
+  <div id="resultsSkeletonOverlay" class="bdp-skeleton-wrap" style="border-radius:12px;">
+    <div class="bdp-skeleton" style="height:38px;width:100%;margin-bottom:10px;border-radius:8px;"></div>
+    <div class="bdp-skeleton-row"><div class="bdp-skeleton" style="height:11px;width:6%;"></div><div class="bdp-skeleton" style="height:11px;width:14%;"></div><div class="bdp-skeleton" style="height:11px;width:22%;"></div><div class="bdp-skeleton" style="height:11px;width:16%;"></div><div class="bdp-skeleton" style="height:11px;width:12%;margin-left:auto;"></div></div>
+    {% for _ in "12345678" %}
+    <div class="bdp-skeleton-row"><div class="bdp-skeleton" style="height:11px;width:6%;"></div><div class="bdp-skeleton" style="height:11px;width:16%;"></div><div class="bdp-skeleton" style="height:11px;width:26%;"></div><div class="bdp-skeleton" style="height:11px;width:14%;"></div><div class="bdp-skeleton" style="height:11px;width:10%;margin-left:auto;"></div></div>
+    {% endfor %}
   </div>
-</div>
+  <div id="resultsRealContent" style="opacity:0;transition:opacity 280ms ease-out;">
+  <div class="bdp-tabs-bar" role="tablist" aria-label="Batch result tabs">
+    <div class="flex items-center px-3">
+      <button onclick="switchTab('all')" id="tab-all" role="tab" aria-selected="true" aria-controls="content-all" class="bdp-tab-btn active">All Records <span class="bdp-pill bdp-pill-zinc tab-count">{{ result_total|default:0 }}</span></button>
+      <button onclick="switchTab('successful')" id="tab-successful" role="tab" aria-selected="false" aria-controls="content-successful" class="bdp-tab-btn">Successful <span class="bdp-pill bdp-pill-green tab-count">{{ result_successful|default:0 }}</span></button>
+      <button onclick="switchTab('errors')" id="tab-errors" role="tab" aria-selected="false" aria-controls="content-errors" class="bdp-tab-btn">Failed <span class="bdp-pill bdp-pill-red tab-count">{{ result_failed|default:0 }}</span></button>
+      <button onclick="switchTab('raw')" id="tab-raw" role="tab" aria-selected="false" aria-controls="content-raw" class="bdp-tab-btn">Raw Output <span class="bdp-pill bdp-pill-zinc tab-count">{{ result_total|default:0 }}</span></button>
+    </div>
+  </div>
 
-  <div id="content-raw" role="tabpanel" aria-labelledby="tab-raw" class="tab-content hidden transition-all duration-300"><div class="custom-scroll overflow-auto bg-zinc-950 text-zinc-300 font-mono text-[11px] p-4" style="max-height: 700px;">{% if latest_submission and latest_submission.results_content %}{% for line in latest_submission.results_content.splitlines %}<div class="flex hover:bg-zinc-800/50 px-1 py-0.5 -mx-1 transition-all duration-300"><span class="text-zinc-600 select-none w-10 shrink-0">{{ forloop.counter|stringformat:'03d' }}</span><span class="text-zinc-400">{{ line }}</span></div>{% endfor %}{% else %}<div class="text-zinc-500">No raw results file content has been saved for this batch.</div>{% endif %}</div></div>
+  <div id="content-all" role="tabpanel" class="tab-content">
+    <div class="bdp-scroll overflow-auto" style="max-height: 700px;">
+      <table class="bdp-tbl">
+        <thead>
+          <tr>
+            <th style="width:2.5rem;">#</th>
+            <th>FT Reference</th>
+            <th>Beneficiary</th>
+            <th>Account No</th>
+            <th class="text-right">Amount</th>
+            <th>Status</th>
+            <th>Date/Time</th>
+            <th style="width:2.5rem;"></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for record in t24_result_records %}
+          <tr data-result-row data-result-status="{% if record.success %}successful{% else %}failed{% endif %}"
+              data-row="{{ record.row_number }}" data-ft="{{ record.ft_id|default:'—' }}"
+              data-beneficiary="{{ record.cr_full_name|default:'' }}" data-error="{{ record.error_message|default:'' }}"
+              data-account="{{ record.credit_acct_no|default:'—' }}"
+              data-amount="{% if record.debit_amount %}MWK {{ record.debit_amount }}{% elif record.amount_credited %}{{ record.amount_credited }}{% else %}—{% endif %}"
+              data-success="{{ record.success|yesno:'true,false' }}" data-datetime="{{ record.created_at|date:'d M Y H:i' }}"
+              data-result-search="{{ record.row_number|escape }} {{ record.ft_id|default:''|escape }} {{ record.cr_full_name|default:''|escape }} {{ record.error_message|default:''|escape }} {{ record.credit_acct_no|default:''|escape }} {{ record.debit_amount|default:''|escape }} {{ record.amount_credited|default:''|escape }} {{ record.status|default:''|escape }} {{ record.created_at|date:'d M Y H:i'|escape }}"
+              class="animate-row" tabindex="0" onclick="openRecordDetail(this)" onkeydown="if(event.key==='Enter'){openRecordDetail(this)}">
+            <td style="{% if not record.success %}color:#c02020;{% endif %}font-family:ui-monospace,monospace;font-weight:600;">{{ record.row_number }}</td>
+            <td><span style="font-family:ui-monospace,monospace;font-weight:600;{% if not record.success %}color:#c02020;{% endif %}">{{ record.ft_id|default:'—' }}</span></td>
+            <td><span style="{% if not record.success %}color:#c02020;font-style:italic;{% endif %}">{{ record.cr_full_name|default:record.error_message|default:'—'|truncatechars:60 }}</span></td>
+            <td><span style="font-family:ui-monospace,monospace;color:#888884;">{{ record.credit_acct_no|default:'—' }}</span></td>
+            <td class="text-right" style="font-weight:700;color:#1a1a18;">{% if record.debit_amount %}MWK {{ record.debit_amount }}{% elif record.amount_credited %}{{ record.amount_credited }}{% else %}—{% endif %}</td>
+            <td>{% if record.success %}<span class="bdp-pill bdp-pill-green">✓ Success</span>{% else %}<span class="bdp-pill bdp-pill-red">✕ Failed</span>{% endif %}</td>
+            <td style="color:#aaa9a4;">{{ record.created_at|date:'d M Y H:i' }}</td>
+            <td>
+              <button onclick="event.stopPropagation(); copyRow(this, '{{ record.row_number }} | {{ record.ft_id|escapejs }} | {{ record.cr_full_name|default:record.error_message|escapejs }} | {{ record.credit_acct_no|escapejs }} | {{ record.debit_amount|escapejs }} | {{ record.status|escapejs }}')" class="bdp-copy-btn" title="Copy row">
+                <svg class="copy-icon" width="14" height="14" fill="none" stroke="#aaa9a4" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7h8M8 11h8M8 15h5"/></svg>
+                <svg class="check-icon hidden" width="14" height="14" fill="none" stroke="#1a7a4a" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg>
+              </button>
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="8" class="py-10 text-center text-sm" style="color:#aaa9a4;">No T24 result records have been imported for this batch yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div id="content-successful" role="tabpanel" class="tab-content hidden">
+    <div class="bdp-scroll overflow-auto" style="max-height: 700px;">
+      <table class="bdp-tbl">
+        <thead>
+          <tr>
+            <th style="width:2.5rem;">#</th><th>FT Reference</th><th>Beneficiary</th><th>Account No</th>
+            <th class="text-right">Amount</th><th>Status</th><th>Date/Time</th><th style="width:2.5rem;"></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for record in t24_success_records %}
+          <tr data-result-row data-result-status="successful"
+              data-row="{{ record.row_number }}" data-ft="{{ record.ft_id|default:'—' }}"
+              data-beneficiary="{{ record.cr_full_name|default:'' }}" data-error="{{ record.error_message|default:'' }}"
+              data-account="{{ record.credit_acct_no|default:'—' }}"
+              data-amount="{% if record.debit_amount %}MWK {{ record.debit_amount }}{% elif record.amount_credited %}{{ record.amount_credited }}{% else %}—{% endif %}"
+              data-success="true" data-datetime="{{ record.created_at|date:'d M Y H:i' }}"
+              data-result-search="{{ record.row_number|escape }} {{ record.ft_id|default:''|escape }} {{ record.cr_full_name|default:''|escape }} {{ record.credit_acct_no|default:''|escape }} {{ record.debit_amount|default:''|escape }} {{ record.amount_credited|default:''|escape }} {{ record.created_at|date:'d M Y H:i'|escape }}"
+              class="animate-row" tabindex="0" onclick="openRecordDetail(this)" onkeydown="if(event.key==='Enter'){openRecordDetail(this)}">
+            <td style="font-family:ui-monospace,monospace;font-weight:600;">{{ record.row_number }}</td>
+            <td><span style="font-family:ui-monospace,monospace;font-weight:600;color:#666661;">{{ record.ft_id|default:'—' }}</span></td>
+            <td>{{ record.cr_full_name|default:'—'|truncatechars:60 }}</td>
+            <td><span style="font-family:ui-monospace,monospace;color:#888884;">{{ record.credit_acct_no|default:'—' }}</span></td>
+            <td class="text-right" style="font-weight:700;color:#1a1a18;">{% if record.debit_amount %}MWK {{ record.debit_amount }}{% elif record.amount_credited %}{{ record.amount_credited }}{% else %}—{% endif %}</td>
+            <td><span class="bdp-pill bdp-pill-green">✓ Success</span></td>
+            <td style="color:#aaa9a4;">{{ record.created_at|date:'d M Y H:i' }}</td>
+            <td>
+              <button onclick="event.stopPropagation(); copyRow(this, '{{ record.row_number }} | {{ record.ft_id|escapejs }} | {{ record.cr_full_name|escapejs }} | {{ record.credit_acct_no|escapejs }} | {{ record.debit_amount|escapejs }} | Success')" class="bdp-copy-btn" title="Copy row">
+                <svg class="copy-icon" width="14" height="14" fill="none" stroke="#aaa9a4" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7h8M8 11h8M8 15h5"/></svg>
+                <svg class="check-icon hidden" width="14" height="14" fill="none" stroke="#1a7a4a" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg>
+              </button>
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="8" class="py-10 text-center text-sm" style="color:#aaa9a4;">No successful T24 records found.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div id="content-errors" role="tabpanel" class="tab-content hidden">
+    <div class="bdp-scroll overflow-auto" style="max-height: 700px;">
+      <table class="bdp-tbl">
+        <thead>
+          <tr>
+            <th style="width:2.5rem;">#</th><th>FT Reference</th><th>Error / Beneficiary</th><th>Account No</th>
+            <th class="text-right">Amount</th><th>Status</th><th>Date/Time</th><th style="width:2.5rem;"></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for record in t24_failed_records %}
+          <tr data-result-row data-result-status="failed"
+              data-row="{{ record.row_number }}" data-ft="{{ record.ft_id|default:'—' }}"
+              data-beneficiary="{{ record.cr_full_name|default:'' }}" data-error="{{ record.error_message|default:'' }}"
+              data-account="{{ record.credit_acct_no|default:'—' }}"
+              data-amount="{% if record.debit_amount %}MWK {{ record.debit_amount }}{% elif record.amount_credited %}{{ record.amount_credited }}{% else %}—{% endif %}"
+              data-success="false" data-datetime="{{ record.created_at|date:'d M Y H:i' }}"
+              data-result-search="{{ record.row_number|escape }} {{ record.ft_id|default:''|escape }} {{ record.error_message|default:''|escape }} {{ record.credit_acct_no|default:''|escape }} {{ record.debit_amount|default:''|escape }} {{ record.created_at|date:'d M Y H:i'|escape }}"
+              class="animate-row" tabindex="0" onclick="openRecordDetail(this)" onkeydown="if(event.key==='Enter'){openRecordDetail(this)}">
+            <td style="color:#c02020;font-family:ui-monospace,monospace;font-weight:600;">{{ record.row_number }}</td>
+            <td><span style="font-family:ui-monospace,monospace;font-weight:600;color:#c02020;">{{ record.ft_id|default:'—' }}</span></td>
+            <td><span style="color:#c02020;font-style:italic;">{{ record.error_message|default:record.cr_full_name|default:'—'|truncatechars:60 }}</span></td>
+            <td><span style="font-family:ui-monospace,monospace;color:#c02020;">{{ record.credit_acct_no|default:'—' }}</span></td>
+            <td class="text-right" style="font-weight:700;color:#1a1a18;">{% if record.debit_amount %}MWK {{ record.debit_amount }}{% elif record.amount_credited %}{{ record.amount_credited }}{% else %}—{% endif %}</td>
+            <td><span class="bdp-pill bdp-pill-red">✕ Failed</span></td>
+            <td style="color:#aaa9a4;">{{ record.created_at|date:'d M Y H:i' }}</td>
+            <td>
+              <button onclick="event.stopPropagation(); copyRow(this, '{{ record.row_number }} | {{ record.ft_id|escapejs }} | {{ record.error_message|default:record.cr_full_name|escapejs }} | {{ record.credit_acct_no|escapejs }} | {{ record.debit_amount|escapejs }} | Failed')" class="bdp-copy-btn" title="Copy row">
+                <svg class="copy-icon" width="14" height="14" fill="none" stroke="#aaa9a4" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7h8M8 11h8M8 15h5"/></svg>
+                <svg class="check-icon hidden" width="14" height="14" fill="none" stroke="#1a7a4a" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg>
+              </button>
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="8" class="py-10 text-center text-sm" style="color:#aaa9a4;">No failed T24 records found.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div id="content-raw" role="tabpanel" aria-labelledby="tab-raw" class="tab-content hidden">
+    <div class="bdp-scroll overflow-auto font-mono text-[11px] p-4" style="max-height: 700px; background:#141413; color:#c9c8c2;">
+      {% if latest_submission and latest_submission.results_content %}
+        {% for line in latest_submission.results_content.splitlines %}
+        <div class="flex px-1 py-0.5 -mx-1" style="transition:background 0.15s ease;" onmouseover="this.style.background='rgba(255,255,255,0.05)'" onmouseout="this.style.background='transparent'">
+          <span class="select-none w-10 shrink-0" style="color:#54534d;">{{ forloop.counter|stringformat:'03d' }}</span>
+          <span style="color:#a3a29c;">{{ line }}</span>
+        </div>
+        {% endfor %}
+      {% else %}
+        <div style="color:#78766f;">No raw results file content has been saved for this batch.</div>
+      {% endif %}
+    </div>
+  </div>
+  </div>
 </div>
 
 <script id="batchRecordsJson" type="application/json">[
@@ -301,18 +496,18 @@
 
 <script>
 let batchLogsSearchTerm = '';
+let currentRecordDetail = null;
 
 function applyBatchLogsSearch() {
   const query = batchLogsSearchTerm.trim().toLowerCase();
   let visibleCount = 0;
-
   document.querySelectorAll('[data-result-row]').forEach(row => {
     const visible = !query || (row.dataset.resultSearch || row.textContent || '').toLowerCase().includes(query);
     row.classList.toggle('hidden', !visible);
     if (visible) visibleCount += 1;
   });
-
-  document.getElementById('batchLogsNoResults')?.classList.toggle('hidden', visibleCount > 0);
+  const noResultsEl = document.getElementById('batchLogsNoResults');
+  if (noResultsEl) noResultsEl.style.display = visibleCount > 0 ? 'none' : 'block';
 }
 
 function setBatchLogsSearch(value) {
@@ -320,129 +515,229 @@ function setBatchLogsSearch(value) {
   applyBatchLogsSearch();
 }
 
+// ═══ RECORD DETAIL MODAL ═══
+let currentRecordRow = null;
+let lastFocusedBeforeModal = null;
+const SKELETON_ROWS_HTML = Array.from({ length: 4 }).map((_, i) => `
+  <div class="bdp-skeleton-row">
+    <div class="bdp-skeleton bdp-skeleton-bar" style="width:${i % 2 ? '38%' : '46%'};"></div>
+    <div class="bdp-skeleton bdp-skeleton-bar" style="width:${i % 2 ? '30%' : '24%'};margin-left:auto;"></div>
+  </div>`).join('');
+
+function getVisibleRowGroup(row) {
+  const tbody = row.closest('tbody');
+  if (!tbody) return [];
+  return Array.from(tbody.querySelectorAll('[data-result-row]')).filter(r => !r.classList.contains('hidden'));
+}
+
+function renderRecordDetail(row, { skipSkeleton = false } = {}) {
+  const d = row.dataset;
+  currentRecordRow = row;
+  const success = d.success === 'true';
+
+  document.getElementById('recordDetailTitle').textContent = `Record #${d.row || '—'}`;
+  document.getElementById('recordDetailSubtitle').textContent = `FT Reference ${d.ft || '—'}`;
+
+  const iconWrap = document.getElementById('recordDetailIcon');
+  const iconSvg = document.getElementById('recordDetailIconSvg');
+  iconWrap.className = 'bdp-icon ' + (success ? 'icon-green' : 'icon-red');
+  iconSvg.innerHTML = success
+    ? '<path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/>'
+    : '<path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>';
+
+  let bodyHtml = '';
+  if (!success && d.error) {
+    bodyHtml += `<div class="bdp-error-box">
+      <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" style="flex-shrink:0;margin-top:1px;"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z"/></svg>
+      <span>${escapeHtml(d.error)}</span>
+    </div>`;
+  }
+
+  const rows = [
+    ['Status', success ? '<span class="bdp-pill bdp-pill-green">✓ Success</span>' : '<span class="bdp-pill bdp-pill-red">✕ Failed</span>', true, false, true],
+    ['Beneficiary', d.beneficiary || '—', false, false, true],
+    ['FT Reference', d.ft || '—', false, true],
+    ['Account No', d.account || '—', false, true],
+    ['Amount', d.amount || '—', false],
+    ['Date / Time', d.datetime || '—', false],
+    ['Batch Reference', '{{ batch.reference_number|escapejs }}', false, true, true],
+  ];
+  bodyHtml += '<div class="bdp-detail-grid">';
+  rows.forEach(([key, val, isHtml, isMono, spanFull]) => {
+    bodyHtml += `<div class="bdp-detail-row${spanFull ? ' span-2' : ''}">
+      <span class="bdp-detail-key">${escapeHtml(key)}</span>
+      <span class="bdp-detail-val${isMono ? ' mono' : ''}">${isHtml ? val : escapeHtml(val)}</span>
+    </div>`;
+  });
+  bodyHtml += '</div>';
+
+  const bodyEl = document.getElementById('recordDetailBody');
+  const group = getVisibleRowGroup(row);
+  const idx = group.indexOf(row);
+  document.getElementById('recordDetailPrevBtn').disabled = idx <= 0;
+  document.getElementById('recordDetailNextBtn').disabled = idx === -1 || idx >= group.length - 1;
+
+  if (skipSkeleton) {
+    bodyEl.innerHTML = bodyHtml;
+    return;
+  }
+
+  // Brief skeleton flash for a snappier, modern feel when swapping records
+  bodyEl.classList.add('is-swapping');
+  setTimeout(() => {
+    bodyEl.innerHTML = SKELETON_ROWS_HTML;
+    requestAnimationFrame(() => { bodyEl.classList.remove('is-swapping'); });
+    setTimeout(() => {
+      bodyEl.classList.add('is-swapping');
+      setTimeout(() => {
+        bodyEl.innerHTML = bodyHtml;
+        requestAnimationFrame(() => { bodyEl.classList.remove('is-swapping'); });
+      }, 120);
+    }, 130);
+  }, 120);
+}
+
+function openRecordDetail(row) {
+  lastFocusedBeforeModal = document.activeElement;
+  currentRecordDetail = row.dataset;
+  renderRecordDetail(row, { skipSkeleton: true });
+
+  const modal = document.getElementById('recordDetailModal');
+  modal.classList.add('is-visible');
+  document.addEventListener('keydown', trapModalFocus, true);
+
+  // Autofocus into the modal for immediate keyboard interaction
+  requestAnimationFrame(() => {
+    document.getElementById('recordDetailCloseBtn')?.focus();
+  });
+}
+
+function navigateRecordDetail(direction) {
+  if (!currentRecordRow) return;
+  const group = getVisibleRowGroup(currentRecordRow);
+  const idx = group.indexOf(currentRecordRow);
+  if (idx === -1) return;
+  const nextIdx = idx + direction;
+  if (nextIdx < 0 || nextIdx >= group.length) return;
+  const nextRow = group[nextIdx];
+  currentRecordDetail = nextRow.dataset;
+  renderRecordDetail(nextRow);
+  nextRow.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+
+function trapModalFocus(e) {
+  const modal = document.getElementById('recordDetailModal');
+  if (!modal.classList.contains('is-visible')) return;
+
+  if (e.key === 'ArrowDown') { e.preventDefault(); navigateRecordDetail(1); return; }
+  if (e.key === 'ArrowUp') { e.preventDefault(); navigateRecordDetail(-1); return; }
+
+  if (e.key !== 'Tab') return;
+  const focusables = modal.querySelectorAll('.bdp-modal button, .bdp-modal a, .bdp-modal [tabindex]:not([tabindex="-1"])');
+  if (!focusables.length) return;
+  const first = focusables[0];
+  const last = focusables[focusables.length - 1];
+  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+}
+
+function closeRecordDetail(e) {
+  if (e && e.target !== e.currentTarget) return;
+  document.getElementById('recordDetailModal').classList.remove('is-visible');
+  document.removeEventListener('keydown', trapModalFocus, true);
+  // Return focus to the row that opened the modal (or the page element that had focus)
+  (currentRecordRow || lastFocusedBeforeModal)?.focus?.();
+  currentRecordRow = null;
+}
+
+function copyRecordDetail() {
+  if (!currentRecordDetail) return;
+  const d = currentRecordDetail;
+  const lines = [
+    `Record #${d.row || '—'}`,
+    `FT Reference: ${d.ft || '—'}`,
+    `Beneficiary: ${d.beneficiary || '—'}`,
+    `Account No: ${d.account || '—'}`,
+    `Amount: ${d.amount || '—'}`,
+    `Status: ${d.success === 'true' ? 'Success' : 'Failed'}`,
+    `Date/Time: ${d.datetime || '—'}`,
+  ];
+  if (d.success !== 'true' && d.error) lines.push(`Error: ${d.error}`);
+  lines.push(`Batch Reference: {{ batch.reference_number|escapejs }}`);
+  navigator.clipboard.writeText(lines.join('\n')).then(() => {
+    showBatchToast('Record details copied to clipboard.', 'success');
+  }).catch(() => showBatchToast('Unable to copy record details.', 'error'));
+}
+
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>'"]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[char]));
+}
+
 // Keyboard shortcuts
 document.addEventListener('keydown', function(e) {
-  // Ctrl+Shift+C to copy all records
-  if (e.ctrlKey && e.shiftKey && e.key === 'C') {
-    e.preventDefault();
-    copyAllRecords();
-  }
-  
-  // Tab navigation with keyboard
+  if (e.key === 'Escape') { closeRecordDetail(); }
+  if (e.ctrlKey && e.shiftKey && e.key === 'C') { e.preventDefault(); copyAllRecords(); }
   if (e.ctrlKey && !e.shiftKey) {
     switch(e.key) {
-      case '1':
-        e.preventDefault();
-        switchTab('all');
-        break;
-      case '2':
-        e.preventDefault();
-        switchTab('successful');
-        break;
-      case '3':
-        e.preventDefault();
-        switchTab('errors');
-        break;
-      case '4':
-        e.preventDefault();
-        switchTab('raw');
-        break;
+      case '1': e.preventDefault(); switchTab('all'); break;
+      case '2': e.preventDefault(); switchTab('successful'); break;
+      case '3': e.preventDefault(); switchTab('errors'); break;
+      case '4': e.preventDefault(); switchTab('raw'); break;
     }
   }
-  
-  // Arrow keys for tab navigation
   if (e.altKey) {
     const tabs = ['all', 'successful', 'errors', 'raw'];
-    const currentTab = document.querySelector('.tab-btn.border-orange-500');
+    const currentTab = document.querySelector('.bdp-tab-btn.active');
     if (currentTab) {
       const currentIndex = tabs.indexOf(currentTab.id.replace('tab-', ''));
-      if (e.key === 'ArrowRight' && currentIndex < tabs.length - 1) {
-        e.preventDefault();
-        switchTab(tabs[currentIndex + 1]);
-      } else if (e.key === 'ArrowLeft' && currentIndex > 0) {
-        e.preventDefault();
-        switchTab(tabs[currentIndex - 1]);
-      }
+      if (e.key === 'ArrowRight' && currentIndex < tabs.length - 1) { e.preventDefault(); switchTab(tabs[currentIndex + 1]); }
+      else if (e.key === 'ArrowLeft' && currentIndex > 0) { e.preventDefault(); switchTab(tabs[currentIndex - 1]); }
     }
   }
 });
 
 function switchTab(tab) {
-  // Hide all tab contents with transition
   document.querySelectorAll('.tab-content').forEach(el => {
     el.style.opacity = '0';
     el.style.transform = 'translateY(8px)';
-    setTimeout(() => {
-      el.classList.add('hidden');
-    }, 250);
+    setTimeout(() => el.classList.add('hidden'), 220);
   });
-  
-  // Show selected tab content with animation
   setTimeout(() => {
     const selectedTab = document.getElementById('content-' + tab);
     selectedTab.classList.remove('hidden');
     selectedTab.style.opacity = '0';
     selectedTab.style.transform = 'translateY(8px)';
-    
-    // Trigger reflow
     selectedTab.offsetHeight;
-    
+    selectedTab.style.transition = 'opacity 250ms ease-out, transform 250ms ease-out';
     selectedTab.style.opacity = '1';
     selectedTab.style.transform = 'translateY(0)';
-    selectedTab.style.transition = 'opacity 300ms ease-out, transform 300ms ease-out';
-  }, 280);
-  
-  // Reset all tab buttons
-  document.querySelectorAll('.tab-btn').forEach(btn => {
-    btn.classList.remove('border-orange-500', 'text-orange-600', 'dark:text-orange-400');
-    btn.classList.add('border-transparent', 'text-zinc-500', 'dark:text-zinc-400');
+  }, 240);
+
+  document.querySelectorAll('.bdp-tab-btn').forEach(btn => {
+    btn.classList.remove('active');
     btn.setAttribute('aria-selected', 'false');
   });
-  
-  // Activate selected tab
   const activeBtn = document.getElementById('tab-' + tab);
-  activeBtn.classList.remove('border-transparent', 'text-zinc-500', 'dark:text-zinc-400');
-  activeBtn.classList.add('border-orange-500', 'text-orange-600', 'dark:text-orange-400');
+  activeBtn.classList.add('active');
   activeBtn.setAttribute('aria-selected', 'true');
-  
-  // Animate tab indicator
-  activeBtn.style.setProperty('--tab-indicator', 'scaleX(1)');
 }
 
 function copyRow(button, text) {
-  // Copy to clipboard
   navigator.clipboard.writeText(text).then(() => {
     const copyIcon = button.querySelector('.copy-icon');
     const checkIcon = button.querySelector('.check-icon');
-    
-    // Hide copy icon, show checkmark
     copyIcon.classList.add('hidden');
     checkIcon.classList.remove('hidden');
     checkIcon.style.animation = 'none';
     checkIcon.offsetHeight;
     checkIcon.style.animation = 'copySuccessPulse 0.6s ease-out';
-    
-    // Add success background briefly
-    button.classList.add('bg-emerald-50', 'dark:bg-emerald-900/20');
-    
-    // Reset after 1.5 seconds
-    setTimeout(() => {
-      checkIcon.classList.add('hidden');
-      copyIcon.classList.remove('hidden');
-      button.classList.remove('bg-emerald-50', 'dark:bg-emerald-900/20');
-    }, 1500);
-  }).catch(err => {
-    console.error('Failed to copy: ', err);
-  });
+    setTimeout(() => { checkIcon.classList.add('hidden'); copyIcon.classList.remove('hidden'); }, 1500);
+  }).catch(err => console.error('Failed to copy: ', err));
 }
 
 function getBatchRecords() {
-  try {
-    return JSON.parse(document.getElementById('batchRecordsJson')?.textContent || '[]');
-  } catch (error) {
-    console.error('Failed to read batch records JSON:', error);
-    return [];
-  }
+  try { return JSON.parse(document.getElementById('batchRecordsJson')?.textContent || '[]'); }
+  catch (error) { console.error('Failed to read batch records JSON:', error); return []; }
 }
 
 function batchFileBaseName(suffix) {
@@ -454,11 +749,8 @@ function triggerTextDownload(filename, content, mimeType) {
   const blob = new Blob([content], { type: mimeType });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
+  link.href = url; link.download = filename;
+  document.body.appendChild(link); link.click(); link.remove();
   URL.revokeObjectURL(url);
 }
 
@@ -466,16 +758,12 @@ function recordsToDelimited(records) {
   const headers = ['Row', 'FT Reference', 'Beneficiary', 'Account No', 'Amount', 'Status', 'Date/Time'];
   const escapeCell = (value) => `"${String(value ?? '').replace(/"/g, '""')}"`;
   return [headers, ...records.map(record => [record.row, record.ft, record.beneficiary, record.account, record.amount, record.status, record.datetime])]
-    .map(row => row.map(escapeCell).join('\t'))
-    .join('\n');
+    .map(row => row.map(escapeCell).join('\t')).join('\n');
 }
 
 function downloadTableAsExcel(type) {
   const records = getBatchRecords().filter(record => type === 'successful' ? record.status === 'Success' : record.status === 'Failed');
-  if (!records.length) {
-    alert(`No ${type === 'successful' ? 'successful' : 'failed'} records available to download.`);
-    return;
-  }
+  if (!records.length) { showBatchToast(`No ${type === 'successful' ? 'successful' : 'failed'} records available to download.`, 'warning'); return; }
   triggerTextDownload(batchFileBaseName(`${type}_records.xls`), recordsToDelimited(records), 'application/vnd.ms-excel;charset=utf-8');
 }
 
@@ -485,8 +773,7 @@ function downloadLogsTxt() {
     'BATCH PROCESSING LOGS - {{ batch.reference_number|escapejs }}',
     '{{ batch.name|escapejs }}',
     'Total Records: {{ result_total|default:0 }} | Successful: {{ result_successful|default:0 }} | Failed: {{ result_failed|default:0 }} | Total Value: MWK {{ result_total_amount|floatformat:2|intcomma }}',
-    '',
-    '--- RECORDS ---',
+    '', '--- RECORDS ---',
     ...records.map(record => `${record.row} | ${record.ft} | ${record.beneficiary} | ${record.account} | ${record.amount} | ${record.status} | ${record.datetime}`)
   ];
   triggerTextDownload(batchFileBaseName('logs.txt'), lines.join('\n'), 'text/plain;charset=utf-8');
@@ -496,33 +783,18 @@ function positionActionsDropdown() {
   const menu = document.getElementById('batchActionsMenu');
   const button = document.getElementById('batchActionsBtn');
   if (!menu || !button || menu.classList.contains('hidden')) return;
-
-  if (menu.parentElement !== document.body) {
-    document.body.appendChild(menu);
-  }
-
+  if (menu.parentElement !== document.body) document.body.appendChild(menu);
   const buttonRect = button.getBoundingClientRect();
   const menuWidth = menu.offsetWidth || 224;
   const menuHeight = menu.offsetHeight || 160;
-  const gap = 10;
-  const pagePadding = 12;
+  const gap = 10, pagePadding = 12;
   const spaceBelow = window.innerHeight - buttonRect.bottom;
   const opensUp = spaceBelow < menuHeight + gap + pagePadding && buttonRect.top > menuHeight + gap;
   const preferredLeft = buttonRect.right - menuWidth;
   const left = Math.max(pagePadding, Math.min(preferredLeft, window.innerWidth - menuWidth - pagePadding));
   const top = opensUp ? buttonRect.top - menuHeight - gap : buttonRect.bottom + gap;
-  const buttonCenter = buttonRect.left + (buttonRect.width / 2);
-  const arrowLeft = Math.max(16, Math.min(buttonCenter - left - 6, menuWidth - 22));
-
   menu.style.left = `${left}px`;
   menu.style.top = `${top}px`;
-  menu.style.setProperty('--dropdown-arrow-left', `${arrowLeft}px`);
-  menu.classList.toggle('after:-top-1.5', !opensUp);
-  menu.classList.toggle('after:-bottom-1.5', opensUp);
-  menu.classList.toggle('after:border-l', !opensUp);
-  menu.classList.toggle('after:border-t', !opensUp);
-  menu.classList.toggle('after:border-r', opensUp);
-  menu.classList.toggle('after:border-b', opensUp);
 }
 
 function toggleActionsDropdown() {
@@ -549,27 +821,33 @@ document.addEventListener('click', function(e) {
 window.addEventListener('resize', positionActionsDropdown);
 window.addEventListener('scroll', positionActionsDropdown, true);
 
+let batchToastTimeout = null;
 function showBatchToast(message, type = 'success', timeout = 3500) {
-  const existingToast = document.getElementById('batchToast');
-  if (existingToast) existingToast.remove();
+  const toast = document.getElementById('batchToastLive');
+  if (!toast) return;
+  clearTimeout(batchToastTimeout);
 
-  const palette = {
-    success: 'bg-emerald-600 text-white',
-    error: 'bg-red-600 text-white',
-    warning: 'bg-amber-500 text-white',
-    info: 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900',
-  };
-  const toast = document.createElement('div');
-  toast.id = 'batchToast';
-  toast.className = `fixed bottom-5 right-5 z-[10000] max-w-sm rounded-lg px-4 py-2.5 text-xs font-semibold shadow-2xl transition-all duration-200 ${palette[type] || palette.success}`;
-  toast.setAttribute('role', type === 'error' ? 'alert' : 'status');
-  toast.textContent = message || '';
-  document.body.appendChild(toast);
+  const typeClass = { success: '', error: 'toast-error', warning: 'toast-warning', info: 'toast-info' }[type] || '';
+  toast.className = `bdp-toast ${typeClass}`;
+  toast.setAttribute('aria-live', type === 'error' ? 'assertive' : 'polite');
 
-  setTimeout(() => {
+  // Clear then re-set text on the next tick so screen readers reliably
+  // re-announce even if the new message matches the previous one.
+  toast.textContent = '';
+  toast.style.display = 'none';
+  toast.style.opacity = '1';
+  toast.style.transform = 'none';
+  requestAnimationFrame(() => {
+    toast.style.display = 'flex';
+    toast.style.animation = 'toastUp 0.25s cubic-bezier(0.16,1,0.3,1)';
+    toast.textContent = message || '';
+  });
+
+  batchToastTimeout = setTimeout(() => {
+    toast.style.transition = 'all 0.2s ease';
     toast.style.opacity = '0';
     toast.style.transform = 'translateY(8px)';
-    setTimeout(() => toast.remove(), 220);
+    setTimeout(() => { toast.style.display = 'none'; }, 220);
   }, timeout);
 }
 
@@ -579,35 +857,36 @@ function copyAllRecords() {
     'BATCH PROCESSING LOGS - {{ batch.reference_number|escapejs }}',
     '{{ batch.name|escapejs }}',
     'Total Records: {{ result_total|default:0 }} | Successful: {{ result_successful|default:0 }} | Failed: {{ result_failed|default:0 }} | Total Value: MWK {{ result_total_amount|floatformat:2|intcomma }}',
-    '',
-    '--- ALL RECORDS ---',
+    '', '--- ALL RECORDS ---',
     ...records.map(record => `${record.row} | ${record.ft} | ${record.beneficiary} | ${record.account} | ${record.amount} | ${record.status} | ${record.datetime}`)
   ].join('\n');
-  
   navigator.clipboard.writeText(allData).then(() => {
     showBatchToast('Batch records copied to clipboard.', 'success');
-  }).catch(err => {
-    console.error('Failed to copy all records: ', err);
-    showBatchToast('Unable to copy records. Please try again.', 'error');
-  });
+  }).catch(err => { console.error('Failed to copy all records: ', err); showBatchToast('Unable to copy records. Please try again.', 'error'); });
 }
 
-// Initialize tab content opacity for transitions
 document.addEventListener('DOMContentLoaded', function() {
   const activeTab = document.getElementById('content-all');
-  if (activeTab) {
-    activeTab.style.opacity = '1';
-    activeTab.style.transform = 'translateY(0)';
-    activeTab.style.transition = 'opacity 300ms ease-out, transform 300ms ease-out';
-  }
+  if (activeTab) { activeTab.style.opacity = '1'; activeTab.style.transform = 'translateY(0)'; }
 
   document.querySelectorAll('[data-topnav-search]').forEach(input => {
-    input.addEventListener('input', function(e) {
-      setBatchLogsSearch(e.target.value);
-    });
+    input.addEventListener('input', function(e) { setBatchLogsSearch(e.target.value); });
   });
 
   applyBatchLogsSearch();
+
+  // Modern skeleton-loading entrance: show shimmering placeholders briefly,
+  // then crossfade into the real table for a snappier perceived load.
+  const skeleton = document.getElementById('resultsSkeletonOverlay');
+  const realContent = document.getElementById('resultsRealContent');
+  if (skeleton && realContent) {
+    setTimeout(() => {
+      realContent.style.opacity = '1';
+      skeleton.style.transition = 'opacity 220ms ease-out';
+      skeleton.style.opacity = '0';
+      setTimeout(() => { skeleton.style.display = 'none'; }, 240);
+    }, 450);
+  }
 });
 </script>
 
