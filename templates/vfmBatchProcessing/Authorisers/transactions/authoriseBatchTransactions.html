@@ -846,6 +846,7 @@ document.addEventListener('DOMContentLoaded', function () {
   let isLoadingBatches = false;
   let authoriserListAbortController = null;
   let authoriserListRequestSeq = 0;
+  let batchListUiState = 'loading';
   
   // Helper function to generate consistent colors based on batch ID
   function escapeHtml(value) {
@@ -859,13 +860,39 @@ document.addEventListener('DOMContentLoaded', function () {
     return fallback;
   }
 
-  function showInitialBatchLoadError(message) {
+  function setBatchListUiState(state, message = '') {
+    batchListUiState = state;
+
+    const emptyState = document.getElementById('emptyState');
+    const skeleton = document.getElementById('skeletonLoader');
     const errorBox = document.getElementById('tableError');
     const errorMessage = document.getElementById('tableErrorMessage');
-    if (errorMessage) errorMessage.textContent = message || 'Unable to load your batches right now.';
-    if (errorBox) errorBox.classList.remove('hidden');
-    const skeleton = document.getElementById('skeletonLoader');
-    if (skeleton) skeleton.classList.add('hidden');
+    const tableView = document.getElementById('tableViewContainer');
+    const gridView = document.getElementById('gridViewContainer');
+
+    if (errorMessage && message) {
+      errorMessage.textContent = message;
+    }
+
+    if (skeleton) {
+      skeleton.classList.toggle('hidden', state !== 'loading');
+    }
+    if (errorBox) {
+      errorBox.classList.toggle('hidden', state !== 'error');
+    }
+
+    const shouldShowEmptyState = state === 'ready' && (pagination.total || 0) === 0;
+    if (emptyState) {
+      emptyState.classList.toggle('hidden', !shouldShowEmptyState);
+    }
+
+    const shouldShowContent = state === 'ready' && (pagination.total || 0) > 0;
+    if (tableView) {
+      tableView.classList.toggle('hidden', !shouldShowContent || currentView !== 'table');
+    }
+    if (gridView) {
+      gridView.classList.toggle('hidden', !shouldShowContent || currentView !== 'grid');
+    }
   }
 
   try {
@@ -875,7 +902,6 @@ document.addEventListener('DOMContentLoaded', function () {
   } catch (error) {
     console.error('Initial batch JSON parse failed:', error);
     rawBatches = [];
-    showInitialBatchLoadError('Unable to load your batches right now.');
   }
 
   function getIconBgColor(status) {
@@ -934,6 +960,7 @@ document.addEventListener('DOMContentLoaded', function () {
   let currentPage = 1;
   let rowsPerPage = 25;
   let filteredBatches = [...allBatches];
+  setBatchListUiState('loading');
   
   // Helper Functions
   function updateStats() {
@@ -961,14 +988,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
   function setEmptyStateVisible(isVisible) {
     const emptyState = document.getElementById('emptyState');
-    const tableView = document.getElementById('tableViewContainer');
-    const gridView = document.getElementById('gridViewContainer');
-    const skeleton = document.getElementById('skeletonLoader');
-
     if (emptyState) emptyState.classList.toggle('hidden', !isVisible);
-    if (tableView) tableView.classList.toggle('hidden', isVisible || currentView !== 'table');
-    if (gridView) gridView.classList.toggle('hidden', isVisible || currentView !== 'grid');
-    if (skeleton) skeleton.classList.add('hidden');
   }
   
   function getMyActionDisplay(status) {
@@ -1139,12 +1159,13 @@ document.addEventListener('DOMContentLoaded', function () {
       direction: sortState.direction,
     });
     const errorBox = document.getElementById('tableError');
-    const skeleton = document.getElementById('skeletonLoader');
     const activeContainer = currentView === 'table' ? document.getElementById('tableViewContainer') : document.getElementById('gridViewContainer');
     const isInitialLoad = !allBatches.length && !filteredBatches.length;
     isLoadingBatches = true;
     if (errorBox) errorBox.classList.add('hidden');
-    if (isInitialLoad && skeleton) skeleton.classList.remove('hidden');
+    if (isInitialLoad) {
+      setBatchListUiState('loading');
+    }
     if (!isInitialLoad && activeContainer) {
       activeContainer.classList.add('batch-list-refreshing', 'batch-view-soft-refresh');
       activeContainer.classList.remove('batch-view-soft-refresh-done');
@@ -1159,6 +1180,7 @@ document.addEventListener('DOMContentLoaded', function () {
       filteredBatches = [...allBatches];
       pagination = payload.pagination || pagination;
       updateStatsFromServer(payload.stats);
+      setBatchListUiState('ready');
       renderCurrentView();
       updateSortIndicators();
       if (options.highlightBatchId) {
@@ -1167,12 +1189,10 @@ document.addEventListener('DOMContentLoaded', function () {
     } catch (error) {
       if (error.name === 'AbortError') return;
       const message = error.message || 'We could not load batches. Check your connection and retry.';
-      document.getElementById('tableErrorMessage').textContent = message;
-      if (errorBox) errorBox.classList.remove('hidden');
+      setBatchListUiState('error', message);
       showToast(message, 'error', 7000);
     } finally {
       isLoadingBatches = false;
-      if (skeleton) skeleton.classList.add('hidden');
       if (!isInitialLoad && activeContainer) {
         activeContainer.classList.remove('batch-list-refreshing', 'batch-view-soft-refresh');
         activeContainer.classList.add('batch-view-soft-refresh-done');
@@ -1435,8 +1455,13 @@ document.addEventListener('DOMContentLoaded', function () {
   }
   
   function renderCurrentView() {
+    if (batchListUiState !== 'ready') return;
     if ((pagination.total || 0) === 0) {
       setEmptyStateVisible(true);
+      const tableView = document.getElementById('tableViewContainer');
+      const gridView = document.getElementById('gridViewContainer');
+      if (tableView) tableView.classList.add('hidden');
+      if (gridView) gridView.classList.add('hidden');
       return;
     }
     setEmptyStateVisible(false);
@@ -1511,6 +1536,14 @@ document.addEventListener('DOMContentLoaded', function () {
     const gridView = document.getElementById('gridViewContainer');
     const tableBtn = document.getElementById('viewTableBtn');
     const gridBtn = document.getElementById('viewGridBtn');
+
+    if (batchListUiState !== 'ready') {
+      if (tableView) tableView.classList.add('hidden');
+      if (gridView) gridView.classList.add('hidden');
+      if (tableBtn) tableBtn.className = 'view-toggle-btn px-2.5 py-1 text-[10px] font-medium rounded-md bg-white dark:bg-zinc-700 text-zinc-800 dark:text-white shadow-sm';
+      if (gridBtn) gridBtn.className = 'view-toggle-btn px-2.5 py-1 text-[10px] font-medium rounded-md text-zinc-500 dark:text-zinc-400';
+      return;
+    }
     
     if (view === 'table') {
       tableView.classList.remove('hidden');
@@ -1876,26 +1909,11 @@ document.addEventListener('DOMContentLoaded', function () {
   authoriserRealtime.start();
   
   // ========================
-  // Skeleton Loader Transition
+  // Initial batch load
   // ========================
-  const skeleton = document.getElementById('skeletonLoader');
-  const tableView = document.getElementById('tableViewContainer');
-  
-  if (skeleton && tableView) {
-    setTimeout(() => {
-      skeleton.style.transition = 'opacity 0.4s ease-out';
-      skeleton.style.opacity = '0';
-      setTimeout(() => {
-        skeleton.classList.add('hidden');
-        tableView.classList.remove('hidden');
-        refreshAuthoriserBatches({ preservePage: true });
-        switchView('table');
-      }, 400);
-    }, 1200);
-  } else {
-    refreshAuthoriserBatches({ preservePage: true });
-    switchView('table');
-  }
+  setBatchListUiState('loading');
+  refreshAuthoriserBatches({ preservePage: true });
+  switchView('table');
   
   // ========================
   // AUTH POPOVER
