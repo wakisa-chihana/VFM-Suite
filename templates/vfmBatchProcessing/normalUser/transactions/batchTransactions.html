@@ -355,11 +355,29 @@ function statusBadgeClass(status) {
     draft:            'bg-slate-100 dark:bg-slate-900/50 text-slate-700',
     pending_approval: 'bg-amber-100 dark:bg-amber-900/50 text-amber-700 animate-pulse',
     approved:         'bg-green-100 dark:bg-green-900/50 text-green-700',
+    processing:       'bg-sky-100 dark:bg-sky-900/50 text-sky-700',
     processed:        'bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700',
     rejected:         'bg-red-100 dark:bg-red-900/50 text-red-700',
     cancelled:        'bg-gray-100 dark:bg-gray-900/50 text-gray-700',
   };
   return map[status] || map.draft;
+}
+
+function renderStatusBadge(status) {
+  const normalizedStatus = safeStatus(status);
+  const baseClass = statusBadgeClass(normalizedStatus);
+  const label = normalizedStatus === 'processing' ? 'Processing…' : normalizedStatus.replace(/_/g, ' ');
+
+  if (normalizedStatus === 'processing') {
+    return `<span class="inline-flex min-w-[78px] w-[78px] items-center justify-center gap-1.5 px-2 py-0.5 rounded-full text-[9px] font-medium capitalize ${baseClass}">
+      <svg class="w-2.5 h-2.5 animate-spin shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M4.75 12a7.25 7.25 0 0 1 14.5 0" />
+      </svg>
+      <span class="truncate">${escapeHtml(label)}</span>
+    </span>`;
+  }
+
+  return `<span class="inline-flex min-w-[78px] w-[78px] items-center justify-center px-2 py-0.5 rounded-full text-[9px] font-medium capitalize ${baseClass}">${escapeHtml(label)}</span>`;
 }
 
 const FETCH_TIMEOUT_MS = 15000;
@@ -721,7 +739,7 @@ document.addEventListener('DOMContentLoaded', function () {
               <div class="min-w-0">
                 <div class="flex items-center gap-1.5 min-w-0">
                   <span class="truncate text-[11px] font-semibold text-zinc-800 dark:text-zinc-100 group-hover:text-orange-600 dark:group-hover:text-orange-300">${escapeHtml(b.name || b.reference_number)}</span>
-                  <span class="shrink-0 rounded-full px-1 py-0 text-[7px] font-semibold ${statusBadgeClass(safeStatus(b.status))}">${escapeHtml(safeStatus(b.status).replace(/_/g, ' '))}</span>
+                  <span class="shrink-0">${renderStatusBadge(b.status)}</span>
                 </div>
                 <div class="mt-0.5 flex items-center gap-1 text-[9px] text-zinc-400 dark:text-zinc-500">
                   <span class="font-mono">${escapeHtml(b.reference_number)}</span>
@@ -930,7 +948,7 @@ document.addEventListener('DOMContentLoaded', function () {
             </div>
           </td>
           <td class="py-3 px-2">
-            <span class="inline-block px-2 py-0.5 rounded-full text-[9px] font-medium capitalize ${statusBadgeClass(safeStatus(b.status))}">${escapeHtml(safeStatus(b.status).replace(/_/g, ' '))}</span>
+            ${renderStatusBadge(b.status)}
           </td>
           <td class="py-2.5 px-1 text-[9px] text-zinc-600 truncate">${formatDate(b.created_at)}</td>
           <td class="py-2.5 px-1 text-[9px] text-zinc-600 truncate">${formatDate(b.updated_at)}</td>
@@ -1006,7 +1024,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 <div class="text-[9px] text-zinc-500">${escapeHtml(b.reference_number)}</div>
               </div>
             </div>
-            <span class="inline-block px-1.5 py-0.5 rounded-full text-[8px] font-medium capitalize ${statusBadgeClass(safeStatus(b.status))}">${escapeHtml(safeStatus(b.status).replace(/_/g, ' '))}</span>
+            ${renderStatusBadge(b.status)}
           </div>
           <div class="mt-2 grid grid-cols-2 gap-1 text-[10px]">
             <div><span class="text-zinc-500">Txns:</span> <span class="font-medium">${b.total_transactions}</span></div>

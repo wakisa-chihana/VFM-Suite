@@ -1033,8 +1033,12 @@ document.addEventListener('DOMContentLoaded', function () {
     };
     const config = statusMap[status] || { label: String(status || 'Unknown').replace(/_/g, ' '), bg: '#f4f4f5', text: '#3f3f46', border: '#d4d4d8', dot: '#71717a' };
     const label = escapeHtml(config.label);
-    const chipStyle = `height:20px;width:78px;display:inline-flex;align-items:center;justify-content:center;gap:6px;overflow:hidden;white-space:nowrap;border-radius:9999px;padding:0 6px;font-size:9px;font-weight:700;line-height:1;letter-spacing:.025em;background:${config.bg};color:${config.text};border:1px solid ${config.border};box-sizing:border-box;vertical-align:middle;`;
+    const chipStyle = `height:20px;width:78px;display:inline-flex;align-items:center;justify-content:center;gap:6px;overflow:hidden;white-space:nowrap;border-radius:9999px;padding:0 8px;font-size:9px;font-weight:700;line-height:1;letter-spacing:.025em;background:${config.bg};color:${config.text};border:1px solid ${config.border};box-sizing:border-box;vertical-align:middle;`;
     const dotStyle = `height:6px;width:6px;flex:0 0 6px;border-radius:9999px;background:${config.dot};`;
+    if (status === 'processing') {
+      const spinner = `<svg class="animate-spin" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4.75 12a7.25 7.25 0 0 1 14.5 0" /></svg>`;
+      return `<span style="${chipStyle}" aria-label="Batch status: Processing" title="Processing"><span class="inline-flex items-center justify-center gap-1.5" style="display:inline-flex;align-items:center;justify-content:center;gap:4px;flex:1;min-width:0;"><span aria-hidden="true" style="display:inline-flex;align-items:center;justify-content:center;color:${config.text};">${spinner}</span><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Processing…</span></span></span>`;
+    }
     return `<span style="${chipStyle}" aria-label="Batch status: ${label}" title="${label}"><span style="${dotStyle}" aria-hidden="true"></span><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${label}</span></span>`;
   }
 
