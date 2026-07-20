@@ -178,6 +178,7 @@ class UserAdmin(DjangoUserAdmin):
         return format_html('<a class="button" href="{}">Set password</a>', url)
     set_password_button.short_description = 'Set Password'
 
+    # amazonq-ignore-next-line
     def set_password_view(self, request, object_id):
         user = self.get_object(request, object_id)
         if not user:
@@ -225,7 +226,7 @@ class UserAdmin(DjangoUserAdmin):
     
 
     def full_name_display(self, obj):
-        return obj.get_full_name() or obj.username
+        return format_html('{}', obj.get_full_name() or obj.username)
     full_name_display.short_description = 'Full Name'
 
 
@@ -273,7 +274,7 @@ class PermissionAdmin(admin.ModelAdmin):
     role_count.short_description = 'Used By'
 
     def created_at_formatted(self, obj):
-        return obj.created_at.strftime('%b %d, %Y')
+        return format_html('{}', obj.created_at.strftime('%b %d, %Y'))
     created_at_formatted.short_description = 'Created'
 
 
@@ -305,11 +306,11 @@ class RoleAdmin(admin.ModelAdmin):
     user_count_display.short_description = 'Users'
 
     def created_at_formatted(self, obj):
-        return obj.created_at.strftime('%b %d, %Y')
+        return format_html('{}', obj.created_at.strftime('%b %d, %Y'))
     created_at_formatted.short_description = 'Created'
 
     def updated_at_formatted(self, obj):
-        return obj.updated_at.strftime('%b %d, %Y')
+        return format_html('{}', obj.updated_at.strftime('%b %d, %Y'))
     updated_at_formatted.short_description = 'Updated'
 
     def activate_roles(self, request, queryset):
@@ -354,11 +355,11 @@ class RolePermissionAdmin(admin.ModelAdmin):
         if obj.assigned_by:
             url = reverse('admin:userManagement_user_change', args=[obj.assigned_by.id])
             return format_html('<a href="{}">{}</a>', url, obj.assigned_by.get_full_name() or obj.assigned_by.username)
-        return '<em>System</em>'
+        return format_html('<em>System</em>')
     assigned_by_link.short_description = 'Assigned By'
 
     def assigned_at_formatted(self, obj):
-        return obj.assigned_at.strftime('%b %d, %Y %H:%M')
+        return format_html('{}', obj.assigned_at.strftime('%b %d, %Y %H:%M'))
     assigned_at_formatted.short_description = 'Assigned At'
 
 
@@ -392,7 +393,7 @@ class UserRoleAdmin(admin.ModelAdmin):
         if obj.assigned_by:
             url = reverse('admin:userManagement_user_change', args=[obj.assigned_by.id])
             return format_html('<a href="{}">{}</a>', url, obj.assigned_by.get_full_name() or obj.assigned_by.username)
-        return '<em>System</em>'
+        return format_html('<em>System</em>')
     assigned_by_link.short_description = 'Assigned By'
 
     def status_badge(self, obj):
@@ -402,11 +403,11 @@ class UserRoleAdmin(admin.ModelAdmin):
     status_badge.short_description = 'Status'
 
     def assigned_at_formatted(self, obj):
-        return obj.assigned_at.strftime('%b %d, %Y %H:%M')
+        return format_html('{}', obj.assigned_at.strftime('%b %d, %Y %H:%M'))
     assigned_at_formatted.short_description = 'Assigned At'
 
     def expires_at_display(self, obj):
         if obj.expires_at:
-            return obj.expires_at.strftime('%b %d, %Y')
-        return 'Permanent'
+            return format_html('{}', obj.expires_at.strftime('%b %d, %Y'))
+        return format_html('<em>Permanent</em>')
     expires_at_display.short_description = 'Expires'

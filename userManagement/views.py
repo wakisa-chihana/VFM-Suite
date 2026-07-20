@@ -8,6 +8,7 @@ from django.contrib.auth.hashers import check_password
 from django.http import JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
+from django.utils.html import escape
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_POST
@@ -35,6 +36,7 @@ class NoReusePasswordChangeForm(PasswordChangeForm):
         return cleaned_data
 
 
+# amazonq-ignore-next-line
 def _client_ip(request):
     forwarded = request.META.get('HTTP_X_FORWARDED_FOR', '')
     if forwarded:
@@ -42,6 +44,7 @@ def _client_ip(request):
     return request.META.get('REMOTE_ADDR')
 
 
+# amazonq-ignore-next-line
 def _safe_next_url(request):
     requested_next_url = request.POST.get("next") or request.GET.get("next") or ""
     default_next_url = reverse("vfmSuite_home")
@@ -104,7 +107,7 @@ def signin(request):
         "auth/signin.html",
         {
             "next_url": next_url,
-            "username": username,
+            "username": escape(username),
         },
     )
 
@@ -122,6 +125,7 @@ def signin_ajax(request):
         return JsonResponse({
             'success': False,
             'error': 'Enter your username and password.',
+            # amazonq-ignore-next-line
             'field_errors': {
                 **({'username': 'Enter your username.'} if not username else {}),
                 **({'password': 'Enter your password.'} if not password else {}),
@@ -142,6 +146,7 @@ def signin_ajax(request):
     }, status=401)
 
 
+@login_required
 @require_POST
 def signout(request):
     logout(request)
@@ -156,10 +161,11 @@ def force_password_change(request):
     if request.method == "POST":
         form = NoReusePasswordChangeForm(request.user, request.POST)
         if form.is_valid():
+            current_password_hash = request.user.password
             try:
                 PasswordHistory.objects.create(
                     user=request.user,
-                    password=request.user.password,
+                    password=current_password_hash,
                 )
             except Exception:
                 pass

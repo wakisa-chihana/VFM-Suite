@@ -37,7 +37,7 @@ class CurrentUserMiddleware:
         try:
             _thread_locals.user = None
         except Exception:
-            pass
+            logger.debug('Failed to clear thread-local user', exc_info=True)
 
         return response
 
@@ -133,8 +133,8 @@ class ForcePasswordChangeMiddleware:
             self._exempt_prefixes = (
                 reverse('force_password_change'),
                 reverse('signout'),
-                '/admin.vfmsuite/',
-                '/static/',
+                reverse('admin:index'),
+                settings.STATIC_URL,
                 '/favicon.ico',
             )
         return self._exempt_prefixes

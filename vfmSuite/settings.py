@@ -19,10 +19,11 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 
 def load_env_file(env_path):
-    if not env_path.exists():
+    resolved = env_path.resolve()
+    if not resolved.is_file() or not str(resolved).startswith(str(BASE_DIR.resolve())):
         return
 
-    for raw_line in env_path.read_text().splitlines():
+    for raw_line in resolved.read_text().splitlines():
         line = raw_line.strip()
         if not line or line.startswith("#") or "=" not in line:
             continue
