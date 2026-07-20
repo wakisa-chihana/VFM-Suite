@@ -5,13 +5,29 @@ from django.utils import timezone
 from django.utils.html import format_html
 from django import forms
 from django.contrib.auth.forms import ReadOnlyPasswordHashField, SetPasswordForm
+from django.contrib.auth.hashers import check_password
 from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
 
-from .models import User
+from .models import User, PasswordHistory
 from .modelsComponents.app import App
 from .modelsComponents.permission import Permission
 from .modelsComponents.roles import Role, RolePermission
 from .modelsComponents.userRole import UserRole
+
+
+class NoReuseSetPasswordForm(SetPasswordForm):
+    """SetPasswordForm that rejects the user's last used password."""
+
+    def clean(self):
+        cleaned_data = super().clean()
+        password = cleaned_data.get('new_password1')
+        if password:
+            last = PasswordHistory.objects.filter(user=self.user).first()
+            if last and check_password(password, last.password):
+                self.add_error('new_password1', forms.ValidationError(
+                    "You cannot reuse the last password. Please choose a different one."
+                ))
+        return cleaned_data
 
 
 class ExpiringRoleFilter(admin.SimpleListFilter):
@@ -94,6 +110,7 @@ class UserCreationForm(forms.ModelForm):
     def save(self, commit=True):
         user = super().save(commit=False)
         user.set_password(self.cleaned_data['password1'])
+        user.must_change_password = True
         if commit:
             user.save()
             self.save_m2m()
@@ -168,16 +185,23 @@ class UserAdmin(DjangoUserAdmin):
             return HttpResponseRedirect(reverse('admin:userManagement_user_changelist'))
 
         if request.method == 'POST':
-            form = SetPasswordForm(user, request.POST)
+            form = NoReuseSetPasswordForm(user, request.POST)
             if form.is_valid():
                 try:
+                    # Record current password to history before overwriting it
+                    try:
+                        PasswordHistory.objects.create(user=user, password=user.password)
+                    except Exception:
+                        pass  # table may not exist yet if migration is pending
                     form.save()
-                    self.message_user(request, 'Password set successfully.', level=messages.SUCCESS)
+                    user.must_change_password = True
+                    user.save(update_fields=['must_change_password'])
+                    self.message_user(request, 'Password set successfully. The user will be required to change it on next login.', level=messages.SUCCESS)
                     return HttpResponseRedirect(reverse('admin:userManagement_user_change', args=[object_id]))
                 except Exception as e:
                     self.message_user(request, f'Failed to set password: {e}', level=messages.ERROR)
         else:
-            form = SetPasswordForm(user)
+            form = NoReuseSetPasswordForm(user)
 
         context = dict(
             self.admin_site.each_context(request),

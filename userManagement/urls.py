@@ -5,4 +5,5 @@ urlpatterns = [
     path('', views.signin, name='signin'),
     path('ajax/', views.signin_ajax, name='signin_ajax'),
     path('signout/', views.signout, name='signout'),
+    path('change-password/', views.force_password_change, name='force_password_change'),
 ]

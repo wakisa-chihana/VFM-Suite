@@ -95,6 +95,7 @@ class User(AbstractBaseUser, PermissionsMixin):
     )
     is_active = models.BooleanField(default=True)
     is_staff = models.BooleanField(default=False)
+    must_change_password = models.BooleanField(default=False)
     date_joined = models.DateTimeField(default=timezone.now)
     last_login = models.DateTimeField(blank=True, null=True)
 
@@ -177,4 +178,25 @@ class User(AbstractBaseUser, PermissionsMixin):
 
     def has_app_access(self, app_slug: str) -> bool:
         return app_slug in self._app_slugs
+
+
+# =========================================================
+# PASSWORD HISTORY
+# =========================================================
+
+class PasswordHistory(models.Model):
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name='password_history',
+    )
+    password = models.CharField(max_length=128)  # stores the hashed password
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        app_label = 'userManagement'
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f'PasswordHistory for {self.user} at {self.created_at}'
 

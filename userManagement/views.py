@@ -1,7 +1,10 @@
 import logging
 
 from django.contrib import messages
-from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth import authenticate, login, logout, update_session_auth_hash
+from django.contrib.auth.decorators import login_required
+from django.contrib.auth.forms import PasswordChangeForm
+from django.contrib.auth.hashers import check_password
 from django.http import JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
@@ -11,8 +14,25 @@ from django.views.decorators.http import require_POST
 
 from vfmSuite.rate_limit import rate_limit
 from .modelsComponents.Audit import LoginAttempt
+from .models import PasswordHistory
 
 logger = logging.getLogger(__name__)
+
+
+class NoReusePasswordChangeForm(PasswordChangeForm):
+    """Extends PasswordChangeForm to reject the user's last used password."""
+
+    def clean(self):
+        cleaned_data = super().clean()
+        password = cleaned_data.get('new_password1')
+        if password:
+            last = PasswordHistory.objects.filter(user=self.user).first()
+            if last and check_password(password, last.password):
+                from django import forms
+                self.add_error('new_password1', forms.ValidationError(
+                    "You cannot reuse your last password. Please choose a different one."
+                ))
+        return cleaned_data
 
 
 def _client_ip(request):
@@ -126,3 +146,36 @@ def signin_ajax(request):
 def signout(request):
     logout(request)
     return redirect("signin")
+
+
+@login_required
+def force_password_change(request):
+    if not request.user.must_change_password:
+        return redirect("vfmSuite_home")
+
+    if request.method == "POST":
+        form = NoReusePasswordChangeForm(request.user, request.POST)
+        if form.is_valid():
+            try:
+                PasswordHistory.objects.create(
+                    user=request.user,
+                    password=request.user.password,
+                )
+            except Exception:
+                pass
+            user = form.save()
+            user.must_change_password = False
+            user.save(update_fields=["must_change_password"])
+            update_session_auth_hash(request, user)
+            if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                return JsonResponse({'success': True, 'redirect_url': reverse('vfmSuite_home')})
+            messages.success(request, "Your password has been updated successfully.")
+            return redirect("vfmSuite_home")
+
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            field_errors = {field: errors.as_text() for field, errors in form.errors.items()}
+            return JsonResponse({'success': False, 'field_errors': field_errors}, status=400)
+    else:
+        form = NoReusePasswordChangeForm(request.user)
+
+    return render(request, "auth/force_password_change.html", {"form": form})

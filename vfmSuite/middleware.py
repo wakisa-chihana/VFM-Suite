@@ -5,6 +5,8 @@ import threading
 
 from django.conf import settings
 from django.http import JsonResponse
+from django.shortcuts import redirect
+from django.urls import reverse
 
 _thread_locals = threading.local()
 logger = logging.getLogger(__name__)
@@ -117,3 +119,33 @@ class ApiSecurityMiddleware:
 
 def get_current_user():
     return getattr(_thread_locals, "user", None)
+
+
+class ForcePasswordChangeMiddleware:
+    """Redirect authenticated users who must change their password."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+        self._exempt_prefixes = None
+
+    def _get_exempt_prefixes(self):
+        if self._exempt_prefixes is None:
+            self._exempt_prefixes = (
+                reverse('force_password_change'),
+                reverse('signout'),
+                '/admin.vfmsuite/',
+                '/static/',
+                '/favicon.ico',
+            )
+        return self._exempt_prefixes
+
+    def __call__(self, request):
+        user = getattr(request, 'user', None)
+        if (
+            user is not None
+            and user.is_authenticated
+            and getattr(user, 'must_change_password', False)
+            and not any(request.path.startswith(p) for p in self._get_exempt_prefixes())
+        ):
+            return redirect(reverse('force_password_change'))
+        return self.get_response(request)
