@@ -13,6 +13,7 @@ from .modelsComponents.app import App
 from .modelsComponents.permission import Permission
 from .modelsComponents.roles import Role, RolePermission
 from .modelsComponents.userRole import UserRole
+from .modelsComponents.Audit import LoginAttempt
 
 
 class NoReuseSetPasswordForm(SetPasswordForm):
@@ -411,3 +412,25 @@ class UserRoleAdmin(admin.ModelAdmin):
             return format_html('{}', obj.expires_at.strftime('%b %d, %Y'))
         return format_html('<em>Permanent</em>')
     expires_at_display.short_description = 'Expires'
+
+
+@admin.register(LoginAttempt)
+class LoginAttemptAdmin(admin.ModelAdmin):
+    list_display = ('username', 'ip_address', 'success', 'failure_reason', 'locked_badge', 'locked_reason', 'attempted_at')
+    list_filter = ('success', 'is_locked', 'attempted_at')
+    search_fields = ('username', 'ip_address', 'failure_reason', 'locked_reason')
+    readonly_fields = ('username', 'ip_address', 'user_agent', 'path', 'success', 'failure_reason', 'is_locked', 'locked_reason', 'attempted_at')
+    ordering = ('-attempted_at',)
+    date_hierarchy = 'attempted_at'
+
+    def locked_badge(self, obj):
+        if obj.is_locked:
+            return format_html('<span style="background-color: #dc3545; color: white; padding: 3px 8px; border-radius: 3px; font-weight: bold;">Locked</span>')
+        return format_html('<span style="color: #6c757d;">—</span>')
+    locked_badge.short_description = 'Locked'
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False

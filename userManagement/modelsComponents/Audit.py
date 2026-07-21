@@ -14,6 +14,8 @@ class LoginAttempt(models.Model):
     path = models.CharField(max_length=255, blank=True)
     success = models.BooleanField(default=False, db_index=True)
     failure_reason = models.CharField(max_length=120, blank=True)
+    is_locked = models.BooleanField(default=False, db_index=True)
+    locked_reason = models.CharField(max_length=255, blank=True)
     attempted_at = models.DateTimeField(default=timezone.now, db_index=True)
 
     class Meta:

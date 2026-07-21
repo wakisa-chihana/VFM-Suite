@@ -72,6 +72,16 @@ def _authenticate_signin_request(request):
         attempted_at__gte=lockout_window,
     ).count()
     if failed_attempts >= 6:
+        LoginAttempt.objects.create(
+            username=username[:150],
+            ip_address=_client_ip(request),
+            user_agent=request.META.get('HTTP_USER_AGENT', '')[:500],
+            path=request.path[:255],
+            success=False,
+            failure_reason='account_locked',
+            is_locked=True,
+            locked_reason='Too many failed login attempts (6 in 30 minutes)',
+        )
         return 'locked', next_url, username
 
     user = authenticate(request, username=username, password=password)
