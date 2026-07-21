@@ -1345,6 +1345,7 @@ class BatchDraftNamePreviewView(View):
             return JsonResponse({'success': False, 'error': str(e)}, status=400)
 
 
+@method_decorator(login_required, name='dispatch')
 class BatchDraftSaveView(View):
     """Save or auto-save draft metadata to the existing batch record."""
 
@@ -1905,6 +1906,8 @@ def api_batch_export(request):
     """Export the current filtered batch list as CSV."""
     try:
         if request.GET.get('auth_status') is not None or request.GET.get('type') is not None:
+            if not is_batch_approver(request.user):
+                return JsonResponse({'success': False, 'error': 'Forbidden'}, status=403)
             qs = Batch.objects.all().select_related('created_by').prefetch_related(
                 'approval_groups__members__user',
                 't24_submissions',
@@ -2290,16 +2293,18 @@ def api_batch_reject(request, batch_id):
     """API endpoint: POST /api/batches/{id}/reject/"""
     if request.method != 'POST':
         return JsonResponse({'success': False, 'error': 'POST method required'}, status=405)
+    if not is_batch_approver(request.user):
+        return JsonResponse({'success': False, 'error': 'You are not configured as an active batch approver.'}, status=403)
     try:
         batch = Batch.objects.get(id=batch_id)
-        
+
         # Check if user has any pending approval in this batch
         unapproved_members = BatchApprovalMember.objects.filter(
-            approval_group__batch=batch, 
-            user=request.user, 
+            approval_group__batch=batch,
+            user=request.user,
             has_approved=False
         )
-        
+
         if not unapproved_members.exists():
             return JsonResponse({'success': False, 'error': 'No pending approval found for this batch'}, status=442)
         

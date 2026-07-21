@@ -8,6 +8,7 @@ from django.contrib.auth.hashers import check_password
 from django.http import JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.html import escape
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.csrf import ensure_csrf_cookie
@@ -62,11 +63,13 @@ def _authenticate_signin_request(request):
     remember_me = request.POST.get("remember") == "on"
     next_url = _safe_next_url(request)
 
-    # Check for account lockout (6 failed attempts)
+    # Check for account lockout (6 failed attempts in the last 30 minutes)
+    lockout_window = timezone.now() - timezone.timedelta(minutes=30)
     failed_attempts = LoginAttempt.objects.filter(
         username=username[:150],
         success=False,
         failure_reason='invalid_credentials',
+        attempted_at__gte=lockout_window,
     ).count()
     if failed_attempts >= 6:
         return 'locked', next_url, username

@@ -175,7 +175,16 @@ def _get_ssh_client():
         logger.debug("T24 SSH: disabled algorithms: %s", disabled_algorithms)
 
     client = paramiko.SSHClient()
-    client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+    known_hosts_file = _env('T24_SSH_KNOWN_HOSTS_FILE', '')
+    if known_hosts_file:
+        client.load_host_keys(known_hosts_file)
+        client.set_missing_host_key_policy(paramiko.RejectPolicy())
+    else:
+        logger.warning(
+            'T24_SSH_KNOWN_HOSTS_FILE is not set; host key verification is disabled. '
+            'Set T24_SSH_KNOWN_HOSTS_FILE in .env to enable MITM protection.'
+        )
+        client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
 
     connect_kwargs: Dict = dict(
         hostname=host,
