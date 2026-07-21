@@ -2,238 +2,289 @@
 
 {% load humanize %}
 
-{% block title %}Dashboard Batch Processing{% endblock %}
+{% block title %}Settings Batch Processing{% endblock %}
 
 {% block content %}
-<div class="max-w-5xl mx-auto">
 
-    <!-- Page heading -->
-    <div class="flex items-center justify-between mb-6">
-        <h1 class="text-2xl font-semibold text-gray-900">Settings</h1>
-        <button class="p-2 rounded-lg hover:bg-gray-100 text-gray-400">
-            <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
-                <path d="M10 6a2 2 0 110-4 2 2 0 010 4zM10 12a2 2 0 110-4 2 2 0 010 4zM10 18a2 2 0 110-4 2 2 0 010 4z"/>
-            </svg>
-        </button>
+<div class="bdp-root min-h-screen px-4 py-6 md:px-8 max-w-350 mx-auto transition-colors duration-300">
+
+<style>
+
+@keyframes highEndPanelEntrance {
+  0% { opacity: 0; transform: translateY(24px) scale(0.985); filter: blur(6px); }
+  100% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+}
+@keyframes complexElementReveal {
+  0% { opacity: 0; transform: translateY(10px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+.animate-panel-run { animation: highEndPanelEntrance 900ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.animate-element-run { animation: complexElementReveal 700ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+
+/* ── Root / page ── */
+.bdp-root { background:white; font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif; color: #1a1a18; }
+.dark .bdp-root { background: #0f0f0e; color: #f0efec; }
+
+/* ── Card / panel ── */
+.bdp-card { position: relative; background: #ffffff; border: 1px solid #e8e7e2; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.03); overflow: hidden; }
+.dark .bdp-card { background: #141413; border-color: #2a2a27; }
+.bdp-card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 18px; background: linear-gradient(to bottom, #faf9f7, #f5f4f1); border-bottom: 1px solid #e8e7e2; flex-wrap: wrap; }
+.dark .bdp-card-head { background: linear-gradient(to bottom, #1a1a18, #161615); border-color: #2a2a27; }
+.bdp-card-body { padding: 18px; }
+
+.bdp-title-wrap { display: flex; align-items: center; gap: 9px; }
+.bdp-icon { width: 28px; height: 28px; border-radius: 8px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; box-shadow: inset 0 1px 1px rgba(0,0,0,0.05); }
+.bdp-icon svg { width: 14px; height: 14px; }
+.icon-orange { background: #fef1e6; color: #c2410c; }
+.icon-blue   { background: #e8f2fd; color: #1e6fbf; }
+.icon-violet { background: #f0ecff; color: #6340c0; }
+.icon-amber  { background: #fef3e0; color: #c07800; }
+.icon-slate  { background: #eef1f4; color: #52606d; }
+.icon-green  { background: #edfbf4; color: #1a7a4a; }
+.dark .icon-orange { background: #2a1608; color: #ff9552; }
+.dark .icon-blue   { background: #0a1f3a; color: #60a8f0; }
+.dark .icon-violet { background: #1a1028; color: #a080f0; }
+.dark .icon-amber  { background: #2a2200; color: #f0c060; }
+.dark .icon-slate  { background: #1c2128; color: #9aa7b5; }
+.dark .icon-green  { background: #002a14; color: #40d080; }
+
+.bdp-eyebrow { font-size: 10px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: #777771; background: #f0efe8; border: 1px solid #e2e1dc; padding: 3px 10px; border-radius: 20px; white-space: nowrap; }
+.dark .bdp-eyebrow { color: #999994; background: #1e1e1c; border-color: #333330; }
+.bdp-label { font-size: 9px; color: #aaa9a4; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 3px; font-weight: 600; }
+.bdp-value { font-size: 13px; font-weight: 700; color: #1a1a18; }
+.dark .bdp-value { color: #f0efec; }
+
+/* ── Pills ── */
+.bdp-pill { display: inline-flex; align-items: center; gap: 4px; font-size: 9px; font-weight: 700; padding: 2px 8px; border-radius: 20px; }
+.bdp-pill-green { background: #edfbf4; color: #1a7a4a; } .dark .bdp-pill-green { background: #002a14; color: #40d080; }
+.bdp-pill-zinc  { background: #f0efe8; color: #777771; } .dark .bdp-pill-zinc  { background: #1e1e1c; color: #999994; }
+
+/* ── Buttons ── */
+.bdp-btn { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 14px; font-size: 11px; font-weight: 500; border-radius: 7px; cursor: pointer; font-family: inherit; white-space: nowrap; transition: all 0.12s cubic-bezier(0.16, 1, 0.3, 1); user-select: none; text-decoration: none; line-height: 1; border: 1px solid transparent; }
+.bdp-btn svg { width: 12px; height: 12px; flex-shrink: 0; }
+.bdp-btn-ghost { background: linear-gradient(to bottom, #ffffff, #f4f4f5); color: #3f3f46; border: 1px solid #d4d4d8; box-shadow: 0 1.5px 2px rgba(0,0,0,0.06), inset 0 1px 0 rgba(255,255,255,0.9); }
+.dark .bdp-btn-ghost { background: linear-gradient(to bottom, #3f3f46, #27272a); color: #e4e4e7; border-color: #52525b; box-shadow: 0 1.5px 2px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.05); }
+.bdp-btn-ghost:hover { background: linear-gradient(to bottom, #ffffff, #e4e4e7); border-color: #a1a1aa; transform: translateY(-1px); box-shadow: 0 3px 8px rgba(0,0,0,0.08), inset 0 1px 0 rgba(255,255,255,0.9); }
+.dark .bdp-btn-ghost:hover { background: linear-gradient(to bottom, #52525b, #3f3f46); border-color: #71717a; }
+.bdp-btn-ghost:active { transform: translateY(1px); }
+.bdp-btn-orange { background: linear-gradient(to bottom, #f97316, #ea580c, #dc4a08); color: #fff; border: 1px solid #c2410c; border-top-color: rgba(251,146,60,0.35); box-shadow: 0 2px 4px rgba(234,88,12,0.25), 0 1px 0 rgba(0,0,0,0.08), inset 0 1px 0 rgba(255,255,255,0.25); }
+.dark .bdp-btn-orange { background: linear-gradient(to bottom, #ea580c, #c2410c, #9a3412); border-color: #9a3412; border-top-color: rgba(251,146,60,0.45); }
+.bdp-btn-orange:hover { filter: brightness(1.06); transform: translateY(-1px); box-shadow: 0 4px 12px rgba(234,88,12,0.35), inset 0 1px 0 rgba(255,255,255,0.25); }
+.bdp-btn-orange:active { transform: translateY(1px); box-shadow: inset 0 2px 4px rgba(0,0,0,0.3); }
+
+/* ── Top rail ── */
+.bdp-crumb { font-size: 10px; letter-spacing: 0.05em; font-weight: 700; color: #aaa9a4; }
+.bdp-crumb .dot { width: 4px; height: 4px; border-radius: 999px; background: #f97316; display: inline-block; margin: 0 5px; vertical-align: middle; }
+.bdp-h1 { font-size: 15px; font-weight: 700; color: #1a1a18; letter-spacing: -0.01em; }
+.dark .bdp-h1 { color: #f0efec; }
+.bdp-ref { font-size: 11px; font-family: ui-monospace, monospace; color: #888884; background: #f0efe8; padding: 2px 7px; border-radius: 6px; }
+.dark .bdp-ref { background: #1e1e1c; color: #999994; }
+
+/* ── Tabs ── */
+.bdp-tabs-bar { background: #faf9f7; border-bottom: 1px solid #e8e7e2; }
+.dark .bdp-tabs-bar { background: #171716; border-color: #2a2a27; }
+.bdp-tab-btn { padding: 13px 18px; font-size: 11px; font-weight: 600; border-bottom: 2px solid transparent; color: #888884; transition: all 0.2s ease; cursor: pointer; background: none; font-family: inherit; display: inline-flex; align-items: center; gap: 7px; }
+.dark .bdp-tab-btn { color: #78766f; }
+.bdp-tab-btn:hover { color: #1a1a18; } .dark .bdp-tab-btn:hover { color: #d4d4d0; }
+.bdp-tab-btn.active { color: #ea580c; border-bottom-color: #ea580c; } .dark .bdp-tab-btn.active { color: #ff9552; border-bottom-color: #ff9552; }
+
+/* ── Form fields ── */
+.bdp-input { border: 1px solid #e2e1dc; border-radius: 8px; padding: 7px 11px; font-size: 12px; color: #1a1a18; background: #ffffff; font-family: ui-monospace, monospace; }
+.dark .bdp-input { background: #1a1a18; border-color: #333330; color: #f0efec; }
+.bdp-select { border: 1px solid #e2e1dc; border-radius: 8px; padding: 8px 34px 8px 12px; font-size: 12px; color: #1a1a18; background: #ffffff; appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23888884' stroke-width='2'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='m19.5 8.25-7.5 7.5-7.5-7.5'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 10px center; }
+.dark .bdp-select { background-color: #1a1a18; border-color: #333330; color: #f0efec; }
+
+/* ── Option tiles (dashboard charts / cookie banner) ── */
+.bdp-option { position: relative; display: block; border: 1.5px solid #e2e1dc; border-radius: 10px; overflow: hidden; cursor: pointer; transition: all 0.15s ease; background: #fff; }
+.dark .bdp-option { border-color: #333330; background: #141413; }
+.bdp-option:hover { border-color: #f0c19a; }
+.bdp-option.is-selected { border-color: #ea580c; box-shadow: 0 0 0 3px rgba(234,88,12,0.12); }
+.bdp-option-check { position: absolute; top: 8px; right: 8px; width: 18px; height: 18px; border-radius: 999px; background: #ea580c; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 5px rgba(234,88,12,0.35); }
+.bdp-option-preview { background: #faf9f7; padding: 12px; }
+.dark .bdp-option-preview { background: #171716; }
+.bdp-option-info { padding: 10px 12px; text-align: left; }
+.bdp-option-title { font-size: 11.5px; font-weight: 700; color: #1a1a18; }
+.dark .bdp-option-title { color: #f0efec; }
+.bdp-option-desc { font-size: 10px; color: #aaa9a4; margin-top: 1px; }
+
+.bdp-row-divider { border-bottom: 1px solid #f0efe8; }
+.dark .bdp-row-divider { border-color: #1e1e1c; }
+
+</style>
+
+
+
+<!-- ═══ MAIN CARD (TABS + SECTIONS) ═══ -->
+<div class="animate-panel-run bdp-card">
+
+  <div class="bdp-tabs-bar" role="tablist" aria-label="Settings tabs">
+    <div class="flex items-center px-3">
+      <button type="button" class="bdp-tab-btn">Account</button>
+      <button type="button" class="bdp-tab-btn">Profile</button>
+      <button type="button" class="bdp-tab-btn">Security</button>
+      <button type="button" class="bdp-tab-btn active">Appearance</button>
+      <button type="button" class="bdp-tab-btn">Notifications</button>
     </div>
+  </div>
 
-    <!-- Tabs -->
-    <div class="border-b border-gray-200 mb-8">
-        <nav class="flex gap-6 text-sm">
-            <a href="#" class="pb-3 text-gray-400 hover:text-gray-600">Account</a>
-            <a href="#" class="pb-3 text-gray-400 hover:text-gray-600">Profile</a>
-            <a href="#" class="pb-3 text-gray-400 hover:text-gray-600">Security</a>
-            <a href="#" class="pb-3 text-gray-900 font-medium border-b-2 border-gray-900">Appearance</a>
-            <a href="#" class="pb-3 text-gray-400 hover:text-gray-600">Notifications</a>
-            <a href="#" class="pb-3 text-gray-400 hover:text-gray-600">Billing</a>
-            <a href="#" class="pb-3 text-gray-400 hover:text-gray-600">Integrations</a>
-        </nav>
+  <!-- Brand color -->
+  <div class="bdp-card-head bdp-row-divider" style="background:none;border-bottom:1px solid #f0efe8;">
+    <div class="bdp-title-wrap">
+      <div class="bdp-icon icon-orange"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9.53 16.122a3 3 0 0 0-5.78 1.128 2.25 2.25 0 0 1-2.4 2.245 4.5 4.5 0 0 0 8.4-2.245c0-.399-.078-.78-.22-1.128Zm0 0a15.998 15.998 0 0 0 3.388-1.62m-5.043-.025a15.994 15.994 0 0 1 1.622-3.395m3.42 3.42a15.995 15.995 0 0 0 4.764-4.648l3.876-5.814a1.151 1.151 0 0 0-1.597-1.597L14.146 6.32a15.996 15.996 0 0 0-4.649 4.763m3.42 3.42a6.776 6.776 0 0 0-3.42-3.42"/></svg></div>
+      <div>
+        <div class="bdp-value">Brand color</div>
+        <div class="text-[10px]" style="color:#aaa9a4;">Select or customize your brand color.</div>
+      </div>
     </div>
-
-    <!-- Section header -->
-    <div class="flex items-start justify-between mb-6">
-        <div>
-            <h2 class="text-base font-semibold text-gray-900">Appearance</h2>
-            <p class="text-sm text-gray-500 mt-1">Change how your public dashboard looks and feels.</p>
-        </div>
-        <a href="#" class="text-sm text-gray-500 hover:text-gray-700 flex items-center gap-1">
-            dashboard.untitledui.com
-            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/>
-            </svg>
-        </a>
+  </div>
+  <div class="bdp-card-body bdp-row-divider">
+    <div class="flex items-center gap-2">
+      <span class="w-9 h-9 rounded-lg" style="background:#EA580C;border:1px solid #e2e1dc;"></span>
+      <input type="text" value="#EA580C" class="bdp-input w-32">
     </div>
+  </div>
 
-    <hr class="border-gray-200 mb-6">
-
-    <!-- Brand color -->
-    <div class="grid grid-cols-3 gap-6 py-6 border-b border-gray-200">
-        <div>
-            <h3 class="text-sm font-medium text-gray-900">Brand color</h3>
-            <p class="text-sm text-gray-500 mt-1">Select or customize your brand color.</p>
-        </div>
-        <div class="col-span-2 flex items-center gap-2">
-            <span class="w-9 h-9 rounded-lg bg-indigo-600 border border-gray-200"></span>
-            <input type="text" value="#444CE7" class="w-32 border border-gray-300 rounded-lg px-3 py-2 text-sm text-gray-700">
-        </div>
+  <!-- Dashboard charts -->
+  <div class="bdp-card-head bdp-row-divider" style="background:none;border-bottom:1px solid #f0efe8;">
+    <div class="bdp-title-wrap">
+      <div class="bdp-icon icon-blue"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 0 1 3 19.875v-6.75ZM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V8.625ZM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V4.125Z"/></svg></div>
+      <div>
+        <div class="bdp-value">Dashboard charts</div>
+        <div class="text-[10px]" style="color:#aaa9a4;">How charts are displayed. <a href="#" style="color:#c2410c;font-weight:600;">View examples</a></div>
+      </div>
     </div>
+  </div>
+  <div class="bdp-card-body bdp-row-divider">
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
 
-    <!-- Dashboard charts -->
-    <div class="grid grid-cols-3 gap-6 py-6 border-b border-gray-200">
-        <div>
-            <h3 class="text-sm font-medium text-gray-900">Dashboard charts</h3>
-            <p class="text-sm text-gray-500 mt-1">How charts are displayed.</p>
-            <a href="#" class="text-sm text-indigo-600 font-medium mt-1 inline-block">View examples</a>
+      <label class="bdp-option is-selected">
+        <span class="bdp-option-check"><svg width="10" height="10" fill="none" stroke="#fff" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg></span>
+        <div class="bdp-option-preview">
+          <div class="flex gap-1 mb-2"><span class="w-1.5 h-1.5 rounded-full" style="background:#f0c5c5;"></span><span class="w-1.5 h-1.5 rounded-full" style="background:#f0dfa0;"></span><span class="w-1.5 h-1.5 rounded-full" style="background:#b8e8c8;"></span></div>
+          <div style="background:#fff;border-radius:7px;padding:8px;box-shadow:0 1px 2px rgba(0,0,0,0.05);">
+            <p class="text-[10px] font-bold mb-1" style="color:#333330;">Dashboard</p>
+            <svg viewBox="0 0 100 30" class="w-full h-8"><polyline points="0,20 15,15 30,22 45,10 60,18 75,8 100,14" fill="none" stroke="#f97316" stroke-width="2"/></svg>
+          </div>
         </div>
-        <div class="col-span-2 grid grid-cols-3 gap-4">
-
-            <!-- Default (selected) -->
-            <label class="relative block rounded-xl border-2 border-indigo-600 overflow-hidden cursor-pointer">
-                <span class="absolute top-2 right-2 w-5 h-5 bg-indigo-600 rounded-full flex items-center justify-center">
-                    <svg class="w-3 h-3 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"/>
-                    </svg>
-                </span>
-                <div class="bg-gray-50 p-3">
-                    <div class="bg-white rounded-lg shadow-sm p-2">
-                        <div class="flex gap-1 mb-2">
-                            <span class="w-1.5 h-1.5 rounded-full bg-red-300"></span>
-                            <span class="w-1.5 h-1.5 rounded-full bg-yellow-300"></span>
-                            <span class="w-1.5 h-1.5 rounded-full bg-green-300"></span>
-                        </div>
-                        <p class="text-[10px] font-medium text-gray-700 mb-1">Dashboard</p>
-                        <svg viewBox="0 0 100 30" class="w-full h-8">
-                            <polyline points="0,20 15,15 30,22 45,10 60,18 75,8 100,14" fill="none" stroke="#818CF8" stroke-width="2"/>
-                        </svg>
-                    </div>
-                </div>
-                <div class="px-3 py-2 text-left">
-                    <p class="text-sm font-medium text-gray-900">Default</p>
-                    <p class="text-xs text-gray-500">Default company branding.</p>
-                </div>
-                <input type="radio" name="dashboard_charts" value="default" checked class="sr-only">
-            </label>
-
-            <!-- Simplified -->
-            <label class="relative block rounded-xl border border-gray-200 overflow-hidden cursor-pointer">
-                <div class="bg-gray-50 p-3">
-                    <div class="bg-white rounded-lg shadow-sm p-2">
-                        <div class="flex gap-1 mb-2">
-                            <span class="w-1.5 h-1.5 rounded-full bg-red-300"></span>
-                            <span class="w-1.5 h-1.5 rounded-full bg-yellow-300"></span>
-                            <span class="w-1.5 h-1.5 rounded-full bg-green-300"></span>
-                        </div>
-                        <p class="text-[10px] font-medium text-gray-700 mb-1">Dashboard</p>
-                        <svg viewBox="0 0 100 30" class="w-full h-8">
-                            <polyline points="0,10 10,20 20,6 30,18 40,12 50,24 60,8 70,16 80,4 90,20 100,10" fill="none" stroke="#9CA3AF" stroke-width="1.5"/>
-                        </svg>
-                    </div>
-                </div>
-                <div class="px-3 py-2 text-left">
-                    <p class="text-sm font-medium text-gray-900">Simplified</p>
-                    <p class="text-xs text-gray-500">Minimal and modern.</p>
-                </div>
-                <input type="radio" name="dashboard_charts" value="simplified" class="sr-only">
-            </label>
-
-            <!-- Custom CSS -->
-            <label class="relative block rounded-xl border border-gray-200 overflow-hidden cursor-pointer">
-                <div class="bg-gray-800 p-3 relative">
-                    <div class="opacity-40">
-                        <div class="flex gap-1 mb-2">
-                            <span class="w-1.5 h-1.5 rounded-full bg-gray-500"></span>
-                            <span class="w-1.5 h-1.5 rounded-full bg-gray-500"></span>
-                            <span class="w-1.5 h-1.5 rounded-full bg-gray-500"></span>
-                        </div>
-                        <div class="h-2 w-10 bg-indigo-400 rounded mb-2"></div>
-                        <div class="h-8 bg-gray-700 rounded"></div>
-                    </div>
-                    <span class="absolute inset-0 flex items-center justify-center">
-                        <span class="bg-white text-gray-800 text-xs font-medium px-2 py-1 rounded-md shadow flex items-center gap-1">
-                            &lt;&gt; Edit CSS
-                        </span>
-                    </span>
-                </div>
-                <div class="px-3 py-2 text-left">
-                    <p class="text-sm font-medium text-gray-900">Custom CSS</p>
-                    <p class="text-xs text-gray-500">Manage styling with CSS.</p>
-                </div>
-                <input type="radio" name="dashboard_charts" value="custom" class="sr-only">
-            </label>
-
+        <div class="bdp-option-info">
+          <div class="bdp-option-title">Default</div>
+          <div class="bdp-option-desc">Default company branding.</div>
         </div>
+        <input type="radio" name="dashboard_charts" value="default" checked class="sr-only">
+      </label>
+
+      <label class="bdp-option">
+        <div class="bdp-option-preview">
+          <div class="flex gap-1 mb-2"><span class="w-1.5 h-1.5 rounded-full" style="background:#f0c5c5;"></span><span class="w-1.5 h-1.5 rounded-full" style="background:#f0dfa0;"></span><span class="w-1.5 h-1.5 rounded-full" style="background:#b8e8c8;"></span></div>
+          <div style="background:#fff;border-radius:7px;padding:8px;box-shadow:0 1px 2px rgba(0,0,0,0.05);">
+            <p class="text-[10px] font-bold mb-1" style="color:#333330;">Dashboard</p>
+            <svg viewBox="0 0 100 30" class="w-full h-8"><polyline points="0,10 10,20 20,6 30,18 40,12 50,24 60,8 70,16 80,4 90,20 100,10" fill="none" stroke="#aaa9a4" stroke-width="1.5"/></svg>
+          </div>
+        </div>
+        <div class="bdp-option-info">
+          <div class="bdp-option-title">Simplified</div>
+          <div class="bdp-option-desc">Minimal and modern.</div>
+        </div>
+        <input type="radio" name="dashboard_charts" value="simplified" class="sr-only">
+      </label>
+
+      <label class="bdp-option">
+        <div class="bdp-option-preview" style="background:#1a1a18;position:relative;">
+          <div style="opacity:0.4;">
+            <div class="flex gap-1 mb-2"><span class="w-1.5 h-1.5 rounded-full" style="background:#54534d;"></span><span class="w-1.5 h-1.5 rounded-full" style="background:#54534d;"></span><span class="w-1.5 h-1.5 rounded-full" style="background:#54534d;"></span></div>
+            <div style="height:8px;width:40px;background:#f97316;border-radius:4px;margin-bottom:8px;"></div>
+            <div style="height:32px;background:#2a2a27;border-radius:4px;"></div>
+          </div>
+          <span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;">
+            <span style="background:#fff;color:#1a1a18;font-size:10px;font-weight:700;padding:4px 8px;border-radius:6px;box-shadow:0 2px 5px rgba(0,0,0,0.2);">&lt;&gt; Edit CSS</span>
+          </span>
+        </div>
+        <div class="bdp-option-info">
+          <div class="bdp-option-title">Custom CSS</div>
+          <div class="bdp-option-desc">Manage styling with CSS.</div>
+        </div>
+        <input type="radio" name="dashboard_charts" value="custom" class="sr-only">
+      </label>
+
     </div>
+  </div>
 
-    <!-- Language -->
-    <div class="grid grid-cols-3 gap-6 py-6 border-b border-gray-200">
-        <div>
-            <h3 class="text-sm font-medium text-gray-900">Language</h3>
-            <p class="text-sm text-gray-500 mt-1">Default language for public dashboard.</p>
-        </div>
-        <div class="col-span-2">
-            <select class="w-full max-w-xs border border-gray-300 rounded-lg px-3 py-2 text-sm text-gray-700">
-                <option>🇬🇧 English (UK)</option>
-                <option>🇺🇸 English (US)</option>
-            </select>
-        </div>
+  <!-- Language -->
+  <div class="bdp-card-head bdp-row-divider" style="background:none;border-bottom:1px solid #f0efe8;">
+    <div class="bdp-title-wrap">
+      <div class="bdp-icon icon-violet"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 21l5.25-11.25L21 21m-9-3h7.5M3 5.621a48.474 48.474 0 0 1 6-.371m0 0c1.12 0 2.233.038 3.334.114M9 5.25V3m3.334 2.364C11.176 10.658 7.69 15.08 3 17.502m6.334-12.138a48.283 48.283 0 0 1 5.665 0M6.75 17.502c1.664-2.502 3.334-6.088 3.334-6.088"/></svg></div>
+      <div>
+        <div class="bdp-value">Language</div>
+        <div class="text-[10px]" style="color:#aaa9a4;">Default language for public dashboard.</div>
+      </div>
     </div>
+  </div>
+  <div class="bdp-card-body bdp-row-divider">
+    <select class="bdp-select w-full max-w-xs">
+      <option>🇬🇧 English (UK)</option>
+      <option>🇺🇸 English (US)</option>
+    </select>
+  </div>
 
-    <!-- Cookie banner -->
-    <div class="grid grid-cols-3 gap-6 py-6 border-b border-gray-200">
-        <div>
-            <h3 class="text-sm font-medium text-gray-900">Cookie banner</h3>
-            <p class="text-sm text-gray-500 mt-1">Display cookie banners to visitors.</p>
-            <a href="#" class="text-sm text-indigo-600 font-medium mt-1 inline-block">View examples</a>
-        </div>
-        <div class="col-span-2 grid grid-cols-3 gap-4">
-
-            <!-- Default (selected) -->
-            <label class="relative block rounded-xl border-2 border-indigo-600 overflow-hidden cursor-pointer">
-                <span class="absolute top-2 right-2 w-5 h-5 bg-indigo-600 rounded-full flex items-center justify-center">
-                    <svg class="w-3 h-3 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"/>
-                    </svg>
-                </span>
-                <div class="bg-gray-50 p-3 h-24 flex flex-col justify-between">
-                    <div class="flex gap-1">
-                        <span class="w-1.5 h-1.5 rounded-full bg-red-300"></span>
-                        <span class="w-1.5 h-1.5 rounded-full bg-yellow-300"></span>
-                        <span class="w-1.5 h-1.5 rounded-full bg-green-300"></span>
-                    </div>
-                    <div class="bg-white rounded-md shadow-sm h-8"></div>
-                </div>
-                <div class="px-3 py-2 text-left">
-                    <p class="text-sm font-medium text-gray-900">Default</p>
-                    <p class="text-xs text-gray-500">Cookie controls for visitors.</p>
-                </div>
-                <input type="radio" name="cookie_banner" value="default" checked class="sr-only">
-            </label>
-
-            <!-- Simplified -->
-            <label class="relative block rounded-xl border border-gray-200 overflow-hidden cursor-pointer">
-                <div class="bg-gray-50 p-3 h-24 flex flex-col justify-between">
-                    <div class="flex gap-1">
-                        <span class="w-1.5 h-1.5 rounded-full bg-red-300"></span>
-                        <span class="w-1.5 h-1.5 rounded-full bg-yellow-300"></span>
-                        <span class="w-1.5 h-1.5 rounded-full bg-green-300"></span>
-                    </div>
-                    <div class="bg-white rounded-md shadow-sm h-4 w-2/3"></div>
-                </div>
-                <div class="px-3 py-2 text-left">
-                    <p class="text-sm font-medium text-gray-900">Simplified</p>
-                    <p class="text-xs text-gray-500">Show a simplified banner.</p>
-                </div>
-                <input type="radio" name="cookie_banner" value="simplified" class="sr-only">
-            </label>
-
-            <!-- None -->
-            <label class="relative block rounded-xl border border-gray-200 overflow-hidden cursor-pointer">
-                <div class="bg-gray-50 p-3 h-24 flex flex-col justify-between">
-                    <div class="flex gap-1">
-                        <span class="w-1.5 h-1.5 rounded-full bg-red-300"></span>
-                        <span class="w-1.5 h-1.5 rounded-full bg-yellow-300"></span>
-                        <span class="w-1.5 h-1.5 rounded-full bg-green-300"></span>
-                    </div>
-                </div>
-                <div class="px-3 py-2 text-left">
-                    <p class="text-sm font-medium text-gray-900">None</p>
-                    <p class="text-xs text-gray-500">Don't show any banners.</p>
-                </div>
-                <input type="radio" name="cookie_banner" value="none" class="sr-only">
-            </label>
-
-        </div>
+  <!-- Cookie banner -->
+  <div class="bdp-card-head" style="background:none;border-bottom:1px solid #f0efe8;">
+    <div class="bdp-title-wrap">
+      <div class="bdp-icon icon-amber"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 12.75V12A9 9 0 1 0 9.75 20.937M15 9.75l-3 3m0 0-3-3m3 3V2.25"/></svg></div>
+      <div>
+        <div class="bdp-value">Cookie banner</div>
+        <div class="text-[10px]" style="color:#aaa9a4;">Display cookie banners to visitors. <a href="#" style="color:#c2410c;font-weight:600;">View examples</a></div>
+      </div>
     </div>
+  </div>
+  <div class="bdp-card-body">
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
 
-    <!-- Actions -->
-    <div class="flex justify-end gap-3 pt-6">
-        <button type="button" class="px-4 py-2 text-sm font-medium text-gray-700 border border-gray-300 rounded-lg hover:bg-gray-50">
-            Cancel
-        </button>
-        <button type="submit" class="px-4 py-2 text-sm font-medium text-white bg-indigo-600 rounded-lg hover:bg-indigo-700">
-            Save changes
-        </button>
+      <label class="bdp-option is-selected">
+        <span class="bdp-option-check"><svg width="10" height="10" fill="none" stroke="#fff" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg></span>
+        <div class="bdp-option-preview" style="height:96px;display:flex;flex-direction:column;justify-content:space-between;">
+          <div class="flex gap-1"><span class="w-1.5 h-1.5 rounded-full" style="background:#f0c5c5;"></span><span class="w-1.5 h-1.5 rounded-full" style="background:#f0dfa0;"></span><span class="w-1.5 h-1.5 rounded-full" style="background:#b8e8c8;"></span></div>
+          <div style="background:#fff;border-radius:6px;height:30px;box-shadow:0 1px 2px rgba(0,0,0,0.05);"></div>
+        </div>
+        <div class="bdp-option-info">
+          <div class="bdp-option-title">Default</div>
+          <div class="bdp-option-desc">Cookie controls for visitors.</div>
+        </div>
+        <input type="radio" name="cookie_banner" value="default" checked class="sr-only">
+      </label>
+
+      <label class="bdp-option">
+        <div class="bdp-option-preview" style="height:96px;display:flex;flex-direction:column;justify-content:space-between;">
+          <div class="flex gap-1"><span class="w-1.5 h-1.5 rounded-full" style="background:#f0c5c5;"></span><span class="w-1.5 h-1.5 rounded-full" style="background:#f0dfa0;"></span><span class="w-1.5 h-1.5 rounded-full" style="background:#b8e8c8;"></span></div>
+          <div style="background:#fff;border-radius:6px;height:14px;width:65%;box-shadow:0 1px 2px rgba(0,0,0,0.05);"></div>
+        </div>
+        <div class="bdp-option-info">
+          <div class="bdp-option-title">Simplified</div>
+          <div class="bdp-option-desc">Show a simplified banner.</div>
+        </div>
+        <input type="radio" name="cookie_banner" value="simplified" class="sr-only">
+      </label>
+
+      <label class="bdp-option">
+        <div class="bdp-option-preview" style="height:96px;display:flex;flex-direction:column;justify-content:space-between;">
+          <div class="flex gap-1"><span class="w-1.5 h-1.5 rounded-full" style="background:#f0c5c5;"></span><span class="w-1.5 h-1.5 rounded-full" style="background:#f0dfa0;"></span><span class="w-1.5 h-1.5 rounded-full" style="background:#b8e8c8;"></span></div>
+        </div>
+        <div class="bdp-option-info">
+          <div class="bdp-option-title">None</div>
+          <div class="bdp-option-desc">Don't show any banners.</div>
+        </div>
+        <input type="radio" name="cookie_banner" value="none" class="sr-only">
+      </label>
+
     </div>
+  </div>
+
+</div>
+
+<div class="animate-element-run [animation-delay:100ms] flex justify-end gap-2 mt-4">
+  <button type="button" class="bdp-btn bdp-btn-ghost">Cancel</button>
+  <button type="submit" class="bdp-btn bdp-btn-orange">Save changes</button>
+</div>
 
 </div>
 {% endblock %}
