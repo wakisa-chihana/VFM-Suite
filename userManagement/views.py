@@ -115,7 +115,7 @@ def signin(request):
             request.session['mfa_next_url'] = next_url
             return redirect('mfa_verify')
         if result == 'locked':
-            error = "Too many failed attempts. Your account is temporarily locked."
+            error = "Too many failed attempts."
         else:
             error = "We couldn't sign you in. Check your credentials and try again."
         messages.error(request, error)
@@ -158,7 +158,7 @@ def signin_ajax(request):
     if result == 'locked':
         return JsonResponse({
             'success': False,
-            'error': 'Too many failed attempts. Your account is temporarily locked.',
+            'error': 'Too many failed attempts.',
             'field_errors': {'username': '', 'password': ''},
         }, status=401)
 
