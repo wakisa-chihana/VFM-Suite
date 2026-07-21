@@ -223,6 +223,9 @@ def mfa_verify(request):
             login(request, user)
             if not remember_me:
                 request.session.set_expiry(0)
+            # Superusers get admin MFA pre-verified since they just completed MFA
+            if user.is_superuser:
+                request.session['admin_mfa_verified'] = True
             return redirect(next_url)
         error = 'Invalid or expired code. Please try again.'
     
@@ -323,3 +326,39 @@ def force_password_change(request):
         form = NoReusePasswordChangeForm(request.user)
 
     return render(request, "auth/force_password_change.html", {"form": form})
+
+
+@login_required
+@rate_limit(key='ip', rate='5/m', methods=('POST',), namespace='admin_mfa_verify')
+def admin_mfa_verify(request):
+    """Require superusers to re-verify MFA before accessing the admin site."""
+    if not request.user.is_superuser:
+        return redirect('signin')
+
+    if request.session.get('admin_mfa_verified'):
+        next_url = request.session.pop('admin_mfa_next', '/admin.vfmsuite/')
+        return redirect(next_url)
+
+    error = ''
+
+    if request.method == 'POST':
+        attempts = request.session.get('admin_mfa_attempts', 0) + 1
+        if attempts > 5:
+            request.session.flush()
+            messages.error(request, 'Too many incorrect attempts. Please sign in again.')
+            return redirect('signin')
+        request.session['admin_mfa_attempts'] = attempts
+
+        code = request.POST.get('mfa_code', '').strip().upper()
+        if verify_mfa_token(request.user, code):
+            request.session['admin_mfa_verified'] = True
+            request.session.pop('admin_mfa_attempts', None)
+            next_url = request.session.pop('admin_mfa_next', '/admin.vfmsuite/')
+            return redirect(next_url)
+        error = 'Invalid or expired code. Please try again.'
+    else:
+        # Issue a fresh MFA token on GET
+        token = issue_mfa_token(request.user)
+        send_mfa_email(request.user, token)
+
+    return render(request, 'auth/admin_mfa_verify.html', {'error': error})

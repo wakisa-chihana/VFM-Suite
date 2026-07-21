@@ -144,6 +144,7 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "vfmSuite.middleware.SecurityHeadersMiddleware",
     "vfmSuite.middleware.ApiSecurityMiddleware",
+    "vfmSuite.middleware.AdminMFAMiddleware",
     "vfmSuite.middleware.ForcePasswordChangeMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]

@@ -121,6 +121,33 @@ def get_current_user():
     return getattr(_thread_locals, "user", None)
 
 
+class AdminMFAMiddleware:
+    """Restrict admin.vfmsuite/ to superusers who have completed MFA for this session."""
+
+    ADMIN_PREFIX = '/admin.vfmsuite/'
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        if not request.path.startswith(self.ADMIN_PREFIX):
+            return self.get_response(request)
+
+        user = getattr(request, 'user', None)
+
+        # Must be authenticated and a superuser
+        if not (user and user.is_authenticated and user.is_superuser):
+            from django.contrib.admin import site as admin_site
+            return redirect(admin_site.login_url if hasattr(admin_site, 'login_url') else reverse('signin'))
+
+        # Must have completed admin MFA in this session
+        if not request.session.get('admin_mfa_verified'):
+            request.session['admin_mfa_next'] = request.get_full_path()
+            return redirect(reverse('admin_mfa_verify'))
+
+        return self.get_response(request)
+
+
 class ForcePasswordChangeMiddleware:
     """Redirect authenticated users who must change their password."""
 
@@ -134,6 +161,7 @@ class ForcePasswordChangeMiddleware:
                 reverse('force_password_change'),
                 reverse('signout'),
                 reverse('mfa_verify'),
+                reverse('admin_mfa_verify'),
                 reverse('admin:index'),
                 settings.STATIC_URL,
                 '/favicon.ico',
