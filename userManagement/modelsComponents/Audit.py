@@ -56,3 +56,44 @@ class MFAToken(models.Model):
 
     def __str__(self):
         return f'MFAToken for {self.user_id} at {self.created_at:%Y-%m-%d %H:%M:%S}'
+
+
+class MFAResendAttempt(models.Model):
+    user = models.ForeignKey(
+        'userManagement.User',
+        on_delete=models.CASCADE,
+        related_name='mfa_resend_attempts',
+    )
+    attempt_number = models.IntegerField(default=1)  # 1st, 2nd, 3rd, 4th
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        db_table = 'mfa_resend_attempts'
+        ordering = ['-created_at']
+
+    @staticmethod
+    def get_resend_timers():
+        """Returns list of (attempt_num, seconds_to_wait) tuples."""
+        return [(1, 30), (2, 240), (3, 600), (4, None)]  # 30s, 4m, 10m, lock
+
+    @staticmethod
+    def can_resend(user):
+        """Returns (allowed, wait_seconds, attempt_num, is_locked)."""
+        timers = MFAResendAttempt.get_resend_timers()
+        latest = user.mfa_resend_attempts.first()
+        
+        if not latest:
+            return True, 0, 1, False
+        
+        attempt_num = latest.attempt_number
+        if attempt_num >= 4:
+            return False, None, 4, True
+        
+        next_attempt_num = attempt_num + 1
+        wait_seconds = dict(timers)[attempt_num]
+        elapsed = (timezone.now() - latest.created_at).total_seconds()
+        
+        if elapsed >= wait_seconds:
+            return True, 0, next_attempt_num, False
+        
+        return False, wait_seconds - elapsed, next_attempt_num, False

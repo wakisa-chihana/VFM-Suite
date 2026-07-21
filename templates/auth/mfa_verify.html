@@ -152,6 +152,13 @@
           <a href="{% url 'signin' %}" class="text-orange-500 hover:text-orange-600 font-medium transition-colors duration-200">Back to sign in</a>
         </p>
 
+        <div class="mt-4 pt-3 border-t border-zinc-200">
+          <button id="resendButton" type="button" class="w-full text-[10px] xs:text-[11px] font-medium text-orange-600 hover:text-orange-700 py-2 rounded transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed" {% if resend_data.is_locked %}disabled{% endif %}>
+            {% if resend_data.is_locked %}Account locked. Please sign in again.{% elif resend_data.can_resend %}Resend code{% else %}Resend in <span id="resendTimer">{{ resend_data.wait_seconds }}</span>s{% endif %}
+          </button>
+          <p id="resendMessage" class="text-[9px] xs:text-[10px] text-zinc-400 text-center mt-1.5 hidden"></p>
+        </div>
+
       </div>
     </div>
 
@@ -267,6 +274,74 @@
       // Focus first empty box on load
       const firstEmpty = boxes.find(b => !b.value);
       if (firstEmpty) firstEmpty.focus();
+    })();
+
+    (function () {
+      const resendBtn = document.getElementById('resendButton');
+      const resendMsg = document.getElementById('resendMessage');
+      const resendTimer = document.getElementById('resendTimer');
+      const resendData = {{ resend_data|safe }};
+
+      if (!resendBtn || resendData.is_locked) return;
+
+      let waitSeconds = resendData.wait_seconds;
+      let timerInterval = null;
+
+      function updateTimer() {
+        if (waitSeconds <= 0) {
+          clearInterval(timerInterval);
+          resendBtn.disabled = false;
+          resendBtn.textContent = 'Resend code';
+          return;
+        }
+        waitSeconds--;
+        if (resendTimer) resendTimer.textContent = waitSeconds;
+      }
+
+      if (!resendData.can_resend && waitSeconds > 0) {
+        timerInterval = setInterval(updateTimer, 1000);
+      }
+
+      resendBtn.addEventListener('click', async function () {
+        if (resendBtn.disabled) return;
+        resendBtn.disabled = true;
+        resendBtn.textContent = 'Sending...';
+
+        try {
+          const response = await fetch('{% url "mfa_resend" %}', {
+            method: 'POST',
+            headers: {
+              'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value,
+              'Content-Type': 'application/x-www-form-urlencoded',
+            },
+          });
+          const data = await response.json();
+
+          if (data.success) {
+            resendMsg.textContent = 'Code sent to your email.';
+            resendMsg.classList.remove('hidden');
+            waitSeconds = data.attempt_num === 1 ? 30 : data.attempt_num === 2 ? 240 : 600;
+            timerInterval = setInterval(updateTimer, 1000);
+          } else if (data.is_locked) {
+            resendBtn.disabled = true;
+            resendBtn.textContent = 'Account locked. Please sign in again.';
+            resendMsg.textContent = data.error;
+            resendMsg.classList.remove('hidden');
+          } else {
+            resendBtn.disabled = false;
+            resendMsg.textContent = data.error || 'Failed to send code.';
+            resendMsg.classList.remove('hidden');
+            if (data.wait_seconds) {
+              waitSeconds = data.wait_seconds;
+              timerInterval = setInterval(updateTimer, 1000);
+            }
+          }
+        } catch (err) {
+          resendBtn.disabled = false;
+          resendMsg.textContent = 'Error sending code. Please try again.';
+          resendMsg.classList.remove('hidden');
+        }
+      });
     })();
   </script>
 

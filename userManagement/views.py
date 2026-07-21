@@ -14,7 +14,7 @@ from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_POST
 
 from vfmSuite.rate_limit import rate_limit
-from .modelsComponents.Audit import LoginAttempt, MFAToken
+from .modelsComponents.Audit import LoginAttempt, MFAToken, MFAResendAttempt
 from .mfa import issue_mfa_token, send_mfa_email, verify_mfa_token
 from .models import PasswordHistory
 
@@ -62,6 +62,15 @@ def _authenticate_signin_request(request):
     remember_me = request.POST.get("remember") == "on"
     next_url = _safe_next_url(request)
 
+    # Check for account lockout (6 failed attempts)
+    failed_attempts = LoginAttempt.objects.filter(
+        username=username[:150],
+        success=False,
+        failure_reason='invalid_credentials',
+    ).count()
+    if failed_attempts >= 6:
+        return 'locked', next_url, username
+
     user = authenticate(request, username=username, password=password)
     if user is not None:
         LoginAttempt.objects.create(
@@ -98,13 +107,18 @@ def signin(request):
 
     next_url = _safe_next_url(request)
     username = ""
+    error = ""
 
     if request.method == "POST":
         result, next_url, username = _authenticate_signin_request(request)
         if result == 'mfa':
             request.session['mfa_next_url'] = next_url
             return redirect('mfa_verify')
-        messages.error(request, "We couldn't sign you in. Check your credentials and try again.")
+        if result == 'locked':
+            error = "Too many failed attempts. Your account is temporarily locked."
+        else:
+            error = "We couldn't sign you in. Check your credentials and try again."
+        messages.error(request, error)
 
     return render(
         request,
@@ -140,6 +154,13 @@ def signin_ajax(request):
     if result == 'mfa':
         request.session['mfa_next_url'] = next_url
         return JsonResponse({'success': True, 'mfa_required': True, 'redirect_url': reverse('mfa_verify')})
+    
+    if result == 'locked':
+        return JsonResponse({
+            'success': False,
+            'error': 'Too many failed attempts. Your account is temporarily locked.',
+            'field_errors': {'username': '', 'password': ''},
+        }, status=401)
 
     return JsonResponse({
         'success': False,
@@ -170,6 +191,7 @@ def mfa_verify(request):
 
     next_url = request.session.get('mfa_next_url') or reverse('vfmSuite_home')
     error = ''
+    resend_data = {}
 
     if request.method == 'POST':
         # Brute-force guard: max 5 attempts per MFA session
@@ -190,8 +212,63 @@ def mfa_verify(request):
                 request.session.set_expiry(0)
             return redirect(next_url)
         error = 'Invalid or expired code. Please try again.'
+    
+    # Prepare resend data
+    can_resend, wait_seconds, attempt_num, is_locked = MFAResendAttempt.can_resend(user)
+    resend_data = {
+        'can_resend': can_resend,
+        'wait_seconds': int(wait_seconds) if wait_seconds else 0,
+        'attempt_num': attempt_num,
+        'is_locked': is_locked,
+    }
 
-    return render(request, 'auth/mfa_verify.html', {'next_url': next_url, 'error': error})
+    return render(request, 'auth/mfa_verify.html', {
+        'next_url': next_url,
+        'error': error,
+        'resend_data': resend_data,
+    })
+
+
+@require_POST
+@rate_limit(key='ip', rate='10/m', methods=('POST',), namespace='mfa_resend')
+def mfa_resend(request):
+    """Resend MFA code with progressive timer delays."""
+    user_pk = request.session.get('mfa_user_pk')
+    if not user_pk:
+        return JsonResponse({'success': False, 'error': 'Session expired.'}, status=401)
+
+    User = get_user_model()
+    try:
+        user = User.objects.get(pk=user_pk)
+    except User.DoesNotExist:
+        request.session.flush()
+        return JsonResponse({'success': False, 'error': 'User not found.'}, status=401)
+
+    can_resend, wait_seconds, attempt_num, is_locked = MFAResendAttempt.can_resend(user)
+    
+    if is_locked:
+        return JsonResponse({
+            'success': False,
+            'error': 'Too many resend attempts. Please sign in again.',
+            'is_locked': True,
+        }, status=429)
+    
+    if not can_resend:
+        return JsonResponse({
+            'success': False,
+            'error': f'Please wait {int(wait_seconds)} seconds before requesting a new code.',
+            'wait_seconds': int(wait_seconds),
+        }, status=429)
+    
+    MFAResendAttempt.objects.create(user=user, attempt_number=attempt_num)
+    token = issue_mfa_token(user)
+    send_mfa_email(user, token)
+    
+    return JsonResponse({
+        'success': True,
+        'message': 'Code sent to your email.',
+        'attempt_num': attempt_num,
+    })
 
 
 @login_required
