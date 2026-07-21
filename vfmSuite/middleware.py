@@ -133,6 +133,7 @@ class ForcePasswordChangeMiddleware:
             self._exempt_prefixes = (
                 reverse('force_password_change'),
                 reverse('signout'),
+                reverse('mfa_verify'),
                 reverse('admin:index'),
                 settings.STATIC_URL,
                 '/favicon.ico',

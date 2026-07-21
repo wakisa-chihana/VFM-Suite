@@ -1,7 +1,7 @@
 import logging
 
 from django.contrib import messages
-from django.contrib.auth import authenticate, login, logout, update_session_auth_hash
+from django.contrib.auth import authenticate, get_user_model, login, logout, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import PasswordChangeForm
 from django.contrib.auth.hashers import check_password
@@ -14,7 +14,8 @@ from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_POST
 
 from vfmSuite.rate_limit import rate_limit
-from .modelsComponents.Audit import LoginAttempt
+from .modelsComponents.Audit import LoginAttempt, MFAToken
+from .mfa import issue_mfa_token, send_mfa_email, verify_mfa_token
 from .models import PasswordHistory
 
 logger = logging.getLogger(__name__)
@@ -70,10 +71,12 @@ def _authenticate_signin_request(request):
             path=request.path[:255],
             success=True,
         )
-        login(request, user)
-        if not remember_me:
-            request.session.set_expiry(0)
-        return True, next_url, username
+        # Store pending user in session — MFA step will complete the login
+        request.session['mfa_user_pk'] = str(user.pk)
+        request.session['mfa_remember_me'] = remember_me
+        token = issue_mfa_token(user)
+        send_mfa_email(user, token)
+        return 'mfa', next_url, username
 
     LoginAttempt.objects.create(
         username=username[:150],
@@ -97,10 +100,11 @@ def signin(request):
     username = ""
 
     if request.method == "POST":
-        success, next_url, username = _authenticate_signin_request(request)
-        if success:
-            return redirect(next_url)
-        messages.error(request, "We couldn’t sign you in. Check your credentials and try again.")
+        result, next_url, username = _authenticate_signin_request(request)
+        if result == 'mfa':
+            request.session['mfa_next_url'] = next_url
+            return redirect('mfa_verify')
+        messages.error(request, "We couldn't sign you in. Check your credentials and try again.")
 
     return render(
         request,
@@ -132,18 +136,62 @@ def signin_ajax(request):
             },
         }, status=400)
 
-    success, next_url, _ = _authenticate_signin_request(request)
-    if success:
-        return JsonResponse({'success': True, 'redirect_url': next_url})
+    result, next_url, _ = _authenticate_signin_request(request)
+    if result == 'mfa':
+        request.session['mfa_next_url'] = next_url
+        return JsonResponse({'success': True, 'mfa_required': True, 'redirect_url': reverse('mfa_verify')})
 
     return JsonResponse({
         'success': False,
-        'error': 'We couldn’t sign you in. Check your credentials and try again.',
+        'error': "We couldn't sign you in. Check your credentials and try again.",
         'field_errors': {
             'username': '',
             'password': '',
         },
     }, status=401)
+
+
+@ensure_csrf_cookie
+@rate_limit(key='ip', rate='5/m', methods=('POST',), namespace='mfa_verify')
+def mfa_verify(request):
+    if request.user.is_authenticated:
+        return redirect('vfmSuite_home')
+
+    user_pk = request.session.get('mfa_user_pk')
+    if not user_pk:
+        return redirect('signin')
+
+    User = get_user_model()
+    try:
+        user = User.objects.get(pk=user_pk)
+    except User.DoesNotExist:
+        request.session.flush()
+        return redirect('signin')
+
+    next_url = request.session.get('mfa_next_url') or reverse('vfmSuite_home')
+    error = ''
+
+    if request.method == 'POST':
+        # Brute-force guard: max 5 attempts per MFA session
+        attempts = request.session.get('mfa_attempts', 0) + 1
+        if attempts > 5:
+            request.session.flush()
+            messages.error(request, "Too many incorrect attempts. Please sign in again.")
+            return redirect('signin')
+        request.session['mfa_attempts'] = attempts
+
+        code = request.POST.get('mfa_code', '').strip().upper()
+        if verify_mfa_token(user, code):
+            remember_me = request.session.get('mfa_remember_me', False)
+            for key in ('mfa_user_pk', 'mfa_remember_me', 'mfa_next_url', 'mfa_attempts'):
+                request.session.pop(key, None)
+            login(request, user)
+            if not remember_me:
+                request.session.set_expiry(0)
+            return redirect(next_url)
+        error = 'Invalid or expired code. Please try again.'
+
+    return render(request, 'auth/mfa_verify.html', {'next_url': next_url, 'error': error})
 
 
 @login_required
