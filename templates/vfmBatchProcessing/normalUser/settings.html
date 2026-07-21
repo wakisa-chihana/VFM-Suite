@@ -68,10 +68,12 @@
 .bdp-btn-ghost:hover { background: linear-gradient(to bottom, #ffffff, #e4e4e7); border-color: #a1a1aa; transform: translateY(-1px); box-shadow: 0 3px 8px rgba(0,0,0,0.08), inset 0 1px 0 rgba(255,255,255,0.9); }
 .dark .bdp-btn-ghost:hover { background: linear-gradient(to bottom, #52525b, #3f3f46); border-color: #71717a; }
 .bdp-btn-ghost:active { transform: translateY(1px); }
+.bdp-btn-ghost:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
 .bdp-btn-orange { background: linear-gradient(to bottom, #f97316, #ea580c, #dc4a08); color: #fff; border: 1px solid #c2410c; border-top-color: rgba(251,146,60,0.35); box-shadow: 0 2px 4px rgba(234,88,12,0.25), 0 1px 0 rgba(0,0,0,0.08), inset 0 1px 0 rgba(255,255,255,0.25); }
 .dark .bdp-btn-orange { background: linear-gradient(to bottom, #ea580c, #c2410c, #9a3412); border-color: #9a3412; border-top-color: rgba(251,146,60,0.45); }
 .bdp-btn-orange:hover { filter: brightness(1.06); transform: translateY(-1px); box-shadow: 0 4px 12px rgba(234,88,12,0.35), inset 0 1px 0 rgba(255,255,255,0.25); }
 .bdp-btn-orange:active { transform: translateY(1px); box-shadow: inset 0 2px 4px rgba(0,0,0,0.3); }
+.bdp-btn-icon { height: 30px; width: 30px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
 
 /* ── Top rail ── */
 .bdp-crumb { font-size: 10px; letter-spacing: 0.05em; font-weight: 700; color: #aaa9a4; }
@@ -92,6 +94,8 @@
 /* ── Form fields ── */
 .bdp-input { border: 1px solid #e2e1dc; border-radius: 8px; padding: 7px 11px; font-size: 12px; color: #1a1a18; background: #ffffff; font-family: ui-monospace, monospace; }
 .dark .bdp-input { background: #1a1a18; border-color: #333330; color: #f0efec; }
+.bdp-input.bdp-input-error { border-color: #dc2626; }
+.bdp-input:focus { outline: none; border-color: #f0a878; box-shadow: 0 0 0 3px rgba(234,88,12,0.12); }
 .bdp-select { border: 1px solid #e2e1dc; border-radius: 8px; padding: 8px 34px 8px 12px; font-size: 12px; color: #1a1a18; background: #ffffff; appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23888884' stroke-width='2'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='m19.5 8.25-7.5 7.5-7.5-7.5'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 10px center; }
 .dark .bdp-select { background-color: #1a1a18; border-color: #333330; color: #f0efec; }
 
@@ -111,6 +115,80 @@
 .bdp-row-divider { border-bottom: 1px solid #f0efe8; }
 .dark .bdp-row-divider { border-color: #1e1e1c; }
 
+/* ── Toggle switch ── */
+.bdp-toggle { position: relative; display: inline-flex; align-items: center; width: 36px; height: 20px; flex-shrink: 0; }
+.bdp-toggle input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.bdp-toggle-track { position: absolute; inset: 0; background: #e2e1dc; border-radius: 999px; transition: background 0.15s ease; }
+.dark .bdp-toggle-track { background: #333330; }
+.bdp-toggle-thumb { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; background: #fff; border-radius: 999px; box-shadow: 0 1px 2px rgba(0,0,0,0.2); transition: transform 0.15s ease; }
+.bdp-toggle input:checked ~ .bdp-toggle-track { background: #ea580c; }
+.bdp-toggle input:checked ~ .bdp-toggle-thumb { transform: translateX(16px); }
+
+/* ── Group email rows ── */
+.bdp-email-row { display: flex; align-items: center; gap: 8px; }
+.bdp-email-row + .bdp-email-row { margin-top: 8px; }
+.bdp-email-hint { font-size: 10.5px; color: #aaa9a4; margin-top: 8px; line-height: 1.5; }
+
+/* ── Group email cards (per-address notification types) ── */
+.bdp-email-card { border: 1.5px solid #e2e1dc; border-radius: 10px; padding: 14px 16px; background: #faf9f7; transition: border-color 0.15s ease; }
+.dark .bdp-email-card { border-color: #333330; background: #171716; }
+.bdp-email-card:hover { border-color: #d8d6cf; }
+.dark .bdp-email-card:hover { border-color: #3f3f3a; }
+#group-email-list { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.bdp-email-card-top { display: grid; grid-template-columns: 22px 1fr 30px; align-items: center; gap: 10px; }
+.bdp-email-index { font-size: 10px; font-weight: 700; color: #aaa9a4; text-align: center; }
+.bdp-email-types-wrap { display: grid; grid-template-columns: 22px 1fr; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid #edece6; }
+.dark .bdp-email-types-wrap { border-color: #232320; }
+.bdp-email-types-label { font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: #c4c3bc; padding-top: 1px; }
+.dark .bdp-email-types-label { color: #4a4a45; }
+.bdp-email-types { display: flex; flex-wrap: wrap; gap: 8px 14px; }
+.bdp-checkbox-label { display: inline-flex; align-items: center; gap: 7px; font-size: 11px; color: #3f3f46; cursor: pointer; }
+.dark .bdp-checkbox-label { color: #d4d4d0; }
+.bdp-checkbox-label input { width: 14px; height: 14px; accent-color: #ea580c; cursor: pointer; flex-shrink: 0; }
+.bdp-notice { display: flex; align-items: flex-start; gap: 8px; background: #fef1e6; border: 1px solid #fbd8b8; border-radius: 8px; padding: 10px 12px; font-size: 11px; color: #92400e; line-height: 1.5; }
+.dark .bdp-notice { background: #2a1608; border-color: #5a3316; color: #ffb877; }
+.bdp-notice svg { width: 14px; height: 14px; flex-shrink: 0; margin-top: 1px; }
+
+/* ── Modal / Popup ── */
+.bdp-modal-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.5); backdrop-filter: blur(4px);
+  display: flex; align-items: center; justify-content: center; z-index: 1000;
+  animation: bdpFadeIn 200ms ease both;
+}
+.dark .bdp-modal-overlay { background: rgba(0,0,0,0.7); }
+@keyframes bdpFadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes bdpModalSlide {
+  from { opacity: 0; transform: translateY(20px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.bdp-modal {
+  background: #ffffff; border: 1px solid #e8e7e2; border-radius: 14px;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.2); width: 100%; max-width: 440px;
+  animation: bdpModalSlide 300ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  overflow: hidden;
+}
+.dark .bdp-modal { background: #141413; border-color: #2a2a27; }
+.bdp-modal-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 16px 20px; border-bottom: 1px solid #f0efe8;
+}
+.dark .bdp-modal-head { border-color: #1e1e1c; }
+.bdp-modal-title { font-size: 13px; font-weight: 700; color: #1a1a18; }
+.dark .bdp-modal-title { color: #f0efec; }
+.bdp-modal-body { padding: 20px; }
+.bdp-modal-foot {
+  display: flex; justify-content: flex-end; gap: 8px;
+  padding: 14px 20px; border-top: 1px solid #f0efe8;
+}
+.dark .bdp-modal-foot { border-color: #1e1e1c; }
+.bdp-modal-close {
+  width: 28px; height: 28px; border-radius: 7px; display: flex; align-items: center; justify-content: center;
+  cursor: pointer; border: none; background: #f4f4f5; color: #3f3f46; transition: all 0.12s ease;
+}
+.dark .bdp-modal-close { background: #27272a; color: #e4e4e7; }
+.bdp-modal-close:hover { background: #e4e4e7; }
+.dark .bdp-modal-close:hover { background: #3f3f46; }
+
 </style>
 
 
@@ -123,168 +201,402 @@
       <button type="button" class="bdp-tab-btn">Account</button>
       <button type="button" class="bdp-tab-btn">Profile</button>
       <button type="button" class="bdp-tab-btn">Security</button>
-      <button type="button" class="bdp-tab-btn active">Appearance</button>
-      <button type="button" class="bdp-tab-btn">Notifications</button>
+      <button type="button" class="bdp-tab-btn">Appearance</button>
+      <button type="button" class="bdp-tab-btn active">Notifications</button>
     </div>
   </div>
 
-  <!-- Brand color -->
-  <div class="bdp-card-head bdp-row-divider" style="background:none;border-bottom:1px solid #f0efe8;">
-    <div class="bdp-title-wrap">
-      <div class="bdp-icon icon-orange"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9.53 16.122a3 3 0 0 0-5.78 1.128 2.25 2.25 0 0 1-2.4 2.245 4.5 4.5 0 0 0 8.4-2.245c0-.399-.078-.78-.22-1.128Zm0 0a15.998 15.998 0 0 0 3.388-1.62m-5.043-.025a15.994 15.994 0 0 1 1.622-3.395m3.42 3.42a15.995 15.995 0 0 0 4.764-4.648l3.876-5.814a1.151 1.151 0 0 0-1.597-1.597L14.146 6.32a15.996 15.996 0 0 0-4.649 4.763m3.42 3.42a6.776 6.776 0 0 0-3.42-3.42"/></svg></div>
-      <div>
-        <div class="bdp-value">Brand color</div>
-        <div class="text-[10px]" style="color:#aaa9a4;">Select or customize your brand color.</div>
+  <form method="post" action="{% url 'vfmBatchProcessing:settings' %}" id="notification-settings-form">
+    {% csrf_token %}
+    <input type="hidden" name="active_tab" value="notifications">
+
+    <!-- Batch creation: group email -->
+    <div class="bdp-card-head bdp-row-divider" style="background:none;border-bottom:1px solid #f0efe8;">
+      <div class="bdp-title-wrap">
+        <div class="bdp-icon icon-green"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21.75 6.75v10.5a2.25 2.25 0 0 1-2.25 2.25h-15a2.25 2.25 0 0 1-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0 0 19.5 4.5h-15a2.25 2.25 0 0 0-2.25 2.25m19.5 0v.243a2.25 2.25 0 0 1-1.07 1.916l-7.5 4.615a2.25 2.25 0 0 1-2.36 0L3.32 8.91a2.25 2.25 0 0 1-1.07-1.916V6.75"/></svg></div>
+        <div>
+          <div class="bdp-value">Batch creation group email</div>
+          <div class="text-[10px]" style="color:#aaa9a4;">Add any number of addresses, and choose which batch events each one should hear about.</div>
+        </div>
       </div>
+      <span class="bdp-pill bdp-pill-green">
+        <svg width="9" height="9" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+        Independent of user prefs
+      </span>
     </div>
-  </div>
-  <div class="bdp-card-body bdp-row-divider">
-    <div class="flex items-center gap-2">
-      <span class="w-9 h-9 rounded-lg" style="background:#EA580C;border:1px solid #e2e1dc;"></span>
-      <input type="text" value="#EA580C" class="bdp-input w-32">
-    </div>
-  </div>
+    <div class="bdp-card-body bdp-row-divider">
 
-  <!-- Dashboard charts -->
-  <div class="bdp-card-head bdp-row-divider" style="background:none;border-bottom:1px solid #f0efe8;">
-    <div class="bdp-title-wrap">
-      <div class="bdp-icon icon-blue"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 0 1 3 19.875v-6.75ZM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V8.625ZM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V4.125Z"/></svg></div>
-      <div>
-        <div class="bdp-value">Dashboard charts</div>
-        <div class="text-[10px]" style="color:#aaa9a4;">How charts are displayed. <a href="#" style="color:#c2410c;font-weight:600;">View examples</a></div>
+      <div class="bdp-notice mb-4">
+        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m0 3.75h.008v.008H12v-.008ZM21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>
+        <span>These addresses fire on the events checked below for <strong>every user's</strong> batches, regardless of that user's own personal notification preferences.</span>
       </div>
-    </div>
-  </div>
-  <div class="bdp-card-body bdp-row-divider">
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
 
-      <label class="bdp-option is-selected">
-        <span class="bdp-option-check"><svg width="10" height="10" fill="none" stroke="#fff" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg></span>
-        <div class="bdp-option-preview">
-          <div class="flex gap-1 mb-2"><span class="w-1.5 h-1.5 rounded-full" style="background:#f0c5c5;"></span><span class="w-1.5 h-1.5 rounded-full" style="background:#f0dfa0;"></span><span class="w-1.5 h-1.5 rounded-full" style="background:#b8e8c8;"></span></div>
-          <div style="background:#fff;border-radius:7px;padding:8px;box-shadow:0 1px 2px rgba(0,0,0,0.05);">
-            <p class="text-[10px] font-bold mb-1" style="color:#333330;">Dashboard</p>
-            <svg viewBox="0 0 100 30" class="w-full h-8"><polyline points="0,20 15,15 30,22 45,10 60,18 75,8 100,14" fill="none" stroke="#f97316" stroke-width="2"/></svg>
+      <div class="bdp-label mb-2">Group notification emails</div>
+
+      <div id="group-email-list">
+        {% for entry in group_notification_emails %}
+        <div class="bdp-email-card" style="cursor:pointer;" data-edit-index="{{ forloop.counter0 }}">
+          <div class="bdp-email-card-top">
+            <div class="bdp-email-index">{{ forloop.counter }}</div>
+            <input type="email"
+                   name="group_email_address"
+                   value="{{ entry.address }}"
+                   placeholder="team@example.com"
+                   class="bdp-input flex-1"
+                   readonly
+                   required>
+            <button type="button" class="bdp-btn bdp-btn-ghost bdp-btn-icon remove-email-btn" aria-label="Remove email">
+              <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/></svg>
+            </button>
+          </div>
+          <div class="bdp-email-types">
+            <label class="bdp-checkbox-label">
+              <input type="checkbox" name="group_email_types_{{ forloop.counter0 }}" value="created" {% if "created" in entry.types %}checked{% endif %}>
+              New batch created
+            </label>
+            <label class="bdp-checkbox-label">
+              <input type="checkbox" name="group_email_types_{{ forloop.counter0 }}" value="completed" {% if "completed" in entry.types %}checked{% endif %}>
+              Batch completed
+            </label>
           </div>
         </div>
-        <div class="bdp-option-info">
-          <div class="bdp-option-title">Default</div>
-          <div class="bdp-option-desc">Default company branding.</div>
-        </div>
-        <input type="radio" name="dashboard_charts" value="default" checked class="sr-only">
-      </label>
-
-      <label class="bdp-option">
-        <div class="bdp-option-preview">
-          <div class="flex gap-1 mb-2"><span class="w-1.5 h-1.5 rounded-full" style="background:#f0c5c5;"></span><span class="w-1.5 h-1.5 rounded-full" style="background:#f0dfa0;"></span><span class="w-1.5 h-1.5 rounded-full" style="background:#b8e8c8;"></span></div>
-          <div style="background:#fff;border-radius:7px;padding:8px;box-shadow:0 1px 2px rgba(0,0,0,0.05);">
-            <p class="text-[10px] font-bold mb-1" style="color:#333330;">Dashboard</p>
-            <svg viewBox="0 0 100 30" class="w-full h-8"><polyline points="0,10 10,20 20,6 30,18 40,12 50,24 60,8 70,16 80,4 90,20 100,10" fill="none" stroke="#aaa9a4" stroke-width="1.5"/></svg>
-          </div>
-        </div>
-        <div class="bdp-option-info">
-          <div class="bdp-option-title">Simplified</div>
-          <div class="bdp-option-desc">Minimal and modern.</div>
-        </div>
-        <input type="radio" name="dashboard_charts" value="simplified" class="sr-only">
-      </label>
-
-      <label class="bdp-option">
-        <div class="bdp-option-preview" style="background:#1a1a18;position:relative;">
-          <div style="opacity:0.4;">
-            <div class="flex gap-1 mb-2"><span class="w-1.5 h-1.5 rounded-full" style="background:#54534d;"></span><span class="w-1.5 h-1.5 rounded-full" style="background:#54534d;"></span><span class="w-1.5 h-1.5 rounded-full" style="background:#54534d;"></span></div>
-            <div style="height:8px;width:40px;background:#f97316;border-radius:4px;margin-bottom:8px;"></div>
-            <div style="height:32px;background:#2a2a27;border-radius:4px;"></div>
-          </div>
-          <span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;">
-            <span style="background:#fff;color:#1a1a18;font-size:10px;font-weight:700;padding:4px 8px;border-radius:6px;box-shadow:0 2px 5px rgba(0,0,0,0.2);">&lt;&gt; Edit CSS</span>
-          </span>
-        </div>
-        <div class="bdp-option-info">
-          <div class="bdp-option-title">Custom CSS</div>
-          <div class="bdp-option-desc">Manage styling with CSS.</div>
-        </div>
-        <input type="radio" name="dashboard_charts" value="custom" class="sr-only">
-      </label>
-
-    </div>
-  </div>
-
-  <!-- Language -->
-  <div class="bdp-card-head bdp-row-divider" style="background:none;border-bottom:1px solid #f0efe8;">
-    <div class="bdp-title-wrap">
-      <div class="bdp-icon icon-violet"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 21l5.25-11.25L21 21m-9-3h7.5M3 5.621a48.474 48.474 0 0 1 6-.371m0 0c1.12 0 2.233.038 3.334.114M9 5.25V3m3.334 2.364C11.176 10.658 7.69 15.08 3 17.502m6.334-12.138a48.283 48.283 0 0 1 5.665 0M6.75 17.502c1.664-2.502 3.334-6.088 3.334-6.088"/></svg></div>
-      <div>
-        <div class="bdp-value">Language</div>
-        <div class="text-[10px]" style="color:#aaa9a4;">Default language for public dashboard.</div>
+        {% endfor %}
       </div>
+      {% if not group_notification_emails %}
+      <p class="bdp-email-hint" id="no-emails-hint">No group notification emails configured yet. Click <strong>Add email</strong> to add one.</p>
+      {% endif %}
+
+      <button type="button" id="add-email-btn" class="bdp-btn bdp-btn-ghost mt-3" style="margin-top:{% if not group_notification_emails %}0{% else %}12px{% endif %}">
+        <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
+        Add another email
+      </button>
+
+      <p class="bdp-email-hint">Add as many addresses as you need, and choose which batch events each one should be notified about. Duplicates are ignored automatically when saved.</p>
     </div>
+
+
+
+  </form>
+
+</div>
+
+<div id="settings-error" class="hidden my-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-200">
+  <div class="flex items-center justify-between gap-3">
+    <span id="settings-error-message">Could not save settings.</span>
+    <button id="settings-retry-btn" type="button" class="rounded-lg bg-red-600 px-3 py-1 text-xs font-semibold text-white hover:bg-red-700">Retry</button>
   </div>
-  <div class="bdp-card-body bdp-row-divider">
-    <select class="bdp-select w-full max-w-xs">
-      <option>🇬🇧 English (UK)</option>
-      <option>🇺🇸 English (US)</option>
-    </select>
-  </div>
-
-  <!-- Cookie banner -->
-  <div class="bdp-card-head" style="background:none;border-bottom:1px solid #f0efe8;">
-    <div class="bdp-title-wrap">
-      <div class="bdp-icon icon-amber"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 12.75V12A9 9 0 1 0 9.75 20.937M15 9.75l-3 3m0 0-3-3m3 3V2.25"/></svg></div>
-      <div>
-        <div class="bdp-value">Cookie banner</div>
-        <div class="text-[10px]" style="color:#aaa9a4;">Display cookie banners to visitors. <a href="#" style="color:#c2410c;font-weight:600;">View examples</a></div>
-      </div>
-    </div>
-  </div>
-  <div class="bdp-card-body">
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-
-      <label class="bdp-option is-selected">
-        <span class="bdp-option-check"><svg width="10" height="10" fill="none" stroke="#fff" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg></span>
-        <div class="bdp-option-preview" style="height:96px;display:flex;flex-direction:column;justify-content:space-between;">
-          <div class="flex gap-1"><span class="w-1.5 h-1.5 rounded-full" style="background:#f0c5c5;"></span><span class="w-1.5 h-1.5 rounded-full" style="background:#f0dfa0;"></span><span class="w-1.5 h-1.5 rounded-full" style="background:#b8e8c8;"></span></div>
-          <div style="background:#fff;border-radius:6px;height:30px;box-shadow:0 1px 2px rgba(0,0,0,0.05);"></div>
-        </div>
-        <div class="bdp-option-info">
-          <div class="bdp-option-title">Default</div>
-          <div class="bdp-option-desc">Cookie controls for visitors.</div>
-        </div>
-        <input type="radio" name="cookie_banner" value="default" checked class="sr-only">
-      </label>
-
-      <label class="bdp-option">
-        <div class="bdp-option-preview" style="height:96px;display:flex;flex-direction:column;justify-content:space-between;">
-          <div class="flex gap-1"><span class="w-1.5 h-1.5 rounded-full" style="background:#f0c5c5;"></span><span class="w-1.5 h-1.5 rounded-full" style="background:#f0dfa0;"></span><span class="w-1.5 h-1.5 rounded-full" style="background:#b8e8c8;"></span></div>
-          <div style="background:#fff;border-radius:6px;height:14px;width:65%;box-shadow:0 1px 2px rgba(0,0,0,0.05);"></div>
-        </div>
-        <div class="bdp-option-info">
-          <div class="bdp-option-title">Simplified</div>
-          <div class="bdp-option-desc">Show a simplified banner.</div>
-        </div>
-        <input type="radio" name="cookie_banner" value="simplified" class="sr-only">
-      </label>
-
-      <label class="bdp-option">
-        <div class="bdp-option-preview" style="height:96px;display:flex;flex-direction:column;justify-content:space-between;">
-          <div class="flex gap-1"><span class="w-1.5 h-1.5 rounded-full" style="background:#f0c5c5;"></span><span class="w-1.5 h-1.5 rounded-full" style="background:#f0dfa0;"></span><span class="w-1.5 h-1.5 rounded-full" style="background:#b8e8c8;"></span></div>
-        </div>
-        <div class="bdp-option-info">
-          <div class="bdp-option-title">None</div>
-          <div class="bdp-option-desc">Don't show any banners.</div>
-        </div>
-        <input type="radio" name="cookie_banner" value="none" class="sr-only">
-      </label>
-
-    </div>
-  </div>
-
 </div>
 
 <div class="animate-element-run [animation-delay:100ms] flex justify-end gap-2 mt-4">
-  <button type="button" class="bdp-btn bdp-btn-ghost">Cancel</button>
-  <button type="submit" class="bdp-btn bdp-btn-orange">Save changes</button>
+  <button type="button" class="bdp-btn bdp-btn-ghost" id="cancel-btn">Cancel</button>
+  <button type="button" id="save-settings-btn" class="bdp-btn bdp-btn-orange">
+    <span id="save-btn-label">Save changes</span>
+  </button>
 </div>
 
 </div>
+
+<!-- ═══ REMOVE CONFIRMATION MODAL ═══ -->
+<div id="remove-confirm-overlay" class="bdp-modal-overlay" style="display: none;">
+  <div class="bdp-modal" style="max-width:380px;">
+    <div class="bdp-modal-head">
+      <div class="bdp-modal-title">Remove email?</div>
+      <button type="button" id="remove-confirm-close" class="bdp-modal-close" aria-label="Close">
+        <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div class="bdp-modal-body">
+      <p style="font-size:12px;color:#52525b;line-height:1.6;margin:0;">Are you sure you want to remove <strong id="remove-confirm-email" style="color:#1a1a18;"></strong> from the group notification list?</p>
+    </div>
+    <div class="bdp-modal-foot">
+      <button type="button" id="remove-confirm-cancel" class="bdp-btn bdp-btn-ghost">Cancel</button>
+      <button type="button" id="remove-confirm-ok" class="bdp-btn" style="background:linear-gradient(to bottom,#ef4444,#dc2626);color:#fff;border-color:#b91c1c;">Remove</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ REMOVE CONFIRMATION MODAL ═══ -->
+<div id="remove-confirm-overlay" class="bdp-modal-overlay" style="display: none;">
+  <div class="bdp-modal" style="max-width:380px;">
+    <div class="bdp-modal-head">
+      <div class="bdp-modal-title">Remove email?</div>
+      <button type="button" id="remove-confirm-close" class="bdp-modal-close" aria-label="Close">
+        <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div class="bdp-modal-body">
+      <p style="font-size:12px;color:#52525b;line-height:1.6;margin:0;">Are you sure you want to remove <strong id="remove-confirm-email" style="color:#1a1a18;"></strong> from the group notification list?</p>
+    </div>
+    <div class="bdp-modal-foot">
+      <button type="button" id="remove-confirm-cancel" class="bdp-btn bdp-btn-ghost">Cancel</button>
+      <button type="button" id="remove-confirm-ok" class="bdp-btn" style="background:linear-gradient(to bottom,#ef4444,#dc2626);color:#fff;border-color:#b91c1c;">Remove</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ ADD / EDIT EMAIL MODAL ═══ -->
+<div id="add-email-modal-overlay" class="bdp-modal-overlay" style="display: none;">
+  <div class="bdp-modal">
+    <div class="bdp-modal-head">
+      <div class="bdp-modal-title" id="modal-title">Add group notification email</div>
+      <button type="button" id="modal-close-btn" class="bdp-modal-close" aria-label="Close modal">
+        <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div class="bdp-modal-body">
+      <div class="bdp-label mb-2">Email address</div>
+      <input type="email" id="modal-email-input" placeholder="team@example.com" class="bdp-input w-full" required autocomplete="off">
+
+      <div class="bdp-label mt-4 mb-2">Notify on</div>
+      <div class="bdp-email-types" style="gap:8px;">
+        <label class="bdp-checkbox-label">
+          <input type="checkbox" id="modal-type-created" checked> New batch created
+        </label>
+        <label class="bdp-checkbox-label">
+          <input type="checkbox" id="modal-type-completed"> Batch completed
+        </label>
+      </div>
+    </div>
+    <div class="bdp-modal-foot">
+      <button type="button" id="modal-cancel-btn" class="bdp-btn bdp-btn-ghost">Cancel</button>
+      <button type="button" id="modal-add-btn" class="bdp-btn bdp-btn-orange">Add email</button>
+      <button type="button" id="modal-save-btn" class="bdp-btn bdp-btn-orange" style="display:none;">Save changes</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var list = document.getElementById('group-email-list');
+  var nextIndex = list.querySelectorAll('.bdp-email-card').length;
+  var editingCard = null;
+
+  var modalOverlay = document.getElementById('add-email-modal-overlay');
+  var modalTitle = document.getElementById('modal-title');
+  var modalEmailInput = document.getElementById('modal-email-input');
+  var modalTypeCreated = document.getElementById('modal-type-created');
+  var modalTypeCompleted = document.getElementById('modal-type-completed');
+  var modalAddBtn = document.getElementById('modal-add-btn');
+  var modalSaveBtn = document.getElementById('modal-save-btn');
+  var noHint = document.getElementById('no-emails-hint');
+  var saveBtnLabel = document.getElementById('save-btn-label');
+  var saveSettingsBtn = document.getElementById('save-settings-btn');
+  var settingsError = document.getElementById('settings-error');
+  var settingsErrorMessage = document.getElementById('settings-error-message');
+  var toastTimer = null;
+
+  // ── Modal helpers ──────────────────────────────────────────
+  function openModal(editCard) {
+    editingCard = editCard || null;
+    if (editingCard) {
+      modalTitle.textContent = 'Edit group notification email';
+      var emailInput = editingCard.querySelector('input[name="group_email_address"]');
+      modalEmailInput.value = emailInput ? emailInput.value : '';
+      var cbs = editingCard.querySelectorAll('.bdp-email-types input[type="checkbox"]');
+      modalTypeCreated.checked = false;
+      modalTypeCompleted.checked = false;
+      cbs.forEach(function (cb) {
+        if (cb.value === 'created') modalTypeCreated.checked = cb.checked;
+        if (cb.value === 'completed') modalTypeCompleted.checked = cb.checked;
+      });
+      modalAddBtn.style.display = 'none';
+      modalSaveBtn.style.display = '';
+    } else {
+      modalTitle.textContent = 'Add group notification email';
+      modalEmailInput.value = '';
+      modalTypeCreated.checked = true;
+      modalTypeCompleted.checked = false;
+      modalAddBtn.style.display = '';
+      modalSaveBtn.style.display = 'none';
+    }
+    modalOverlay.style.display = 'flex';
+    setTimeout(function () { modalEmailInput.focus(); }, 100);
+  }
+
+  function closeModal() {
+    modalOverlay.style.display = 'none';
+    editingCard = null;
+  }
+
+  function getSelectedTypes() {
+    var types = [];
+    if (modalTypeCreated.checked) types.push('created');
+    if (modalTypeCompleted.checked) types.push('completed');
+    return types;
+  }
+
+  // ── Card builder ───────────────────────────────────────────
+  function buildCard(email, types, idx) {
+    var card = document.createElement('div');
+    card.className = 'bdp-email-card';
+    card.style.cursor = 'pointer';
+    var typeCheckboxes = ['created', 'completed'].map(function (type) {
+      var checked = types.indexOf(type) !== -1 ? ' checked' : '';
+      return '<label class="bdp-checkbox-label"><input type="checkbox" name="group_email_types_' + idx + '" value="' + type + '"' + checked + '> ' +
+             (type === 'created' ? 'New batch created' : 'Batch completed') + '</label>';
+    }).join('');
+    card.innerHTML =
+      '<div class="bdp-email-card-top">' +
+        '<div class="bdp-email-index">' + (idx + 1) + '</div>' +
+        '<input type="email" name="group_email_address" value="' + email.replace(/"/g, '&quot;') + '" placeholder="team@example.com" class="bdp-input flex-1" readonly required>' +
+        '<button type="button" class="bdp-btn bdp-btn-ghost bdp-btn-icon remove-email-btn" aria-label="Remove email">' +
+          '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/></svg>' +
+        '</button>' +
+      '</div>' +
+      '<div class="bdp-email-types">' + typeCheckboxes + '</div>';
+    return card;
+  }
+
+  function refreshNoHint() {
+    if (!noHint) return;
+    noHint.style.display = list.querySelectorAll('.bdp-email-card').length === 0 ? '' : 'none';
+  }
+
+  function updateIndexes() {
+    list.querySelectorAll('.bdp-email-card').forEach(function (card, i) {
+      var el = card.querySelector('.bdp-email-index');
+      if (el) el.textContent = i + 1;
+      card.querySelectorAll('.bdp-email-types input[type="checkbox"]').forEach(function (cb) {
+        cb.name = 'group_email_types_' + i;
+      });
+    });
+    nextIndex = list.querySelectorAll('.bdp-email-card').length;
+  }
+
+  // ── Toast ──────────────────────────────────────────────────
+  function showToast(msg, type) {
+    var existing = document.getElementById('settingsToast');
+    if (existing) existing.remove();
+    var palette = { success: 'bg-emerald-600 text-white', error: 'bg-red-600 text-white', info: 'bg-zinc-900 text-white' };
+    var toast = document.createElement('div');
+    toast.id = 'settingsToast';
+    toast.className = 'fixed bottom-5 right-5 z-[10000] max-w-sm rounded-lg px-4 py-2.5 text-xs font-semibold shadow-2xl transition-all duration-200 ' + (palette[type] || palette.success);
+    toast.setAttribute('role', type === 'error' ? 'alert' : 'status');
+    toast.textContent = msg || '';
+    document.body.appendChild(toast);
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () {
+      toast.style.opacity = '0';
+      toast.style.transform = 'translateY(8px)';
+      setTimeout(function () { toast.remove(); }, 220);
+    }, 3500);
+  }
+
+  // ── AJAX save ──────────────────────────────────────────────
+  function saveSettings() {
+    var form = document.getElementById('notification-settings-form');
+    var data = new FormData(form);
+    settingsError.classList.add('hidden');
+    saveSettingsBtn.disabled = true;
+    saveBtnLabel.innerHTML = '<span class="w-3 h-3 rounded-full border-2 border-white/60 border-t-transparent animate-spin inline-block align-middle"></span> Saving…';
+
+    fetch(form.action, {
+      method: 'POST',
+      headers: { 'X-Requested-With': 'XMLHttpRequest' },
+      body: data,
+    })
+    .then(function (res) { return res.json(); })
+    .then(function (json) {
+      saveSettingsBtn.disabled = false;
+      saveBtnLabel.textContent = 'Save changes';
+      if (json.success) {
+        showToast('Settings saved successfully', 'success');
+      } else {
+        settingsErrorMessage.textContent = json.error || 'Save failed. Please try again.';
+        settingsError.classList.remove('hidden');
+      }
+    })
+    .catch(function () {
+      saveSettingsBtn.disabled = false;
+      saveBtnLabel.textContent = 'Save changes';
+      settingsErrorMessage.textContent = 'Network error. Please try again.';
+      settingsError.classList.remove('hidden');
+    });
+  }
+
+  // ── Event wiring ───────────────────────────────────────────
+  document.getElementById('save-settings-btn').addEventListener('click', saveSettings);
+  document.getElementById('settings-retry-btn').addEventListener('click', saveSettings);
+  document.getElementById('cancel-btn').addEventListener('click', function () {
+    window.location.reload();
+  });
+
+  document.getElementById('add-email-btn').addEventListener('click', function () { openModal(null); });
+
+  // ── Remove confirmation ────────────────────────────────────
+  var removeOverlay = document.getElementById('remove-confirm-overlay');
+  var removeConfirmEmail = document.getElementById('remove-confirm-email');
+  var pendingRemoveCard = null;
+
+  function openRemoveConfirm(card) {
+    pendingRemoveCard = card;
+    var emailInput = card.querySelector('input[name="group_email_address"]');
+    removeConfirmEmail.textContent = emailInput ? emailInput.value : 'this email';
+    removeOverlay.style.display = 'flex';
+  }
+  function closeRemoveConfirm() {
+    removeOverlay.style.display = 'none';
+    pendingRemoveCard = null;
+  }
+  document.getElementById('remove-confirm-close').addEventListener('click', closeRemoveConfirm);
+  document.getElementById('remove-confirm-cancel').addEventListener('click', closeRemoveConfirm);
+  removeOverlay.addEventListener('click', function (e) { if (e.target === removeOverlay) closeRemoveConfirm(); });
+  document.getElementById('remove-confirm-ok').addEventListener('click', function () {
+    if (!pendingRemoveCard) return;
+    pendingRemoveCard.remove();
+    updateIndexes();
+    refreshNoHint();
+    closeRemoveConfirm();
+  });
+
+  list.addEventListener('click', function (e) {
+    var removeBtn = e.target.closest('.remove-email-btn');
+    if (removeBtn) {
+      openRemoveConfirm(removeBtn.closest('.bdp-email-card'));
+      return;
+    }
+    var card = e.target.closest('.bdp-email-card');
+    if (card) openModal(card);
+  });
+
+  document.getElementById('modal-close-btn').addEventListener('click', closeModal);
+  document.getElementById('modal-cancel-btn').addEventListener('click', closeModal);
+  modalOverlay.addEventListener('click', function (e) {
+    if (e.target === modalOverlay) closeModal();
+  });
+
+  modalAddBtn.addEventListener('click', function () {
+    var email = modalEmailInput.value.trim();
+    if (!email) { modalEmailInput.focus(); return; }
+    var types = getSelectedTypes();
+    if (!types.length) return;
+    list.appendChild(buildCard(email, types, nextIndex));
+    updateIndexes();
+    refreshNoHint();
+    closeModal();
+  });
+
+  modalSaveBtn.addEventListener('click', function () {
+    if (!editingCard) return;
+    var email = modalEmailInput.value.trim();
+    if (!email) { modalEmailInput.focus(); return; }
+    var types = getSelectedTypes();
+    if (!types.length) return;
+    var emailInput = editingCard.querySelector('input[name="group_email_address"]');
+    if (emailInput) emailInput.value = email;
+    editingCard.querySelectorAll('.bdp-email-types input[type="checkbox"]').forEach(function (cb) {
+      cb.checked = types.indexOf(cb.value) !== -1;
+    });
+    closeModal();
+  });
+
+  modalEmailInput.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); (editingCard ? modalSaveBtn : modalAddBtn).click(); }
+    if (e.key === 'Escape') closeModal();
+  });
+
+  refreshNoHint();
+})();
+</script>
+
 {% endblock %}

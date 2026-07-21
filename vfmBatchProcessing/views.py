@@ -616,7 +616,31 @@ def get_dashboard_context(user=None):
 
 @login_required
 def settings_page(request):
-    return render(request, 'vfmBatchProcessing/normalUser/settings.html')
+    from .models import GroupNotificationEmail
+    if request.method == 'POST':
+        is_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+        addresses = request.POST.getlist('group_email_address')
+        GroupNotificationEmail.objects.all().delete()
+        seen = set()
+        saved = []
+        for i, address in enumerate(addresses):
+            address = address.strip().lower()
+            if not address or address in seen:
+                continue
+            seen.add(address)
+            types = request.POST.getlist(f'group_email_types_{i}')
+            types = [t for t in types if t in ('created', 'completed')]
+            if types:
+                GroupNotificationEmail.objects.create(address=address, types=types)
+                saved.append({'address': address, 'types': types})
+        if is_ajax:
+            return JsonResponse({'success': True, 'saved_count': len(saved)})
+        return redirect('vfmBatchProcessing:settings')
+
+    entries = list(GroupNotificationEmail.objects.all())
+    return render(request, 'vfmBatchProcessing/normalUser/settings.html', {
+        'group_notification_emails': entries,
+    })
 
 
 @login_required

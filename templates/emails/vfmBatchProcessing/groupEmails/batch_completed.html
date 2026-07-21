@@ -1,0 +1,92 @@
+{% extends "emails/vfmBatchProcessing/includes/base.html" %}
+
+{% block subject %}Batch completed: {{ batch.reference_number }}{% endblock %}
+{% block preheader %}Batch {{ batch.reference_number }} has completed T24 processing in VFM Suite.{% endblock %}
+
+{% block content %}
+  <p style="margin:0 0 14px;font-size:14px;line-height:1.7;color:#374151;">
+    Dear Team,
+  </p>
+
+  <p style="margin:0 0 18px;font-size:14px;line-height:1.7;color:#374151;">
+    Batch <strong>{{ batch.reference_number }}</strong> has completed T24 processing in VFM Suite.
+    {% if failure_count %}
+      T24 processed <strong>{{ success_count }}</strong> transaction(s) successfully, with <strong>{{ failure_count }}</strong> exception(s) requiring review.
+    {% else %}
+      T24 successfully processed <strong>{{ success_count }}</strong> transaction(s) for {{ batch.name }}.
+    {% endif %}
+  </p>
+
+  <!-- Summary table -->
+  <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="width:100%;background:#f9f8f6;border:1px solid #e5e2dc;border-radius:8px;margin:0 0 20px;">
+    <tr>
+      <td style="padding:16px 20px;">
+        <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%">
+          <tr>
+            <td class="summary-label" style="font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#6b7280;padding:4px 12px 4px 0;white-space:nowrap;vertical-align:top;">Reference</td>
+            <td class="summary-value" style="font-family:Arial,Helvetica,sans-serif;font-size:13px;font-weight:400;color:#111827;padding:4px 0;">{{ batch.reference_number }}</td>
+          </tr>
+          <tr>
+            <td class="summary-label" style="font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#6b7280;padding:4px 12px 4px 0;white-space:nowrap;vertical-align:top;">Batch name</td>
+            <td class="summary-value" style="font-family:Arial,Helvetica,sans-serif;font-size:13px;color:#111827;padding:4px 0;">{{ batch.name }}</td>
+          </tr>
+          <tr>
+            <td class="summary-label" style="font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#6b7280;padding:4px 12px 4px 0;white-space:nowrap;vertical-align:top;">Payment type</td>
+            <td class="summary-value" style="font-family:Arial,Helvetica,sans-serif;font-size:13px;color:#111827;padding:4px 0;">{{ batch.get_payment_type_display }}</td>
+          </tr>
+          <tr>
+            <td class="summary-label" style="font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#6b7280;padding:4px 12px 4px 0;white-space:nowrap;vertical-align:top;">Transactions</td>
+            <td class="summary-value" style="font-family:Arial,Helvetica,sans-serif;font-size:13px;color:#111827;padding:4px 0;">{{ batch.total_transactions }}</td>
+          </tr>
+          <tr>
+            <td class="summary-label" style="font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#6b7280;padding:4px 12px 4px 0;white-space:nowrap;vertical-align:top;">Total amount</td>
+            <td class="summary-value" style="font-family:Arial,Helvetica,sans-serif;font-size:13px;font-weight:400;color:#111827;padding:4px 0;">MWK {{ batch.total_amount|floatformat:2 }}</td>
+          </tr>
+          <tr>
+            <td class="summary-label" style="font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#6b7280;padding:4px 12px 4px 0;white-space:nowrap;vertical-align:top;">Successful</td>
+            <td class="summary-value" style="font-family:Arial,Helvetica,sans-serif;font-size:13px;color:#15803d;padding:4px 0;">{{ success_count }}</td>
+          </tr>
+          {% if failure_count %}
+          <tr>
+            <td class="summary-label" style="font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#6b7280;padding:4px 12px 4px 0;white-space:nowrap;vertical-align:top;">Exceptions</td>
+            <td class="summary-value" style="font-family:Arial,Helvetica,sans-serif;font-size:13px;color:#dc2626;padding:4px 0;">{{ failure_count }}</td>
+          </tr>
+          {% endif %}
+          <tr>
+            <td class="summary-label" style="font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#6b7280;padding:4px 12px 4px 0;white-space:nowrap;vertical-align:top;">Created by</td>
+            <td class="summary-value" style="font-family:Arial,Helvetica,sans-serif;font-size:13px;color:#111827;padding:4px 0;">{{ creator_name }}</td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+
+  <p style="margin:0 0 18px;font-size:14px;line-height:1.7;color:#374151;">
+    Please open the batch results to confirm the final processing outcome and keep the record for your reconciliation.
+  </p>
+
+  <p style="margin:0 0 4px;font-size:14px;line-height:1.7;color:#374151;">
+    Regards,
+  </p>
+{% endblock %}
+
+{% block cta_row %}
+{% if batch_url %}
+<tr>
+  <td class="content-pad" align="left" style="padding:0 56px 24px;">
+    <table role="presentation" cellspacing="0" cellpadding="0" border="0">
+      <tr>
+        <td style="border-radius:7px;background-color:#d96f2c;border:1px solid #c96a2d;">
+          <a href="{{ batch_url }}" style="display:inline-block;font-family:Arial,Helvetica,sans-serif;font-size:12px;font-weight:400;color:#ffffff;text-decoration:none;padding:0 20px;height:32px;line-height:32px;">
+            View batch results
+          </a>
+        </td>
+      </tr>
+    </table>
+  </td>
+</tr>
+{% endif %}
+{% endblock %}
+
+{% block sig_title %}Automated Batch Completion Notification{% endblock %}
+{% block footer_note %}This is an automated group notification from VFM Suite. You are receiving this because your address is registered as a group notification email.{% endblock %}

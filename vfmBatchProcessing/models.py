@@ -928,6 +928,27 @@ class BatchNotification(models.Model):
         return f'{self.title} - {self.user}'
 
 
+class GroupNotificationEmail(models.Model):
+    """Global group email addresses that receive notifications for all batches."""
+
+    class EventType(models.TextChoices):
+        CREATED   = 'created',   'New batch created'
+        COMPLETED = 'completed', 'Batch completed'
+
+    id      = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    address = models.EmailField(max_length=254)
+    types   = models.JSONField(default=list, help_text='List of event types: created, completed')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'batch_group_notification_emails'
+        ordering = ['created_at']
+
+    def __str__(self):
+        return f'{self.address} ({", ".join(self.types)})'
+
+
 class BatchComment(models.Model):
     """
     Comments and discussions on batches.

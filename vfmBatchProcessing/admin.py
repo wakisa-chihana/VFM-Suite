@@ -1231,6 +1231,33 @@ class BatchT24ResultRecordAdmin(AllowBatchTestDeleteMixin, admin.ModelAdmin):
         ) if obj.raw_line else "—"
 
 
+@admin.register(models.GroupNotificationEmail)
+class GroupNotificationEmailAdmin(admin.ModelAdmin):
+    list_display = ["address", "types_display", "created_at", "updated_at"]
+    list_filter  = ["created_at"]
+    search_fields = ["address"]
+    readonly_fields = ["id", "created_at", "updated_at"]
+    fieldsets = (
+        ("Email", {
+            "fields": ("id", "address", "types"),
+        }),
+        ("Timestamps", {
+            "fields": ("created_at", "updated_at"),
+            "classes": ("collapse",),
+        }),
+    )
+
+    @admin.display(description="Notify on")
+    def types_display(self, obj):
+        labels = {"created": ("#2563eb", "New batch created"), "completed": ("#059669", "Batch completed")}
+        badges = "".join(
+            pill(label, color)
+            for t in (obj.types or [])
+            for color, label in [labels.get(t, ("#6b7280", t))]
+        )
+        return mark_safe(badges) if badges else mark_safe('<span style="color:#9ca3af;">—</span>')
+
+
 @admin.register(models.BatchNotification)
 class BatchNotificationAdmin(AllowBatchTestDeleteMixin, admin.ModelAdmin):
     list_display = ["title", "user_link", "batch_link", "notification_type_display", "read_display", "created_at"]

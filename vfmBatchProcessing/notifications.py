@@ -21,6 +21,8 @@ SUSPICIOUS_DUPLICATE_BATCH_TEMPLATE = 'emails/vfmBatchProcessing/suspicious_dupl
 BATCH_APPROVAL_DECISION_TEMPLATE = 'emails/vfmBatchProcessing/batch_approval_decision.html'
 BATCH_COMPLETED_TEMPLATE = 'emails/vfmBatchProcessing/batch_completed.html'
 APPROVAL_REMINDER_TEMPLATE = 'emails/vfmBatchProcessing/approval_reminder.html'
+GROUP_EMAIL_CREATED_TEMPLATE   = 'emails/vfmBatchProcessing/groupEmails/batch_created.html'
+GROUP_EMAIL_COMPLETED_TEMPLATE = 'emails/vfmBatchProcessing/groupEmails/batch_completed.html'
 EMAIL_IMAGE_ATTACHMENTS = {
     'vfm_logo': 'staticfiles/vfmBatchProcessing/assets/email/logo.png',
     'vfm_wordvision': 'staticfiles/vfmBatchProcessing/assets/email/visionfund_wordvision.png',
@@ -359,6 +361,41 @@ def _send_messages(messages, *, context_label='', raise_on_failure=False):
     return 0
 
 
+def notify_group_emails(batch, event_type, *, request=None):
+    """Send notification to all group email addresses subscribed to event_type."""
+    if not getattr(settings, 'EMAIL_NOTIFICATIONS', True):
+        return 0
+    try:
+        from .models import GroupNotificationEmail
+        entries = GroupNotificationEmail.objects.filter(types__contains=event_type)
+        recipients = [e.address for e in entries if e.address]
+    except Exception:
+        logger.exception('Could not load group notification emails for event=%s batch=%s', event_type, getattr(batch, 'id', None))
+        return 0
+    if not recipients:
+        return 0
+    if event_type == 'created':
+        subject = f'New batch created: {batch.reference_number}'
+        context = {
+            'batch': batch,
+            'creator_name': batch.created_by.get_full_name() or batch.created_by.username,
+            'status': 'created',
+            'batch_url': _absolute_batch_url(request, batch),
+        }
+        template = GROUP_EMAIL_CREATED_TEMPLATE
+    else:
+        subject = f'Batch completed: {batch.reference_number}'
+        context = {
+            'batch': batch,
+            'creator_name': batch.created_by.get_full_name() or batch.created_by.username,
+            'success_count': 0,
+            'failure_count': 0,
+            'batch_url': _absolute_batch_url(request, batch),
+        }
+        template = GROUP_EMAIL_COMPLETED_TEMPLATE
+    return _send_html_email(subject, template, context, recipients)
+
+
 def notify_assigned_approvers(batch, *, request=None, raise_on_failure=False):
     """Email every assigned approver when a batch is submitted for approval."""
     if not getattr(settings, 'EMAIL_NOTIFICATIONS', True):
@@ -421,6 +458,12 @@ def notify_assigned_approvers(batch, *, request=None, raise_on_failure=False):
 
     if sent_count == 0 and raise_on_failure:
         raise EmailDeliveryError(f'No batch approval emails were sent for batch {batch.id}')
+
+    try:
+        notify_group_emails(batch, 'created', request=request)
+    except Exception:
+        logger.exception('Failed to send group notification emails for batch created event batch=%s', batch.id)
+
     return sent_count
 
 
@@ -497,8 +540,14 @@ def notify_batch_completed_to_creator(batch, *, success_count=0, failure_count=0
         'batch_url': _absolute_batch_url(request, batch),
     }
     subject = f'Batch completed: {batch.reference_number}'
-    return _send_html_email(subject, BATCH_COMPLETED_TEMPLATE, context, [recipient])
+    result = _send_html_email(subject, BATCH_COMPLETED_TEMPLATE, context, [recipient])
 
+    try:
+        notify_group_emails(batch, 'completed', request=request)
+    except Exception:
+        logger.exception('Failed to send group notification emails for batch completed event batch=%s', batch.id)
+
+    return result
 
 
 def notify_pending_approvers_reminder(batch, *, request=None):
