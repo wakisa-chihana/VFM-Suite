@@ -615,6 +615,11 @@ def get_dashboard_context(user=None):
 
 
 @login_required
+def settings_page(request):
+    return render(request, 'vfmBatchProcessing/normalUser/settings.html')
+
+
+@login_required
 @require_POST
 def api_mark_notifications_read(request):
     BatchNotification.objects.filter(user=request.user, is_read=False).update(is_read=True, read_at=timezone.now())

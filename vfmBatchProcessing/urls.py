@@ -6,6 +6,7 @@ app_name = 'vfmBatchProcessing'
 
 urlpatterns = [
     path('', views.dashboard, name='dashboard'),
+    path('settings/', views.settings_page, name='settings'),
     path('transactions/batch/', views.batch_transactions, name='batch_transactions'),
 
     # Batch creation workflow (database-driven drafts)
