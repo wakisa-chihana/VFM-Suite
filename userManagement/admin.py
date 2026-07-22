@@ -13,7 +13,7 @@ from .modelsComponents.app import App
 from .modelsComponents.permission import Permission
 from .modelsComponents.roles import Role, RolePermission
 from .modelsComponents.userRole import UserRole
-from .modelsComponents.Audit import LoginAttempt
+from .modelsComponents.Audit import LoginAttempt, MFAToken, MFAResendAttempt
 
 
 class NoReuseSetPasswordForm(SetPasswordForm):
@@ -197,7 +197,8 @@ class UserAdmin(DjangoUserAdmin):
                         pass  # table may not exist yet if migration is pending
                     form.save()
                     user.must_change_password = True
-                    user.save(update_fields=['must_change_password'])
+                    user.is_locked = False
+                    user.save(update_fields=['must_change_password', 'is_locked'])
                     self.message_user(request, 'Password set successfully. The user will be required to change it on next login.', level=messages.SUCCESS)
                     return HttpResponseRedirect(reverse('admin:userManagement_user_change', args=[object_id]))
                 except Exception as e:
@@ -428,6 +429,75 @@ class LoginAttemptAdmin(admin.ModelAdmin):
             return format_html('<span style="background-color: #dc3545; color: white; padding: 3px 8px; border-radius: 3px; font-weight: bold;">Locked</span>')
         return format_html('<span style="color: #6c757d;">—</span>')
     locked_badge.short_description = 'Locked'
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(PasswordHistory)
+class PasswordHistoryAdmin(admin.ModelAdmin):
+    list_display = ('id', 'user_link', 'created_at')
+    list_filter = ('created_at',)
+    search_fields = ('user__username', 'user__email', 'user__first_name', 'user__last_name')
+    readonly_fields = ('id', 'user', 'password', 'created_at')
+    ordering = ('-created_at',)
+    date_hierarchy = 'created_at'
+
+    def user_link(self, obj):
+        url = reverse('admin:userManagement_user_change', args=[obj.user.id])
+        return format_html('<a href="{}">{}</a>', url, obj.user.get_full_name() or obj.user.username)
+    user_link.short_description = 'User'
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(MFAToken)
+class MFATokenAdmin(admin.ModelAdmin):
+    list_display = ('id', 'user_link', 'code', 'used', 'valid_badge', 'created_at')
+    list_filter = ('used', 'created_at')
+    search_fields = ('user__username', 'user__email', 'code')
+    readonly_fields = ('id', 'user', 'code', 'created_at', 'used')
+    ordering = ('-created_at',)
+    date_hierarchy = 'created_at'
+
+    def user_link(self, obj):
+        url = reverse('admin:userManagement_user_change', args=[obj.user.id])
+        return format_html('<a href="{}">{}</a>', url, obj.user.get_full_name() or obj.user.username)
+    user_link.short_description = 'User'
+
+    def valid_badge(self, obj):
+        if obj.is_valid():
+            return format_html('<span style="background-color:#198754;color:white;padding:3px 8px;border-radius:3px;font-weight:bold;">Valid</span>')
+        return format_html('<span style="background-color:#dc3545;color:white;padding:3px 8px;border-radius:3px;font-weight:bold;">Expired</span>')
+    valid_badge.short_description = 'Status'
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(MFAResendAttempt)
+class MFAResendAttemptAdmin(admin.ModelAdmin):
+    list_display = ('id', 'user_link', 'attempt_number', 'created_at')
+    list_filter = ('attempt_number', 'created_at')
+    search_fields = ('user__username', 'user__email')
+    readonly_fields = ('id', 'user', 'attempt_number', 'created_at')
+    ordering = ('-created_at',)
+    date_hierarchy = 'created_at'
+
+    def user_link(self, obj):
+        url = reverse('admin:userManagement_user_change', args=[obj.user.id])
+        return format_html('<a href="{}">{}</a>', url, obj.user.get_full_name() or obj.user.username)
+    user_link.short_description = 'User'
 
     def has_add_permission(self, request):
         return False

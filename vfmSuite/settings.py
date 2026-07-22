@@ -410,6 +410,10 @@ CELERY_BEAT_SCHEDULE = {
         'task': 'vfmBatchProcessing.tasks.check_t24_reachability_and_retry_pending_batches',
         'schedule': int(os.environ.get('T24_HEALTHCHECK_INTERVAL_SECONDS', '300')),
     },
+    'purge-old-login-attempts': {
+        'task': 'userManagement.tasks.purge_old_login_attempts',
+        'schedule': 86400,  # runs once every 24 hours
+    },
 }
 
 LOGGING = {
