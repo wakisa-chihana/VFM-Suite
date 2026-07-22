@@ -1612,14 +1612,26 @@ class GetApproversListView(View):
     """Get list of users who are approvers for dropdown"""
     
     def get(self, request):
+        from userManagement.modelsComponents.userRole import UserRole
+        from django.utils import timezone
+        from django.db.models import Q
         approvers = BatchApprover.objects.filter(is_active=True).select_related('user')
         approver_list = []
         for approver in approvers:
+            active_role = (
+                UserRole.objects
+                .filter(user=approver.user, role__is_active=True)
+                .filter(Q(expires_at__isnull=True) | Q(expires_at__gt=timezone.now()))
+                .select_related('role')
+                .order_by('-assigned_at')
+                .first()
+            )
             approver_list.append({
                 'user_id': approver.user.id,
                 'name': approver.user.get_full_name() or approver.user.username,
                 'email': approver.user.email,
-                'username': approver.user.username
+                'username': approver.user.username,
+                'role': active_role.role.name if active_role else '',
             })
         return JsonResponse({'approvers': approver_list})
 

@@ -820,9 +820,13 @@ def validate_batch_for_submit(batch: Batch) -> List[str]:
     if not groups:
         errors.append('At least one approval group is required')
     else:
+        total_approvers = 0
         for group in groups:
             if group.member_count == 0:
                 errors.append(f'Approval group "{group.group_name}" has no members')
+            total_approvers += group.member_count
+        if total_approvers < 2:
+            errors.append('At least 2 approvers must be added across all approval groups')
     return errors
 
 
