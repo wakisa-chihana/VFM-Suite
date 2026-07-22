@@ -430,6 +430,13 @@
     </div>
 
     <div class="bdp-card-body">
+      {% if not is_superadmin %}
+      <div class="bdp-notice mb-4" style="border-color:#f59e0b; background:#fff7ed; color:#9a2c00;">
+        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m0 3.75h.008v.008H12v-.008ZM21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>
+        <span>Only superadmins can add, edit, or remove group notification emails.</span>
+      </div>
+      {% endif %}
+
       <div class="bdp-notice mb-4">
         <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m0 3.75h.008v.008H12v-.008ZM21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>
         <span>These addresses fire on the events checked below for <strong>every user's</strong> batches, regardless of that user's own personal notification preferences.</span>
@@ -449,7 +456,7 @@
                    class="bdp-input flex-1"
                    readonly
                    required>
-            <button type="button" class="bdp-btn bdp-btn-ghost bdp-btn-icon remove-email-btn" aria-label="Remove email">
+            <button type="button" class="bdp-btn bdp-btn-ghost bdp-btn-icon remove-email-btn" aria-label="Remove email" {% if not is_superadmin %}disabled style="opacity:0.55; cursor:not-allowed;"{% endif %}>
               <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/></svg>
             </button>
           </div>
@@ -486,7 +493,7 @@
       <p class="bdp-email-hint" id="no-emails-hint">No group notification emails configured yet. Click <strong>Add email</strong> to add one.</p>
       {% endif %}
 
-      <button type="button" id="add-email-btn" class="bdp-btn bdp-btn-ghost mt-4">
+      <button type="button" id="add-email-btn" class="bdp-btn bdp-btn-ghost mt-4" {% if not is_superadmin %}disabled style="opacity:0.6; cursor:not-allowed;"{% endif %}>
         <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
         Add another email
       </button>
@@ -506,7 +513,7 @@
 
 <div class="animate-element-run [animation-delay:100ms] flex justify-end gap-2 mt-4">
   <button type="button" class="bdp-btn bdp-btn-ghost" id="cancel-btn">Cancel</button>
-  <button type="button" id="save-settings-btn" class="bdp-btn bdp-btn-orange">
+  <button type="button" id="save-settings-btn" class="bdp-btn bdp-btn-orange" {% if not is_superadmin %}disabled style="opacity:0.6; cursor:not-allowed;"{% endif %}>
     <span id="save-btn-label">Save changes</span>
   </button>
 </div>
@@ -582,6 +589,7 @@
   var list = document.getElementById('group-email-list');
   var nextIndex = list.querySelectorAll('.bdp-email-card').length;
   var editingCard = null;
+  var canEditGroupNotifications = {{ is_superadmin|yesno:'true,false' }};
 
   var modalOverlay = document.getElementById('add-email-modal-overlay');
   var modalTitle = document.getElementById('modal-title');
@@ -599,6 +607,10 @@
 
   // ── Modal helpers ──────────────────────────────────────────
   function openModal(editCard) {
+    if (!canEditGroupNotifications) {
+      showToast('Only superadmins can edit these settings.', 'error');
+      return;
+    }
     editingCard = editCard || null;
     if (editingCard) {
       modalTitle.textContent = 'Edit group notification email';
@@ -641,6 +653,7 @@
   function buildCard(email, types, idx) {
     var card = document.createElement('div');
     card.className = 'bdp-email-card';
+    var removeButtonAttrs = canEditGroupNotifications ? '' : ' disabled style="opacity:0.55; cursor:not-allowed;"';
     card.style.cursor = 'pointer';
     var typeCheckboxes = ['created', 'completed'].map(function (type) {
       var checked = types.indexOf(type) !== -1 ? ' checked' : '';
@@ -658,7 +671,7 @@
       '<div class="bdp-email-card-top">' +
         '<div class="bdp-email-index">' + (idx + 1) + '</div>' +
         '<input type="email" name="group_email_address" value="' + email.replace(/"/g, '&quot;') + '" placeholder="team@example.com" class="bdp-input flex-1" readonly required>' +
-        '<button type="button" class="bdp-btn bdp-btn-ghost bdp-btn-icon remove-email-btn" aria-label="Remove email">' +
+        '<button type="button" class="bdp-btn bdp-btn-ghost bdp-btn-icon remove-email-btn" aria-label="Remove email"' + removeButtonAttrs + '>' +
           '<svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/></svg>' +
         '</button>' +
       '</div>' +
@@ -706,6 +719,11 @@
 
   // ── AJAX save ──────────────────────────────────────────────
   function saveSettings() {
+    if (!canEditGroupNotifications) {
+      settingsErrorMessage.textContent = 'Only superadmins can edit these settings.';
+      settingsError.classList.remove('hidden');
+      return;
+    }
     var form = document.getElementById('notification-settings-form');
     var data = new FormData(form);
     settingsError.classList.add('hidden');
@@ -751,6 +769,10 @@
   var pendingRemoveCard = null;
 
   function openRemoveConfirm(card) {
+    if (!canEditGroupNotifications) {
+      showToast('Only superadmins can edit these settings.', 'error');
+      return;
+    }
     pendingRemoveCard = card;
     var emailInput = card.querySelector('input[name="group_email_address"]');
     removeConfirmEmail.textContent = emailInput ? emailInput.value : 'this email';

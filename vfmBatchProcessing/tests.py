@@ -8,7 +8,7 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from .models import Batch, BatchApprovalGroup, BatchApprovalMember, BatchTransaction
+from .models import Batch, BatchApprovalGroup, BatchApprovalMember, BatchTransaction, GroupNotificationEmail
 from . import batch_services
 from .t24_integration import _validate_unique_batch_name_for_t24, build_csv_payload
 from .tasks import (
@@ -105,6 +105,57 @@ class BatchCSVParserHeaderTests(TestCase):
         self.assertIn('Invalid batch template detected', message)
         self.assertIn('A1: expected "Debit Account"', message)
         self.assertIn('B1: expected "Credit Account"', message)
+
+
+class GroupNotificationSettingsTests(TestCase):
+    def test_superuser_can_save_group_notification_emails(self):
+        user = User.objects.create_superuser(
+            username='superadmin',
+            email='super@example.com',
+            first_name='Super',
+            last_name='Admin',
+            password='pass12345',
+        )
+        self.client.force_login(user)
+
+        response = self.client.post(
+            reverse('vfmBatchProcessing:settings'),
+            data={
+                'group_email_address': ['ops@example.com', 'finance@example.com'],
+                'group_email_types_0': ['created'],
+                'group_email_types_1': ['created', 'completed'],
+            },
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()['success'])
+        self.assertEqual(GroupNotificationEmail.objects.count(), 2)
+        self.assertEqual(GroupNotificationEmail.objects.get(address='ops@example.com').types, ['created'])
+        self.assertEqual(GroupNotificationEmail.objects.get(address='finance@example.com').types, ['created', 'completed'])
+
+    def test_non_superuser_cannot_save_group_notification_emails(self):
+        user = User.objects.create_user(
+            username='staffuser',
+            email='staff@example.com',
+            first_name='Staff',
+            last_name='User',
+            password='pass12345',
+        )
+        self.client.force_login(user)
+
+        response = self.client.post(
+            reverse('vfmBatchProcessing:settings'),
+            data={
+                'group_email_address': ['ops@example.com'],
+                'group_email_types_0': ['created'],
+            },
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(response.json()['success'])
+        self.assertEqual(GroupNotificationEmail.objects.count(), 0)
 
 
 class BatchNameGenerationTests(TestCase):

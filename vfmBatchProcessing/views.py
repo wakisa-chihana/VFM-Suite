@@ -617,8 +617,17 @@ def get_dashboard_context(user=None):
 @login_required
 def settings_page(request):
     from .models import GroupNotificationEmail
+
+    is_superadmin = bool(request.user.is_superuser)
+
     if request.method == 'POST':
         is_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+        if not is_superadmin:
+            error_message = 'Only superadmins can edit batch creation group notification settings.'
+            if is_ajax:
+                return JsonResponse({'success': False, 'error': error_message}, status=403)
+            return redirect('vfmBatchProcessing:settings')
+
         addresses = request.POST.getlist('group_email_address')
         GroupNotificationEmail.objects.all().delete()
         seen = set()
@@ -640,6 +649,7 @@ def settings_page(request):
     entries = list(GroupNotificationEmail.objects.all())
     return render(request, 'vfmBatchProcessing/normalUser/settings.html', {
         'group_notification_emails': entries,
+        'is_superadmin': is_superadmin,
     })
 
 
