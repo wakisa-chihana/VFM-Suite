@@ -414,6 +414,10 @@ CELERY_BEAT_SCHEDULE = {
         'task': 'userManagement.tasks.purge_old_login_attempts',
         'schedule': 86400,  # runs once every 24 hours
     },
+    'purge-expired-trusted-devices': {
+        'task': 'userManagement.tasks.purge_expired_trusted_devices',
+        'schedule': 3600,  # runs once every hour
+    },
 }
 
 LOGGING = {

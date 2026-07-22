@@ -323,7 +323,7 @@
         }
       }
 
-      function showAuthError(message) {
+      function showAuthError(message, persistent) {
         let box = document.getElementById('errorAlert');
         if (!box) {
           box = document.createElement('div');
@@ -336,6 +336,7 @@
         const p = box.querySelector('p');
         if (p) p.textContent = message;
         box.style.display = 'block';
+        box.dataset.persistent = persistent ? '1' : '';
       }
 
       function getCsrfToken() {
@@ -434,12 +435,13 @@
               const errs = payload.field_errors || {};
               setFieldError(usernameInput, usernameError, errs.username || '');
               setFieldError(passwordInput, passwordError, errs.password || '');
-              throw new Error(payload.error || "We couldn't sign you in. Check your credentials and try again.");
+              const isLocked = (payload.error || '').toLowerCase().includes('locked');
+              throw Object.assign(new Error(payload.error || "We couldn't sign you in. Check your credentials and try again."), { locked: isLocked });
             }
             window.location.assign(payload.redirect_url || '/');
           })
           .catch(function (err) {
-            showAuthError(err.message);
+            showAuthError(err.message, err.locked);
             setLoading(false);
             passwordInput.value = '';
             passwordInput.focus();
@@ -448,7 +450,7 @@
 
       document.addEventListener('DOMContentLoaded', function () {
         const box = document.getElementById('errorAlert');
-        if (!box) return;
+        if (!box || box.dataset.persistent) return;
         setTimeout(function () {
           box.style.transition = 'opacity .5s ease, transform .5s ease';
           box.style.opacity = '0';

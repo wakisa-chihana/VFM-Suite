@@ -219,6 +219,14 @@ class UserAdmin(DjangoUserAdmin):
 
         return render(request, 'admin/user_set_password.html', context)
 
+    def save_model(self, request, obj, form, change):
+        if change:
+            # If is_locked is being turned ON, revoke all trusted devices immediately
+            original = User.objects.filter(pk=obj.pk).values('is_locked').first()
+            if original and not original['is_locked'] and obj.is_locked:
+                TrustedDevice.revoke_all_for_user(obj)
+        super().save_model(request, obj, form, change)
+
     def save_formset(self, request, form, formset, change):
         # Ensure UserRole.assigned_by is set to the admin performing the action
         if formset.model == UserRole:
@@ -500,6 +508,39 @@ class MFAResendAttemptAdmin(admin.ModelAdmin):
         url = reverse('admin:userManagement_user_change', args=[obj.user.id])
         return format_html('<a href="{}">{}</a>', url, obj.user.get_full_name() or obj.user.username)
     user_link.short_description = 'User'
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(TrustedDevice)
+class TrustedDeviceAdmin(admin.ModelAdmin):
+    list_display = ('id', 'user_link', 'ip_address', 'valid_badge', 'created_at', 'expires_at', 'is_revoked')
+    list_filter = ('is_revoked', 'created_at')
+    search_fields = ('user__username', 'user__email', 'ip_address', 'user_agent')
+    readonly_fields = ('id', 'user', 'token_hash', 'user_agent', 'ip_address', 'created_at', 'expires_at', 'is_revoked')
+    ordering = ('-created_at',)
+    date_hierarchy = 'created_at'
+    actions = ['revoke_selected']
+
+    def user_link(self, obj):
+        url = reverse('admin:userManagement_user_change', args=[obj.user.id])
+        return format_html('<a href="{}">{}</a>', url, obj.user.get_full_name() or obj.user.username)
+    user_link.short_description = 'User'
+
+    def valid_badge(self, obj):
+        if obj.is_valid():
+            return format_html('<span style="background-color:#198754;color:white;padding:3px 8px;border-radius:3px;font-weight:bold;">Trusted</span>')
+        return format_html('<span style="background-color:#dc3545;color:white;padding:3px 8px;border-radius:3px;font-weight:bold;">Revoked/Expired</span>')
+    valid_badge.short_description = 'Status'
+
+    def revoke_selected(self, request, queryset):
+        updated = queryset.filter(is_revoked=False).update(is_revoked=True)
+        self.message_user(request, f'{updated} trusted device(s) revoked.', messages.SUCCESS)
+    revoke_selected.short_description = 'Revoke selected trusted devices'
 
     def has_add_permission(self, request):
         return False

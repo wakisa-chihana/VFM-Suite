@@ -16,7 +16,7 @@ from django.views.decorators.http import require_POST
 
 from vfmSuite.rate_limit import rate_limit
 from .modelsComponents.Audit import LoginAttempt, MFAToken, MFAResendAttempt, TrustedDevice
-from .mfa import issue_mfa_token, send_mfa_email, verify_mfa_token, grant_trusted_device, is_device_trusted
+from .mfa import issue_mfa_token, send_mfa_email, verify_mfa_token, grant_trusted_device, is_device_trusted, delete_trusted_device_cookie, revoke_current_trusted_device
 from .models import PasswordHistory
 
 logger = logging.getLogger(__name__)
@@ -102,12 +102,28 @@ def _authenticate_signin_request(request):
         )
         # Skip MFA if the device is already trusted
         if is_device_trusted(request, user):
-            login(request, user)
-            if not remember_me:
-                request.session.set_expiry(0)
-            if user.is_superuser:
-                request.session['admin_mfa_verified'] = True
-            return 'trusted', next_url, username
+            # Suspicious activity check: if there were recent failed attempts from a
+            # different IP while this trusted device was active, revoke trust and force MFA.
+            suspicious_window = timezone.now() - timezone.timedelta(minutes=30)
+            recent_failures = LoginAttempt.objects.filter(
+                username=username[:150],
+                success=False,
+                failure_reason='invalid_credentials',
+                attempted_at__gte=suspicious_window,
+            ).exclude(ip_address=_client_ip(request)).exists()
+            if recent_failures:
+                TrustedDevice.revoke_all_for_user(user)
+                logger.warning(
+                    'Suspicious login activity detected for user=%s — trusted devices revoked, MFA required.',
+                    user.pk,
+                )
+            else:
+                login(request, user)
+                if not remember_me:
+                    request.session.set_expiry(0)
+                if user.is_superuser:
+                    request.session['admin_mfa_verified'] = True
+                return 'trusted', next_url, username
         # Store pending user in session — MFA step will complete the login
         request.session['mfa_user_pk'] = str(user.pk)
         request.session['mfa_remember_me'] = remember_me
@@ -145,7 +161,7 @@ def signin(request):
             request.session['mfa_next_url'] = next_url
             return redirect('mfa_verify')
         if result == 'locked':
-            error = "Too many failed attempts."
+            error = "Too many failed login attempts. Your account has been locked."
         else:
             error = "We couldn't sign you in. Check your credentials and try again."
         messages.error(request, error)
@@ -190,7 +206,7 @@ def signin_ajax(request):
     if result == 'locked':
         return JsonResponse({
             'success': False,
-            'error': 'Too many failed attempts.',
+            'error': 'Too many failed login attempts. Your account has been locked.',
             'field_errors': {'username': '', 'password': ''},
         }, status=401)
 
@@ -310,8 +326,12 @@ def mfa_resend(request):
 @login_required
 @require_POST
 def signout(request):
+    user = request.user
+    revoke_current_trusted_device(request, user)
     logout(request)
-    return redirect("signin")
+    response = redirect('signin')
+    delete_trusted_device_cookie(response)
+    return response
 
 
 @login_required

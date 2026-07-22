@@ -1,11 +1,15 @@
+import hashlib
+import hmac
 import secrets
 import string
 
+from django.conf import settings
 from django.db import models
 from django.utils import timezone
 
 MFA_CODE_EXPIRY_MINUTES = 10
 TRUSTED_DEVICE_EXPIRY_HOURS = 1
+TRUSTED_DEVICE_COOKIE_NAME = 'vfm_td'
 
 
 class LoginAttempt(models.Model):
@@ -100,3 +104,44 @@ class MFAResendAttempt(models.Model):
             return True, 0, next_attempt_num, False
         
         return False, wait_seconds - elapsed, next_attempt_num, False
+
+
+class TrustedDevice(models.Model):
+    user = models.ForeignKey(
+        'userManagement.User',
+        on_delete=models.CASCADE,
+        related_name='trusted_devices',
+    )
+    # HMAC-SHA256 of the raw cookie token — raw token is never stored
+    token_hash = models.CharField(max_length=64, unique=True, db_index=True)
+    user_agent = models.CharField(max_length=500, blank=True)
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
+    created_at = models.DateTimeField(default=timezone.now)
+    expires_at = models.DateTimeField(db_index=True)
+    is_revoked = models.BooleanField(default=False, db_index=True)
+
+    class Meta:
+        db_table = 'trusted_devices'
+        ordering = ['-created_at']
+
+    @staticmethod
+    def generate_token() -> str:
+        """Return a 32-byte (64 hex char) cryptographically random token."""
+        return secrets.token_hex(32)
+
+    @staticmethod
+    def hash_token(raw_token: str) -> str:
+        """HMAC-SHA256 of the raw token keyed with SECRET_KEY."""
+        key = settings.SECRET_KEY.encode()
+        return hmac.new(key, raw_token.encode(), hashlib.sha256).hexdigest()
+
+    def is_valid(self) -> bool:
+        return not self.is_revoked and timezone.now() <= self.expires_at
+
+    @staticmethod
+    def revoke_all_for_user(user) -> int:
+        """Revoke every active trusted device for *user*. Returns count updated."""
+        return user.trusted_devices.filter(is_revoked=False).update(is_revoked=True)
+
+    def __str__(self):
+        return f'TrustedDevice for {self.user_id} expires {self.expires_at:%Y-%m-%d %H:%M:%S}'

@@ -1,7 +1,10 @@
 import hmac
 import logging
 
-from .modelsComponents.Audit import MFAToken
+from django.conf import settings
+from django.utils import timezone
+
+from .modelsComponents.Audit import MFAToken, TrustedDevice, TRUSTED_DEVICE_EXPIRY_HOURS, TRUSTED_DEVICE_COOKIE_NAME
 
 logger = logging.getLogger(__name__)
 
@@ -9,9 +12,16 @@ MFA_EMAIL_TEMPLATE = 'emails/vfmBatchProcessing/multiFactorAuthentication.html'
 _MFA_SUBJECT = 'Your VFM Suite verification code'
 
 
-def issue_mfa_token(user) -> MFAToken:
-    """Invalidate any existing unused tokens and issue a fresh one."""
+def issue_mfa_token(user, revoke_trusted_devices: bool = False) -> MFAToken:
+    """Invalidate any existing unused tokens and issue a fresh one.
+
+    Pass revoke_trusted_devices=True when this is an explicit MFA reset
+    (e.g. admin-initiated) so all trusted devices are invalidated.
+    """
     MFAToken.objects.filter(user=user, used=False).update(used=True)
+    if revoke_trusted_devices:
+        TrustedDevice.revoke_all_for_user(user)
+        logger.info('Trusted devices revoked due to MFA reset for user=%s', user.pk)
     code = MFAToken.generate_code()
     return MFAToken.objects.create(user=user, code=code)
 
@@ -61,3 +71,79 @@ def verify_mfa_token(user, code: str) -> bool:
     token.used = True
     token.save(update_fields=['used'])
     return True
+
+
+def grant_trusted_device(response, request, user) -> None:
+    """Issue a trusted-device cookie and persist its HMAC hash to the DB.
+
+    The raw token is placed in an HttpOnly, SameSite=Strict cookie and is
+    never stored in the database — only its HMAC-SHA256 hash is persisted.
+    """
+    raw_token = TrustedDevice.generate_token()
+    token_hash = TrustedDevice.hash_token(raw_token)
+    expires_at = timezone.now() + timezone.timedelta(hours=TRUSTED_DEVICE_EXPIRY_HOURS)
+
+    TrustedDevice.objects.create(
+        user=user,
+        token_hash=token_hash,
+        user_agent=request.META.get('HTTP_USER_AGENT', '')[:500],
+        ip_address=_client_ip(request),
+        expires_at=expires_at,
+    )
+
+    secure = not settings.DEBUG
+    response.set_cookie(
+        TRUSTED_DEVICE_COOKIE_NAME,
+        raw_token,
+        max_age=TRUSTED_DEVICE_EXPIRY_HOURS * 3600,
+        httponly=True,
+        secure=secure,
+        samesite='Strict',
+        path='/',
+    )
+    logger.info('Trusted device granted for user=%s expires=%s', user.pk, expires_at)
+
+
+def is_device_trusted(request, user) -> bool:
+    """Return True if the request carries a valid, unexpired trusted-device cookie."""
+    raw_token = request.COOKIES.get(TRUSTED_DEVICE_COOKIE_NAME, '')
+    if not raw_token:
+        return False
+
+    token_hash = TrustedDevice.hash_token(raw_token)
+    device = (
+        TrustedDevice.objects
+        .filter(user=user, token_hash=token_hash, is_revoked=False)
+        .first()
+    )
+    if device is None:
+        return False
+
+    if not device.is_valid():
+        # Expired — mark revoked so it won’t be checked again
+        device.is_revoked = True
+        device.save(update_fields=['is_revoked'])
+        return False
+
+    return True
+
+
+def revoke_current_trusted_device(request, user) -> None:
+    """Revoke the specific trusted-device DB record matching the current cookie."""
+    raw_token = request.COOKIES.get(TRUSTED_DEVICE_COOKIE_NAME, '')
+    if not raw_token:
+        return
+    token_hash = TrustedDevice.hash_token(raw_token)
+    TrustedDevice.objects.filter(user=user, token_hash=token_hash, is_revoked=False).update(is_revoked=True)
+
+
+def delete_trusted_device_cookie(response) -> None:
+    """Clear the trusted-device cookie on the given response."""
+    response.delete_cookie(TRUSTED_DEVICE_COOKIE_NAME, path='/')
+
+
+def _client_ip(request) -> str:
+    forwarded = request.META.get('HTTP_X_FORWARDED_FOR', '')
+    if forwarded:
+        return forwarded.split(',', 1)[0].strip()
+    return request.META.get('REMOTE_ADDR', '') or ''
