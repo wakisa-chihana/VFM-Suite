@@ -239,6 +239,14 @@ class BatchNameGenerationTests(TestCase):
             created_by=self.user,
         )
         BatchApprovalMember.objects.create(approval_group=group, user=self.user)
+        second_user = User.objects.create_user(
+            username='secondapprover',
+            email='secondapprover@example.com',
+            first_name='Second',
+            last_name='Approver',
+            password='pass12345',
+        )
+        BatchApprovalMember.objects.create(approval_group=group, user=second_user)
 
         batch_services.submit_batch(batch, self.user)
 
@@ -274,10 +282,20 @@ class BatchNameGenerationTests(TestCase):
             required_approvals=1,
             created_by=self.user,
         )
+        second_user = User.objects.create_user(
+            username='approver2',
+            email='approver2@example.com',
+            first_name='Approver',
+            last_name='Two',
+            password='pass12345',
+        )
         BatchApprovalMember.objects.create(approval_group=group1, user=self.user)
+        BatchApprovalMember.objects.create(approval_group=group1, user=second_user)
         other_user = User.objects.create_user(
             username='secondapprover',
             email='secondapprover@example.com',
+            first_name='Second',
+            last_name='Approver',
             password='pass12345',
         )
         group2 = BatchApprovalGroup.objects.create(
@@ -288,6 +306,7 @@ class BatchNameGenerationTests(TestCase):
             created_by=self.user,
         )
         BatchApprovalMember.objects.create(approval_group=group2, user=other_user)
+        BatchApprovalMember.objects.create(approval_group=group2, user=self.user)
 
         batch_services.submit_batch(batch, self.user)
 

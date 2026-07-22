@@ -2523,17 +2523,29 @@ function updateNoGroupsMessage() {
 
 function getApproverRole(userId) {
   const approver = approversList.find(a => String(a.user_id || a.id) === String(userId));
-  return (approver && approver.role) ? approver.role.trim() : 'Approver';
+  if (approver && approver.role) return approver.role.trim();
+  if (approver && approver.name) return approver.name.trim();
+  return '';
 }
 
 function refreshGroupName(card) {
-  const nameInput = card.querySelector('.group-name');
+  const nameInput = card?.querySelector('.group-name');
   if (!nameInput || nameInput.dataset.manuallyEdited === '1') return;
+
+  if (!approversList.length) {
+    loadApproversFromDB().then(() => refreshGroupName(card));
+    return;
+  }
+
   const memberSelects = Array.from(card.querySelectorAll('.member-select'));
-  const roles = memberSelects
-    .map(s => { const v = getSelectedApproverId(s); return v ? getApproverRole(v) : null; })
+  const selectedRoles = memberSelects
+    .map(s => {
+      const v = getSelectedApproverId(s);
+      return v ? getApproverRole(v) : null;
+    })
     .filter(Boolean);
-  nameInput.value = roles.length ? roles.join(' + ') : '';
+
+  nameInput.value = selectedRoles.length ? selectedRoles.join(' + ') : '';
 }
 
 function getSelectedApproverIds(excludeSelect = null) {
@@ -2601,7 +2613,9 @@ function createApproverSelect(selectedUserId = null) {
 
     refreshApproverSelectOptions();
     const card = this.closest('.auth-group');
-    if (card) refreshGroupName(card);
+    if (card) {
+      setTimeout(() => refreshGroupName(card), 0);
+    }
     debouncedAutoSave();
   });
 
@@ -2656,6 +2670,11 @@ function addMemberElement(container, selectedUserId = null) {
   memberRow.appendChild(removeBtn);
   container.appendChild(memberRow);
   refreshApproverSelectOptions();
+
+  const groupCard = container.closest?.('.auth-group');
+  if (groupCard) {
+    setTimeout(() => refreshGroupName(groupCard), 0);
+  }
 
   return memberRow;
 }
@@ -2846,7 +2865,6 @@ function validateBatch() {
     return errors;
   }
 
-  let totalApprovers = 0;
   let totalRequiredApprovals = 0;
 
   allGroups.forEach((group, idx) => {
@@ -2867,22 +2885,15 @@ function validateBatch() {
 
     if (actualMembers === 0) {
       errors.push(`Approval group "${groupName}" has no members selected`);
-    } else if (actualMembers < 2) {
-      errors.push(`Approval group "${groupName}" must have at least 2 members.`);
     } else if (requiredCount > actualMembers) {
       errors.push(`Approval group "${groupName}": Required Approvals (${requiredCount}) cannot exceed the number of members (${actualMembers}). Lower the Required Approvals field or add more members.`);
     }
 
-    totalApprovers += actualMembers;
     totalRequiredApprovals += requiredCount;
   });
 
   if (totalRequiredApprovals < 2) {
     errors.push('Approval workflow must require at least 2 total approvals across all approval groups.');
-  }
-
-  if (totalApprovers < 2) {
-    errors.push('At least 2 approvers must be added across all approval groups before submitting.');
   }
 
   return errors;
