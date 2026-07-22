@@ -1818,7 +1818,7 @@ function collectApprovalGroups() {
     if (groupName || members.length > 0) {
       groups.push({
         name: groupName,
-        required_approvals: Math.max(2, Math.min(10, requiredApprovals)),
+        required_approvals: Math.max(1, Math.min(10, requiredApprovals)),
         members: members,
       });
     }
@@ -2716,8 +2716,8 @@ function buildGroupEl(groupData, num) {
 
   const reqInput = document.createElement('input');
   reqInput.type = 'number';
-  reqInput.value = Math.max(2, groupData.required_approvals || 2);
-  reqInput.min = 2;
+  reqInput.value = Math.max(1, groupData.required_approvals || 1);
+  reqInput.min = 1;
   reqInput.max = 10;
   reqInput.className = 'required-count cbp-req-input';
   reqInput.addEventListener('change', () => debouncedAutoSave());
@@ -2842,22 +2842,23 @@ function validateBatch() {
   const allGroups = document.querySelectorAll('.auth-group');
 
   if (allGroups.length === 0) {
-    errors.push('At least one approval group with a minimum of 2 required approvals is required.');
+    errors.push('At least one approval group is required, and the approval workflow must require at least 2 total approvals.');
     return errors;
   }
 
   let totalApprovers = 0;
+  let totalRequiredApprovals = 0;
 
   allGroups.forEach((group, idx) => {
     const groupName = group.querySelector('.group-name')?.value?.trim() || `Group ${idx + 1}`;
-    const requiredCount = parseInt(group.querySelector('.required-count')?.value, 10) || 2;
+    const requiredCount = parseInt(group.querySelector('.required-count')?.value, 10) || 1;
     const memberSelects = Array.from(group.querySelectorAll('.member-select'));
     const selectedMembers = memberSelects.map(s => getSelectedApproverId(s)).filter(Boolean);
     const actualMembers = selectedMembers.length;
     const duplicateMembers = selectedMembers.filter((id, index) => selectedMembers.indexOf(id) !== index);
 
-    if (requiredCount < 2) {
-      errors.push(`Approval group "${groupName}" must require at least 2 approvals.`);
+    if (requiredCount < 1) {
+      errors.push(`Approval group "${groupName}" must require at least 1 approval.`);
     }
 
     if (duplicateMembers.length) {
@@ -2873,7 +2874,12 @@ function validateBatch() {
     }
 
     totalApprovers += actualMembers;
+    totalRequiredApprovals += requiredCount;
   });
+
+  if (totalRequiredApprovals < 2) {
+    errors.push('Approval workflow must require at least 2 total approvals across all approval groups.');
+  }
 
   if (totalApprovers < 2) {
     errors.push('At least 2 approvers must be added across all approval groups before submitting.');

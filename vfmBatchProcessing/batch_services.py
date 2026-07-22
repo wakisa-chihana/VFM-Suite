@@ -386,7 +386,7 @@ def sync_approval_groups(batch: Batch, approval_groups: List[Dict], user) -> Non
             batch=batch,
             group_order=index + 1,
             group_name=group_name,
-            required_approvals=max(2, min(10, int(group_data.get('required_approvals', 2)))),
+            required_approvals=max(1, min(10, int(group_data.get('required_approvals', 1)))),
             created_by=user,
         )
         seen_users = set()
@@ -821,16 +821,20 @@ def validate_batch_for_submit(batch: Batch) -> List[str]:
         errors.append('At least one approval group is required')
     else:
         total_approvers = 0
+        total_required_approvals = 0
         for group in groups:
             if group.member_count == 0:
                 errors.append(f'Approval group "{group.group_name}" has no members')
             elif group.member_count < 2:
                 errors.append(f'Approval group "{group.group_name}" must have at least 2 members')
-            if group.required_approvals < 2:
-                errors.append(f'Approval group "{group.group_name}" must require at least 2 approvals')
+            if group.required_approvals < 1:
+                errors.append(f'Approval group "{group.group_name}" must require at least 1 approval')
             elif group.member_count >= 2 and group.required_approvals > group.member_count:
                 errors.append(f'Approval group "{group.group_name}": Required Approvals ({group.required_approvals}) cannot exceed the number of members ({group.member_count}). Lower the Required Approvals field or add more members')
             total_approvers += group.member_count
+            total_required_approvals += group.required_approvals
+        if total_required_approvals < 2:
+            errors.append('Approval workflow must require at least 2 total approvals across all approval groups')
         if total_approvers < 2:
             errors.append('At least 2 approvers must be added across all approval groups')
     return errors

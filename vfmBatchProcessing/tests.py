@@ -235,7 +235,7 @@ class BatchNameGenerationTests(TestCase):
             batch=batch,
             group_name='Approvers',
             group_order=1,
-            required_approvals=1,
+            required_approvals=2,
             created_by=self.user,
         )
         BatchApprovalMember.objects.create(approval_group=group, user=self.user)
@@ -244,6 +244,54 @@ class BatchNameGenerationTests(TestCase):
 
         batch.refresh_from_db()
         self.assertEqual(batch.name, 'Loan_20260703_0002')
+        self.assertEqual(batch.status, Batch.Status.PENDING_APPROVAL)
+
+    def test_submit_allows_two_total_required_approvals_across_multiple_groups(self):
+        batch = Batch.objects.create(
+            name='Loan',
+            payment_type=Batch.PaymentType.SALARY,
+            created_by=self.user,
+            status=Batch.Status.DRAFT,
+            total_transactions=1,
+            total_amount=Decimal('100.00'),
+            valid_transactions=1,
+            invalid_transactions=0,
+        )
+        BatchTransaction.objects.create(
+            batch=batch,
+            source_account='SRC1',
+            credited_account='DST1',
+            beneficiary_name='John Doe',
+            amount=Decimal('100.00'),
+            reference='REF1',
+            row_number=1,
+            is_valid=True,
+        )
+        group1 = BatchApprovalGroup.objects.create(
+            batch=batch,
+            group_name='Approvers A',
+            group_order=1,
+            required_approvals=1,
+            created_by=self.user,
+        )
+        BatchApprovalMember.objects.create(approval_group=group1, user=self.user)
+        other_user = User.objects.create_user(
+            username='secondapprover',
+            email='secondapprover@example.com',
+            password='pass12345',
+        )
+        group2 = BatchApprovalGroup.objects.create(
+            batch=batch,
+            group_name='Approvers B',
+            group_order=2,
+            required_approvals=1,
+            created_by=self.user,
+        )
+        BatchApprovalMember.objects.create(approval_group=group2, user=other_user)
+
+        batch_services.submit_batch(batch, self.user)
+
+        batch.refresh_from_db()
         self.assertEqual(batch.status, Batch.Status.PENDING_APPROVAL)
 
 
