@@ -13,7 +13,7 @@ from .modelsComponents.app import App
 from .modelsComponents.permission import Permission
 from .modelsComponents.roles import Role, RolePermission
 from .modelsComponents.userRole import UserRole
-from .modelsComponents.Audit import LoginAttempt, MFAToken, MFAResendAttempt
+from .modelsComponents.Audit import LoginAttempt, MFAToken, MFAResendAttempt, TrustedDevice
 
 
 class NoReuseSetPasswordForm(SetPasswordForm):
@@ -199,6 +199,8 @@ class UserAdmin(DjangoUserAdmin):
                     user.must_change_password = True
                     user.is_locked = False
                     user.save(update_fields=['must_change_password', 'is_locked'])
+                    # Revoke all trusted devices when an admin resets the password
+                    TrustedDevice.revoke_all_for_user(user)
                     self.message_user(request, 'Password set successfully. The user will be required to change it on next login.', level=messages.SUCCESS)
                     return HttpResponseRedirect(reverse('admin:userManagement_user_change', args=[object_id]))
                 except Exception as e:

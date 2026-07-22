@@ -15,8 +15,8 @@ from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_POST
 
 from vfmSuite.rate_limit import rate_limit
-from .modelsComponents.Audit import LoginAttempt, MFAToken, MFAResendAttempt
-from .mfa import issue_mfa_token, send_mfa_email, verify_mfa_token
+from .modelsComponents.Audit import LoginAttempt, MFAToken, MFAResendAttempt, TrustedDevice
+from .mfa import issue_mfa_token, send_mfa_email, verify_mfa_token, grant_trusted_device, is_device_trusted
 from .models import PasswordHistory
 
 logger = logging.getLogger(__name__)
@@ -100,6 +100,14 @@ def _authenticate_signin_request(request):
             path=request.path[:255],
             success=True,
         )
+        # Skip MFA if the device is already trusted
+        if is_device_trusted(request, user):
+            login(request, user)
+            if not remember_me:
+                request.session.set_expiry(0)
+            if user.is_superuser:
+                request.session['admin_mfa_verified'] = True
+            return 'trusted', next_url, username
         # Store pending user in session — MFA step will complete the login
         request.session['mfa_user_pk'] = str(user.pk)
         request.session['mfa_remember_me'] = remember_me
@@ -131,6 +139,8 @@ def signin(request):
 
     if request.method == "POST":
         result, next_url, username = _authenticate_signin_request(request)
+        if result == 'trusted':
+            return redirect(next_url)
         if result == 'mfa':
             request.session['mfa_next_url'] = next_url
             return redirect('mfa_verify')
@@ -171,6 +181,8 @@ def signin_ajax(request):
         }, status=400)
 
     result, next_url, _ = _authenticate_signin_request(request)
+    if result == 'trusted':
+        return JsonResponse({'success': True, 'redirect_url': next_url})
     if result == 'mfa':
         request.session['mfa_next_url'] = next_url
         return JsonResponse({'success': True, 'mfa_required': True, 'redirect_url': reverse('mfa_verify')})
@@ -230,10 +242,11 @@ def mfa_verify(request):
             login(request, user)
             if not remember_me:
                 request.session.set_expiry(0)
-            # Superusers get admin MFA pre-verified since they just completed MFA
             if user.is_superuser:
                 request.session['admin_mfa_verified'] = True
-            return redirect(next_url)
+            response = redirect(next_url)
+            grant_trusted_device(response, request, user)
+            return response
         error = 'Invalid or expired code. Please try again.'
     
     # Prepare resend data
@@ -321,6 +334,8 @@ def force_password_change(request):
             user.must_change_password = False
             user.save(update_fields=["must_change_password"])
             update_session_auth_hash(request, user)
+            # Revoke all trusted devices when the user changes their own password
+            TrustedDevice.revoke_all_for_user(user)
             if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
                 return JsonResponse({'success': True, 'redirect_url': reverse('vfmSuite_home')})
             messages.success(request, "Your password has been updated successfully.")

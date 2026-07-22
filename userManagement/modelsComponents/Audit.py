@@ -5,6 +5,7 @@ from django.db import models
 from django.utils import timezone
 
 MFA_CODE_EXPIRY_MINUTES = 10
+TRUSTED_DEVICE_EXPIRY_HOURS = 1
 
 
 class LoginAttempt(models.Model):
