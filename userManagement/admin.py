@@ -123,7 +123,7 @@ class UserChangeForm(forms.ModelForm):
 
     class Meta:
         model = User
-        fields = ('username', 'email', 'first_name', 'last_name', 'phone', 'is_active', 'is_staff', 'is_superuser', 'groups', 'user_permissions', 'apps')
+        fields = ('username', 'email', 'first_name', 'last_name', 'phone', 'is_active', 'is_staff', 'is_locked', 'is_superuser', 'groups', 'user_permissions', 'apps')
 
     def clean_password(self):
         return self.initial.get('password')
@@ -133,8 +133,8 @@ class UserChangeForm(forms.ModelForm):
 class UserAdmin(DjangoUserAdmin):
     form = UserChangeForm
     add_form = UserCreationForm
-    list_display = ('username', 'full_name_display', 'email', 'phone', 'is_active', 'is_staff', 'date_joined')
-    list_filter = ('is_active', 'is_staff', 'date_joined')
+    list_display = ('username', 'full_name_display', 'email', 'phone', 'is_active', 'is_staff', 'is_locked', 'date_joined')
+    list_filter = ('is_active', 'is_staff', 'is_locked', 'date_joined')
     search_fields = ('username', 'email', 'first_name', 'last_name', 'phone')
     ordering = ('last_name', 'first_name')
     readonly_fields = ('id', 'date_joined', 'last_login', 'set_password_button')
@@ -144,7 +144,7 @@ class UserAdmin(DjangoUserAdmin):
     fieldsets = (
         (None, {'fields': ('username',)}),
         ('Identity', {'fields': ('id', 'email', 'first_name', 'last_name', 'phone', 'set_password_button')}),
-        ('Access', {'fields': ('is_active', 'is_staff', 'is_superuser', 'groups', 'user_permissions', 'apps')}),
+        ('Access', {'fields': ('is_active', 'is_staff', 'is_locked', 'is_superuser', 'groups', 'user_permissions', 'apps')}),
         ('Roles', {'fields': (), 'classes': ('collapse',)}),
         ('Timestamps', {'fields': ('date_joined', 'last_login'), 'classes': ('collapse',)}),
     )

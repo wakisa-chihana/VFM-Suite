@@ -82,6 +82,13 @@ def _authenticate_signin_request(request):
             is_locked=True,
             locked_reason='Too many failed login attempts (6 in 30 minutes)',
         )
+        User = get_user_model()
+        User.objects.filter(username=username[:150]).update(is_locked=True)
+        return 'locked', next_url, username
+
+    # Reject immediately if account is already locked
+    User = get_user_model()
+    if User.objects.filter(username=username[:150], is_locked=True).exists():
         return 'locked', next_url, username
 
     user = authenticate(request, username=username, password=password)
