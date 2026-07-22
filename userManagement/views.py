@@ -16,7 +16,7 @@ from django.views.decorators.http import require_POST
 
 from vfmSuite.rate_limit import rate_limit
 from .modelsComponents.Audit import LoginAttempt, MFAToken, MFAResendAttempt, TrustedDevice
-from .mfa import issue_mfa_token, send_mfa_email, verify_mfa_token, grant_trusted_device, is_device_trusted, delete_trusted_device_cookie, revoke_current_trusted_device
+from .mfa import issue_mfa_token, send_mfa_email, verify_mfa_token, grant_trusted_device, is_device_trusted
 from .models import PasswordHistory
 
 logger = logging.getLogger(__name__)
@@ -327,11 +327,8 @@ def mfa_resend(request):
 @login_required
 @require_POST
 def signout(request):
-    user = request.user
-    revoke_current_trusted_device(request, user)
     logout(request)
     response = redirect('signin')
-    delete_trusted_device_cookie(response)
     return response
 
 
