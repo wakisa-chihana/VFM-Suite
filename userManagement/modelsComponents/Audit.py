@@ -143,5 +143,18 @@ class TrustedDevice(models.Model):
         """Revoke every active trusted device for *user*. Returns count updated."""
         return user.trusted_devices.filter(is_revoked=False).update(is_revoked=True)
 
+    @staticmethod
+    def revoke_for_user_agent(user, user_agent: str) -> int:
+        """Revoke any active trusted devices for *user* matching *user_agent*.
+
+        Called before issuing a new token so the same browser never accumulates
+        multiple valid trusted-device records.
+        """
+        return (
+            user.trusted_devices
+            .filter(is_revoked=False, user_agent=user_agent[:500])
+            .update(is_revoked=True)
+        )
+
     def __str__(self):
         return f'TrustedDevice for {self.user_id} expires {self.expires_at:%Y-%m-%d %H:%M:%S}'

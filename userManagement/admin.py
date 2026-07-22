@@ -1,3 +1,5 @@
+import logging
+
 from django.contrib import admin, messages
 from django.urls import reverse, path
 from django.http import HttpResponseRedirect
@@ -7,6 +9,8 @@ from django import forms
 from django.contrib.auth.forms import ReadOnlyPasswordHashField, SetPasswordForm
 from django.contrib.auth.hashers import check_password
 from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
+
+logger = logging.getLogger(__name__)
 
 from .models import User, PasswordHistory
 from .modelsComponents.app import App
@@ -172,13 +176,6 @@ class UserAdmin(DjangoUserAdmin):
         return format_html('<a class="button" href="{}">Set password</a>', url)
     set_password_button.short_description = 'Set Password'
 
-    def set_password_button(self, obj):
-        if not obj:
-            return ''
-        url = reverse('admin:user_set_password', args=[obj.id])
-        return format_html('<a class="button" href="{}">Set password</a>', url)
-    set_password_button.short_description = 'Set Password'
-
     # amazonq-ignore-next-line
     def set_password_view(self, request, object_id):
         user = self.get_object(request, object_id)
@@ -220,11 +217,12 @@ class UserAdmin(DjangoUserAdmin):
         return render(request, 'admin/user_set_password.html', context)
 
     def save_model(self, request, obj, form, change):
-        if change:
-            # If is_locked is being turned ON, revoke all trusted devices immediately
+        if change and obj.pk:
             original = User.objects.filter(pk=obj.pk).values('is_locked').first()
             if original and not original['is_locked'] and obj.is_locked:
+                # Account is being locked — revoke all trusted devices immediately
                 TrustedDevice.revoke_all_for_user(obj)
+                logger.info('Trusted devices revoked: admin locked user=%s', obj.pk)
         super().save_model(request, obj, form, change)
 
     def save_formset(self, request, form, formset, change):

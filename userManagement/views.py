@@ -102,8 +102,8 @@ def _authenticate_signin_request(request):
         )
         # Skip MFA if the device is already trusted
         if is_device_trusted(request, user):
-            # Suspicious activity check: if there were recent failed attempts from a
-            # different IP while this trusted device was active, revoke trust and force MFA.
+            # Suspicious activity: recent failed attempts from a different IP
+            # while this trusted device was active — revoke trust, force MFA.
             suspicious_window = timezone.now() - timezone.timedelta(minutes=30)
             recent_failures = LoginAttempt.objects.filter(
                 username=username[:150],
@@ -117,6 +117,7 @@ def _authenticate_signin_request(request):
                     'Suspicious login activity detected for user=%s — trusted devices revoked, MFA required.',
                     user.pk,
                 )
+                # Fall through to MFA below
             else:
                 login(request, user)
                 if not remember_me:

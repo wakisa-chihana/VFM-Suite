@@ -76,9 +76,15 @@ def verify_mfa_token(user, code: str) -> bool:
 def grant_trusted_device(response, request, user) -> None:
     """Issue a trusted-device cookie and persist its HMAC hash to the DB.
 
-    The raw token is placed in an HttpOnly, SameSite=Strict cookie and is
-    never stored in the database — only its HMAC-SHA256 hash is persisted.
+    Revokes any existing active trusted-device record for the same
+    user+user_agent before creating a new one, so the same browser never
+    accumulates multiple valid tokens. The raw token is placed in an
+    HttpOnly, SameSite=Strict cookie and is never stored in the database —
+    only its HMAC-SHA256 hash is persisted.
     """
+    ua = request.META.get('HTTP_USER_AGENT', '')[:500]
+    TrustedDevice.revoke_for_user_agent(user, ua)
+
     raw_token = TrustedDevice.generate_token()
     token_hash = TrustedDevice.hash_token(raw_token)
     expires_at = timezone.now() + timezone.timedelta(hours=TRUSTED_DEVICE_EXPIRY_HOURS)
@@ -86,7 +92,7 @@ def grant_trusted_device(response, request, user) -> None:
     TrustedDevice.objects.create(
         user=user,
         token_hash=token_hash,
-        user_agent=request.META.get('HTTP_USER_AGENT', '')[:500],
+        user_agent=ua,
         ip_address=_client_ip(request),
         expires_at=expires_at,
     )

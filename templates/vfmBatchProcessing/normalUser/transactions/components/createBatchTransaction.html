@@ -1818,7 +1818,7 @@ function collectApprovalGroups() {
     if (groupName || members.length > 0) {
       groups.push({
         name: groupName,
-        required_approvals: Math.max(1, Math.min(10, requiredApprovals)),
+        required_approvals: Math.max(2, Math.min(10, requiredApprovals)),
         members: members,
       });
     }
@@ -2716,8 +2716,8 @@ function buildGroupEl(groupData, num) {
 
   const reqInput = document.createElement('input');
   reqInput.type = 'number';
-  reqInput.value = groupData.required_approvals || 1;
-  reqInput.min = 1;
+  reqInput.value = Math.max(2, groupData.required_approvals || 2);
+  reqInput.min = 2;
   reqInput.max = 10;
   reqInput.className = 'required-count cbp-req-input';
   reqInput.addEventListener('change', () => debouncedAutoSave());
@@ -2764,7 +2764,7 @@ function buildGroupEl(groupData, num) {
 
 function createGroupElement() {
   groupCounter++;
-  return buildGroupEl({ name: '', required_approvals: 1, members: [] }, groupCounter);
+  return buildGroupEl({ name: '', required_approvals: 2, members: [] }, groupCounter);
 }
 
 function createGroupElementWithData(groupData) {
@@ -2842,7 +2842,7 @@ function validateBatch() {
   const allGroups = document.querySelectorAll('.auth-group');
 
   if (allGroups.length === 0) {
-    errors.push('At least one approval group with a minimum of 2 approvers is required.');
+    errors.push('At least one approval group with a minimum of 2 required approvals is required.');
     return errors;
   }
 
@@ -2850,10 +2850,15 @@ function validateBatch() {
 
   allGroups.forEach((group, idx) => {
     const groupName = group.querySelector('.group-name')?.value?.trim() || `Group ${idx + 1}`;
+    const requiredCount = parseInt(group.querySelector('.required-count')?.value, 10) || 2;
     const memberSelects = Array.from(group.querySelectorAll('.member-select'));
     const selectedMembers = memberSelects.map(s => getSelectedApproverId(s)).filter(Boolean);
     const actualMembers = selectedMembers.length;
     const duplicateMembers = selectedMembers.filter((id, index) => selectedMembers.indexOf(id) !== index);
+
+    if (requiredCount < 2) {
+      errors.push(`Approval group "${groupName}" must require at least 2 approvals.`);
+    }
 
     if (duplicateMembers.length) {
       errors.push(`Approval group "${groupName}" contains the same approver more than once`);
@@ -2861,6 +2866,8 @@ function validateBatch() {
 
     if (actualMembers === 0) {
       errors.push(`Approval group "${groupName}" has no members selected`);
+    } else if (actualMembers < 2) {
+      errors.push(`Approval group "${groupName}" must have at least 2 members.`);
     }
 
     totalApprovers += actualMembers;

@@ -386,7 +386,7 @@ def sync_approval_groups(batch: Batch, approval_groups: List[Dict], user) -> Non
             batch=batch,
             group_order=index + 1,
             group_name=group_name,
-            required_approvals=max(1, min(10, int(group_data.get('required_approvals', 1)))),
+            required_approvals=max(2, min(10, int(group_data.get('required_approvals', 2)))),
             created_by=user,
         )
         seen_users = set()
@@ -815,7 +815,7 @@ def validate_batch_for_submit(batch: Batch) -> List[str]:
     groups = list(
         batch.approval_groups
         .annotate(member_count=Count('members'))
-        .only('id', 'group_name')
+        .only('id', 'group_name', 'required_approvals')
     )
     if not groups:
         errors.append('At least one approval group is required')
@@ -824,6 +824,10 @@ def validate_batch_for_submit(batch: Batch) -> List[str]:
         for group in groups:
             if group.member_count == 0:
                 errors.append(f'Approval group "{group.group_name}" has no members')
+            elif group.member_count < 2:
+                errors.append(f'Approval group "{group.group_name}" must have at least 2 members')
+            if group.required_approvals < 2:
+                errors.append(f'Approval group "{group.group_name}" must require at least 2 approvals')
             total_approvers += group.member_count
         if total_approvers < 2:
             errors.append('At least 2 approvers must be added across all approval groups')
