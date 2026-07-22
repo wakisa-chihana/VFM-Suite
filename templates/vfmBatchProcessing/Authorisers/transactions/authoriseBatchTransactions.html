@@ -1609,6 +1609,19 @@
         return String(value ?? '').replace(/[&<>'"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[c]));
       }
 
+      function formatDateTime(value) {
+        if (!value) return '-';
+        const date = new Date(value);
+        if (Number.isNaN(date.getTime())) return String(value);
+        return date.toLocaleString(undefined, {
+          year: 'numeric',
+          month: 'short',
+          day: 'numeric',
+          hour: 'numeric',
+          minute: '2-digit'
+        });
+      }
+
       function safeUrl(value, fallback = '#') {
         const raw = String(value || '');
         if (!raw || /[\u0000-\u001f\u007f]/.test(raw)) return fallback;
@@ -2085,9 +2098,9 @@
         <td class="py-2 px-2"><div class="flex items-center gap-1 auth-trigger cursor-pointer hover:bg-orange-50 dark:hover:bg-orange-900/10 rounded p-0.5 transition-colors" data-batch-id="${batch.id}"><div class="flex -space-x-1">${renderAuthorizerInitials(batch)}</div><span class="text-[10px] text-zinc-400 dark:text-zinc-500 font-medium">${groupProgress}</span></div></td>
         <td class="py-2 px-2">${getMyActionDisplay(batch.myActionStatus)}</td>
         <td class="py-2 px-2">${getBatchStatusDisplay(batch.batchStatus)}</td>
-        <td class="py-2 px-2"><span class="text-[10px] text-zinc-500 dark:text-zinc-400">${batch.date}</span></td>
+        <td class="py-2 px-2"><span class="text-[10px] text-zinc-500 dark:text-zinc-400">${formatDateTime(batch.date)}</span></td>
         <td class="py-2 px-2"><span class="text-[10px] text-zinc-500 dark:text-zinc-400">${batch.creator}</span></td>
-        <td class="py-2 px-2"><span class="text-[10px] text-zinc-500 dark:text-zinc-400">${batch.date}</span></td>
+        <td class="py-2 px-2"><span class="text-[10px] text-zinc-500 dark:text-zinc-400">${formatDateTime(batch.date)}</span></td>
         <td class="py-2 px-2"><div class="flex gap-1.5"><button class="audit-btn px-2 py-1 text-[9px] font-medium rounded bg-zinc-100 hover:bg-zinc-200 text-zinc-600 dark:bg-zinc-800 dark:hover:bg-zinc-700 dark:text-zinc-300" data-batch-id="${batch.id}">Audit</button>${batch.myActionStatus === 'awaiting-me' ? `<button class="approve-btn px-2 py-1 text-[9px] font-medium rounded bg-green-600 hover:bg-green-700 text-white" data-batch-id="${batch.id}">Approve</button><button class="reject-btn px-2 py-1 text-[9px] font-medium rounded bg-red-600 hover:bg-red-700 text-white" data-batch-id="${batch.id}">Reject</button>` : `<button class="px-2 py-1 text-[9px] font-medium rounded bg-zinc-200 text-zinc-500 dark:bg-zinc-700 dark:text-zinc-400 cursor-default">${batch.myActionStatus === 'approved' ? 'Approved' : (batch.myActionStatus === 'draft' ? 'Draft' : 'Pending')}</button>`}</div></td>
       `;
           tbody.appendChild(tr);
@@ -2169,7 +2182,7 @@
         <div class="mt-2 grid grid-cols-2 gap-1 text-[11px]">
           <div><span class="text-zinc-500">Amount:</span><span class="font-medium ml-1 ${batch.batchStatus === 'completed' ? 'text-orange-700 dark:text-orange-300 font-black' : 'text-zinc-900 dark:text-white'}">${batch.batchStatus === 'completed' ? (batch.completed_amount || batch.completed_success_amount || batch.amount) : batch.amount}</span></div>
           <div><span class="text-zinc-500">Type:</span><span class="ml-1 text-zinc-700 dark:text-zinc-300">${batch.typeLabel}</span></div>
-          <div><span class="text-zinc-500">Created:</span><span class="ml-1 text-zinc-700 dark:text-zinc-300">${batch.date}</span></div>
+          <div><span class="text-zinc-500">Created:</span><span class="ml-1 text-zinc-700 dark:text-zinc-300">${formatDateTime(batch.date)}</span></div>
           <div><span class="text-zinc-500">Creator:</span><span class="ml-1 text-zinc-700 dark:text-zinc-300">${batch.creator}</span></div>
         </div>
         <div class="mt-2 flex justify-between items-center gap-2">

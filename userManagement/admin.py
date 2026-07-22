@@ -20,6 +20,12 @@ from .modelsComponents.userRole import UserRole
 from .modelsComponents.Audit import LoginAttempt, MFAToken, MFAResendAttempt, TrustedDevice
 
 
+admin.site.site_header = 'VFM Suite Administration'
+admin.site.site_title = 'VFM Suite Administration'
+admin.site.index_title = 'Administration'
+admin.site.site_url = '/'
+
+
 class NoReuseSetPasswordForm(SetPasswordForm):
     """SetPasswordForm that rejects the user's last used password."""
 

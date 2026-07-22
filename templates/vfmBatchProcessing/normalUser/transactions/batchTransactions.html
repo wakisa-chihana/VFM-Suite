@@ -347,7 +347,16 @@ function formatValue(val) {
 }
 
 function formatDate(iso) {
-  return iso ? new Date(iso).toLocaleDateString(undefined, { year:'numeric', month:'short', day:'numeric' }) : '-';
+  if (!iso) return '-';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '-';
+  return date.toLocaleString(undefined, {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit'
+  });
 }
 
 function statusBadgeClass(status) {
@@ -951,7 +960,12 @@ document.addEventListener('DOMContentLoaded', function () {
             ${renderStatusBadge(b.status)}
           </td>
           <td class="py-2.5 px-1 text-[9px] text-zinc-600 truncate">${formatDate(b.created_at)}</td>
-          <td class="py-2.5 px-1 text-[9px] text-zinc-600 truncate">${formatDate(b.updated_at)}</td>
+          <td class="py-2.5 px-1 text-[9px] text-zinc-600">
+            <div class="flex flex-col gap-0.5">
+              <span>${formatDate(b.updated_at)}</span>
+              ${b.updated_by_name ? `<span class="text-[8px] text-zinc-400">by ${escapeHtml(b.updated_by_name)}</span>` : ''}
+            </div>
+          </td>
           <td class="py-2.5 px-1 text-[9px] text-zinc-600 truncate">${escapeHtml(b.created_by_name)}</td>
           <td class="py-2.5 px-1 last:pr-0 flex gap-1 justify-end">
             <button type="button" class="size-6 rounded-md text-zinc-400 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/20 flex items-center justify-center transition-all" title="Quick audit" onclick="event.stopPropagation(); openAuditDrawer('${b.id}')">

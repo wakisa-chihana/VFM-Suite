@@ -368,6 +368,7 @@ def serialize_batch_list_item(batch: Batch) -> Dict[str, Any]:
         'updated_at': batch.updated_at.isoformat(),
         'processed_at': batch.processed_at.isoformat() if batch.processed_at else None,
         'created_by_name': created_by.get_full_name() or created_by.username,
+        'updated_by_name': created_by.get_full_name() or created_by.username,
         'details_url': f'/vfmBatchProcessing/transactions/batch/{batch.id}/details/',
         'edit_url': f'/vfmBatchProcessing/transactions/batch/{batch.id}/edit/',
         'is_editable': batch.status == Batch.Status.DRAFT,
