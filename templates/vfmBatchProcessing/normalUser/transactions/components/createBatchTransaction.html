@@ -2530,22 +2530,28 @@ function getApproverRole(userId) {
 
 function refreshGroupName(card) {
   const nameInput = card?.querySelector('.group-name');
-  if (!nameInput || nameInput.dataset.manuallyEdited === '1') return;
+  if (!nameInput) return;
 
   if (!approversList.length) {
     loadApproversFromDB().then(() => refreshGroupName(card));
     return;
   }
 
-  const memberSelects = Array.from(card.querySelectorAll('.member-select'));
-  const selectedRoles = memberSelects
-    .map(s => {
-      const v = getSelectedApproverId(s);
+  const memberRows = Array.from(card.querySelectorAll('.cbp-member-row'));
+  const selectedRoles = memberRows
+    .map(row => {
+      const select = row.querySelector('.member-select');
+      const v = getSelectedApproverId(select);
       return v ? getApproverRole(v) : null;
     })
-    .filter(Boolean);
+    .filter(role => role && role.trim());
 
   nameInput.value = selectedRoles.length ? selectedRoles.join(' + ') : '';
+}
+
+function refreshAllGroupNames() {
+  if (!authContainer) return;
+  document.querySelectorAll('.auth-group').forEach(group => refreshGroupName(group));
 }
 
 function getSelectedApproverIds(excludeSelect = null) {
@@ -2658,9 +2664,10 @@ function addMemberElement(container, selectedUserId = null) {
     setTimeout(() => {
       memberRow.remove();
       refreshApproverSelectOptions();
-      const card = document.querySelector(`.auth-group [data-members]`);
       const groupCard = removeBtn.closest?.('.auth-group');
-      if (groupCard) refreshGroupName(groupCard);
+      if (groupCard) {
+        requestAnimationFrame(() => refreshGroupName(groupCard));
+      }
       debouncedAutoSave();
     }, 200);
   };
@@ -2673,7 +2680,7 @@ function addMemberElement(container, selectedUserId = null) {
 
   const groupCard = container.closest?.('.auth-group');
   if (groupCard) {
-    setTimeout(() => refreshGroupName(groupCard), 0);
+    requestAnimationFrame(() => refreshGroupName(groupCard));
   }
 
   return memberRow;
@@ -2940,6 +2947,7 @@ function trackFormChanges() {
   // Track DOM mutations in approval groups
   if (authContainer) {
     const observer = new MutationObserver(() => {
+      refreshAllGroupNames();
       if (!isHydrating) debouncedAutoSave();
     });
     observer.observe(authContainer, { childList: true, subtree: true, characterData: true });
@@ -3144,13 +3152,14 @@ document.getElementById('batchForm')?.addEventListener('submit', async function 
 
 // ── Keyboard Shortcuts ──
 document.addEventListener('keydown', (e) => {
-  // Ctrl+S or Cmd+S to save draft
-  if ((e.ctrlKey || e.metaKey) && e.key === 's') {
-    e.preventDefault();
-    saveDraftToDatabase(false).then(saved => {
-      if (saved) showToast('Draft saved (Ctrl+S)');
-    });
-  }
+  const isSaveShortcut = (e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S' || e.code === 'KeyS');
+  if (!isSaveShortcut) return;
+
+  e.preventDefault();
+  e.stopPropagation();
+  saveDraftToDatabase(false).then(saved => {
+    if (saved) showToast('Draft saved (Ctrl+S)');
+  });
 });
 
 // ── Start Application ──
