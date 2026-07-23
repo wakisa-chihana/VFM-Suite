@@ -290,6 +290,17 @@
 /* ── Loading overlay ── */
 .bdp-loading-overlay { position: fixed; inset: 0; background: rgba(24,24,27,0.34); backdrop-filter: blur(4px); z-index: 10080; display: flex; align-items: center; justify-content: center; }
 .bdp-loading-overlay.hidden { display: none !important; pointer-events: none !important; }
+#docPreviewModal {
+  position: fixed !important;
+  inset: 0;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  z-index: 11000 !important;
+  background: rgba(20,20,20,0.95);
+}
+#docPreviewModal.hidden { display: none !important; }
+#docPreviewModal .flex.h-screen.w-screen { width: 100vw; min-height: 100vh; max-height: 100vh; }
 .bdp-loading-card { background: #fff; border-radius: 16px; padding: 22px 26px; display: flex; flex-direction: column; align-items: center; gap: 12px; animation: modalContentIn 0.2s ease-out; box-shadow: 0 24px 70px rgba(15,23,42,.28); }
 .dark .bdp-loading-card { background: #1a1a18; }
 
@@ -1084,6 +1095,7 @@ function previewDocument(docId, fileName, fileType) {
   document.getElementById('downloadDocBtn').onclick = () => downloadDocument(docId, fileName);
   document.getElementById('openDocBtn').onclick = () => window.open(previewUrl, '_blank', 'noopener');
   modal.classList.remove('hidden');
+  modal.style.display = 'flex';
   document.body.style.overflow = 'hidden';
   const content = document.getElementById('previewContent');
   content.innerHTML = `<div class="flex flex-col items-center justify-center py-8" style="color:rgba(240,239,236,0.6);"><div class="relative"><div class="w-12 h-12 border-4 rounded-full" style="border-color:rgba(255,255,255,0.15);"></div><div class="absolute top-0 left-0 w-12 h-12 border-4 rounded-full animate-spin" style="border-color:#fff transparent #fff #fff;"></div></div><p class="text-sm mt-4">Loading preview...</p></div>`;
@@ -1099,7 +1111,9 @@ function previewDocument(docId, fileName, fileType) {
   }, 200);
 }
 function closeDocPreview() {
-  document.getElementById('docPreviewModal').classList.add('hidden');
+  const modal = document.getElementById('docPreviewModal');
+  modal.classList.add('hidden');
+  modal.style.display = 'none';
   document.getElementById('previewContent').innerHTML = '';
   document.body.style.overflow = '';
 }
