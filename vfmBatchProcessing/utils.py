@@ -34,7 +34,7 @@ class BatchCSVParser:
     INVALID_TEMPLATE_MESSAGE = 'Invalid batch template detected. Please download and use the latest VFM Batch Transactions template.'
     MAX_ACCOUNT_LENGTH = 50
     MAX_ACCOUNT_NAME_LENGTH = 200
-    MAX_REFERENCE_LENGTH = 100
+    MAX_REFERENCE_LENGTH = 15
     MAX_TRANSACTIONS = 10000
     ACCOUNT_PATTERN = re.compile(r"^[A-Za-z0-9]+$")
     ACCOUNT_NAME_PATTERN = re.compile(r"^[A-Za-z][A-Za-z .'-]*$")
@@ -268,7 +268,7 @@ class BatchCSVParser:
             if not ref:
                 errors.append("Transaction Reference is required")
             elif len(ref) > cls.MAX_REFERENCE_LENGTH:
-                errors.append(f"Transaction Reference must not exceed {cls.MAX_REFERENCE_LENGTH} characters")
+                errors.append(f"Transaction Reference must not exceed {cls.MAX_REFERENCE_LENGTH} characters (got {len(ref)})")
             else:
                 first_seen_row = seen_references.get(ref)
                 if first_seen_row:

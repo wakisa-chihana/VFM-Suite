@@ -2307,9 +2307,20 @@ def api_batch_approve(request, batch_id):
         # Reload the batch to get updated status
         batch.refresh_from_db()
         logger.info(f"api_batch_approve: Batch refreshed, new status={batch.status}")
+        from .notifications import notify_batch_status_to_creator, create_batch_notification
         if batch.status == Batch.Status.APPROVED:
-            from .notifications import notify_batch_status_to_creator
             notify_batch_status_to_creator(batch, 'approved', request=request)
+        else:
+            # Partial approval — notify creator that one approver has approved
+            approver_name = request.user.get_full_name() or request.user.username
+            create_batch_notification(
+                batch.created_by,
+                batch,
+                notification_type=BatchNotification.NotificationType.INFO,
+                title=f'Approval recorded: {batch.reference_number}',
+                message=f'{approver_name} has approved {batch.name}. Awaiting remaining approvals.',
+                force_authoriser=False,
+            )
         
         broadcast_authoriser_batch_update(batch.id, 'Approval recorded')
         return JsonResponse({

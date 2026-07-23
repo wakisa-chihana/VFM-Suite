@@ -608,6 +608,8 @@ def replace_batch_transactions(batch: Batch, transactions: List[Dict], user) -> 
             validation_errors.append('Credit Account Name must contain letters only; spaces, apostrophes, hyphens, and full stops are allowed')
         if not reference:
             validation_errors.append('Transaction Reference is required')
+        elif len(reference) > 15:
+            validation_errors.append('Transaction Reference must not exceed 15 characters')
 
         raw_amount = trans_data.get('amount', '0')
         if raw_amount in (None, ''):
@@ -642,7 +644,7 @@ def replace_batch_transactions(batch: Batch, transactions: List[Dict], user) -> 
             credited_account=credited_account[:50],
             beneficiary_name=credited_account_name[:200],
             amount=amount,
-            reference=reference[:100],
+            reference=reference[:15],
             row_number=row_number,
             is_valid=trans_data.get('is_valid') is not False and len(validation_errors) == 0,
             validation_errors=validation_errors,

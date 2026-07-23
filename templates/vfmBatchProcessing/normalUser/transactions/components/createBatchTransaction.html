@@ -1430,7 +1430,7 @@
             <input id="manualBeneficiaryAccount" type="text" maxlength="50" pattern="[A-Za-z0-9]+" inputmode="text" autocomplete="off" placeholder="Credit Account" title="Letters and numbers are allowed" class="cbp-input">
             <input id="manualBeneficiaryAccountName" type="text" maxlength="200" pattern="[A-Za-z][A-Za-z .'-]*" placeholder="Credit Account Name" title="Name of the credit account holder" class="cbp-input">
             <input id="manualAmount" type="number" step="0.01" min="0.01" placeholder="Amount" class="cbp-input">
-            <input id="manualReference" type="text" maxlength="100" placeholder="Reference" class="cbp-input">
+            <input id="manualReference" type="text" maxlength="15" placeholder="Reference (max 15)" class="cbp-input">
             <button type="button" id="addManualTransactionBtn" class="cbp-btn cbp-btn-orange">Add Row</button>
           </div>
           <div id="manualTransactionErrors" style="display:none;font-size:11px;color:#c02020;margin-bottom:8px;"></div>
@@ -2186,7 +2186,7 @@ function addManualTransaction() {
   }
   if (isNaN(amount) || amount <= 0) errors.push('Transaction Amount must be greater than zero.');
   if (!reference) errors.push('Transaction Reference is required.');
-  if (reference.length > 100) errors.push('Transaction Reference must not exceed 100 characters.');
+  if (reference.length > 15) errors.push('Transaction Reference must not exceed 15 characters.');
 
   const amountKey = isNaN(amount) ? '' : amount.toFixed(2);
   const duplicateRow = draftTransactions.find(txn =>
@@ -2838,7 +2838,7 @@ function validateTransactionsForSubmit() {
     else if (!Number.isFinite(amount) || amount <= 0) errors.push(`Row ${rowNumber}: Transaction Amount must be greater than zero.`);
 
     if (!reference) errors.push(`Row ${rowNumber}: Transaction Reference is required.`);
-    else if (reference.length > 100) errors.push(`Row ${rowNumber}: Transaction Reference must not exceed 100 characters.`);
+    else if (reference.length > 15) errors.push(`Row ${rowNumber}: Transaction Reference must not exceed 15 characters.`);
 
     if (reference) {
       const firstReferenceRow = referenceRows.get(reference);
