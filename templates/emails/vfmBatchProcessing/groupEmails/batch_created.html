@@ -1,53 +1,31 @@
 {% extends "emails/vfmBatchProcessing/includes/base.html" %}
 
-{% block subject %}New batch created: {{ batch.reference_number }}{% endblock %}
-{% block preheader %}A new batch {{ batch.reference_number }} has been created and submitted for approval in VFM Suite.{% endblock %}
+{% block subject %}New Batch Created: {{ batch.reference_number }}{% endblock %}
+{% block preheader %}Batch {{ batch.reference_number }} has been created and submitted for approval in VFM Suite.{% endblock %}
 
 {% block content %}
+
   <p style="margin:0 0 14px;font-size:14px;line-height:1.7;color:#374151;">
     Dear Team,
   </p>
 
   <p style="margin:0 0 18px;font-size:14px;line-height:1.7;color:#374151;">
-    A new batch has been created and submitted for approval in VFM Suite by <strong>{{ creator_name }}</strong>.
+    A new batch has been successfully created and submitted for approval in VFM Suite by 
+    <strong>{{ creator_name }}</strong>.
   </p>
 
-  <!-- Summary table -->
-  <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="width:100%;background:#f9f8f6;border:1px solid #e5e2dc;border-radius:8px;margin:0 0 20px;">
-    <tr>
-      <td style="padding:16px 20px;">
-        <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%">
-          <tr>
-            <td class="summary-label" style="font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#6b7280;padding:4px 12px 4px 0;white-space:nowrap;vertical-align:top;">Reference</td>
-            <td class="summary-value" style="font-family:Arial,Helvetica,sans-serif;font-size:13px;font-weight:400;color:#111827;padding:4px 0;">{{ batch.reference_number }}</td>
-          </tr>
-          <tr>
-            <td class="summary-label" style="font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#6b7280;padding:4px 12px 4px 0;white-space:nowrap;vertical-align:top;">Batch name</td>
-            <td class="summary-value" style="font-family:Arial,Helvetica,sans-serif;font-size:13px;color:#111827;padding:4px 0;">{{ batch.name }}</td>
-          </tr>
-          <tr>
-            <td class="summary-label" style="font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#6b7280;padding:4px 12px 4px 0;white-space:nowrap;vertical-align:top;">Payment type</td>
-            <td class="summary-value" style="font-family:Arial,Helvetica,sans-serif;font-size:13px;color:#111827;padding:4px 0;">{{ batch.get_payment_type_display }}</td>
-          </tr>
-          <tr>
-            <td class="summary-label" style="font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#6b7280;padding:4px 12px 4px 0;white-space:nowrap;vertical-align:top;">Transactions</td>
-            <td class="summary-value" style="font-family:Arial,Helvetica,sans-serif;font-size:13px;color:#111827;padding:4px 0;">{{ batch.total_transactions }}</td>
-          </tr>
-          <tr>
-            <td class="summary-label" style="font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#6b7280;padding:4px 12px 4px 0;white-space:nowrap;vertical-align:top;">Total amount</td>
-            <td class="summary-value" style="font-family:Arial,Helvetica,sans-serif;font-size:13px;font-weight:400;color:#111827;padding:4px 0;">MWK {{ batch.total_amount|floatformat:2 }}</td>
-          </tr>
-          <tr>
-            <td class="summary-label" style="font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#6b7280;padding:4px 12px 4px 0;white-space:nowrap;vertical-align:top;">Created by</td>
-            <td class="summary-value" style="font-family:Arial,Helvetica,sans-serif;font-size:13px;color:#111827;padding:4px 0;">{{ creator_name }}</td>
-          </tr>
-        </table>
-      </td>
-    </tr>
-  </table>
+  <p style="margin:0 0 14px;font-size:14px;line-height:1.7;color:#374151;">
+    The batch is identified by reference number <strong>{{ batch.reference_number }}</strong> 
+    and is named <strong>{{ batch.name }}</strong>. It has been created for 
+    <strong>{{ batch.get_payment_type_display }}</strong> processing and contains 
+    <strong>{{ batch.total_transactions }}</strong> transaction{{ batch.total_transactions|pluralize }} 
+    with a total value of <strong>MWK {{ batch.total_amount|floatformat:2 }}</strong>.
+  </p>
 
   <p style="margin:0 0 18px;font-size:14px;line-height:1.7;color:#374151;">
-    The batch is now pending approval. Assigned approvers have been notified separately.
+    The batch is now pending approval and will proceed through the applicable authorization 
+    process. Assigned approvers have been notified separately and can review the batch in 
+    VFM Suite.
   </p>
 
   <p style="margin:0 0 4px;font-size:14px;line-height:1.7;color:#374151;">
