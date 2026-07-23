@@ -361,7 +361,7 @@ def _send_messages(messages, *, context_label='', raise_on_failure=False):
     return 0
 
 
-def notify_group_emails(batch, event_type, *, request=None):
+def notify_group_emails(batch, event_type, *, request=None, success_count=0, failure_count=0):
     """Send notification to all group email addresses subscribed to event_type."""
     if not getattr(settings, 'EMAIL_NOTIFICATIONS', True):
         return 0
@@ -388,8 +388,8 @@ def notify_group_emails(batch, event_type, *, request=None):
         context = {
             'batch': batch,
             'creator_name': batch.created_by.get_full_name() or batch.created_by.username,
-            'success_count': 0,
-            'failure_count': 0,
+            'success_count': success_count,
+            'failure_count': failure_count,
             'batch_url': _absolute_batch_url(request, batch),
         }
         template = GROUP_EMAIL_COMPLETED_TEMPLATE
@@ -543,7 +543,7 @@ def notify_batch_completed_to_creator(batch, *, success_count=0, failure_count=0
     result = _send_html_email(subject, BATCH_COMPLETED_TEMPLATE, context, [recipient])
 
     try:
-        notify_group_emails(batch, 'completed', request=request)
+        notify_group_emails(batch, 'completed', request=request, success_count=success_count, failure_count=failure_count)
     except Exception:
         logger.exception('Failed to send group notification emails for batch completed event batch=%s', batch.id)
 
