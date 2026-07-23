@@ -34,7 +34,7 @@ class BatchCSVParser:
     INVALID_TEMPLATE_MESSAGE = 'Invalid batch template detected. Please download and use the latest VFM Batch Transactions template.'
     MAX_ACCOUNT_LENGTH = 50
     MAX_ACCOUNT_NAME_LENGTH = 200
-    MAX_REFERENCE_LENGTH = 15
+    MAX_REFERENCE_LENGTH = 16
     MAX_TRANSACTIONS = 10000
     ACCOUNT_PATTERN = re.compile(r"^[A-Za-z0-9]+$")
     ACCOUNT_NAME_PATTERN = re.compile(r"^[A-Za-z][A-Za-z .'-]*$")
