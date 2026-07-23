@@ -521,6 +521,28 @@ def notify_batch_status_to_creator(batch, status, *, request=None):
     return _send_html_email(subject, BATCH_APPROVAL_DECISION_TEMPLATE, context, [recipient])
 
 
+def notify_partial_approval_to_creator(batch, approver_user, *, request=None):
+    """Email the batch creator when one approver approves but more approvals are still needed."""
+    if not getattr(settings, 'EMAIL_NOTIFICATIONS', True):
+        return 0
+
+    recipient = (batch.created_by.email or '').strip()
+    if not recipient:
+        logger.warning('Skipping partial approval email for batch %s: creator has no email address', batch.id)
+        return 0
+
+    approver_name = approver_user.get_full_name() or approver_user.username
+    context = {
+        'batch': batch,
+        'creator_name': batch.created_by.get_full_name() or batch.created_by.username,
+        'approver_name': approver_name,
+        'status': 'partially approved',
+        'batch_url': _absolute_batch_url(request, batch),
+    }
+    subject = f'Approval recorded: {batch.reference_number}'
+    return _send_html_email(subject, BATCH_APPROVAL_DECISION_TEMPLATE, context, [recipient])
+
+
 def notify_batch_completed_to_creator(batch, *, success_count=0, failure_count=0, request=None):
     """Email exactly one completion notification to the batch creator."""
     if not getattr(settings, 'EMAIL_NOTIFICATIONS', True):
