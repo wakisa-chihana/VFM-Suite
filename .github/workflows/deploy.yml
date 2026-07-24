@@ -44,7 +44,7 @@ jobs:
           $ErrorActionPreference = "Stop"
           New-Item -ItemType Directory -Force -Path "collected_static" | Out-Null
           New-Item -ItemType Directory -Force -Path "media" | Out-Null
-          New-Item -ItemType Directory -Force -Path "celerybeat-schedule" | Out-Null
+          New-Item -ItemType Directory -Force -Path "runtime\celerybeat" | Out-Null
 
       - name: Validate Docker Compose configuration
         run: |
@@ -74,7 +74,7 @@ jobs:
       - name: Deploy app services
         run: |
           $ErrorActionPreference = "Stop"
-          docker compose up -d --remove-orphans web worker beat redis
+          docker compose up -d --remove-orphans web worker beat redis clamav
 
       - name: Wait for app health
         run: |
@@ -97,7 +97,7 @@ jobs:
 
           if (-not $healthy) {
             docker compose ps
-            docker compose logs --tail=100 web worker beat redis
+            docker compose logs --tail=100 web worker beat redis clamav
             throw "Application did not become healthy on port 8000."
           }
 

@@ -24,8 +24,12 @@ RUN pip install --upgrade pip \
 
 COPY . .
 
-RUN mkdir -p /app/staticfiles /app/collected_static /app/media
+RUN mkdir -p /app/staticfiles /app/collected_static /app/media /app/runtime/celerybeat
+
+RUN addgroup --system appgroup && adduser --system --ingroup appgroup appuser \
+    && chown -R appuser:appgroup /app
+USER appuser
 
 EXPOSE 8000
 
-CMD ["gunicorn", "vfmSuite.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "6", "--timeout", "120"]
+CMD ["daphne", "-b", "0.0.0.0", "-p", "8000", "vfmSuite.asgi:application"]

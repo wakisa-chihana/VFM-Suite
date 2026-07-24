@@ -31,9 +31,7 @@ services:
     # reverse proxy/WAF instead of exposing Daphne directly to the network.
     ports:
       - "127.0.0.1:8000:8000"
-    command: >
-      sh -c "python manage.py collectstatic --noinput &&
-             daphne -b 0.0.0.0 -p 8000 vfmSuite.asgi:application"
+    command: daphne -b 0.0.0.0 -p 8000 vfmSuite.asgi:application
 
   worker:
     <<: *app-base
@@ -58,7 +56,7 @@ services:
       redis:
         condition: service_started
       clamav:
-        condition: service_started
+        condition: service_healthy
 
   clamav:
     image: clamav/clamav:stable
@@ -66,6 +64,12 @@ services:
     restart: unless-stopped
     volumes:
       - clamav-data:/var/lib/clamav
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/clamdcheck.sh"]
+      interval: 30s
+      timeout: 10s
+      retries: 10
+      start_period: 120s
 
   redis:
     image: redis:7-alpine
