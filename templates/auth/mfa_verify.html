@@ -63,12 +63,26 @@
     }
     *{-webkit-tap-highlight-color:transparent}
     input:-webkit-autofill{-webkit-box-shadow:0 0 0 30px white inset!important;-webkit-text-fill-color:#18181b!important}
+
+    /* Pointer cursor on every clickable control; not-allowed while disabled */
+    button:not(:disabled), a, [role="button"] { cursor: pointer; }
+    button:disabled { cursor: not-allowed; }
   </style>
   <link rel="icon" type="image/svg+xml" href="{% static 'vfmDigitalSystem/assets/images/logo-icon.svg' %}">
   <meta name="theme-color" content="#ffffff">
 </head>
 
 <body class="h-full bg-white flex items-center justify-center min-h-dvh p-3 xs:p-4 relative overflow-hidden">
+
+  <!--
+    Safely hand the resend state to JS as real JSON via Django's json_script filter.
+    This avoids the previous {{ resend_data|safe }} bug, which produced invalid
+    JavaScript (Python dict repr: True/False/single quotes) whenever resend_data
+    was passed as a plain dict from the view instead of a pre-serialized string.
+    Make sure the view passes resend_data as a plain dict (not json.dumps'd) --
+    json_script does the serialization and HTML-escaping for you.
+  -->
+  {{ resend_data|json_script:"resend-data" }}
 
   <div class="animate-panel-in w-full max-w-[340px] xs:max-w-[360px] sm:max-w-[380px] md:max-w-[400px] mx-auto relative z-10">
 
@@ -88,7 +102,15 @@
           </a>
           <p class="font-bold text-[0.65rem] tracking-[0.15em] -mt-2 ml-[70px] xs:ml-[90px]" style="color:var(--primary);">MALAWI</p>
           <h1 class="text-sm xs:text-base font-bold text-zinc-950 tracking-tight mt-3 mb-0.5">Verify your identity</h1>
-          <p class="text-[11px] xs:text-xs text-zinc-500 font-medium">Enter the 6-character code sent to your email</p>
+          <p class="text-[11px] xs:text-xs text-zinc-500 font-medium">
+            Enter the 6-character code sent to<br>
+            <span class="inline-flex items-center gap-1 mt-0.5 text-zinc-700 font-semibold">
+              <svg class="w-3 h-3 text-orange-500 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+              </svg>
+              {{ masked_email|default:"your email" }}
+            </span>
+          </p>
           <div class="mx-auto mt-2 h-1 w-10 rounded-full bg-gradient-to-r from-orange-400 to-orange-600"></div>
         </div>
 
@@ -153,8 +175,16 @@
         </p>
 
         <div class="mt-4 pt-3 border-t border-zinc-200">
-          <button id="resendButton" type="button" class="w-full text-[10px] xs:text-[11px] font-medium text-orange-600 hover:text-orange-700 py-2 rounded transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed" {% if resend_data.is_locked %}disabled{% endif %}>
-            {% if resend_data.is_locked %}Account locked. Please sign in again.{% elif resend_data.can_resend %}Resend code{% else %}Resend in <span id="resendTimer">{{ resend_data.wait_seconds }}</span>s{% endif %}
+          <!--
+            Static fallback text only -- JS takes over rendering as soon as it runs
+            (see renderIdle/renderCounting below). No nested span needed here anymore;
+            that was the source of the "stuck on Sending..." bug after the first click.
+          -->
+          <button id="resendButton" type="button" class="w-full inline-flex items-center justify-center gap-1.5 text-[10px] xs:text-[11px] font-medium text-orange-600 hover:text-orange-700 py-2 rounded transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed" {% if resend_data.is_locked %}disabled{% endif %}>
+            <svg id="resendIcon" class="w-3 h-3 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            <span id="resendLabel">{% if resend_data.is_locked %}Account locked. Please sign in again.{% elif resend_data.can_resend %}Resend code{% else %}Resend in {{ resend_data.wait_seconds }}s{% endif %}</span>
           </button>
           <p id="resendMessage" class="text-[9px] xs:text-[10px] text-zinc-400 text-center mt-1.5 hidden"></p>
         </div>
@@ -193,6 +223,18 @@
         codeError.classList.remove('hidden');
       }
 
+      function submitForm() {
+        // requestSubmit() fires the 'submit' event (so the loading-state logic
+        // below runs); form.submit() does not. requestSubmit() is supported by
+        // all current browsers, so the fallback only matters for very old ones,
+        // where the loading spinner simply won't show -- not worth extra hacks for.
+        if (form.requestSubmit) {
+          form.requestSubmit();
+        } else {
+          form.submit();
+        }
+      }
+
       boxes.forEach(function (box, idx) {
         box.addEventListener('keydown', function (e) {
           if (e.key === 'Backspace') {
@@ -227,7 +269,7 @@
           // Auto-submit when all filled
           if (getValue().length === 6) {
             hiddenInput.value = getValue();
-            form.requestSubmit ? form.requestSubmit() : form.submit();
+            submitForm();
           }
         });
 
@@ -249,7 +291,7 @@
           clearErrors();
           if (getValue().length === 6) {
             hiddenInput.value = getValue();
-            form.requestSubmit ? form.requestSubmit() : form.submit();
+            submitForm();
           }
         });
 
@@ -277,35 +319,75 @@
     })();
 
     (function () {
-      const resendBtn = document.getElementById('resendButton');
-      const resendMsg = document.getElementById('resendMessage');
-      const resendTimer = document.getElementById('resendTimer');
-      const resendData = {{ resend_data|safe }};
+      const resendBtn   = document.getElementById('resendButton');
+      const resendLabel = document.getElementById('resendLabel');
+      const resendIcon  = document.getElementById('resendIcon');
+      const resendMsg   = document.getElementById('resendMessage');
+      const resendDataEl = document.getElementById('resend-data');
 
-      if (!resendBtn || resendData.is_locked) return;
+      if (!resendBtn || !resendLabel || !resendDataEl) return;
 
-      let waitSeconds = resendData.wait_seconds;
+      const resendData = JSON.parse(resendDataEl.textContent);
+      if (resendData.is_locked) return;
+
+      let waitSeconds = resendData.wait_seconds || 0;
       let timerInterval = null;
 
-      function updateTimer() {
-        if (waitSeconds <= 0) {
-          clearInterval(timerInterval);
-          resendBtn.disabled = false;
-          resendBtn.textContent = 'Resend code';
-          return;
-        }
-        waitSeconds--;
-        if (resendTimer) resendTimer.textContent = waitSeconds;
+      function setLabel(text) {
+        resendLabel.textContent = text;
       }
 
+      function setSpinning(isSpinning) {
+        if (resendIcon) resendIcon.classList.toggle('animate-spin', isSpinning);
+      }
+
+      function renderIdle() {
+        if (timerInterval) {
+          clearInterval(timerInterval);
+          timerInterval = null;
+        }
+        resendBtn.disabled = false;
+        setSpinning(false);
+        setLabel('Resend code');
+      }
+
+      function renderCounting() {
+        resendBtn.disabled = true;
+        setSpinning(false);
+        setLabel(waitSeconds > 0 ? `Resend in ${waitSeconds}s` : 'Resend code');
+      }
+
+      function tick() {
+        waitSeconds -= 1;
+        if (waitSeconds <= 0) {
+          renderIdle();
+          return;
+        }
+        renderCounting();
+      }
+
+      function startCountdown(seconds) {
+        waitSeconds = seconds;
+        if (timerInterval) clearInterval(timerInterval);
+        if (waitSeconds > 0) {
+          renderCounting();
+          timerInterval = setInterval(tick, 1000);
+        } else {
+          renderIdle();
+        }
+      }
+
+      // Resume the cooldown shown on initial page load, if any
       if (!resendData.can_resend && waitSeconds > 0) {
-        timerInterval = setInterval(updateTimer, 1000);
+        startCountdown(waitSeconds);
       }
 
       resendBtn.addEventListener('click', async function () {
         if (resendBtn.disabled) return;
         resendBtn.disabled = true;
-        resendBtn.textContent = 'Sending...';
+        setSpinning(true);
+        setLabel('Sending...');
+        if (resendMsg) resendMsg.classList.add('hidden');
 
         try {
           const response = await fetch('{% url "mfa_resend" %}', {
@@ -318,28 +400,38 @@
           const data = await response.json();
 
           if (data.success) {
-            resendMsg.textContent = 'Code sent to your email.';
-            resendMsg.classList.remove('hidden');
-            waitSeconds = data.attempt_num === 1 ? 30 : data.attempt_num === 2 ? 240 : 600;
-            timerInterval = setInterval(updateTimer, 1000);
+            if (resendMsg) {
+              resendMsg.textContent = 'Code sent to your email.';
+              resendMsg.classList.remove('hidden');
+            }
+            startCountdown(data.wait_seconds || 0);
           } else if (data.is_locked) {
             resendBtn.disabled = true;
-            resendBtn.textContent = 'Account locked. Please sign in again.';
-            resendMsg.textContent = data.error;
-            resendMsg.classList.remove('hidden');
+            setSpinning(false);
+            setLabel('Account locked. Please sign in again.');
+            if (resendMsg) {
+              resendMsg.textContent = data.error || 'Too many attempts. Please sign in again.';
+              resendMsg.classList.remove('hidden');
+            }
           } else {
-            resendBtn.disabled = false;
-            resendMsg.textContent = data.error || 'Failed to send code.';
-            resendMsg.classList.remove('hidden');
+            if (resendMsg) {
+              resendMsg.textContent = data.error || 'Failed to send code.';
+              resendMsg.classList.remove('hidden');
+            }
             if (data.wait_seconds) {
-              waitSeconds = data.wait_seconds;
-              timerInterval = setInterval(updateTimer, 1000);
+              // Still within a cooldown server-side -- stay disabled and keep counting,
+              // don't let the user hammer the resend button.
+              startCountdown(data.wait_seconds);
+            } else {
+              renderIdle();
             }
           }
         } catch (err) {
-          resendBtn.disabled = false;
-          resendMsg.textContent = 'Error sending code. Please try again.';
-          resendMsg.classList.remove('hidden');
+          if (resendMsg) {
+            resendMsg.textContent = 'Error sending code. Please try again.';
+            resendMsg.classList.remove('hidden');
+          }
+          renderIdle();
         }
       });
     })();

@@ -128,8 +128,8 @@ def _authenticate_signin_request(request):
         # Store pending user in session — MFA step will complete the login
         request.session['mfa_user_pk'] = str(user.pk)
         request.session['mfa_remember_me'] = remember_me
-        token = issue_mfa_token(user)
-        send_mfa_email(user, token)
+        token, raw_code = issue_mfa_token(user)
+        send_mfa_email(user, token, raw_code)
         return 'mfa', next_url, username
 
     LoginAttempt.objects.create(
@@ -275,10 +275,17 @@ def mfa_verify(request):
         'is_locked': is_locked,
     }
 
+    email = (user.email or '').strip()
+    masked_email = ''
+    if email and '@' in email:
+        local, domain = email.split('@', 1)
+        masked_email = local[:2] + ('*' * max(len(local) - 2, 3)) + '@' + domain
+
     return render(request, 'auth/mfa_verify.html', {
         'next_url': next_url,
         'error': error,
         'resend_data': resend_data,
+        'masked_email': masked_email,
     })
 
 
@@ -314,13 +321,17 @@ def mfa_resend(request):
         }, status=429)
     
     MFAResendAttempt.objects.create(user=user, attempt_number=attempt_num)
-    token = issue_mfa_token(user)
-    send_mfa_email(user, token)
-    
+    token, raw_code = issue_mfa_token(user)
+    send_mfa_email(user, token, raw_code)
+
+    # Calculate the wait time for the next resend so the client countdown is accurate
+    _, next_wait, _, _ = MFAResendAttempt.can_resend(user)
+
     return JsonResponse({
         'success': True,
         'message': 'Code sent to your email.',
         'attempt_num': attempt_num,
+        'wait_seconds': int(next_wait) if next_wait else 0,
     })
 
 
@@ -398,7 +409,7 @@ def admin_mfa_verify(request):
         error = 'Invalid or expired code. Please try again.'
     else:
         # Issue a fresh MFA token on GET
-        token = issue_mfa_token(request.user)
-        send_mfa_email(request.user, token)
+        token, raw_code = issue_mfa_token(request.user)
+        send_mfa_email(request.user, token, raw_code)
 
     return render(request, 'auth/admin_mfa_verify.html', {'error': error})

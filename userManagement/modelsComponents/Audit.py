@@ -43,7 +43,8 @@ class MFAToken(models.Model):
         on_delete=models.CASCADE,
         related_name='mfa_tokens',
     )
-    code = models.CharField(max_length=6)  # 5 digits + 1 letter
+    # HMAC-SHA256 of the raw code — raw code is never stored
+    code = models.CharField(max_length=64, db_index=True)
     created_at = models.DateTimeField(default=timezone.now)
     used = models.BooleanField(default=False)
 
@@ -52,10 +53,17 @@ class MFAToken(models.Model):
         ordering = ['-created_at']
 
     @staticmethod
-    def generate_code():
+    def generate_code() -> str:
+        """Return a raw 6-character code (5 digits + 1 uppercase letter)."""
         digits = ''.join(secrets.choice(string.digits) for _ in range(5))
         letter = secrets.choice(string.ascii_uppercase)
         return digits + letter
+
+    @staticmethod
+    def hash_code(raw_code: str) -> str:
+        """HMAC-SHA256 of the raw code keyed with SECRET_KEY."""
+        key = settings.SECRET_KEY.encode()
+        return hmac.new(key, raw_code.strip().upper().encode(), hashlib.sha256).hexdigest()
 
     def is_valid(self):
         expiry = self.created_at + timezone.timedelta(minutes=MFA_CODE_EXPIRY_MINUTES)

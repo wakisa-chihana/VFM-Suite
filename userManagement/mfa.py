@@ -12,8 +12,11 @@ MFA_EMAIL_TEMPLATE = 'emails/vfmBatchProcessing/multiFactorAuthentication.html'
 _MFA_SUBJECT = 'Your VFM Suite verification code'
 
 
-def issue_mfa_token(user, revoke_trusted_devices: bool = False) -> MFAToken:
+def issue_mfa_token(user, revoke_trusted_devices: bool = False) -> tuple:
     """Invalidate any existing unused tokens and issue a fresh one.
+
+    Returns (MFAToken, raw_code) — the raw code is needed to send the email
+    and is never stored. Only its HMAC hash is persisted in the DB.
 
     Pass revoke_trusted_devices=True when this is an explicit MFA reset
     (e.g. admin-initiated) so all trusted devices are invalidated.
@@ -22,11 +25,12 @@ def issue_mfa_token(user, revoke_trusted_devices: bool = False) -> MFAToken:
     if revoke_trusted_devices:
         TrustedDevice.revoke_all_for_user(user)
         logger.info('Trusted devices revoked due to MFA reset for user=%s', user.pk)
-    code = MFAToken.generate_code()
-    return MFAToken.objects.create(user=user, code=code)
+    raw_code = MFAToken.generate_code()
+    token = MFAToken.objects.create(user=user, code=MFAToken.hash_code(raw_code))
+    return token, raw_code
 
 
-def send_mfa_email(user, token: MFAToken) -> bool:
+def send_mfa_email(user, token: MFAToken, raw_code: str) -> bool:
     """Send the MFA code to the user's email. Returns True on success."""
     from vfmBatchProcessing.notifications import _build_html_message, _send_messages
 
@@ -37,7 +41,7 @@ def send_mfa_email(user, token: MFAToken) -> bool:
 
     context = {
         'user_name': user.get_full_name() or user.username,
-        'mfa_code': token.code,
+        'mfa_code': raw_code,
     }
     message = _build_html_message(
         _MFA_SUBJECT,
@@ -53,8 +57,8 @@ def send_mfa_email(user, token: MFAToken) -> bool:
 def verify_mfa_token(user, code: str) -> bool:
     """Return True and mark the token used if the code is valid and unexpired.
 
-    Uses hmac.compare_digest for timing-safe comparison to prevent
-    timing-based enumeration of valid codes.
+    Hashes the submitted code before comparing against the stored hash,
+    using hmac.compare_digest for timing-safe comparison.
     """
     token = (
         MFAToken.objects
@@ -65,7 +69,8 @@ def verify_mfa_token(user, code: str) -> bool:
     if not token or not token.is_valid():
         return False
 
-    if not hmac.compare_digest(token.code, code.strip().upper()):
+    submitted_hash = MFAToken.hash_code(code)
+    if not hmac.compare_digest(token.code, submitted_hash):
         return False
 
     token.used = True
