@@ -67,7 +67,7 @@ def _normalise_allowed_host(host: str) -> str:
 
 ALLOWED_HOSTS = sorted({
     normalised
-    for raw_host in os.environ.get("ALLOWED_HOSTS", "127.0.0.1,localhost").split(",")
+    for raw_host in os.environ.get("ALLOWED_HOSTS", "*").split(",")
     for normalised in [_normalise_allowed_host(raw_host)]
     if normalised
 })
