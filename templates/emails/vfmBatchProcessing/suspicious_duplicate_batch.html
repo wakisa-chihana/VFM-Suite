@@ -1,37 +1,21 @@
 {% extends "emails/vfmBatchProcessing/includes/base.html" %}
 {% load humanize %}
 
-{% block subject %}Potential duplicate batch review{% endblock %}
-{% block preheader %}{{ batch.reference_number }} appears similar to an existing batch.{% endblock %}
+{% block subject %}Possible duplicate: {{ batch.reference_number }}{% endblock %}
+{% block preheader %}{{ batch.reference_number }} resembles an existing batch.{% endblock %}
 
 {% block content %}
-  <p style="margin:0 0 14px;">
-    Dear VFM Suite user,
-  </p>
-
-  <p style="margin:0 0 18px;">
-    The uploaded transactions for batch {{ batch.reference_number }} appear similar to an existing batch. Please review the details before continuing with approval or processing.
-  </p>
-
-  <p style="margin:0 0 18px;">
-    The batch is named {{ batch.name }}, was created by {{ creator_name }}, and contains {{ batch.total_transactions|intcomma }} transaction(s) with a total value of MWK {{ batch.total_amount|floatformat:2|intcomma }}.
-  </p>
-
-  <p style="margin:0 0 8px;">Similar existing batch records were identified as follows.</p>
-  <ul style="margin:0 0 18px 18px;padding:0;">
+  <p style="margin:0 0 14px;">Dear VFM Suite user,</p>
+  <p style="margin:0 0 14px;"><strong>{{ batch.reference_number }}</strong> ({{ batch.name }}), submitted by {{ creator_name }}, resembles the following existing batch(es):</p>
+  <ul style="margin:0 0 14px 18px;padding:0;">
     {% for match in similar_batches %}
       <li>{{ match.batch.reference_number }} — {{ match.batch.name }} ({{ match.reason }})</li>
     {% endfor %}
   </ul>
-
-  <p style="margin:0 0 4px;">
-    Regards,
-  </p>
+  <p style="margin:0 0 18px;">Please review the batch in VFM Suite before proceeding with approval or processing.</p>
+  <p style="margin:0 0 4px;">Regards,</p>
 {% endblock %}
 
-{% block cta_row %}
-
-{% endblock %}
-
+{% block cta_row %}{% endblock %}
 {% block sig_title %}Automated Risk Notification{% endblock %}
 {% block footer_note %}This is an automated message from VFM Suite. Please do not reply to this email.{% endblock %}

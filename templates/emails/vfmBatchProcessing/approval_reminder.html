@@ -1,30 +1,16 @@
 {% extends "emails/vfmBatchProcessing/includes/base.html" %}
 {% load humanize %}
 
-{% block subject %}Approval reminder{% endblock %}
+{% block subject %}Reminder: {{ batch.reference_number }} awaits your approval{% endblock %}
 {% block preheader %}{{ batch.reference_number }} is still waiting for your approval.{% endblock %}
 
 {% block content %}
-  <p style="margin:0 0 14px;">
-    Dear {{ approver_name }},
-  </p>
-
-  <p style="margin:0 0 18px;">
-    This is a reminder that batch {{ batch.reference_number }}, submitted by {{ creator_name }}, is still pending your approval under the {{ approval_group.group_name }} approval group.
-  </p>
-
-  <p style="margin:0 0 18px;">
-    The batch is named {{ batch.name }} and contains {{ batch.total_transactions|intcomma }} transaction(s) with a total value of MWK {{ batch.total_amount|floatformat:2|intcomma }}. Please review the batch details and record your decision when convenient.
-  </p>
-
-  <p style="margin:0 0 4px;">
-    Regards,
-  </p>
+  <p style="margin:0 0 14px;">Dear {{ approver_name }},</p>
+  <p style="margin:0 0 14px;"><strong>{{ batch.reference_number }}</strong> ({{ batch.name }}), submitted by {{ creator_name }}, is still pending your approval under <strong>{{ approval_group.group_name }}</strong>.</p>
+  <p style="margin:0 0 18px;">Please log in to VFM Suite to review and record your decision at your earliest convenience.</p>
+  <p style="margin:0 0 4px;">Regards,</p>
 {% endblock %}
 
-{% block cta_row %}
-
-{% endblock %}
-
+{% block cta_row %}{% endblock %}
 {% block sig_title %}Automated Approval Reminder{% endblock %}
 {% block footer_note %}This is an automated message from VFM Suite. Please do not reply to this email.{% endblock %}

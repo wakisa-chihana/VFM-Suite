@@ -1,41 +1,16 @@
 {% extends "emails/vfmBatchProcessing/includes/base.html" %}
 {% load humanize %}
 
-{% block subject %}New Batch Created: {{ batch.reference_number }}{% endblock %}
-{% block preheader %}Batch {{ batch.reference_number }} has been created and submitted for approval in VFM Suite.{% endblock %}
+{% block subject %}New batch: {{ batch.reference_number }}{% endblock %}
+{% block preheader %}{{ batch.reference_number }} has been submitted for approval.{% endblock %}
 
 {% block content %}
-
-  <p style="margin:0 0 14px;">
-    Dear Team,
-  </p>
-
-  <p style="margin:0 0 18px;">
-    A new batch has been successfully created and submitted for approval in VFM Suite by 
-    <strong>{{ creator_name }}</strong>.
-  </p>
-
-  <p style="margin:0 0 14px;">
-    The batch is identified by reference number <strong>{{ batch.reference_number }}</strong> 
-    and is named <strong>{{ batch.name }}</strong>. It has been created for 
-    <strong>{{ batch.get_payment_type_display }}</strong> processing and contains 
-    <strong>{{ batch.total_transactions|intcomma }}</strong> transaction{{ batch.total_transactions|pluralize }} 
-    with a total value of <strong>MWK {{ batch.total_amount|floatformat:2|intcomma }}</strong>.
-  </p>
-
-  <p style="margin:0 0 18px;">
-    The batch is now pending approval and will proceed through the applicable authorization 
-    process. Assigned approvers have been notified separately and can review the batch in 
-    VFM Suite.
-  </p>
-
-  <p style="margin:0 0 4px;">
-    Regards,
-  </p>
+  <p style="margin:0 0 14px;">Dear Team,</p>
+  <p style="margin:0 0 14px;">{{ creator_name }} has submitted <strong>{{ batch.reference_number }}</strong> ({{ batch.name }}) for approval — {{ batch.get_payment_type_display }}, {{ batch.total_transactions|intcomma }} transaction{{ batch.total_transactions|pluralize }}, MWK {{ batch.total_amount|floatformat:2|intcomma }}.</p>
+  <p style="margin:0 0 18px;">Assigned approvers have been notified and the batch is now pending authorisation.</p>
+  <p style="margin:0 0 4px;">Regards,</p>
 {% endblock %}
 
-{% block cta_row %}
-{% endblock %}
-
+{% block cta_row %}{% endblock %}
 {% block sig_title %}Automated Batch Creation Notification{% endblock %}
 {% block footer_note %}This is an automated group notification from VFM Suite. You are receiving this because your address is registered as a group notification email.{% endblock %}

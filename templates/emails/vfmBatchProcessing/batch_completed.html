@@ -1,30 +1,16 @@
 {% extends "emails/vfmBatchProcessing/includes/base.html" %}
 {% load humanize %}
 
-{% block subject %}Batch processing completed{% endblock %}
-{% block preheader %}Your batch {{ batch.reference_number }} has completed T24 processing.{% endblock %}
+{% block subject %}Batch completed: {{ batch.reference_number }}{% endblock %}
+{% block preheader %}{{ batch.reference_number }} has completed T24 processing.{% endblock %}
 
 {% block content %}
-  <p style="margin:0 0 14px;">
-    Dear {{ creator_name }},
-  </p>
-
-  <p style="margin:0 0 18px;">
-    Your batch {{ batch.reference_number }} has completed T24 processing in VFM Suite. {% if failure_count %}T24 processed {{ success_count|intcomma }} transaction(s), with {{ failure_count|intcomma }} exception(s) requiring review.{% else %}T24 successfully processed {{ success_count|intcomma }} transaction(s) for {{ batch.name }}.{% endif %}
-  </p>
-
-  <p style="margin:0 0 18px;">
-    Please open the batch results to confirm the final processing outcome and keep the record for your reconciliation.
-  </p>
-
-  <p style="margin:0 0 4px;">
-    Regards,
-  </p>
+  <p style="margin:0 0 14px;">Dear {{ creator_name }},</p>
+  <p style="margin:0 0 14px;"><strong>{{ batch.reference_number }}</strong> ({{ batch.name }}) has completed T24 processing — {% if failure_count %}{{ success_count|intcomma }} succeeded, {{ failure_count|intcomma }} exception(s) require review.{% else %}{{ success_count|intcomma }} transaction(s) processed successfully.{% endif %}</p>
+  <p style="margin:0 0 18px;">Please log in to VFM Suite to confirm the outcome and retain the record for reconciliation.</p>
+  <p style="margin:0 0 4px;">Regards,</p>
 {% endblock %}
 
-{% block cta_row %}
-
-{% endblock %}
-
+{% block cta_row %}{% endblock %}
 {% block sig_title %}Automated Batch Completion Notification{% endblock %}
 {% block footer_note %}This is an automated message from VFM Suite. Please do not reply to this email.{% endblock %}
