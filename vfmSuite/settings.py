@@ -173,6 +173,7 @@ ASGI_APPLICATION = "vfmSuite.asgi.application"
 
 REDIS_URL = os.environ.get("REDIS_URL", os.environ.get("CELERY_BROKER_URL", "redis://127.0.0.1:6379/0"))
 CHANNEL_LAYER_BACKEND = os.environ.get("CHANNEL_LAYER_BACKEND")
+_has_redis = bool(os.environ.get("REDIS_URL") or os.environ.get("CELERY_BROKER_URL"))
 if CHANNEL_LAYER_BACKEND:
     CHANNEL_LAYERS = {
         "default": {
@@ -180,11 +181,21 @@ if CHANNEL_LAYER_BACKEND:
             "CONFIG": {"hosts": [REDIS_URL]} if "redis" in CHANNEL_LAYER_BACKEND else {},
         }
     }
-else:
+elif _has_redis:
     CHANNEL_LAYERS = {
         "default": {
-            "BACKEND": "channels_redis.core.RedisChannelLayer" if os.environ.get("REDIS_URL") or os.environ.get("CELERY_BROKER_URL") else "channels.layers.InMemoryChannelLayer",
-            "CONFIG": {"hosts": [REDIS_URL]} if os.environ.get("REDIS_URL") or os.environ.get("CELERY_BROKER_URL") else {},
+            "BACKEND": "channels_redis.core.RedisChannelLayer",
+            "CONFIG": {"hosts": [REDIS_URL]},
+        }
+    }
+else:
+    if not DEBUG:
+        raise RuntimeError(
+            "REDIS_URL must be set in production so WebSocket channel layer works across workers."
+        )
+    CHANNEL_LAYERS = {
+        "default": {
+            "BACKEND": "channels.layers.InMemoryChannelLayer",
         }
     }
 
