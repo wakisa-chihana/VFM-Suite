@@ -213,7 +213,15 @@ DATABASES = {
         "PASSWORD": os.environ.get("DB_PASSWORD", ""),
         "HOST": os.environ.get("DB_HOST", "localhost"),
         "PORT": os.environ.get("DB_PORT", "5432"),
-        "CONN_MAX_AGE": int(os.environ.get("DB_CONN_MAX_AGE", "60")),
+        # CONN_MAX_AGE=0 is required under Daphne/ASGI. Persistent connections
+        # (any value > 0) are held per-thread; Daphne reuses threads across
+        # requests so those connections are never released, exhausting Postgres
+        # max_connections and causing every new request to hang until timeout.
+        "CONN_MAX_AGE": 0,
+        "OPTIONS": {
+            # Fail fast if Postgres is unreachable rather than hanging forever.
+            "connect_timeout": int(os.environ.get("DB_CONNECT_TIMEOUT", "5")),
+        },
     }
 }
 
@@ -422,6 +430,7 @@ LOGGING = {
     },
     'loggers': {
         'django.request': {'handlers': ['console'], 'level': 'WARNING', 'propagate': False},
+        'django.db.backends': {'handlers': ['console'], 'level': os.environ.get('DB_LOG_LEVEL', 'WARNING'), 'propagate': False},
         'vfmBatchProcessing': {'handlers': ['console'], 'level': os.environ.get('APP_LOG_LEVEL', 'INFO'), 'propagate': False},
         'vfmDigitalSystem': {'handlers': ['console'], 'level': os.environ.get('APP_LOG_LEVEL', 'INFO'), 'propagate': False},
         'userManagement': {'handlers': ['console'], 'level': os.environ.get('APP_LOG_LEVEL', 'INFO'), 'propagate': False},
