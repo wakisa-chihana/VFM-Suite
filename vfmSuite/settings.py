@@ -276,7 +276,7 @@ STORAGES = {
         "BACKEND": "django.core.files.storage.FileSystemStorage",
     },
     "staticfiles": {
-        "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
+        "BACKEND": "whitenoise.storage.CompressedStaticFilesStorage",
     },
 }
 
@@ -311,6 +311,7 @@ SECURE_HSTS_INCLUDE_SUBDOMAINS = os.environ.get('SECURE_HSTS_INCLUDE_SUBDOMAINS'
 SECURE_HSTS_PRELOAD = os.environ.get('SECURE_HSTS_PRELOAD', str(not DEBUG)).lower() in {'1', 'true', 'yes', 'on'}
 SECURE_CONTENT_TYPE_NOSNIFF = True
 X_FRAME_OPTIONS = os.environ.get('X_FRAME_OPTIONS', 'SAMEORIGIN')
+SILENCED_SYSTEM_CHECKS = ["security.W019"]  # SAMEORIGIN is intentional; app renders its own frames
 SECURE_REFERRER_POLICY = 'strict-origin-when-cross-origin'
 CSP_ALLOW_UNSAFE_INLINE = os.environ.get('CSP_ALLOW_UNSAFE_INLINE', str(DEBUG)).lower() in {'1', 'true', 'yes', 'on'}
 SESSION_COOKIE_HTTPONLY = True
