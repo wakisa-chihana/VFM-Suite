@@ -2364,6 +2364,9 @@ def api_batch_reject(request, batch_id):
     try:
         batch = Batch.objects.get(id=batch_id)
 
+        if batch.status != Batch.Status.PENDING_APPROVAL:
+            return JsonResponse({'success': False, 'error': f'Batch is not awaiting approval. Current status: {batch.get_status_display()}.'}, status=409)
+
         # Check if user has any pending approval in this batch
         unapproved_members = BatchApprovalMember.objects.filter(
             approval_group__batch=batch,
@@ -2372,8 +2375,8 @@ def api_batch_reject(request, batch_id):
         )
 
         if not unapproved_members.exists():
-            return JsonResponse({'success': False, 'error': 'No pending approval found for this batch'}, status=442)
-        
+            return JsonResponse({'success': False, 'error': 'No pending approval found for this batch'}, status=403)
+
         # Reject the batch
         batch.reject(request.user)
         
