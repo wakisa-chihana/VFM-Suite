@@ -277,6 +277,7 @@ LOGIN_URL = 'signin'
 # request turns SESSION_COOKIE_AGE into a sliding idle timeout instead of a
 # fixed lifetime from login time.
 SESSION_COOKIE_AGE = int(os.environ.get('SESSION_COOKIE_AGE', '1500'))
+TRUSTED_DEVICE_EXPIRY_HOURS = int(os.environ.get('TRUSTED_DEVICE_EXPIRY_HOURS', '2'))
 SESSION_SAVE_EVERY_REQUEST = True
 SESSION_EXPIRE_AT_BROWSER_CLOSE = True
 

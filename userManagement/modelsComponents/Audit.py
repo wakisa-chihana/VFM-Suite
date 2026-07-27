@@ -8,8 +8,12 @@ from django.db import models
 from django.utils import timezone
 
 MFA_CODE_EXPIRY_MINUTES = 10
-TRUSTED_DEVICE_EXPIRY_HOURS = 2
 TRUSTED_DEVICE_COOKIE_NAME = 'vfm_td'
+
+
+def _trusted_device_expiry_hours() -> int:
+    """Read from Django settings so the value is env-configurable in production."""
+    return getattr(settings, 'TRUSTED_DEVICE_EXPIRY_HOURS', 2)
 
 
 class LoginAttempt(models.Model):

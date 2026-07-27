@@ -247,76 +247,92 @@ class Batch(models.Model):
         """
         Promote the batch to APPROVED once every approval group is complete.
 
-        T24 submission is deliberately queued to Celery after the database
-        transaction commits. The user-facing approval request only records the
-        approval and, when all groups are complete, transitions the batch to
-        APPROVED. Slow external T24 work then continues in the background and
-        reports progress through WebSockets.
+        Everything runs inside the caller's existing atomic block (opened by
+        BatchApprovalMember.approve).  The final status transition uses a
+        conditional UPDATE so only one concurrent caller can ever claim the
+        batch — the row-count check makes the claim atomic and prevents both
+        double-promotion and double T24 submission.
         """
         from django.db import transaction as db_transaction
 
-        with db_transaction.atomic():
-            batch = Batch.objects.select_for_update().get(pk=self.pk)
-            groups = list(
-                BatchApprovalGroup.objects.filter(batch=batch).select_for_update()
-            )
+        # Re-fetch the batch and all groups under the existing lock so we see
+        # the freshest data written by this transaction.
+        batch = Batch.objects.select_for_update().get(pk=self.pk)
+        groups = list(
+            BatchApprovalGroup.objects.select_for_update().filter(batch=batch)
+        )
 
+        logger.info(
+            "Batch %s update_approval_status: %d groups | current status=%s",
+            batch.id, len(groups), batch.status,
+        )
+
+        if not groups:
+            logger.warning("Batch %s has no approval groups", batch.id)
+            return False
+
+        # Repair any stale group flags from actual approval counts.
+        for group in groups:
+            group_complete = group.approvals_count >= group.required_approvals
+            if group.is_approved != group_complete:
+                group.is_approved = group_complete
+                group.approved_at = timezone.now() if group_complete else None
+                group.save(update_fields=['is_approved', 'approved_at'])
+
+        all_groups_approved = all(
+            g.approvals_count >= g.required_approvals for g in groups
+        )
+
+        logger.info("Batch %s all_groups_approved=%s", batch.id, all_groups_approved)
+
+        if not all_groups_approved:
+            logger.info("Batch %s not all groups approved, returning", batch.id)
+            return False
+
+        if batch.status != Batch.Status.PENDING_APPROVAL:
             logger.info(
-                "Batch %s update_approval_status: %d groups | current status=%s",
-                batch.id, len(groups), batch.status,
+                "Batch %s not in PENDING_APPROVAL (current=%s), skipping",
+                batch.id, batch.status,
             )
+            return False
 
-            if not groups:
-                logger.warning("Batch %s has no approval groups", batch.id)
-                return False
+        # Atomic claim: only the first caller whose UPDATE touches a row wins.
+        # Any concurrent call that already set t24_submission_queued_at will
+        # match 0 rows and return False without queuing a second T24 task.
+        now = timezone.now()
+        claimed = Batch.objects.filter(
+            pk=batch.pk,
+            status=Batch.Status.PENDING_APPROVAL,
+            t24_submission_queued_at__isnull=True,
+        ).update(
+            status=Batch.Status.APPROVED,
+            approval_workflow_state=Batch.ApprovalWorkflowState.FULLY_APPROVED,
+            processing_workflow_state=Batch.ProcessingWorkflowState.PROCESSING,
+            t24_submission_queued_at=now,
+            processed_at=now,
+            updated_at=now,
+        )
 
-            # Repair stale group flags from actual approval counts.
-            for group in groups:
-                group_complete = group.approvals_count >= group.required_approvals
-                if group.is_approved != group_complete:
-                    group.is_approved = group_complete
-                    group.approved_at = timezone.now() if group_complete else None
-                    group.save(update_fields=['is_approved', 'approved_at'])
-
-            all_groups_approved = all(
-                g.approvals_count >= g.required_approvals for g in groups
+        if not claimed:
+            logger.info(
+                "Batch %s T24 submission already claimed by a concurrent request; skipping.",
+                batch.id,
             )
+            return False
 
-            logger.info("Batch %s all_groups_approved=%s", batch.id, all_groups_approved)
+        batch_id        = batch.id
+        batch_reference = batch.reference_number
 
-            if not all_groups_approved:
-                logger.info("Batch %s not all groups approved, returning", batch.id)
-                return False
-
-            if batch.status != Batch.Status.PENDING_APPROVAL:
-                # Could be PROCESSING (concurrent call already claimed it) or
-                # any terminal status.  Either way — do nothing.
-                logger.info(
-                    "Batch %s not in PENDING_APPROVAL (current=%s), skipping",
-                    batch.id, batch.status,
-                )
-                return False
-
-            batch_id        = batch.id
-            batch_reference = batch.reference_number
-
-        with db_transaction.atomic():
-            batch = Batch.objects.select_for_update().get(pk=batch_id)
-            if batch.status != Batch.Status.PENDING_APPROVAL:
-                return False
-            if batch.t24_submission_queued_at:
-                logger.info('Batch %s T24 submission already queued/started; skipping duplicate queue.', batch_id)
-                return False
-            batch.status = Batch.Status.APPROVED
-            batch.approval_workflow_state = Batch.ApprovalWorkflowState.FULLY_APPROVED
-            batch.processing_workflow_state = Batch.ProcessingWorkflowState.PROCESSING
-            batch.t24_submission_queued_at = timezone.now()
-            batch.processed_at = timezone.now()
-            batch.save(update_fields=['status', 'approval_workflow_state', 'processing_workflow_state', 't24_submission_queued_at', 'processed_at', 'updated_at'])
-            from .realtime import broadcast_authoriser_batch_update
-            from .tasks import submit_approved_batch_to_t24
-            db_transaction.on_commit(lambda batch_id=batch.id: broadcast_authoriser_batch_update(batch_id, 'Batch fully approved; T24 submission queued'))
-            db_transaction.on_commit(lambda batch_id=batch.id: submit_approved_batch_to_t24.delay(str(batch_id)))
+        from .realtime import broadcast_authoriser_batch_update
+        from .tasks import submit_approved_batch_to_t24
+        db_transaction.on_commit(
+            lambda batch_id=batch_id: broadcast_authoriser_batch_update(
+                batch_id, 'Batch fully approved; T24 submission queued'
+            )
+        )
+        db_transaction.on_commit(
+            lambda batch_id=batch_id: submit_approved_batch_to_t24.delay(str(batch_id))
+        )
 
         logger.info("Batch %s TRANSITIONED to APPROVED; T24 submission queued.", batch_id)
         return True
@@ -619,25 +635,27 @@ class BatchApprovalGroup(models.Model):
         """
         Mark this group approved if it has reached its minimum, then ask the
         batch whether it can now transition to APPROVED (via T24).
+
+        Must be called from within an existing atomic block so the group flag
+        update and the batch promotion are part of the same transaction.
         """
-        with transaction.atomic():
-            group    = BatchApprovalGroup.objects.select_for_update().get(pk=self.pk)
-            approvals = group.approvals_count
-            required  = group.required_approvals
+        group = BatchApprovalGroup.objects.select_for_update().get(pk=self.pk)
+        approvals = group.approvals_count
+        required  = group.required_approvals
 
-            logger.info(
-                "Group %s check_and_update_status: %s/%s | is_approved=%s",
-                group.id, approvals, required, group.is_approved,
-            )
+        logger.info(
+            "Group %s check_and_update_status: %s/%s | is_approved=%s",
+            group.id, approvals, required, group.is_approved,
+        )
 
-            if not group.is_approved and approvals >= required:
-                group.is_approved = True
-                group.approved_at = timezone.now()
-                group.save(update_fields=['is_approved', 'approved_at'])
-                logger.info("Group %s marked as APPROVED", group.id)
+        if not group.is_approved and approvals >= required:
+            group.is_approved = True
+            group.approved_at = timezone.now()
+            group.save(update_fields=['is_approved', 'approved_at'])
+            logger.info("Group %s marked as APPROVED", group.id)
 
-            logger.info("Group %s calling batch.update_approval_status()", group.id)
-            group.batch.update_approval_status()
+        logger.info("Group %s calling batch.update_approval_status()", group.id)
+        group.batch.update_approval_status()
 
 
 class BatchApprovalMember(models.Model):
@@ -712,11 +730,9 @@ class BatchApprovalMember(models.Model):
 
     def approve(self, user, comments='', request=None):
         """
-        Record approval from this member.
-
-        The member row is saved inside a short atomic block so the DB writer
-        lock (critical on SQLite) is released before the group/batch status
-        checks and the T24 network call.
+        Record approval from this member and immediately check whether the
+        group / batch can now be promoted — all inside a single atomic block
+        so there is no window between the member save and the status check.
         """
         with transaction.atomic():
             member = (
@@ -764,9 +780,10 @@ class BatchApprovalMember(models.Model):
                 member.id, group.id, batch_id,
             )
 
-        # Short transaction committed — now check group / batch status.
-        # update_approval_status() will make its own atomic claim on the batch.
-        group.check_and_update_status()
+            # Run group/batch status checks inside the same transaction so the
+            # member save and the promotion are atomic — no race window.
+            group.check_and_update_status()
+
         return True
 
 

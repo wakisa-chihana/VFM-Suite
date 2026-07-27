@@ -4,7 +4,7 @@ import logging
 from django.conf import settings
 from django.utils import timezone
 
-from .modelsComponents.Audit import MFAToken, TrustedDevice, TRUSTED_DEVICE_EXPIRY_HOURS, TRUSTED_DEVICE_COOKIE_NAME
+from .modelsComponents.Audit import MFAToken, TrustedDevice, _trusted_device_expiry_hours, TRUSTED_DEVICE_COOKIE_NAME
 
 logger = logging.getLogger(__name__)
 
@@ -92,7 +92,8 @@ def grant_trusted_device(response, request, user) -> None:
 
     raw_token = TrustedDevice.generate_token()
     token_hash = TrustedDevice.hash_token(raw_token)
-    expires_at = timezone.now() + timezone.timedelta(hours=TRUSTED_DEVICE_EXPIRY_HOURS)
+    expiry_hours = _trusted_device_expiry_hours()
+    expires_at = timezone.now() + timezone.timedelta(hours=expiry_hours)
 
     TrustedDevice.objects.create(
         user=user,
@@ -106,7 +107,7 @@ def grant_trusted_device(response, request, user) -> None:
     response.set_cookie(
         TRUSTED_DEVICE_COOKIE_NAME,
         raw_token,
-        max_age=TRUSTED_DEVICE_EXPIRY_HOURS * 3600,
+        max_age=expiry_hours * 3600,
         httponly=True,
         secure=secure,
         samesite='Strict',

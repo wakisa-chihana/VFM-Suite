@@ -206,7 +206,8 @@ def flush_email_outbox(self):
     return {'flushed': flushed, 'failed': failed}
 
 
-
+@shared_task(bind=True, max_retries=T24_MAX_RETRIES)
+def submit_approved_batch_to_t24(self, batch_id):
     """Submit an approved batch to T24 outside the user approval request."""
     from .t24_integration import send_batch_to_t24
 
