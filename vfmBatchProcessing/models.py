@@ -949,6 +949,41 @@ class GroupNotificationEmail(models.Model):
         return f'{self.address} ({", ".join(self.types)})'
 
 
+class EmailOutbox(models.Model):
+    """Durable outbox for all batch notification emails. Retried by Celery beat."""
+
+    class Status(models.TextChoices):
+        PENDING = 'pending', 'Pending'
+        SENT    = 'sent',    'Sent'
+        FAILED  = 'failed',  'Failed'
+
+    id           = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    category     = models.CharField(max_length=60, db_index=True)
+    recipient    = models.EmailField(max_length=254)
+    subject      = models.CharField(max_length=255)
+    html_body    = models.TextField()
+    text_body    = models.TextField()
+    from_email   = models.CharField(max_length=255)
+    reply_to     = models.CharField(max_length=255, blank=True)
+    headers      = models.JSONField(default=dict)
+    status       = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING, db_index=True)
+    retry_count  = models.PositiveSmallIntegerField(default=0)
+    max_retries  = models.PositiveSmallIntegerField(default=5)
+    last_error   = models.TextField(blank=True)
+    send_after   = models.DateTimeField(default=timezone.now, db_index=True)
+    sent_at      = models.DateTimeField(null=True, blank=True)
+    created_at   = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'batch_email_outbox'
+        indexes  = [
+            models.Index(fields=['status', 'send_after']),
+        ]
+
+    def __str__(self):
+        return f'{self.category} → {self.recipient} [{self.status}]'
+
+
 class BatchComment(models.Model):
     """
     Comments and discussions on batches.

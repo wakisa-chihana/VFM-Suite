@@ -880,18 +880,33 @@ def submit_batch(batch: Batch, user, *, request=None) -> Batch:
 
     def send_notifications_after_commit():
         if send_batch_submission_notifications is None:
-            logger.error(
-                'Celery is not available; batch %s was submitted but notification task could not be queued.',
+            logger.warning(
+                'Celery unavailable for batch %s; sending approval emails synchronously.',
                 batch.id,
             )
+            try:
+                notify_assigned_approvers(batch, request=request)
+                if similar_batch_ids:
+                    similar = [
+                        {'batch': b, 'reason': 'possible duplicate batch'}
+                        for b in Batch.objects.filter(pk__in=similar_batch_ids)
+                    ]
+                    if similar:
+                        notify_suspicious_duplicate_batch(batch, similar, request=request)
+            except Exception:
+                logger.exception('Synchronous approval notification failed for batch %s.', batch.id)
             return
         try:
             send_batch_submission_notifications.delay(str(batch.id), similar_batch_ids)
         except Exception:
             logger.exception(
-                'Batch %s was submitted successfully, but approval notification task could not be queued.',
+                'Batch %s: Celery task could not be queued; falling back to synchronous email.',
                 batch.id,
             )
+            try:
+                notify_assigned_approvers(batch, request=request)
+            except Exception:
+                logger.exception('Synchronous fallback approval notification failed for batch %s.', batch.id)
 
     transaction.on_commit(broadcast_submission_after_commit)
     transaction.on_commit(send_notifications_after_commit)

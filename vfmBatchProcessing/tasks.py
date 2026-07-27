@@ -5,6 +5,7 @@ from datetime import timedelta
 
 from celery import shared_task
 from django.db import transaction
+from django.db import models
 from django.db.models import Prefetch
 from django.utils import timezone
 
@@ -135,7 +136,77 @@ def send_batch_submission_notifications(self, batch_id, similar_batch_ids=None):
 
 
 @shared_task(bind=True)
-def submit_approved_batch_to_t24(self, batch_id):
+def flush_email_outbox(self):
+    """Retry all pending/failed outbox emails. Runs every 2 minutes via Celery beat."""
+    from django.core.mail import get_connection
+    from django.utils import timezone
+    from .models import EmailOutbox
+    from .notifications import _get_email_connection
+
+    now = timezone.now()
+    qs = EmailOutbox.objects.filter(
+        status__in=(EmailOutbox.Status.PENDING, EmailOutbox.Status.FAILED),
+        send_after__lte=now,
+        retry_count__lt=models.F('max_retries'),
+    ).order_by('created_at')[:50]
+
+    rows = list(qs)
+    if not rows:
+        return {'flushed': 0, 'failed': 0}
+
+    flushed = failed = 0
+    try:
+        connection = _get_email_connection()
+        connection.open()
+    except Exception as exc:
+        logger.exception('flush_email_outbox: cannot open SMTP connection: %s', exc)
+        EmailOutbox.objects.filter(pk__in=[r.pk for r in rows]).update(
+            retry_count=models.F('retry_count') + 1,
+            last_error=str(exc)[:500],
+            send_after=now + timedelta(minutes=5),
+        )
+        return {'flushed': 0, 'failed': len(rows)}
+
+    try:
+        for row in rows:
+            try:
+                from django.core.mail import EmailMultiAlternatives
+                msg = EmailMultiAlternatives(
+                    subject=row.subject,
+                    body=row.text_body,
+                    from_email=row.from_email,
+                    to=[row.recipient],
+                    reply_to=[row.reply_to] if row.reply_to else None,
+                    headers=row.headers or {},
+                    connection=connection,
+                )
+                if row.html_body:
+                    msg.attach_alternative(row.html_body, 'text/html')
+                msg.send()
+                row.status = EmailOutbox.Status.SENT
+                row.sent_at = timezone.now()
+                row.last_error = ''
+                flushed += 1
+            except Exception as exc:
+                row.retry_count += 1
+                row.last_error = str(exc)[:500]
+                row.status = EmailOutbox.Status.FAILED if row.retry_count >= row.max_retries else EmailOutbox.Status.PENDING
+                row.send_after = timezone.now() + timedelta(minutes=5 * row.retry_count)
+                failed += 1
+                logger.warning('flush_email_outbox: failed to send to %s (attempt %s): %s', row.recipient, row.retry_count, exc)
+            finally:
+                row.save(update_fields=['status', 'sent_at', 'retry_count', 'last_error', 'send_after'])
+    finally:
+        try:
+            connection.close()
+        except Exception:
+            pass
+
+    logger.info('flush_email_outbox: flushed=%s failed=%s', flushed, failed)
+    return {'flushed': flushed, 'failed': failed}
+
+
+
     """Submit an approved batch to T24 outside the user approval request."""
     from .t24_integration import send_batch_to_t24
 

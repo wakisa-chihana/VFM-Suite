@@ -398,6 +398,10 @@ CELERY_BEAT_SCHEDULE_FILENAME = os.environ.get(
 # with FileNotFoundError when runtime/celerybeat is absent.
 Path(CELERY_BEAT_SCHEDULE_FILENAME).expanduser().resolve().parent.mkdir(parents=True, exist_ok=True)
 CELERY_BEAT_SCHEDULE = {
+    'flush-email-outbox': {
+        'task': 'vfmBatchProcessing.tasks.flush_email_outbox',
+        'schedule': 120,  # every 2 minutes
+    },
     'process-approved-t24-batch-results': {
         'task': 'vfmBatchProcessing.tasks.process_approved_t24_batch_results',
         'schedule': int(os.environ.get('T24_RESULT_SWEEP_INTERVAL_SECONDS', '60')),

@@ -12,6 +12,7 @@ from django.core.mail.backends.smtp import EmailBackend
 from django.db import DatabaseError
 from django.template.loader import render_to_string
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.html import strip_tags
 
 logger = logging.getLogger(__name__)
@@ -342,12 +343,45 @@ def _build_html_message(subject, template, context, recipients, *, category='bat
     return message
 
 
-def _send_messages(messages, *, context_label='', raise_on_failure=False):
+def _enqueue_messages(messages, *, context_label='', category='batch'):
+    """Persist emails to the outbox so the beat task can deliver and retry them."""
+    from .models import EmailOutbox
     if not messages:
         return 0
+    rows = []
+    for msg in messages:
+        rows.append(EmailOutbox(
+            category=category,
+            recipient=msg.to[0] if msg.to else '',
+            subject=msg.subject,
+            html_body=next((c for c, mime in msg.alternatives if mime == 'text/html'), ''),
+            text_body=msg.body,
+            from_email=msg.from_email or '',
+            reply_to=msg.reply_to[0] if msg.reply_to else '',
+            headers=msg.extra_headers or {},
+        ))
+    EmailOutbox.objects.bulk_create(rows)
+    logger.info('Queued %s email(s) to outbox%s', len(rows), f' for {context_label}' if context_label else '')
+    return len(rows)
+
+
+def _send_messages(messages, *, context_label='', raise_on_failure=False):
+    """Enqueue to outbox (durable) then attempt immediate delivery."""
+    if not messages:
+        return 0
+    _enqueue_messages(messages, context_label=context_label)
     try:
         connection = _get_email_connection()
         sent_count = connection.send_messages(messages) or 0
+        if sent_count:
+            from .models import EmailOutbox
+            subjects = [m.subject for m in messages]
+            recipients = [m.to[0] for m in messages if m.to]
+            EmailOutbox.objects.filter(
+                status=EmailOutbox.Status.PENDING,
+                subject__in=subjects,
+                recipient__in=recipients,
+            ).update(status=EmailOutbox.Status.SENT, sent_at=timezone.now())
         logger.info('Sent %s email(s)%s via EMAIL_HOST=%r', sent_count, f' for {context_label}' if context_label else '', getattr(settings, 'EMAIL_HOST', ''))
         return sent_count
     except socket.gaierror as exc:
