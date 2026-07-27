@@ -76,6 +76,16 @@ jobs:
           $ErrorActionPreference = "Stop"
           docker compose up -d --remove-orphans web worker beat redis clamav
 
+      - name: Reload nginx (if installed)
+        run: |
+          $nginx = "C:\nginx\nginx.exe"
+          if (Test-Path $nginx) {
+            Write-Host "Reloading nginx..."
+            & $nginx -s reload
+          } else {
+            Write-Host "nginx not installed — run scripts\configure-server.ps1 once on this server."
+          }
+
       - name: Wait for app health
         run: |
           $ErrorActionPreference = "Stop"
