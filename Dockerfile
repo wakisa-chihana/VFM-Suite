@@ -30,6 +30,8 @@ RUN addgroup --system appgroup && adduser --system --ingroup appgroup appuser \
     && chown -R appuser:appgroup /app
 USER appuser
 
+RUN SECRET_KEY=build-only DEBUG=False python manage.py collectstatic --noinput
+
 EXPOSE 8000
 
 CMD ["daphne", "-b", "0.0.0.0", "-p", "8000", "vfmSuite.asgi:application"]
