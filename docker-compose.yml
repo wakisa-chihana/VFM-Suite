@@ -15,7 +15,6 @@ x-app-base: &app-base
     CLAMAV_HOST: clamav
     CLAMAV_PORT: "3310"
   volumes:
-    - ./db.sqlite3:/app/db.sqlite3
     - ./staticfiles:/app/staticfiles
     - ./collected_static:/app/collected_static
     - ./media:/app/media
@@ -38,7 +37,6 @@ services:
     container_name: vfm-suite-worker
     command: celery -A vfmSuite worker -l info
     volumes:
-      - ./db.sqlite3:/app/db.sqlite3
       - ./media:/app/media
     depends_on:
       redis:
@@ -49,7 +47,6 @@ services:
     container_name: vfm-suite-beat
     command: celery -A vfmSuite beat -l info --schedule=/app/runtime/celerybeat/celerybeat-schedule
     volumes:
-      - ./db.sqlite3:/app/db.sqlite3
       - ./media:/app/media
       - ./runtime/celerybeat:/app/runtime/celerybeat
     depends_on:

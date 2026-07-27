@@ -205,52 +205,11 @@ DATABASES = {
     }
 }
 
-# SQLite fallback is opt-in only (local/dev convenience). In production this
-# must stay unset/False so a DB outage fails loudly instead of silently
-# switching containers onto a throwaway local file.
-ALLOW_SQLITE_FALLBACK = os.environ.get("ALLOW_SQLITE_FALLBACK", "False").lower() in {"1", "true", "yes", "on"}
-
-if ALLOW_SQLITE_FALLBACK:
-    try:
-        import psycopg2
-
-        psycopg2.connect(
-            dbname=DATABASES["default"]["NAME"],
-            user=DATABASES["default"]["USER"],
-            password=DATABASES["default"]["PASSWORD"],
-            host=DATABASES["default"]["HOST"],
-            port=DATABASES["default"]["PORT"],
-            connect_timeout=5,
-        ).close()
-        print("Using PostgreSQL database")
-    except Exception as e:
-        print(f"PostgreSQL unavailable, falling back to SQLite (dev mode): {e}")
-        DATABASES["default"] = {
-            "ENGINE": "django.db.backends.sqlite3",
-            "NAME": BASE_DIR / "db.sqlite3",
-            "OPTIONS": {
-                "timeout": int(os.environ.get("SQLITE_TIMEOUT", "20")),
-                "init_command": "PRAGMA journal_mode=WAL;PRAGMA busy_timeout=20000;",
-            },
-        }
-# Log which database is active at startup
-_db_engine = DATABASES["default"]["ENGINE"]
-
-def mask(value, visible=3):
+def _mask(value, visible=3):
     value = str(value)
-    if len(value) <= visible:
-        return "*" * len(value)
-    return value[:visible] + "*" * (len(value) - visible)
+    return value[:visible] + "*" * max(0, len(value) - visible)
 
-if "postgresql" in _db_engine:
-    _db_name = DATABASES["default"].get("NAME", "unknown")
-    _db_host = DATABASES["default"].get("HOST", "localhost")
-    print(f"Database: PostgreSQL  |  name={mask(_db_name)}  |  host={mask(_db_host)}")
-elif "sqlite3" in _db_engine:
-    _db_path = DATABASES["default"].get("NAME", "unknown")
-    print(f"Database: SQLite  |  path={mask(_db_path)}")
-else:
-    print(f"Database: {_db_engine}")
+print(f"Database: PostgreSQL  |  name={_mask(DATABASES['default'].get('NAME', ''))}  |  host={_mask(DATABASES['default'].get('HOST', ''))}")
 
 # Password validation
 # https://docs.djangoproject.com/en/5.2/ref/settings/#auth-password-validators
