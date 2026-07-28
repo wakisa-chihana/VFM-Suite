@@ -1,5 +1,6 @@
 import hashlib
 import hmac
+import os
 import secrets
 import string
 
@@ -12,8 +13,17 @@ TRUSTED_DEVICE_COOKIE_NAME = 'vfm_td'
 
 
 def _trusted_device_expiry_hours() -> int:
-    """Read from Django settings so the value is env-configurable in production."""
-    return getattr(settings, 'TRUSTED_DEVICE_EXPIRY_HOURS', 2)
+    """Return the trusted-device expiry window in hours, honoring Django settings or env overrides."""
+    raw_value = getattr(settings, 'TRUSTED_DEVICE_EXPIRY_HOURS', None)
+    if raw_value in (None, ''):
+        raw_value = os.environ.get('TRUSTED_DEVICE_EXPIRY_HOURS', '2')
+
+    try:
+        hours = int(str(raw_value).strip())
+    except (TypeError, ValueError):
+        return 2
+
+    return hours if hours > 0 else 2
 
 
 class LoginAttempt(models.Model):

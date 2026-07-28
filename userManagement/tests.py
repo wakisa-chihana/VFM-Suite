@@ -1,3 +1,6 @@
+import os
+from unittest import mock
+
 from django.contrib.auth import get_user_model
 from django.core import mail
 from django.test import TestCase, override_settings
@@ -5,7 +8,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from .admin import UserCreationForm
-from .modelsComponents.Audit import TRUSTED_DEVICE_COOKIE_NAME, TrustedDevice
+from .modelsComponents.Audit import TRUSTED_DEVICE_COOKIE_NAME, TrustedDevice, _trusted_device_expiry_hours
 
 
 @override_settings(ALLOWED_HOSTS=['testserver', 'example.com'])
@@ -41,6 +44,13 @@ class AdminUserCreationEmailTests(TestCase):
         self.assertIn('Your VFM Suite account has been created', email.subject)
         self.assertIn(user.username, email.body)
         self.assertIn('StrongPass123!', email.body)
+
+
+class TrustedDeviceExpiryTests(TestCase):
+    def test_trusted_device_expiry_helper_reads_environment_override(self):
+        with mock.patch.dict(os.environ, {'TRUSTED_DEVICE_EXPIRY_HOURS': '8'}, clear=False):
+            with override_settings(TRUSTED_DEVICE_EXPIRY_HOURS=None):
+                self.assertEqual(_trusted_device_expiry_hours(), 8)
 
 
 class SigninSecurityTests2(TestCase):
