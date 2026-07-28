@@ -171,14 +171,7 @@ def get_batch_list_queryset(user, *, is_approver: bool):
         queryset=BatchApprovalGroup.objects.prefetch_related(member_prefetch).order_by('group_order'),
     )
 
-    if is_approver:
-        qs = Batch.objects.filter(
-            Q(status=Batch.Status.DRAFT)
-            | Q(approval_groups__members__user=user)
-            | Q(created_by=user),
-        ).distinct()
-    else:
-        qs = Batch.objects.filter(created_by=user)
+    qs = Batch.objects.all().distinct()
 
     return qs.select_related('created_by').prefetch_related(
         approval_prefetch,
