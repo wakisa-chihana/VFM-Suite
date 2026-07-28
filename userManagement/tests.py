@@ -1,8 +1,10 @@
 from django.contrib.auth import get_user_model
+from django.core import mail
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
+from .admin import UserCreationForm
 from .modelsComponents.Audit import TRUSTED_DEVICE_COOKIE_NAME, TrustedDevice
 
 
@@ -12,6 +14,40 @@ class SigninSecurityTests(TestCase):
         self.user = get_user_model().objects.create_user(
             username='security-user',
             email='security-user@example.com',
+            first_name='Security',
+            last_name='User',
+            password='correct-horse-battery-staple',
+        )
+
+
+class AdminUserCreationEmailTests(TestCase):
+    def test_admin_create_user_sends_credentials_email(self):
+        form = UserCreationForm(data={
+            'username': 'new-admin-user',
+            'email': 'new-admin-user@example.com',
+            'first_name': 'New',
+            'last_name': 'User',
+            'phone': '+265991234567',
+            'password1': 'StrongPass123!',
+            'password2': 'StrongPass123!',
+        })
+
+        self.assertTrue(form.is_valid(), form.errors)
+        user = form.save()
+
+        self.assertEqual(len(mail.outbox), 1)
+        email = mail.outbox[0]
+        self.assertEqual(email.to, [user.email])
+        self.assertIn('Your VFM Suite account has been created', email.subject)
+        self.assertIn(user.username, email.body)
+        self.assertIn('StrongPass123!', email.body)
+
+
+class SigninSecurityTests2(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            username='security-user-two',
+            email='security-user-two@example.com',
             first_name='Security',
             last_name='User',
             password='correct-horse-battery-staple',
