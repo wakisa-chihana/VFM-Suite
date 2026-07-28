@@ -303,7 +303,7 @@ def serialize_batch_draft(batch: Batch) -> Dict[str, Any]:
     }
 
 
-def serialize_batch_list_item(batch: Batch) -> Dict[str, Any]:
+def serialize_batch_list_item(batch: Batch, *, requesting_user=None) -> Dict[str, Any]:
     payment_label = ''
     if batch.payment_type:
         payment_label = dict(Batch.PaymentType.choices).get(batch.payment_type, batch.payment_type)
@@ -340,6 +340,8 @@ def serialize_batch_list_item(batch: Batch) -> Dict[str, Any]:
         })
 
     created_by = batch.created_by
+    is_owner = requesting_user is None or (created_by.pk == requesting_user.pk)
+    is_editable = is_owner and batch.status == Batch.Status.DRAFT
     return {
         'id': str(batch.id),
         'name': batch.name,
@@ -356,7 +358,7 @@ def serialize_batch_list_item(batch: Batch) -> Dict[str, Any]:
         'is_completed_batch': batch.status == Batch.Status.COMPLETED,
         'status': batch.status,
         'approval_groups': approval_groups,
-        'authorizers': all_authorizers,   # full list, no cap
+        'authorizers': all_authorizers,
         'created_at': batch.created_at.isoformat(),
         'updated_at': batch.updated_at.isoformat(),
         'processed_at': batch.processed_at.isoformat() if batch.processed_at else None,
@@ -364,7 +366,7 @@ def serialize_batch_list_item(batch: Batch) -> Dict[str, Any]:
         'updated_by_name': created_by.get_full_name() or created_by.username,
         'details_url': f'/vfmBatchProcessing/transactions/batch/{batch.id}/details/',
         'edit_url': f'/vfmBatchProcessing/transactions/batch/{batch.id}/edit/',
-        'is_editable': batch.status == Batch.Status.DRAFT,
+        'is_editable': is_editable,
     }
 
 

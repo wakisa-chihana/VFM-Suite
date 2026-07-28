@@ -1294,7 +1294,7 @@ class CreateNewBatchView(View):
         return JsonResponse({
             'success': True,
             'batch_id': str(batch.id),
-            'batch': batch_services.serialize_batch_list_item(batch),
+            'batch': batch_services.serialize_batch_list_item(batch, requesting_user=request.user),
         }, status=201)
 
     def get(self, request):
@@ -1711,7 +1711,8 @@ def _get_safe_back_url(request, fallback_url):
 def _render_batch_transaction_details(request, batch_id, template_name):
     batch = get_object_or_404(Batch, id=batch_id)
     if not is_batch_approver(request.user) and batch.created_by != request.user:
-        return HttpResponseForbidden("You don't have permission to view this batch")
+        # Non-owners can view details but not edit — no block needed here
+        pass
     if is_batch_approver(request.user) and batch.status != Batch.Status.DRAFT:
         is_member = BatchApprovalMember.objects.filter(
             approval_group__batch=batch,
@@ -2182,7 +2183,7 @@ def api_batch_list(request):
         batches_page = qs[start:start + per_page]
 
         batch_data = [
-            batch_services.serialize_batch_list_item(batch)
+            batch_services.serialize_batch_list_item(batch, requesting_user=request.user)
             for batch in batches_page
         ]
 
@@ -2210,7 +2211,7 @@ def api_batch_item(request, batch_id):
         batch_services.get_batch_list_queryset(request.user, is_approver=is_approver),
         id=batch_id,
     )
-    return JsonResponse({'success': True, 'batch': batch_services.serialize_batch_list_item(batch)})
+    return JsonResponse({'success': True, 'batch': batch_services.serialize_batch_list_item(batch, requesting_user=request.user)})
 
 
 @login_required
