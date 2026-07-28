@@ -991,6 +991,7 @@ def serialize_authoriser_batch(batch, user):
         'reference_number': batch.reference_number,
         'name': batch.name,
         'creator': batch.created_by.get_full_name() or batch.created_by.username,
+        'details_url': f'/vfmBatchProcessing/authoriser/transactions/batch/{batch.id}/details/',
         'amount': f"MWK {_authoriser_success_amount(batch):,.0f}",
         'batch_amount': f"MWK {batch.total_amount:,.0f}" if batch.total_amount else "MWK 0",
         'completed_amount': f"MWK {_authoriser_success_amount(batch):,.0f}",
