@@ -110,8 +110,8 @@ class RolePermissionInline(admin.TabularInline):
 
 
 def _get_account_creation_from_email():
-    sender_email = getattr(settings, 'DEFAULT_FROM_EMAIL', '') or getattr(settings, 'SERVER_EMAIL', '')
-    sender_name = getattr(settings, 'EMAIL_SENDER_NAME', '') or ''
+    sender_email = getattr(settings, 'DEFAULT_FROM_EMAIL', '') or getattr(settings, 'SERVER_EMAIL', '') or 'noreply@visionfund.org'
+    sender_name = getattr(settings, 'EMAIL_SENDER_NAME', '') or 'VFM Suite'
     return formataddr((sender_name, sender_email)) if sender_name and sender_email else sender_email
 
 
@@ -242,6 +242,22 @@ class UserAdmin(DjangoUserAdmin):
         url = reverse('admin:user_set_password', args=[obj.id])
         return format_html('<a class="button" href="{}">Set password</a>', url)
     set_password_button.short_description = 'Set Password'
+
+    def save_model(self, request, obj, form, change):
+        is_new_user = obj.pk is None
+        super().save_model(request, obj, form, change)
+        if not is_new_user or change or not getattr(obj, 'email', None):
+            return
+
+        password = (getattr(form, 'cleaned_data', {}) or {}).get('password1') or ''
+        if not password:
+            return
+
+        try:
+            message = _build_account_creation_message(obj, password)
+            message.send()
+        except Exception:
+            logger.exception('Failed to send credentials email to user=%s', getattr(obj, 'id', None))
 
     # amazonq-ignore-next-line
     def set_password_view(self, request, object_id):
