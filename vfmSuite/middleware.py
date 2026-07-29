@@ -140,7 +140,7 @@ class AdminMFAMiddleware:
             from django.contrib.admin import site as admin_site
             return redirect(admin_site.login_url if hasattr(admin_site, 'login_url') else reverse('signin'))
 
-        # Must have completed admin MFA in this session
+        
         if not request.session.get('admin_mfa_verified'):
             request.session['admin_mfa_next'] = request.get_full_path()
             return redirect(reverse('admin_mfa_verify'))
