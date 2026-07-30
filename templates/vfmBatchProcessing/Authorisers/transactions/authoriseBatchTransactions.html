@@ -590,7 +590,7 @@
 
     .modal-container {
       background: #ffffff;
-      border-radius: 16px;
+      border-radius: 10px;
       width: 100%;
       max-width: 500px;
       box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.12), 0 10px 10px -5px rgba(0, 0, 0, 0.06), 0 0 0 1px rgba(0, 0, 0, 0.03);
@@ -637,9 +637,9 @@
     }
 
     .modal-icon {
-      width: 38px;
-      height: 38px;
-      border-radius: 11px;
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -734,8 +734,8 @@
       display: flex;
       align-items: flex-start;
       gap: 9px;
-      padding: 10px 12px;
-      border-radius: 10px;
+      padding: 8px 10px;
+      border-radius: 6px;
       background: #fffbeb;
       border: 1px solid #fde68a;
     }
@@ -803,9 +803,9 @@
     }
 
     .modal-btn {
-      padding: 9px 16px;
-      border-radius: 9px;
-      font-size: 12.5px;
+      padding: 6px 12px;
+      border-radius: 5px;
+      font-size: 11.5px;
       font-weight: 600;
       cursor: pointer;
       transition: all 0.15s ease;
@@ -813,33 +813,34 @@
       letter-spacing: -0.005em;
     }
 
-    /* OTP Modal */
-    .otp-input {
-      width: 100%;
-      padding: 10px 14px;
-      border-radius: 10px;
+    /* OTP 6-box inputs */
+    .otp-digit {
+      width: 38px;
+      height: 44px;
+      border-radius: 6px;
       border: 1.5px solid #e4e4e7;
-      font-size: 22px;
+      font-size: 20px;
       font-weight: 700;
-      letter-spacing: 0.35em;
       text-align: center;
       outline: none;
       transition: border-color .15s ease, box-shadow .15s ease;
       background: #fafafa;
       color: #18181b;
+      caret-color: #ea580c;
     }
-    .dark .otp-input {
+    .dark .otp-digit {
       background: #27272a;
       border-color: #3f3f46;
       color: #f4f4f5;
     }
-    .otp-input:focus {
+    .otp-digit:focus {
       border-color: #ea580c;
-      box-shadow: 0 0 0 3px rgba(234,88,12,.15);
+      box-shadow: 0 0 0 2px rgba(234,88,12,.18);
+      z-index: 1;
     }
-    .otp-input.otp-error {
+    .otp-digit.otp-error {
       border-color: #dc2626;
-      box-shadow: 0 0 0 3px rgba(220,38,38,.12);
+      box-shadow: 0 0 0 2px rgba(220,38,38,.12);
     }
 
     .modal-btn:active {
@@ -2291,17 +2292,17 @@
           tr.dataset.detailsUrl = batch.details_url;
           tr.title = 'Click to view full batch details';
           tr.innerHTML = `
-        <td class="py-2 px-2 overflow-hidden"><div class="flex items-center gap-2 min-w-0"><div class="group-hover:scale-110 transition-transform duration-200">${getBatchIconMarkup(batch, 'sm')}</div><div class="min-w-0 max-w-full overflow-hidden"><a href="${batch.details_url}" class="block truncate text-xs font-medium text-zinc-900 dark:text-white hover:text-orange-600 dark:hover:text-orange-400" title="${batch.name.replace(/"/g, '&quot;')}" onclick="event.stopPropagation()">${batch.name}</a><div class="truncate text-[10px] text-zinc-500 dark:text-zinc-400 mt-0.5" title="${batch.creator.replace(/"/g, '&quot;')}">${batch.creator}</div></div></div></td>
-        <td class="py-2 px-2"><span class="text-[10px] font-mono text-zinc-500 dark:text-zinc-400">${batch.ref}</span></td>
+        <td class="py-2 px-2 overflow-hidden"><div class="flex items-center gap-2 min-w-0"><div class="group-hover:scale-110 transition-transform duration-200">${getBatchIconMarkup(batch, 'sm')}</div><div class="min-w-0 max-w-[160px] overflow-hidden"><a href="${batch.details_url}" class="block truncate text-xs font-medium text-zinc-900 dark:text-white hover:text-orange-600 dark:hover:text-orange-400" title="${batch.name.replace(/"/g, '&quot;')}" onclick="event.stopPropagation()">${batch.name}</a><div class="truncate text-[10px] text-zinc-500 dark:text-zinc-400 mt-0.5" title="${batch.creator.replace(/"/g, '&quot;')}">${batch.creator}</div></div></div></td>
+        <td class="py-2 px-2 max-w-[90px]"><span class="block truncate text-[10px] font-mono text-zinc-500 dark:text-zinc-400" title="${batch.ref}">${batch.ref}</span></td>
         <td class="py-2 px-2">
           ${batch.is_completed_batch ? `<div class="text-[10px] font-black text-orange-700 dark:text-orange-300">${batch.completed_amount || batch.completed_success_amount || batch.amount}</div><div class="text-[8px] text-zinc-400">Batch: ${batch.batch_amount || batch.amount}</div>` : `<span class="text-[10px] font-semibold text-zinc-900 dark:text-white">${batch.amount}</span>`}
         </td>
         <td class="py-2 px-2"><div class="flex items-center gap-1 auth-trigger cursor-pointer hover:bg-orange-50 dark:hover:bg-orange-900/10 rounded p-0.5 transition-colors" data-batch-id="${batch.id}"><div class="flex -space-x-1">${renderAuthorizerInitials(batch)}</div><span class="text-[10px] text-zinc-400 dark:text-zinc-500 font-medium">${groupProgress}</span></div></td>
         <td class="py-2 px-2">${getMyActionDisplay(batch.myActionStatus)}</td>
         <td class="py-2 px-2">${getBatchStatusDisplay(batch.batchStatus)}</td>
-        <td class="py-2 px-2"><span class="text-[12px] text-zinc-500 dark:text-zinc-400">${formatDateTime(batch.date)}</span></td>
-        <td class="py-2 px-2"><span class="text-[12px] text-zinc-500 dark:text-zinc-400">${batch.creator}</span></td>
-        <td class="py-2 px-2"><span class="text-[12px] text-zinc-500 dark:text-zinc-400">${formatDateTime(batch.date)}</span></td>
+        <td class="py-2 px-2 max-w-[110px]"><span class="block truncate text-[12px] text-zinc-500 dark:text-zinc-400" title="${formatDateTime(batch.date)}">${formatDateTime(batch.date)}</span></td>
+        <td class="py-2 px-2 max-w-[90px]"><span class="block truncate text-[12px] text-zinc-500 dark:text-zinc-400" title="${batch.creator}">${batch.creator}</span></td>
+        <td class="py-2 px-2 max-w-[110px]"><span class="block truncate text-[12px] text-zinc-500 dark:text-zinc-400" title="${formatDateTime(batch.date)}">${formatDateTime(batch.date)}</span></td>
         <td class="py-2 px-2"><div class="flex gap-1.5"><button class="audit-btn px-2 py-1 text-[9px] font-medium rounded bg-zinc-100 hover:bg-zinc-200 text-zinc-600 dark:bg-zinc-800 dark:hover:bg-zinc-700 dark:text-zinc-300 cursor-pointer" data-batch-id="${batch.id}">Audit</button>${batch.myActionStatus === 'awaiting-me' ? `<button class="approve-btn px-2 py-1 text-[9px] font-medium rounded bg-green-600 hover:bg-green-700 text-white cursor-pointer" data-batch-id="${batch.id}">Approve</button><button class="reject-btn px-2 py-1 text-[9px] font-medium rounded bg-red-600 hover:bg-red-700 text-white cursor-pointer" data-batch-id="${batch.id}">Reject</button>` : `<button class="px-2 py-1 text-[9px] font-medium rounded bg-zinc-200 text-zinc-500 dark:bg-zinc-700 dark:text-zinc-400 cursor-default">${batch.myActionStatus === 'approved' ? 'Approved' : (batch.myActionStatus === 'draft' ? 'Draft' : 'Pending')}</button>`}</div></td>
       `;
           tbody.appendChild(tr);
