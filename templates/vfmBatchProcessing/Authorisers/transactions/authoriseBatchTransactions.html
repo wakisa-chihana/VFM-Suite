@@ -1867,218 +1867,226 @@
       async function handleApprove(batchId) {
         const batch = filteredBatches.find(b => b.id === batchId);
         if (!batch || batch.myActionStatus !== 'awaiting-me') return;
-
-        // ── Step 1: confirm intent ──────────────────────────────────────────
-        const txnPhrase = batch.transactionsCount != null
-          ? ` covering ${batch.transactionsCount} transaction(s) totalling ${batch.amount}`
-          : '';
-        const confirmed = await showConfirmationModal({
-          title: 'Approve Batch',
-          message: `Please confirm you have reviewed "${batch.name}" (Ref: ${batch.reference_number || batch.ref || batchId})${txnPhrase} and are ready to approve it.`,
-          note: 'This approval will be recorded and will contribute toward moving the batch to the T24 core banking system for processing. This action cannot be undone.',
-          confirmText: 'Send OTP & Continue',
-          cancelText: 'Cancel',
-          type: 'success'
-        });
-        if (!confirmed) return;
-
-        // ── Step 2: request OTP ────────────────────────────────────────────
-        let maskedEmail = '';
-        try {
-          showApprovalProgress();
-          const otpReqRes = await fetch(`/vfmBatchProcessing/api/batches/${batchId}/request-otp/`, {
-            method: 'POST',
-            headers: { 'X-CSRFToken': getCsrfToken(), 'Accept': 'application/json' },
-          });
-          const otpReqPayload = await otpReqRes.json();
-          hideApprovalProgress();
-          if (!otpReqRes.ok || !otpReqPayload.success) {
-            showToast(otpReqPayload.error || 'Could not send OTP. Please try again.', 'error', 6000);
-            return;
-          }
-          maskedEmail = otpReqPayload.masked_email || 'your registered email';
-        } catch (err) {
-          hideApprovalProgress();
-          showToast('Could not send OTP. Check your connection and try again.', 'error', 6000);
-          return;
-        }
-
-        // ── Step 3: OTP entry modal ────────────────────────────────────────
-        const approvalToken = await showOtpModal(batchId, maskedEmail);
-        if (!approvalToken) return;
-
-        // ── Step 4: submit approval with token ────────────────────────────
-        try {
-          showApprovalProgress();
-          await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-          const response = await fetch(`/vfmBatchProcessing/api/batches/${batchId}/approve/`, {
-            method: 'POST',
-            headers: {
-              'X-CSRFToken': getCsrfToken(),
-              'Accept': 'application/json',
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({ approval_token: approvalToken }),
-          });
-          const payload = await response.json();
-          if (!response.ok || !payload.success) {
-            throw new Error(payload.error || 'Unable to approve batch.');
-          }
-
-          hideApprovalProgress();
-          const successMessage = payload.message || `Batch "${batch.name}" approved successfully.`;
-          if (payload.batch) replaceBatchRow(payload.batch);
-          showToast(successMessage, 'success', 6500);
-          refreshAuthoriserBatches({ preservePage: true }).catch((refreshError) => {
-            console.warn('Batch list refresh failed:', refreshError);
-          });
-        } catch (error) {
-          hideApprovalProgress();
-          showToast(error.message || 'Approval failed. Please try again or contact Operations.', 'error', 7000);
-        }
+        showApproveModal(batch);
       }
 
-      // ── OTP Modal ──────────────────────────────────────────────────────────
-      function showOtpModal(batchId, maskedEmail) {
-        return new Promise((resolve) => {
-          const overlay = document.createElement('div');
-          overlay.className = 'modal-overlay';
-          overlay.style.zIndex = '10070';
-          overlay.innerHTML = `
-            <div class="modal-container" style="max-width:400px;" role="dialog" aria-modal="true" aria-labelledby="otpModalTitle">
-              <div class="modal-header">
-                <div class="modal-icon info">
-                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z"/>
-                  </svg>
-                </div>
-                <div class="modal-header-text">
-                  <div class="modal-title" id="otpModalTitle">Enter Approval OTP</div>
-                </div>
-                <button type="button" class="modal-close-btn" id="otpCloseBtn" aria-label="Cancel">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
-                  </svg>
-                </button>
-              </div>
-              <div class="modal-body">
-                <div class="modal-body-text">
-                  <p class="text-[12px] text-zinc-500 dark:text-zinc-400 mb-3">A 6-digit code was sent to <strong class="text-zinc-700 dark:text-zinc-200">${maskedEmail}</strong>. Enter it below to confirm your approval.</p>
-                  <input id="otpCodeInput" class="otp-input" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="000000" autocomplete="one-time-code" />
-                  <p id="otpErrorMsg" class="hidden mt-2 text-[11px] text-red-600 dark:text-red-400 font-medium"></p>
-                </div>
-              </div>
-              <div class="modal-notice" style="margin-top:10px;">
-                <svg class="modal-notice-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z"/>
+      // ── Single Approve Modal: confirm + OTP in one popup ──────────────────
+      function showApproveModal(batch) {
+        const batchId = batch.id;
+        const ref = batch.reference_number || batch.ref || batchId;
+
+        const overlay = document.createElement('div');
+        overlay.className = 'modal-overlay';
+        overlay.style.zIndex = '10070';
+        overlay.innerHTML = `
+          <div class="modal-container" style="max-width:460px;" role="dialog" aria-modal="true" aria-labelledby="approvModalTitle">
+            <div class="modal-header">
+              <div class="modal-icon success">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/>
                 </svg>
-                <div class="modal-notice-text">This code expires in 5 minutes. Do not share it with anyone.</div>
               </div>
-              <div class="modal-footer" style="justify-content:space-between;">
-                <button class="modal-btn modal-btn-secondary cursor-pointer" id="otpResendBtn" type="button">Resend OTP</button>
-                <div class="flex gap-2">
-                  <button class="modal-btn modal-btn-secondary cursor-pointer" id="otpCancelBtn" type="button">Cancel</button>
-                  <button class="modal-btn modal-btn-primary cursor-pointer" id="otpSubmitBtn" type="button">Verify &amp; Approve</button>
-                </div>
+              <div class="modal-header-text">
+                <div class="modal-title" id="approvModalTitle">Approve Batch</div>
+              </div>
+              <button type="button" class="modal-close-btn" id="approvCloseBtn" aria-label="Close">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                </svg>
+              </button>
+            </div>
+
+            <div class="modal-body">
+              <div class="modal-body-text">
+                <p class="text-[11.5px] text-zinc-600 dark:text-zinc-300 leading-relaxed">
+                  Please confirm you have reviewed <strong class="text-zinc-800 dark:text-zinc-100">&quot;${escapeHtml(batch.name)}&quot;</strong>
+                  (Ref: <span class="font-mono text-zinc-700 dark:text-zinc-200">${escapeHtml(ref)}</span>) and are ready to approve it.
+                </p>
               </div>
             </div>
-          `;
-          document.body.appendChild(overlay);
-          document.body.style.overflow = 'hidden';
 
-          const input = overlay.querySelector('#otpCodeInput');
-          const errorMsg = overlay.querySelector('#otpErrorMsg');
-          const submitBtn = overlay.querySelector('#otpSubmitBtn');
-          const cancelBtn = overlay.querySelector('#otpCancelBtn');
-          const closeBtn = overlay.querySelector('#otpCloseBtn');
-          const resendBtn = overlay.querySelector('#otpResendBtn');
+            <div class="modal-notice" style="margin:8px 24px 0;">
+              <svg class="modal-notice-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z"/>
+              </svg>
+              <div class="modal-notice-text">This approval will be recorded and will contribute toward moving the batch to the T24 core banking system for processing. This action cannot be undone.</div>
+            </div>
 
-          setTimeout(() => input?.focus(), 80);
+            <!-- OTP section — hidden until OTP is sent -->
+            <div id="otpSection" style="display:none;padding:10px 24px 0;">
+              <p class="text-[11px] text-zinc-500 dark:text-zinc-400 mb-2">A 6-digit code was sent to <strong id="otpEmailLabel" class="text-zinc-700 dark:text-zinc-200"></strong>. Enter it below.</p>
+              <div class="flex gap-1.5 justify-center" id="otpBoxes">
+                ${[0,1,2,3,4,5].map(i => `<input type="text" inputmode="numeric" maxlength="1" pattern="[0-9]" autocomplete="${i===0?'one-time-code':'off'}" class="otp-digit" data-idx="${i}" />`).join('')}
+              </div>
+              <p id="otpErrMsg" class="hidden mt-2 text-[11px] text-red-600 dark:text-red-400 font-medium text-center"></p>
+            </div>
 
-          function cleanup() {
-            if (overlay.parentNode) overlay.remove();
-            document.body.style.overflow = '';
+            <div class="modal-footer" style="justify-content:space-between;">
+              <div id="otpResendWrap" style="display:none;">
+                <button class="modal-btn modal-btn-secondary cursor-pointer" id="approvResendBtn" type="button">Resend OTP</button>
+              </div>
+              <div class="flex gap-1.5 ml-auto">
+                <button class="modal-btn modal-btn-secondary cursor-pointer" id="approvCancelBtn" type="button">Cancel</button>
+                <button class="modal-btn modal-btn-primary cursor-pointer" id="approvConfirmBtn" type="button">Send OTP &amp; Continue</button>
+              </div>
+            </div>
+          </div>
+        `;
+        document.body.appendChild(overlay);
+        document.body.style.overflow = 'hidden';
+
+        const otpSection   = overlay.querySelector('#otpSection');
+        const otpBoxes     = overlay.querySelectorAll('.otp-digit');
+        const otpEmailLbl  = overlay.querySelector('#otpEmailLabel');
+        const otpErrMsg    = overlay.querySelector('#otpErrMsg');
+        const resendWrap   = overlay.querySelector('#otpResendWrap');
+        const resendBtn    = overlay.querySelector('#approvResendBtn');
+        const confirmBtn   = overlay.querySelector('#approvConfirmBtn');
+        const cancelBtn    = overlay.querySelector('#approvCancelBtn');
+        const closeBtn     = overlay.querySelector('#approvCloseBtn');
+
+        let otpSent = false;
+
+        function cleanup() {
+          if (overlay.parentNode) overlay.remove();
+          document.body.style.overflow = '';
+        }
+
+        function getOtpValue() {
+          return Array.from(otpBoxes).map(b => b.value).join('');
+        }
+
+        function clearOtpError() {
+          otpErrMsg.classList.add('hidden');
+          otpBoxes.forEach(b => b.classList.remove('otp-error'));
+        }
+
+        function showOtpError(msg) {
+          otpErrMsg.textContent = msg;
+          otpErrMsg.classList.remove('hidden');
+          otpBoxes.forEach(b => b.classList.add('otp-error'));
+        }
+
+        function clearOtpBoxes() {
+          otpBoxes.forEach(b => { b.value = ''; b.classList.remove('otp-error'); });
+          otpBoxes[0].focus();
+        }
+
+        // Wire digit-box navigation
+        otpBoxes.forEach((box, idx) => {
+          box.addEventListener('input', () => {
+            clearOtpError();
+            box.value = box.value.replace(/\D/g, '').slice(-1);
+            if (box.value && idx < 5) otpBoxes[idx + 1].focus();
+          });
+          box.addEventListener('keydown', e => {
+            if (e.key === 'Backspace' && !box.value && idx > 0) otpBoxes[idx - 1].focus();
+            if (e.key === 'Enter') handleConfirm();
+          });
+          box.addEventListener('paste', e => {
+            e.preventDefault();
+            const text = (e.clipboardData || window.clipboardData).getData('text').replace(/\D/g, '').slice(0, 6);
+            text.split('').forEach((ch, i) => { if (otpBoxes[i]) otpBoxes[i].value = ch; });
+            const next = Math.min(text.length, 5);
+            otpBoxes[next].focus();
+          });
+        });
+
+        async function sendOtp() {
+          confirmBtn.disabled = true;
+          confirmBtn.textContent = 'Sending…';
+          try {
+            const res = await fetch(`/vfmBatchProcessing/api/batches/${batchId}/request-otp/`, {
+              method: 'POST',
+              headers: { 'X-CSRFToken': getCsrfToken(), 'Accept': 'application/json' },
+            });
+            const data = await res.json();
+            if (!res.ok || !data.success) throw new Error(data.error || 'Could not send OTP.');
+            otpEmailLbl.textContent = data.masked_email || 'your registered email';
+            otpSection.style.display = 'block';
+            resendWrap.style.display = 'block';
+            confirmBtn.textContent = 'Verify & Approve';
+            confirmBtn.disabled = false;
+            otpSent = true;
+            setTimeout(() => otpBoxes[0].focus(), 60);
+          } catch (err) {
+            confirmBtn.disabled = false;
+            confirmBtn.textContent = 'Send OTP & Continue';
+            showToast(err.message || 'Could not send OTP.', 'error', 6000);
           }
+        }
 
-          function showError(msg) {
-            errorMsg.textContent = msg;
-            errorMsg.classList.remove('hidden');
-            input.classList.add('otp-error');
-          }
-
-          function clearError() {
-            errorMsg.classList.add('hidden');
-            input.classList.remove('otp-error');
-          }
-
-          input.addEventListener('input', clearError);
-
-          async function submitOtp() {
-            const code = input.value.trim();
-            if (!/^\d{6}$/.test(code)) {
-              showError('Please enter the 6-digit code.');
+        async function verifyAndApprove() {
+          const code = getOtpValue();
+          if (!/^\d{6}$/.test(code)) { showOtpError('Enter all 6 digits.'); return; }
+          confirmBtn.disabled = true;
+          confirmBtn.textContent = 'Verifying…';
+          clearOtpError();
+          try {
+            const vRes = await fetch(`/vfmBatchProcessing/api/batches/${batchId}/verify-otp/`, {
+              method: 'POST',
+              headers: { 'X-CSRFToken': getCsrfToken(), 'Content-Type': 'application/json', 'Accept': 'application/json' },
+              body: JSON.stringify({ otp: code }),
+            });
+            const vData = await vRes.json();
+            if (!vRes.ok || !vData.success) {
+              showOtpError(vData.error || 'Incorrect OTP. Try again.');
+              confirmBtn.disabled = false;
+              confirmBtn.textContent = 'Verify & Approve';
+              clearOtpBoxes();
               return;
             }
-            submitBtn.disabled = true;
-            submitBtn.textContent = 'Verifying…';
-            clearError();
-            try {
-              const res = await fetch(`/vfmBatchProcessing/api/batches/${batchId}/verify-otp/`, {
-                method: 'POST',
-                headers: { 'X-CSRFToken': getCsrfToken(), 'Content-Type': 'application/json', 'Accept': 'application/json' },
-                body: JSON.stringify({ otp: code }),
-              });
-              const data = await res.json();
-              if (!res.ok || !data.success) {
-                showError(data.error || 'Incorrect OTP. Please try again.');
-                submitBtn.disabled = false;
-                submitBtn.textContent = 'Verify & Approve';
-                input.value = '';
-                input.focus();
-                return;
-              }
-              cleanup();
-              resolve(data.approval_token);
-            } catch (err) {
-              showError('Verification failed. Check your connection.');
-              submitBtn.disabled = false;
-              submitBtn.textContent = 'Verify & Approve';
-            }
+            // Submit approval
+            confirmBtn.textContent = 'Approving…';
+            const aRes = await fetch(`/vfmBatchProcessing/api/batches/${batchId}/approve/`, {
+              method: 'POST',
+              headers: { 'X-CSRFToken': getCsrfToken(), 'Accept': 'application/json', 'Content-Type': 'application/json' },
+              body: JSON.stringify({ approval_token: vData.approval_token }),
+            });
+            const aData = await aRes.json();
+            if (!aRes.ok || !aData.success) throw new Error(aData.error || 'Unable to approve batch.');
+            cleanup();
+            if (aData.batch) replaceBatchRow(aData.batch);
+            showToast(aData.message || `Batch "${batch.name}" approved successfully.`, 'success', 6500);
+            refreshAuthoriserBatches({ preservePage: true }).catch(() => {});
+          } catch (err) {
+            confirmBtn.disabled = false;
+            confirmBtn.textContent = 'Verify & Approve';
+            showToast(err.message || 'Approval failed. Please try again.', 'error', 7000);
           }
+        }
 
-          submitBtn.addEventListener('click', submitOtp);
-          input.addEventListener('keydown', (e) => { if (e.key === 'Enter') submitOtp(); });
+        async function handleConfirm() {
+          if (!otpSent) { await sendOtp(); } else { await verifyAndApprove(); }
+        }
 
-          resendBtn.addEventListener('click', async () => {
-            resendBtn.disabled = true;
-            resendBtn.textContent = 'Sending…';
-            try {
-              const res = await fetch(`/vfmBatchProcessing/api/batches/${batchId}/request-otp/`, {
-                method: 'POST',
-                headers: { 'X-CSRFToken': getCsrfToken(), 'Accept': 'application/json' },
-              });
-              const data = await res.json();
-              if (data.success) {
-                clearError();
-                input.value = '';
-                input.focus();
-                showToast('A new OTP has been sent.', 'info', 4000);
-              } else {
-                showError(data.error || 'Could not resend OTP.');
-              }
-            } catch (err) {
-              showError('Could not resend OTP.');
-            } finally {
-              resendBtn.disabled = false;
-              resendBtn.textContent = 'Resend OTP';
-            }
-          });
+        confirmBtn.addEventListener('click', handleConfirm);
 
-          const cancel = () => { cleanup(); resolve(null); };
-          cancelBtn.addEventListener('click', cancel);
-          closeBtn.addEventListener('click', cancel);
-          overlay.addEventListener('click', (e) => { if (e.target === overlay) cancel(); });
+        resendBtn.addEventListener('click', async () => {
+          resendBtn.disabled = true;
+          resendBtn.textContent = 'Sending…';
+          clearOtpError();
+          try {
+            const res = await fetch(`/vfmBatchProcessing/api/batches/${batchId}/request-otp/`, {
+              method: 'POST',
+              headers: { 'X-CSRFToken': getCsrfToken(), 'Accept': 'application/json' },
+            });
+            const data = await res.json();
+            if (!res.ok || !data.success) throw new Error(data.error || 'Could not resend OTP.');
+            clearOtpBoxes();
+            showToast('A new OTP has been sent.', 'info', 4000);
+          } catch (err) {
+            showOtpError(err.message || 'Could not resend OTP.');
+          } finally {
+            resendBtn.disabled = false;
+            resendBtn.textContent = 'Resend OTP';
+          }
         });
+
+        const cancel = () => cleanup();
+        cancelBtn.addEventListener('click', cancel);
+        closeBtn.addEventListener('click', cancel);
+        overlay.addEventListener('click', e => { if (e.target === overlay) cancel(); });
       }
 
       async function handleReject(batchId) {
