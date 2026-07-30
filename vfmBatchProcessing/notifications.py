@@ -22,8 +22,10 @@ SUSPICIOUS_DUPLICATE_BATCH_TEMPLATE = 'emails/vfmBatchProcessing/suspicious_dupl
 BATCH_APPROVAL_DECISION_TEMPLATE = 'emails/vfmBatchProcessing/batch_approval_decision.html'
 BATCH_COMPLETED_TEMPLATE = 'emails/vfmBatchProcessing/batch_completed.html'
 APPROVAL_REMINDER_TEMPLATE = 'emails/vfmBatchProcessing/approval_reminder.html'
+APPROVAL_OTP_TEMPLATE = 'emails/vfmBatchProcessing/approval_otp.html'
 GROUP_EMAIL_CREATED_TEMPLATE   = 'emails/vfmBatchProcessing/groupEmails/batch_created.html'
 GROUP_EMAIL_COMPLETED_TEMPLATE = 'emails/vfmBatchProcessing/groupEmails/batch_completed.html'
+DEFAULT_APPROVAL_OTP_EXPIRY_MINUTES = 5
 EMAIL_IMAGE_ATTACHMENTS = {
     'vfm_logo': 'staticfiles/vfmBatchProcessing/assets/email/logo.png',
     'vfm_wordvision': 'staticfiles/vfmBatchProcessing/assets/email/visionfund_wordvision.png',
@@ -523,6 +525,43 @@ def _send_html_email(subject, template, context, recipients):
         for recipient in recipients
     ]
     return _send_messages(messages, context_label=subject)
+
+
+def notify_batch_approval_otp(recipient_email, batch, approver_name, otp_code, *, expiry_minutes=None):
+    """Send a batch approval OTP email through the shared batch email pipeline."""
+    if not getattr(settings, 'EMAIL_NOTIFICATIONS', True):
+        logger.info('Email notifications are disabled by EMAIL_NOTIFICATIONS=False')
+        return 0
+
+    if not getattr(settings, 'BATCH_APPROVAL_EMAILS_ENABLED', True):
+        logger.info('Batch approval emails are disabled by BATCH_APPROVAL_EMAILS_ENABLED=False')
+        return 0
+
+    recipient = (recipient_email or '').strip()
+    if not recipient:
+        logger.warning('Skipping approval OTP email for batch %s: recipient missing email address', getattr(batch, 'id', None))
+        return 0
+
+    expiry_minutes = expiry_minutes if expiry_minutes is not None else DEFAULT_APPROVAL_OTP_EXPIRY_MINUTES
+    context = {
+        'batch': batch,
+        'approver_name': approver_name,
+        'otp_code': otp_code,
+        'otp_expiry_minutes': expiry_minutes,
+    }
+    subject = f'Approval OTP — {batch.reference_number}'
+    recipients = _resolve_recipients([recipient])
+    messages = [
+        _build_html_message(
+            subject,
+            APPROVAL_OTP_TEMPLATE,
+            context,
+            [resolved_recipient],
+            category='batch-approval-otp',
+        )
+        for resolved_recipient in recipients
+    ]
+    return _send_messages(messages, context_label=f'batch approval OTP batch={getattr(batch, "id", None)}')
 
 
 def notify_batch_status_to_creator(batch, status, *, request=None):

@@ -10,6 +10,7 @@ from django.utils import timezone
 
 from .models import Batch, BatchApprovalGroup, BatchApprovalMember, BatchTransaction, GroupNotificationEmail
 from . import batch_services
+from .notifications import notify_batch_approval_otp
 from .t24_integration import _validate_unique_batch_name_for_t24, build_csv_payload
 from .tasks import (
     calculate_t24_retry_delay,
@@ -156,6 +157,48 @@ class GroupNotificationSettingsTests(TestCase):
         self.assertEqual(response.status_code, 403)
         self.assertFalse(response.json()['success'])
         self.assertEqual(GroupNotificationEmail.objects.count(), 0)
+
+
+class BatchApprovalOtpNotificationTests(TestCase):
+    def test_notify_batch_approval_otp_renders_shared_template_with_context(self):
+        creator = User.objects.create_user(
+            username='otpcreator',
+            email='otpcreator@example.com',
+            first_name='Otp',
+            last_name='Creator',
+            password='pass12345',
+        )
+        batch = Batch.objects.create(
+            name='Approval OTP test batch',
+            reference_number='BATCH-OTP-001',
+            created_by=creator,
+            status=Batch.Status.PENDING_APPROVAL,
+        )
+        captured = {}
+
+        def fake_send_messages(messages, **kwargs):
+            captured['messages'] = messages
+            captured['kwargs'] = kwargs
+            return len(messages)
+
+        with patch('vfmBatchProcessing.notifications._send_messages', side_effect=fake_send_messages):
+            result = notify_batch_approval_otp(
+                'approver@example.com',
+                batch,
+                'Approver User',
+                '123456',
+                expiry_minutes=5,
+            )
+
+        self.assertEqual(result, 1)
+        self.assertEqual(len(captured['messages']), 1)
+        message = captured['messages'][0]
+        self.assertEqual(message.subject, 'Approval OTP — BATCH-OTP-001')
+        html_body = next(body for body, mime in message.alternatives if mime == 'text/html')
+        self.assertIn('Approval OTP', html_body)
+        self.assertIn('Approver User', html_body)
+        self.assertIn('123456', html_body)
+        self.assertIn('5', html_body)
 
 
 class BatchNameGenerationTests(TestCase):

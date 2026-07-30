@@ -66,6 +66,7 @@ from .models import (
     BatchT24ResultRecord, BatchTransaction,
 )
 from . import batch_services
+from .notifications import notify_batch_approval_otp
 from .realtime import broadcast_authoriser_batch_update, broadcast_batch_update
 from .validators import validate_batch_upload_file, validate_supporting_document
 
@@ -2408,7 +2409,8 @@ def api_batch_request_otp(request, batch_id):
         return JsonResponse({'success': False, 'error': 'Creators cannot approve their own batch.'}, status=403)
 
     otp = ''.join(random.choices(string.digits, k=6))
-    expires_at = timezone.now() + timedelta(minutes=5)
+    otp_expiry_minutes = 5
+    expires_at = timezone.now() + timedelta(minutes=otp_expiry_minutes)
     request.session[f'approve_otp_{batch_id}'] = {
         'code': otp,
         'expires_at': expires_at.isoformat(),
@@ -2418,19 +2420,13 @@ def api_batch_request_otp(request, batch_id):
 
     email = request.user.email
     if email:
-        from django.core.mail import send_mail
         try:
-            send_mail(
-                subject=f'Approval OTP — {batch.reference_number}',
-                message=(
-                    f'Hello {request.user.get_full_name() or request.user.username},\n\n'
-                    f'Your one-time approval code for batch "{batch.name}" ({batch.reference_number}) is:\n\n'
-                    f'    {otp}\n\n'
-                    f'This code expires in 5 minutes. Do not share it with anyone.\n'
-                ),
-                from_email=None,
-                recipient_list=[email],
-                fail_silently=True,
+            notify_batch_approval_otp(
+                email,
+                batch,
+                request.user.get_full_name() or request.user.username,
+                otp,
+                expiry_minutes=otp_expiry_minutes,
             )
         except Exception:
             logger.exception('Failed to send approval OTP email for batch %s', batch_id)
