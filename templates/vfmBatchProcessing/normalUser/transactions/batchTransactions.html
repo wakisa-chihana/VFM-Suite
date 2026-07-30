@@ -142,10 +142,10 @@
             Import Excel
           </button>
 
-          <a href="{% url 'vfmBatchProcessing:create_batch_transaction' %}" class="inline-flex items-center gap-1.5 px-3 h-7 bg-gradient-to-b from-orange-500 via-orange-550 to-orange-600 dark:from-orange-600 dark:via-orange-650 dark:to-orange-700 text-white text-[11px] font-medium rounded-md border border-orange-600 dark:border-orange-700 border-t-orange-400/30 dark:border-t-orange-500/40 shadow-[0_2px_4px_rgba(234,88,12,0.2),0_1px_0_rgba(0,0,0,0.05),inset_0_1px_0_rgba(255,255,255,0.25)] transition-all duration-75 hover:from-orange-450 hover:to-orange-550 hover:brightness-[1.02] hover:-translate-y-[0.5px] active:translate-y-[1.5px] active:shadow-[inset_0_1.5px_3px_rgba(0,0,0,0.25)] cursor-pointer select-none">
+          <button id="newBatchBtn" type="button" class="inline-flex items-center gap-1.5 px-3 h-7 bg-gradient-to-b from-orange-500 via-orange-550 to-orange-600 dark:from-orange-600 dark:via-orange-650 dark:to-orange-700 text-white text-[11px] font-medium rounded-md border border-orange-600 dark:border-orange-700 border-t-orange-400/30 dark:border-t-orange-500/40 shadow-[0_2px_4px_rgba(234,88,12,0.2),0_1px_0_rgba(0,0,0,0.05),inset_0_1px_0_rgba(255,255,255,0.25)] transition-all duration-75 hover:from-orange-450 hover:to-orange-550 hover:brightness-[1.02] hover:-translate-y-[0.5px] active:translate-y-[1.5px] active:shadow-[inset_0_1.5px_3px_rgba(0,0,0,0.25)] cursor-pointer select-none">
             <svg class="w-3 h-3 text-orange-50" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
             New Batch
-          </a>
+          </button>
         </div>
       </div>
 
@@ -486,7 +486,7 @@ async function deleteDraftBatch(batchId) {
     return;
   }
   if (!batch.is_editable) {
-    showToast('Only draft batches can be deleted.', 'error');
+    showToast('You can only delete your own draft batches.', 'error');
     return;
   }
 
@@ -1481,6 +1481,14 @@ document.addEventListener('DOMContentLoaded', function () {
   // ── Boot ────────────────────────────────────────────────────────────────
   wireFilters();
   document.getElementById('retryLoadBtn')?.addEventListener('click', () => { loadBatchStats(); loadBatchList(); });
+  document.getElementById('newBatchBtn')?.addEventListener('click', async () => {
+    const reusable = Object.values(window.batchDataCache || {}).find(b => b.is_editable);
+    if (reusable) {
+      window.location.href = reusable.edit_url;
+      return;
+    }
+    window.location.href = "{% url 'vfmBatchProcessing:create_batch_transaction' %}";
+  });
   document.getElementById('exportBatchesBtn')?.addEventListener('click', () => {
     window.location.href = `${API_LIST_URL}export/?${buildQueryParams()}`;
   });
