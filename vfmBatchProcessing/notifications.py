@@ -530,16 +530,16 @@ def _send_html_email(subject, template, context, recipients):
 def notify_batch_approval_otp(recipient_email, batch, approver_name, otp_code, *, expiry_minutes=None):
     """Send a batch approval OTP email through the shared batch email pipeline."""
     if not getattr(settings, 'EMAIL_NOTIFICATIONS', True):
-        logger.info('Email notifications are disabled by EMAIL_NOTIFICATIONS=False')
+        logger.info('Approval OTP email skipped: EMAIL_NOTIFICATIONS=False for batch=%s', getattr(batch, 'id', None))
         return 0
 
     if not getattr(settings, 'BATCH_APPROVAL_EMAILS_ENABLED', True):
-        logger.info('Batch approval emails are disabled by BATCH_APPROVAL_EMAILS_ENABLED=False')
+        logger.info('Approval OTP email skipped: BATCH_APPROVAL_EMAILS_ENABLED=False for batch=%s', getattr(batch, 'id', None))
         return 0
 
     recipient = (recipient_email or '').strip()
     if not recipient:
-        logger.warning('Skipping approval OTP email for batch %s: recipient missing email address', getattr(batch, 'id', None))
+        logger.warning('Approval OTP email skipped: recipient missing for batch=%s', getattr(batch, 'id', None))
         return 0
 
     expiry_minutes = expiry_minutes if expiry_minutes is not None else DEFAULT_APPROVAL_OTP_EXPIRY_MINUTES
@@ -551,6 +551,13 @@ def notify_batch_approval_otp(recipient_email, batch, approver_name, otp_code, *
     }
     subject = f'Approval OTP — {batch.reference_number}'
     recipients = _resolve_recipients([recipient])
+    logger.info(
+        'Preparing approval OTP email for batch=%s recipient=%s subject=%s expiry_minutes=%s',
+        getattr(batch, 'id', None),
+        recipients,
+        subject,
+        expiry_minutes,
+    )
     messages = [
         _build_html_message(
             subject,
@@ -561,7 +568,12 @@ def notify_batch_approval_otp(recipient_email, batch, approver_name, otp_code, *
         )
         for resolved_recipient in recipients
     ]
-    return _send_messages(messages, context_label=f'batch approval OTP batch={getattr(batch, "id", None)}')
+    sent_count = _send_messages(messages, context_label=f'batch approval OTP batch={getattr(batch, "id", None)}')
+    if sent_count <= 0:
+        logger.warning('Approval OTP email delivery reported 0 sent for batch=%s recipient=%s', getattr(batch, 'id', None), recipients)
+    else:
+        logger.info('Approval OTP email delivered for batch=%s recipient=%s sent_count=%s', getattr(batch, 'id', None), recipients, sent_count)
+    return sent_count
 
 
 def notify_batch_status_to_creator(batch, status, *, request=None):

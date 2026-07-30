@@ -12,6 +12,7 @@ from .models import Batch, BatchApprovalGroup, BatchApprovalMember, BatchTransac
 from . import batch_services
 from .notifications import notify_batch_approval_otp
 from .t24_integration import _validate_unique_batch_name_for_t24, build_csv_payload
+from . import views as batch_views
 from .tasks import (
     calculate_t24_retry_delay,
     check_t24_reachability_and_retry_pending_batches,
@@ -160,6 +161,40 @@ class GroupNotificationSettingsTests(TestCase):
 
 
 class BatchApprovalOtpNotificationTests(TestCase):
+    def test_api_batch_request_otp_reports_failure_when_email_delivery_fails(self):
+        creator = User.objects.create_user(
+            username='otprequestcreator',
+            email='otprequestcreator@example.com',
+            first_name='Otp',
+            last_name='Creator',
+            password='pass12345',
+        )
+        approver = User.objects.create_user(
+            username='otprequestapprover',
+            email='otprequestapprover@example.com',
+            first_name='Otp',
+            last_name='Approver',
+            password='pass12345',
+        )
+        batch = Batch.objects.create(
+            name='Approval OTP failure batch',
+            reference_number='BATCH-OTP-FAIL',
+            created_by=creator,
+            status=Batch.Status.PENDING_APPROVAL,
+        )
+        self.client.force_login(approver)
+
+        with patch.object(batch_views, 'is_batch_approver', return_value=True), patch.object(batch_views, 'notify_batch_approval_otp', return_value=0):
+            response = self.client.post(
+                reverse('vfmBatchProcessing:api_batch_request_otp', kwargs={'batch_id': batch.id}),
+                HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+            )
+
+        self.assertEqual(response.status_code, 400)
+        payload = response.json()
+        self.assertFalse(payload['success'])
+        self.assertIn('Could not send', payload['error'])
+
     def test_notify_batch_approval_otp_renders_shared_template_with_context(self):
         creator = User.objects.create_user(
             username='otpcreator',
