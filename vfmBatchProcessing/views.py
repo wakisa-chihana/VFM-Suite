@@ -4,6 +4,8 @@ import io
 import json
 import logging
 import mimetypes
+import random
+import string
 from collections import Counter, defaultdict
 from datetime import timedelta
 from decimal import Decimal
@@ -2254,6 +2256,29 @@ def api_batch_approve(request, batch_id):
         if not is_batch_approver(request.user):
             return JsonResponse({'success': False, 'error': 'You are not configured as an active batch approver.'}, status=403)
 
+        # Validate OTP approval token
+        token_key = f'approve_token_{batch_id}'
+        stored_token = request.session.get(token_key)
+        try:
+            _body = json.loads(request.body or '{}')
+        except Exception:
+            _body = {}
+        submitted_token = request.POST.get('approval_token') or _body.get('approval_token', '')
+        if not stored_token or stored_token.get('token') != submitted_token:
+            return JsonResponse({'success': False, 'error': 'OTP verification required before approving.'}, status=403)
+        try:
+            token_expires = timezone.datetime.fromisoformat(stored_token['expires_at'])
+            if timezone.is_naive(token_expires):
+                token_expires = timezone.make_aware(token_expires)
+        except Exception:
+            return JsonResponse({'success': False, 'error': 'Invalid approval token. Please verify OTP again.'}, status=403)
+        if timezone.now() > token_expires:
+            del request.session[token_key]
+            return JsonResponse({'success': False, 'error': 'Approval token expired. Please verify OTP again.'}, status=403)
+        # Consume the token
+        del request.session[token_key]
+        request.session.modified = True
+
         with transaction.atomic():
             batch = Batch.objects.select_for_update().get(id=batch_id)
             logger.info("api_batch_approve: Found batch %s, current status=%s", batch.id, batch.status)
@@ -2364,6 +2389,103 @@ def api_batch_approve(request, batch_id):
             'success': False,
             'error': 'Something went wrong while approving this batch. Please try again or contact Operations if the issue continues.'
         }, status=500)
+
+
+@login_required
+@require_http_methods(['POST'])
+@rate_limit(key='user', rate='10/h', methods=('POST',), namespace='api_batch_otp_request')
+def api_batch_request_otp(request, batch_id):
+    """Send a 6-digit OTP to the approver's email before they approve a batch."""
+    if not is_batch_approver(request.user):
+        return JsonResponse({'success': False, 'error': 'Not authorised.'}, status=403)
+    try:
+        batch = Batch.objects.get(id=batch_id)
+    except Batch.DoesNotExist:
+        return JsonResponse({'success': False, 'error': 'Batch not found.'}, status=404)
+    if batch.status != Batch.Status.PENDING_APPROVAL:
+        return JsonResponse({'success': False, 'error': 'Batch is not awaiting approval.'}, status=409)
+    if batch.created_by_id == request.user.id:
+        return JsonResponse({'success': False, 'error': 'Creators cannot approve their own batch.'}, status=403)
+
+    otp = ''.join(random.choices(string.digits, k=6))
+    expires_at = timezone.now() + timedelta(minutes=5)
+    request.session[f'approve_otp_{batch_id}'] = {
+        'code': otp,
+        'expires_at': expires_at.isoformat(),
+        'used': False,
+    }
+    request.session.modified = True
+
+    email = request.user.email
+    if email:
+        from django.core.mail import send_mail
+        try:
+            send_mail(
+                subject=f'Approval OTP — {batch.reference_number}',
+                message=(
+                    f'Hello {request.user.get_full_name() or request.user.username},\n\n'
+                    f'Your one-time approval code for batch "{batch.name}" ({batch.reference_number}) is:\n\n'
+                    f'    {otp}\n\n'
+                    f'This code expires in 5 minutes. Do not share it with anyone.\n'
+                ),
+                from_email=None,
+                recipient_list=[email],
+                fail_silently=True,
+            )
+        except Exception:
+            logger.exception('Failed to send approval OTP email for batch %s', batch_id)
+
+    masked_email = ''
+    if email:
+        local, _, domain = email.partition('@')
+        masked_email = f'{local[:2]}***@{domain}'
+
+    return JsonResponse({'success': True, 'masked_email': masked_email})
+
+
+@login_required
+@require_http_methods(['POST'])
+@rate_limit(key='user', rate='20/h', methods=('POST',), namespace='api_batch_otp_verify')
+def api_batch_verify_otp(request, batch_id):
+    """Verify the OTP and return a one-time approval token stored in session."""
+    if not is_batch_approver(request.user):
+        return JsonResponse({'success': False, 'error': 'Not authorised.'}, status=403)
+    try:
+        data = json.loads(request.body or '{}')
+    except json.JSONDecodeError:
+        return JsonResponse({'success': False, 'error': 'Invalid request.'}, status=400)
+
+    entered = (data.get('otp') or '').strip()
+    session_key = f'approve_otp_{batch_id}'
+    stored = request.session.get(session_key)
+
+    if not stored or stored.get('used'):
+        return JsonResponse({'success': False, 'error': 'OTP has already been used or does not exist. Please request a new one.'}, status=400)
+
+    try:
+        expires_at = timezone.datetime.fromisoformat(stored['expires_at'])
+        if timezone.is_naive(expires_at):
+            expires_at = timezone.make_aware(expires_at)
+    except Exception:
+        return JsonResponse({'success': False, 'error': 'Invalid OTP session. Please request a new one.'}, status=400)
+
+    if timezone.now() > expires_at:
+        del request.session[session_key]
+        return JsonResponse({'success': False, 'error': 'OTP has expired. Please request a new one.'}, status=400)
+
+    if entered != stored['code']:
+        return JsonResponse({'success': False, 'error': 'Incorrect OTP. Please try again.'}, status=400)
+
+    # Mark used and store a short-lived approval token
+    stored['used'] = True
+    request.session[session_key] = stored
+    approval_token = ''.join(random.choices(string.ascii_letters + string.digits, k=32))
+    request.session[f'approve_token_{batch_id}'] = {
+        'token': approval_token,
+        'expires_at': (timezone.now() + timedelta(minutes=3)).isoformat(),
+    }
+    request.session.modified = True
+    return JsonResponse({'success': True, 'approval_token': approval_token})
 
 
 @login_required
