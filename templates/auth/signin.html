@@ -34,26 +34,30 @@
     .dot:nth-child(2) { animation-delay: .2s; }
     .dot:nth-child(3) { animation-delay: .4s; }
 
-    /* ---- animated right-panel background ---- */
-    @keyframes blobDriftA {
-      0%   { transform: translate(0, 0) scale(1) rotate(0deg); }
-      33%  { transform: translate(40px, -30px) scale(1.12) rotate(8deg); }
-      66%  { transform: translate(-20px, 25px) scale(0.96) rotate(-6deg); }
-      100% { transform: translate(0, 0) scale(1) rotate(0deg); }
+    /* ---- animated right-panel background: floating geometric shards ---- */
+    @keyframes shardDrift1 {
+      0%, 100% { transform: translate(0, 0) rotate(12deg); }
+      50%      { transform: translate(-18px, 22px) rotate(28deg); }
     }
-    @keyframes blobDriftB {
-      0%   { transform: translate(0, 0) scale(1) rotate(0deg); }
-      50%  { transform: translate(-45px, 35px) scale(1.15) rotate(-10deg); }
-      100% { transform: translate(0, 0) scale(1) rotate(0deg); }
+    @keyframes shardDrift2 {
+      0%, 100% { transform: translate(0, 0) rotate(-8deg); }
+      50%      { transform: translate(20px, -16px) rotate(6deg); }
     }
-    @keyframes blobDriftC {
-      0%   { transform: translate(0, 0) scale(1); }
-      50%  { transform: translate(30px, 30px) scale(1.08); }
-      100% { transform: translate(0, 0) scale(1); }
+    @keyframes shardDrift3 {
+      0%, 100% { transform: translate(0, 0) rotate(45deg); }
+      50%      { transform: translate(-14px, -20px) rotate(60deg); }
     }
-    @keyframes gridPan {
-      0%   { background-position: 0 0; }
-      100% { background-position: 60px 60px; }
+    @keyframes shardDrift4 {
+      0%, 100% { transform: translate(0, 0) rotate(0deg) scale(1); }
+      50%      { transform: translate(16px, 18px) rotate(-15deg) scale(1.08); }
+    }
+    @keyframes shardPulseOutline {
+      0%, 100% { opacity: .55; }
+      50%      { opacity: 1; }
+    }
+    @keyframes crossFade {
+      0%, 100% { opacity: .15; }
+      50%      { opacity: .32; }
     }
     .right-panel-bg {
       position: absolute;
@@ -62,43 +66,87 @@
       pointer-events: none;
       z-index: 0;
     }
-    .right-panel-bg .rp-blob {
+    .right-panel-bg .rp-wash {
       position: absolute;
-      border-radius: 999px;
-      filter: blur(60px);
+      inset: 0;
+      background:
+        radial-gradient(ellipse 60% 45% at 82% 12%, rgba(249,115,22,.10), transparent 70%),
+        radial-gradient(ellipse 55% 40% at 8% 88%, rgba(251,191,36,.10), transparent 70%);
+    }
+    .right-panel-bg .shard {
+      position: absolute;
+      border: 1.5px solid rgba(234,88,12,.22);
       will-change: transform;
     }
-    .right-panel-bg .rp-blob-1 {
-      width: 26rem; height: 26rem;
-      top: -8rem; right: -6rem;
-      background: radial-gradient(circle, rgba(249,115,22,.22), rgba(249,115,22,0) 70%);
-      animation: blobDriftA 16s ease-in-out infinite;
+    .right-panel-bg .shard-fill {
+      border-color: transparent;
+      background: linear-gradient(135deg, rgba(249,115,22,.09), rgba(251,191,36,.05));
     }
-    .right-panel-bg .rp-blob-2 {
-      width: 22rem; height: 22rem;
-      bottom: -7rem; left: -6rem;
-      background: radial-gradient(circle, rgba(251,191,36,.18), rgba(251,191,36,0) 70%);
-      animation: blobDriftB 20s ease-in-out infinite;
-      animation-delay: -4s;
+    /* large rotated square, top right */
+    .right-panel-bg .shard-1 {
+      width: 11rem; height: 11rem;
+      top: -3rem; right: 6%;
+      border-radius: 1.75rem;
+      animation: shardDrift1 15s ease-in-out infinite;
     }
-    .right-panel-bg .rp-blob-3 {
-      width: 18rem; height: 18rem;
-      top: 40%; left: 55%;
-      background: radial-gradient(circle, rgba(234,88,12,.14), rgba(234,88,12,0) 70%);
-      animation: blobDriftC 13s ease-in-out infinite;
-      animation-delay: -7s;
+    /* diamond, mid-right */
+    .right-panel-bg .shard-2 {
+      width: 7rem; height: 7rem;
+      top: 42%; right: -2rem;
+      border-radius: 1.25rem;
+      animation: shardDrift2 12s ease-in-out infinite;
+      animation-delay: -3s;
     }
-    .right-panel-bg .rp-dots {
+    /* thin rotated bar, bottom left */
+    .right-panel-bg .shard-3 {
+      width: 14rem; height: 3.25rem;
+      bottom: 10%; left: -4rem;
+      border-radius: 1rem;
+      animation: shardDrift3 18s ease-in-out infinite;
+      animation-delay: -6s;
+    }
+    /* filled soft square, upper left */
+    .right-panel-bg .shard-4 {
+      width: 6rem; height: 6rem;
+      top: 12%; left: 4%;
+      border-radius: 1.25rem;
+      animation: shardDrift4 14s ease-in-out infinite;
+      animation-delay: -2s;
+    }
+    /* small accent square, lower right */
+    .right-panel-bg .shard-5 {
+      width: 3.25rem; height: 3.25rem;
+      bottom: 16%; right: 12%;
+      border-radius: .75rem;
+      animation: shardDrift2 10s ease-in-out infinite;
+      animation-delay: -1s;
+    }
+    .right-panel-bg .shard-outline { animation-name: shardDrift1, shardPulseOutline; animation-duration: 15s, 5s; animation-iteration-count: infinite, infinite; }
+    /* fine crosshair plus-marks scattered for a "schematic" feel */
+    .right-panel-bg .plus {
       position: absolute;
-      inset: -60px;
-      background-image: radial-gradient(rgba(120,113,108,.16) 1px, transparent 1px);
-      background-size: 26px 26px;
-      opacity: .35;
-      animation: gridPan 40s linear infinite;
+      width: 10px; height: 10px;
+      animation: crossFade 6s ease-in-out infinite;
     }
+    .right-panel-bg .plus::before,
+    .right-panel-bg .plus::after {
+      content: '';
+      position: absolute;
+      background: #ea580c;
+    }
+    .right-panel-bg .plus::before { top: 50%; left: 0; width: 100%; height: 1.5px; transform: translateY(-50%); }
+    .right-panel-bg .plus::after  { left: 50%; top: 0; height: 100%; width: 1.5px; transform: translateX(-50%); }
+    .right-panel-bg .plus-a { top: 20%; right: 30%; animation-delay: 0s; }
+    .right-panel-bg .plus-b { top: 65%; left: 22%; animation-delay: 1.6s; }
+    .right-panel-bg .plus-c { bottom: 28%; right: 6%; animation-delay: 3.2s; }
+    .right-panel-bg .plus-d { top: 8%; left: 42%; animation-delay: 2.1s; }
     @media (prefers-reduced-motion: reduce) {
-      .right-panel-bg .rp-blob,
-      .right-panel-bg .rp-dots { animation: none !important; }
+      .right-panel-bg .shard,
+      .right-panel-bg .plus { animation: none !important; }
+    }
+    @media (max-width: 767px) {
+      .right-panel-bg .shard-1 { width: 8rem; height: 8rem; }
+      .right-panel-bg .shard-3 { display: none; }
     }
 
     /* ---- page layout ---- */
@@ -108,6 +156,22 @@
       width: 100%;
       background: #ffffff;
       overflow: hidden;
+    }
+    .panel-divider {
+      position: relative;
+      width: 3px;
+      height: 100%;
+      flex-shrink: 0;
+      background: linear-gradient(180deg,
+        rgba(249,115,22,0) 0%,
+        rgba(249,115,22,.55) 12%,
+        #ea580c 50%,
+        rgba(194,65,12,.55) 88%,
+        rgba(194,65,12,0) 100%);
+      box-shadow: 0 0 16px rgba(234,88,12,.35);
+    }
+    @media (max-width: 767px) {
+      .panel-divider { display: none; }
     }
     .left-panel {
       display: flex;
@@ -129,6 +193,93 @@
       background: radial-gradient(circle, rgba(249,115,22,.15), transparent);
       pointer-events: none;
       animation: blobFloat 9s ease-in-out infinite;
+    }
+
+    /* ---- left-panel accent shapes, using the submit-button gradient ---- */
+    @keyframes lpShapeDrift1 {
+      0%, 100% { transform: translate(0, 0) rotate(-6deg); }
+      50%      { transform: translate(12px, -16px) rotate(4deg); }
+    }
+    @keyframes lpShapeDrift2 {
+      0%, 100% { transform: translate(0, 0) rotate(14deg); }
+      50%      { transform: translate(-16px, 12px) rotate(24deg); }
+    }
+    @keyframes lpShapeDrift3 {
+      0%, 100% { transform: translate(0, 0) rotate(0deg) scale(1); }
+      50%      { transform: translate(10px, 10px) rotate(-10deg) scale(1.06); }
+    }
+    @keyframes lpRingSpin {
+      0%   { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    .left-panel .lp-shape {
+      position: absolute;
+      pointer-events: none;
+      will-change: transform;
+    }
+    .lp-shape-fill {
+      background: linear-gradient(180deg, #f97316 0%, #ed6d13 15%, #ea580c 50%, #c2410c 100%);
+      box-shadow: 0 8px 20px rgba(234,88,12,.25), inset 0 1.5px 0 rgba(255,255,255,.25);
+    }
+    .lp-shape-outline {
+      border: 1.5px solid transparent;
+      border-image: linear-gradient(180deg, #f97316, #c2410c) 1;
+    }
+    /* large soft square, upper right of text */
+    .left-panel .lp-square {
+      width: 4.5rem; height: 4.5rem;
+      top: 8%; right: 10%;
+      border-radius: 1.1rem;
+      opacity: .9;
+      animation: lpShapeDrift1 13s ease-in-out infinite;
+    }
+    /* small floating pill */
+    .left-panel .lp-pill {
+      width: 5.5rem; height: 2rem;
+      bottom: 22%; right: 4%;
+      border-radius: 999px;
+      opacity: .18;
+      animation: lpShapeDrift2 16s ease-in-out infinite;
+      animation-delay: -4s;
+    }
+    /* thin outlined diamond */
+    .left-panel .lp-diamond {
+      width: 3.25rem; height: 3.25rem;
+      bottom: 12%; left: 8%;
+      border-radius: .85rem;
+      opacity: .5;
+      animation: lpShapeDrift3 11s ease-in-out infinite;
+      animation-delay: -2s;
+    }
+    /* small solid accent dot cluster */
+    .left-panel .lp-dot {
+      position: absolute;
+      border-radius: 999px;
+      background: linear-gradient(180deg, #f97316, #c2410c);
+    }
+    .left-panel .lp-dot-a { width: 10px; height: 10px; top: 34%; left: 14%; opacity: .55; }
+    .left-panel .lp-dot-b { width: 6px;  height: 6px;  top: 60%; left: 6%;  opacity: .4; }
+    .left-panel .lp-dot-c { width: 8px;  height: 8px;  top: 20%; left: 30%; opacity: .35; }
+    /* faint spinning ring, bottom-right corner */
+    .left-panel .lp-ring {
+      width: 9rem; height: 9rem;
+      bottom: -3rem; right: -3rem;
+      border-radius: 999px;
+      border: 1.5px solid rgba(234,88,12,.28);
+      animation: lpRingSpin 34s linear infinite;
+    }
+    .left-panel .lp-ring::after {
+      content: '';
+      position: absolute;
+      top: -3px; left: 50%;
+      width: 6px; height: 6px;
+      margin-left: -3px;
+      border-radius: 999px;
+      background: #ea580c;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .left-panel .lp-shape,
+      .left-panel .lp-ring { animation: none !important; }
     }
     .right-panel {
       display: flex;
@@ -264,15 +415,31 @@
         <p>Sign in to manage your VFM Suite operations.</p>
       </div>
       <div class="left-blob"></div>
+
+      <div class="lp-shape lp-square lp-shape-fill"></div>
+      <div class="lp-shape lp-pill lp-shape-fill"></div>
+      <div class="lp-shape lp-diamond lp-shape-outline"></div>
+      <span class="lp-dot lp-dot-a"></span>
+      <span class="lp-dot lp-dot-b"></span>
+      <span class="lp-dot lp-dot-c"></span>
+      <div class="lp-shape lp-ring"></div>
     </div>
 
     <!-- Right panel — form -->
     <div class="right-panel anim-up">
       <div class="right-panel-bg" aria-hidden="true">
-        <div class="rp-dots"></div>
-        <div class="rp-blob rp-blob-1"></div>
-        <div class="rp-blob rp-blob-2"></div>
-        <div class="rp-blob rp-blob-3"></div>
+        <div class="rp-wash"></div>
+
+        <div class="shard shard-4 shard-fill"></div>
+        <div class="shard shard-1 shard-outline"></div>
+        <div class="shard shard-2"></div>
+        <div class="shard shard-3 shard-fill"></div>
+        <div class="shard shard-5"></div>
+
+        <span class="plus plus-a"></span>
+        <span class="plus plus-b"></span>
+        <span class="plus plus-c"></span>
+        <span class="plus plus-d"></span>
       </div>
 
       <div class="form-wrap">
