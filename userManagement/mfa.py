@@ -2,9 +2,16 @@ import hmac
 import logging
 
 from django.conf import settings
+from django.db import transaction
 from django.utils import timezone
 
-from .modelsComponents.Audit import MFAToken, TrustedDevice, _trusted_device_expiry_hours, TRUSTED_DEVICE_COOKIE_NAME
+from .modelsComponents.Audit import (
+    MFAToken,
+    TrustedDevice,
+    TrustAuditLog,
+    _trusted_device_expiry_hours,
+    TRUSTED_DEVICE_COOKIE_NAME,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -23,7 +30,7 @@ def issue_mfa_token(user, revoke_trusted_devices: bool = False) -> tuple:
     """
     MFAToken.objects.filter(user=user, used=False).update(used=True)
     if revoke_trusted_devices:
-        TrustedDevice.revoke_all_for_user(user)
+        TrustedDevice.revoke_all_for_user(user, reason='MFA reset')
         logger.info('Trusted devices revoked due to MFA reset for user=%s', user.pk)
     raw_code = MFAToken.generate_code()
     token = MFAToken.objects.create(user=user, code=MFAToken.hash_code(raw_code))
@@ -78,29 +85,55 @@ def verify_mfa_token(user, code: str) -> bool:
     return True
 
 
-def grant_trusted_device(response, request, user) -> None:
+def grant_trusted_device(response, request, user, *, trust_device: bool) -> None:
     """Issue a trusted-device cookie and persist its HMAC hash to the DB.
 
-    Revokes any existing active trusted-device record for the same
-    user+user_agent before creating a new one, so the same browser never
-    accumulates multiple valid tokens. The raw token is placed in an
-    HttpOnly, SameSite=Strict cookie and is never stored in the database —
-    only its HMAC-SHA256 hash is persisted.
-    """
-    ua = request.META.get('HTTP_USER_AGENT', '')[:500]
-    TrustedDevice.revoke_for_user_agent(user, ua)
+    Only runs when the user explicitly opted in via the "Trust this device"
+    checkbox (trust_device=True).  Passing trust_device=False is a no-op so
+    callers can always call this function without an extra if-guard.
 
-    raw_token = TrustedDevice.generate_token()
-    token_hash = TrustedDevice.hash_token(raw_token)
+    Uses select_for_update inside a transaction to prevent two concurrent
+    logins from the same browser creating duplicate valid tokens.
+
+    The raw token is placed in an HttpOnly, SameSite=Strict cookie and is
+    never stored in the database — only its HMAC-SHA256 hash is persisted.
+    """
+    if not trust_device:
+        return
+
+    ua = request.META.get('HTTP_USER_AGENT', '')[:500]
+    ip = _client_ip(request)
     expiry_hours = _trusted_device_expiry_hours()
     expires_at = timezone.now() + timezone.timedelta(hours=expiry_hours)
 
-    TrustedDevice.objects.create(
+    with transaction.atomic():
+        # Lock existing active records for this user+UA to prevent the race
+        # where two simultaneous logins both pass is_device_trusted and both
+        # try to create a new token.
+        (
+            user.trusted_devices
+            .select_for_update()
+            .filter(is_revoked=False, user_agent=ua)
+            .update(is_revoked=True)
+        )
+
+        raw_token = TrustedDevice.generate_token()
+        token_hash = TrustedDevice.hash_token(raw_token)
+
+        TrustedDevice.objects.create(
+            user=user,
+            token_hash=token_hash,
+            user_agent=ua,
+            ip_address=ip,
+            expires_at=expires_at,
+        )
+
+    TrustAuditLog.objects.create(
         user=user,
-        token_hash=token_hash,
+        event=TrustAuditLog.GRANTED,
+        ip_address=ip,
         user_agent=ua,
-        ip_address=_client_ip(request),
-        expires_at=expires_at,
+        detail=f'expires_at={expires_at.isoformat()}',
     )
 
     secure = not settings.DEBUG
@@ -117,12 +150,25 @@ def grant_trusted_device(response, request, user) -> None:
 
 
 def is_device_trusted(request, user) -> bool:
-    """Return True if the request carries a valid, unexpired trusted-device cookie."""
+    """Return True if the request carries a valid, unexpired trusted-device cookie
+    AND the user account is still in good standing.
+
+    Account-status checks are re-run here because the cookie persists across
+    sessions — a user locked or deactivated after their last login must not
+    be allowed to bypass MFA via a stale trusted cookie.
+    """
+    # Re-validate account status — do not trust a cookie for a locked/inactive account
+    if not user.is_active or getattr(user, 'is_locked', False):
+        return False
+
     raw_token = request.COOKIES.get(TRUSTED_DEVICE_COOKIE_NAME, '')
     if not raw_token:
         return False
 
     token_hash = TrustedDevice.hash_token(raw_token)
+    ip = _client_ip(request)
+    ua = request.META.get('HTTP_USER_AGENT', '')[:500]
+
     device = (
         TrustedDevice.objects
         .filter(user=user, token_hash=token_hash, is_revoked=False)
@@ -132,11 +178,30 @@ def is_device_trusted(request, user) -> bool:
         return False
 
     if not device.is_valid():
-        # Expired — mark revoked so it won’t be checked again
+        # Expired — mark revoked and write audit log
         device.is_revoked = True
         device.save(update_fields=['is_revoked'])
+        TrustAuditLog.objects.create(
+            user=user,
+            event=TrustAuditLog.EXPIRED,
+            ip_address=ip,
+            user_agent=ua,
+            detail=f'expired_at={device.expires_at.isoformat()}',
+        )
+        logger.info('Trusted device expired for user=%s', user.pk)
         return False
 
+    # Record usage — update last_used_at in-place (no new row needed)
+    device.last_used_at = timezone.now()
+    device.save(update_fields=['last_used_at'])
+
+    TrustAuditLog.objects.create(
+        user=user,
+        event=TrustAuditLog.USED,
+        ip_address=ip,
+        user_agent=ua,
+    )
+    logger.info('Trusted device used for user=%s (MFA skipped)', user.pk)
     return True
 
 
@@ -146,7 +211,17 @@ def revoke_current_trusted_device(request, user) -> None:
     if not raw_token:
         return
     token_hash = TrustedDevice.hash_token(raw_token)
-    TrustedDevice.objects.filter(user=user, token_hash=token_hash, is_revoked=False).update(is_revoked=True)
+    updated = TrustedDevice.objects.filter(
+        user=user, token_hash=token_hash, is_revoked=False,
+    ).update(is_revoked=True)
+    if updated:
+        TrustAuditLog.objects.create(
+            user=user,
+            event=TrustAuditLog.REVOKED,
+            ip_address=_client_ip(request),
+            user_agent=request.META.get('HTTP_USER_AGENT', '')[:500],
+            detail='single device revoked on signout',
+        )
 
 
 def delete_trusted_device_cookie(response) -> None:

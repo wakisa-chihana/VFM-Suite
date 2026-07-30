@@ -15,7 +15,7 @@ from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_POST
 
 from vfmSuite.rate_limit import rate_limit
-from .modelsComponents.Audit import LoginAttempt, MFAToken, MFAResendAttempt, TrustedDevice
+from .modelsComponents.Audit import LoginAttempt, MFAToken, MFAResendAttempt, TrustedDevice, TrustAuditLog
 from .mfa import issue_mfa_token, send_mfa_email, verify_mfa_token, grant_trusted_device, is_device_trusted
 from .models import PasswordHistory
 
@@ -112,7 +112,14 @@ def _authenticate_signin_request(request):
                 attempted_at__gte=suspicious_window,
             ).exclude(ip_address=_client_ip(request)).exists()
             if recent_failures:
-                TrustedDevice.revoke_all_for_user(user)
+                TrustedDevice.revoke_all_for_user(user, reason='suspicious activity — failed attempts from different IP')
+                TrustAuditLog.objects.create(
+                    user=user,
+                    event=TrustAuditLog.SUSPICIOUS,
+                    ip_address=_client_ip(request),
+                    user_agent=request.META.get('HTTP_USER_AGENT', '')[:500],
+                    detail='recent credential failures from a different IP address',
+                )
                 logger.warning(
                     'Suspicious login activity detected for user=%s — trusted devices revoked, MFA required.',
                     user.pk,
@@ -254,7 +261,8 @@ def mfa_verify(request):
         code = request.POST.get('mfa_code', '').strip().upper()
         if verify_mfa_token(user, code):
             remember_me = request.session.get('mfa_remember_me', False)
-            for key in ('mfa_user_pk', 'mfa_remember_me', 'mfa_next_url', 'mfa_attempts'):
+            trust_device = request.session.get('mfa_trust_device', False)
+            for key in ('mfa_user_pk', 'mfa_remember_me', 'mfa_next_url', 'mfa_attempts', 'mfa_trust_device'):
                 request.session.pop(key, None)
             login(request, user)
             if not remember_me:
@@ -262,17 +270,17 @@ def mfa_verify(request):
             if user.is_superuser:
                 request.session['admin_mfa_verified'] = True
             response = redirect(next_url)
-            grant_trusted_device(response, request, user)
+            grant_trusted_device(response, request, user, trust_device=trust_device)
             return response
         error = 'Invalid or expired code. Please try again.'
     
     # Prepare resend data
-    can_resend, wait_seconds, attempt_num, is_locked = MFAResendAttempt.can_resend(user)
+    resend_status = MFAResendAttempt.can_resend(user)
     resend_data = {
-        'can_resend': can_resend,
-        'wait_seconds': int(wait_seconds) if wait_seconds else 0,
-        'attempt_num': attempt_num,
-        'is_locked': is_locked,
+        'can_resend': resend_status.allowed,
+        'wait_seconds': int(resend_status.wait_seconds) if resend_status.wait_seconds else 0,
+        'attempt_num': resend_status.attempt_num,
+        'is_locked': resend_status.is_locked,
     }
 
     email = (user.email or '').strip()
@@ -304,34 +312,34 @@ def mfa_resend(request):
         request.session.flush()
         return JsonResponse({'success': False, 'error': 'User not found.'}, status=401)
 
-    can_resend, wait_seconds, attempt_num, is_locked = MFAResendAttempt.can_resend(user)
-    
-    if is_locked:
+    resend_status = MFAResendAttempt.can_resend(user)
+
+    if resend_status.is_locked:
         return JsonResponse({
             'success': False,
             'error': 'Too many resend attempts. Please sign in again.',
             'is_locked': True,
         }, status=429)
-    
-    if not can_resend:
+
+    if not resend_status.allowed:
         return JsonResponse({
             'success': False,
-            'error': f'Please wait {int(wait_seconds)} seconds before requesting a new code.',
-            'wait_seconds': int(wait_seconds),
+            'error': f'Please wait {int(resend_status.wait_seconds)} seconds before requesting a new code.',
+            'wait_seconds': int(resend_status.wait_seconds),
         }, status=429)
-    
-    MFAResendAttempt.objects.create(user=user, attempt_number=attempt_num)
+
+    MFAResendAttempt.objects.create(user=user, attempt_number=resend_status.attempt_num)
     token, raw_code = issue_mfa_token(user)
     send_mfa_email(user, token, raw_code)
 
     # Calculate the wait time for the next resend so the client countdown is accurate
-    _, next_wait, _, _ = MFAResendAttempt.can_resend(user)
+    next_status = MFAResendAttempt.can_resend(user)
 
     return JsonResponse({
         'success': True,
         'message': 'Code sent to your email.',
-        'attempt_num': attempt_num,
-        'wait_seconds': int(next_wait) if next_wait else 0,
+        'attempt_num': resend_status.attempt_num,
+        'wait_seconds': int(next_status.wait_seconds) if next_status.wait_seconds else 0,
     })
 
 

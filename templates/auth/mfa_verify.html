@@ -126,7 +126,7 @@
         </div>
         {% endif %}
 
-        <!-- Hidden real input submitted with the form -->
+                  <!-- Hidden real input submitted with the form -->
         <form id="mfaForm" method="post" action="{% url 'mfa_verify' %}" novalidate>
           {% csrf_token %}
           <input type="hidden" name="next" value="{{ next_url }}">
@@ -152,8 +152,25 @@
             <p id="codeError" class="mt-1.5 hidden text-[10px] font-medium text-red-600 text-center" aria-live="polite"></p>
           </div>
 
-          <p class="text-[10px] xs:text-[11px] text-zinc-400 text-center mt-3 mb-4">
+          <p class="text-[10px] xs:text-[11px] text-zinc-400 text-center mt-3 mb-3">
             Code expires in <strong class="text-zinc-600">10 minutes</strong>. Check your spam folder if you don't see it.
+          </p>
+
+          <!-- Trust this device checkbox -->
+          <label class="flex items-center gap-2 mb-4 cursor-pointer select-none group">
+            <input
+              id="trustDevice"
+              name="trust_device"
+              type="checkbox"
+              value="on"
+              class="w-3.5 h-3.5 rounded accent-orange-500 cursor-pointer flex-shrink-0"
+              aria-describedby="trustDeviceHint">
+            <span class="text-[11px] xs:text-xs text-zinc-600 font-medium group-hover:text-zinc-800 transition-colors">
+              Trust this device for 2 hours
+            </span>
+          </label>
+          <p id="trustDeviceHint" class="text-[9px] xs:text-[10px] text-zinc-400 -mt-3 mb-4 pl-5">
+            Skip MFA on this browser for 2 hours. Do not use on shared or public computers.
           </p>
 
           <button

@@ -3,6 +3,7 @@ import hmac
 import os
 import secrets
 import string
+from typing import NamedTuple
 
 from django.conf import settings
 from django.db import models
@@ -87,6 +88,13 @@ class MFAToken(models.Model):
         return f'MFAToken for {self.user_id} at {self.created_at:%Y-%m-%d %H:%M:%S}'
 
 
+class ResendStatus(NamedTuple):
+    allowed: bool
+    wait_seconds: float
+    attempt_num: int
+    is_locked: bool
+
+
 class MFAResendAttempt(models.Model):
     user = models.ForeignKey(
         'userManagement.User',
@@ -106,26 +114,28 @@ class MFAResendAttempt(models.Model):
         return [(1, 30), (2, 240), (3, 600), (4, None)]  # 30s, 4m, 10m, lock
 
     @staticmethod
-    def can_resend(user):
-        """Returns (allowed, wait_seconds, attempt_num, is_locked)."""
+    def can_resend(user) -> 'ResendStatus':
+        """Returns ResendStatus(allowed, wait_seconds, attempt_num, is_locked)."""
         timers = MFAResendAttempt.get_resend_timers()
-        latest = user.mfa_resend_attempts.first()
-        
+        # Only consider attempts from the current MFA session (last 30 minutes)
+        session_window = timezone.now() - timezone.timedelta(minutes=30)
+        latest = user.mfa_resend_attempts.filter(created_at__gte=session_window).first()
+
         if not latest:
-            return True, 0, 1, False
-        
+            return ResendStatus(True, 0, 1, False)
+
         attempt_num = latest.attempt_number
         if attempt_num >= 4:
-            return False, None, 4, True
-        
+            return ResendStatus(False, 0, 4, True)
+
         next_attempt_num = attempt_num + 1
         wait_seconds = dict(timers)[attempt_num]
         elapsed = (timezone.now() - latest.created_at).total_seconds()
-        
+
         if elapsed >= wait_seconds:
-            return True, 0, next_attempt_num, False
-        
-        return False, wait_seconds - elapsed, next_attempt_num, False
+            return ResendStatus(True, 0, next_attempt_num, False)
+
+        return ResendStatus(False, wait_seconds - elapsed, next_attempt_num, False)
 
 
 class TrustedDevice(models.Model):
@@ -140,6 +150,7 @@ class TrustedDevice(models.Model):
     ip_address = models.GenericIPAddressField(null=True, blank=True)
     created_at = models.DateTimeField(default=timezone.now)
     expires_at = models.DateTimeField(db_index=True)
+    last_used_at = models.DateTimeField(null=True, blank=True, db_index=True)
     is_revoked = models.BooleanField(default=False, db_index=True)
 
     class Meta:
@@ -161,9 +172,16 @@ class TrustedDevice(models.Model):
         return not self.is_revoked and timezone.now() <= self.expires_at
 
     @staticmethod
-    def revoke_all_for_user(user) -> int:
+    def revoke_all_for_user(user, reason: str = '') -> int:
         """Revoke every active trusted device for *user*. Returns count updated."""
-        return user.trusted_devices.filter(is_revoked=False).update(is_revoked=True)
+        count = user.trusted_devices.filter(is_revoked=False).update(is_revoked=True)
+        if count:
+            TrustAuditLog.objects.create(
+                user=user,
+                event=TrustAuditLog.REVOKED_ALL,
+                detail=reason or 'bulk revocation',
+            )
+        return count
 
     @staticmethod
     def revoke_for_user_agent(user, user_agent: str) -> int:
@@ -180,3 +198,41 @@ class TrustedDevice(models.Model):
 
     def __str__(self):
         return f'TrustedDevice for {self.user_id} expires {self.expires_at:%Y-%m-%d %H:%M:%S}'
+
+
+class TrustAuditLog(models.Model):
+    """Immutable audit trail for trusted-device lifecycle events."""
+
+    GRANTED = 'granted'
+    USED = 'used'
+    EXPIRED = 'expired'
+    REVOKED = 'revoked'
+    REVOKED_ALL = 'revoked_all'
+    SUSPICIOUS = 'suspicious'
+
+    EVENT_CHOICES = [
+        (GRANTED, 'Trust granted'),
+        (USED, 'Trust used (MFA skipped)'),
+        (EXPIRED, 'Trust expired'),
+        (REVOKED, 'Trust revoked'),
+        (REVOKED_ALL, 'All devices revoked'),
+        (SUSPICIOUS, 'Suspicious activity — trust revoked'),
+    ]
+
+    user = models.ForeignKey(
+        'userManagement.User',
+        on_delete=models.CASCADE,
+        related_name='trust_audit_logs',
+    )
+    event = models.CharField(max_length=20, choices=EVENT_CHOICES, db_index=True)
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
+    user_agent = models.CharField(max_length=500, blank=True)
+    detail = models.CharField(max_length=255, blank=True)
+    created_at = models.DateTimeField(default=timezone.now, db_index=True)
+
+    class Meta:
+        db_table = 'trust_audit_logs'
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f'TrustAuditLog {self.event} user={self.user_id} at {self.created_at:%Y-%m-%d %H:%M:%S}'
