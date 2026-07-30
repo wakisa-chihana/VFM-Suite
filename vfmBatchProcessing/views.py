@@ -2410,6 +2410,27 @@ def api_batch_request_otp(request, batch_id):
 
     otp = ''.join(random.choices(string.digits, k=6))
     otp_expiry_minutes = 5
+    email = (request.user.email or '').strip()
+    if not email:
+        logger.warning('Approval OTP request rejected for batch=%s user=%s: no email address configured', batch_id, request.user.pk)
+        return JsonResponse({'success': False, 'error': 'No email address is configured for your account. Please contact support.'}, status=400)
+
+    try:
+        sent_count = notify_batch_approval_otp(
+            email,
+            batch,
+            request.user.get_full_name() or request.user.username,
+            otp,
+            expiry_minutes=otp_expiry_minutes,
+        )
+    except Exception:
+        logger.exception('Approval OTP delivery raised an exception for batch=%s user=%s', batch_id, request.user.pk)
+        sent_count = 0
+
+    if sent_count <= 0:
+        logger.warning('Approval OTP request failed to deliver for batch=%s user=%s; OTP not stored in session', batch_id, request.user.pk)
+        return JsonResponse({'success': False, 'error': 'Could not send the approval OTP email. Please try again.'}, status=400)
+
     expires_at = timezone.now() + timedelta(minutes=otp_expiry_minutes)
     request.session[f'approve_otp_{batch_id}'] = {
         'code': otp,
@@ -2417,24 +2438,10 @@ def api_batch_request_otp(request, batch_id):
         'used': False,
     }
     request.session.modified = True
+    logger.info('Approval OTP stored in session for batch=%s user=%s expiry=%s', batch_id, request.user.pk, expires_at.isoformat())
 
-    email = request.user.email
-    if email:
-        try:
-            notify_batch_approval_otp(
-                email,
-                batch,
-                request.user.get_full_name() or request.user.username,
-                otp,
-                expiry_minutes=otp_expiry_minutes,
-            )
-        except Exception:
-            logger.exception('Failed to send approval OTP email for batch %s', batch_id)
-
-    masked_email = ''
-    if email:
-        local, _, domain = email.partition('@')
-        masked_email = f'{local[:2]}***@{domain}'
+    local, _, domain = email.partition('@')
+    masked_email = f'{local[:2]}***@{domain}'
 
     return JsonResponse({'success': True, 'masked_email': masked_email})
 
