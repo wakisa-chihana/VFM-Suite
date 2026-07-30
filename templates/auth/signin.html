@@ -34,6 +34,73 @@
     .dot:nth-child(2) { animation-delay: .2s; }
     .dot:nth-child(3) { animation-delay: .4s; }
 
+    /* ---- animated right-panel background ---- */
+    @keyframes blobDriftA {
+      0%   { transform: translate(0, 0) scale(1) rotate(0deg); }
+      33%  { transform: translate(40px, -30px) scale(1.12) rotate(8deg); }
+      66%  { transform: translate(-20px, 25px) scale(0.96) rotate(-6deg); }
+      100% { transform: translate(0, 0) scale(1) rotate(0deg); }
+    }
+    @keyframes blobDriftB {
+      0%   { transform: translate(0, 0) scale(1) rotate(0deg); }
+      50%  { transform: translate(-45px, 35px) scale(1.15) rotate(-10deg); }
+      100% { transform: translate(0, 0) scale(1) rotate(0deg); }
+    }
+    @keyframes blobDriftC {
+      0%   { transform: translate(0, 0) scale(1); }
+      50%  { transform: translate(30px, 30px) scale(1.08); }
+      100% { transform: translate(0, 0) scale(1); }
+    }
+    @keyframes gridPan {
+      0%   { background-position: 0 0; }
+      100% { background-position: 60px 60px; }
+    }
+    .right-panel-bg {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      pointer-events: none;
+      z-index: 0;
+    }
+    .right-panel-bg .rp-blob {
+      position: absolute;
+      border-radius: 999px;
+      filter: blur(60px);
+      will-change: transform;
+    }
+    .right-panel-bg .rp-blob-1 {
+      width: 26rem; height: 26rem;
+      top: -8rem; right: -6rem;
+      background: radial-gradient(circle, rgba(249,115,22,.22), rgba(249,115,22,0) 70%);
+      animation: blobDriftA 16s ease-in-out infinite;
+    }
+    .right-panel-bg .rp-blob-2 {
+      width: 22rem; height: 22rem;
+      bottom: -7rem; left: -6rem;
+      background: radial-gradient(circle, rgba(251,191,36,.18), rgba(251,191,36,0) 70%);
+      animation: blobDriftB 20s ease-in-out infinite;
+      animation-delay: -4s;
+    }
+    .right-panel-bg .rp-blob-3 {
+      width: 18rem; height: 18rem;
+      top: 40%; left: 55%;
+      background: radial-gradient(circle, rgba(234,88,12,.14), rgba(234,88,12,0) 70%);
+      animation: blobDriftC 13s ease-in-out infinite;
+      animation-delay: -7s;
+    }
+    .right-panel-bg .rp-dots {
+      position: absolute;
+      inset: -60px;
+      background-image: radial-gradient(rgba(120,113,108,.16) 1px, transparent 1px);
+      background-size: 26px 26px;
+      opacity: .35;
+      animation: gridPan 40s linear infinite;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .right-panel-bg .rp-blob,
+      .right-panel-bg .rp-dots { animation: none !important; }
+    }
+
     /* ---- page layout ---- */
     .page {
       display: flex;
@@ -72,8 +139,10 @@
       height: 100%;
       overflow-y: auto;
       padding: 2rem 1rem;
+      position: relative;
+      background: linear-gradient(180deg, #fffaf5 0%, #ffffff 55%, #fff8f2 100%);
     }
-    .form-wrap { width: 100%; max-width: 480px; }
+    .form-wrap { width: 100%; max-width: 480px; position: relative; z-index: 10; }
 
     .card {
       width: 100%;
@@ -199,6 +268,13 @@
 
     <!-- Right panel — form -->
     <div class="right-panel anim-up">
+      <div class="right-panel-bg" aria-hidden="true">
+        <div class="rp-dots"></div>
+        <div class="rp-blob rp-blob-1"></div>
+        <div class="rp-blob rp-blob-2"></div>
+        <div class="rp-blob rp-blob-3"></div>
+      </div>
+
       <div class="form-wrap">
 
         <div class="card">
