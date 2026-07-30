@@ -258,6 +258,11 @@ def mfa_verify(request):
             return redirect('signin')
         request.session['mfa_attempts'] = attempts
 
+        # Capture trust-device preference before verifying the code so it is
+        # available even if we need to re-render the form on error.
+        trust_device = request.POST.get('trust_device') == 'on'
+        request.session['mfa_trust_device'] = trust_device
+
         code = request.POST.get('mfa_code', '').strip().upper()
         if verify_mfa_token(user, code):
             remember_me = request.session.get('mfa_remember_me', False)
@@ -372,7 +377,12 @@ def force_password_change(request):
             user.save(update_fields=["must_change_password"])
             update_session_auth_hash(request, user)
             # Revoke all trusted devices when the user changes their own password
-            TrustedDevice.revoke_all_for_user(user)
+            TrustedDevice.revoke_all_for_user(user, reason='user self-service password change')
+            TrustAuditLog.objects.create(
+                user=user,
+                event=TrustAuditLog.REVOKED_ALL,
+                detail='user changed their own password',
+            )
             if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
                 return JsonResponse({'success': True, 'redirect_url': reverse('vfmSuite_home')})
             messages.success(request, "Your password has been updated successfully.")

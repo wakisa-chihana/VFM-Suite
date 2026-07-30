@@ -23,7 +23,7 @@ from .modelsComponents.app import App
 from .modelsComponents.permission import Permission
 from .modelsComponents.roles import Role, RolePermission
 from .modelsComponents.userRole import UserRole
-from .modelsComponents.Audit import LoginAttempt, MFAToken, MFAResendAttempt, TrustedDevice
+from .modelsComponents.Audit import LoginAttempt, MFAToken, MFAResendAttempt, TrustedDevice, TrustAuditLog
 
 
 admin.site.site_header = 'VFM Suite Administration'
@@ -244,23 +244,34 @@ class UserAdmin(DjangoUserAdmin):
     set_password_button.short_description = 'Set Password'
 
     def save_model(self, request, obj, form, change):
-        is_new_user = obj.pk is None
+        is_new_user = not change and obj.pk is None
+        # Detect account being locked so we can revoke trusted devices
+        being_locked = False
+        if change and obj.pk:
+            original = User.objects.filter(pk=obj.pk).values('is_locked').first()
+            if original and not original['is_locked'] and obj.is_locked:
+                being_locked = True
+
         super().save_model(request, obj, form, change)
-        if not is_new_user or change or not getattr(obj, 'email', None):
-            return
 
-        password = (getattr(form, 'cleaned_data', {}) or {}).get('password1') or ''
-        if not password:
-            return
+        if being_locked:
+            TrustedDevice.revoke_all_for_user(obj, reason='admin locked account')
+            TrustAuditLog.objects.create(
+                user=obj,
+                event=TrustAuditLog.REVOKED_ALL,
+                detail=f'account locked by admin {request.user.username}',
+            )
+            logger.info('Trusted devices revoked: admin locked user=%s', obj.pk)
 
-        try:
-            message = _build_account_creation_message(obj, password)
-            message.send()
-        except Exception:
-            logger.exception('Failed to send credentials email to user=%s', getattr(obj, 'id', None))
-
-    # amazonq-ignore-next-line
-    def set_password_view(self, request, object_id):
+        # Send welcome email for brand-new users created via the admin
+        if is_new_user and getattr(obj, 'email', None):
+            password = (getattr(form, 'cleaned_data', {}) or {}).get('password1') or ''
+            if password:
+                try:
+                    message = _build_account_creation_message(obj, password)
+                    message.send()
+                except Exception:
+                    logger.exception('Failed to send credentials email to user=%s', getattr(obj, 'id', None))
         user = self.get_object(request, object_id)
         if not user:
             self.message_user(request, 'User not found.', level=messages.ERROR)
@@ -280,7 +291,12 @@ class UserAdmin(DjangoUserAdmin):
                     user.is_locked = False
                     user.save(update_fields=['must_change_password', 'is_locked'])
                     # Revoke all trusted devices when an admin resets the password
-                    TrustedDevice.revoke_all_for_user(user)
+                    TrustedDevice.revoke_all_for_user(user, reason='admin password reset')
+                    TrustAuditLog.objects.create(
+                        user=user,
+                        event=TrustAuditLog.REVOKED_ALL,
+                        detail=f'password reset by admin {request.user.username}',
+                    )
                     self.message_user(request, 'Password set successfully. The user will be required to change it on next login.', level=messages.SUCCESS)
                     return HttpResponseRedirect(reverse('admin:userManagement_user_change', args=[object_id]))
                 except Exception as e:
@@ -298,15 +314,6 @@ class UserAdmin(DjangoUserAdmin):
         from django.shortcuts import render
 
         return render(request, 'admin/user_set_password.html', context)
-
-    def save_model(self, request, obj, form, change):
-        if change and obj.pk:
-            original = User.objects.filter(pk=obj.pk).values('is_locked').first()
-            if original and not original['is_locked'] and obj.is_locked:
-                # Account is being locked — revoke all trusted devices immediately
-                TrustedDevice.revoke_all_for_user(obj)
-                logger.info('Trusted devices revoked: admin locked user=%s', obj.pk)
-        super().save_model(request, obj, form, change)
 
     def save_formset(self, request, form, formset, change):
         # Ensure UserRole.assigned_by is set to the admin performing the action

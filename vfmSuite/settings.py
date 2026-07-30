@@ -416,6 +416,10 @@ CELERY_BEAT_SCHEDULE = {
         'task': 'userManagement.tasks.purge_expired_trusted_devices',
         'schedule': 3600,  # runs once every hour
     },
+    'purge-old-mfa-resend-attempts': {
+        'task': 'userManagement.tasks.purge_old_mfa_resend_attempts',
+        'schedule': 3600,  # runs once every hour
+    },
 }
 
 LOGGING = {
