@@ -104,12 +104,30 @@ class TrustedDeviceExpiryTests(TestCase):
         device.refresh_from_db()
         self.assertTrue(device.is_revoked)
 
+    def test_expired_trusted_device_is_rejected_and_revoked(self):
+        raw_token = TrustedDevice.generate_token()
+        device = TrustedDevice.objects.create(
+            user=self.user,
+            token_hash=TrustedDevice.hash_token(raw_token),
+            user_agent='Mozilla/5.0',
+            expires_at=timezone.now() - timezone.timedelta(minutes=5),
+            is_revoked=False,
+        )
+
+        request = self.factory.get('/signin', HTTP_USER_AGENT='Mozilla/5.0')
+        request.COOKIES[TRUSTED_DEVICE_COOKIE_NAME] = raw_token
+
+        self.assertFalse(is_device_trusted(request, self.user))
+
+        device.refresh_from_db()
+        self.assertTrue(device.is_revoked)
+
 
 class SigninSecurityTests2(TestCase):
     def setUp(self):
         self.user = get_user_model().objects.create_user(
-            username='security-user-two',
-            email='security-user-two@example.com',
+            username='security-user',
+            email='security-user@example.com',
             first_name='Security',
             last_name='User',
             password='correct-horse-battery-staple',
@@ -122,7 +140,8 @@ class SigninSecurityTests2(TestCase):
             'next': 'https://attacker.example/phish',
         })
 
-        self.assertRedirects(response, reverse('vfmSuite_home'), fetch_redirect_response=False)
+        self.assertRedirects(response, reverse('mfa_verify'), fetch_redirect_response=False)
+        self.assertEqual(self.client.session['mfa_next_url'], reverse('vfmSuite_home'))
 
     def test_signin_allows_local_next_url(self):
         response = self.client.post(reverse('signin'), {
@@ -131,7 +150,8 @@ class SigninSecurityTests2(TestCase):
             'next': '/vfmBatchProcessing/',
         })
 
-        self.assertRedirects(response, '/vfmBatchProcessing/', fetch_redirect_response=False)
+        self.assertRedirects(response, reverse('mfa_verify'), fetch_redirect_response=False)
+        self.assertEqual(self.client.session['mfa_next_url'], '/vfmBatchProcessing/')
 
     def test_signout_requires_post(self):
         self.client.force_login(self.user)
