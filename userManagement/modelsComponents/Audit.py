@@ -147,6 +147,7 @@ class TrustedDevice(models.Model):
     # HMAC-SHA256 of the raw cookie token — raw token is never stored
     token_hash = models.CharField(max_length=64, unique=True, db_index=True)
     user_agent = models.CharField(max_length=500, blank=True)
+    fingerprint = models.CharField(max_length=64, blank=True, db_index=True)
     ip_address = models.GenericIPAddressField(null=True, blank=True)
     created_at = models.DateTimeField(default=timezone.now)
     expires_at = models.DateTimeField(db_index=True)

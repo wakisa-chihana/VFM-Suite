@@ -7,6 +7,7 @@ from django.contrib import admin, messages
 from django.core.mail import EmailMultiAlternatives
 from django.urls import reverse, path
 from django.http import HttpResponseRedirect
+from django.shortcuts import render
 from django.template.loader import render_to_string
 from django.utils import timezone
 from django.utils.html import format_html, strip_tags
@@ -236,6 +237,46 @@ class UserAdmin(DjangoUserAdmin):
         ]
         return custom_urls + urls
 
+    def set_password_view(self, request, object_id):
+        if not request.user.is_authenticated:
+            return HttpResponseRedirect(reverse('admin:login'))
+
+        user = self.get_object(request, object_id)
+        if not user:
+            self.message_user(request, 'User not found.', level=messages.ERROR)
+            return HttpResponseRedirect(reverse('admin:userManagement_user_changelist'))
+
+        if request.method == 'POST':
+            form = NoReuseSetPasswordForm(user, request.POST)
+            if form.is_valid():
+                try:
+                    PasswordHistory.objects.create(user=user, password=user.password)
+                except Exception:
+                    pass
+                form.save()
+                user.must_change_password = True
+                user.is_locked = False
+                user.save(update_fields=['must_change_password', 'is_locked'])
+                TrustedDevice.revoke_all_for_user(user, reason='admin password reset')
+                TrustAuditLog.objects.create(
+                    user=user,
+                    event=TrustAuditLog.REVOKED_ALL,
+                    detail=f'password reset by admin {request.user.username}',
+                )
+                self.message_user(request, 'Password set successfully. The user will be required to change it on next login.', level=messages.SUCCESS)
+                return HttpResponseRedirect(reverse('admin:userManagement_user_change', args=[object_id]))
+            self.message_user(request, 'Failed to set password.', level=messages.ERROR)
+
+        form = NoReuseSetPasswordForm(user)
+        context = dict(
+            self.admin_site.each_context(request),
+            title='Set password',
+            form=form,
+            user=user,
+            opts=self.model._meta,
+        )
+        return render(request, 'admin/user_set_password.html', context)
+
     def set_password_button(self, obj):
         if not obj:
             return ''
@@ -272,48 +313,6 @@ class UserAdmin(DjangoUserAdmin):
                     message.send()
                 except Exception:
                     logger.exception('Failed to send credentials email to user=%s', getattr(obj, 'id', None))
-        user = self.get_object(request, object_id)
-        if not user:
-            self.message_user(request, 'User not found.', level=messages.ERROR)
-            return HttpResponseRedirect(reverse('admin:userManagement_user_changelist'))
-
-        if request.method == 'POST':
-            form = NoReuseSetPasswordForm(user, request.POST)
-            if form.is_valid():
-                try:
-                    # Record current password to history before overwriting it
-                    try:
-                        PasswordHistory.objects.create(user=user, password=user.password)
-                    except Exception:
-                        pass  # table may not exist yet if migration is pending
-                    form.save()
-                    user.must_change_password = True
-                    user.is_locked = False
-                    user.save(update_fields=['must_change_password', 'is_locked'])
-                    # Revoke all trusted devices when an admin resets the password
-                    TrustedDevice.revoke_all_for_user(user, reason='admin password reset')
-                    TrustAuditLog.objects.create(
-                        user=user,
-                        event=TrustAuditLog.REVOKED_ALL,
-                        detail=f'password reset by admin {request.user.username}',
-                    )
-                    self.message_user(request, 'Password set successfully. The user will be required to change it on next login.', level=messages.SUCCESS)
-                    return HttpResponseRedirect(reverse('admin:userManagement_user_change', args=[object_id]))
-                except Exception as e:
-                    self.message_user(request, f'Failed to set password: {e}', level=messages.ERROR)
-        else:
-            form = NoReuseSetPasswordForm(user)
-
-        context = dict(
-            self.admin_site.each_context(request),
-            title='Set password',
-            form=form,
-            user=user,
-            opts=self.model._meta,
-        )
-        from django.shortcuts import render
-
-        return render(request, 'admin/user_set_password.html', context)
 
     def save_formset(self, request, form, formset, change):
         # Ensure UserRole.assigned_by is set to the admin performing the action
