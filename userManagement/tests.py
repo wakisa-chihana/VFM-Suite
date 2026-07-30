@@ -3,11 +3,12 @@ from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.core import mail
-from django.test import TestCase, override_settings
+from django.test import RequestFactory, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
 from .admin import UserCreationForm
+from .mfa import is_device_trusted
 from .modelsComponents.Audit import TRUSTED_DEVICE_COOKIE_NAME, TrustedDevice, _trusted_device_expiry_hours
 
 
@@ -47,10 +48,61 @@ class AdminUserCreationEmailTests(TestCase):
 
 
 class TrustedDeviceExpiryTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            username='trusted-device-user',
+            email='trusted-device-user@example.com',
+            first_name='Trusted',
+            last_name='Device',
+            password='correct-horse-battery-staple',
+        )
+        self.factory = RequestFactory()
+
     def test_trusted_device_expiry_helper_reads_environment_override(self):
         with mock.patch.dict(os.environ, {'TRUSTED_DEVICE_EXPIRY_HOURS': '8'}, clear=False):
             with override_settings(TRUSTED_DEVICE_EXPIRY_HOURS=None):
                 self.assertEqual(_trusted_device_expiry_hours(), 8)
+
+    def test_trusted_device_is_bound_to_browser_fingerprint(self):
+        raw_token = TrustedDevice.generate_token()
+        device = TrustedDevice.objects.create(
+            user=self.user,
+            token_hash=TrustedDevice.hash_token(raw_token),
+            user_agent='Mozilla/5.0',
+            expires_at=timezone.now() + timezone.timedelta(hours=1),
+            is_revoked=False,
+        )
+
+        request = self.factory.get('/signin', HTTP_USER_AGENT='Mozilla/5.0')
+        request.COOKIES[TRUSTED_DEVICE_COOKIE_NAME] = raw_token
+        self.assertTrue(is_device_trusted(request, self.user))
+
+        request = self.factory.get('/signin', HTTP_USER_AGENT='Mozilla/5.0 (different browser)')
+        request.COOKIES[TRUSTED_DEVICE_COOKIE_NAME] = raw_token
+        self.assertFalse(is_device_trusted(request, self.user))
+
+        device.refresh_from_db()
+        self.assertTrue(device.is_revoked)
+
+    def test_trusted_device_is_revoked_when_account_is_locked(self):
+        raw_token = TrustedDevice.generate_token()
+        device = TrustedDevice.objects.create(
+            user=self.user,
+            token_hash=TrustedDevice.hash_token(raw_token),
+            user_agent='Mozilla/5.0',
+            expires_at=timezone.now() + timezone.timedelta(hours=1),
+            is_revoked=False,
+        )
+
+        request = self.factory.get('/signin', HTTP_USER_AGENT='Mozilla/5.0')
+        request.COOKIES[TRUSTED_DEVICE_COOKIE_NAME] = raw_token
+        self.user.is_locked = True
+        self.user.save(update_fields=['is_locked'])
+
+        self.assertFalse(is_device_trusted(request, self.user))
+
+        device.refresh_from_db()
+        self.assertTrue(device.is_revoked)
 
 
 class SigninSecurityTests2(TestCase):

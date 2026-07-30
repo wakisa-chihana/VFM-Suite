@@ -1,3 +1,4 @@
+import hashlib
 import hmac
 import logging
 
@@ -85,6 +86,15 @@ def verify_mfa_token(user, code: str) -> bool:
     return True
 
 
+def _build_device_fingerprint(request) -> str:
+    """Produce a deterministic browser fingerprint from request headers."""
+    user_agent = (request.META.get('HTTP_USER_AGENT', '') or '')[:500].strip()
+    accept_language = (request.META.get('HTTP_ACCEPT_LANGUAGE', '') or '')[:200].strip()
+    accept = (request.META.get('HTTP_ACCEPT', '') or '')[:200].strip()
+    raw = f'{user_agent}\n{accept_language}\n{accept}'.encode('utf-8')
+    return hashlib.sha256(raw).hexdigest()
+
+
 def grant_trusted_device(response, request, user, *, trust_device: bool) -> None:
     """Issue a trusted-device cookie and persist its HMAC hash to the DB.
 
@@ -103,17 +113,19 @@ def grant_trusted_device(response, request, user, *, trust_device: bool) -> None
 
     ua = request.META.get('HTTP_USER_AGENT', '')[:500]
     ip = _client_ip(request)
+    fingerprint = _build_device_fingerprint(request)
     expiry_hours = _trusted_device_expiry_hours()
     expires_at = timezone.now() + timezone.timedelta(hours=expiry_hours)
 
     with transaction.atomic():
-        # Lock existing active records for this user+UA to prevent the race
-        # where two simultaneous logins both pass is_device_trusted and both
-        # try to create a new token.
+        # Lock existing active records for this browser fingerprint to prevent
+        # race conditions where concurrent logins from the same browser create
+        # duplicate trusted-device records.
         (
             user.trusted_devices
             .select_for_update()
-            .filter(is_revoked=False, user_agent=ua)
+            .filter(is_revoked=False)
+            .filter(fingerprint__in=[fingerprint, ''])
             .update(is_revoked=True)
         )
 
@@ -124,6 +136,7 @@ def grant_trusted_device(response, request, user, *, trust_device: bool) -> None
             user=user,
             token_hash=token_hash,
             user_agent=ua,
+            fingerprint=fingerprint,
             ip_address=ip,
             expires_at=expires_at,
         )
@@ -157,10 +170,6 @@ def is_device_trusted(request, user) -> bool:
     sessions — a user locked or deactivated after their last login must not
     be allowed to bypass MFA via a stale trusted cookie.
     """
-    # Re-validate account status — do not trust a cookie for a locked/inactive account
-    if not user.is_active or getattr(user, 'is_locked', False):
-        return False
-
     raw_token = request.COOKIES.get(TRUSTED_DEVICE_COOKIE_NAME, '')
     if not raw_token:
         return False
@@ -168,6 +177,7 @@ def is_device_trusted(request, user) -> bool:
     token_hash = TrustedDevice.hash_token(raw_token)
     ip = _client_ip(request)
     ua = request.META.get('HTTP_USER_AGENT', '')[:500]
+    fingerprint = _build_device_fingerprint(request)
 
     device = (
         TrustedDevice.objects
@@ -175,6 +185,20 @@ def is_device_trusted(request, user) -> bool:
         .first()
     )
     if device is None:
+        return False
+
+    # Re-validate account status — do not trust a cookie for a locked/inactive account
+    if not user.is_active or getattr(user, 'is_locked', False):
+        device.is_revoked = True
+        device.save(update_fields=['is_revoked'])
+        TrustAuditLog.objects.create(
+            user=user,
+            event=TrustAuditLog.REVOKED,
+            ip_address=ip,
+            user_agent=ua,
+            detail='account status invalidated trusted device',
+        )
+        logger.info('Trusted device revoked for user=%s due to account status change', user.pk)
         return False
 
     if not device.is_valid():
@@ -191,9 +215,27 @@ def is_device_trusted(request, user) -> bool:
         logger.info('Trusted device expired for user=%s', user.pk)
         return False
 
-    # Record usage — update last_used_at in-place (no new row needed)
+    if device.fingerprint and device.fingerprint != fingerprint:
+        device.is_revoked = True
+        device.save(update_fields=['is_revoked'])
+        TrustAuditLog.objects.create(
+            user=user,
+            event=TrustAuditLog.REVOKED,
+            ip_address=ip,
+            user_agent=ua,
+            detail='fingerprint mismatch',
+        )
+        logger.info('Trusted device revoked for user=%s due to fingerprint mismatch', user.pk)
+        return False
+
+    update_fields = []
+    if not device.fingerprint:
+        device.fingerprint = fingerprint
+        update_fields.append('fingerprint')
     device.last_used_at = timezone.now()
-    device.save(update_fields=['last_used_at'])
+    update_fields.append('last_used_at')
+    if update_fields:
+        device.save(update_fields=update_fields)
 
     TrustAuditLog.objects.create(
         user=user,
