@@ -19,6 +19,7 @@ from django.contrib import admin
 from django.urls import path, include
 from vfmSuite.views import favicon, home
 
+handler403 = 'vfmSuite.views.custom_403'
 handler404 = 'vfmSuite.views.custom_404'
 
 urlpatterns = [

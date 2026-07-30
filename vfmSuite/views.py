@@ -33,3 +33,7 @@ def favicon(request):
 
 def custom_404(request, exception):
     return render(request, 'errors/404-error.html', status=404)
+
+
+def custom_403(request, exception=None):
+    return render(request, 'errors/403-error.html', status=403)
