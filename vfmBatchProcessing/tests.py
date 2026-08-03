@@ -314,6 +314,36 @@ class BatchSupportingDocumentAccessTests(TestCase):
         self.assertEqual(response['Content-Disposition'], 'attachment; filename="supporting-document.txt"')
 
 
+class BatchDetailsPageAccessTests(TestCase):
+    def test_non_owner_can_view_batch_details_page(self):
+        creator = User.objects.create_user(
+            username='detailscreator',
+            email='detailscreator@example.com',
+            first_name='Details',
+            last_name='Creator',
+            password='pass12345',
+        )
+        viewer = User.objects.create_user(
+            username='detailsviewer',
+            email='detailsviewer@example.com',
+            first_name='Details',
+            last_name='Viewer',
+            password='pass12345',
+        )
+        batch = Batch.objects.create(
+            name='Shared details batch',
+            reference_number='BATCH-DETAILS-001',
+            created_by=creator,
+            status=Batch.Status.PROCESSING,
+        )
+
+        self.client.force_login(viewer)
+        response = self.client.get(reverse('vfmBatchProcessing:batch_transaction_details', kwargs={'batch_id': batch.id}))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotEqual(response.status_code, 403)
+
+
 class BatchNameGenerationTests(TestCase):
     def setUp(self):
         self.user = User.objects.create_user(

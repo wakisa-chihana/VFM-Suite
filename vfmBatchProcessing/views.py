@@ -1697,13 +1697,6 @@ def _get_safe_back_url(request, fallback_url):
 
 def _render_batch_transaction_details(request, batch_id, template_name):
     batch = get_object_or_404(Batch, id=batch_id)
-    if is_batch_approver(request.user) and batch.status != Batch.Status.DRAFT:
-        is_member = BatchApprovalMember.objects.filter(
-            approval_group__batch=batch,
-            user=request.user,
-        ).exists()
-        if not is_member and batch.created_by != request.user:
-            return HttpResponseForbidden("You don't have permission to view this batch")
 
     transactions = batch.transactions.order_by('row_number').all()
     approval_groups = batch.approval_groups.all().prefetch_related('members__user')
