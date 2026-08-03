@@ -2,6 +2,7 @@ import json
 import logging
 import re
 import threading
+from urllib.parse import quote
 
 from django.conf import settings
 from django.http import JsonResponse
@@ -81,10 +82,43 @@ class ApiSecurityMiddleware:
 
     def __call__(self, request):
         response = self.get_response(request)
+        response = self._normalize_unauthenticated_ajax_redirect(request, response)
         self._log_security_event(request, response)
         if self._is_api_response(request, response):
             self._sanitize_json_error(response)
         return response
+
+    def _is_json_like_request(self, request):
+        accepts = (request.headers.get('Accept') or '').lower()
+        requested_with = (request.headers.get('X-Requested-With') or '').lower()
+        return (
+            'application/json' in accepts
+            or requested_with == 'xmlhttprequest'
+            or request.path.startswith('/vfmBatchProcessing/api/')
+            or request.path.startswith('/vfmDigitalSystem/api/')
+            or request.path.startswith('/vfmBatchProcessing/authoriser/transactions/batch/data/')
+        )
+
+    def _normalize_unauthenticated_ajax_redirect(self, request, response):
+        user = getattr(request, 'user', None)
+        if getattr(user, 'is_authenticated', False):
+            return response
+        if response.status_code not in {301, 302, 303, 307, 308}:
+            return response
+        if not self._is_json_like_request(request):
+            return response
+
+        login_url = reverse('signin')
+        next_path = quote(request.get_full_path(), safe='/?:=&')
+        redirect_url = f'{login_url}?next={next_path}'
+        return JsonResponse(
+            {
+                'success': False,
+                'error': 'Session expired. Redirecting to sign in.',
+                'redirect_url': redirect_url,
+            },
+            status=401,
+        )
 
     def _is_api_response(self, request, response):
         content_type = response.get('Content-Type', '')

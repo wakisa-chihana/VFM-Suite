@@ -344,6 +344,30 @@ class BatchDetailsPageAccessTests(TestCase):
         self.assertNotEqual(response.status_code, 403)
 
 
+class SessionExpiryAjaxHandlingTests(TestCase):
+    def test_anonymous_batch_api_list_returns_401_json_redirect_payload(self):
+        response = self.client.get(
+            reverse('vfmBatchProcessing:api_batch_list'),
+            HTTP_ACCEPT='application/json',
+        )
+
+        self.assertEqual(response.status_code, 401)
+        payload = response.json()
+        self.assertFalse(payload['success'])
+        self.assertIn('redirect_url', payload)
+
+    def test_anonymous_authoriser_batch_data_returns_401_json_redirect_payload(self):
+        response = self.client.get(
+            reverse('vfmBatchProcessing:authoriser_batch_transactions_data'),
+            HTTP_ACCEPT='application/json',
+        )
+
+        self.assertEqual(response.status_code, 401)
+        payload = response.json()
+        self.assertFalse(payload['success'])
+        self.assertIn('redirect_url', payload)
+
+
 class BatchNameGenerationTests(TestCase):
     def setUp(self):
         self.user = User.objects.create_user(
