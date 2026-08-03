@@ -8,7 +8,7 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from .models import Batch, BatchApprovalGroup, BatchApprovalMember, BatchT24ResultRecord, BatchTransaction, GroupNotificationEmail
+from .models import Batch, BatchApprover, BatchApprovalGroup, BatchApprovalMember, BatchT24ResultRecord, BatchTransaction, GroupNotificationEmail
 from . import batch_services
 from .notifications import notify_batch_approval_otp
 from .t24_integration import (
@@ -91,6 +91,29 @@ class BatchCSVParserHeaderTests(TestCase):
         t24_csv = batch_services.build_t24_csv_text_from_transactions(transactions)
 
         self.assertEqual(t24_csv, '10049,8010889,1311550.5678,REF-DOROTHY-001\n')
+
+
+class BatchAuditEndpointTests(TestCase):
+    def test_audit_endpoint_uses_frontend_details_url_for_regular_user(self):
+        user = User.objects.create_user(username='audit-user', email='audit-user@example.com', password='pass12345')
+        batch = Batch.objects.create(name='Audit batch', reference_number='AUDIT-001', created_by=user)
+
+        self.client.force_login(user)
+        response = self.client.get(reverse('vfmBatchProcessing:api_batch_audit_logs', args=[batch.id]))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['batch']['details_url'], reverse('vfmBatchProcessing:batch_transaction_details', args=[batch.id]))
+
+    def test_audit_endpoint_uses_authoriser_frontend_details_url_for_approver(self):
+        user = User.objects.create_user(username='audit-approver', email='audit-approver@example.com', password='pass12345')
+        BatchApprover.objects.create(user=user, is_active=True)
+        batch = Batch.objects.create(name='Authoriser audit batch', reference_number='AUDIT-002', created_by=user)
+
+        self.client.force_login(user)
+        response = self.client.get(reverse('vfmBatchProcessing:api_batch_audit_logs', args=[batch.id]))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['batch']['details_url'], reverse('vfmBatchProcessing:authoriser_batch_transaction_details', args=[batch.id]))
 
 
 class T24ResultParserTests(TestCase):

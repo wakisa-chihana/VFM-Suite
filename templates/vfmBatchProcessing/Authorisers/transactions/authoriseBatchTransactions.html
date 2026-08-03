@@ -926,6 +926,21 @@
       overflow-y: auto;
       padding-right: 4px;
     }
+
+    /* Compact icon-only action buttons for the table Actions column */
+    .icon-action-btn {
+      width: 22px;
+      height: 22px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 5px;
+      flex-shrink: 0;
+      cursor: pointer;
+      transition: background .12s ease, transform .08s ease;
+    }
+    .icon-action-btn:active { transform: translateY(1px); }
+    .icon-action-btn svg { width: 12px; height: 12px; }
   </style>
 
   <div class="w-full select-none">
@@ -1204,14 +1219,14 @@
     <div class="overflow-x-hidden overflow-y-auto w-full" style="height:520px; max-height:520px;">
   <table class="table-fixed text-left border-collapse" style="width:100%;">
         <colgroup>
-          <col style="width:26%">
-          <col style="width:11%">
+          <col style="width:24%">
           <col style="width:10%">
-          <col style="width:10%">
-          <col style="width:13%">
-          <col style="width:10%">
-          <col style="width:11%">
           <col style="width:9%">
+          <col style="width:9%">
+          <col style="width:12%">
+          <col style="width:9%">
+          <col style="width:10%">
+          <col style="width:17%">
         </colgroup>
         <thead>
           <tr class="border-b border-zinc-200 dark:border-zinc-800">
@@ -1240,7 +1255,7 @@
             <td class="py-2 px-1.5"><div class="skel-line w-full"></div></td>
             <td class="py-2 px-1.5"><div class="skel-line w-4/5"></div></td>
             <td class="py-2 px-1.5"><div class="skel-line w-full"></div></td>
-            <td class="py-2 px-1.5"><div class="flex gap-1"><div class="skel-block w-10 h-5 rounded"></div><div class="skel-block w-10 h-5 rounded"></div></div></td>
+            <td class="py-2 px-1.5"><div class="flex gap-1"><div class="skel-block w-5 h-5 rounded"></div><div class="skel-block w-5 h-5 rounded"></div><div class="skel-block w-5 h-5 rounded"></div></div></td>
           </tr>
           {% endfor %}
         </tbody>
@@ -1262,14 +1277,14 @@
     <div class="overflow-x-hidden overflow-y-auto w-full" style="height:620px; max-height:620px;" id="tableScroll">
   <table class="table-fixed text-left border-collapse" style="width:100%;">
         <colgroup>
-          <col style="width:26%">
-          <col style="width:11%">
+          <col style="width:24%">
           <col style="width:10%">
-          <col style="width:10%">
-          <col style="width:13%">
-          <col style="width:10%">
-          <col style="width:11%">
           <col style="width:9%">
+          <col style="width:9%">
+          <col style="width:12%">
+          <col style="width:9%">
+          <col style="width:10%">
+          <col style="width:17%">
         </colgroup>
         <thead class="sticky top-0 z-10 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-sm">
           <tr class="border-b border-zinc-200 dark:border-zinc-800 text-[11px] font-medium text-zinc-800 dark:text-white">
@@ -1830,6 +1845,30 @@
         return match ? decodeURIComponent(match[1]) : '';
       }
 
+      const LOGIN_URL = "{% url 'signin' %}";
+
+      async function fetchWithSessionGuard(url, options = {}) {
+        const response = await fetch(url, options);
+        const responsePath = response.url ? new URL(response.url, window.location.origin).pathname : '';
+        const loginPath = new URL(LOGIN_URL, window.location.origin).pathname;
+        const contentType = (response.headers.get('content-type') || '').toLowerCase();
+        const looksLikeLoginPage = contentType.includes('text/html') && (response.redirected || responsePath === loginPath);
+
+        if (response.status === 401 || looksLikeLoginPage) {
+          let redirectUrl = `${LOGIN_URL}?next=${encodeURIComponent(window.location.pathname + window.location.search)}`;
+          try {
+            const payload = await response.clone().json();
+            if (payload && payload.redirect_url) redirectUrl = payload.redirect_url;
+          } catch (_err) {
+            // Ignore parse issues and use fallback redirect URL.
+          }
+          window.location.href = redirectUrl;
+          throw new Error('Session expired. Redirecting to sign in.');
+        }
+
+        return response;
+      }
+
       async function handleApprove(batchId) {
         const batch = filteredBatches.find(b => b.id === batchId);
         if (!batch || batch.myActionStatus !== 'awaiting-me') return;
@@ -1968,7 +2007,7 @@
         async function sendOtp() {
           setBtnLoading(confirmBtn, true, '');
           try {
-            const res = await fetch(`/vfmBatchProcessing/api/batches/${batchId}/request-otp/`, {
+            const res = await fetchWithSessionGuard(`/vfmBatchProcessing/api/batches/${batchId}/request-otp/`, {
               method: 'POST',
               headers: { 'X-CSRFToken': getCsrfToken(), 'Accept': 'application/json' },
             });
@@ -1992,7 +2031,7 @@
           clearOtpError();
           setBtnLoading(confirmBtn, true, '');
           try {
-            const vRes = await fetch(`/vfmBatchProcessing/api/batches/${batchId}/verify-otp/`, {
+            const vRes = await fetchWithSessionGuard(`/vfmBatchProcessing/api/batches/${batchId}/verify-otp/`, {
               method: 'POST',
               headers: { 'X-CSRFToken': getCsrfToken(), 'Content-Type': 'application/json', 'Accept': 'application/json' },
               body: JSON.stringify({ otp: code }),
@@ -2004,7 +2043,7 @@
               clearOtpBoxes();
               return;
             }
-            const aRes = await fetch(`/vfmBatchProcessing/api/batches/${batchId}/approve/`, {
+            const aRes = await fetchWithSessionGuard(`/vfmBatchProcessing/api/batches/${batchId}/approve/`, {
               method: 'POST',
               headers: { 'X-CSRFToken': getCsrfToken(), 'Accept': 'application/json', 'Content-Type': 'application/json' },
               body: JSON.stringify({ approval_token: vData.approval_token }),
@@ -2031,7 +2070,7 @@
           setBtnLoading(resendBtn, true, '');
           clearOtpError();
           try {
-            const res = await fetch(`/vfmBatchProcessing/api/batches/${batchId}/request-otp/`, {
+            const res = await fetchWithSessionGuard(`/vfmBatchProcessing/api/batches/${batchId}/request-otp/`, {
               method: 'POST',
               headers: { 'X-CSRFToken': getCsrfToken(), 'Accept': 'application/json' },
             });
@@ -2067,7 +2106,7 @@
         if (!confirmed) return;
 
         try {
-          const response = await fetch(`/vfmBatchProcessing/api/batches/${batchId}/reject/`, {
+          const response = await fetchWithSessionGuard(`/vfmBatchProcessing/api/batches/${batchId}/reject/`, {
             method: 'POST',
             headers: {
               'X-CSRFToken': getCsrfToken(),
@@ -2125,7 +2164,7 @@
           activeContainer.classList.remove('batch-view-soft-refresh-done');
         }
         try {
-          const response = await fetch(`/vfmBatchProcessing/authoriser/transactions/batch/data/?${params.toString()}`, { headers: { 'Accept': 'application/json' }, signal: authoriserListAbortController.signal });
+          const response = await fetchWithSessionGuard(`/vfmBatchProcessing/authoriser/transactions/batch/data/?${params.toString()}`, { headers: { 'Accept': 'application/json' }, signal: authoriserListAbortController.signal });
           if (requestId !== authoriserListRequestSeq) return;
           const payload = await response.json().catch(() => ({}));
           if (!response.ok || !payload.success) throw new Error(payload.error || 'Could not refresh the batch list.');
@@ -2289,11 +2328,18 @@
         <td class="py-2 px-1.5 overflow-hidden">
           <span class="block truncate text-[10px] text-zinc-500 dark:text-zinc-400" title="${escapeHtml(formatDateTime(batch.date))}">${escapeHtml(formatDateTime(batch.date))}</span>
         </td>
-        <td class="py-2 px-1.5 overflow-hidden">
-          <div class="flex flex-wrap gap-1">
-            <button class="audit-btn px-1.5 py-0.5 text-[9px] font-medium rounded bg-zinc-100 hover:bg-zinc-200 text-zinc-600 dark:bg-zinc-800 dark:hover:bg-zinc-700 dark:text-zinc-300 cursor-pointer whitespace-nowrap" data-batch-id="${batch.id}">Audit</button>
+        <td class="py-2 px-1.5">
+          <div class="flex items-center gap-1 flex-nowrap">
+            <button class="icon-action-btn audit-btn bg-zinc-100 hover:bg-zinc-200 text-zinc-600 dark:bg-zinc-800 dark:hover:bg-zinc-700 dark:text-zinc-300" data-batch-id="${batch.id}" title="Audit" aria-label="View audit trail">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l2.5 2.5M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>
+            </button>
             ${batch.myActionStatus === 'awaiting-me'
-              ? `<button class="approve-btn px-1.5 py-0.5 text-[9px] font-medium rounded bg-green-600 hover:bg-green-700 text-white cursor-pointer whitespace-nowrap" data-batch-id="${batch.id}">Approve</button><button class="reject-btn px-1.5 py-0.5 text-[9px] font-medium rounded bg-red-600 hover:bg-red-700 text-white cursor-pointer whitespace-nowrap" data-batch-id="${batch.id}">Reject</button>`
+              ? `<button class="icon-action-btn approve-btn bg-green-600 hover:bg-green-700 text-white" data-batch-id="${batch.id}" title="Approve" aria-label="Approve batch">
+                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>
+                 </button>
+                 <button class="icon-action-btn reject-btn bg-red-600 hover:bg-red-700 text-white" data-batch-id="${batch.id}" title="Reject" aria-label="Reject batch">
+                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                 </button>`
               : `<span class="px-1.5 py-0.5 text-[9px] font-medium rounded bg-zinc-100 text-zinc-400 dark:bg-zinc-800 dark:text-zinc-500 whitespace-nowrap">${batch.myActionStatus === 'approved' ? 'Approved' : batch.myActionStatus === 'draft' ? 'Draft' : 'Pending'}</span>`
             }
           </div>
@@ -2698,7 +2744,7 @@
           return;
         }
         try {
-          const response = await fetch(`/vfmBatchProcessing/authoriser/transactions/batch/data/${batchId}/`, { headers: { 'Accept': 'application/json' } });
+          const response = await fetchWithSessionGuard(`/vfmBatchProcessing/authoriser/transactions/batch/data/${batchId}/`, { headers: { 'Accept': 'application/json' } });
           const payload = await response.json().catch(() => ({}));
           if (!response.ok || !payload.success) throw new Error(payload.error || 'Unable to update changed batch.');
           const normalized = normalizeBatch(payload.batch);
@@ -2734,7 +2780,7 @@
         if (body) body.innerHTML = '<div class="text-zinc-400">Loading audit events…</div>';
         viewAll?.classList.add('hidden');
         try {
-          const response = await fetch(`/vfmBatchProcessing/api/batches/${batchId}/audit/`, { headers: { 'Accept': 'application/json' } });
+          const response = await fetchWithSessionGuard(`/vfmBatchProcessing/api/batches/${batchId}/audit/`, { headers: { 'Accept': 'application/json' } });
           const payload = await response.json().catch(() => ({}));
           if (!response.ok || !payload.success) throw new Error(payload.error || 'Unable to load audit events.');
           if (title) title.textContent = `${payload.batch.name} — ${payload.batch.reference_number}`;
