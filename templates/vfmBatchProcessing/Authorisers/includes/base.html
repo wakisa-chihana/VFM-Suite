@@ -390,6 +390,35 @@
     document.head.appendChild(prefetch);
     link.dataset.prefetched = '1';
   }, { passive: true });
+
+  (function installSessionExpiryFetchGuard() {
+    if (!window.fetch || window.__vfmSessionFetchGuardInstalled) return;
+    window.__vfmSessionFetchGuardInstalled = true;
+
+    const signinUrl = "{% url 'signin' %}";
+    const signinPath = new URL(signinUrl, window.location.origin).pathname;
+    const originalFetch = window.fetch.bind(window);
+
+    window.fetch = async function guardedFetch(url, options) {
+      const response = await originalFetch(url, options);
+      const responsePath = response.url ? new URL(response.url, window.location.origin).pathname : '';
+      const contentType = (response.headers.get('content-type') || '').toLowerCase();
+      const looksLikeSigninHtml = contentType.includes('text/html') && (response.redirected || responsePath === signinPath);
+
+      if (response.status === 401 || looksLikeSigninHtml) {
+        let redirectUrl = `${signinUrl}?next=${encodeURIComponent(window.location.pathname + window.location.search)}`;
+        try {
+          const payload = await response.clone().json();
+          if (payload && payload.redirect_url) redirectUrl = payload.redirect_url;
+        } catch (_err) {
+          // Ignore parse issues and use fallback redirect URL.
+        }
+        window.location.href = redirectUrl;
+      }
+
+      return response;
+    };
+  })();
 </script>
 
 <script src="{% static 'vfmBatchProcessing/assets/js/authoriser-header-search.js' %}"></script>

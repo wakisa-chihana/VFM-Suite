@@ -289,20 +289,45 @@
     return tokenElement ? tokenElement.content : '';
   }
 
-  const originalFetch = window.fetch;
-  window.fetch = function(url, options = {}) {
-    const method = (options.method || 'GET').toUpperCase();
-    if (['POST', 'PUT', 'DELETE', 'PATCH'].includes(method)) {
-      const token = getCSRFToken();
-      if (options.headers instanceof Headers) {
-        if (!options.headers.has('X-CSRFToken')) options.headers.set('X-CSRFToken', token);
-      } else {
-        options.headers = { ...(options.headers || {}) };
-        if (!options.headers['X-CSRFToken']) options.headers['X-CSRFToken'] = token;
+  (function installGlobalFetchGuards() {
+    if (!window.fetch || window.__vfmSessionFetchGuardInstalled) return;
+    window.__vfmSessionFetchGuardInstalled = true;
+
+    const signinUrl = "{% url 'signin' %}";
+    const signinPath = new URL(signinUrl, window.location.origin).pathname;
+    const originalFetch = window.fetch.bind(window);
+
+    window.fetch = async function(url, options = {}) {
+      const method = (options.method || 'GET').toUpperCase();
+      if (['POST', 'PUT', 'DELETE', 'PATCH'].includes(method)) {
+        const token = getCSRFToken();
+        if (options.headers instanceof Headers) {
+          if (!options.headers.has('X-CSRFToken')) options.headers.set('X-CSRFToken', token);
+        } else {
+          options.headers = { ...(options.headers || {}) };
+          if (!options.headers['X-CSRFToken']) options.headers['X-CSRFToken'] = token;
+        }
       }
-    }
-    return originalFetch.call(this, url, options);
-  };
+
+      const response = await originalFetch(url, options);
+      const responsePath = response.url ? new URL(response.url, window.location.origin).pathname : '';
+      const contentType = (response.headers.get('content-type') || '').toLowerCase();
+      const looksLikeSigninHtml = contentType.includes('text/html') && (response.redirected || responsePath === signinPath);
+
+      if (response.status === 401 || looksLikeSigninHtml) {
+        let redirectUrl = `${signinUrl}?next=${encodeURIComponent(window.location.pathname + window.location.search)}`;
+        try {
+          const payload = await response.clone().json();
+          if (payload && payload.redirect_url) redirectUrl = payload.redirect_url;
+        } catch (_err) {
+          // Ignore parse issues and use fallback redirect URL.
+        }
+        window.location.href = redirectUrl;
+      }
+
+      return response;
+    };
+  })();
 
   (function setActiveNavigation() {
     const currentPath = window.location.pathname;
