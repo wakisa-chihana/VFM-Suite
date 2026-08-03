@@ -3,12 +3,13 @@ from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.core import mail
+from django.http import HttpResponse
 from django.test import RequestFactory, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
 from .admin import UserCreationForm
-from .mfa import is_device_trusted
+from .mfa import grant_trusted_device, is_device_trusted, issue_mfa_token
 from .modelsComponents.Audit import TRUSTED_DEVICE_COOKIE_NAME, TrustedDevice, _trusted_device_expiry_hours
 
 
@@ -122,6 +123,27 @@ class TrustedDeviceExpiryTests(TestCase):
         device.refresh_from_db()
         self.assertTrue(device.is_revoked)
 
+    def test_trusted_device_survives_accept_header_changes(self):
+        issue_request = self.factory.post(
+            '/mfa/',
+            HTTP_USER_AGENT='Mozilla/5.0',
+            HTTP_ACCEPT_LANGUAGE='en-US,en;q=0.9',
+            HTTP_ACCEPT='text/html,application/xhtml+xml',
+        )
+        response = HttpResponse('ok')
+        grant_trusted_device(response, issue_request, self.user, trust_device=True)
+
+        raw_token = response.cookies[TRUSTED_DEVICE_COOKIE_NAME].value
+        verify_request = self.factory.post(
+            '/signin-ajax/',
+            HTTP_USER_AGENT='Mozilla/5.0',
+            HTTP_ACCEPT_LANGUAGE='en-US,en;q=0.9',
+            HTTP_ACCEPT='application/json',
+        )
+        verify_request.COOKIES[TRUSTED_DEVICE_COOKIE_NAME] = raw_token
+
+        self.assertTrue(is_device_trusted(verify_request, self.user))
+
 
 class SigninSecurityTests2(TestCase):
     def setUp(self):
@@ -183,3 +205,18 @@ class SigninSecurityTests2(TestCase):
         self.assertRedirects(response, reverse('signin'), fetch_redirect_response=False)
         trusted_device.refresh_from_db()
         self.assertFalse(trusted_device.is_revoked)
+
+    def test_mfa_success_auto_grants_trusted_device_cookie(self):
+        self.client.post(reverse('signin'), {
+            'username': 'security-user',
+            'password': 'correct-horse-battery-staple',
+        })
+        token, raw_code = issue_mfa_token(self.user)
+
+        response = self.client.post(reverse('mfa_verify'), {
+            'mfa_code': raw_code,
+            'next': reverse('vfmSuite_home'),
+        })
+
+        self.assertEqual(response.status_code, 302)
+        self.assertIn(TRUSTED_DEVICE_COOKIE_NAME, response.cookies)

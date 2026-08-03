@@ -90,8 +90,10 @@ def _build_device_fingerprint(request) -> str:
     """Produce a deterministic browser fingerprint from request headers."""
     user_agent = (request.META.get('HTTP_USER_AGENT', '') or '')[:500].strip()
     accept_language = (request.META.get('HTTP_ACCEPT_LANGUAGE', '') or '')[:200].strip()
-    accept = (request.META.get('HTTP_ACCEPT', '') or '')[:200].strip()
-    raw = f'{user_agent}\n{accept_language}\n{accept}'.encode('utf-8')
+    # Keep fingerprint inputs stable across normal form posts and AJAX requests.
+    # The Accept header is intentionally excluded because it varies by caller
+    # (e.g., text/html vs application/json) and causes false mismatch revocations.
+    raw = f'{user_agent}\n{accept_language}'.encode('utf-8')
     return hashlib.sha256(raw).hexdigest()
 
 

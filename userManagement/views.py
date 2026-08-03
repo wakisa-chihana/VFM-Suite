@@ -258,16 +258,10 @@ def mfa_verify(request):
             return redirect('signin')
         request.session['mfa_attempts'] = attempts
 
-        # Capture trust-device preference before verifying the code so it is
-        # available even if we need to re-render the form on error.
-        trust_device = request.POST.get('trust_device') == 'on'
-        request.session['mfa_trust_device'] = trust_device
-
         code = request.POST.get('mfa_code', '').strip().upper()
         if verify_mfa_token(user, code):
             remember_me = request.session.get('mfa_remember_me', False)
-            trust_device = request.session.get('mfa_trust_device', False)
-            for key in ('mfa_user_pk', 'mfa_remember_me', 'mfa_next_url', 'mfa_attempts', 'mfa_trust_device'):
+            for key in ('mfa_user_pk', 'mfa_remember_me', 'mfa_next_url', 'mfa_attempts'):
                 request.session.pop(key, None)
             login(request, user)
             if not remember_me:
@@ -275,7 +269,7 @@ def mfa_verify(request):
             if user.is_superuser:
                 request.session['admin_mfa_verified'] = True
             response = redirect(next_url)
-            grant_trusted_device(response, request, user, trust_device=trust_device)
+            grant_trusted_device(response, request, user, trust_device=True)
             return response
         error = 'Invalid or expired code. Please try again.'
     
