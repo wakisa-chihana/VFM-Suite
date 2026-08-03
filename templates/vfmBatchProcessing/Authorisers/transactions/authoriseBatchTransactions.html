@@ -1757,11 +1757,12 @@
       }
 
       function getMyActionDisplay(status) {
-        if (status === 'awaiting-me') return '<span class="inline-flex items-center px-2 py-0.5 text-[10px] font-medium rounded-md bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-400 animate-pulse">Requires Your Approval</span>';
-        if (status === 'approved') return '<span class="inline-flex items-center px-2 py-0.5 text-[10px] font-medium rounded-md bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-400">You Approved</span>';
-        if (status === 'pending-other') return '<span class="inline-flex items-center px-2 py-0.5 text-[10px] font-medium rounded-md bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-400">Awaiting Other</span>';
-        if (status === 'rejected') return '<span class="inline-flex items-center px-2 py-0.5 text-[10px] font-medium rounded-md bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400">Rejected</span>';
-        if (status === 'draft') return '<span class="inline-flex items-center px-2 py-0.5 text-[10px] font-medium rounded-md bg-slate-100 text-slate-700 dark:bg-slate-900/40 dark:text-slate-400">Draft</span>';
+        const base = 'inline-flex items-center max-w-full px-2 py-0.5 text-[10px] font-medium rounded-md truncate whitespace-nowrap';
+        if (status === 'awaiting-me') return `<span class="${base} bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-400 animate-pulse" title="Requires Your Approval">Requires Your Approval</span>`;
+        if (status === 'approved') return `<span class="${base} bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-400" title="You Approved">You Approved</span>`;
+        if (status === 'pending-other') return `<span class="${base} bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-400" title="Awaiting Other">Awaiting Other</span>`;
+        if (status === 'rejected') return `<span class="${base} bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400" title="Rejected">Rejected</span>`;
+        if (status === 'draft') return `<span class="${base} bg-slate-100 text-slate-700 dark:bg-slate-900/40 dark:text-slate-400" title="Draft">Draft</span>`;
         return '';
       }
 
@@ -1827,30 +1828,6 @@
       function getCsrfToken() {
         const match = document.cookie.match(/(?:^|; )csrftoken=([^;]*)/);
         return match ? decodeURIComponent(match[1]) : '';
-      }
-
-      const LOGIN_URL = "{% url 'signin' %}";
-
-      async function fetchWithSessionGuard(url, options = {}) {
-        const response = await fetch(url, options);
-        const responsePath = response.url ? new URL(response.url, window.location.origin).pathname : '';
-        const loginPath = new URL(LOGIN_URL, window.location.origin).pathname;
-        const contentType = (response.headers.get('content-type') || '').toLowerCase();
-        const looksLikeLoginPage = contentType.includes('text/html') && (response.redirected || responsePath === loginPath);
-
-        if (response.status === 401 || looksLikeLoginPage) {
-          let redirectUrl = `${LOGIN_URL}?next=${encodeURIComponent(window.location.pathname + window.location.search)}`;
-          try {
-            const payload = await response.clone().json();
-            if (payload && payload.redirect_url) redirectUrl = payload.redirect_url;
-          } catch (_err) {
-            // Ignore parse issues and use fallback redirect URL.
-          }
-          window.location.href = redirectUrl;
-          throw new Error('Session expired. Redirecting to sign in.');
-        }
-
-        return response;
       }
 
       async function handleApprove(batchId) {
@@ -1991,7 +1968,7 @@
         async function sendOtp() {
           setBtnLoading(confirmBtn, true, '');
           try {
-            const res = await fetchWithSessionGuard(`/vfmBatchProcessing/api/batches/${batchId}/request-otp/`, {
+            const res = await fetch(`/vfmBatchProcessing/api/batches/${batchId}/request-otp/`, {
               method: 'POST',
               headers: { 'X-CSRFToken': getCsrfToken(), 'Accept': 'application/json' },
             });
@@ -2015,7 +1992,7 @@
           clearOtpError();
           setBtnLoading(confirmBtn, true, '');
           try {
-            const vRes = await fetchWithSessionGuard(`/vfmBatchProcessing/api/batches/${batchId}/verify-otp/`, {
+            const vRes = await fetch(`/vfmBatchProcessing/api/batches/${batchId}/verify-otp/`, {
               method: 'POST',
               headers: { 'X-CSRFToken': getCsrfToken(), 'Content-Type': 'application/json', 'Accept': 'application/json' },
               body: JSON.stringify({ otp: code }),
@@ -2027,7 +2004,7 @@
               clearOtpBoxes();
               return;
             }
-            const aRes = await fetchWithSessionGuard(`/vfmBatchProcessing/api/batches/${batchId}/approve/`, {
+            const aRes = await fetch(`/vfmBatchProcessing/api/batches/${batchId}/approve/`, {
               method: 'POST',
               headers: { 'X-CSRFToken': getCsrfToken(), 'Accept': 'application/json', 'Content-Type': 'application/json' },
               body: JSON.stringify({ approval_token: vData.approval_token }),
@@ -2054,7 +2031,7 @@
           setBtnLoading(resendBtn, true, '');
           clearOtpError();
           try {
-            const res = await fetchWithSessionGuard(`/vfmBatchProcessing/api/batches/${batchId}/request-otp/`, {
+            const res = await fetch(`/vfmBatchProcessing/api/batches/${batchId}/request-otp/`, {
               method: 'POST',
               headers: { 'X-CSRFToken': getCsrfToken(), 'Accept': 'application/json' },
             });
@@ -2090,7 +2067,7 @@
         if (!confirmed) return;
 
         try {
-          const response = await fetchWithSessionGuard(`/vfmBatchProcessing/api/batches/${batchId}/reject/`, {
+          const response = await fetch(`/vfmBatchProcessing/api/batches/${batchId}/reject/`, {
             method: 'POST',
             headers: {
               'X-CSRFToken': getCsrfToken(),
@@ -2148,7 +2125,7 @@
           activeContainer.classList.remove('batch-view-soft-refresh-done');
         }
         try {
-          const response = await fetchWithSessionGuard(`/vfmBatchProcessing/authoriser/transactions/batch/data/?${params.toString()}`, { headers: { 'Accept': 'application/json' }, signal: authoriserListAbortController.signal });
+          const response = await fetch(`/vfmBatchProcessing/authoriser/transactions/batch/data/?${params.toString()}`, { headers: { 'Accept': 'application/json' }, signal: authoriserListAbortController.signal });
           if (requestId !== authoriserListRequestSeq) return;
           const payload = await response.json().catch(() => ({}));
           if (!response.ok || !payload.success) throw new Error(payload.error || 'Could not refresh the batch list.');
@@ -2312,12 +2289,12 @@
         <td class="py-2 px-1.5 overflow-hidden">
           <span class="block truncate text-[10px] text-zinc-500 dark:text-zinc-400" title="${escapeHtml(formatDateTime(batch.date))}">${escapeHtml(formatDateTime(batch.date))}</span>
         </td>
-        <td class="py-2 px-1.5">
-          <div class="flex gap-1">
-            <button class="audit-btn px-1.5 py-0.5 text-[9px] font-medium rounded bg-zinc-100 hover:bg-zinc-200 text-zinc-600 dark:bg-zinc-800 dark:hover:bg-zinc-700 dark:text-zinc-300 cursor-pointer" data-batch-id="${batch.id}">Audit</button>
+        <td class="py-2 px-1.5 overflow-hidden">
+          <div class="flex flex-wrap gap-1">
+            <button class="audit-btn px-1.5 py-0.5 text-[9px] font-medium rounded bg-zinc-100 hover:bg-zinc-200 text-zinc-600 dark:bg-zinc-800 dark:hover:bg-zinc-700 dark:text-zinc-300 cursor-pointer whitespace-nowrap" data-batch-id="${batch.id}">Audit</button>
             ${batch.myActionStatus === 'awaiting-me'
-              ? `<button class="approve-btn px-1.5 py-0.5 text-[9px] font-medium rounded bg-green-600 hover:bg-green-700 text-white cursor-pointer" data-batch-id="${batch.id}">Approve</button><button class="reject-btn px-1.5 py-0.5 text-[9px] font-medium rounded bg-red-600 hover:bg-red-700 text-white cursor-pointer" data-batch-id="${batch.id}">Reject</button>`
-              : `<span class="px-1.5 py-0.5 text-[9px] font-medium rounded bg-zinc-100 text-zinc-400 dark:bg-zinc-800 dark:text-zinc-500">${batch.myActionStatus === 'approved' ? 'Approved' : batch.myActionStatus === 'draft' ? 'Draft' : 'Pending'}</span>`
+              ? `<button class="approve-btn px-1.5 py-0.5 text-[9px] font-medium rounded bg-green-600 hover:bg-green-700 text-white cursor-pointer whitespace-nowrap" data-batch-id="${batch.id}">Approve</button><button class="reject-btn px-1.5 py-0.5 text-[9px] font-medium rounded bg-red-600 hover:bg-red-700 text-white cursor-pointer whitespace-nowrap" data-batch-id="${batch.id}">Reject</button>`
+              : `<span class="px-1.5 py-0.5 text-[9px] font-medium rounded bg-zinc-100 text-zinc-400 dark:bg-zinc-800 dark:text-zinc-500 whitespace-nowrap">${batch.myActionStatus === 'approved' ? 'Approved' : batch.myActionStatus === 'draft' ? 'Draft' : 'Pending'}</span>`
             }
           </div>
         </td>
@@ -2388,25 +2365,25 @@
           card.title = 'Click to view full batch details';
           card.style.animationDelay = `${visibleIdx * 0.03}s`;
           card.innerHTML = `
-        <div class="flex justify-between items-start">
-          <div class="flex items-center gap-2">
+        <div class="flex justify-between items-start gap-2">
+          <div class="flex items-center gap-2 min-w-0 flex-1">
             ${getBatchIconMarkup(batch, 'lg')}
-            <div><a href="${batch.details_url}" class="font-semibold text-sm text-zinc-900 dark:text-white hover:text-orange-600 dark:hover:text-orange-400" onclick="event.stopPropagation()">${batch.name}</a><div class="text-[10px] text-zinc-500">${batch.ref}</div></div>
+            <div class="min-w-0 flex-1"><a href="${batch.details_url}" class="block truncate font-semibold text-sm text-zinc-900 dark:text-white hover:text-orange-600 dark:hover:text-orange-400" title="${escapeHtml(batch.name)}" onclick="event.stopPropagation()">${escapeHtml(batch.name)}</a><div class="truncate text-[10px] text-zinc-500" title="${escapeHtml(batch.ref)}">${escapeHtml(batch.ref)}</div></div>
           </div>
-          <div class="flex flex-col items-end gap-1">
+          <div class="flex flex-col items-end gap-1 flex-shrink-0">
             ${getBatchStatusDisplay(batch.batchStatus)}
           </div>
         </div>
         ${batch.batchStatus === 'completed' ? `<div class="mt-3 rounded-lg bg-gradient-to-b from-orange-500 via-orange-600 to-orange-700 border border-orange-700 px-3 py-2 text-white shadow-[0_4px_10px_rgba(234,88,12,.22),inset_0_1px_0_rgba(255,255,255,.32)]"><div class="flex items-center justify-between gap-2"><span class="text-[9px] font-black uppercase tracking-wider">Completed Amount</span><span class="text-[11px] font-black">${batch.completed_amount || batch.completed_success_amount || batch.amount}</span></div><div class="mt-0.5 text-[8px] text-orange-100">Batch: ${batch.batch_amount || batch.amount}</div></div>` : ''}
         <div class="mt-2 grid grid-cols-2 gap-1 text-[11px]">
-          <div><span class="text-zinc-500">Amount:</span><span class="font-medium ml-1 ${batch.batchStatus === 'completed' ? 'text-orange-700 dark:text-orange-300 font-black' : 'text-zinc-900 dark:text-white'}">${batch.batchStatus === 'completed' ? (batch.completed_amount || batch.completed_success_amount || batch.amount) : batch.amount}</span></div>
-          <div><span class="text-zinc-500">Type:</span><span class="ml-1 text-zinc-700 dark:text-zinc-300">${batch.typeLabel}</span></div>
-          <div><span class="text-zinc-500">Created:</span><span class="ml-1 text-zinc-700 dark:text-zinc-300">${formatDateTime(batch.date)}</span></div>
-          <div><span class="text-zinc-500">Creator:</span><span class="ml-1 text-zinc-700 dark:text-zinc-300">${batch.creator}</span></div>
+          <div class="min-w-0 truncate" title="${escapeHtml(String(batch.batchStatus === 'completed' ? (batch.completed_amount || batch.completed_success_amount || batch.amount) : batch.amount))}"><span class="text-zinc-500">Amount:</span><span class="font-medium ml-1 ${batch.batchStatus === 'completed' ? 'text-orange-700 dark:text-orange-300 font-black' : 'text-zinc-900 dark:text-white'}">${escapeHtml(String(batch.batchStatus === 'completed' ? (batch.completed_amount || batch.completed_success_amount || batch.amount) : batch.amount))}</span></div>
+          <div class="min-w-0 truncate" title="${escapeHtml(batch.typeLabel)}"><span class="text-zinc-500">Type:</span><span class="ml-1 text-zinc-700 dark:text-zinc-300">${escapeHtml(batch.typeLabel)}</span></div>
+          <div class="min-w-0 truncate" title="${escapeHtml(formatDateTime(batch.date))}"><span class="text-zinc-500">Created:</span><span class="ml-1 text-zinc-700 dark:text-zinc-300">${escapeHtml(formatDateTime(batch.date))}</span></div>
+          <div class="min-w-0 truncate" title="${escapeHtml(batch.creator)}"><span class="text-zinc-500">Creator:</span><span class="ml-1 text-zinc-700 dark:text-zinc-300">${escapeHtml(batch.creator)}</span></div>
         </div>
         <div class="mt-2 flex justify-between items-center gap-2">
-          <div>${getMyActionDisplay(batch.myActionStatus)}</div>
-          <div class="flex items-center gap-1 auth-trigger cursor-pointer hover:bg-orange-50 dark:hover:bg-orange-900/10 rounded p-0.5 transition-colors" data-batch-id="${batch.id}"><div class="flex -space-x-1">${renderAuthorizerInitials(batch)}</div><span class="text-[10px] text-zinc-400 dark:text-zinc-500 font-medium">${groupProgress}</span></div>
+          <div class="min-w-0 flex-1">${getMyActionDisplay(batch.myActionStatus)}</div>
+          <div class="flex items-center gap-1 flex-shrink-0 auth-trigger cursor-pointer hover:bg-orange-50 dark:hover:bg-orange-900/10 rounded p-0.5 transition-colors" data-batch-id="${batch.id}"><div class="flex -space-x-1">${renderAuthorizerInitials(batch)}</div><span class="text-[10px] text-zinc-400 dark:text-zinc-500 font-medium">${groupProgress}</span></div>
         </div>
         <div class="mt-2 flex gap-2 justify-end">
           <button class="grid-audit-btn px-3 py-1 text-[10px] font-medium rounded bg-zinc-100 hover:bg-zinc-200 text-zinc-600 dark:bg-zinc-800 dark:hover:bg-zinc-700 dark:text-zinc-300 cursor-pointer" data-batch-id="${batch.id}">Audit</button>${batch.myActionStatus === 'awaiting-me' ? `<button class="grid-approve-btn px-3 py-1 text-[10px] font-medium rounded bg-green-600 hover:bg-green-700 text-white cursor-pointer" data-batch-id="${batch.id}">Approve</button><button class="grid-reject-btn px-3 py-1 text-[10px] font-medium rounded bg-red-600 hover:bg-red-700 text-white cursor-pointer" data-batch-id="${batch.id}">Reject</button>` : `<button class="px-3 py-1 text-[10px] rounded bg-zinc-200 text-zinc-500 dark:bg-zinc-700 dark:text-zinc-400 cursor-default">${batch.myActionStatus === 'approved' ? 'Approved' : (batch.myActionStatus === 'draft' ? 'Draft' : 'Pending')}</button>`}}
@@ -2721,7 +2698,7 @@
           return;
         }
         try {
-          const response = await fetchWithSessionGuard(`/vfmBatchProcessing/authoriser/transactions/batch/data/${batchId}/`, { headers: { 'Accept': 'application/json' } });
+          const response = await fetch(`/vfmBatchProcessing/authoriser/transactions/batch/data/${batchId}/`, { headers: { 'Accept': 'application/json' } });
           const payload = await response.json().catch(() => ({}));
           if (!response.ok || !payload.success) throw new Error(payload.error || 'Unable to update changed batch.');
           const normalized = normalizeBatch(payload.batch);
@@ -2757,7 +2734,7 @@
         if (body) body.innerHTML = '<div class="text-zinc-400">Loading audit events…</div>';
         viewAll?.classList.add('hidden');
         try {
-          const response = await fetchWithSessionGuard(`/vfmBatchProcessing/api/batches/${batchId}/audit/`, { headers: { 'Accept': 'application/json' } });
+          const response = await fetch(`/vfmBatchProcessing/api/batches/${batchId}/audit/`, { headers: { 'Accept': 'application/json' } });
           const payload = await response.json().catch(() => ({}));
           if (!response.ok || !payload.success) throw new Error(payload.error || 'Unable to load audit events.');
           if (title) title.textContent = `${payload.batch.name} — ${payload.batch.reference_number}`;
