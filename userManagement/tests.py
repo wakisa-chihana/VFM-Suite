@@ -220,3 +220,27 @@ class SigninSecurityTests2(TestCase):
 
         self.assertEqual(response.status_code, 302)
         self.assertIn(TRUSTED_DEVICE_COOKIE_NAME, response.cookies)
+
+    def test_trusted_device_skips_mfa_after_logout_and_relogin(self):
+        self.client.post(reverse('signin'), {
+            'username': 'security-user',
+            'password': 'correct-horse-battery-staple',
+        })
+        token, raw_code = issue_mfa_token(self.user)
+        mfa_response = self.client.post(reverse('mfa_verify'), {
+            'mfa_code': raw_code,
+            'next': reverse('vfmSuite_home'),
+        })
+        self.assertEqual(mfa_response.status_code, 302)
+        self.assertIn(TRUSTED_DEVICE_COOKIE_NAME, mfa_response.cookies)
+        self.client.cookies[TRUSTED_DEVICE_COOKIE_NAME] = mfa_response.cookies[TRUSTED_DEVICE_COOKIE_NAME].value
+
+        self.client.post(reverse('signout'))
+
+        response = self.client.post(reverse('signin'), {
+            'username': 'security-user',
+            'password': 'correct-horse-battery-staple',
+        })
+
+        self.assertEqual(response.status_code, 302)
+        self.assertNotEqual(response.url, reverse('mfa_verify'))
