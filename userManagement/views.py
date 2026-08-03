@@ -8,6 +8,8 @@ from django.contrib.auth.hashers import check_password
 from django.http import JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
+from urllib.parse import urlparse
+
 from django.utils import timezone
 from django.utils.html import escape
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -50,6 +52,31 @@ def _client_ip(request):
 def _safe_next_url(request):
     requested_next_url = request.POST.get("next") or request.GET.get("next") or ""
     default_next_url = reverse("vfmSuite_home")
+
+    if not requested_next_url:
+        return default_next_url
+
+    parsed = urlparse(requested_next_url)
+    path = parsed.path or ""
+
+    if not path.startswith('/'):
+        return default_next_url
+
+    if path in {
+        reverse('signin'),
+        reverse('mfa_verify'),
+        reverse('signout'),
+        reverse('admin_mfa_verify'),
+        reverse('force_password_change'),
+    }:
+        return default_next_url
+
+    if path.startswith('/api/') or path.startswith('/vfmBatchProcessing/api/') or path.startswith('/vfmDigitalSystem/api/'):
+        return default_next_url
+
+    if parsed.scheme or parsed.netloc:
+        return default_next_url
+
     return requested_next_url if url_has_allowed_host_and_scheme(
         requested_next_url,
         allowed_hosts={request.get_host()},

@@ -175,6 +175,16 @@ class SigninSecurityTests2(TestCase):
         self.assertRedirects(response, reverse('mfa_verify'), fetch_redirect_response=False)
         self.assertEqual(self.client.session['mfa_next_url'], '/vfmBatchProcessing/')
 
+    def test_signin_ignores_api_next_urls(self):
+        response = self.client.post(reverse('signin'), {
+            'username': 'security-user',
+            'password': 'correct-horse-battery-staple',
+            'next': '/vfmBatchProcessing/api/batches/?page=1',
+        })
+
+        self.assertRedirects(response, reverse('mfa_verify'), fetch_redirect_response=False)
+        self.assertEqual(self.client.session['mfa_next_url'], reverse('vfmSuite_home'))
+
     def test_signout_requires_post(self):
         self.client.force_login(self.user)
 
