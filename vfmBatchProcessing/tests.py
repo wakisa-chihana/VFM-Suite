@@ -8,12 +8,13 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from .models import Batch, BatchApprovalGroup, BatchApprovalMember, BatchTransaction, GroupNotificationEmail
+from .models import Batch, BatchApprovalGroup, BatchApprovalMember, BatchT24ResultRecord, BatchTransaction, GroupNotificationEmail
 from . import batch_services
 from .notifications import notify_batch_approval_otp
 from .t24_integration import (
     _validate_unique_batch_name_for_t24,
     build_csv_payload,
+    insert_t24_result_records,
     parse_result_fields,
     parse_results_file,
 )
@@ -249,6 +250,55 @@ class T24ResultParserTests(TestCase):
         line = 'FT1//1,KEY:1:1=V1,KEY:1:1=V2\n'
         fields = parse_result_fields(line)
         self.assertEqual(fields['_repeated']['KEY:1:1'], ['V1', 'V2'])
+
+    def test_insert_t24_result_records_persists_failed_results_without_completing_transactions(self):
+        batch = Batch.objects.create(
+            name='Failed Result Insert Test',
+            reference_number='BATCH-FAILED-RESULT-INSERT',
+            created_by=User.objects.create_user(
+                username='failed_result_insert_user',
+                email='failed-result-insert@example.com',
+                first_name='Failed',
+                last_name='Insert',
+                password='pass12345',
+            ),
+        )
+        transaction = BatchTransaction.objects.create(
+            batch=batch,
+            source_account='10049',
+            credited_account='8072598',
+            amount='1000000.00',
+            reference='DIS-FAIL-001',
+            row_number=1,
+            is_valid=True,
+        )
+        submission = batch.t24_submissions.create(
+            csv_filename='results.csv',
+            csv_message='dummy',
+            status='uploaded',
+            transaction_count=1,
+        )
+        results = [
+            {
+                'raw': 'FT26052R9B25//-1/NO,CREDIT.ACCT.NO:1:1=ACCOUNT RECORD MISSING 8777977',
+                'ft_id': 'FT26052R9B25//-1/NO',
+                'success': False,
+                'status': 'failed',
+                'error_message': 'FT26052R9B25//-1/NO,CREDIT.ACCT.NO:1:1=ACCOUNT RECORD MISSING 8777977',
+                'columns': {'credit_acct_no': 'ACCOUNT RECORD MISSING 8777977'},
+                'extra_fields': {},
+                'line_number': 1,
+            }
+        ]
+
+        inserted_count = insert_t24_result_records(batch, submission, results, 'results.txt')
+
+        self.assertEqual(inserted_count, 1)
+        record = BatchT24ResultRecord.objects.get(batch=batch)
+        self.assertFalse(record.success)
+        self.assertEqual(record.status, 'failed')
+        self.assertEqual(record.credit_acct_no, 'ACCOUNT RECORD MISSING 8777977')
+        self.assertEqual(transaction.status, 'pending')
 
     def test_parse_result_fields_preserves_field_order_for_value_commas(self):
         line = 'FT1//1,CR.FULL.NAME:1:1=FAMILY,NAME,DEBIT.ACCT.NO:1:1=10049\n'

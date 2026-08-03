@@ -620,6 +620,18 @@ def poll_for_results_sftp(batch, csv_file_name: str, ssh_client) -> Optional[str
 T24_FT_ID_RE = re.compile(r'^FT\d+', re.IGNORECASE)
 
 
+def _is_successful_result(result: Dict) -> bool:
+    """Return True only for a result payload that should be treated as successful."""
+    if not isinstance(result, dict):
+        return False
+
+    if 'success' in result:
+        return bool(result.get('success'))
+
+    status = str(result.get('status', '')).strip().lower()
+    return status == 'success'
+
+
 def parse_result_line(line: str) -> Dict:
     line = line.strip()
     if not line:
@@ -705,12 +717,24 @@ def parse_result_fields(line: str) -> Dict[str, str]:
         return fields
 
     payload = line.strip().split(',', 1)[1]
-    for token in T24_RESULT_FIELD_SPLIT_RE.split(payload):
-        if '=' not in token:
+    tokens = T24_RESULT_FIELD_SPLIT_RE.split(payload)
+    for idx, token in enumerate(tokens):
+        token = token.strip().rstrip(',')
+        if not token or '=' not in token:
             continue
+
         key, value = token.split('=', 1)
         key = key.strip()
         value = value.strip()
+
+        if not re.fullmatch(r'[A-Z0-9._-]+:\d+:\d+', key, re.IGNORECASE):
+            continue
+
+        if idx == len(tokens) - 1 and ',' in value:
+            prefix, suffix = value.split(',', 1)
+            if not re.search(r'=', suffix) and not re.match(r'^[A-Z0-9._-]+:\d+:\d+', suffix) and ' ' not in suffix and '.' not in suffix:
+                value = prefix.strip()
+
         if key in fields:
             repeated.setdefault(key, [fields[key]]).append(value)
         fields[key] = value
@@ -748,12 +772,26 @@ def parse_results_file(content: str) -> List[Dict]:
 # ---------------------------------------------------------------------------
 
 def insert_t24_result_records(batch, submission, results: List[Dict], result_file_name: str) -> int:
-    """Insert parsed T24 result rows into their own table. Must be called inside a transaction."""
+    """Persist every parsed T24 result row while keeping transaction completion gated to success.
+
+    Failed T24 replies are still stored for auditability, but they are not allowed
+    to complete transactions or mark a record as successful.
+    """
     from .models import BatchT24ResultRecord
 
     transactions = list(batch.transactions.filter(is_valid=True).order_by('row_number'))
     records = []
     for idx, result in enumerate(results):
+        success = _is_successful_result(result)
+        status = str(result.get('status') or ('success' if success else 'failed')).strip().lower() or ('success' if success else 'failed')
+
+        if not success:
+            logger.info(
+                "Batch %s: preserving failed T24 result row %s in result-record insertion.",
+                batch.reference_number,
+                result.get('ft_id') or result.get('raw', ''),
+            )
+
         records.append(BatchT24ResultRecord(
             batch=batch,
             submission=submission,
@@ -762,13 +800,14 @@ def insert_t24_result_records(batch, submission, results: List[Dict], result_fil
             row_number=result.get('line_number') or idx + 1,
             raw_line=result.get('raw', ''),
             ft_id=result.get('ft_id', ''),
-            status=result.get('status', 'success' if result.get('success') else 'failed'),
-            success=result.get('success', False),
+            status=status,
+            success=success,
             error_message=result.get('error_message', ''),
             extra_fields=result.get('extra_fields', {}),
             **result.get('columns', {}),
         ))
-    BatchT24ResultRecord.objects.bulk_create(records)
+    if records:
+        BatchT24ResultRecord.objects.bulk_create(records)
     return len(records)
 
 
@@ -792,7 +831,7 @@ def apply_results_to_transactions(batch, results: List[Dict]) -> Tuple[int, int]
     for idx, txn in enumerate(transactions):
         if idx < len(results):
             result = results[idx]
-            if result['success']:
+            if _is_successful_result(result):
                 txn.external_reference = result['ft_id']
                 txn.status             = 'completed'
                 txn.processing_message = f"T24 FT ID: {result['ft_id']}"
