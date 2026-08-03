@@ -171,7 +171,8 @@ def get_batch_list_queryset(user, *, is_approver: bool):
         queryset=BatchApprovalGroup.objects.prefetch_related(member_prefetch).order_by('group_order'),
     )
 
-    qs = Batch.objects.all() if is_approver else Batch.objects.filter(created_by=user)
+    # The batch transactions page should surface all batches, including ones created by other users.
+    qs = Batch.objects.all()
 
     return qs.distinct().select_related('created_by').prefetch_related(
         approval_prefetch,

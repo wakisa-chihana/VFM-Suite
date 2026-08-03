@@ -160,6 +160,45 @@ class GroupNotificationSettingsTests(TestCase):
         self.assertEqual(GroupNotificationEmail.objects.count(), 0)
 
 
+class BatchListVisibilityTests(TestCase):
+    def test_non_approver_can_view_batches_created_by_other_users(self):
+        creator = User.objects.create_user(
+            username='creatoruser',
+            email='creator@example.com',
+            first_name='Creator',
+            last_name='User',
+            password='pass12345',
+        )
+        viewer = User.objects.create_user(
+            username='vieweruser',
+            email='viewer@example.com',
+            first_name='Viewer',
+            last_name='User',
+            password='pass12345',
+        )
+        creator_batch = Batch.objects.create(
+            name='Creator batch',
+            reference_number='BATCH-CREATOR-001',
+            created_by=creator,
+            status=Batch.Status.DRAFT,
+        )
+        other_batch = Batch.objects.create(
+            name='Viewer batch',
+            reference_number='BATCH-VIEWER-001',
+            created_by=viewer,
+            status=Batch.Status.DRAFT,
+        )
+
+        self.client.force_login(viewer)
+        response = self.client.get(reverse('vfmBatchProcessing:api_batch_list'))
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        batch_ids = {item['id'] for item in payload['data']}
+        self.assertIn(str(creator_batch.id), batch_ids)
+        self.assertIn(str(other_batch.id), batch_ids)
+
+
 class BatchApprovalOtpNotificationTests(TestCase):
     def test_api_batch_request_otp_reports_failure_when_email_delivery_fails(self):
         creator = User.objects.create_user(
