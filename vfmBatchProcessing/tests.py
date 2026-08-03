@@ -275,6 +275,45 @@ class BatchApprovalOtpNotificationTests(TestCase):
         self.assertIn('5', html_body)
 
 
+class BatchSupportingDocumentAccessTests(TestCase):
+    def test_non_owner_can_download_supporting_document(self):
+        creator = User.objects.create_user(
+            username='documentcreator',
+            email='documentcreator@example.com',
+            first_name='Document',
+            last_name='Creator',
+            password='pass12345',
+        )
+        viewer = User.objects.create_user(
+            username='documentviewer',
+            email='documentviewer@example.com',
+            first_name='Document',
+            last_name='Viewer',
+            password='pass12345',
+        )
+        batch = Batch.objects.create(
+            name='Shared document batch',
+            reference_number='BATCH-DOC-001',
+            created_by=creator,
+            status=Batch.Status.DRAFT,
+        )
+        document = batch.supporting_documents.create(
+            label='Supporting document',
+            original_filename='supporting-document.txt',
+            file_size=11,
+            file_type='txt',
+            document_data=b'hello world',
+            uploaded_by=creator,
+        )
+
+        self.client.force_login(viewer)
+        response = self.client.get(reverse('vfmBatchProcessing:batch_document_download', kwargs={'doc_id': document.id}))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotEqual(response.status_code, 403)
+        self.assertEqual(response['Content-Disposition'], 'attachment; filename="supporting-document.txt"')
+
+
 class BatchNameGenerationTests(TestCase):
     def setUp(self):
         self.user = User.objects.create_user(

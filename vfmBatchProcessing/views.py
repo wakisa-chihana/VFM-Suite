@@ -73,17 +73,6 @@ from .validators import validate_batch_upload_file, validate_supporting_document
 logger = logging.getLogger(__name__)
 
 
-def _user_can_view_batch_document(user, document):
-    batch = document.batch
-    if batch.created_by_id == user.id:
-        return True
-    return BatchApprovalMember.objects.filter(
-        approval_group__batch=batch,
-        user=user,
-    ).exists()
-
-
-
 ALLOWED_SUPPORTING_DOCUMENT_EXTENSIONS = {'pdf', 'jpg', 'jpeg', 'png', 'gif', 'webp', 'xlsx', 'xlsm', 'xltx', 'xltm', 'csv'}
 ALLOWED_SUPPORTING_DOCUMENT_TYPES_LABEL = 'PDF, images, and Excel/CSV files only'
 
@@ -102,8 +91,6 @@ def _document_inline_response(document, as_attachment=False):
 @login_required
 def batch_document_download(request, doc_id):
     document = get_object_or_404(BatchSupportingDocument.objects.select_related('batch'), id=doc_id)
-    if not _user_can_view_batch_document(request.user, document):
-        return HttpResponseForbidden("You don't have permission to view this document")
     return _document_inline_response(document, as_attachment=True)
 
 
@@ -111,8 +98,6 @@ def batch_document_download(request, doc_id):
 @xframe_options_sameorigin
 def batch_document_thumbnail(request, doc_id):
     document = get_object_or_404(BatchSupportingDocument.objects.select_related('batch'), id=doc_id)
-    if not _user_can_view_batch_document(request.user, document):
-        return HttpResponseForbidden("You don't have permission to view this document")
     if not document.document_data:
         return HttpResponse('Document content not found', status=404)
 
@@ -141,8 +126,6 @@ def batch_document_thumbnail(request, doc_id):
 @xframe_options_sameorigin
 def batch_document_preview(request, doc_id):
     document = get_object_or_404(BatchSupportingDocument.objects.select_related('batch'), id=doc_id)
-    if not _user_can_view_batch_document(request.user, document):
-        return HttpResponseForbidden("You don't have permission to view this document")
     if not document.document_data:
         return HttpResponse('Document content not found', status=404)
 
