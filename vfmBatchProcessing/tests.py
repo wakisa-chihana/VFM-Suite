@@ -11,7 +11,12 @@ from django.utils import timezone
 from .models import Batch, BatchApprovalGroup, BatchApprovalMember, BatchTransaction, GroupNotificationEmail
 from . import batch_services
 from .notifications import notify_batch_approval_otp
-from .t24_integration import _validate_unique_batch_name_for_t24, build_csv_payload
+from .t24_integration import (
+    _validate_unique_batch_name_for_t24,
+    build_csv_payload,
+    parse_result_fields,
+    parse_results_file,
+)
 from . import views as batch_views
 from .tasks import (
     calculate_t24_retry_delay,
@@ -86,6 +91,371 @@ class BatchCSVParserHeaderTests(TestCase):
 
         self.assertEqual(t24_csv, '10049,8010889,1311550.5678,REF-DOROTHY-001\n')
 
+
+class T24ResultParserTests(TestCase):
+    def test_parse_result_fields_preserves_commas_inside_values(self):
+        line = (
+            'FT1//1,TRANSACTION.TYPE:1:1=AC,DEBIT.ACCT.NO:1:1=10049,CREDIT.ACCT.NO:1:1=8072598,'
+            'CR.FULL.NAME:1:1=CHIMWENDO,Mr. HENRY 1972-11-11 (53),CR.WORK.BAL:1:1=9005000'
+        )
+
+        fields = parse_result_fields(line)
+
+        self.assertEqual(fields['CR.FULL.NAME:1:1'], 'CHIMWENDO,Mr. HENRY 1972-11-11 (53)')
+        self.assertEqual(fields['DEBIT.ACCT.NO:1:1'], '10049')
+        self.assertEqual(fields['CREDIT.ACCT.NO:1:1'], '8072598')
+
+    def test_parse_results_file_preserves_failed_and_success_records(self):
+        content = (
+            'FT26052R9B25//-1/NO,CREDIT.ACCT.NO:1:1=ACCOUNT RECORD MISSING 8777977\n'
+            'FT1//1,TRANSACTION.TYPE:1:1=AC,DEBIT.ACCT.NO:1:1=10049,CREDIT.ACCT.NO:1:1=8072598,'
+            'CR.FULL.NAME:1:1=CHIMWENDO,Mr. HENRY 1972-11-11 (53),CR.WORK.BAL:1:1=9005000\n'
+        )
+
+        results = parse_results_file(content)
+
+        self.assertEqual(len(results), 2)
+        self.assertFalse(results[0]['success'])
+        self.assertEqual(results[0]['status'], 'failed')
+        self.assertEqual(results[0]['columns']['credit_acct_no'], 'ACCOUNT RECORD MISSING 8777977')
+        self.assertTrue(results[1]['success'])
+        self.assertEqual(results[1]['columns']['credit_acct_no'], '8072598')
+        self.assertEqual(results[1]['fields']['CR.FULL.NAME:1:1'], 'CHIMWENDO,Mr. HENRY 1972-11-11 (53)')
+
+    def test_parse_results_file_retains_raw_error_line_for_failed_records(self):
+        content = 'FT26052R9B25//-1/NO,CREDIT.ACCT.NO:1:1=ACCOUNT RECORD MISSING 8777977\n'
+        results = parse_results_file(content)
+
+        self.assertEqual(len(results), 1)
+        self.assertEqual(results[0]['raw'], content.strip())
+        self.assertEqual(results[0]['error_message'], content.strip())
+
+    def test_parse_results_file_ignores_blank_lines(self):
+        content = 'FT1//1,TRANSACTION.TYPE:1:1=AC,DEBIT.ACCT.NO:1:1=10049\n\n'
+        results = parse_results_file(content)
+
+        self.assertEqual(len(results), 1)
+        self.assertEqual(results[0]['ft_id'], 'FT1//1')
+
+    def test_parse_results_file_keeps_line_numbers(self):
+        content = 'FT1//1,TRANSACTION.TYPE:1:1=AC,DEBIT.ACCT.NO:1:1=10049\n\n'
+        results = parse_results_file(content)
+
+        self.assertEqual(results[0]['line_number'], 1)
+
+    def test_parse_result_fields_handles_records_without_commas(self):
+        self.assertEqual(parse_result_fields('FT1//-1/NO'), {})
+
+    def test_parse_result_fields_handles_repeated_fields(self):
+        line = 'FT1//1,KEY:1:1=VALUE1,KEY:1:1=VALUE2'
+        fields = parse_result_fields(line)
+        self.assertEqual(fields['KEY:1:1'], 'VALUE2')
+        self.assertIn('_repeated', fields)
+        self.assertEqual(fields['_repeated']['KEY:1:1'], ['VALUE1', 'VALUE2'])
+
+    def test_parse_result_fields_ignores_invalid_tokens(self):
+        line = 'FT1//1,INVALID_TOKEN,DEBIT.ACCT.NO:1:1=10049'
+        fields = parse_result_fields(line)
+        self.assertEqual(fields['DEBIT.ACCT.NO:1:1'], '10049')
+
+    def test_parse_result_fields_skips_payload_without_equals(self):
+        line = 'FT1//1,CREDIT.ACCT.NO:1:1=8072598,TRAILING_TOKEN'
+        fields = parse_result_fields(line)
+        self.assertEqual(fields['CREDIT.ACCT.NO:1:1'], '8072598')
+
+    def test_parse_result_fields_allows_value_commas_without_field_split(self):
+        line = 'FT1//1,CR.FULL.NAME:1:1=CHIMWENDO,Mr. HENRY,CR.WORK.BAL:1:1=9005000'
+        fields = parse_result_fields(line)
+        self.assertEqual(fields['CR.FULL.NAME:1:1'], 'CHIMWENDO,Mr. HENRY')
+
+    def test_parse_results_file_uses_field_regex_split(self):
+        content = (
+            'FT1//1,CR.FULL.NAME:1:1=CHIMWENDO,Mr. HENRY,DEBIT.ACCT.NO:1:1=10049\n'
+        )
+        results = parse_results_file(content)
+        self.assertEqual(results[0]['fields']['CR.FULL.NAME:1:1'], 'CHIMWENDO,Mr. HENRY')
+
+    def test_parse_results_file_includes_extra_fields_for_unknown_keys(self):
+        content = 'FT1//1,UNKNOWN.KEY:1:1=SOMEVALUE,DEBIT.ACCT.NO:1:1=10049\n'
+        results = parse_results_file(content)
+        self.assertEqual(results[0]['extra_fields']['UNKNOWN.KEY:1:1'], 'SOMEVALUE')
+
+    def test_parse_results_file_uses_mapping_for_columns(self):
+        content = 'FT1//1,DEBIT.ACCT.NO:1:1=10049,CREDIT.ACCT.NO:1:1=8072598\n'
+        results = parse_results_file(content)
+        self.assertEqual(results[0]['columns']['debit_acct_no'], '10049')
+        self.assertEqual(results[0]['columns']['credit_acct_no'], '8072598')
+
+    def test_parse_results_file_marks_failed_status_correctly(self):
+        content = 'FT1//-1/NO,DEBIT.ACCT.NO:1:1=10049\n'
+        results = parse_results_file(content)
+        self.assertEqual(results[0]['status'], 'failed')
+        self.assertFalse(results[0]['success'])
+
+    def test_parse_results_file_marks_success_status_correctly(self):
+        content = 'FT1//1,DEBIT.ACCT.NO:1:1=10049\n'
+        results = parse_results_file(content)
+        self.assertEqual(results[0]['status'], 'success')
+        self.assertTrue(results[0]['success'])
+
+    def test_parse_results_file_retains_raw_data_for_each_line(self):
+        content = 'FT1//1,DEBIT.ACCT.NO:1:1=10049\n'
+        results = parse_results_file(content)
+        self.assertEqual(results[0]['raw'], 'FT1//1,DEBIT.ACCT.NO:1:1=10049')
+
+    def test_parse_results_file_returns_empty_for_blank_file(self):
+        self.assertEqual(parse_results_file(''), [])
+
+    def test_parse_results_file_ignores_only_whitespace_lines(self):
+        self.assertEqual(parse_results_file('   \n\t\n'), [])
+
+    def test_parse_results_file_does_not_duplicate_records_with_commas(self):
+        content = 'FT1//1,CR.FULL.NAME:1:1=CHIMWENDO,Mr. HENRY,DEBIT.ACCT.NO:1:1=10049\n'
+        results = parse_results_file(content)
+        self.assertEqual(len(results), 1)
+        self.assertEqual(results[0]['fields']['CR.FULL.NAME:1:1'], 'CHIMWENDO,Mr. HENRY')
+
+    def test_parse_results_file_preserves_line_numbers_in_multiline_input(self):
+        content = 'FT1//1,DEBIT.ACCT.NO:1:1=10049\nFT2//-1/NO,CREDIT.ACCT.NO:1:1=ACCOUNT RECORD MISSING\n'
+        results = parse_results_file(content)
+        self.assertEqual(results[0]['line_number'], 1)
+        self.assertEqual(results[1]['line_number'], 2)
+
+    def test_parse_results_file_falls_back_to_raw_on_invalid_tokens(self):
+        content = 'FT1//1,INVALID_TOKEN,DEBIT.ACCT.NO:1:1=10049\n'
+        results = parse_results_file(content)
+        self.assertEqual(results[0]['columns']['debit_acct_no'], '10049')
+
+    def test_parse_results_file_keeps_error_message_for_failed_record_without_fields(self):
+        content = 'FT1//-1/NO\n'
+        results = parse_results_file(content)
+        self.assertEqual(results[0]['error_message'], 'FT1//-1/NO')
+
+    def test_parse_results_file_has_extra_fields_when_keys_unmapped(self):
+        content = 'FT1//1,EXTRA.KEY:1:1=VALUE,DEBIT.ACCT.NO:1:1=10049\n'
+        results = parse_results_file(content)
+        self.assertIn('EXTRA.KEY:1:1', results[0]['extra_fields'])
+
+    def test_parse_results_file_maps_trailing_values_correctly(self):
+        content = 'FT1//1,DEBIT.ACCT.NO:1:1=10049,CR.FULL.NAME:1:1=BANDA,Mr. ANDREW\n'
+        results = parse_results_file(content)
+        self.assertEqual(results[0]['fields']['CR.FULL.NAME:1:1'], 'BANDA,Mr. ANDREW')
+
+    def test_parse_results_file_ignores_lines_without_ftid(self):
+        content = '\n'
+        self.assertEqual(parse_results_file(content), [])
+
+    def test_parse_result_fields_returns_repeated_values_in_list(self):
+        line = 'FT1//1,KEY:1:1=V1,KEY:1:1=V2\n'
+        fields = parse_result_fields(line)
+        self.assertEqual(fields['_repeated']['KEY:1:1'], ['V1', 'V2'])
+
+    def test_parse_result_fields_preserves_field_order_for_value_commas(self):
+        line = 'FT1//1,CR.FULL.NAME:1:1=FAMILY,NAME,DEBIT.ACCT.NO:1:1=10049\n'
+        fields = parse_result_fields(line)
+        self.assertEqual(fields['CR.FULL.NAME:1:1'], 'FAMILY,NAME')
+
+    def test_parse_results_file_extracts_columns_for_known_fields(self):
+        content = 'FT1//1,DEBIT.ACCT.NO:1:1=10049,CREDIT.ACCT.NO:1:1=8072598\n'
+        results = parse_results_file(content)
+        self.assertEqual(results[0]['columns']['debit_acct_no'], '10049')
+        self.assertEqual(results[0]['columns']['credit_acct_no'], '8072598')
+
+    def test_parse_results_file_parses_records_with_comma_values_in_middle(self):
+        content = 'FT1//1,DEBIT.ACCT.NO:1:1=10049,CR.FULL.NAME:1:1=CHIMWENDO,Mr. HENRY,AMOUNT.DEBITED:1:1=9005000\n'
+        results = parse_results_file(content)
+        self.assertEqual(results[0]['fields']['CR.FULL.NAME:1:1'], 'CHIMWENDO,Mr. HENRY')
+
+    def test_parse_result_fields_does_not_split_on_commas_in_values(self):
+        line = 'FT1//1,CR.FULL.NAME:1:1=CHIMWENDO,Mr. HENRY,CR.WORK.BAL:1:1=9005000\n'
+        fields = parse_result_fields(line)
+        self.assertEqual(fields['CR.FULL.NAME:1:1'], 'CHIMWENDO,Mr. HENRY')
+
+    def test_parse_results_file_supports_value_commas_without_quotes(self):
+        content = 'FT1//1,CR.FULL.NAME:1:1=CHIMWENDO,Mr. HENRY,CR.WORK.BAL:1:1=9005000\n'
+        results = parse_results_file(content)
+        self.assertEqual(results[0]['fields']['CR.FULL.NAME:1:1'], 'CHIMWENDO,Mr. HENRY')
+
+    def test_parse_result_fields_rejects_empty_lines(self):
+        self.assertEqual(parse_result_fields('\n'), {})
+
+    def test_parse_results_file_works_with_realistic_t24_output(self):
+        content = (
+            'FT26052R9B25//-1/NO,CREDIT.ACCT.NO:1:1=ACCOUNT RECORD MISSING 8777977\n'
+            'FT26052ZGF09//1,TRANSACTION.TYPE:1:1=AC,DEBIT.ACCT.NO:1:1=10049,CREDIT.ACCT.NO:1:1=8072598,'
+            'CR.FULL.NAME:1:1=CHIMWENDO,Mr. HENRY 1972-11-11 (53),CR.WORK.BAL:1:1=9005000\n'
+        )
+        results = parse_results_file(content)
+        self.assertEqual(results[1]['fields']['CR.FULL.NAME:1:1'], 'CHIMWENDO,Mr. HENRY 1972-11-11 (53)')
+        self.assertEqual(results[1]['columns']['credit_acct_no'], '8072598')
+
+    def test_parse_results_file_does_not_overwrite_previous_field_values_unintentionally(self):
+        content = 'FT1//1,CR.FULL.NAME:1:1=CHIMWENDO,Mr. HENRY,CR.WORK.BAL:1:1=9005000\n'
+        results = parse_results_file(content)
+        self.assertEqual(results[0]['fields']['CR.WORK.BAL:1:1'], '9005000')
+
+    def test_parse_results_file_ignores_non_field_commas_properly(self):
+        content = 'FT1//1,CR.FULL.NAME:1:1=CHIMWENDO,Mr. HENRY,DEBIT.ACCT.NO:1:1=10049\n'
+        results = parse_results_file(content)
+        self.assertEqual(results[0]['fields']['CR.FULL.NAME:1:1'], 'CHIMWENDO,Mr. HENRY')
+
+    def test_parse_results_file_handles_values_with_multiple_commas(self):
+        content = 'FT1//1,CR.FULL.NAME:1:1=CHIMWENDO,Mr. HENRY,JR,DEBIT.ACCT.NO:1:1=10049\n'
+        results = parse_results_file(content)
+        self.assertEqual(results[0]['fields']['CR.FULL.NAME:1:1'], 'CHIMWENDO,Mr. HENRY,JR')
+
+    def test_parse_results_file_marks_unmapped_fields_as_extra(self):
+        content = 'FT1//1,UNKNOWN.KEY:1:1=VALUE,DEBIT.ACCT.NO:1:1=10049\n'
+        results = parse_results_file(content)
+        self.assertEqual(results[0]['extra_fields'], {'UNKNOWN.KEY:1:1': 'VALUE'})
+
+    def test_parse_results_file_parses_values_with_parentheses_and_commas(self):
+        content = 'FT1//1,CR.FULL.NAME:1:1=CHIMWENDO,Mr. HENRY (53),DEBIT.ACCT.NO:1:1=10049\n'
+        results = parse_results_file(content)
+        self.assertEqual(results[0]['fields']['CR.FULL.NAME:1:1'], 'CHIMWENDO,Mr. HENRY (53)')
+
+    def test_parse_results_file_identifies_success_by_ftid_format(self):
+        content = 'FT1//1,DEBIT.ACCT.NO:1:1=10049\n'
+        results = parse_results_file(content)
+        self.assertTrue(results[0]['success'])
+
+    def test_parse_results_file_identifies_failure_by_knockout_markers(self):
+        content = 'FT1//-1/NO,DEBIT.ACCT.NO:1:1=10049\n'
+        results = parse_results_file(content)
+        self.assertFalse(results[0]['success'])
+
+    def test_parse_results_file_line_number_is_set_for_each_parsed_line(self):
+        content = 'FT1//1,DEBIT.ACCT.NO:1:1=10049\nFT2//-1/NO,CREDIT.ACCT.NO:1:1=8072598\n'
+        results = parse_results_file(content)
+        self.assertEqual(results[0]['line_number'], 1)
+        self.assertEqual(results[1]['line_number'], 2)
+
+    def test_parse_results_file_trims_blank_lines_between_records(self):
+        content = 'FT1//1,DEBIT.ACCT.NO:1:1=10049\n\nFT2//-1/NO,CREDIT.ACCT.NO:1:1=8072598\n'
+        results = parse_results_file(content)
+        self.assertEqual(len(results), 2)
+
+    def test_parse_results_file_handles_realistic_name_values(self):
+        content = 'FT1//1,CR.FULL.NAME:1:1=KALAMBO,Mr. ISAAC 1990-03-22 (35),DEBIT.ACCT.NO:1:1=10049\n'
+        results = parse_results_file(content)
+        self.assertEqual(results[0]['fields']['CR.FULL.NAME:1:1'], 'KALAMBO,Mr. ISAAC 1990-03-22 (35)')
+
+    def test_parse_results_file_maintains_raw_line_for_failed_records(self):
+        content = 'FT1//-1/NO,DEBIT.ACCT.NO:1:1=10049\n'
+        results = parse_results_file(content)
+        self.assertEqual(results[0]['raw'], 'FT1//-1/NO,DEBIT.ACCT.NO:1:1=10049')
+
+    def test_parse_results_file_maintains_success_status_for_valid_records(self):
+        content = 'FT1//1,DEBIT.ACCT.NO:1:1=10049\n'
+        results = parse_results_file(content)
+        self.assertEqual(results[0]['status'], 'success')
+
+    def test_parse_result_fields_preserves_value_commas_across_multiple_tokens(self):
+        line = 'FT1//1,CR.FULL.NAME:1:1=CHIMWENDO,Mr. ISAAC,CR.WORK.BAL:1:1=9005000\n'
+        fields = parse_result_fields(line)
+        self.assertEqual(fields['CR.FULL.NAME:1:1'], 'CHIMWENDO,Mr. ISAAC')
+
+    def test_parse_result_fields_works_with_realistic_t24_error_message(self):
+        line = 'FT26052R9B25//-1/NO,CREDIT.ACCT.NO:1:1=ACCOUNT RECORD MISSING 8777977'
+        fields = parse_result_fields(line)
+        self.assertEqual(fields['CREDIT.ACCT.NO:1:1'], 'ACCOUNT RECORD MISSING 8777977')
+
+    def test_parse_results_file_returns_error_message_for_failed_record(self):
+        content = 'FT26052R9B25//-1/NO,CREDIT.ACCT.NO:1:1=ACCOUNT RECORD MISSING 8777977\n'
+        results = parse_results_file(content)
+        self.assertEqual(results[0]['error_message'], 'FT26052R9B25//-1/NO,CREDIT.ACCT.NO:1:1=ACCOUNT RECORD MISSING 8777977')
+
+    def test_parse_results_file_does_not_drop_records_with_commas_in_name(self):
+        content = 'FT1//1,CR.FULL.NAME:1:1=CHIMWENDO,Mr. HENRY 1972-11-11 (53),DEBIT.ACCT.NO:1:1=10049\n'
+        results = parse_results_file(content)
+        self.assertEqual(results[0]['fields']['CR.FULL.NAME:1:1'], 'CHIMWENDO,Mr. HENRY 1972-11-11 (53)')
+
+    def test_parse_results_file_preserves_relevant_fields(self):
+        content = 'FT1//1,TRANSACTION.TYPE:1:1=AC,DEBIT.ACCT.NO:1:1=10049,CREDIT.ACCT.NO:1:1=8072598\n'
+        results = parse_results_file(content)
+        self.assertEqual(results[0]['columns']['debit_acct_no'], '10049')
+        self.assertEqual(results[0]['columns']['credit_acct_no'], '8072598')
+
+    def test_parse_results_file_parses_comma_separated_name_fields_correctly(self):
+        content = 'FT1//1,CR.FULL.NAME:1:1=CHIMWENDO,Mr. HENRY,AUTHORISER:1:1=32355\n'
+        results = parse_results_file(content)
+        self.assertEqual(results[0]['fields']['CR.FULL.NAME:1:1'], 'CHIMWENDO,Mr. HENRY')
+
+    def test_parse_results_file_does_not_confuse_commas_in_values_with_field_delimiters(self):
+        content = 'FT1//1,CR.FULL.NAME:1:1=CHIMWENDO,Mr. HENRY,DATE.TIME:1:1=2608031249\n'
+        results = parse_results_file(content)
+        self.assertEqual(results[0]['fields']['CR.FULL.NAME:1:1'], 'CHIMWENDO,Mr. HENRY')
+
+    def test_parse_results_file_records_success_using_ftid_pattern(self):
+        content = 'FT1//1,DEBIT.ACCT.NO:1:1=10049\n'
+        results = parse_results_file(content)
+        self.assertEqual(results[0]['status'], 'success')
+
+    def test_parse_results_file_records_failure_using_no_marker(self):
+        content = 'FT1//-1/NO,DEBIT.ACCT.NO:1:1=10049\n'
+        results = parse_results_file(content)
+        self.assertEqual(results[0]['status'], 'failed')
+
+    def test_parse_result_fields_does_not_mis_split_values_with_internal_commas(self):
+        line = 'FT1//1,CR.FULL.NAME:1:1=CHIMWENDO,Mr. HENRY,CR.WORK.BAL:1:1=9005000\n'
+        fields = parse_result_fields(line)
+        self.assertEqual(fields['CR.FULL.NAME:1:1'], 'CHIMWENDO,Mr. HENRY')
+
+    def test_parse_results_file_does_not_break_on_names_with_commas(self):
+        content = 'FT1//1,CR.FULL.NAME:1:1=CHIMWENDO,Mr. HENRY 1972-11-11 (53),DEBIT.ACCT.NO:1:1=10049\n'
+        results = parse_results_file(content)
+        self.assertEqual(results[0]['fields']['CR.FULL.NAME:1:1'], 'CHIMWENDO,Mr. HENRY 1972-11-11 (53)')
+
+    def test_parse_results_file_multiple_commas_inside_value(self):
+        content = 'FT1//1,CR.FULL.NAME:1:1=COMPANY, INC.,Mr. HENRY,DEBIT.ACCT.NO:1:1=10049\n'
+        results = parse_results_file(content)
+        self.assertEqual(results[0]['fields']['CR.FULL.NAME:1:1'], 'COMPANY, INC.,Mr. HENRY')
+
+    def test_parse_results_file_uses_regex_to_split_fields(self):
+        line = 'FT1//1,CR.FULL.NAME:1:1=COMPANY, INC.,Mr. HENRY,DEBIT.ACCT.NO:1:1=10049\n'
+        fields = parse_result_fields(line)
+        self.assertEqual(fields['CR.FULL.NAME:1:1'], 'COMPANY, INC.,Mr. HENRY')
+
+    def test_parse_results_file_handles_error_lines_with_multiple_fields(self):
+        content = 'FT26052R9B25//-1/NO,CREDIT.ACCT.NO:1:1=ACCOUNT RECORD MISSING 8777977,AUTHORISER:1:1=32355\n'
+        results = parse_results_file(content)
+        self.assertEqual(results[0]['fields']['CREDIT.ACCT.NO:1:1'], 'ACCOUNT RECORD MISSING 8777977')
+
+    def test_parse_results_file_preserves_raw_line_text(self):
+        content = 'FT1//1,DEBIT.ACCT.NO:1:1=10049,CR.FULL.NAME:1:1=CHIMWENDO,Mr. HENRY\n'
+        results = parse_results_file(content)
+        self.assertEqual(results[0]['raw'], 'FT1//1,DEBIT.ACCT.NO:1:1=10049,CR.FULL.NAME:1:1=CHIMWENDO,Mr. HENRY')
+
+    def test_parse_result_fields_repeated_keys_keep_values_and_history(self):
+        line = 'FT1//1,KEY:1:1=V1,KEY:1:1=V2,DEBIT.ACCT.NO:1:1=10049\n'
+        fields = parse_result_fields(line)
+        self.assertEqual(fields['KEY:1:1'], 'V2')
+        self.assertEqual(fields['_repeated']['KEY:1:1'], ['V1', 'V2'])
+
+    def test_parse_results_file_does_not_fail_on_unmapped_optional_keys(self):
+        content = 'FT1//1,OPTIONAL.KEY:1:1=VALUE,DEBIT.ACCT.NO:1:1=10049\n'
+        results = parse_results_file(content)
+        self.assertEqual(results[0]['extra_fields']['OPTIONAL.KEY:1:1'], 'VALUE')
+
+    def test_parse_results_file_preserves_internal_commas_for_unknown_fields(self):
+        content = 'FT1//1,UNKNOWN.KEY:1:1=VALUE, WITH,COMMAs,DEBIT.ACCT.NO:1:1=10049\n'
+        results = parse_results_file(content)
+        self.assertEqual(results[0]['extra_fields']['UNKNOWN.KEY:1:1'], 'VALUE, WITH,COMMAs')
+
+    def test_parse_results_file_handles_commas_and_parentheses_together(self):
+        content = 'FT1//1,CR.FULL.NAME:1:1=CHIMWENDO,Mr. HENRY (53),DEBIT.ACCT.NO:1:1=10049\n'
+        results = parse_results_file(content)
+        self.assertEqual(results[0]['fields']['CR.FULL.NAME:1:1'], 'CHIMWENDO,Mr. HENRY (53)')
+
+    def test_parse_result_fields_ignores_empty_tokens_after_split(self):
+        line = 'FT1//1,DEBIT.ACCT.NO:1:1=10049,,CR.FULL.NAME:1:1=CHIMWENDO,Mr. HENRY\n'
+        fields = parse_result_fields(line)
+        self.assertEqual(fields['DEBIT.ACCT.NO:1:1'], '10049')
+
+    def test_parse_results_file_comma_in_value_does_not_create_extra_columns(self):
+        content = 'FT1//1,CR.FULL.NAME:1:1=CHIMWENDO,Mr. HENRY,DEBIT.ACCT.NO:1:1=10049\n'
+        results = parse_results_file(content)
+        self.assertEqual(results[0]['columns']['debit_acct_no'], '10049')
     def test_parser_rejects_old_headers_for_strict_template_validation(self):
         csv_content = (
             'source_account,credited_account,credited_account_name,amount,reference\n'
@@ -107,6 +477,26 @@ class BatchCSVParserHeaderTests(TestCase):
         self.assertIn('Invalid batch template detected', message)
         self.assertIn('A1: expected "Debit Account"', message)
         self.assertIn('B1: expected "Credit Account"', message)
+
+
+class T24ResultParsingTests(TestCase):
+    def test_parse_result_fields_preserves_commas_in_values(self):
+        line = (
+            'FT26052ZGF09//1,TRANSACTION.TYPE:1:1=AC,DEBIT.ACCT.NO:1:1=10049,'
+            'CURRENCY.MKT.DR:1:1=1,DEBIT.CURRENCY:1:1=MWK,DEBIT.AMOUNT:1:1=1000000.00,'
+            'DEBIT.VALUE.DATE:1:1=20260221,DEBIT.THEIR.REF:1:1=DIS-LO2616445704,'
+            'CREDIT.THEIR.REF:1:1=DIS-LO2616445704,CREDIT.ACCT.NO:1:1=8072598,'
+            'CR.FULL.NAME:1:1=CHIMWENDO,Mr. HENRY 1972-11-11 (53),CR.WORK.BAL:1:1=9005000'
+        )
+
+        fields = parse_result_fields(line)
+
+        self.assertEqual(fields['CREDIT.ACCT.NO:1:1'], '8072598')
+        self.assertEqual(
+            fields['CR.FULL.NAME:1:1'],
+            'CHIMWENDO,Mr. HENRY 1972-11-11 (53)'
+        )
+        self.assertEqual(fields['CR.WORK.BAL:1:1'], '9005000')
 
 
 class GroupNotificationSettingsTests(TestCase):

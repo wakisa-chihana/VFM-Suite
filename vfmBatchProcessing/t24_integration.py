@@ -695,10 +695,17 @@ T24_RESULT_FIELD_MAP = {
 }
 
 
+T24_RESULT_FIELD_SPLIT_RE = re.compile(r',(?=[A-Z0-9.]+:\d+:\d+=)')
+
+
 def parse_result_fields(line: str) -> Dict[str, str]:
     fields = {}
     repeated = {}
-    for token in line.strip().split(',')[1:]:
+    if ',' not in line:
+        return fields
+
+    payload = line.strip().split(',', 1)[1]
+    for token in T24_RESULT_FIELD_SPLIT_RE.split(payload):
         if '=' not in token:
             continue
         key, value = token.split('=', 1)
@@ -712,7 +719,7 @@ def parse_result_fields(line: str) -> Dict[str, str]:
     return fields
 
 
-def parse_results_file(content: str) -> List[Dict]:
+def parse_results_file(content: str) -> List[Dict]: 
     parsed = []
     for line_number, line in enumerate(content.splitlines(), start=1):
         result = parse_result_line(line)
