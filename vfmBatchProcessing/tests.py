@@ -95,7 +95,7 @@ class BatchCSVParserHeaderTests(TestCase):
 
 class BatchAuditEndpointTests(TestCase):
     def test_audit_endpoint_uses_frontend_details_url_for_regular_user(self):
-        user = User.objects.create_user(username='audit-user', email='audit-user@example.com', password='pass12345')
+        user = User.objects.create_user(username='audit-user', email='audit-user@example.com', password='pass12345', first_name='Audit', last_name='User')
         batch = Batch.objects.create(name='Audit batch', reference_number='AUDIT-001', created_by=user)
 
         self.client.force_login(user)
@@ -105,7 +105,7 @@ class BatchAuditEndpointTests(TestCase):
         self.assertEqual(response.json()['batch']['details_url'], reverse('vfmBatchProcessing:batch_transaction_details', args=[batch.id]))
 
     def test_audit_endpoint_uses_authoriser_frontend_details_url_for_approver(self):
-        user = User.objects.create_user(username='audit-approver', email='audit-approver@example.com', password='pass12345')
+        user = User.objects.create_user(username='audit-approver', email='audit-approver@example.com', password='pass12345', first_name='Audit', last_name='Approver')
         BatchApprover.objects.create(user=user, is_active=True)
         batch = Batch.objects.create(name='Authoriser audit batch', reference_number='AUDIT-002', created_by=user)
 

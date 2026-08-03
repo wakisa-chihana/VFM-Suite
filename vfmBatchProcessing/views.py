@@ -212,6 +212,12 @@ def _batch_card(batch):
     }
 
 
+def _get_batch_details_url(user, batch):
+    if is_batch_approver(user):
+        return reverse('vfmBatchProcessing:authoriser_batch_transaction_details', args=[batch.id])
+    return reverse('vfmBatchProcessing:batch_transaction_details', args=[batch.id])
+
+
 def get_dashboard_context(user=None):
     now = timezone.now()
     if user is None or not getattr(user, 'is_authenticated', False):
@@ -2107,7 +2113,7 @@ def api_batch_audit_logs(request, batch_id):
             'id': str(batch.id),
             'name': batch.name,
             'reference_number': batch.reference_number,
-            'details_url': reverse('vfmBatchProcessing:batch_transaction_details', args=[batch.id]),
+            'details_url': _get_batch_details_url(request.user, batch),
         },
         'logs': [
             {
