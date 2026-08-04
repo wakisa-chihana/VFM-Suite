@@ -929,18 +929,18 @@
 
     /* Compact icon-only action buttons for the table Actions column */
     .icon-action-btn {
-      width: 22px;
-      height: 22px;
+      width: 27px;
+      height: 27px;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      border-radius: 5px;
+      border-radius: 6px;
       flex-shrink: 0;
       cursor: pointer;
       transition: background .12s ease, transform .08s ease;
     }
     .icon-action-btn:active { transform: translateY(1px); }
-    .icon-action-btn svg { width: 12px; height: 12px; }
+    .icon-action-btn svg { width: 13px; height: 13px; }
   </style>
 
   <div class="w-full select-none">
@@ -1219,14 +1219,14 @@
     <div class="overflow-x-hidden overflow-y-auto w-full" style="height:520px; max-height:520px;">
   <table class="table-fixed text-left border-collapse" style="width:100%;">
         <colgroup>
-          <col style="width:22%">
+          <col style="width:25%">
           <col style="width:10%">
           <col style="width:9%">
-          <col style="width:9%">
+          <col style="width:12%">
           <col style="width:12%">
           <col style="width:9%">
           <col style="width:9%">
-          <col style="width:20%">
+          <col style="width:14%">
         </colgroup>
         <thead>
           <tr class="border-b border-zinc-200 dark:border-zinc-800">
@@ -1277,14 +1277,14 @@
     <div class="overflow-x-hidden overflow-y-auto w-full" style="height:620px; max-height:620px;" id="tableScroll">
   <table class="table-fixed text-left border-collapse" style="width:100%;">
         <colgroup>
-          <col style="width:22%">
+          <col style="width:25%">
           <col style="width:10%">
           <col style="width:9%">
-          <col style="width:9%">
+          <col style="width:12%">
           <col style="width:12%">
           <col style="width:9%">
           <col style="width:9%">
-          <col style="width:20%">
+          <col style="width:14%">
         </colgroup>
         <thead class="sticky top-0 z-10 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-sm">
           <tr class="border-b border-zinc-200 dark:border-zinc-800 text-[11px] font-medium text-zinc-800 dark:text-white">
@@ -1820,6 +1820,11 @@
           const spinner = `<svg class="animate-spin" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4.75 12a7.25 7.25 0 0 1 14.5 0" /></svg>`;
           return `<span style="${chipStyle}" aria-label="Batch status: Processing" title="Processing"><span class="inline-flex items-center justify-center gap-1.5" style="display:inline-flex;align-items:center;justify-content:center;gap:4px;flex:1;min-width:0;"><span aria-hidden="true" style="display:inline-flex;align-items:center;justify-content:center;color:${config.text};">${spinner}</span><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Processing…</span></span></span>`;
         }
+        if (status === 'completed') {
+          // Bolder treatment matching the "Completed" stat cards (solid orange gradient, white text)
+          const completedChipStyle = `height:20px;width:78px;display:inline-flex;align-items:center;justify-content:center;gap:5px;overflow:hidden;white-space:nowrap;border-radius:9999px;padding:0 8px;font-size:9px;font-weight:800;line-height:1;letter-spacing:.025em;background:linear-gradient(180deg,#fb923c 0%,#ea580c 45%,#c2410c 100%);color:#ffffff;border:1px solid #c2410c;box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 1px 3px rgba(234,88,12,.28);box-sizing:border-box;vertical-align:middle;`;
+          return `<span style="${completedChipStyle}" aria-label="Batch status: Completed" title="Completed"><span style="height:6px;width:6px;flex:0 0 6px;border-radius:9999px;background:#ffffff;" aria-hidden="true"></span><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Completed</span></span>`;
+        }
         return `<span style="${chipStyle}" aria-label="Batch status: ${label}" title="${label}"><span style="${dotStyle}" aria-hidden="true"></span><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${label}</span></span>`;
       }
 
@@ -2334,8 +2339,8 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l2.5 2.5M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>
             </button>
             ${batch.myActionStatus === 'awaiting-me'
-              ? `<button class="approve-btn inline-flex items-center justify-center px-2 h-[22px] text-[10px] font-semibold rounded bg-green-600 hover:bg-green-700 text-white cursor-pointer whitespace-nowrap flex-shrink-0" data-batch-id="${batch.id}">Approve</button>
-                 <button class="reject-btn inline-flex items-center justify-center px-2 h-[22px] text-[10px] font-semibold rounded bg-red-600 hover:bg-red-700 text-white cursor-pointer whitespace-nowrap flex-shrink-0" data-batch-id="${batch.id}">Reject</button>`
+              ? `<button class="approve-btn inline-flex items-center justify-center px-2.5 h-[27px] text-[10px] font-semibold rounded bg-green-600 hover:bg-green-700 text-white cursor-pointer whitespace-nowrap flex-shrink-0" data-batch-id="${batch.id}" aria-label="Approve batch">Approve</button>
+                 <button class="reject-btn inline-flex items-center justify-center px-2.5 h-[27px] text-[10px] font-semibold rounded bg-red-600 hover:bg-red-700 text-white cursor-pointer whitespace-nowrap flex-shrink-0" data-batch-id="${batch.id}" aria-label="Reject batch">Reject</button>`
               : `<span class="px-1.5 py-0.5 text-[9px] font-medium rounded bg-zinc-100 text-zinc-400 dark:bg-zinc-800 dark:text-zinc-500 whitespace-nowrap">${batch.myActionStatus === 'approved' ? 'Approved' : batch.myActionStatus === 'draft' ? 'Draft' : 'Pending'}</span>`
             }
           </div>
