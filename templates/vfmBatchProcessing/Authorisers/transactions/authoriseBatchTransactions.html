@@ -929,18 +929,68 @@
 
     /* Compact icon-only action buttons for the table Actions column */
     .icon-action-btn {
-      width: 22px;
-      height: 22px;
+      width: 27px;
+      height: 27px;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      border-radius: 5px;
+      border-radius: 6px;
       flex-shrink: 0;
       cursor: pointer;
       transition: background .12s ease, transform .08s ease;
     }
     .icon-action-btn:active { transform: translateY(1px); }
-    .icon-action-btn svg { width: 12px; height: 12px; }
+    .icon-action-btn svg { width: 13px; height: 13px; }
+
+    /* Row-level Approve/Reject buttons — glossy, tactile treatment matching
+       the bold "Completed" status pill rather than flat solid colors. */
+    .row-action-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      border: none;
+      cursor: pointer;
+      font-weight: 700;
+      letter-spacing: .01em;
+      transition: transform .08s ease, box-shadow .12s ease, background .12s ease;
+    }
+    .row-action-btn svg { flex-shrink: 0; }
+    .row-action-btn:active { transform: translateY(1px); }
+
+    .row-action-approve {
+      background: linear-gradient(180deg, #4ade80 0%, #22c55e 45%, #16a34a 100%);
+      color: #ffffff;
+      border: 1px solid #16a34a;
+      border-top-color: rgba(187, 247, 208, .55);
+      box-shadow: 0 2px 5px rgba(22, 163, 74, .26), inset 0 1px 0 rgba(255, 255, 255, .32);
+    }
+    .row-action-approve:hover {
+      background: linear-gradient(180deg, #86efac 0%, #4ade80 45%, #16a34a 100%);
+      box-shadow: 0 4px 10px rgba(22, 163, 74, .34), inset 0 1px 0 rgba(255, 255, 255, .4);
+      transform: translateY(-1px);
+    }
+    .row-action-approve:active {
+      transform: translateY(1px);
+      box-shadow: inset 0 2px 5px rgba(0, 0, 0, .25);
+    }
+
+    .row-action-reject {
+      background: linear-gradient(180deg, #f87171 0%, #ef4444 45%, #dc2626 100%);
+      color: #ffffff;
+      border: 1px solid #dc2626;
+      border-top-color: rgba(254, 202, 202, .5);
+      box-shadow: 0 2px 5px rgba(220, 38, 38, .26), inset 0 1px 0 rgba(255, 255, 255, .28);
+    }
+    .row-action-reject:hover {
+      background: linear-gradient(180deg, #fca5a5 0%, #f87171 45%, #dc2626 100%);
+      box-shadow: 0 4px 10px rgba(220, 38, 38, .34), inset 0 1px 0 rgba(255, 255, 255, .35);
+      transform: translateY(-1px);
+    }
+    .row-action-reject:active {
+      transform: translateY(1px);
+      box-shadow: inset 0 2px 5px rgba(0, 0, 0, .25);
+    }
   </style>
 
   <div class="w-full select-none">
@@ -1216,17 +1266,17 @@
 
   <!-- SKELETON LOADER -->
   <div id="skeletonLoader" class="space-y-0">
-    <div class="overflow-x-hidden overflow-y-auto w-full" style="height:520px; max-height:520px;">
+    <div class="overflow-x-hidden overflow-y-auto w-full" style="height:460px; max-height:460px;">
   <table class="table-fixed text-left border-collapse" style="width:100%;">
         <colgroup>
-          <col style="width:22%">
+          <col style="width:25%">
           <col style="width:10%">
           <col style="width:9%">
-          <col style="width:9%">
+          <col style="width:12%">
           <col style="width:12%">
           <col style="width:9%">
           <col style="width:9%">
-          <col style="width:20%">
+          <col style="width:14%">
         </colgroup>
         <thead>
           <tr class="border-b border-zinc-200 dark:border-zinc-800">
@@ -1274,38 +1324,38 @@
 
   <!-- ACTUAL TABLE CONTENT -->
   <div id="tableViewContainer" class="hidden">
-    <div class="overflow-x-hidden overflow-y-auto w-full" style="height:620px; max-height:620px;" id="tableScroll">
+    <div class="overflow-x-hidden overflow-y-auto w-full" style="height:460px; max-height:460px;" id="tableScroll">
   <table class="table-fixed text-left border-collapse" style="width:100%;">
         <colgroup>
-          <col style="width:22%">
+          <col style="width:25%">
           <col style="width:10%">
           <col style="width:9%">
-          <col style="width:9%">
+          <col style="width:12%">
           <col style="width:12%">
           <col style="width:9%">
           <col style="width:9%">
-          <col style="width:20%">
+          <col style="width:14%">
         </colgroup>
         <thead class="sticky top-0 z-10 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-sm">
           <tr class="border-b border-zinc-200 dark:border-zinc-800 text-[11px] font-medium text-zinc-800 dark:text-white">
-            <th class="py-2 px-1.5 cursor-pointer select-none hover:text-zinc-500 transition-colors sortable-header" data-sort="batch">
+            <th class="py-2 px-1.5 cursor-pointer select-none hover:text-zinc-500 transition-colors sortable-header" data-sort="batch" scope="col" role="columnheader" tabindex="0" aria-sort="none">
               <div class="flex items-center gap-0.5">Batch<span class="sort-indicator text-zinc-400">↕</span></div>
             </th>
-            <th class="py-2 px-1.5 cursor-pointer select-none hover:text-zinc-500 transition-colors sortable-header" data-sort="ref">
+            <th class="py-2 px-1.5 cursor-pointer select-none hover:text-zinc-500 transition-colors sortable-header" data-sort="ref" scope="col" role="columnheader" tabindex="0" aria-sort="none">
               <div class="flex items-center gap-0.5">Ref<span class="sort-indicator text-zinc-400">↕</span></div>
             </th>
-            <th class="py-2 px-1.5 cursor-pointer select-none hover:text-zinc-500 transition-colors sortable-header" data-sort="amount">
+            <th class="py-2 px-1.5 cursor-pointer select-none hover:text-zinc-500 transition-colors sortable-header" data-sort="amount" scope="col" role="columnheader" tabindex="0" aria-sort="none">
               <div class="flex items-center gap-0.5">Amount<span class="sort-indicator text-zinc-400">↕</span></div>
             </th>
-            <th class="py-2 px-1.5">Authorizers</th>
-            <th class="py-2 px-1.5">My Action</th>
-            <th class="py-2 px-1.5 cursor-pointer select-none hover:text-zinc-500 transition-colors sortable-header" data-sort="status">
+            <th class="py-2 px-1.5" scope="col">Authorizers</th>
+            <th class="py-2 px-1.5" scope="col">My Action</th>
+            <th class="py-2 px-1.5 cursor-pointer select-none hover:text-zinc-500 transition-colors sortable-header" data-sort="status" scope="col" role="columnheader" tabindex="0" aria-sort="none">
               <div class="flex items-center gap-0.5">Status<span class="sort-indicator text-zinc-400">↕</span></div>
             </th>
-            <th class="py-2 px-1.5 cursor-pointer select-none hover:text-zinc-500 transition-colors sortable-header" data-sort="created">
+            <th class="py-2 px-1.5 cursor-pointer select-none hover:text-zinc-500 transition-colors sortable-header" data-sort="created" scope="col" role="columnheader" tabindex="0" aria-sort="none">
               <div class="flex items-center gap-0.5">Created<span class="sort-indicator text-zinc-400">↕</span></div>
             </th>
-            <th class="py-2 px-1.5">Actions</th>
+            <th class="py-2 px-1.5" scope="col">Actions</th>
           </tr>
         </thead>
         <tbody id="tableBody" class="divide-y divide-zinc-200 dark:divide-zinc-800"></tbody>
@@ -1373,7 +1423,7 @@
         <div class="text-[10px] uppercase tracking-wider text-zinc-400 font-semibold">Quick Audit</div>
         <h2 id="auditDrawerTitle" class="text-sm font-bold text-zinc-900 dark:text-white">Batch audit</h2>
       </div>
-      <button type="button" onclick="closeAuditDrawer()"
+      <button type="button" onclick="closeAuditDrawer()" aria-label="Close audit drawer"
         class="size-8 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-500 cursor-pointer">×</button>
     </div>
     <div id="auditDrawerBody" class="p-4 text-xs text-zinc-600 dark:text-zinc-300">Select a batch to view recent audit
@@ -1401,7 +1451,7 @@
   </div>
 
   <!-- Toast Container -->
-  <div id="toast-container"></div>
+  <div id="toast-container" role="status" aria-live="polite" aria-atomic="true"></div>
 
   {{ batches_json|json_script:"batches-data" }}
 
@@ -1481,48 +1531,42 @@
       }
 
       // ========================
-      // Approval loading uses the same toast area as success/error messages.
-      // ========================
-      let activeApprovalToast = null;
-
-      function showApprovalProgress() {
-        if (activeApprovalToast?.parentNode) activeApprovalToast.remove();
-        const toast = document.createElement('div');
-        toast.className = 'toast toast-loading';
-        toast.innerHTML = `
-      <div class="toast-content">
-        <div class="toast-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v3m0 12v3m9-9h-3M6 12H3m15.364-6.364-2.121 2.121M7.757 16.243l-2.121 2.121m12.728 0-2.121-2.121M7.757 7.757 5.636 5.636"/></svg></div>
-        <div class="toast-message">Approving batch… please wait.</div>
-      </div>
-      <div class="toast-progress"><div class="toast-progress-bar" style="animation:none;width:100%;background:#16a34a"></div></div>
-    `;
-        toastContainer.appendChild(toast);
-        activeApprovalToast = toast;
-      }
-
-      function hideApprovalProgress() {
-        if (activeApprovalToast) {
-          activeApprovalToast.classList.add('toast-hiding');
-          const toast = activeApprovalToast;
-          setTimeout(() => { if (toast.parentNode) toast.remove(); }, 300);
-          activeApprovalToast = null;
-        }
-      }
-
-      function showApprovalSuccess(message) {
-        showConfirmationModal({
-          title: 'Approval completed',
-          message: message || 'Your approval was recorded successfully.',
-          confirmText: 'Done',
-          cancelText: '',
-          type: 'success',
-          hideCancel: true
-        });
-      }
-
-      // ========================
       // Confirmation Modal System
       // ========================
+      // Reusable modal a11y helper: closes on Escape and keeps Tab/Shift+Tab
+      // focus cycling within the modal instead of leaking out to the page
+      // behind it. Returns a cleanup function to call when the modal closes.
+      function attachModalA11y(container, onEscape) {
+        const getFocusable = () => Array.from(
+          container.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')
+        ).filter(el => !el.disabled && el.offsetParent !== null);
+
+        const onKeydown = (e) => {
+          if (e.key === 'Escape') {
+            e.preventDefault();
+            onEscape();
+            return;
+          }
+          if (e.key !== 'Tab') return;
+          const focusable = getFocusable();
+          if (!focusable.length) return;
+          const first = focusable[0];
+          const last = focusable[focusable.length - 1];
+          if (e.shiftKey && document.activeElement === first) {
+            e.preventDefault();
+            last.focus();
+          } else if (!e.shiftKey && document.activeElement === last) {
+            e.preventDefault();
+            first.focus();
+          }
+        };
+
+        document.addEventListener('keydown', onKeydown, true);
+        setTimeout(() => getFocusable()[0]?.focus(), 30);
+
+        return () => document.removeEventListener('keydown', onKeydown, true);
+      }
+
       function showConfirmationModal(options) {
         return new Promise((resolve) => {
           const template = document.getElementById('confirmationModalTemplate');
@@ -1570,7 +1614,10 @@
           document.body.appendChild(modalDiv);
           document.body.style.overflow = 'hidden';
 
+          const detachA11y = attachModalA11y(modalDiv, () => cancelModal());
+
           const cleanup = () => {
+            detachA11y();
             if (modalDiv.parentNode) modalDiv.remove();
             document.body.style.overflow = '';
           };
@@ -1743,7 +1790,14 @@
       setBatchListUiState('loading');
 
       // Helper Functions
+      // NOTE: this is a degraded fallback used only when the server response
+      // doesn't include a `stats` object. `total` comes from server-side
+      // pagination and is accurate, but the per-status breakdown below is
+      // computed from `filteredBatches`, which only holds the CURRENT PAGE
+      // of results — not the whole dataset. Treat these counts as
+      // approximate/page-scoped, not global totals.
       function updateStats() {
+        console.warn('updateStats(): server did not return stats; showing page-scoped counts as a fallback.');
         const total = pagination.total || 0;
         const awaiting = filteredBatches.filter(b => b.myActionStatus === 'awaiting-me').length;
         const pendingOther = filteredBatches.filter(b => b.myActionStatus === 'pending-other').length;
@@ -1819,6 +1873,11 @@
         if (status === 'processing') {
           const spinner = `<svg class="animate-spin" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4.75 12a7.25 7.25 0 0 1 14.5 0" /></svg>`;
           return `<span style="${chipStyle}" aria-label="Batch status: Processing" title="Processing"><span class="inline-flex items-center justify-center gap-1.5" style="display:inline-flex;align-items:center;justify-content:center;gap:4px;flex:1;min-width:0;"><span aria-hidden="true" style="display:inline-flex;align-items:center;justify-content:center;color:${config.text};">${spinner}</span><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Processing…</span></span></span>`;
+        }
+        if (status === 'completed') {
+          // Bolder treatment matching the "Completed" stat cards (solid orange gradient, white text)
+          const completedChipStyle = `height:20px;width:78px;display:inline-flex;align-items:center;justify-content:center;gap:5px;overflow:hidden;white-space:nowrap;border-radius:9999px;padding:0 8px;font-size:9px;font-weight:800;line-height:1;letter-spacing:.025em;background:linear-gradient(180deg,#fb923c 0%,#ea580c 45%,#c2410c 100%);color:#ffffff;border:1px solid #c2410c;box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 1px 3px rgba(234,88,12,.28);box-sizing:border-box;vertical-align:middle;`;
+          return `<span style="${completedChipStyle}" aria-label="Batch status: Completed" title="Completed"><span style="height:6px;width:6px;flex:0 0 6px;border-radius:9999px;background:#ffffff;" aria-hidden="true"></span><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Completed</span></span>`;
         }
         return `<span style="${chipStyle}" aria-label="Batch status: ${label}" title="${label}"><span style="${dotStyle}" aria-hidden="true"></span><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${label}</span></span>`;
       }
@@ -1939,6 +1998,7 @@
         `;
         document.body.appendChild(overlay);
         document.body.style.overflow = 'hidden';
+        const detachA11y = attachModalA11y(overlay, () => cancel());
 
         const otpSection   = overlay.querySelector('#otpSection');
         const otpBoxes     = overlay.querySelectorAll('.otp-digit');
@@ -1953,6 +2013,7 @@
         let otpSent = false;
 
         function cleanup() {
+          detachA11y();
           if (overlay.parentNode) overlay.remove();
           document.body.style.overflow = '';
         }
@@ -2119,7 +2180,8 @@
           }
 
           showToast(payload.message || `Batch "${batch.name}" rejected.`, 'warning');
-          window.location.reload();
+          if (payload.batch) replaceBatchRow(payload.batch);
+          refreshAuthoriserBatches({ preservePage: true }).catch(() => {});
         } catch (error) {
           showToast(error.message || 'Rejection failed.', 'error');
         }
@@ -2291,8 +2353,6 @@
 
         tbody.innerHTML = '';
         pageBatches.forEach((batch, visibleIdx) => {
-          const actualIdx = filteredBatches.indexOf(batch);
-          const isDisabled = batch.myActionStatus !== 'awaiting-me';
           const totalGroups = (batch.approval_groups || []).length;
           const approvedGroups = (batch.approval_groups || []).filter(group => group.approvals_count >= group.required_approvals).length;
           const groupProgress = totalGroups > 0 ? `${approvedGroups}/${totalGroups}` : (batch.authorizersCount || '0/0');
@@ -2334,8 +2394,8 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l2.5 2.5M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>
             </button>
             ${batch.myActionStatus === 'awaiting-me'
-              ? `<button class="approve-btn inline-flex items-center justify-center px-2 h-[22px] text-[10px] font-semibold rounded bg-green-600 hover:bg-green-700 text-white cursor-pointer whitespace-nowrap flex-shrink-0" data-batch-id="${batch.id}">Approve</button>
-                 <button class="reject-btn inline-flex items-center justify-center px-2 h-[22px] text-[10px] font-semibold rounded bg-red-600 hover:bg-red-700 text-white cursor-pointer whitespace-nowrap flex-shrink-0" data-batch-id="${batch.id}">Reject</button>`
+              ? `<button class="approve-btn row-action-btn row-action-approve inline-flex items-center justify-center px-2.5 h-[27px] text-[10px] rounded whitespace-nowrap flex-shrink-0" data-batch-id="${batch.id}" aria-label="Approve batch"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>Approve</button>
+                 <button class="reject-btn row-action-btn row-action-reject inline-flex items-center justify-center px-2.5 h-[27px] text-[10px] rounded whitespace-nowrap flex-shrink-0" data-batch-id="${batch.id}" aria-label="Reject batch"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>Reject</button>`
               : `<span class="px-1.5 py-0.5 text-[9px] font-medium rounded bg-zinc-100 text-zinc-400 dark:bg-zinc-800 dark:text-zinc-500 whitespace-nowrap">${batch.myActionStatus === 'approved' ? 'Approved' : batch.myActionStatus === 'draft' ? 'Draft' : 'Pending'}</span>`
             }
           </div>
@@ -2395,8 +2455,6 @@
 
         container.innerHTML = '';
         pageBatches.forEach((batch, visibleIdx) => {
-          const actualIdx = filteredBatches.indexOf(batch);
-          const isDisabled = batch.myActionStatus !== 'awaiting-me';
           const totalGroups = (batch.approval_groups || []).length;
           const approvedGroups = (batch.approval_groups || []).filter(group => group.approvals_count >= group.required_approvals).length;
           const groupProgress = totalGroups > 0 ? `${approvedGroups}/${totalGroups}` : (batch.authorizersCount || '0/0');
@@ -2428,7 +2486,7 @@
           <div class="flex items-center gap-1 flex-shrink-0 auth-trigger cursor-pointer hover:bg-orange-50 dark:hover:bg-orange-900/10 rounded p-0.5 transition-colors" data-batch-id="${batch.id}"><div class="flex -space-x-1">${renderAuthorizerInitials(batch)}</div><span class="text-[10px] text-zinc-400 dark:text-zinc-500 font-medium">${groupProgress}</span></div>
         </div>
         <div class="mt-2 flex gap-2 justify-end">
-          <button class="grid-audit-btn px-3 py-1 text-[10px] font-medium rounded bg-zinc-100 hover:bg-zinc-200 text-zinc-600 dark:bg-zinc-800 dark:hover:bg-zinc-700 dark:text-zinc-300 cursor-pointer" data-batch-id="${batch.id}">Audit</button>${batch.myActionStatus === 'awaiting-me' ? `<button class="grid-approve-btn px-3 py-1 text-[10px] font-medium rounded bg-green-600 hover:bg-green-700 text-white cursor-pointer" data-batch-id="${batch.id}">Approve</button><button class="grid-reject-btn px-3 py-1 text-[10px] font-medium rounded bg-red-600 hover:bg-red-700 text-white cursor-pointer" data-batch-id="${batch.id}">Reject</button>` : `<button class="px-3 py-1 text-[10px] rounded bg-zinc-200 text-zinc-500 dark:bg-zinc-700 dark:text-zinc-400 cursor-default">${batch.myActionStatus === 'approved' ? 'Approved' : (batch.myActionStatus === 'draft' ? 'Draft' : 'Pending')}</button>`}}
+          <button class="grid-audit-btn px-3 py-1.5 text-[10px] font-medium rounded bg-zinc-100 hover:bg-zinc-200 text-zinc-600 dark:bg-zinc-800 dark:hover:bg-zinc-700 dark:text-zinc-300 cursor-pointer" data-batch-id="${batch.id}">Audit</button>${batch.myActionStatus === 'awaiting-me' ? `<button class="grid-approve-btn row-action-btn row-action-approve px-3 py-1.5 text-[10px] rounded" data-batch-id="${batch.id}" aria-label="Approve batch"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>Approve</button><button class="grid-reject-btn row-action-btn row-action-reject px-3 py-1.5 text-[10px] rounded" data-batch-id="${batch.id}" aria-label="Reject batch"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>Reject</button>` : `<button class="px-3 py-1.5 text-[10px] rounded bg-zinc-200 text-zinc-500 dark:bg-zinc-700 dark:text-zinc-400 cursor-default">${batch.myActionStatus === 'approved' ? 'Approved' : (batch.myActionStatus === 'draft' ? 'Draft' : 'Pending')}</button>`}}
         </div>
       `;
           container.appendChild(card);
@@ -2579,30 +2637,6 @@
         renderCurrentView();
       }
 
-      // Bulk Approve
-      const bulkApproveBtn = document.getElementById('bulkApproveBtn');
-      if (bulkApproveBtn) {
-        bulkApproveBtn.addEventListener('click', async () => {
-          const selector = currentView === 'table' ? '.batch-checkbox:checked:not([disabled])' : '.grid-batch-checkbox:checked:not([disabled])';
-          const selected = document.querySelectorAll(selector);
-          if (selected.length === 0) {
-            showToast('Please select at least one batch to approve.', 'warning');
-            return;
-          }
-
-          const confirmed = await showConfirmationModal({
-            title: 'Bulk Approve',
-            message: `You are about to approve ${selected.length} batch(es). This action cannot be undone.`,
-            confirmText: 'Yes, Approve All',
-            cancelText: 'Cancel',
-            type: 'warning'
-          });
-          if (!confirmed) return;
-
-          showToast('Bulk approval must be completed one batch at a time so each server response can be verified. Please use the Approve button on each batch.', 'warning', 6000);
-        });
-      }
-
       // Event Listeners
       let searchDebounce;
       bindAuthoriserHeaderSearch();
@@ -2623,16 +2657,27 @@
         window.location.href = `/vfmBatchProcessing/api/batches/export/?${params.toString()}`;
       });
       wirePageSizeSelectors();
-      document.querySelectorAll('.sortable-header').forEach(header => header.addEventListener('click', () => {
+      function activateSortHeader(header) {
         const field = header.dataset.sort;
         sortState.direction = sortState.field === field && sortState.direction === 'asc' ? 'desc' : 'asc';
         sortState.field = field;
         applyFilters();
-      }));
+      }
+      document.querySelectorAll('.sortable-header').forEach(header => {
+        header.addEventListener('click', () => activateSortHeader(header));
+        header.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            activateSortHeader(header);
+          }
+        });
+      });
       function updateSortIndicators() {
         document.querySelectorAll('.sortable-header').forEach(header => {
           const indicator = header.querySelector('.sort-indicator');
-          if (indicator) indicator.textContent = header.dataset.sort === sortState.field ? (sortState.direction === 'asc' ? '↑' : '↓') : '↕';
+          const isActive = header.dataset.sort === sortState.field;
+          if (indicator) indicator.textContent = isActive ? (sortState.direction === 'asc' ? '↑' : '↓') : '↕';
+          header.setAttribute('aria-sort', isActive ? (sortState.direction === 'asc' ? 'ascending' : 'descending') : 'none');
         });
       }
       document.getElementById('viewTableBtn')?.addEventListener('click', () => switchView('table'));
@@ -2649,8 +2694,14 @@
         document.querySelector(selector)?.focus?.();
       }
 
+      function isModalOpen() {
+        if (document.querySelector('.modal-overlay')) return true;
+        const drawer = document.getElementById('auditDrawer');
+        return !!drawer && !drawer.classList.contains('translate-x-full');
+      }
+
       document.addEventListener('keydown', (event) => {
-        if (isTypingTarget(event.target) || event.defaultPrevented) return;
+        if (isTypingTarget(event.target) || event.defaultPrevented || isModalOpen()) return;
         const key = event.key.toLowerCase();
         const ctrlOrMeta = event.ctrlKey || event.metaKey;
 
@@ -2765,7 +2816,9 @@
       }
       window.closeAuditDrawer = closeAuditDrawer;
 
+      let auditDrawerRequestSeq = 0;
       async function openAuditDrawer(batchId) {
+        const requestId = ++auditDrawerRequestSeq;
         const drawer = document.getElementById('auditDrawer');
         const backdrop = document.getElementById('auditDrawerBackdrop');
         const title = document.getElementById('auditDrawerTitle');
@@ -2777,7 +2830,12 @@
         viewAll?.classList.add('hidden');
         try {
           const response = await fetchWithSessionGuard(`/vfmBatchProcessing/api/batches/${batchId}/audit/`, { headers: { 'Accept': 'application/json' } });
+          // A newer audit request has started since this one was issued (e.g. the
+          // user clicked another batch's audit icon before this one returned) —
+          // discard this stale response instead of letting it overwrite the drawer.
+          if (requestId !== auditDrawerRequestSeq) return;
           const payload = await response.json().catch(() => ({}));
+          if (requestId !== auditDrawerRequestSeq) return;
           if (!response.ok || !payload.success) throw new Error(payload.error || 'Unable to load audit events.');
           if (title) title.textContent = `${payload.batch.name} — ${payload.batch.reference_number}`;
           if (viewAll) { viewAll.href = payload.batch.details_url || '#'; viewAll.classList.toggle('hidden', !payload.batch.details_url); }
@@ -2785,6 +2843,7 @@
           if (body) body.innerHTML = logs.length ? `
         <div class="overflow-auto" style="max-height: calc(100vh - 180px);"><table class="w-full text-left border-collapse whitespace-nowrap"><thead class="sticky top-0 z-10 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-sm"><tr class="border-b border-zinc-200 dark:border-zinc-800 text-[10px] font-medium text-zinc-800 dark:text-white"><th class="px-2 py-2 font-medium">Action</th><th class="px-2 py-2 font-medium">User</th><th class="px-2 py-2 font-medium">Date/Time</th></tr></thead><tbody class="divide-y divide-zinc-200 dark:divide-zinc-800 text-[11px]">${logs.map(log => `<tr class="hover:bg-zinc-50 dark:hover:bg-zinc-800/50 transition-colors"><td class="px-2 py-2 font-semibold text-zinc-900 dark:text-white">${escapeHtml(log.action)}</td><td class="px-2 py-2 text-zinc-600 dark:text-zinc-300">${escapeHtml(log.performed_by)}</td><td class="px-2 py-2 text-zinc-400">${escapeHtml(log.performed_at)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="text-zinc-400">No audit events recorded yet.</div>';
         } catch (error) {
+          if (requestId !== auditDrawerRequestSeq) return;
           if (body) body.innerHTML = `<div class="text-red-600">${error.message || 'Unable to load audit events.'}</div>`;
         }
       }
@@ -2938,14 +2997,7 @@
       // ========================
       // AUTH POPOVER
       // ========================
-      function escapeHtml(value) {
-        return String(value || '')
-          .replace(/&/g, '&amp;')
-          .replace(/</g, '&lt;')
-          .replace(/>/g, '&gt;')
-          .replace(/"/g, '&quot;')
-          .replace(/'/g, '&#39;');
-      }
+      // Note: escapeHtml() is already defined earlier in this script — reused here.
 
       function closeAuthPopover() {
         const popover = document.getElementById('authPopover');
