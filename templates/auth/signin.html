@@ -59,6 +59,14 @@
       0%, 100% { opacity: .28; transform: scale(1); }
       50% { opacity: .42; transform: scale(1.04); }
     }
+    @keyframes haloMove {
+      0%, 100% { transform: translate3d(0,0,0) scale(1); }
+      50% { transform: translate3d(-24px,-16px,0) scale(1.05); }
+    }
+    @keyframes vignettePulse {
+      0%, 100% { opacity: .36; transform: scale(1); }
+      50% { opacity: .56; transform: scale(1.03); }
+    }
     .anim-left { animation: none; }
     .anim-up   { animation: none; }
     .anim-err  { animation: none; }
@@ -137,6 +145,26 @@
       pointer-events: none;
     }
     .right-panel-bg .rp-parallax { position: absolute; inset: -6%; transition: transform .6s cubic-bezier(.16,1,.3,1); will-change: transform; }
+    .right-panel-bg .rp-halo {
+      position: absolute;
+      inset: -14%;
+      background:
+        radial-gradient(ellipse at 30% 26%, rgba(255,255,255,.72), transparent 32%),
+        radial-gradient(ellipse at 70% 72%, rgba(249,115,22,.10), transparent 34%),
+        radial-gradient(ellipse at 50% 50%, rgba(251,191,36,.08), transparent 46%);
+      filter: blur(30px);
+      opacity: .95;
+      animation: haloMove 10s ease-in-out infinite alternate;
+      pointer-events: none;
+    }
+    .right-panel-bg .rp-vignette {
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at center, transparent 0%, rgba(255,255,255,.08) 46%, rgba(255,250,245,.58) 100%);
+      opacity: .6;
+      animation: vignettePulse 8s ease-in-out infinite;
+      pointer-events: none;
+    }
 
     /* animated aurora mesh wash */
     .right-panel-bg .rp-wash {
@@ -161,12 +189,13 @@
     /* faint schematic dot-grid, faded toward the edges */
     .right-panel-bg .rp-grid {
       position: absolute; inset: 0;
-      background-image: radial-gradient(circle, rgba(234,88,12,.22) 1px, transparent 1.4px);
-      background-size: 30px 30px;
-      -webkit-mask-image: radial-gradient(ellipse 75% 65% at 50% 42%, #000 0%, transparent 78%);
-      mask-image: radial-gradient(ellipse 75% 65% at 50% 42%, #000 0%, transparent 78%);
-      opacity: .55;
+      background-image: radial-gradient(circle, rgba(234,88,12,.20) 1px, transparent 1.3px);
+      background-size: 34px 34px;
+      -webkit-mask-image: radial-gradient(ellipse 76% 66% at 50% 42%, #000 0%, transparent 78%);
+      mask-image: radial-gradient(ellipse 76% 66% at 50% 42%, #000 0%, transparent 78%);
+      opacity: .42;
       animation: gridDrift 7000ms linear infinite;
+      mix-blend-mode: screen;
     }
 
     .right-panel-bg .shard {
@@ -531,6 +560,8 @@
   <!-- Full-page animated background, spans behind the entire layout -->
   <div class="right-panel-bg" aria-hidden="true">
     <div class="rp-grid"></div>
+    <div class="rp-halo"></div>
+    <div class="rp-vignette"></div>
 
     <div class="rp-parallax" id="bgParallax">
       <div class="rp-wash"></div>
