@@ -34,7 +34,15 @@
     .dot:nth-child(2) { animation-delay: .2s; }
     .dot:nth-child(3) { animation-delay: .4s; }
 
-    /* ---- animated right-panel background: floating geometric shards ---- */
+    /* ---- animated full-page background: aurora mesh, glow orbs, dot-grid, geometric shards ---- */
+    @keyframes meshDrift {
+      0%, 100% { background-position: 0% 0%, 100% 100%, 50% 30%; }
+      50%      { background-position: 18% 12%, 82% 88%, 40% 65%; }
+    }
+    @keyframes orbFloatA { 0%,100% { transform: translate(0,0) scale(1); }    50% { transform: translate(-46px, 34px) scale(1.12); } }
+    @keyframes orbFloatB { 0%,100% { transform: translate(0,0) scale(1); }    50% { transform: translate(40px, -30px) scale(1.08); } }
+    @keyframes orbFloatC { 0%,100% { transform: translate(0,0) scale(1); }    50% { transform: translate(-26px, -34px) scale(1.06); } }
+    @keyframes gridDrift { 0%,100% { background-position: 0 0; }              50% { background-position: 17px 17px; } }
     @keyframes shardDrift1 {
       0%, 100% { transform: translate(0, 0) rotate(12deg); }
       50%      { transform: translate(-18px, 22px) rotate(28deg); }
@@ -51,6 +59,10 @@
       0%, 100% { transform: translate(0, 0) rotate(0deg) scale(1); }
       50%      { transform: translate(16px, 18px) rotate(-15deg) scale(1.08); }
     }
+    @keyframes shardDrift5 {
+      0%, 100% { transform: translate(0, 0) rotate(20deg); }
+      50%      { transform: translate(22px, 14px) rotate(4deg); }
+    }
     @keyframes shardPulseOutline {
       0%, 100% { opacity: .55; }
       50%      { opacity: 1; }
@@ -59,6 +71,10 @@
       0%, 100% { opacity: .15; }
       50%      { opacity: .32; }
     }
+    @keyframes twinkle {
+      0%, 100% { opacity: .2; transform: scale(.8); }
+      50%      { opacity: 1;  transform: scale(1.15); }
+    }
     .right-panel-bg {
       position: fixed;
       inset: 0;
@@ -66,13 +82,37 @@
       pointer-events: none;
       z-index: 0;
     }
+    .right-panel-bg .rp-parallax { position: absolute; inset: -6%; transition: transform .6s cubic-bezier(.16,1,.3,1); will-change: transform; }
+
+    /* animated aurora mesh wash */
     .right-panel-bg .rp-wash {
       position: absolute;
-      inset: 0;
+      inset: -10%;
       background:
-        radial-gradient(ellipse 60% 45% at 82% 12%, rgba(249,115,22,.10), transparent 70%),
-        radial-gradient(ellipse 55% 40% at 8% 88%, rgba(251,191,36,.10), transparent 70%);
+        radial-gradient(ellipse 42% 34% at 82% 12%, rgba(249,115,22,.16), transparent 68%),
+        radial-gradient(ellipse 40% 32% at 10% 90%, rgba(251,191,36,.15), transparent 68%),
+        radial-gradient(ellipse 36% 30% at 48% 45%, rgba(234,88,12,.07), transparent 70%);
+      background-size: 160% 160%;
+      animation: meshDrift 24s ease-in-out infinite;
     }
+
+    /* soft blurred glow orbs for depth */
+    .right-panel-bg .orb { position: absolute; border-radius: 999px; filter: blur(58px); will-change: transform; }
+    .right-panel-bg .orb-a { width: 24rem; height: 24rem; top: -7rem; right: -5rem;  background: radial-gradient(circle, rgba(249,115,22,.24), transparent 70%); animation: orbFloatA 20s ease-in-out infinite; }
+    .right-panel-bg .orb-b { width: 20rem; height: 20rem; bottom: -7rem; left: -6rem; background: radial-gradient(circle, rgba(251,191,36,.20), transparent 70%); animation: orbFloatB 25s ease-in-out infinite; animation-delay: -8s; }
+    .right-panel-bg .orb-c { width: 15rem; height: 15rem; top: 34%; left: 42%;        background: radial-gradient(circle, rgba(234,88,12,.11), transparent 70%); animation: orbFloatC 27s ease-in-out infinite; animation-delay: -4s; }
+
+    /* faint schematic dot-grid, faded toward the edges */
+    .right-panel-bg .rp-grid {
+      position: absolute; inset: 0;
+      background-image: radial-gradient(circle, rgba(234,88,12,.22) 1px, transparent 1.4px);
+      background-size: 30px 30px;
+      -webkit-mask-image: radial-gradient(ellipse 75% 65% at 50% 42%, #000 0%, transparent 78%);
+      mask-image: radial-gradient(ellipse 75% 65% at 50% 42%, #000 0%, transparent 78%);
+      opacity: .55;
+      animation: gridDrift 30s linear infinite;
+    }
+
     .right-panel-bg .shard {
       position: absolute;
       border: 1.5px solid rgba(234,88,12,.22);
@@ -85,14 +125,14 @@
     /* large rotated square, top right */
     .right-panel-bg .shard-1 {
       width: 11rem; height: 11rem;
-      top: -3rem; right: 6%;
+      top: -3rem; right: 4%;
       border-radius: 1.75rem;
       animation: shardDrift1 15s ease-in-out infinite;
     }
-    /* diamond, mid-right */
+    /* diamond, right edge */
     .right-panel-bg .shard-2 {
       width: 7rem; height: 7rem;
-      top: 42%; right: -2rem;
+      top: 40%; right: -2rem;
       border-radius: 1.25rem;
       animation: shardDrift2 12s ease-in-out infinite;
       animation-delay: -3s;
@@ -100,15 +140,15 @@
     /* thin rotated bar, bottom left */
     .right-panel-bg .shard-3 {
       width: 14rem; height: 3.25rem;
-      bottom: 10%; left: -4rem;
+      bottom: 8%; left: -4rem;
       border-radius: 1rem;
       animation: shardDrift3 18s ease-in-out infinite;
       animation-delay: -6s;
     }
-    /* filled soft square, upper left */
+    /* filled soft square, far upper-left corner */
     .right-panel-bg .shard-4 {
-      width: 6rem; height: 6rem;
-      top: 12%; left: 4%;
+      width: 5.5rem; height: 5.5rem;
+      top: 6%; left: -1.5rem;
       border-radius: 1.25rem;
       animation: shardDrift4 14s ease-in-out infinite;
       animation-delay: -2s;
@@ -116,12 +156,29 @@
     /* small accent square, lower right */
     .right-panel-bg .shard-5 {
       width: 3.25rem; height: 3.25rem;
-      bottom: 16%; right: 12%;
+      bottom: 14%; right: 10%;
       border-radius: .75rem;
       animation: shardDrift2 10s ease-in-out infinite;
       animation-delay: -1s;
     }
+    /* thin outlined bar, upper-mid area for balance across the full width */
+    .right-panel-bg .shard-6 {
+      width: 9rem; height: 2.5rem;
+      top: 16%; left: 32%;
+      border-radius: .85rem;
+      animation: shardDrift5 16s ease-in-out infinite;
+      animation-delay: -5s;
+    }
+    /* small filled diamond, lower-mid area */
+    .right-panel-bg .shard-7 {
+      width: 3.75rem; height: 3.75rem;
+      bottom: 20%; left: 46%;
+      border-radius: .9rem;
+      animation: shardDrift4 13s ease-in-out infinite;
+      animation-delay: -7s;
+    }
     .right-panel-bg .shard-outline { animation-name: shardDrift1, shardPulseOutline; animation-duration: 15s, 5s; animation-iteration-count: infinite, infinite; }
+
     /* fine crosshair plus-marks scattered for a "schematic" feel */
     .right-panel-bg .plus {
       position: absolute;
@@ -140,13 +197,30 @@
     .right-panel-bg .plus-b { top: 65%; left: 22%; animation-delay: 1.6s; }
     .right-panel-bg .plus-c { bottom: 28%; right: 6%; animation-delay: 3.2s; }
     .right-panel-bg .plus-d { top: 8%; left: 42%; animation-delay: 2.1s; }
+    .right-panel-bg .plus-e { top: 48%; left: 8%;  animation-delay: 2.8s; }
+    .right-panel-bg .plus-f { bottom: 10%; right: 38%; animation-delay: .8s; }
+
+    /* tiny twinkling specks for extra depth */
+    .right-panel-bg .speck { position: absolute; width: 4px; height: 4px; border-radius: 999px; background: #ea580c; animation: twinkle 4s ease-in-out infinite; }
+    .right-panel-bg .speck-a { top: 28%; left: 60%; animation-delay: 0s; }
+    .right-panel-bg .speck-b { top: 76%; left: 34%; animation-delay: 1.3s; }
+    .right-panel-bg .speck-c { top: 14%; left: 20%; animation-delay: 2.4s; }
+    .right-panel-bg .speck-d { top: 58%; right: 20%; animation-delay: 3.1s; }
+
     @media (prefers-reduced-motion: reduce) {
       .right-panel-bg .shard,
-      .right-panel-bg .plus { animation: none !important; }
+      .right-panel-bg .plus,
+      .right-panel-bg .orb,
+      .right-panel-bg .speck,
+      .right-panel-bg .rp-wash,
+      .right-panel-bg .rp-grid,
+      .right-panel-bg .rp-parallax { animation: none !important; transition: none !important; transform: none !important; }
     }
     @media (max-width: 767px) {
       .right-panel-bg .shard-1 { width: 8rem; height: 8rem; }
-      .right-panel-bg .shard-3 { display: none; }
+      .right-panel-bg .shard-3, .right-panel-bg .shard-6 { display: none; }
+      .right-panel-bg .orb-a, .right-panel-bg .orb-b { width: 15rem; height: 15rem; }
+      .right-panel-bg .orb-c { display: none; }
     }
 
     /* ---- page layout ---- */
@@ -395,18 +469,34 @@
 
   <!-- Full-page animated background, spans behind the entire layout -->
   <div class="right-panel-bg" aria-hidden="true">
-    <div class="rp-wash"></div>
+    <div class="rp-grid"></div>
 
-    <div class="shard shard-4 shard-fill"></div>
-    <div class="shard shard-1 shard-outline"></div>
-    <div class="shard shard-2"></div>
-    <div class="shard shard-3 shard-fill"></div>
-    <div class="shard shard-5"></div>
+    <div class="rp-parallax" id="bgParallax">
+      <div class="rp-wash"></div>
+      <div class="orb orb-a"></div>
+      <div class="orb orb-b"></div>
+      <div class="orb orb-c"></div>
 
-    <span class="plus plus-a"></span>
-    <span class="plus plus-b"></span>
-    <span class="plus plus-c"></span>
-    <span class="plus plus-d"></span>
+      <div class="shard shard-4 shard-fill"></div>
+      <div class="shard shard-1 shard-outline"></div>
+      <div class="shard shard-2"></div>
+      <div class="shard shard-3 shard-fill"></div>
+      <div class="shard shard-5"></div>
+      <div class="shard shard-6 shard-fill"></div>
+      <div class="shard shard-7"></div>
+
+      <span class="plus plus-a"></span>
+      <span class="plus plus-b"></span>
+      <span class="plus plus-c"></span>
+      <span class="plus plus-d"></span>
+      <span class="plus plus-e"></span>
+      <span class="plus plus-f"></span>
+
+      <span class="speck speck-a"></span>
+      <span class="speck speck-b"></span>
+      <span class="speck speck-c"></span>
+      <span class="speck speck-d"></span>
+    </div>
   </div>
 
   <div class="page">
@@ -689,6 +779,23 @@
           setTimeout(function () { if (box.parentNode) box.remove(); }, 500);
         }, 4500);
       });
+
+      // Subtle mouse-move parallax on the background layer (desktop, motion allowed)
+      const bgParallax = document.getElementById('bgParallax');
+      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const isCoarsePointer = window.matchMedia('(pointer: coarse)').matches;
+      if (bgParallax && !reduceMotion && !isCoarsePointer) {
+        let rafId = null;
+        window.addEventListener('mousemove', function (e) {
+          if (rafId) return;
+          rafId = requestAnimationFrame(function () {
+            const x = (e.clientX / window.innerWidth  - 0.5) * 18;
+            const y = (e.clientY / window.innerHeight - 0.5) * 18;
+            bgParallax.style.transform = 'translate(' + x + 'px, ' + y + 'px)';
+            rafId = null;
+          });
+        });
+      }
     })();
   </script>
 </body>
