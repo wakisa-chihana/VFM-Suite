@@ -751,28 +751,42 @@
       animation: fadeInLeft 2200ms cubic-bezier(.22, 1, .36, 1) both;
     }
 
-    .left-panel h2 {
-      position: relative;
-      font-size: 2.25rem;
-      font-weight: 900;
-      color: #000000;
-      margin: 0 0 1.125rem;
-      letter-spacing: -0.02em;
-      display: inline-block;
-      overflow: hidden;
-    }
-
-    .left-panel h2::after {
-      content: '';
-      position: absolute;
-      inset-block: 0;
-      width: 60%;
-      left: -60%;
-      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .7), transparent);
-      transform: skewX(-20deg);
-      animation: buttonShimmer 3.5s ease-in-out infinite;
-      mix-blend-mode: overlay;
-    }
+   @keyframes h2Depth3D {
+  0%, 100% {
+    text-shadow:
+      0 1px 0 #cbd5e1, 0 2px 0 #b6c2d1, 0 3px 0 #a3b1c2,
+      0 4px 6px rgba(0,0,0,.18), 0 1px 1px rgba(0,0,0,.12);
+    transform: translateY(0) rotateX(0deg);
+  }
+  50% {
+    text-shadow:
+      0 2px 0 #cbd5e1, 0 4px 0 #b6c2d1, 0 6px 0 #a3b1c2,
+      0 9px 10px rgba(0,0,0,.22), 0 2px 2px rgba(0,0,0,.14);
+    transform: translateY(-2px) rotateX(4deg);
+  }
+}
+.left-panel h2 {
+  position: relative;
+  font-size: 2.25rem; font-weight: 900; color: #111827; margin: 0 0 1.125rem; letter-spacing: -0.02em;
+  display: inline-block;
+  overflow: hidden;
+  transform-style: preserve-3d;
+  perspective: 400px;
+  animation: h2Depth3D 4.5s ease-in-out infinite;
+}
+.left-panel h2::after {
+  content: '';
+  position: absolute;
+  inset-block: 0; width: 60%; left: -60%;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.7), transparent);
+  transform: skewX(-20deg);
+  animation: buttonShimmer 3.5s ease-in-out infinite;
+  mix-blend-mode: overlay;
+}
+@media (prefers-reduced-motion: reduce) {
+  .left-panel h2 { animation: none !important; }
+  .left-panel h2::after { animation: none !important; }
+}
 
     .left-panel p {
       font-size: 1rem;
