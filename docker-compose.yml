@@ -1,64 +1,124 @@
 x-app-base: &app-base
-  build: .
+  build:
+    context: .
+    dockerfile: Dockerfile
+
   restart: unless-stopped
+
   env_file:
-    - C:/vfmSuite/env/.env
+    - .env
+
   environment:
     DEBUG: "False"
-    DB_HOST: host.docker.internal
+    CSP_ALLOW_UNSAFE_INLINE: "True"
+
     CELERY_BROKER_URL: redis://redis:6379/0
     CELERY_RESULT_BACKEND: redis://redis:6379/0
+
     REDIS_URL: redis://redis:6379/0
     REDIS_CACHE_URL: redis://redis:6379/1
+
     CLAMAV_ENABLED: "True"
     CLAMAV_FAIL_OPEN: "False"
     CLAMAV_HOST: clamav
     CLAMAV_PORT: "3310"
+
   volumes:
     - ./staticfiles:/app/staticfiles
-    - ./collected_static:/app/collected_static
+    - collected-static:/app/collected_static
     - ./media:/app/media
+
   depends_on:
     redis:
-      condition: service_started
+      condition: service_healthy
 
 services:
+
   web:
     <<: *app-base
     container_name: vfm-suite-web
-    # Bind to localhost so production traffic must come through a TLS-terminating
-    # reverse proxy/WAF instead of exposing Daphne directly to the network.
+    user: "0:0"
+
     ports:
       - "127.0.0.1:8000:8000"
-    command: daphne -b 127.0.0.1 -p 8000 vfmSuite.asgi:application
+
+    command: >
+      sh -c "python manage.py collectstatic --noinput &&
+      daphne -b 0.0.0.0 -p 8000 vfmSuite.asgi:application &
+      until python manage.py shell -c \"from django.db import connection; connection.ensure_connection()\"; do
+      echo 'Waiting for database...';
+      sleep 5;
+      done;
+      wait"
 
   worker:
     <<: *app-base
     container_name: vfm-suite-worker
-    command: celery -A vfmSuite worker -l info
+
+    command: >
+      sh -c "until python manage.py shell -c \"from django.db import connection; connection.ensure_connection()\"; do
+      echo 'Waiting for database...';
+      sleep 5;
+      done;
+      celery -A vfmSuite worker -l info"
+
     volumes:
       - ./media:/app/media
-    depends_on:
-      redis:
-        condition: service_started
 
   beat:
     <<: *app-base
     container_name: vfm-suite-beat
-    command: celery -A vfmSuite beat -l info --schedule=/app/runtime/celerybeat/celerybeat-schedule
+
+    command: >
+      sh -c "until python manage.py shell -c \"from django.db import connection; connection.ensure_connection()\"; do
+      echo 'Waiting for database...';
+      sleep 5;
+      done;
+      celery -A vfmSuite beat -l info --schedule=/app/runtime/celerybeat/celerybeat-schedule"
+
     volumes:
       - ./media:/app/media
       - ./runtime/celerybeat:/app/runtime/celerybeat
-    depends_on:
-      redis:
-        condition: service_started
+
+  redis:
+    image: redis:7-alpine
+    container_name: vfm-suite-redis
+
+    restart: unless-stopped
+
+    command: >
+      redis-server
+      --appendonly yes
+
+    volumes:
+      - redis-data:/data
+
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
 
   clamav:
     image: clamav/clamav:stable
     container_name: vfm-suite-clamav
+
     restart: unless-stopped
+
     volumes:
       - clamav-data:/var/lib/clamav
+      - ./clamav-certs:/usr/local/share/ca-certificates:ro
+
+    command: >
+      sh -c "if [ -d /usr/local/share/ca-certificates ] && ls /usr/local/share/ca-certificates/*.crt >/dev/null 2>&1; then \
+        echo 'Adding custom CA certificates and updating store'; \
+        update-ca-certificates || true; \
+      else \
+        echo 'No custom CA certs found'; \
+      fi; \
+      /init"
+
     healthcheck:
       test: ["CMD", "/usr/local/bin/clamdcheck.sh"]
       interval: 30s
@@ -66,14 +126,7 @@ services:
       retries: 10
       start_period: 120s
 
-  redis:
-    image: redis:7-alpine
-    container_name: vfm-suite-redis
-    restart: unless-stopped
-    command: redis-server --appendonly yes
-    volumes:
-      - redis-data:/data
-
 volumes:
   redis-data:
   clamav-data:
+  collected-static:
