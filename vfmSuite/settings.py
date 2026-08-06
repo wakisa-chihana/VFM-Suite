@@ -42,11 +42,25 @@ load_env_file(BASE_DIR / ".env")
 load_env_file(BASE_DIR / ".ENV")
 
 
+def _read_secret_from_env(key: str, default: str | None = None) -> str | None:
+    value = os.environ.get(key)
+    if value:
+        return value.strip()
+
+    file_key = f"{key}_FILE"
+    file_path = os.environ.get(file_key)
+    if file_path:
+        with open(file_path, "r", encoding="utf-8") as fh:
+            return fh.read().strip()
+
+    return default
+
+
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = os.environ.get(
+SECRET_KEY = _read_secret_from_env(
     "SECRET_KEY",
     "django-insecure-mcy!=kcqn+ac*5*x7q8@3xs$0&c5p-wngx!#qd-jm@1j98klm)",
 )
@@ -212,7 +226,7 @@ DATABASES = {
         "ENGINE": "django.db.backends.postgresql",
         "NAME": os.environ.get("DB_NAME", "vfmSuite"),
         "USER": os.environ.get("DB_USER", "postgres"),
-        "PASSWORD": os.environ.get("DB_PASSWORD", ""),
+        "PASSWORD": _read_secret_from_env("DB_PASSWORD", ""),
         "HOST": os.environ.get("DB_HOST", "localhost"),
         "PORT": os.environ.get("DB_PORT", "5432"),
         # CONN_MAX_AGE=0 is required under Daphne/ASGI. Persistent connections
