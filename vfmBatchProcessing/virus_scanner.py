@@ -40,8 +40,8 @@ def scan_file(uploaded_file) -> bool:
         if not clean:
             logger.warning('ClamAV rejected upload: %s', response.strip())
         return clean
-    except Exception:
-        logger.exception('ClamAV scan failed')
+    except Exception as exc:
+        logger.exception('ClamAV scan failed to %s:%s: %s', host, port, exc)
         return bool(fail_open)
     finally:
         if position is not None:

@@ -272,6 +272,26 @@
     }
     html.sidebar-collapsed-init #sidebarCollapseIcon,
     body.sidebar-collapsed #sidebarCollapseIcon { transform: rotate(180deg); }
+
+    .mobile-topbar-shell { display: none; }
+    body.mobile-topbar-mode .mobile-topbar-shell { display: block; }
+    body.mobile-topbar-mode .vfm-sticky-header-shell { display: none !important; }
+
+    @media (max-width: 767px) {
+      body.mobile-topbar-mode #app {
+        flex-direction: column !important;
+      }
+      body.mobile-topbar-mode [data-app-sidebar] {
+        display: none !important;
+      }
+      body.mobile-topbar-mode [data-main-content-shell] {
+        padding: 0.4rem !important;
+      }
+      body.mobile-topbar-mode [data-main-content-shell] > .flex-1 {
+        border-radius: 1rem !important;
+        overflow: visible !important;
+      }
+    }
   </style>
 
   {% block extra_head %}{% endblock %}
@@ -293,6 +313,9 @@
       {% if active_layout == 'top' %}
         {% include "vfmBatchProcessing/Authorisers/includes/topbar.html" %}
       {% else %}
+        <div class="mobile-topbar-shell">
+          {% include "vfmBatchProcessing/Authorisers/includes/topbar.html" %}
+        </div>
         <div class="vfm-sticky-header-shell">
           {% include "vfmBatchProcessing/Authorisers/includes/header.html" %}
         </div>
@@ -322,6 +345,19 @@
   window.toggleTheme = window.toggleDarkMode = function toggleTheme() {
     window.setVfmDarkMode(!document.documentElement.classList.contains('dark'));
   };
+
+  (function applyMobileTopbarMode() {
+    const mediaQuery = window.matchMedia('(max-width: 767px)');
+    const apply = function () {
+      document.body.classList.toggle('mobile-topbar-mode', mediaQuery.matches);
+    };
+    apply();
+    if (mediaQuery.addEventListener) {
+      mediaQuery.addEventListener('change', apply);
+    } else if (mediaQuery.addListener) {
+      mediaQuery.addListener(apply);
+    }
+  })();
 
   function toggleDisclosure(btnId, panelId) {
     const panel = document.getElementById(panelId);

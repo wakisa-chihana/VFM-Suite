@@ -730,7 +730,7 @@ class BatchApprovalOtpNotificationTests(TestCase):
         self.assertEqual(result, 1)
         self.assertEqual(len(captured['messages']), 1)
         message = captured['messages'][0]
-        self.assertEqual(message.subject, 'Approval OTP — BATCH-OTP-001')
+        self.assertEqual(message.subject, 'Approval OTP: BATCH-OTP-001')
         html_body = next(body for body, mime in message.alternatives if mime == 'text/html')
         self.assertIn('Approval OTP', html_body)
         self.assertIn('Approver User', html_body)

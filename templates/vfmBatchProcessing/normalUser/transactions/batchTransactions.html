@@ -4,7 +4,7 @@
 
 {% block content %}
 
-<div class="px-4 py-4 max-w-7xl mx-auto">
+<div class="px-2 sm:px-4 py-4 max-w-full mx-auto">
 <style>
   @keyframes highEndPanelEntrance {
     0% { opacity: 0; transform: translateY(24px) scale(0.985); filter: blur(6px); }
@@ -108,6 +108,66 @@
     max-width: 16px !important;
     max-height: 16px !important;
   }
+  
+  /* ADDED: Truncation helper */
+  .truncate {
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+  }
+  
+  .min-w-0 {
+    min-width: 0 !important;
+  }
+
+  .batch-table {
+    table-layout: fixed !important;
+    min-width: 100% !important;
+  }
+  .batch-table th,
+  .batch-table td {
+    min-width: 0 !important;
+  }
+  .batch-table td {
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+  }
+
+  @media (max-width: 640px) {
+    .batch-header-panel {
+      padding: 1rem;
+      border-radius: 0.75rem;
+    }
+    .batch-header-panel .flex.items-start.justify-between {
+      flex-direction: column;
+      gap: 0.75rem;
+      align-items: stretch;
+    }
+    .batch-header-panel button,
+    .batch-header-panel .inline-flex {
+      width: 100%;
+      justify-content: center;
+    }
+    .grid-card {
+      padding: 0.75rem;
+    }
+    .grid-scroll-area {
+      max-height: none;
+    }
+    .batch-table {
+      min-width: 760px;
+    }
+    .batch-table th,
+    .batch-table td {
+      padding-left: 0.5rem;
+      padding-right: 0.5rem;
+      font-size: 0.8rem;
+    }
+    .view-toggle-btn {
+      padding-inline: 0.75rem;
+    }
+  }
 </style>
 
 <div class="w-full select-none">
@@ -118,84 +178,81 @@
     <div class="animate-glaze-run [animation-delay:150ms] absolute -top-12 -right-12 w-32 h-32 bg-gradient-to-br from-orange-400/15 to-amber-400/0 dark:from-orange-600/5 rounded-full blur-3xl pointer-events-none"></div>
     <div class="animate-glaze-run [animation-delay:300ms] absolute -bottom-10 -left-10 w-28 h-28 bg-gradient-to-tr from-teal-400/15 to-emerald-400/0 dark:from-teal-600/5 rounded-full blur-3xl pointer-events-none"></div>
 
-    
-    
-
     <div class="relative z-0">
-      <div class="flex items-start justify-between mb-4">
-        <div class="animate-element-run [animation-delay:200ms]">
-          <h1 class="text-base font-semibold text-zinc-900 dark:text-white tracking-tight">Batch Processing</h1>
-          <p class="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">Create, manage, and track your bulk payment batches</p>
-        </div>
+      <div class="flex flex-col gap-3 sm:flex-row sm:items-start mb-4">
+  <div class="animate-element-run [animation-delay:200ms] flex-1">
+    <h1 class="text-base font-semibold text-zinc-900 dark:text-white tracking-tight">Batch Processing</h1>
+    <p class="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">Create, manage, and track your bulk payment batches</p>
+  </div>
 
-        <div class="animate-element-run [animation-delay:300ms] flex items-center gap-2">
-          <input type="file" id="quickImportCsvInput" accept=".xlsx,.xlsm,.xltx,.xltm,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="hidden" aria-hidden="true">
-          <button id="exportBatchesBtn" type="button" class="inline-flex items-center gap-1.5 px-3 h-7 bg-gradient-to-b from-white to-zinc-50 dark:from-zinc-800 dark:to-zinc-850 text-zinc-700 dark:text-zinc-200 text-[11px] font-medium rounded-md border border-zinc-300 dark:border-zinc-700 shadow-sm transition-all duration-75 hover:-translate-y-[0.5px] active:translate-y-[1.5px] cursor-pointer select-none">
-            <svg class="w-3 h-3 text-zinc-500 dark:text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0 0 4-4m-4 4-4-4M4 17.25V19a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-1.75"/></svg>
-            Export
-          </button>
-          <button id="bulkDeleteDraftsBtn" type="button" disabled class="inline-flex items-center gap-1.5 px-3 h-7 bg-gradient-to-b from-white to-zinc-50 dark:from-zinc-800 dark:to-zinc-850 text-rose-600 dark:text-rose-400 text-[11px] font-medium rounded-md border border-zinc-300 dark:border-zinc-700 shadow-sm transition-all duration-75 hover:-translate-y-[0.5px] active:translate-y-[1.5px] disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:translate-y-0 select-none">
-            Delete Selected
-          </button>
-          <button id="importCsvBtn" type="button" class="inline-flex items-center gap-1.5 px-3 h-7 bg-gradient-to-b from-white to-zinc-50 dark:from-zinc-800 dark:to-zinc-850 text-zinc-700 dark:text-zinc-200 text-[11px] font-medium rounded-md border border-zinc-300 dark:border-zinc-700 shadow-[0_1.5px_2px_rgba(0,0,0,0.06),0_1px_0_rgba(0,0,0,0.02),inset_0_1px_0_rgba(255,255,255,0.8)] dark:shadow-[0_1.5px_2px_rgba(0,0,0,0.3),inset_0_1px_0_rgba(255,255,255,0.05)] transition-all duration-75 hover:from-white hover:to-zinc-100 dark:hover:from-zinc-750 dark:hover:to-zinc-800 hover:border-zinc-400/80 dark:hover:border-zinc-600 hover:-translate-y-[0.5px] active:translate-y-[1.5px] active:shadow-[inset_0_1.5px_3px_rgba(0,0,0,0.05)] dark:active:shadow-[inset_0_1.5px_3px_rgba(0,0,0,0.4)] cursor-pointer select-none">
-            <svg class="w-3 h-3 text-zinc-500 dark:text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3"/></svg>
-            Import Excel
-          </button>
+  <div class="animate-element-run [animation-delay:300ms]" style="display:flex; flex-wrap:wrap; gap:0.5rem; justify-content:flex-end;">
+    <input type="file" id="quickImportCsvInput" accept=".xlsx,.xlsm,.xltx,.xltm,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="hidden" aria-hidden="true">
+    <button id="exportBatchesBtn" type="button" class="inline-flex items-center justify-center gap-1.5 px-3 h-7 bg-gradient-to-b from-white to-zinc-50 dark:from-zinc-800 dark:to-zinc-850 text-zinc-700 dark:text-zinc-200 text-[11px] font-medium rounded-md border border-zinc-300 dark:border-zinc-700 shadow-sm transition-all duration-75 hover:-translate-y-[0.5px] active:translate-y-[1.5px] cursor-pointer select-none">
+      <svg class="w-3 h-3 text-zinc-500 dark:text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0 0 4-4m-4 4-4-4M4 17.25V19a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-1.75"/></svg>
+      Export
+    </button>
+    <button id="bulkDeleteDraftsBtn" type="button" disabled class="inline-flex items-center justify-center gap-1.5 px-3 h-7 bg-gradient-to-b from-white to-zinc-50 dark:from-zinc-800 dark:to-zinc-850 text-rose-600 dark:text-rose-400 text-[11px] font-medium rounded-md border border-zinc-300 dark:border-zinc-700 shadow-sm transition-all duration-75 hover:-translate-y-[0.5px] active:translate-y-[1.5px] disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:translate-y-0 select-none">
+      Delete Selected
+    </button>
+    <button id="importCsvBtn" type="button" class="inline-flex items-center justify-center gap-1.5 px-3 h-7 bg-gradient-to-b from-white to-zinc-50 dark:from-zinc-800 dark:to-zinc-850 text-zinc-700 dark:text-zinc-200 text-[11px] font-medium rounded-md border border-zinc-300 dark:border-zinc-700 shadow-[0_1.5px_2px_rgba(0,0,0,0.06),0_1px_0_rgba(0,0,0,0.02),inset_0_1px_0_rgba(255,255,255,0.8)] dark:shadow-[0_1.5px_2px_rgba(0,0,0,0.3),inset_0_1px_0_rgba(255,255,255,0.05)] transition-all duration-75 hover:from-white hover:to-zinc-100 dark:hover:from-zinc-750 dark:hover:to-zinc-800 hover:border-zinc-400/80 dark:hover:border-zinc-600 hover:-translate-y-[0.5px] active:translate-y-[1.5px] active:shadow-[inset_0_1.5px_3px_rgba(0,0,0,0.05)] dark:active:shadow-[inset_0_1.5px_3px_rgba(0,0,0,0.4)] cursor-pointer select-none">
+      <svg class="w-3 h-3 text-zinc-500 dark:text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3"/></svg>
+      Import Excel
+    </button>
 
-          <button id="newBatchBtn" type="button" class="inline-flex items-center gap-1.5 px-3 h-7 bg-gradient-to-b from-orange-500 via-orange-550 to-orange-600 dark:from-orange-600 dark:via-orange-650 dark:to-orange-700 text-white text-[11px] font-medium rounded-md border border-orange-600 dark:border-orange-700 border-t-orange-400/30 dark:border-t-orange-500/40 shadow-[0_2px_4px_rgba(234,88,12,0.2),0_1px_0_rgba(0,0,0,0.05),inset_0_1px_0_rgba(255,255,255,0.25)] transition-all duration-75 hover:from-orange-450 hover:to-orange-550 hover:brightness-[1.02] hover:-translate-y-[0.5px] active:translate-y-[1.5px] active:shadow-[inset_0_1.5px_3px_rgba(0,0,0,0.25)] cursor-pointer select-none">
-            <svg class="w-3 h-3 text-orange-50" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
-            New Batch
-          </button>
-        </div>
-      </div>
+    <button id="newBatchBtn" type="button" class="inline-flex items-center justify-center gap-1.5 px-3 h-7 bg-gradient-to-b from-orange-500 via-orange-550 to-orange-600 dark:from-orange-600 dark:via-orange-650 dark:to-orange-700 text-white text-[11px] font-medium rounded-md border border-orange-600 dark:border-orange-700 border-t-orange-400/30 dark:border-t-orange-500/40 shadow-[0_2px_4px_rgba(234,88,12,0.2),0_1px_0_rgba(0,0,0,0.05),inset_0_1px_0_rgba(255,255,255,0.25)] transition-all duration-75 hover:from-orange-450 hover:to-orange-550 hover:brightness-[1.02] hover:-translate-y-[0.5px] active:translate-y-[1.5px] active:shadow-[inset_0_1.5px_3px_rgba(0,0,0,0.25)] cursor-pointer select-none">
+      <svg class="w-3 h-3 text-orange-50" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
+      New Batch
+    </button>
+  </div>
+</div>
 
       <div class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-7 gap-1.5" id="statsCards"></div>
     </div>
   </div>
 
   <!-- ═══════════════════════════ FILTER BAR ═══════════════════════════ -->
-  <div class="animate-element-run [animation-delay:600ms] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 mb-3">
-    <div class="flex flex-1 flex-col sm:flex-row items-stretch sm:items-center gap-2">
+  <div class="animate-element-run [animation-delay:600ms] flex flex-col gap-3 sm:flex-row items-stretch sm:items-center justify-between mb-3">
+    <div class="flex flex-1 flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full">
       <div class="flex items-center gap-1.5">
-        <div class="relative">
-          <div class="absolute inset-0 bg-white/60 dark:bg-zinc-800/60 backdrop-blur-md rounded-lg"></div>
-          <select id="paymentTypeFilter" class="relative h-7 px-2.5 text-[11px] bg-transparent text-zinc-700 dark:text-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-600/20 transition-all cursor-pointer appearance-none pr-6">
-            <option value="">All Types</option>
-            <option value="salary">Salary &amp; Wages</option>
-            <option value="staff_loan">Staff Loan</option>
-            <option value="loan_disbursement">Client Loan</option>
-            <option value="supplier">Supplier Payment</option>
-            <option value="operational">Operational</option>
-            <option value="other">Other</option>
-          </select>
-          <svg class="absolute right-2 top-1/2 -translate-y-1/2 w-3 h-3 text-zinc-400 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m19 9-7 7-7-7"/></svg>
-        </div>
-        <div class="relative">
-          <div class="absolute inset-0 bg-white/60 dark:bg-zinc-800/60 backdrop-blur-md rounded-lg"></div>
-          <select id="statusFilter" class="relative h-7 px-2.5 text-[11px] bg-transparent text-zinc-700 dark:text-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-600/20 transition-all cursor-pointer appearance-none pr-6">
-            <option value="">All Statuses</option>
-            <option value="draft">Draft</option>
-            <option value="pending_approval">Pending Approval</option>
-            <option value="approved">Approved</option>
-            <option value="processed">Processed</option>
-            <option value="rejected">Rejected</option>
-            <option value="cancelled">Cancelled</option>
-          </select>
-          <svg class="absolute right-2 top-1/2 -translate-y-1/2 w-3 h-3 text-zinc-400 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m19 9-7 7-7-7"/></svg>
-        </div>
-        <div class="relative">
-          <div class="absolute inset-0 bg-white/60 dark:bg-zinc-800/60 backdrop-blur-md rounded-lg"></div>
-          <select id="dateFilter" class="relative h-7 px-2.5 text-[11px] bg-transparent text-zinc-700 dark:text-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-600/20 transition-all cursor-pointer appearance-none pr-6">
-            <option value="">All Time</option>
-            <option value="today">Today</option>
-            <option value="week">This Week</option>
-            <option value="month">This Month</option>
-          </select>
-          <svg class="absolute right-2 top-1/2 -translate-y-1/2 w-3 h-3 text-zinc-400 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m19 9-7 7-7-7"/></svg>
-        </div>
-      </div>
+  <div class="relative w-full sm:w-auto" style="min-width:120px;">
+    <div class="absolute inset-0 bg-white/60 dark:bg-zinc-800/60 backdrop-blur-md rounded-lg"></div>
+    <select id="paymentTypeFilter" class="relative h-7 px-2.5 text-[11px] bg-transparent text-zinc-700 dark:text-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-600/20 transition-all cursor-pointer appearance-none pr-6 w-full" style="min-width:120px;">
+      <option value="">All Types</option>
+      <option value="salary">Salary &amp; Wages</option>
+      <option value="staff_loan">Staff Loan</option>
+      <option value="loan_disbursement">Client Loan</option>
+      <option value="supplier">Supplier Payment</option>
+      <option value="operational">Operational</option>
+      <option value="other">Other</option>
+    </select>
+    <svg class="absolute right-2 top-1/2 -translate-y-1/2 w-3 h-3 text-zinc-400 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m19 9-7 7-7-7"/></svg>
+  </div>
+  <div class="relative w-full sm:w-auto" style="min-width:130px;">
+    <div class="absolute inset-0 bg-white/60 dark:bg-zinc-800/60 backdrop-blur-md rounded-lg"></div>
+    <select id="statusFilter" class="relative h-7 px-2.5 text-[11px] bg-transparent text-zinc-700 dark:text-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-600/20 transition-all cursor-pointer appearance-none pr-6 w-full" style="min-width:130px;">
+      <option value="">All Statuses</option>
+      <option value="draft">Draft</option>
+      <option value="pending_approval">Pending Approval</option>
+      <option value="approved">Approved</option>
+      <option value="processing">Processing</option>
+      <option value="rejected">Rejected</option>
+      <option value="completed">Completed</option>
+    </select>
+    <svg class="absolute right-2 top-1/2 -translate-y-1/2 w-3 h-3 text-zinc-400 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m19 9-7 7-7-7"/></svg>
+  </div>
+  <div class="relative w-full sm:w-auto" style="min-width:100px;">
+    <div class="absolute inset-0 bg-white/60 dark:bg-zinc-800/60 backdrop-blur-md rounded-lg"></div>
+    <select id="dateFilter" class="relative h-7 px-2.5 text-[11px] bg-transparent text-zinc-700 dark:text-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-600/20 transition-all cursor-pointer appearance-none pr-6 w-full" style="min-width:100px;">
+      <option value="">All Time</option>
+      <option value="today">Today</option>
+      <option value="week">This Week</option>
+      <option value="month">This Month</option>
+    </select>
+    <svg class="absolute right-2 top-1/2 -translate-y-1/2 w-3 h-3 text-zinc-400 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m19 9-7 7-7-7"/></svg>
+  </div>
+</div>
     </div>
-    <div class="flex items-center gap-1.5">
+    <div class="flex flex-wrap items-center gap-1.5 w-full sm:w-auto justify-end">
       <div class="relative flex items-center bg-white/60 dark:bg-zinc-800/60 backdrop-blur-md rounded-lg p-0.5">
         <button id="viewTableBtn" class="view-toggle-btn px-2.5 py-1 text-[10px] font-medium rounded-md bg-white dark:bg-zinc-700 text-zinc-800 dark:text-white shadow-sm transition-all duration-200">Table</button>
         <button id="viewGridBtn" class="view-toggle-btn px-2.5 py-1 text-[10px] font-medium rounded-md text-zinc-500 dark:text-zinc-400 hover:text-zinc-700 transition-all duration-200">Grid</button>
@@ -216,8 +273,8 @@
 
 <!-- ═══════════════════════════ SKELETON ═══════════════════════════ -->
 <div id="skeletonLoader" class="space-y-0">
-  <div class="overflow-x-hidden overflow-y-auto w-full" style="height:520px; max-height:520px;">
-    <table class="w-full text-left border-collapse whitespace-nowrap">
+  <div class="overflow-x-auto overflow-y-auto w-full" style="height:520px; max-height:520px;">
+    <table class="batch-table w-full text-left border-collapse whitespace-nowrap">
       <thead><tr class="border-b border-zinc-200 dark:border-zinc-800">
         <th class="py-2 px-2"><div class="skel-line w-20"></div></th>
         <th class="py-2 px-2"><div class="skel-line w-12"></div></th>
@@ -281,8 +338,8 @@
 
 <!-- ═══════════════════════════ TABLE VIEW ═══════════════════════════ -->
 <div id="tableViewContainer" class="hidden">
-  <div class="overflow-x-hidden overflow-y-auto w-full" style="height:520px; max-height:520px;" id="tableScroll">
-    <table class="w-full table-fixed text-left border-collapse whitespace-nowrap">
+  <div class="overflow-x-auto overflow-y-auto w-full" style="height:520px; max-height:520px;" id="tableScroll">
+    <table class="batch-table w-full text-left border-collapse whitespace-nowrap">
       <thead class="sticky top-0 z-10 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-sm">
         <tr class="border-b border-zinc-200 dark:border-zinc-800 text-[11px] font-medium text-zinc-800 dark:text-white">
           <th class="py-2 px-1 first:pl-0 w-[3%]"><input id="selectVisibleDrafts" type="checkbox" class="rounded border-zinc-300 text-orange-600 focus:ring-orange-600/20" title="Select visible draft batches"></th>
@@ -366,6 +423,7 @@ function statusBadgeClass(status) {
     approved:         'bg-green-100 dark:bg-green-900/50 text-green-700',
     processing:       'bg-sky-100 dark:bg-sky-900/50 text-sky-700',
     processed:        'bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700',
+    completed:        'bg-orange-100 dark:bg-orange-950/20 text-orange-700 dark:text-orange-300',
     rejected:         'bg-red-100 dark:bg-red-900/50 text-red-700',
     cancelled:        'bg-gray-100 dark:bg-gray-900/50 text-gray-700',
   };
@@ -666,9 +724,6 @@ function showAuthPopover(trigger, batchId) {
     return;
   }
 
-  // ── Build a lookup: group_id → member list ──────────────────────────────
-  // authorizers from the API each carry a group_id field so we can bucket
-  // them into the correct group without any fuzzy matching.
   const membersByGroupId = {};
   (cachedData.authorizers || []).forEach(a => {
     const gid = String(a.group_id || '');
@@ -682,13 +737,10 @@ function showAuthPopover(trigger, batchId) {
     });
   });
 
-  // ── Assemble groups with their own members only ─────────────────────────
   const groups = (cachedData.approval_groups || []).map(g => {
     const gid = String(g.id || '');
     const members = membersByGroupId[gid] || [];
 
-    // Derive approvals_count from members if the API field is missing/zero
-    // but members are present (guards against stale cache edge case)
     const approvals_count = (g.approvals_count != null)
       ? g.approvals_count
       : members.filter(m => m.has_approved).length;
@@ -804,7 +856,6 @@ document.addEventListener('DOMContentLoaded', function () {
     p.set('sort', currentSort);
     p.set('order', currentOrder);
     const searchInput = getSearchInput();
-    if (!searchInput) console.warn('Batch search input was not found; search query parameter will be omitted.');
     const s  = searchInput?.value?.trim();
     const st = document.getElementById('statusFilter')?.value;
     const pt = document.getElementById('paymentTypeFilter')?.value;
@@ -927,13 +978,11 @@ document.addEventListener('DOMContentLoaded', function () {
       const detailsUrl = escapeAttr(b.details_url);
       const editUrl    = escapeAttr(b.edit_url);
 
-      // Authorization group chips (show count progress per group)
       const authGroupChips = (b.approval_groups || []).map(g => {
         const done = g.approvals_count >= g.required_approvals;
         return `<div class="w-5 h-5 rounded-md ${done ? 'bg-green-100 dark:bg-green-900/30 text-green-700' : 'bg-amber-100 dark:bg-amber-900/30 text-amber-700'} text-[8px] font-bold flex items-center justify-center" title="${escapeHtml(g.group_name)}: ${g.approvals_count}/${g.required_approvals}">${g.approvals_count}/${g.required_approvals}</div>`;
       }).join('');
 
-      // Authorizer avatars — display up to 4, show overflow count
       const visibleAuth  = (b.authorizers || []).slice(0, 4);
       const extraCount   = (b.authorizers || []).length - visibleAuth.length;
       const authAvatars  = visibleAuth.map(a =>
@@ -946,18 +995,18 @@ document.addEventListener('DOMContentLoaded', function () {
       return `
         <tr class="border-b border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-800/50 transition-colors row-visible cursor-pointer focus:outline-none focus:ring-2 focus:ring-orange-600/30" style="animation-delay:${idx * 0.03}s" data-batch-id="${b.id}" data-href="${rowUrl}" role="link" tabindex="0" aria-label="Open batch ${escapeAttr(b.name || b.reference_number)}">
           <td class="py-2.5 px-1 first:pl-0"><input type="checkbox" class="draft-select rounded border-zinc-300 text-orange-600 focus:ring-orange-600/20" data-batch-id="${b.id}" ${b.is_editable ? '' : 'disabled'} onclick="event.stopPropagation()" title="Select draft"></td>
-          <td class="py-2.5 px-1 overflow-hidden">
+          <td class="py-2.5 px-1 overflow-hidden max-w-0">
             <div class="flex items-center gap-2 min-w-0">
               <div class="batch-list-icon rounded-lg bg-gradient-to-br from-orange-400 to-orange-500 text-white flex items-center justify-center shadow-sm shrink-0" aria-hidden="true">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5.586a1 1 0 0 1 .707.293l5.414 5.414a1 1 0 0 1 .293.707V19a2 2 0 0 1-2 2Z"/></svg>
               </div>
-              <div class="min-w-0 max-w-full overflow-hidden">
-                <div class="text-[11px] font-semibold text-zinc-900 dark:text-white truncate max-w-full" title="${escapeAttr(b.name || '')}">${escapeHtml(b.name)}</div>
-                <div class="text-[9px] text-zinc-500 truncate max-w-full" title="${escapeAttr(b.payment_type || 'No type')}">${escapeHtml(b.payment_type || 'No type')}</div>
+              <div class="min-w-0 flex-1">
+                <div class="text-[11px] font-semibold text-zinc-900 dark:text-white truncate" title="${escapeAttr(b.name || '')}">${escapeHtml(b.name)}</div>
+                <div class="text-[9px] text-zinc-500 truncate" title="${escapeAttr(b.payment_type || 'No type')}">${escapeHtml(b.payment_type || 'No type')}</div>
               </div>
             </div>
           </td>
-          <td class="py-2.5 px-1 text-[9px] text-zinc-600 font-mono truncate">${escapeHtml(b.reference_number)}</td>
+          <td class="py-2.5 px-1 text-[9px] text-zinc-600 font-mono truncate max-w-0" title="${escapeAttr(b.reference_number)}">${escapeHtml(b.reference_number)}</td>
           <td class="py-2.5 px-1 text-[10px] font-semibold text-zinc-900">${b.total_transactions}</td>
           <td class="py-3 px-2">
             <div class="flex flex-col gap-0.5">
@@ -965,8 +1014,8 @@ document.addEventListener('DOMContentLoaded', function () {
               <span class="text-[10px] text-red-500">${b.invalid_transactions} invalid</span>
             </div>
           </td>
-          <td class="py-2.5 px-1 text-[10px] font-semibold text-zinc-900">
-            ${b.is_completed_batch ? `<div class="text-orange-700 dark:text-orange-300 font-black">MWK ${formatAmount(b.completed_amount ?? b.completed_success_amount ?? b.total_amount)}</div><div class="text-[8px] text-zinc-400 font-medium">Batch: MWK ${formatAmount(b.batch_total_amount ?? b.total_amount)}</div>` : `MWK ${formatAmount(b.total_amount)}`}
+          <td class="py-2.5 px-1 text-[10px] font-semibold text-zinc-900 truncate max-w-0" title="${b.is_completed_batch ? `Completed: MWK ${formatAmount(b.completed_amount ?? b.completed_success_amount ?? b.total_amount)} / Batch: MWK ${formatAmount(b.batch_total_amount ?? b.total_amount)}` : `MWK ${formatAmount(b.total_amount)}`}">
+            ${b.is_completed_batch ? `<div class="text-orange-700 dark:text-orange-300 font-black truncate">MWK ${formatAmount(b.completed_amount ?? b.completed_success_amount ?? b.total_amount)}</div><div class="text-[8px] text-zinc-400 font-medium truncate">Batch: MWK ${formatAmount(b.batch_total_amount ?? b.total_amount)}</div>` : `MWK ${formatAmount(b.total_amount)}`}
           </td>
           <td class="py-3 px-2">
             <div class="flex items-center gap-1 auth-trigger cursor-pointer hover:bg-orange-50 dark:hover:bg-orange-900/10 rounded p-1 transition-colors focus:outline-none focus:ring-2 focus:ring-orange-600/30" data-batch-id="${b.id}" role="button" tabindex="0" aria-label="Show authorization groups for ${escapeAttr(b.name || b.reference_number)}">
@@ -982,14 +1031,14 @@ document.addEventListener('DOMContentLoaded', function () {
           <td class="py-3 px-2">
             ${renderStatusBadge(b.status)}
           </td>
-          <td class="py-2.5 px-1 text-[11px] text-zinc-600 truncate">${formatDate(b.created_at)}</td>
+          <td class="py-2.5 px-1 text-[11px] text-zinc-600 truncate max-w-0" title="${escapeAttr(formatDate(b.created_at))}">${formatDate(b.created_at)}</td>
           <td class="py-2.5 px-1 text-[11px] text-zinc-600">
-            <div class="flex flex-col gap-0.5">
-              <span>${formatDate(b.updated_at)}</span>
-              ${b.updated_by_name ? `<span class="text-[10px] text-zinc-400">by ${escapeHtml(b.updated_by_name)}</span>` : ''}
+            <div class="flex flex-col gap-0.5 max-w-full">
+              <span class="truncate">${formatDate(b.updated_at)}</span>
+              ${b.updated_by_name ? `<span class="text-[10px] text-zinc-400 truncate" title="${escapeAttr(b.updated_by_name)}">by ${escapeHtml(b.updated_by_name)}</span>` : ''}
             </div>
           </td>
-          <td class="py-2.5 px-1 text-[11px] text-zinc-600 truncate">${escapeHtml(b.created_by_name)}</td>
+          <td class="py-2.5 px-1 text-[11px] text-zinc-600 truncate max-w-0" title="${escapeAttr(b.created_by_name)}">${escapeHtml(b.created_by_name)}</td>
           <td class="py-2.5 px-1 last:pr-0 flex gap-1 justify-end">
             <button type="button" class="size-6 rounded-md text-zinc-400 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/20 flex items-center justify-center transition-all" title="Quick audit" onclick="event.stopPropagation(); openAuditDrawer('${b.id}')">
               <svg class="size-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6M7 4h10a2 2 0 0 1 2 2v14l-4-2-3 2-3-2-4 2V6a2 2 0 0 1 2-2Z"/></svg>
@@ -1012,7 +1061,6 @@ document.addEventListener('DOMContentLoaded', function () {
       }
     }).join('');
 
-    // Row click → navigate (skip clicks on links and auth triggers)
     tbody.querySelectorAll('tr[data-href]').forEach(row => {
       row.addEventListener('click', e => {
         if (e.target.closest('a, button') || e.target.closest('.auth-trigger')) return;
@@ -1057,15 +1105,15 @@ document.addEventListener('DOMContentLoaded', function () {
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5.586a1 1 0 0 1 .707.293l5.414 5.414a1 1 0 0 1 .293.707V19a2 2 0 0 1-2 2Z"/></svg>
               </div>
               <div>
-                <div class="text-[11px] font-semibold text-zinc-900 dark:text-white">${escapeHtml(b.name)}</div>
-                <div class="text-[9px] text-zinc-500">${escapeHtml(b.reference_number)}</div>
+                <div class="text-[11px] font-semibold text-zinc-900 dark:text-white truncate max-w-[180px]" title="${escapeAttr(b.name || '')}">${escapeHtml(b.name)}</div>
+                <div class="text-[9px] text-zinc-500 truncate max-w-[180px]" title="${escapeAttr(b.reference_number)}">${escapeHtml(b.reference_number)}</div>
               </div>
             </div>
             ${renderStatusBadge(b.status)}
           </div>
           <div class="mt-2 grid grid-cols-2 gap-1 text-[10px]">
             <div><span class="text-zinc-500">Txns:</span> <span class="font-medium">${b.total_transactions}</span></div>
-            <div><span class="text-zinc-500">Amount:</span> <span class="font-medium">MWK ${formatAmount(b.total_amount)}</span></div>
+            <div><span class="text-zinc-500">Amount:</span> <span class="font-medium truncate">MWK ${formatAmount(b.total_amount)}</span></div>
             ${b.is_completed_batch ? `<div class="col-span-2 rounded-lg bg-orange-50 dark:bg-orange-950/20 border border-orange-100 dark:border-orange-900/40 px-2 py-1"><span class="text-zinc-500">Completed Amount:</span> <span class="font-black text-orange-700 dark:text-orange-300">MWK ${formatAmount(b.completed_amount ?? b.completed_success_amount ?? b.total_amount)}</span><span class="ml-1 text-[9px] text-zinc-400">Batch: MWK ${formatAmount(b.batch_total_amount ?? b.total_amount)}</span></div>` : ''}
             <div><span class="text-zinc-500">Valid/Invalid:</span> <span class="text-emerald-600">${b.valid_transactions}</span>/<span class="text-red-500">${b.invalid_transactions}</span></div>
             <div><span class="text-zinc-500">Created:</span> ${formatDate(b.created_at)}</div>
@@ -1179,7 +1227,6 @@ document.addEventListener('DOMContentLoaded', function () {
 
       if (!batches.length) { showTableState('empty'); return; }
 
-      // Cache every batch by id for the popover
       batches.forEach(b => { window.batchDataCache[b.id] = b; });
 
       if (currentView === 'table') {
@@ -1621,16 +1668,17 @@ document.addEventListener('DOMContentLoaded', function () {
   document.getElementById('viewGridBtn')?.addEventListener('click', () => switchView('grid'));
 
   const skeleton = document.getElementById('skeletonLoader');
+  const initialView = window.matchMedia('(max-width: 767px)').matches ? 'grid' : 'table';
   setTimeout(() => {
     if (skeleton) {
       skeleton.style.transition = 'opacity 0.4s ease-out';
       skeleton.style.opacity = '0';
       setTimeout(() => {
         skeleton.classList.add('hidden');
-        switchView('table');
+        switchView(initialView);
       }, 400);
     } else {
-      switchView('table');
+      switchView(initialView);
     }
   }, 1000);
 

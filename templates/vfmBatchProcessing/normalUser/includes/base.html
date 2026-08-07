@@ -264,9 +264,90 @@
     html.sidebar-collapsed-init [data-main-content-shell],
     body.sidebar-collapsed [data-main-content-shell] {
       padding-left: 0.75rem !important;
+      width: auto !important;
+      max-width: 100% !important;
     }
     html.sidebar-collapsed-init #sidebarCollapseIcon,
     body.sidebar-collapsed #sidebarCollapseIcon { transform: rotate(180deg); }
+
+    .mobile-topbar-shell { display: none; }
+    body.mobile-topbar-mode .mobile-topbar-shell { display: block; }
+    body.mobile-topbar-mode .vfm-sticky-header-shell { display: none !important; }
+
+    @media (max-width: 767px) {
+      body.mobile-topbar-mode #app {
+        flex-direction: column !important;
+      }
+      body.mobile-topbar-mode [data-app-sidebar] {
+        display: none !important;
+      }
+      [data-app-sidebar] {
+        position: relative !important;
+        width: 100% !important;
+        min-width: 100% !important;
+        max-width: 100% !important;
+        min-height: auto !important;
+        max-height: none !important;
+        padding: 0.75rem !important;
+        overflow: visible !important;
+        border-right: 0 !important;
+      }
+      [data-app-sidebar] nav {
+        flex-direction: row !important;
+        flex-wrap: wrap !important;
+        gap: 0.35rem !important;
+      }
+      [data-app-sidebar] > a,
+      [data-app-sidebar] nav > a,
+      [data-app-sidebar] nav > .group\/disclosure,
+      [data-app-sidebar] > [data-user-menu],
+      [data-app-sidebar] > .relative {
+        width: auto !important;
+        min-width: auto !important;
+        max-width: none !important;
+        margin: 0 !important;
+        justify-content: flex-start !important;
+        padding: 0.6rem 0.75rem !important;
+      }
+      [data-app-sidebar] .sidebar-country,
+      [data-app-sidebar] .sidebar-logo-expanded,
+      [data-app-sidebar] .caret-right,
+      [data-app-sidebar] .caret-down,
+      [data-app-sidebar] .hidden.sm\:inline-flex {
+        display: none !important;
+      }
+      [data-app-sidebar] .disclosure-panel.open {
+        display: block !important;
+      }
+      body.mobile-topbar-mode [data-main-content-shell] {
+        padding: 0.4rem !important;
+      }
+      body.mobile-topbar-mode [data-main-content-shell] > .flex-1 {
+        border-radius: 1rem !important;
+        overflow: visible !important;
+      }
+      [data-main-content-shell] {
+        padding: 0.4rem !important;
+      }
+      [data-main-content-shell] > .flex-1 {
+        border-radius: 1rem !important;
+        overflow: visible !important;
+      }
+      .pc-topbar header {
+        padding: 0.75rem 1rem !important;
+      }
+      .pc-topbar .profile ul {
+        flex-wrap: wrap !important;
+        gap: 0.5rem !important;
+        justify-content: flex-start !important;
+      }
+      .pc-topbar .profile ul > li.hidden.md\:block {
+        display: none !important;
+      }
+      .pc-topbar .profile ul > li.relative[data-notification-menu] {
+        margin-left: auto !important;
+      }
+    }
   </style>
 
   {% block extra_head %}{% endblock %}
@@ -288,6 +369,9 @@
       {% if active_layout == 'top' %}
         {% include "vfmBatchProcessing/normalUser/includes/topbar.html" %}
       {% else %}
+        <div class="mobile-topbar-shell">
+          {% include "vfmBatchProcessing/normalUser/includes/topbar.html" %}
+        </div>
         <div class="vfm-sticky-header-shell">
           {% include "vfmBatchProcessing/normalUser/includes/header.html" %}
         </div>
@@ -317,6 +401,19 @@
   window.toggleTheme = window.toggleDarkMode = function toggleTheme() {
     window.setVfmDarkMode(!document.documentElement.classList.contains('dark'));
   };
+
+  (function applyMobileTopbarMode() {
+    const mediaQuery = window.matchMedia('(max-width: 767px)');
+    const apply = function () {
+      document.body.classList.toggle('mobile-topbar-mode', mediaQuery.matches);
+    };
+    apply();
+    if (mediaQuery.addEventListener) {
+      mediaQuery.addEventListener('change', apply);
+    } else if (mediaQuery.addListener) {
+      mediaQuery.addListener(apply);
+    }
+  })();
 
   function toggleDisclosure(btnId, panelId) {
     const panel = document.getElementById(panelId);
