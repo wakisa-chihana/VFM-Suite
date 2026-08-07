@@ -549,7 +549,7 @@ def notify_batch_approval_otp(recipient_email, batch, approver_name, otp_code, *
         'otp_code': otp_code,
         'otp_expiry_minutes': expiry_minutes,
     }
-    subject = f'Approval OTP — {batch.reference_number}'
+    subject = f'Approval OTP: {batch.reference_number}'
     recipients = _resolve_recipients([recipient])
     logger.info(
         'Preparing approval OTP email for batch=%s recipient=%s subject=%s expiry_minutes=%s',
