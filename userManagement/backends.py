@@ -5,9 +5,7 @@ User = get_user_model()
 
 
 class CaseInsensitiveModelBackend(ModelBackend):
-    """
-    Custom authentication backend that allows case-insensitive username authentication.
-    """
+    
 
     def authenticate(self, request, username=None, password=None, **kwargs):
         try:
