@@ -15,7 +15,7 @@ jobs:
     environment: production
     defaults:
       run:
-        shell: powershell
+        shell: bash
 
     steps:
       - name: Checkout repository
@@ -27,96 +27,92 @@ jobs:
 
       - name: Validate server prerequisites
         run: |
-          $ErrorActionPreference = "Stop"
-
+          set -e
           docker --version
           docker compose version
 
-          $envFile = "C:\vfmSuite\env\.env"
-          if (-not (Test-Path -LiteralPath $envFile)) {
-            throw "Missing environment file at $envFile. Create it before deploying."
-          }
-
-          Write-Host "Using environment file: $envFile"
+          # UPDATE this path to wherever .env actually lives on VFM-SUITE-LIVE
+          ENV_FILE="$GITHUB_WORKSPACE/.env"
+          if [ ! -f "$ENV_FILE" ]; then
+            echo "Missing environment file at $ENV_FILE. Create it before deploying."
+            exit 1
+          fi
+          echo "Using environment file: $ENV_FILE"
 
       - name: Ensure runtime directories exist
         run: |
-          $ErrorActionPreference = "Stop"
-          New-Item -ItemType Directory -Force -Path "collected_static" | Out-Null
-          New-Item -ItemType Directory -Force -Path "media" | Out-Null
-          New-Item -ItemType Directory -Force -Path "runtime\celerybeat" | Out-Null
+          set -e
+          mkdir -p media runtime/celerybeat
+          # Fix ownership to match the container's non-root appuser (uid 999
+          # by default for python:3.12-slim's first created system user —
+          # confirm with: docker compose run --rm web id appuser)
+          sudo chown -R 999:999 media runtime/celerybeat || true
 
       - name: Validate Docker Compose configuration
         run: |
-          $ErrorActionPreference = "Stop"
+          set -e
           docker compose config --quiet
 
       - name: Build application image
         run: |
-          $ErrorActionPreference = "Stop"
+          set -e
           docker compose build --pull web worker beat
 
       - name: Run Django system checks
         run: |
-          $ErrorActionPreference = "Stop"
+          set -e
           docker compose run --rm web python manage.py check --deploy
 
       - name: Run migrations
         run: |
-          $ErrorActionPreference = "Stop"
+          set -e
           docker compose run --rm web python manage.py migrate --noinput
 
       - name: Collect static files
         run: |
-          $ErrorActionPreference = "Stop"
+          set -e
           docker compose run --rm web python manage.py collectstatic --noinput
 
       - name: Deploy app services
         run: |
-          $ErrorActionPreference = "Stop"
-          docker compose up -d --remove-orphans web worker beat redis clamav
+          set -e
+          docker compose up -d --remove-orphans web worker beat redis clamav nginx
 
-      - name: Reload nginx (if installed)
+      - name: Reload nginx
         run: |
-          $nginx = "C:\nginx\nginx.exe"
-          if (Test-Path $nginx) {
-            Write-Host "Reloading nginx..."
-            & $nginx -s reload
-          } else {
-            Write-Host "nginx not installed — run scripts\configure-server.ps1 once on this server."
-          }
+          set -e
+          if docker compose ps nginx --status running | grep -q nginx; then
+            echo "Reloading nginx..."
+            docker compose exec nginx nginx -s reload
+          else
+            echo "nginx container is not running — check 'docker compose ps' and container logs."
+            exit 1
+          fi
 
       - name: Wait for app health
         run: |
-          $ErrorActionPreference = "Stop"
-          $healthy = $false
+          set -e
+          healthy=false
+          for i in $(seq 1 30); do
+            status=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:8000/ || echo "000")
+            if [ "$status" -ge 200 ] && [ "$status" -lt 500 ]; then
+              echo "Application is responding on port 8000 (HTTP $status)"
+              healthy=true
+              break
+            fi
+            echo "Waiting for app on port 8000... ($i/30)"
+            sleep 5
+          done
 
-          for ($i = 1; $i -le 30; $i++) {
-            try {
-              $response = Invoke-WebRequest -Uri "http://127.0.0.1:8000/" -UseBasicParsing -TimeoutSec 5
-              if ($response.StatusCode -ge 200 -and $response.StatusCode -lt 500) {
-                Write-Host "Application is responding on port 8000"
-                $healthy = $true
-                break
-              }
-            } catch {
-              Write-Host "Waiting for app on port 8000... ($i/30)"
-              Start-Sleep -Seconds 5
-            }
-          }
-
-          if (-not $healthy) {
+          if [ "$healthy" != "true" ]; then
             docker compose ps
-            docker compose logs --tail=100 web worker beat redis clamav
-            throw "Application did not become healthy on port 8000."
-          }
+            docker compose logs --tail=100 web worker beat redis clamav nginx
+            echo "Application did not become healthy on port 8000."
+            exit 1
+          fi
 
       - name: Show running containers
-        run: |
-          $ErrorActionPreference = "Stop"
-          docker compose ps
+        run: docker compose ps
 
       - name: Prune dangling Docker images
-        run: |
-          $ErrorActionPreference = "Stop"
-          docker image prune -f
+        run: docker image prune -f

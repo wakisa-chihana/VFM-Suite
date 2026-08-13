@@ -50,7 +50,11 @@ RUN mkdir -p \
     /app/media \
     /app/runtime/celerybeat
 
-# Create non-root user
+# Create non-root user and hand over ownership of everything the app
+# writes to at runtime (static/media/celerybeat) — do NOT override this
+# back to root in docker-compose.yml. If a permission error shows up on
+# a bind-mounted host directory (./media, ./runtime), fix ownership on
+# the host with `sudo chown -R 1000:1000 <dir>` instead.
 RUN addgroup --system appgroup && \
     adduser --system --ingroup appgroup appuser && \
     chown -R appuser:appgroup /app
@@ -60,7 +64,3 @@ USER appuser
 EXPOSE 8000
 
 CMD ["daphne", "-b", "0.0.0.0", "-p", "8000", "vfmSuite.asgi:application"]
-
-
-
-
