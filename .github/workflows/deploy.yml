@@ -63,17 +63,13 @@ jobs:
           mkdir -p media runtime/celerybeat
 
           # Fix ownership to match the container's non-root appuser (uid/gid
-          # 999, pinned explicitly in the Dockerfile). This REQUIRES
-          # passwordless sudo for the runner user — if it's not configured,
-          # fail loudly here instead of silently continuing with wrong
-          # ownership, which would only surface later as a confusing
-          # permission-denied error inside the beat/web containers.
-          if ! sudo -n chown -R 999:999 media runtime/celerybeat; then
-            echo "ERROR: 'sudo chown' failed or requires a password."
-            echo "Configure passwordless sudo for this runner user for this exact command, e.g. via /etc/sudoers.d/:"
-            echo "  wchihana ALL=(ALL) NOPASSWD: /bin/chown -R 999\:999 /opt/vfm-suite/media, /bin/chown -R 999\:999 /opt/vfm-suite/runtime/celerybeat"
-            exit 1
-          fi
+          # 999, pinned explicitly in the Dockerfile). Use a short-lived root
+          # helper container so the runner itself does not need sudo.
+          docker run --rm \
+            -v "$PWD/media:/target/media" \
+            -v "$PWD/runtime/celerybeat:/target/celerybeat" \
+            alpine:3.20 \
+            sh -c 'chown -R 999:999 /target/media /target/celerybeat'
 
       - name: Validate Docker Compose configuration
         working-directory: /opt/vfm-suite
