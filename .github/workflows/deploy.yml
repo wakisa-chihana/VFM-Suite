@@ -119,13 +119,13 @@ jobs:
           set -e
           healthy=false
           for i in $(seq 1 30); do
-            status=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:8000/ || echo "000")
+            status=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1/ || echo "000")
             if [ "$status" -ge 200 ] && [ "$status" -lt 500 ]; then
-              echo "Application is responding on port 8000 (HTTP $status)"
+              echo "Application is responding on port 80 (HTTP $status)"
               healthy=true
               break
             fi
-            echo "Waiting for app on port 8000... ($i/30)"
+            echo "Waiting for app on port 80... ($i/30)"
             sleep 5
           done
 
