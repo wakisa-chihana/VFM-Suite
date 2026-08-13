@@ -1,7 +1,7 @@
 @require_POST
 @rate_limit(key='ip', rate='10/m', methods=('POST',), namespace='mfa_resend')
 def mfa_resend(request):
-    """Resend MFA code with progressive timer delays."""
+    
     user_pk = request.session.get('mfa_user_pk')
     if not user_pk:
         return JsonResponse({'success': False, 'error': 'Session expired.'}, status=401)
