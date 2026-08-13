@@ -57,7 +57,13 @@ def _recover_corrupt_beat_schedule(schedule_path):
 
 
 def _recover_celery_beat_schedule():
-    schedule_path = getattr(settings, 'CELERY_BEAT_SCHEDULE_FILENAME', None)
+    try:
+        if not settings.configured:
+            return
+        schedule_path = getattr(settings, 'CELERY_BEAT_SCHEDULE_FILENAME', None)
+    except Exception:
+        return
+
     _recover_corrupt_beat_schedule(schedule_path)
 
 
