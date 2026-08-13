@@ -25,14 +25,30 @@ jobs:
           fetch-depth: 1
           persist-credentials: true
 
+      # /opt/vfm-suite is the single source of truth for the running app.
+      # The runner always checks out into its own _work folder — this step
+      # syncs that checkout into /opt/vfm-suite on every deploy, without
+      # touching .env, media/, or runtime/ (those live only on the server).
+      - name: Sync checkout into /opt/vfm-suite
+        run: |
+          set -e
+          sudo rsync -a --delete \
+            --exclude 'env/' \
+            --exclude 'media/' \
+            --exclude 'runtime/' \
+            --exclude '.git/' \
+            "$GITHUB_WORKSPACE"/ /opt/vfm-suite/
+          sudo chown -R "$(whoami)":"$(whoami)" /opt/vfm-suite
+          echo "Synced into /opt/vfm-suite"
+
       - name: Validate server prerequisites
+        working-directory: /opt/vfm-suite
         run: |
           set -e
           docker --version
           docker compose version
 
-          # UPDATE this path to wherever .env actually lives on VFM-SUITE-LIVE
-          ENV_FILE="$GITHUB_WORKSPACE/.env"
+          ENV_FILE="/opt/vfm-suite/env/.env"
           if [ ! -f "$ENV_FILE" ]; then
             echo "Missing environment file at $ENV_FILE. Create it before deploying."
             exit 1
@@ -40,45 +56,52 @@ jobs:
           echo "Using environment file: $ENV_FILE"
 
       - name: Ensure runtime directories exist
+        working-directory: /opt/vfm-suite
         run: |
           set -e
           mkdir -p media runtime/celerybeat
-          # Fix ownership to match the container's non-root appuser (uid 999
-          # by default for python:3.12-slim's first created system user —
-          # confirm with: docker compose run --rm web id appuser)
+          # Fix ownership to match the container's non-root appuser
+          # (confirm the real uid with: docker compose run --rm web id appuser)
           sudo chown -R 999:999 media runtime/celerybeat || true
 
       - name: Validate Docker Compose configuration
+        working-directory: /opt/vfm-suite
         run: |
           set -e
           docker compose config --quiet
 
       - name: Build application image
+        working-directory: /opt/vfm-suite
         run: |
           set -e
           docker compose build --pull web worker beat
 
       - name: Run Django system checks
+        working-directory: /opt/vfm-suite
         run: |
           set -e
           docker compose run --rm web python manage.py check --deploy
 
       - name: Run migrations
+        working-directory: /opt/vfm-suite
         run: |
           set -e
           docker compose run --rm web python manage.py migrate --noinput
 
       - name: Collect static files
+        working-directory: /opt/vfm-suite
         run: |
           set -e
           docker compose run --rm web python manage.py collectstatic --noinput
 
       - name: Deploy app services
+        working-directory: /opt/vfm-suite
         run: |
           set -e
           docker compose up -d --remove-orphans web worker beat redis clamav nginx
 
       - name: Reload nginx
+        working-directory: /opt/vfm-suite
         run: |
           set -e
           if docker compose ps nginx --status running | grep -q nginx; then
@@ -90,6 +113,7 @@ jobs:
           fi
 
       - name: Wait for app health
+        working-directory: /opt/vfm-suite
         run: |
           set -e
           healthy=false
@@ -112,6 +136,7 @@ jobs:
           fi
 
       - name: Show running containers
+        working-directory: /opt/vfm-suite
         run: docker compose ps
 
       - name: Prune dangling Docker images
