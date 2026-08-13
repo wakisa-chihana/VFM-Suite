@@ -52,13 +52,7 @@ def purge_expired_trusted_devices(self):
 
 @shared_task(bind=True)
 def purge_old_mfa_resend_attempts(self):
-    """Delete MFAResendAttempt records older than 1 hour.
-
-    Stale records from a previous login session would otherwise cause
-    can_resend() to incorrectly block resend attempts on a new session.
-    The session-window filter in can_resend() (30 minutes) is the primary
-    guard; this task is a secondary cleanup to keep the table small.
-    """
+    
     cutoff = timezone.now() - timezone.timedelta(hours=1)
     deleted, _ = MFAResendAttempt.objects.filter(created_at__lt=cutoff).delete()
     logger.info('Purged %s MFA resend attempt record(s) older than 1 hour.', deleted)
