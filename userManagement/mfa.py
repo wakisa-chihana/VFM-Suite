@@ -169,13 +169,7 @@ def grant_trusted_device(response, request, user, *, trust_device: bool) -> None
     )
 
 def is_device_trusted(request, user) -> bool:
-    """Return True if the request carries a valid, unexpired trusted-device cookie
-    AND the user account is still in good standing.
-
-    Account-status checks are re-run here because the cookie persists across
-    sessions — a user locked or deactivated after their last login must not
-    be allowed to bypass MFA via a stale trusted cookie.
-    """
+    
     raw_token = request.COOKIES.get(TRUSTED_DEVICE_COOKIE_NAME, '')
     if not raw_token:
         return False
