@@ -44,7 +44,7 @@ class CurrentUserMiddleware:
 
 
 class SecurityHeadersMiddleware:
-    """Add production-safe security headers not covered by Django defaults."""
+    
 
     def __init__(self, get_response):
         self.get_response = get_response
