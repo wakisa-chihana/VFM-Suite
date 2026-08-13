@@ -32,13 +32,14 @@ jobs:
       - name: Sync checkout into /opt/vfm-suite
         run: |
           set -e
-          sudo rsync -a --delete \
+          # No sudo here — wchihana already owns /opt/vfm-suite, and the
+          # runner service runs as wchihana, so this works without root.
+          rsync -a --delete \
             --exclude 'env/' \
             --exclude 'media/' \
             --exclude 'runtime/' \
             --exclude '.git/' \
             "$GITHUB_WORKSPACE"/ /opt/vfm-suite/
-          sudo chown -R "$(whoami)":"$(whoami)" /opt/vfm-suite
           echo "Synced into /opt/vfm-suite"
 
       - name: Validate server prerequisites
