@@ -98,18 +98,7 @@ def _build_device_fingerprint(request) -> str:
 
 
 def grant_trusted_device(response, request, user, *, trust_device: bool) -> None:
-    """Issue a trusted-device cookie and persist its HMAC hash to the DB.
-
-    Only runs when the user explicitly opted in via the "Trust this device"
-    checkbox (trust_device=True). Passing trust_device=False is a no-op so
-    callers can always call this function without an extra if-guard.
-
-    Uses select_for_update inside a transaction to prevent two concurrent
-    logins from the same browser creating duplicate valid tokens.
-
-    The raw token is placed in an HttpOnly cookie and is never stored in the
-    database — only its HMAC-SHA256 hash is persisted.
-    """
+    
     if not trust_device:
         return
 
