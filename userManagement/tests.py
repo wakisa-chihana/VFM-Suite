@@ -47,6 +47,23 @@ class AdminUserCreationEmailTests(TestCase):
         self.assertIn(user.username, email.body)
         self.assertIn('StrongPass123!', email.body)
 
+    def test_create_superuser_sets_password_change_flag_and_sends_email(self):
+        user = get_user_model().objects.create_superuser(
+            username='new-superuser',
+            email='new-superuser@example.com',
+            first_name='New',
+            last_name='Superuser',
+            password='StrongPass123!',
+        )
+
+        self.assertTrue(user.must_change_password)
+        self.assertEqual(len(mail.outbox), 1)
+        email = mail.outbox[0]
+        self.assertEqual(email.to, [user.email])
+        self.assertIn('Your VFM Suite account has been created', email.subject)
+        self.assertIn(user.username, email.body)
+        self.assertIn('StrongPass123!', email.body)
+
 
 class TrustedDeviceExpiryTests(TestCase):
     def setUp(self):

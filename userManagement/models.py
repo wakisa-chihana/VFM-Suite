@@ -1,3 +1,4 @@
+import logging
 import uuid
 
 from django.contrib.auth.models import AbstractBaseUser, PermissionsMixin, BaseUserManager
@@ -6,11 +7,16 @@ from django.db import models
 from django.db.models import Q
 from django.utils import timezone
 from django.utils.functional import cached_property
+
+from .email_utils import build_account_creation_message
 from userManagement.modelsComponents.app import App
 from userManagement.modelsComponents.permission import Permission
 from userManagement.modelsComponents.roles import Role, RolePermission
 from userManagement.modelsComponents.userRole import UserRole
 from userManagement.modelsComponents.Audit import LoginAttempt
+
+
+logger = logging.getLogger(__name__)
 
 
 # =========================================================
@@ -60,12 +66,19 @@ class UserManager(BaseUserManager):
         extra_fields.setdefault("is_staff", True)
         extra_fields.setdefault("is_superuser", True)
         extra_fields.setdefault("is_active", True)
+        extra_fields["must_change_password"] = True
 
         if extra_fields.get("is_staff") is not True:
             raise ValueError("Superuser must have is_staff=True")
         if extra_fields.get("is_superuser") is not True:
             raise ValueError("Superuser must have is_superuser=True")
-        return self.create_user(username, email, first_name, last_name, password, **extra_fields)
+        user = self.create_user(username, email, first_name, last_name, password, **extra_fields)
+        if user.email:
+            try:
+                build_account_creation_message(user, password).send()
+            except Exception:
+                logger.exception('Failed to send credentials email to superuser=%s', getattr(user, 'id', None))
+        return user
 
 
 # =========================================================

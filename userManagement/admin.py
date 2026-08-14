@@ -1,25 +1,20 @@
 import logging
-from email.mime.image import MIMEImage
-from pathlib import Path
 
-from django.conf import settings
 from django.contrib import admin, messages
-from django.core.mail import EmailMultiAlternatives
 from django.urls import reverse, path
 from django.http import HttpResponseRedirect
 from django.shortcuts import render
-from django.template.loader import render_to_string
 from django.utils import timezone
-from django.utils.html import format_html, strip_tags
+from django.utils.html import format_html
 from django import forms
 from django.contrib.auth.forms import ReadOnlyPasswordHashField, SetPasswordForm
 from django.contrib.auth.hashers import check_password
 from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
-from email.utils import formataddr, make_msgid
 
 logger = logging.getLogger(__name__)
 
 from .models import User, PasswordHistory
+from .email_utils import build_account_creation_message
 from .modelsComponents.app import App
 from .modelsComponents.permission import Permission
 from .modelsComponents.roles import Role, RolePermission
@@ -110,55 +105,6 @@ class RolePermissionInline(admin.TabularInline):
     assigned_by_display.short_description = 'Assigned By'
 
 
-def _get_account_creation_from_email():
-    sender_email = getattr(settings, 'DEFAULT_FROM_EMAIL', '') or getattr(settings, 'SERVER_EMAIL', '') or 'noreply@visionfund.org'
-    sender_name = getattr(settings, 'EMAIL_SENDER_NAME', '') or 'VFM Suite'
-    return formataddr((sender_name, sender_email)) if sender_name and sender_email else sender_email
-
-
-def _get_account_creation_reply_to():
-    reply_to = (getattr(settings, 'EMAIL_REPLY_TO', '') or '').strip()
-    return [reply_to] if reply_to else None
-
-
-def _build_account_creation_message(user, password):
-    template = 'emails/userManagement/account_created.html'
-    context = {
-        'user_name': user.get_full_name() or user.username,
-        'username': user.username,
-        'temporary_password': password,
-    }
-    html_body = render_to_string(template, context)
-    text_body = strip_tags(html_body)
-    message = EmailMultiAlternatives(
-        subject='Your VFM Suite account has been created',
-        body=text_body,
-        from_email=_get_account_creation_from_email(),
-        to=[user.email],
-        reply_to=_get_account_creation_reply_to(),
-        headers={
-            'Message-ID': make_msgid(domain=getattr(settings, 'EMAIL_MESSAGE_ID_DOMAIN', 'localhost') or 'localhost'),
-            'X-VFM-Notification': 'user-creation',
-            'Auto-Submitted': 'auto-generated',
-        },
-    )
-    message.attach_alternative(html_body, 'text/html')
-
-    for cid_name, relative_path in [
-        ('vfm_logo', Path(settings.BASE_DIR) / 'staticfiles' / 'vfmBatchProcessing' / 'assets' / 'email' / 'logo.png'),
-        ('vfm_wordvision', Path(settings.BASE_DIR) / 'staticfiles' / 'vfmBatchProcessing' / 'assets' / 'email' / 'visionfund_wordvision.png'),
-    ]:
-        if not relative_path.exists():
-            continue
-        with relative_path.open('rb') as image_file:
-            mime_image = MIMEImage(image_file.read())
-        mime_image.add_header('Content-ID', f'<{cid_name}>')
-        mime_image.add_header('Content-Disposition', 'inline', filename=relative_path.name)
-        message.attach(mime_image)
-
-    return message
-
-
 class UserCreationForm(forms.ModelForm):
     password1 = forms.CharField(label='Password', widget=forms.PasswordInput)
     password2 = forms.CharField(label='Password confirmation', widget=forms.PasswordInput)
@@ -181,12 +127,10 @@ class UserCreationForm(forms.ModelForm):
         if commit:
             user.save()
             self.save_m2m()
-            if user.email:
-                try:
-                    message = _build_account_creation_message(user, self.cleaned_data['password1'])
-                    message.send()
-                except Exception:
-                    logger.exception('Failed to send credentials email to user=%s', getattr(user, 'id', None))
+            try:
+                build_account_creation_message(user, self.cleaned_data['password1']).send()
+            except Exception:
+                logger.exception('Failed to send credentials email to user=%s', getattr(user, 'id', None))
         return user
 
 
@@ -303,16 +247,6 @@ class UserAdmin(DjangoUserAdmin):
                 detail=f'account locked by admin {request.user.username}',
             )
             logger.info('Trusted devices revoked: admin locked user=%s', obj.pk)
-
-        # Send welcome email for brand-new users created via the admin
-        if is_new_user and getattr(obj, 'email', None):
-            password = (getattr(form, 'cleaned_data', {}) or {}).get('password1') or ''
-            if password:
-                try:
-                    message = _build_account_creation_message(obj, password)
-                    message.send()
-                except Exception:
-                    logger.exception('Failed to send credentials email to user=%s', getattr(obj, 'id', None))
 
     def save_formset(self, request, form, formset, change):
         # Ensure UserRole.assigned_by is set to the admin performing the action
