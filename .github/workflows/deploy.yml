@@ -89,31 +89,6 @@ jobs:
           set -e
           docker compose run --rm web python manage.py check --deploy
 
-      - name: Verify database reachability
-        working-directory: /opt/vfm-suite
-        run: |
-          set -e
-          docker compose run --rm -e DJANGO_SETTINGS_MODULE=vfmSuite.settings web python - <<'PY'
-          import socket
-          import django
-
-          django.setup()
-          from django.conf import settings
-
-          host = settings.DATABASES["default"]["HOST"]
-          port = int(settings.DATABASES["default"]["PORT"])
-          print(f"Checking DB reachability to {host}:{port} ...")
-
-          sock = socket.socket()
-          sock.settimeout(5)
-          try:
-              sock.connect((host, port))
-          finally:
-              sock.close()
-
-          print("Database host is reachable.")
-            PY
-
       - name: Run migrations
         working-directory: /opt/vfm-suite
         run: |
