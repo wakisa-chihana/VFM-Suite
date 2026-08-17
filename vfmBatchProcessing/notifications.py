@@ -33,7 +33,7 @@ EMAIL_IMAGE_ATTACHMENTS = {
 
 
 def batch_header_notifications(request):
-    """Expose recent batch-processing notifications to shared headers."""
+    
     user = getattr(request, 'user', None)
     if not user or not user.is_authenticated:
         return {
