@@ -8,7 +8,6 @@ x-app-base: &app-base
   env_file:
     - env/.env
 
-  
   extra_hosts:
     - "host.docker.internal:host-gateway"
 
@@ -17,6 +16,7 @@ x-app-base: &app-base
 
     CELERY_BROKER_URL: redis://redis:6379/0
     CELERY_RESULT_BACKEND: redis://redis:6379/0
+
     REDIS_URL: redis://redis:6379/0
     REDIS_CACHE_URL: redis://redis:6379/1
 
@@ -28,10 +28,29 @@ x-app-base: &app-base
     redis:
       condition: service_healthy
 
+# Shared logging driver config — every service gets this via <<: *logging.
+# Docker's own stdout/stderr capture (what `docker compose logs` reads) gets
+# capped and rotated instead of growing forever, and all containers use the
+# same rotation policy so nothing silently fills the disk.
+x-logging: &default-logging
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "5"
+
 services:
+
   web:
-    <<: *app-base
+    <<: [*app-base, *default-logging]
     container_name: vfm-suite-web
+
+    # NOTE: no "user: 0:0" override here — the Dockerfile already runs as
+    # a non-root appuser. If you hit a permission error writing to
+    # ./media or the collected-static volume, fix ownership on the host
+    # instead of running the container as root:
+    #   sudo chown -R 1000:1000 media
+    #   docker volume rm vfm-suite_collected-static   (then redeploy)
 
     ports:
       - "127.0.0.1:8000:8000"
@@ -53,7 +72,7 @@ services:
       start_period: 30s
 
   worker:
-    <<: *app-base
+    <<: [*app-base, *default-logging]
     container_name: vfm-suite-worker
 
     command: >
@@ -64,7 +83,7 @@ services:
       celery -A vfmSuite worker -l info"
 
   beat:
-    <<: *app-base
+    <<: [*app-base, *default-logging]
     container_name: vfm-suite-beat
 
     command: >
@@ -81,6 +100,7 @@ services:
   redis:
     image: redis:7-alpine
     container_name: vfm-suite-redis
+    <<: *default-logging
 
     restart: unless-stopped
 
@@ -101,12 +121,14 @@ services:
   clamav:
     image: clamav/clamav:stable
     container_name: vfm-suite-clamav
+    <<: *default-logging
 
     restart: unless-stopped
 
     volumes:
       - clamav-data:/var/lib/clamav
       - ./clamav-certs:/usr/local/share/ca-certificates:ro
+      - ./logs/clamav:/var/log/clamav
 
     command: >
       sh -c "if [ -d /usr/local/share/ca-certificates ] && ls /usr/local/share/ca-certificates/*.crt >/dev/null 2>&1; then \
@@ -127,6 +149,7 @@ services:
   nginx:
     image: nginx:alpine
     container_name: vfm-suite-nginx
+    <<: *default-logging
 
     restart: unless-stopped
 
@@ -137,6 +160,7 @@ services:
       - ./nginx/vfm-suite.conf:/etc/nginx/conf.d/default.conf:ro
       - collected-static:/app/collected_static:ro
       - ./media:/app/media:ro
+      - ./logs/nginx:/var/log/nginx
 
     depends_on:
       web:
