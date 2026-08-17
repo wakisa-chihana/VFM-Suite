@@ -130,14 +130,26 @@ services:
       - ./clamav-certs:/usr/local/share/ca-certificates:ro
       - ./logs/clamav:/var/log/clamav
 
-    command: >
-      sh -c "if [ -d /usr/local/share/ca-certificates ] && ls /usr/local/share/ca-certificates/*.crt >/dev/null 2>&1; then \
-        echo 'Adding custom CA certificates and updating store'; \
-        update-ca-certificates || true; \
-      else \
-        echo 'No custom CA certs found'; \
-      fi; \
-      /init"
+    # IMPORTANT: this must be `entrypoint`, not `command`.
+    # The image's own /init script inspects its first argument — if it's a
+    # real executable (like "sh"), /init assumes you're running a one-off
+    # debug command and deliberately sets CLAMAV_NO_CLAMD=true so a custom
+    # command's exit code isn't reported as an unhealthy server. Using
+    # `command:` here made /init see "sh" as arg 1 and silently disable
+    # clamd forever. `entrypoint:` bypasses that: /bin/sh runs as PID 1,
+    # does the CA-cert check, then `exec /init` hands off with ZERO
+    # arguments — which correctly falls through to /init's normal
+    # "start the full server" path.
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        if [ -d /usr/local/share/ca-certificates ] && ls /usr/local/share/ca-certificates/*.crt >/dev/null 2>&1; then
+          echo 'Adding custom CA certificates and updating store'
+          update-ca-certificates || true
+        else
+          echo 'No custom CA certs found'
+        fi
+        exec /init
 
     healthcheck:
       test: ["CMD", "/usr/local/bin/clamdcheck.sh"]
