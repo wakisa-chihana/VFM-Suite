@@ -28,7 +28,10 @@ jobs:
       # /opt/vfm-suite is the single source of truth for the running app.
       # The runner always checks out into its own _work folder — this step
       # syncs that checkout into /opt/vfm-suite on every deploy, without
-      # touching .env, media/, or runtime/ (those live only on the server).
+      # touching .env, media/, runtime/, or logs/ (those live only on the
+      # server, owned by whichever container user writes to them — nginx,
+      # clamav's uid 100, etc — not by the deploy user, so rsync can't
+      # delete them without sudo, and shouldn't need to).
       - name: Sync checkout into /opt/vfm-suite
         run: |
           set -e
@@ -38,6 +41,7 @@ jobs:
             --exclude 'env/' \
             --exclude 'media/' \
             --exclude 'runtime/' \
+            --exclude 'logs/' \
             --exclude '.git/' \
             "$GITHUB_WORKSPACE"/ /opt/vfm-suite/
           echo "Synced into /opt/vfm-suite"
@@ -60,7 +64,7 @@ jobs:
         working-directory: /opt/vfm-suite
         run: |
           set -e
-          mkdir -p media runtime/celerybeat
+          mkdir -p media runtime/celerybeat logs/nginx logs/clamav
 
           # Fix ownership to match the container's non-root appuser (uid/gid
           # 999, pinned explicitly in the Dockerfile). Use a short-lived root
