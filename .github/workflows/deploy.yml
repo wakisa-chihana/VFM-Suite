@@ -31,23 +31,39 @@ jobs:
           persist-credentials: true
 
       # ============================================================
+      # DEPLOYMENT INFORMATION
+      # ============================================================
+      - name: Prepare deployment information
+        run: |
+          set -euo pipefail
+
+          echo "Commit:       ${GITHUB_SHA}"
+          echo "Branch:       ${GITHUB_REF_NAME}"
+          echo "Actor:        ${GITHUB_ACTOR}"
+          echo "Run number:   ${GITHUB_RUN_NUMBER}"
+          echo "Run ID:       ${GITHUB_RUN_ID}"
+
+      # ============================================================
       # SYNC APPLICATION
       # ============================================================
-      # /opt/vfm-suite is the single source of truth for the running app.
+      # /opt/vfm-suite is the single source of truth for the
+      # running production application.
       #
-      # The runner checks out the repository into its own _work folder.
-      # This step synchronizes that checkout into /opt/vfm-suite.
+      # The GitHub Actions runner checks out the repository into
+      # its own _work directory. This step synchronizes the
+      # repository into /opt/vfm-suite.
       #
-      # Server-only directories are deliberately excluded:
-      #   env/       - production secrets/configuration
-      #   media/     - uploaded files
-      #   runtime/   - runtime data
-      #   logs/      - application/service logs
-      #   .git/      - repository metadata
+      # Production-only directories are excluded:
+      #
+      # env/       = production environment/secrets
+      # media/     = uploaded files
+      # runtime/   = runtime information
+      # logs/      = application/service logs
+      # .git/      = repository metadata
       #
       - name: Sync checkout into /opt/vfm-suite
         run: |
-          set -e
+          set -euo pipefail
 
           rsync -a --delete \
             --exclude 'env/' \
@@ -57,7 +73,7 @@ jobs:
             --exclude '.git/' \
             "$GITHUB_WORKSPACE"/ /opt/vfm-suite/
 
-          echo "Synced repository into /opt/vfm-suite"
+          echo "Repository synchronized into /opt/vfm-suite"
 
       # ============================================================
       # VALIDATE SERVER
@@ -65,20 +81,30 @@ jobs:
       - name: Validate server prerequisites
         working-directory: /opt/vfm-suite
         run: |
-          set -e
+          set -euo pipefail
 
+          echo "Checking Docker..."
           docker --version
+
+          echo "Checking Docker Compose..."
           docker compose version
 
           ENV_FILE="/opt/vfm-suite/env/.env"
 
           if [ ! -f "$ENV_FILE" ]; then
-            echo "ERROR: Missing environment file at $ENV_FILE"
-            echo "Create the production environment file before deploying."
+            echo ""
+            echo "============================================================"
+            echo "ERROR: Production environment file is missing"
+            echo "============================================================"
+            echo ""
+            echo "Expected:"
+            echo "$ENV_FILE"
+            echo ""
             exit 1
           fi
 
-          echo "Using environment file: $ENV_FILE"
+          echo "Production environment file found:"
+          echo "$ENV_FILE"
 
       # ============================================================
       # RUNTIME DIRECTORIES
@@ -86,7 +112,7 @@ jobs:
       - name: Ensure runtime directories exist
         working-directory: /opt/vfm-suite
         run: |
-          set -e
+          set -euo pipefail
 
           mkdir -p \
             media \
@@ -94,16 +120,22 @@ jobs:
             logs/nginx \
             logs/clamav
 
-          # Fix ownership to match the container's non-root appuser.
-          # UID/GID 999 is pinned in the Dockerfile.
+          echo "Runtime directories verified."
+
+          # Fix ownership for the application container.
           #
-          # A short-lived Alpine container is used so the runner
-          # itself does not require sudo.
+          # UID/GID 999 is the non-root application user defined
+          # by the Dockerfile.
+          #
+          # Alpine is used as a temporary root helper container
+          # so the GitHub runner does not require sudo.
           docker run --rm \
             -v "$PWD/media:/target/media" \
             -v "$PWD/runtime/celerybeat:/target/celerybeat" \
             alpine:3.20 \
             sh -c 'chown -R 999:999 /target/media /target/celerybeat'
+
+          echo "Runtime ownership verified."
 
       # ============================================================
       # VALIDATE DOCKER COMPOSE
@@ -111,31 +143,36 @@ jobs:
       - name: Validate Docker Compose configuration
         working-directory: /opt/vfm-suite
         run: |
-          set -e
+          set -euo pipefail
 
           docker compose config --quiet
 
           echo "Docker Compose configuration is valid."
 
       # ============================================================
-      # BUILD
+      # BUILD APPLICATION IMAGES
       # ============================================================
-      - name: Build application image
+      - name: Build application images
         working-directory: /opt/vfm-suite
         run: |
-          set -e
+          set -euo pipefail
 
-          docker compose build --pull web worker beat
+          echo "Building application images..."
+
+          docker compose build --pull \
+            web \
+            worker \
+            beat
 
           echo "Application images built successfully."
 
       # ============================================================
       # DJANGO SYSTEM CHECKS
       # ============================================================
-      - name: Run Django system checks
+      - name: Run Django deployment checks
         working-directory: /opt/vfm-suite
         run: |
-          set -e
+          set -euo pipefail
 
           docker compose run --rm \
             web \
@@ -146,10 +183,10 @@ jobs:
       # ============================================================
       # DATABASE MIGRATIONS
       # ============================================================
-      - name: Run migrations
+      - name: Run database migrations
         working-directory: /opt/vfm-suite
         run: |
-          set -e
+          set -euo pipefail
 
           docker compose run --rm \
             web \
@@ -158,12 +195,12 @@ jobs:
           echo "Database migrations completed successfully."
 
       # ============================================================
-      # STATIC FILES
+      # COLLECT STATIC FILES
       # ============================================================
       - name: Collect static files
         working-directory: /opt/vfm-suite
         run: |
-          set -e
+          set -euo pipefail
 
           docker compose run --rm \
             web \
@@ -174,10 +211,10 @@ jobs:
       # ============================================================
       # DEPLOY SERVICES
       # ============================================================
-      - name: Deploy app services
+      - name: Deploy application services
         working-directory: /opt/vfm-suite
         run: |
-          set -e
+          set -euo pipefail
 
           docker compose up -d \
             --remove-orphans \
@@ -188,7 +225,10 @@ jobs:
             clamav \
             nginx
 
+          echo ""
           echo "Application services started."
+
+          docker compose ps
 
       # ============================================================
       # RELOAD NGINX
@@ -196,45 +236,72 @@ jobs:
       - name: Reload nginx
         working-directory: /opt/vfm-suite
         run: |
-          set -e
+          set -euo pipefail
 
-          if docker compose ps --status running --services | grep -qx nginx; then
+          if docker compose ps \
+              --status running \
+              --services 2>/dev/null |
+              grep -Fxq nginx; then
+
             echo "Reloading nginx..."
 
-            docker compose exec nginx nginx -s reload
+            docker compose exec -T nginx nginx -s reload
 
             echo "nginx reloaded successfully."
+
           else
-            echo "ERROR: nginx container is not running."
-            echo "Check 'docker compose ps' and container logs."
+
+            echo ""
+            echo "============================================================"
+            echo "ERROR: nginx container is not running"
+            echo "============================================================"
+            echo ""
+
+            docker compose ps
+
             exit 1
           fi
 
       # ============================================================
       # APPLICATION HEALTH CHECK
       # ============================================================
-      - name: Wait for app health
+      - name: Wait for application health
         working-directory: /opt/vfm-suite
         run: |
-          set -e
+          set -euo pipefail
 
           healthy=false
 
+          echo ""
+          echo "============================================================"
+          echo "APPLICATION HEALTH CHECK"
+          echo "============================================================"
+
           for i in $(seq 1 30); do
 
-            status=$(curl \
-              -s \
-              -o /dev/null \
-              -w "%{http_code}" \
-              http://127.0.0.1/ || echo "000")
+            status=$(
+              curl \
+                --silent \
+                --output /dev/null \
+                --write-out "%{http_code}" \
+                --max-time 5 \
+                http://127.0.0.1/ \
+                2>/dev/null || echo "000"
+            )
 
-            if [ "$status" -ge 200 ] && [ "$status" -lt 500 ]; then
-              echo "Application is responding on port 80 (HTTP $status)"
+            echo "Attempt $i/30 - HTTP status: $status"
+
+            if [[ "$status" =~ ^[0-9]+$ ]] &&
+               [ "$status" -ge 200 ] &&
+               [ "$status" -lt 500 ]; then
+
+              echo ""
+              echo "Application is responding on port 80."
+              echo "HTTP status: $status"
+
               healthy=true
               break
             fi
-
-            echo "Waiting for application on port 80... ($i/30)"
 
             sleep 5
 
@@ -246,126 +313,160 @@ jobs:
             echo "============================================================"
             echo "APPLICATION HEALTH CHECK FAILED"
             echo "============================================================"
+            echo ""
 
+            echo "Running containers:"
             docker compose ps
 
             echo ""
-            echo "Application logs:"
-
-            docker compose logs --tail=100 \
-              web \
-              worker \
-              beat \
-              redis \
-              clamav \
-              nginx
+            echo "Web logs:"
+            docker compose logs --tail=100 web
 
             echo ""
-            echo "Application did not become healthy on port 80."
+            echo "Worker logs:"
+            docker compose logs --tail=100 worker
+
+            echo ""
+            echo "Beat logs:"
+            docker compose logs --tail=100 beat
+
+            echo ""
+            echo "Redis logs:"
+            docker compose logs --tail=100 redis
+
+            echo ""
+            echo "ClamAV logs:"
+            docker compose logs --tail=100 clamav
+
+            echo ""
+            echo "Nginx logs:"
+            docker compose logs --tail=100 nginx
+
+            echo ""
+            echo "Application did not become healthy."
 
             exit 1
           fi
 
           echo ""
-          echo "Application health check passed."
+          echo "Application health check PASSED."
 
       # ============================================================
       # RECORD SUCCESSFUL DEPLOYMENT
       # ============================================================
       # IMPORTANT:
       #
-      # This runs ONLY after the health check succeeds.
+      # This step runs ONLY after the application has successfully
+      # passed the health check.
       #
-      # The deployment counter represents SUCCESSFUL deployments,
-      # not GitHub Actions workflow runs.
+      # Therefore .deploy-info always represents the last
+      # successfully deployed version.
       #
-      # Example:
+      # Deployment number is stored separately in:
       #
-      #   First successful deployment  -> #1
-      #   Second successful deployment -> #2
-      #   Failed deployment            -> counter unchanged
-      #   Next successful deployment   -> #3
+      #   /opt/vfm-suite/.deploy-count
       #
-      # The counter is stored on the server and therefore survives
-      # GitHub Actions workflow runs.
+      # This file is NOT inside the Git repository and is therefore
+      # not affected by rsync --delete.
       # ============================================================
       - name: Record successful deployment
         working-directory: /opt/vfm-suite
         run: |
-          set -e
+          set -euo pipefail
 
-          DEPLOY_COUNTER_FILE="/opt/vfm-suite/.deploy-count"
-          DEPLOY_INFO_FILE="/opt/vfm-suite/.deploy-info"
+          DEPLOY_FILE="/opt/vfm-suite/.deploy-info"
+          COUNT_FILE="/opt/vfm-suite/.deploy-count"
 
           # --------------------------------------------------------
-          # Read the previous successful deployment number.
-          # Start at zero if this is the first deployment.
+          # Get previous deployment number
           # --------------------------------------------------------
-          if [ -f "$DEPLOY_COUNTER_FILE" ]; then
-            PREVIOUS_COUNT=$(cat "$DEPLOY_COUNTER_FILE" 2>/dev/null || echo "0")
-          else
-            PREVIOUS_COUNT=0
+
+          COUNT=0
+
+          if [ -f "$COUNT_FILE" ]; then
+            COUNT=$(cat "$COUNT_FILE" 2>/dev/null || echo "0")
           fi
 
-          # Validate the counter.
-          if ! [[ "$PREVIOUS_COUNT" =~ ^[0-9]+$ ]]; then
-            echo "WARNING: Invalid deployment counter."
-            echo "Resetting deployment counter to 0."
-            PREVIOUS_COUNT=0
+          # Make sure the counter contains only digits.
+          if ! [[ "$COUNT" =~ ^[0-9]+$ ]]; then
+            COUNT=0
           fi
 
-          # --------------------------------------------------------
-          # Increment successful deployment counter.
-          # --------------------------------------------------------
-          DEPLOY_NUMBER=$((PREVIOUS_COUNT + 1))
+          # Increment deployment number.
+          COUNT=$((COUNT + 1))
+
+          # Save deployment counter.
+          printf '%s\n' "$COUNT" > "$COUNT_FILE"
 
           # --------------------------------------------------------
-          # Git information.
+          # GitHub deployment information
           # --------------------------------------------------------
+
           SHORT_SHA="${GITHUB_SHA:0:7}"
+          BRANCH="${GITHUB_REF_NAME:-unknown}"
+          ACTOR="${GITHUB_ACTOR:-unknown}"
+          RUN_NUMBER="${GITHUB_RUN_NUMBER:-unknown}"
+          RUN_ID="${GITHUB_RUN_ID:-unknown}"
+          DEPLOY_TIME="$(date '+%Y-%m-%d %H:%M:%S %Z')"
 
           # --------------------------------------------------------
-          # Save counter.
+          # Write deployment information
+          #
+          # Do NOT use "source" on this file from the MOTD.
+          # The MOTD reads these values safely using grep/cut.
           # --------------------------------------------------------
-          printf '%s\n' "$DEPLOY_NUMBER" > "$DEPLOY_COUNTER_FILE"
+
+          {
+            printf 'DEPLOY_NUMBER=%s\n' "$COUNT"
+            printf 'DEPLOY_COMMIT=%s\n' "$SHORT_SHA"
+            printf 'DEPLOY_BRANCH=%s\n' "$BRANCH"
+            printf 'DEPLOY_TIME=%s\n' "$DEPLOY_TIME"
+            printf 'DEPLOY_ACTOR=%s\n' "$ACTOR"
+            printf 'DEPLOY_RUN=%s\n' "$RUN_NUMBER"
+            printf 'DEPLOY_RUN_ID=%s\n' "$RUN_ID"
+          } > "$DEPLOY_FILE"
 
           # --------------------------------------------------------
-          # Save deployment information.
+          # Display deployment information in GitHub Actions
           # --------------------------------------------------------
-          cat > "$DEPLOY_INFO_FILE" <<EOF
-          DEPLOY_NUMBER=${DEPLOY_NUMBER}
-          DEPLOY_COMMIT=${SHORT_SHA}
-          DEPLOY_BRANCH=${GITHUB_REF_NAME}
-          DEPLOY_TIME=$(date '+%Y-%m-%d %H:%M:%S %Z')
-          DEPLOY_ACTOR=${GITHUB_ACTOR}
-          GITHUB_RUN_ID=${GITHUB_RUN_ID}
-          GITHUB_RUN_NUMBER=${GITHUB_RUN_NUMBER}
-          EOF
 
-          # --------------------------------------------------------
-          # Display deployment information in GitHub Actions.
-          # --------------------------------------------------------
           echo ""
           echo "============================================================"
-          echo "SUCCESSFUL DEPLOYMENT #${DEPLOY_NUMBER}"
+          echo "DEPLOYMENT SUCCESSFUL"
           echo "============================================================"
-          echo "Commit:       ${SHORT_SHA}"
-          echo "Branch:       ${GITHUB_REF_NAME}"
-          echo "Deployed:     $(date '+%Y-%m-%d %H:%M:%S %Z')"
-          echo "Deployed by:  ${GITHUB_ACTOR}"
+          echo "Deployment : #$COUNT"
+          echo "Commit     : $SHORT_SHA"
+          echo "Branch     : $BRANCH"
+          echo "Deployed   : $DEPLOY_TIME"
+          echo "Deployed By: $ACTOR"
+          echo "Run Number : $RUN_NUMBER"
+          echo "Run ID     : $RUN_ID"
           echo "============================================================"
 
       # ============================================================
-      # SHOW RUNNING CONTAINERS
+      # FINAL CONTAINER STATUS
       # ============================================================
-      - name: Show running containers
+      - name: Show final container status
         working-directory: /opt/vfm-suite
         run: |
+          set -euo pipefail
+
+          echo ""
+          echo "============================================================"
+          echo "FINAL CONTAINER STATUS"
+          echo "============================================================"
+
           docker compose ps
 
+          echo "============================================================"
+
       # ============================================================
-      # CLEANUP
+      # DOCKER CLEANUP
       # ============================================================
       - name: Prune dangling Docker images
         run: |
+          set -euo pipefail
+
           docker image prune -f
+
+          echo "Dangling Docker images removed."
