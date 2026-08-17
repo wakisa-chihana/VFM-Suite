@@ -13,11 +13,16 @@ jobs:
   deploy:
     runs-on: self-hosted
     environment: production
+
     defaults:
       run:
         shell: bash
 
     steps:
+
+      # ============================================================
+      # CHECKOUT
+      # ============================================================
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
@@ -25,18 +30,25 @@ jobs:
           fetch-depth: 1
           persist-credentials: true
 
+      # ============================================================
+      # SYNC APPLICATION
+      # ============================================================
       # /opt/vfm-suite is the single source of truth for the running app.
-      # The runner always checks out into its own _work folder — this step
-      # syncs that checkout into /opt/vfm-suite on every deploy, without
-      # touching .env, media/, runtime/, or logs/ (those live only on the
-      # server, owned by whichever container user writes to them — nginx,
-      # clamav's uid 100, etc — not by the deploy user, so rsync can't
-      # delete them without sudo, and shouldn't need to).
+      #
+      # The runner checks out the repository into its own _work folder.
+      # This step synchronizes that checkout into /opt/vfm-suite.
+      #
+      # Server-only directories are deliberately excluded:
+      #   env/       - production secrets/configuration
+      #   media/     - uploaded files
+      #   runtime/   - runtime data
+      #   logs/      - application/service logs
+      #   .git/      - repository metadata on the server
+      #
       - name: Sync checkout into /opt/vfm-suite
         run: |
           set -e
-          # No sudo here — wchihana already owns /opt/vfm-suite, and the
-          # runner service runs as wchihana, so this works without root.
+
           rsync -a --delete \
             --exclude 'env/' \
             --exclude 'media/' \
@@ -44,111 +56,254 @@ jobs:
             --exclude 'logs/' \
             --exclude '.git/' \
             "$GITHUB_WORKSPACE"/ /opt/vfm-suite/
-          echo "Synced into /opt/vfm-suite"
 
+          echo "Synced repository into /opt/vfm-suite"
+
+      # ============================================================
+      # VALIDATE SERVER
+      # ============================================================
       - name: Validate server prerequisites
         working-directory: /opt/vfm-suite
         run: |
           set -e
+
           docker --version
           docker compose version
 
           ENV_FILE="/opt/vfm-suite/env/.env"
+
           if [ ! -f "$ENV_FILE" ]; then
-            echo "Missing environment file at $ENV_FILE. Create it before deploying."
+            echo "ERROR: Missing environment file at $ENV_FILE"
+            echo "Create the production environment file before deploying."
             exit 1
           fi
+
           echo "Using environment file: $ENV_FILE"
 
+      # ============================================================
+      # RUNTIME DIRECTORIES
+      # ============================================================
       - name: Ensure runtime directories exist
         working-directory: /opt/vfm-suite
         run: |
           set -e
-          mkdir -p media runtime/celerybeat logs/nginx logs/clamav
 
-          # Fix ownership to match the container's non-root appuser (uid/gid
-          # 999, pinned explicitly in the Dockerfile). Use a short-lived root
-          # helper container so the runner itself does not need sudo.
+          mkdir -p \
+            media \
+            runtime/celerybeat \
+            logs/nginx \
+            logs/clamav
+
+          # Fix ownership to match the container's non-root appuser.
+          # UID/GID 999 is pinned in the Dockerfile.
+          #
+          # A short-lived Alpine container is used so the runner
+          # itself does not require sudo.
           docker run --rm \
             -v "$PWD/media:/target/media" \
             -v "$PWD/runtime/celerybeat:/target/celerybeat" \
             alpine:3.20 \
             sh -c 'chown -R 999:999 /target/media /target/celerybeat'
 
+      # ============================================================
+      # VALIDATE DOCKER COMPOSE
+      # ============================================================
       - name: Validate Docker Compose configuration
         working-directory: /opt/vfm-suite
         run: |
           set -e
+
           docker compose config --quiet
 
+          echo "Docker Compose configuration is valid."
+
+      # ============================================================
+      # BUILD
+      # ============================================================
       - name: Build application image
         working-directory: /opt/vfm-suite
         run: |
           set -e
+
           docker compose build --pull web worker beat
 
+          echo "Application images built successfully."
+
+      # ============================================================
+      # DJANGO SYSTEM CHECKS
+      # ============================================================
       - name: Run Django system checks
         working-directory: /opt/vfm-suite
         run: |
           set -e
-          docker compose run --rm web python manage.py check --deploy
 
+          docker compose run --rm \
+            web \
+            python manage.py check --deploy
+
+          echo "Django deployment checks passed."
+
+      # ============================================================
+      # DATABASE MIGRATIONS
+      # ============================================================
       - name: Run migrations
         working-directory: /opt/vfm-suite
         run: |
           set -e
-          docker compose run --rm web python manage.py migrate --noinput
 
+          docker compose run --rm \
+            web \
+            python manage.py migrate --noinput
+
+          echo "Database migrations completed successfully."
+
+      # ============================================================
+      # STATIC FILES
+      # ============================================================
       - name: Collect static files
         working-directory: /opt/vfm-suite
         run: |
           set -e
-          docker compose run --rm web python manage.py collectstatic --noinput
 
+          docker compose run --rm \
+            web \
+            python manage.py collectstatic --noinput
+
+          echo "Static files collected successfully."
+
+      # ============================================================
+      # DEPLOY SERVICES
+      # ============================================================
       - name: Deploy app services
         working-directory: /opt/vfm-suite
         run: |
           set -e
-          docker compose up -d --remove-orphans web worker beat redis clamav nginx
 
+          docker compose up -d \
+            --remove-orphans \
+            web \
+            worker \
+            beat \
+            redis \
+            clamav \
+            nginx
+
+          echo "Application services started."
+
+      # ============================================================
+      # RELOAD NGINX
+      # ============================================================
       - name: Reload nginx
         working-directory: /opt/vfm-suite
         run: |
           set -e
+
           if docker compose ps --status running --services | grep -qx nginx; then
             echo "Reloading nginx..."
             docker compose exec nginx nginx -s reload
+            echo "nginx reloaded successfully."
           else
-            echo "nginx container is not running — check 'docker compose ps' and container logs."
+            echo "ERROR: nginx container is not running."
+            echo "Check 'docker compose ps' and container logs."
             exit 1
           fi
 
+      # ============================================================
+      # APPLICATION HEALTH CHECK
+      # ============================================================
       - name: Wait for app health
         working-directory: /opt/vfm-suite
         run: |
           set -e
+
           healthy=false
+
           for i in $(seq 1 30); do
-            status=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1/ || echo "000")
+
+            status=$(curl \
+              -s \
+              -o /dev/null \
+              -w "%{http_code}" \
+              http://127.0.0.1/ || echo "000")
+
             if [ "$status" -ge 200 ] && [ "$status" -lt 500 ]; then
               echo "Application is responding on port 80 (HTTP $status)"
               healthy=true
               break
             fi
-            echo "Waiting for app on port 80... ($i/30)"
+
+            echo "Waiting for application on port 80... ($i/30)"
             sleep 5
+
           done
 
           if [ "$healthy" != "true" ]; then
+
+            echo ""
+            echo "============================================================"
+            echo "APPLICATION HEALTH CHECK FAILED"
+            echo "============================================================"
+
             docker compose ps
-            docker compose logs --tail=100 web worker beat redis clamav nginx
+
+            echo ""
+            echo "Application logs:"
+            docker compose logs --tail=100 \
+              web \
+              worker \
+              beat \
+              redis \
+              clamav \
+              nginx
+
+            echo ""
             echo "Application did not become healthy on port 80."
+
             exit 1
           fi
 
+      # ============================================================
+      # RECORD SUCCESSFUL DEPLOYMENT
+      # ============================================================
+      # This runs ONLY after the application has passed the health
+      # check. Therefore .deploy-info always represents the last
+      # successfully deployed version.
+      #
+      # The short Git commit is used so the MOTD remains readable.
+      # ============================================================
+      - name: Record deployment information
+        working-directory: /opt/vfm-suite
+        run: |
+          set -e
+
+          SHORT_SHA="${GITHUB_SHA:0:7}"
+
+          cat > .deploy-info <<EOF
+          DEPLOY_COMMIT=${SHORT_SHA}
+          DEPLOY_BRANCH=${GITHUB_REF_NAME}
+          DEPLOY_TIME=$(date '+%Y-%m-%d %H:%M:%S %Z')
+          DEPLOY_RUN=${GITHUB_RUN_NUMBER}
+          DEPLOY_ACTOR=${GITHUB_ACTOR}
+          EOF
+
+          echo ""
+          echo "============================================================"
+          echo "DEPLOYMENT INFORMATION"
+          echo "============================================================"
+          cat .deploy-info
+          echo "============================================================"
+
+      # ============================================================
+      # SHOW RUNNING CONTAINERS
+      # ============================================================
       - name: Show running containers
         working-directory: /opt/vfm-suite
-        run: docker compose ps
+        run: |
+          docker compose ps
 
+      # ============================================================
+      # CLEANUP
+      # ============================================================
       - name: Prune dangling Docker images
-        run: docker image prune -f
+        run: |
+          docker image prune -f
