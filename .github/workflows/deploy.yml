@@ -43,7 +43,7 @@ jobs:
       #   media/     - uploaded files
       #   runtime/   - runtime data
       #   logs/      - application/service logs
-      #   .git/      - repository metadata on the server
+      #   .git/      - repository metadata
       #
       - name: Sync checkout into /opt/vfm-suite
         run: |
@@ -200,7 +200,9 @@ jobs:
 
           if docker compose ps --status running --services | grep -qx nginx; then
             echo "Reloading nginx..."
+
             docker compose exec nginx nginx -s reload
+
             echo "nginx reloaded successfully."
           else
             echo "ERROR: nginx container is not running."
@@ -233,6 +235,7 @@ jobs:
             fi
 
             echo "Waiting for application on port 80... ($i/30)"
+
             sleep 5
 
           done
@@ -248,6 +251,7 @@ jobs:
 
             echo ""
             echo "Application logs:"
+
             docker compose logs --tail=100 \
               web \
               worker \
@@ -262,35 +266,93 @@ jobs:
             exit 1
           fi
 
+          echo ""
+          echo "Application health check passed."
+
       # ============================================================
       # RECORD SUCCESSFUL DEPLOYMENT
       # ============================================================
-      # This runs ONLY after the application has passed the health
-      # check. Therefore .deploy-info always represents the last
-      # successfully deployed version.
+      # IMPORTANT:
       #
-      # The short Git commit is used so the MOTD remains readable.
+      # This runs ONLY after the health check succeeds.
+      #
+      # The deployment counter represents SUCCESSFUL deployments,
+      # not GitHub Actions workflow runs.
+      #
+      # Example:
+      #
+      #   First successful deployment  -> #1
+      #   Second successful deployment -> #2
+      #   Failed deployment            -> counter unchanged
+      #   Next successful deployment   -> #3
+      #
+      # The counter is stored on the server and therefore survives
+      # GitHub Actions workflow runs.
       # ============================================================
-      - name: Record deployment information
+      - name: Record successful deployment
         working-directory: /opt/vfm-suite
         run: |
           set -e
 
+          DEPLOY_COUNTER_FILE="/opt/vfm-suite/.deploy-count"
+          DEPLOY_INFO_FILE="/opt/vfm-suite/.deploy-info"
+
+          # --------------------------------------------------------
+          # Read the previous successful deployment number.
+          # Start at zero if this is the first deployment.
+          # --------------------------------------------------------
+          if [ -f "$DEPLOY_COUNTER_FILE" ]; then
+            PREVIOUS_COUNT=$(cat "$DEPLOY_COUNTER_FILE" 2>/dev/null || echo "0")
+          else
+            PREVIOUS_COUNT=0
+          fi
+
+          # Validate the counter.
+          if ! [[ "$PREVIOUS_COUNT" =~ ^[0-9]+$ ]]; then
+            echo "WARNING: Invalid deployment counter."
+            echo "Resetting deployment counter to 0."
+            PREVIOUS_COUNT=0
+          fi
+
+          # --------------------------------------------------------
+          # Increment successful deployment counter.
+          # --------------------------------------------------------
+          DEPLOY_NUMBER=$((PREVIOUS_COUNT + 1))
+
+          # --------------------------------------------------------
+          # Git information.
+          # --------------------------------------------------------
           SHORT_SHA="${GITHUB_SHA:0:7}"
 
-          cat > .deploy-info <<EOF
+          # --------------------------------------------------------
+          # Save counter.
+          # --------------------------------------------------------
+          printf '%s\n' "$DEPLOY_NUMBER" > "$DEPLOY_COUNTER_FILE"
+
+          # --------------------------------------------------------
+          # Save deployment information.
+          # --------------------------------------------------------
+          cat > "$DEPLOY_INFO_FILE" <<EOF
+          DEPLOY_NUMBER=${DEPLOY_NUMBER}
           DEPLOY_COMMIT=${SHORT_SHA}
           DEPLOY_BRANCH=${GITHUB_REF_NAME}
           DEPLOY_TIME=$(date '+%Y-%m-%d %H:%M:%S %Z')
-          DEPLOY_RUN=${GITHUB_RUN_NUMBER}
           DEPLOY_ACTOR=${GITHUB_ACTOR}
+          GITHUB_RUN_ID=${GITHUB_RUN_ID}
+          GITHUB_RUN_NUMBER=${GITHUB_RUN_NUMBER}
           EOF
 
+          # --------------------------------------------------------
+          # Display deployment information in GitHub Actions.
+          # --------------------------------------------------------
           echo ""
           echo "============================================================"
-          echo "DEPLOYMENT INFORMATION"
+          echo "SUCCESSFUL DEPLOYMENT #${DEPLOY_NUMBER}"
           echo "============================================================"
-          cat .deploy-info
+          echo "Commit:       ${SHORT_SHA}"
+          echo "Branch:       ${GITHUB_REF_NAME}"
+          echo "Deployed:     $(date '+%Y-%m-%d %H:%M:%S %Z')"
+          echo "Deployed by:  ${GITHUB_ACTOR}"
           echo "============================================================"
 
       # ============================================================
