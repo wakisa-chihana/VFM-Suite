@@ -22,16 +22,24 @@ from .t24_integration import (
 
 logger = logging.getLogger(__name__)
 
-T24_RETRY_BACKOFF_SECONDS = (60, 300, 900, 3600)
-T24_MAX_RETRIES = 5
+T24_RETRY_INTERVAL_SECONDS = 120
 
 
 def calculate_t24_retry_delay(retry_count: int) -> int:
-    index = max(retry_count - 1, 0)
-    base_delay = T24_RETRY_BACKOFF_SECONDS[min(index, len(T24_RETRY_BACKOFF_SECONDS) - 1)]
-    jitter = max(1, int(base_delay * 0.1))
-    return max(1, base_delay + random.randint(-jitter, jitter))
+    """
+    Schedule every T24 retry approximately 2 minutes after the
+    previous failure, with 10% random jitter.
 
+    Base delay: 120 seconds (2 minutes)
+    Jitter: ±12 seconds
+    """
+    base_delay = T24_RETRY_INTERVAL_SECONDS
+    jitter = max(1, int(base_delay * 0.1))
+
+    return max(
+        1,
+        base_delay + random.randint(-jitter, jitter)
+    )
 
 def is_retryable_t24_error(exc: Exception) -> bool:
     message = str(exc).lower()
@@ -55,33 +63,56 @@ def is_retryable_t24_error(exc: Exception) -> bool:
 
 
 def mark_batch_pending_retry(batch_id, error_message: str):
+    """
+    Put a T24 batch into an indefinite retry state.
+
+    T24 connectivity failures are temporary. The batch will continue
+    retrying until T24 becomes available and submission succeeds.
+
+    t24_retry_count is only an attempt counter. It is NOT a retry limit.
+    """
     with transaction.atomic():
         batch = Batch.objects.select_for_update().get(pk=batch_id)
+
         retry_count = batch.t24_retry_count + 1
         now = timezone.now()
+
         batch.t24_last_error = error_message[:2000]
         batch.t24_last_error_at = now
         batch.t24_retry_count = retry_count
-        batch.t24_submission_queued_at = batch.t24_submission_queued_at or now
+        batch.t24_submission_queued_at = (
+            batch.t24_submission_queued_at or now
+        )
+
+        # Never permanently fail a batch because of retry count.
+        batch.status = Batch.Status.PENDING_RETRY
         batch.processing_workflow_state = Batch.ProcessingWorkflowState.FAILED
 
-        if retry_count >= T24_MAX_RETRIES:
-            batch.status = Batch.Status.FAILED
-            batch.t24_next_retry_at = None
-        else:
-            batch.status = Batch.Status.PENDING_RETRY
-            batch.t24_next_retry_at = now + timedelta(seconds=calculate_t24_retry_delay(retry_count))
+        # Retry approximately every 2 minutes.
+        batch.t24_next_retry_at = (
+            now + timedelta(
+                seconds=calculate_t24_retry_delay(retry_count)
+            )
+        )
 
         batch.save(update_fields=[
-            'status', 'processing_workflow_state', 't24_last_error', 't24_last_error_at',
-            't24_retry_count', 't24_next_retry_at', 't24_submission_queued_at', 'updated_at',
+            'status',
+            'processing_workflow_state',
+            't24_last_error',
+            't24_last_error_at',
+            't24_retry_count',
+            't24_next_retry_at',
+            't24_submission_queued_at',
+            'updated_at',
         ])
+
         transaction.on_commit(
             lambda batch_id=batch.id: broadcast_authoriser_batch_update(
                 batch_id,
-                'Batch queued for T24 retry' if batch.status == Batch.Status.PENDING_RETRY else 'Batch moved to failed after T24 retries were exhausted',
+                'T24 unavailable; batch queued for automatic retry',
             )
         )
+
         return batch
 
 
@@ -206,7 +237,7 @@ def flush_email_outbox(self):
     return {'flushed': flushed, 'failed': failed}
 
 
-@shared_task(bind=True, max_retries=T24_MAX_RETRIES)
+@shared_task(bind=True)
 def submit_approved_batch_to_t24(self, batch_id):
     """Submit an approved batch to T24 outside the user approval request."""
     from .t24_integration import send_batch_to_t24
@@ -258,22 +289,27 @@ def submit_approved_batch_to_t24(self, batch_id):
         return {'submitted': True, 'status': batch.status}
     except Exception as exc:
         logger.exception('T24 submission failed for batch %s.', batch_id)
-        error_message = str(exc) or 'T24 submission failed. See worker logs for details.'
-        if is_retryable_t24_error(exc):
-            batch = mark_batch_pending_retry(batch_id, error_message)
-            raise
 
-        with transaction.atomic():
-            failed_batch = Batch.objects.select_for_update().get(pk=batch_id)
-            if failed_batch.status in [Batch.Status.APPROVED, Batch.Status.PROCESSING, Batch.Status.PENDING_RETRY]:
-                # Permanent failures remain visible to operators for manual review.
-                failed_batch.status = Batch.Status.APPROVED
-                failed_batch.processing_workflow_state = Batch.ProcessingWorkflowState.FAILED
-                failed_batch.t24_last_error = error_message[:2000]
-                failed_batch.t24_last_error_at = timezone.now()
-                failed_batch.save(update_fields=['status', 'processing_workflow_state', 't24_last_error', 't24_last_error_at', 'updated_at'])
-                transaction.on_commit(lambda bid=failed_batch.id: broadcast_authoriser_batch_update(bid, 'T24 submission failed; approval remains recorded'))
-        raise
+        error_message = (
+            str(exc)
+            or 'T24 submission failed. See worker logs for details.'
+        )
+
+        # REASON:
+        # T24 connectivity failures are handled by our own database-based
+        # retry mechanism. The batch is placed into PENDING_RETRY and the
+        # retry scheduler will try again approximately every 2 minutes.
+        mark_batch_pending_retry(batch_id, error_message)
+
+        # Do not raise the exception here. The retry has already been
+        # scheduled through PENDING_RETRY, so the current Celery task
+        # should finish normally and avoid being reported as failed.
+        return {
+            'submitted': False,
+            'retry_scheduled': True,
+            'status': Batch.Status.PENDING_RETRY,
+            'error': error_message,
+        }
 
 
 def _get_due_t24_retry_batch_ids():

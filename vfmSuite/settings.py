@@ -417,8 +417,8 @@ CELERY_BEAT_SCHEDULE = {
         'schedule': int(os.environ.get('T24_RESULT_SWEEP_INTERVAL_SECONDS', '60')),
     },
     'retry-due-t24-submissions': {
-        'task': 'vfmBatchProcessing.tasks.retry_due_t24_submissions',
-        'schedule': int(os.environ.get('T24_RETRY_SWEEP_INTERVAL_SECONDS', '60')),
+    'task': 'vfmBatchProcessing.tasks.retry_due_t24_submissions',
+    'schedule': int(os.environ.get('T24_RETRY_SWEEP_INTERVAL_SECONDS', '120')),
     },
     'check-t24-reachability-and-retry-pending-batches': {
         'task': 'vfmBatchProcessing.tasks.check_t24_reachability_and_retry_pending_batches',
