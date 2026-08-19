@@ -172,7 +172,6 @@ def is_device_trusted(request, user) -> bool:
     if device is None:
         return False
 
-    # Re-validate account status — do not trust a cookie for a locked/inactive account
     if not user.is_active or getattr(user, 'is_locked', False):
         device.is_revoked = True
         device.save(update_fields=['is_revoked'])
