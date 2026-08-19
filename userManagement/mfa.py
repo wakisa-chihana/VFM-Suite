@@ -186,7 +186,7 @@ def is_device_trusted(request, user) -> bool:
         return False
 
     if not device.is_valid():
-        # Expired — mark revoked and write audit log
+        
         device.is_revoked = True
         device.save(update_fields=['is_revoked'])
         TrustAuditLog.objects.create(
