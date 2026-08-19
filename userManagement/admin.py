@@ -127,10 +127,6 @@ class UserCreationForm(forms.ModelForm):
         if commit:
             user.save()
             self.save_m2m()
-            try:
-                build_account_creation_message(user, self.cleaned_data['password1']).send()
-            except Exception:
-                logger.exception('Failed to send credentials email to user=%s', getattr(user, 'id', None))
         return user
 
 
@@ -230,6 +226,10 @@ class UserAdmin(DjangoUserAdmin):
 
     def save_model(self, request, obj, form, change):
         is_new_user = not change and obj.pk is None
+        plain_password = None
+        if is_new_user and isinstance(form, UserCreationForm):
+            plain_password = form.cleaned_data.get('password1')
+
         # Detect account being locked so we can revoke trusted devices
         being_locked = False
         if change and obj.pk:
@@ -238,6 +238,12 @@ class UserAdmin(DjangoUserAdmin):
                 being_locked = True
 
         super().save_model(request, obj, form, change)
+
+        if is_new_user and plain_password:
+            try:
+                build_account_creation_message(obj, plain_password).send()
+            except Exception:
+                logger.exception('Failed to send credentials email to user=%s', obj.pk)
 
         if being_locked:
             TrustedDevice.revoke_all_for_user(obj, reason='admin locked account')
