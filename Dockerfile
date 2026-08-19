@@ -50,13 +50,18 @@ RUN mkdir -p \
     /app/media \
     /app/runtime/celerybeat
 
-# Create non-root user and hand over ownership of everything the app
-# writes to at runtime (static/media/celerybeat) — do NOT override this
-# back to root in docker-compose.yml. If a permission error shows up on
-# a bind-mounted host directory (./media, ./runtime), fix ownership on
-# the host with `sudo chown -R 1000:1000 <dir>` instead.
-RUN addgroup --system appgroup && \
-    adduser --system --ingroup appgroup appuser && \
+# Create non-root user pinned to UID/GID 999 — this MUST match the UID/GID
+# used by the "Ensure runtime directories exist" step in the deploy
+# workflow, which chowns the host-mounted ./media and ./runtime/celerybeat
+# directories to 999:999. If this UID/GID drifts (e.g. by letting
+# adduser/addgroup pick an arbitrary system ID), the app will get
+# permission-denied errors writing to those bind-mounted directories.
+#
+# Do NOT override this back to root in docker-compose.yml. If a permission
+# error shows up on a bind-mounted host directory (./media, ./runtime), fix
+# ownership on the host with `sudo chown -R 999:999 <dir>` instead.
+RUN addgroup --system --gid 999 appgroup && \
+    adduser --system --uid 999 --ingroup appgroup appuser && \
     chown -R appuser:appgroup /app
 
 USER appuser

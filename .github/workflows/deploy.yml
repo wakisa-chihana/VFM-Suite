@@ -46,12 +46,12 @@ jobs:
       # ============================================================
       # SYNC APPLICATION
       # ============================================================
-      # /opt/vfm-suite is the single source of truth for the
+      # /opt/systems/vfm-suite is the single source of truth for the
       # running production application.
       #
       # The GitHub Actions runner checks out the repository into
       # its own _work directory. This step synchronizes the
-      # repository into /opt/vfm-suite.
+      # repository into /opt/systems/vfm-suite.
       #
       # Production-only directories are excluded:
       #
@@ -61,7 +61,7 @@ jobs:
       # logs/      = application/service logs
       # .git/      = repository metadata
       #
-      - name: Sync checkout into /opt/vfm-suite
+      - name: Sync checkout into /opt/systems/vfm-suite
         run: |
           set -euo pipefail
 
@@ -71,15 +71,15 @@ jobs:
             --exclude 'runtime/' \
             --exclude 'logs/' \
             --exclude '.git/' \
-            "$GITHUB_WORKSPACE"/ /opt/vfm-suite/
+            "$GITHUB_WORKSPACE"/ /opt/systems/vfm-suite/
 
-          echo "Repository synchronized into /opt/vfm-suite"
+          echo "Repository synchronized into /opt/systems/vfm-suite"
 
       # ============================================================
       # VALIDATE SERVER
       # ============================================================
       - name: Validate server prerequisites
-        working-directory: /opt/vfm-suite
+        working-directory: /opt/systems/vfm-suite
         run: |
           set -euo pipefail
 
@@ -89,7 +89,7 @@ jobs:
           echo "Checking Docker Compose..."
           docker compose version
 
-          ENV_FILE="/opt/vfm-suite/env/.env"
+          ENV_FILE="/opt/systems/vfm-suite/env/.env"
 
           if [ ! -f "$ENV_FILE" ]; then
             echo ""
@@ -110,7 +110,7 @@ jobs:
       # RUNTIME DIRECTORIES
       # ============================================================
       - name: Ensure runtime directories exist
-        working-directory: /opt/vfm-suite
+        working-directory: /opt/systems/vfm-suite
         run: |
           set -euo pipefail
 
@@ -141,7 +141,7 @@ jobs:
       # VALIDATE DOCKER COMPOSE
       # ============================================================
       - name: Validate Docker Compose configuration
-        working-directory: /opt/vfm-suite
+        working-directory: /opt/systems/vfm-suite
         run: |
           set -euo pipefail
 
@@ -153,7 +153,7 @@ jobs:
       # BUILD APPLICATION IMAGES
       # ============================================================
       - name: Build application images
-        working-directory: /opt/vfm-suite
+        working-directory: /opt/systems/vfm-suite
         run: |
           set -euo pipefail
 
@@ -170,7 +170,7 @@ jobs:
       # DJANGO SYSTEM CHECKS
       # ============================================================
       - name: Run Django deployment checks
-        working-directory: /opt/vfm-suite
+        working-directory: /opt/systems/vfm-suite
         run: |
           set -euo pipefail
 
@@ -184,7 +184,7 @@ jobs:
       # DATABASE MIGRATIONS
       # ============================================================
       - name: Run database migrations
-        working-directory: /opt/vfm-suite
+        working-directory: /opt/systems/vfm-suite
         run: |
           set -euo pipefail
 
@@ -198,7 +198,7 @@ jobs:
       # COLLECT STATIC FILES
       # ============================================================
       - name: Collect static files
-        working-directory: /opt/vfm-suite
+        working-directory: /opt/systems/vfm-suite
         run: |
           set -euo pipefail
 
@@ -212,7 +212,7 @@ jobs:
       # DEPLOY SERVICES
       # ============================================================
       - name: Deploy application services
-        working-directory: /opt/vfm-suite
+        working-directory: /opt/systems/vfm-suite
         run: |
           set -euo pipefail
 
@@ -234,7 +234,7 @@ jobs:
       # RELOAD NGINX
       # ============================================================
       - name: Reload nginx
-        working-directory: /opt/vfm-suite
+        working-directory: /opt/systems/vfm-suite
         run: |
           set -euo pipefail
 
@@ -266,7 +266,7 @@ jobs:
       # APPLICATION HEALTH CHECK
       # ============================================================
       - name: Wait for application health
-        working-directory: /opt/vfm-suite
+        working-directory: /opt/systems/vfm-suite
         run: |
           set -euo pipefail
 
@@ -364,18 +364,18 @@ jobs:
       #
       # Deployment number is stored separately in:
       #
-      #   /opt/vfm-suite/.deploy-count
+      #   /opt/systems/vfm-suite/.deploy-count
       #
       # This file is NOT inside the Git repository and is therefore
       # not affected by rsync --delete.
       # ============================================================
       - name: Record successful deployment
-        working-directory: /opt/vfm-suite
+        working-directory: /opt/systems/vfm-suite
         run: |
           set -euo pipefail
 
-          DEPLOY_FILE="/opt/vfm-suite/.deploy-info"
-          COUNT_FILE="/opt/vfm-suite/.deploy-count"
+          DEPLOY_FILE="/opt/systems/vfm-suite/.deploy-info"
+          COUNT_FILE="/opt/systems/vfm-suite/.deploy-count"
 
           # --------------------------------------------------------
           # Get previous deployment number
@@ -447,7 +447,7 @@ jobs:
       # FINAL CONTAINER STATUS
       # ============================================================
       - name: Show final container status
-        working-directory: /opt/vfm-suite
+        working-directory: /opt/systems/vfm-suite
         run: |
           set -euo pipefail
 
