@@ -28,14 +28,14 @@ def purge_expired_trusted_devices(self):
     now = timezone.now()
     cutoff = now - timezone.timedelta(days=7)
 
-    # Step 1: revoke expired-but-not-yet-revoked records
+   
     revoked, _ = TrustedDevice.objects.filter(
         is_revoked=False,
         expires_at__lt=now,
     ).update(is_revoked=True), None
     revoked_count = revoked if isinstance(revoked, int) else 0
 
-    # Step 2: hard-delete records revoked more than 7 days ago
+    
     deleted, _ = TrustedDevice.objects.filter(
         is_revoked=True,
         expires_at__lt=cutoff,
