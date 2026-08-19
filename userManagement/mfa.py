@@ -109,9 +109,7 @@ def grant_trusted_device(response, request, user, *, trust_device: bool) -> None
     expires_at = timezone.now() + timezone.timedelta(hours=expiry_hours)
 
     with transaction.atomic():
-        # Lock existing active records for this browser fingerprint to prevent
-        # race conditions where concurrent logins from the same browser create
-        # duplicate trusted-device records.
+        
         (
             user.trusted_devices
             .select_for_update()
