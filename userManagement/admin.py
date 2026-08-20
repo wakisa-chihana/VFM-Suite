@@ -106,27 +106,81 @@ class RolePermissionInline(admin.TabularInline):
 
 
 class UserCreationForm(forms.ModelForm):
-    password1 = forms.CharField(label='Password', widget=forms.PasswordInput)
-    password2 = forms.CharField(label='Password confirmation', widget=forms.PasswordInput)
+    password1 = forms.CharField(
+        label='Password',
+        widget=forms.PasswordInput
+    )
+
+    password2 = forms.CharField(
+        label='Password confirmation',
+        widget=forms.PasswordInput
+    )
 
     class Meta:
         model = User
-        fields = ('username', 'email', 'first_name', 'last_name', 'phone')
+        fields = (
+            'username',
+            'email',
+            'first_name',
+            'last_name',
+            'phone',
+        )
+
+    def clean_username(self):
+        username = self.cleaned_data.get('username')
+
+        if username:
+            username = username.strip().upper()
+
+        return username
+
+    def clean_first_name(self):
+        first_name = self.cleaned_data.get('first_name')
+
+        if first_name:
+            first_name = ' '.join(
+                word.capitalize()
+                for word in first_name.strip().split()
+            )
+
+        return first_name
+
+    def clean_last_name(self):
+        last_name = self.cleaned_data.get('last_name')
+
+        if last_name:
+            last_name = ' '.join(
+                word.capitalize()
+                for word in last_name.strip().split()
+            )
+
+        return last_name
 
     def clean_password2(self):
         pw1 = self.cleaned_data.get('password1')
         pw2 = self.cleaned_data.get('password2')
+
         if pw1 and pw2 and pw1 != pw2:
-            raise forms.ValidationError("Passwords don't match")
+            raise forms.ValidationError(
+                "Passwords don't match"
+            )
+
         return pw2
 
     def save(self, commit=True):
         user = super().save(commit=False)
-        user.set_password(self.cleaned_data['password1'])
+
+        user.set_password(
+            self.cleaned_data['password1']
+        )
+
+        # Require password change on first login
         user.must_change_password = True
+
         if commit:
             user.save()
             self.save_m2m()
+
         return user
 
 
