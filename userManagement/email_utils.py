@@ -10,14 +10,14 @@ from django.utils.html import strip_tags
 
 def _get_account_creation_from_email():
     sender_email = (
-        getattr(settings, "DEFAULT_FROM_EMAIL", "")
-        or getattr(settings, "SERVER_EMAIL", "")
-        or "noreply@visionfund.org"
+        getattr(settings, 'DEFAULT_FROM_EMAIL', '')
+        or getattr(settings, 'SERVER_EMAIL', '')
+        or 'noreply@visionfund.org'
     )
 
     sender_name = (
-        getattr(settings, "EMAIL_SENDER_NAME", "")
-        or "VFM Suite"
+        getattr(settings, 'EMAIL_SENDER_NAME', '')
+        or 'VFM Suite'
     )
 
     return (
@@ -29,102 +29,81 @@ def _get_account_creation_from_email():
 
 def _get_account_creation_reply_to():
     reply_to = (
-        getattr(settings, "EMAIL_REPLY_TO", "")
-        or ""
+        getattr(settings, 'EMAIL_REPLY_TO', '')
+        or ''
     ).strip()
 
     return [reply_to] if reply_to else None
 
 
-def _get_vfm_suite_url():
-    """
-    Get the VFM Suite application URL from Django settings.
-
-    The value is loaded from the .env file through settings.py.
-    This works for users created from both the web application
-    and Django management commands/terminal.
-    """
-    return (
-        getattr(settings, "VFM_SUITE_URL", "")
-        or ""
-    ).strip().rstrip("/")
-
-
 def build_account_creation_message(user, password):
-    template = "emails/userManagement/account_created.html"
-
-    app_url = _get_vfm_suite_url()
+    template = 'emails/userManagement/account_created.html'
 
     context = {
-        "user_name": user.get_full_name() or user.username,
-        "username": user.username,
-        "temporary_password": password,
-        "app_url": app_url,
+        'user_name': user.get_full_name() or user.username,
+        'username': user.username,
+        'temporary_password': password,
     }
 
     html_body = render_to_string(template, context)
     text_body = strip_tags(html_body)
 
     message = EmailMultiAlternatives(
-        subject="Your VFM Suite account has been created",
+        subject='Your VFM Suite account has been created',
         body=text_body,
         from_email=_get_account_creation_from_email(),
         to=[user.email],
         reply_to=_get_account_creation_reply_to(),
         headers={
-            "Message-ID": make_msgid(
-                domain=(
-                    getattr(
-                        settings,
-                        "EMAIL_MESSAGE_ID_DOMAIN",
-                        "localhost",
-                    )
-                    or "localhost"
-                )
+            'Message-ID': make_msgid(
+                domain=getattr(
+                    settings,
+                    'EMAIL_MESSAGE_ID_DOMAIN',
+                    'localhost'
+                ) or 'localhost'
             ),
-            "X-VFM-Notification": "user-creation",
-            "Auto-Submitted": "auto-generated",
+            'X-VFM-Notification': 'user-creation',
+            'Auto-Submitted': 'auto-generated',
         },
     )
 
-    message.attach_alternative(html_body, "text/html")
+    message.attach_alternative(html_body, 'text/html')
 
-    # Attach email images inline.
     for cid_name, relative_path in [
         (
-            "vfm_logo",
+            'vfm_logo',
             Path(settings.BASE_DIR)
-            / "staticfiles"
-            / "vfmBatchProcessing"
-            / "assets"
-            / "email"
-            / "logo.png",
+            / 'staticfiles'
+            / 'vfmBatchProcessing'
+            / 'assets'
+            / 'email'
+            / 'logo.png'
         ),
         (
-            "vfm_wordvision",
+            'vfm_wordvision',
             Path(settings.BASE_DIR)
-            / "staticfiles"
-            / "vfmBatchProcessing"
-            / "assets"
-            / "email"
-            / "visionfund_wordvision.png",
+            / 'staticfiles'
+            / 'vfmBatchProcessing'
+            / 'assets'
+            / 'email'
+            / 'visionfund_wordvision.png'
         ),
     ]:
         if not relative_path.exists():
             continue
 
-        with relative_path.open("rb") as image_file:
+        with relative_path.open('rb') as image_file:
             mime_image = MIMEImage(image_file.read())
 
         mime_image.add_header(
-            "Content-ID",
-            f"<{cid_name}>",
+            'Content-ID',
+            f'<{cid_name}>'
         )
 
         mime_image.add_header(
-            "Content-Disposition",
-            "inline",
-            filename=relative_path.name,
+            'Content-Disposition',
+            'inline',
+            filename=relative_path.name
         )
 
         message.attach(mime_image)
