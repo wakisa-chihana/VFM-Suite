@@ -22,7 +22,7 @@ import json
 
 try:
     import holidays
-except ImportError:  # pragma: no cover - handled at runtime if the package is missing
+except ImportError: 
     holidays = None
 try:
     from reportlab.lib.pagesizes import letter, A4
