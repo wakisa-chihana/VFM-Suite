@@ -1094,3 +1094,55 @@ def send_batch_to_t24(batch, wait_for_results: bool = False) -> Tuple[int, int]:
         batch.reference_number, success_count, failure_count,
     )
     return success_count, failure_count
+
+
+# ---------------------------------------------------------------------------
+# Connectivity check (read-only, no data changes)
+# ---------------------------------------------------------------------------
+
+def check_t24_reachable(list_files: bool = False) -> Dict:
+    """
+    Check whether T24 is reachable over SFTP.
+
+    Read-only — opens SSH, opens SFTP, optionally lists BATCHPROCESSED/,
+    then closes both. Makes no changes to any batch, submission, or
+    remote file. Safe to call from a health-check endpoint, monitoring
+    job, or the t24check management command.
+
+    Returns a dict:
+        {'reachable': True, 'ssh_connect_seconds': 0.42, ...}
+        {'reachable': False, 'stage': 'ssh'|'sftp', 'error': '...'}
+    """
+    start = time.monotonic()
+    try:
+        ssh = _get_ssh_client()
+    except Exception as exc:
+        logger.error("T24 reachability check failed at SSH stage: %s", exc)
+        return {'reachable': False, 'stage': 'ssh', 'error': str(exc)}
+
+    elapsed = round(time.monotonic() - start, 2)
+
+    try:
+        sftp = ssh.open_sftp()
+    except Exception as exc:
+        logger.error("T24 reachability check failed at SFTP stage: %s", exc)
+        ssh.close()
+        return {'reachable': False, 'stage': 'sftp', 'error': str(exc), 'ssh_connect_seconds': elapsed}
+
+    result: Dict = {'reachable': True, 'ssh_connect_seconds': elapsed}
+    logger.info("T24 reachability check: connected in %.2fs", elapsed)
+
+    if list_files:
+        try:
+            remote_dir = _env_required('T24_BATCHPROCESSED_DIR')
+            files = sftp.listdir(remote_dir)
+            result['batchprocessed_dir'] = remote_dir
+            result['file_count'] = len(files)
+            result['sample_files'] = files[:10]
+        except Exception as exc:
+            logger.warning("T24 reachability check: could not list BATCHPROCESSED: %s", exc)
+            result['list_error'] = str(exc)
+
+    sftp.close()
+    ssh.close()
+    return result
