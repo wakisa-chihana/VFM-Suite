@@ -3,6 +3,7 @@ from email.utils import formataddr, make_msgid
 from pathlib import Path
 
 from django.conf import settings
+from django.core.exceptions import ImproperlyConfigured
 from django.core.mail import EmailMultiAlternatives
 from django.template.loader import render_to_string
 from django.utils.html import strip_tags
@@ -36,6 +37,19 @@ def _get_account_creation_reply_to():
     return [reply_to] if reply_to else None
 
 
+# <-- CHANGED FUNCTION -->
+def _get_account_creation_login_url():
+    site_url = getattr(settings, 'VFM_SUITE_URL', '').rstrip('/')
+
+    if not site_url:
+        raise ImproperlyConfigured(
+            'VFM_SUITE_URL must be set to build account creation email links.'
+        )
+
+    return site_url
+# <-- END CHANGED FUNCTION -->
+
+
 def build_account_creation_message(user, password):
     template = 'emails/userManagement/account_created.html'
 
@@ -43,6 +57,7 @@ def build_account_creation_message(user, password):
         'user_name': user.get_full_name() or user.username,
         'username': user.username,
         'temporary_password': password,
+        'login_url': _get_account_creation_login_url(),
     }
 
     html_body = render_to_string(template, context)

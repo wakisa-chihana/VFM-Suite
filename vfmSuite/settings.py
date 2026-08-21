@@ -14,6 +14,8 @@ import logging
 import os
 from pathlib import Path
 
+
+
 SESSION_COOKIE_SECURE = False
 CSRF_COOKIE_SECURE = False
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -317,7 +319,7 @@ AUTH_USER_MODEL = 'userManagement.User'
 
 # Auth redirects
 LOGIN_URL = 'signin'
-
+VFM_SUITE_URL = os.environ.get('VFM_SUITE_URL', '')
 # Sessions expire after 25 minutes of inactivity. Saving the session on every
 # request turns SESSION_COOKIE_AGE into a sliding idle timeout instead of a
 # fixed lifetime from login time.
