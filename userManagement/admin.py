@@ -482,7 +482,7 @@ class RoleAdmin(admin.ModelAdmin):
     def get_form(self, request, obj=None, **kwargs):
     # Exclude every non-editable model field from the generated form.
     # This prevents fields such as id, created_at and updated_at
-    # from causing Django FieldError exceptions.
+    
     exclude = list(kwargs.get('exclude') or [])
 
     for field in self.model._meta.fields:
