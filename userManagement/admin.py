@@ -10,7 +10,7 @@ from django import forms
 from django.contrib.auth.forms import ReadOnlyPasswordHashField, SetPasswordForm
 from django.contrib.auth.hashers import check_password
 from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
-
+from .email_utils import build_account_creation_message, build_password_reset_message
 logger = logging.getLogger(__name__)
 
 from .models import User, PasswordHistory
@@ -247,6 +247,7 @@ class UserAdmin(DjangoUserAdmin):
                     PasswordHistory.objects.create(user=user, password=user.password)
                 except Exception:
                     pass
+                plain_password = form.cleaned_data.get('new_password1')  # <-- NEW LINE
                 form.save()
                 user.must_change_password = True
                 user.is_locked = False
@@ -257,6 +258,12 @@ class UserAdmin(DjangoUserAdmin):
                     event=TrustAuditLog.REVOKED_ALL,
                     detail=f'password reset by admin {request.user.username}',
                 )
+                # <-- NEW BLOCK START -->
+                try:
+                    build_password_reset_message(user, plain_password).send()
+                except Exception:
+                    logger.exception('Failed to send password reset email to user=%s', user.pk)
+                # <-- NEW BLOCK END -->
                 self.message_user(request, 'Password set successfully. The user will be required to change it on next login.', level=messages.SUCCESS)
                 return HttpResponseRedirect(reverse('admin:userManagement_user_change', args=[object_id]))
             self.message_user(request, 'Failed to set password.', level=messages.ERROR)
@@ -270,7 +277,7 @@ class UserAdmin(DjangoUserAdmin):
             opts=self.model._meta,
         )
         return render(request, 'admin/user_set_password.html', context)
-
+    
     def set_password_button(self, obj):
         if not obj:
             return ''

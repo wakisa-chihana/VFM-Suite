@@ -124,3 +124,68 @@ def build_account_creation_message(user, password):
         message.attach(mime_image)
 
     return message
+def build_password_reset_message(user, password):
+    template = 'emails/userManagement/password_reset.html'
+
+    context = {
+        'user_name': user.get_full_name() or user.username,
+        'username': user.username,
+        'temporary_password': password,
+        'login_url': _get_account_creation_login_url(),
+    }
+
+    html_body = render_to_string(template, context)
+    text_body = strip_tags(html_body)
+
+    message = EmailMultiAlternatives(
+        subject='Your VFM Suite password has been reset',
+        body=text_body,
+        from_email=_get_account_creation_from_email(),
+        to=[user.email],
+        reply_to=_get_account_creation_reply_to(),
+        headers={
+            'Message-ID': make_msgid(
+                domain=getattr(
+                    settings,
+                    'EMAIL_MESSAGE_ID_DOMAIN',
+                    'localhost'
+                ) or 'localhost'
+            ),
+            'X-VFM-Notification': 'password-reset',
+            'Auto-Submitted': 'auto-generated',
+        },
+    )
+
+    message.attach_alternative(html_body, 'text/html')
+
+    for cid_name, relative_path in [
+        (
+            'vfm_logo',
+            Path(settings.BASE_DIR)
+            / 'staticfiles'
+            / 'vfmBatchProcessing'
+            / 'assets'
+            / 'email'
+            / 'logo.png'
+        ),
+        (
+            'vfm_wordvision',
+            Path(settings.BASE_DIR)
+            / 'staticfiles'
+            / 'vfmBatchProcessing'
+            / 'assets'
+            / 'email'
+            / 'visionfund_wordvision.png'
+        ),
+    ]:
+        if not relative_path.exists():
+            continue
+
+        with relative_path.open('rb') as image_file:
+            mime_image = MIMEImage(image_file.read())
+
+        mime_image.add_header('Content-ID', f'<{cid_name}>')
+        mime_image.add_header('Content-Disposition', 'inline', filename=relative_path.name)
+        message.attach(mime_image)
+
+    return message
