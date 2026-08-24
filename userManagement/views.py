@@ -419,36 +419,115 @@ def force_password_change(request):
 
 
 @login_required
-@rate_limit(key='ip', rate='5/m', methods=('POST',), namespace='admin_mfa_verify')
+@rate_limit(
+    key='ip',
+    rate='5/m',
+    methods=('POST',),
+    namespace='admin_mfa_verify'
+)
 def admin_mfa_verify(request):
-    """Require superusers to re-verify MFA before accessing the admin site."""
-    if not request.user.is_superuser:
-        return redirect('signin')
+    """
+    Require MFA verification before accessing Django Admin.
 
-    if request.session.get('admin_mfa_verified'):
-        next_url = request.session.pop('admin_mfa_next', '/admin.vfmsuite/')
+    Access is allowed for:
+    - Superusers
+    - Staff users with at least one permission
+
+    Staff users do NOT need to be superusers.
+    """
+
+    user = request.user
+
+    # ---------------------------------------------------------
+    # 1. USER MUST BE STAFF
+    # ---------------------------------------------------------
+    if not user.is_staff:
+        logger.warning(
+            "Admin MFA denied: user is not staff. user=%s",
+            getattr(user, "username", user.pk),
+        )
+        return redirect("signin")
+
+    # ---------------------------------------------------------
+    # 2. STAFF USER MUST HAVE PERMISSIONS
+    # ---------------------------------------------------------
+    if not user.is_superuser and not user.get_all_permissions():
+        logger.warning(
+            "Admin MFA denied: staff user has no permissions. user=%s",
+            getattr(user, "username", user.pk),
+        )
+        return redirect("signin")
+
+    # ---------------------------------------------------------
+    # 3. MFA ALREADY VERIFIED
+    # ---------------------------------------------------------
+    if request.session.get("admin_mfa_verified"):
+        next_url = request.session.pop(
+            "admin_mfa_next",
+            reverse("admin:index"),
+        )
+
         return redirect(next_url)
 
-    error = ''
+    error = ""
 
-    if request.method == 'POST':
-        attempts = request.session.get('admin_mfa_attempts', 0) + 1
+    # ---------------------------------------------------------
+    # 4. VERIFY MFA CODE
+    # ---------------------------------------------------------
+    if request.method == "POST":
+
+        attempts = (
+            request.session.get("admin_mfa_attempts", 0) + 1
+        )
+
         if attempts > 5:
             request.session.flush()
-            messages.error(request, 'Too many incorrect attempts. Please sign in again.')
-            return redirect('signin')
-        request.session['admin_mfa_attempts'] = attempts
 
-        code = request.POST.get('mfa_code', '').strip().upper()
-        if verify_mfa_token(request.user, code):
-            request.session['admin_mfa_verified'] = True
-            request.session.pop('admin_mfa_attempts', None)
-            next_url = request.session.pop('admin_mfa_next', '/admin.vfmsuite/')
+            messages.error(
+                request,
+                "Too many incorrect attempts. Please sign in again."
+            )
+
+            return redirect("signin")
+
+        request.session["admin_mfa_attempts"] = attempts
+
+        code = (
+            request.POST.get("mfa_code", "")
+            .strip()
+            .upper()
+        )
+
+        if verify_mfa_token(user, code):
+
+            # MFA successfully verified for this session
+            request.session["admin_mfa_verified"] = True
+
+            request.session.pop(
+                "admin_mfa_attempts",
+                None,
+            )
+
+            next_url = request.session.pop(
+                "admin_mfa_next",
+                reverse("admin:index"),
+            )
+
             return redirect(next_url)
-        error = 'Invalid or expired code. Please try again.'
-    else:
-        # Issue a fresh MFA token on GET
-        token, raw_code = issue_mfa_token(request.user)
-        send_mfa_email(request.user, token, raw_code)
 
-    return render(request, 'auth/admin_mfa_verify.html', {'error': error})
+        error = "Invalid or expired code. Please try again."
+
+    # ---------------------------------------------------------
+    # 5. ISSUE MFA CODE
+    # ---------------------------------------------------------
+    else:
+        token, raw_code = issue_mfa_token(user)
+        send_mfa_email(user, token, raw_code)
+
+    return render(
+        request,
+        "auth/admin_mfa_verify.html",
+        {
+            "error": error,
+        },
+    )
