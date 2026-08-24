@@ -59,21 +59,6 @@ def render_link(url, text):
     return format_html('<a href="{}">{}</a>', url, text)
 
 
-class NoReuseSetPasswordForm(SetPasswordForm):
-    """SetPasswordForm that rejects the user's last used password."""
-
-    def clean(self):
-        cleaned_data = super().clean()
-        password = cleaned_data.get('new_password1')
-        if password:
-            last = PasswordHistory.objects.filter(user=self.user).first()
-            if last and check_password(password, last.password):
-                self.add_error('new_password1', forms.ValidationError(
-                    "You cannot reuse the last password. Please choose a different one."
-                ))
-        return cleaned_data
-
-
 class ExpiringRoleFilter(admin.SimpleListFilter):
     title = 'Role Expiration'
     parameter_name = 'expiring'
@@ -225,11 +210,13 @@ class UserChangeForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         request = kwargs.pop('request', None)
         super().__init__(*args, **kwargs)
-        # Only superusers may manage Django Groups
-        # and Django User permissions.
+        # Only superusers may manage Django Groups, Django User permissions,
+        # and app access — these all grant/expand what a user can do, so
+        # a non-superuser admin should never be able to touch them.
         if request is None or not request.user.is_superuser:
             self.fields.pop('groups', None)
             self.fields.pop('user_permissions', None)
+            self.fields.pop('apps', None)
 
     def clean_password(self):
         return self.initial.get('password')
@@ -285,8 +272,8 @@ class UserAdmin(DjangoUserAdmin):
         return RequestAwareForm
 
     def get_fieldsets(self, request, obj=None):
-        # Groups and User permissions are superuser-only. Strip them from
-        # the fieldset for everyone else so the rendered form always
+        # Groups, User permissions, and Apps are superuser-only. Strip them
+        # from the fieldset for everyone else so the rendered form always
         # matches the fields UserChangeForm actually exposes.
         fieldsets = super().get_fieldsets(request, obj)
         if request.user.is_superuser:
@@ -296,7 +283,7 @@ class UserAdmin(DjangoUserAdmin):
             opts = dict(opts)
             opts['fields'] = tuple(
                 f for f in opts.get('fields', ())
-                if f not in ('groups', 'user_permissions')
+                if f not in ('groups', 'user_permissions', 'apps')
             )
             new_fieldsets.append((name, opts))
         return new_fieldsets
@@ -491,6 +478,26 @@ class RoleAdmin(admin.ModelAdmin):
             _permission_count=Count('permissions', distinct=True),
             _user_count=Count('users', distinct=True),
         )
+
+    def get_form(self, request, obj=None, **kwargs):
+        # 'apps' controls what a role can grant access to — same
+        # sensitivity as User.apps, so it's superuser-only here too.
+        # Removing it from the form (not just the fieldset) means it
+        # can't be set even via a hand-crafted POST.
+        if not request.user.is_superuser:
+            kwargs['exclude'] = list(kwargs.get('exclude') or []) + ['apps']
+        return super().get_form(request, obj, **kwargs)
+
+    def get_fieldsets(self, request, obj=None):
+        fieldsets = super().get_fieldsets(request, obj)
+        if request.user.is_superuser:
+            return fieldsets
+        new_fieldsets = []
+        for name, opts in fieldsets:
+            opts = dict(opts)
+            opts['fields'] = tuple(f for f in opts.get('fields', ()) if f != 'apps')
+            new_fieldsets.append((name, opts))
+        return new_fieldsets
 
     def status_badge(self, obj):
         return render_badge('Active', 'success') if obj.is_active else render_badge('Inactive', 'danger')
