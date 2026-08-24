@@ -480,19 +480,22 @@ class RoleAdmin(admin.ModelAdmin):
         )
 
     def get_form(self, request, obj=None, **kwargs):
-        # Keep the non-editable primary key out of the generated form.
-        # Non-superusers cannot modify role application access.
-        exclude = list(kwargs.get('exclude') or [])
+    # Exclude every non-editable model field from the generated form.
+    # This prevents fields such as id, created_at and updated_at
+    # from causing Django FieldError exceptions.
+    exclude = list(kwargs.get('exclude') or [])
 
-        if 'id' not in exclude:
-            exclude.append('id')
+    for field in self.model._meta.fields:
+        if not field.editable and field.name not in exclude:
+            exclude.append(field.name)
 
-        if not request.user.is_superuser and 'apps' not in exclude:
-            exclude.append('apps')
+    # Non-superusers cannot modify role application access.
+    if not request.user.is_superuser and 'apps' not in exclude:
+        exclude.append('apps')
 
-        kwargs['exclude'] = exclude
+    kwargs['exclude'] = exclude
 
-        return super().get_form(request, obj, **kwargs)
+    return super().get_form(request, obj, **kwargs)
 
     def get_fieldsets(self, request, obj=None):
         fieldsets = super().get_fieldsets(request, obj)
