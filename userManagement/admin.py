@@ -483,19 +483,19 @@ class RoleAdmin(admin.ModelAdmin):
     # Exclude every non-editable model field from the generated form.
     # This prevents fields such as id, created_at and updated_at
     
-    exclude = list(kwargs.get('exclude') or [])
+        exclude = list(kwargs.get('exclude') or [])
 
-    for field in self.model._meta.fields:
-        if not field.editable and field.name not in exclude:
-            exclude.append(field.name)
+        for field in self.model._meta.fields:
+            if not field.editable and field.name not in exclude:
+                exclude.append(field.name)
 
-    # Non-superusers cannot modify role application access.
-    if not request.user.is_superuser and 'apps' not in exclude:
-        exclude.append('apps')
+        # Non-superusers cannot modify role application access.
+        if not request.user.is_superuser and 'apps' not in exclude:
+            exclude.append('apps')
 
-    kwargs['exclude'] = exclude
+        kwargs['exclude'] = exclude
 
-    return super().get_form(request, obj, **kwargs)
+        return super().get_form(request, obj, **kwargs)
 
     def get_fieldsets(self, request, obj=None):
         fieldsets = super().get_fieldsets(request, obj)
