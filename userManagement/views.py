@@ -90,7 +90,7 @@ def _authenticate_signin_request(request):
     remember_me = request.POST.get("remember") == "on"
     next_url = _safe_next_url(request)
 
-    # Check for account lockout (6 failed attempts in the last 30 minutes)
+    # Check for account lockout (3 failed attempts in the last 30 minutes)
     lockout_window = timezone.now() - timezone.timedelta(minutes=30)
     failed_attempts = LoginAttempt.objects.filter(
         username=username[:150],
@@ -98,7 +98,7 @@ def _authenticate_signin_request(request):
         failure_reason='invalid_credentials',
         attempted_at__gte=lockout_window,
     ).count()
-    if failed_attempts >= 6:
+    if failed_attempts >= 3:
         LoginAttempt.objects.create(
             username=username[:150],
             ip_address=_client_ip(request),
@@ -107,7 +107,7 @@ def _authenticate_signin_request(request):
             success=False,
             failure_reason='account_locked',
             is_locked=True,
-            locked_reason='Too many failed login attempts (6 in 30 minutes)',
+            locked_reason='Too many failed login attempts (3 in 30 minutes)',
         )
         User = get_user_model()
         User.objects.filter(username=username[:150]).update(is_locked=True)

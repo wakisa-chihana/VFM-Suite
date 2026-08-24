@@ -75,10 +75,14 @@ services:
     # ----------------------------------------------------------
     # HEALTH CHECK
     #
-    # Uses the dedicated /health/ endpoint instead of /
-    # because SECURE_SSL_REDIRECT=True redirects normal HTTP
-    # requests to HTTPS. The internal health endpoint is exempt
-    # from Django's SSL redirect.
+    # Checks that Daphne is listening on port 8000.
+    #
+    # This intentionally does NOT make an HTTP request because
+    # SECURE_SSL_REDIRECT=True causes direct HTTP requests to
+    # Django on port 8000 to return HTTP 301 redirects.
+    #
+    # NGINX handles HTTPS externally, while this check verifies
+    # that the Django/Daphne application is actually running.
     # ----------------------------------------------------------
 
     healthcheck:
@@ -87,7 +91,7 @@ services:
           "CMD",
           "python",
           "-c",
-          "import urllib.request; urllib.request.urlopen('http://localhost:8000/health/')"
+          "import socket; s=socket.create_connection(('127.0.0.1',8000),4); s.close()"
         ]
       interval: 15s
       timeout: 5s
@@ -282,7 +286,7 @@ services:
       #   /var/www/certbot/
       #
       # Certbot writes:
-      #   /etc/letsencrypt/webroot/.well-known/acme-challenge/
+      #   /var/www/certbot/.well-known/acme-challenge/
       #
       # Nginx serves:
       #   /var/www/certbot/.well-known/acme-challenge/
@@ -311,6 +315,10 @@ services:
       - /etc/ssl/vfm-suite/privkey.pem:/etc/nginx/ssl/privkey.pem:ro
 
 
+    # --------------------------------------------------------
+    # NGINX STARTS ONLY AFTER DJANGO/DAPHNE IS HEALTHY
+    # --------------------------------------------------------
+
     depends_on:
       web:
         condition: service_healthy
@@ -320,20 +328,6 @@ services:
   # CERTBOT
   #
   # Handles automatic Let's Encrypt renewal.
-  #
-  # Certificates are permanently stored under:
-  #
-  #   /etc/letsencrypt/
-  #
-  # The deploy hook copies the active certificate to:
-  #
-  #   /etc/ssl/vfm-suite/fullchain.pem
-  #   /etc/ssl/vfm-suite/privkey.pem
-  #
-  # Nginx reads those files through bind mounts.
-  #
-  # Certbot checks for renewal every 12 hours.
-  # Certbot itself only renews when renewal is required.
   # ============================================================
 
   certbot:
@@ -378,9 +372,6 @@ services:
 
       # --------------------------------------------------------
       # DEPLOY HOOK
-      #
-      # This is executed automatically after every successful
-      # certificate issuance or renewal.
       # --------------------------------------------------------
 
       - ./certbot/deploy-hook.sh:/etc/letsencrypt/renewal-hooks/deploy/deploy-hook.sh:ro
