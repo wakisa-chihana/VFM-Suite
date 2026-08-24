@@ -15,28 +15,38 @@ import os
 from pathlib import Path
 
 
-
-SESSION_COOKIE_SECURE = False
-CSRF_COOKIE_SECURE = False
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
+# ==========================================================
+# ENVIRONMENT LOADING
+# ==========================================================
+
 def load_env_file(env_path):
     resolved = env_path.resolve()
+
     if not resolved.is_file() or not str(resolved).startswith(str(BASE_DIR.resolve())):
         return
 
     for raw_line in resolved.read_text().splitlines():
         line = raw_line.strip()
+
         if not line or line.startswith("#") or "=" not in line:
             continue
 
         key, value = line.split("=", 1)
+
         key = key.strip()
         value = value.strip()
-        if key.startswith('EMAIL_') and value.lower() in {'smtp.company.com', 'your_password', 'noreply@company.com'}:
+
+        if key.startswith("EMAIL_") and value.lower() in {
+            "smtp.company.com",
+            "your_password",
+            "noreply@company.com",
+        }:
             continue
+
         os.environ.setdefault(key, value)
 
 
@@ -46,11 +56,13 @@ load_env_file(BASE_DIR / ".ENV")
 
 def _read_secret_from_env(key: str, default: str | None = None) -> str | None:
     value = os.environ.get(key)
+
     if value:
         return value.strip()
 
     file_key = f"{key}_FILE"
     file_path = os.environ.get(file_key)
+
     if file_path:
         with open(file_path, "r", encoding="utf-8") as fh:
             return fh.read().strip()
@@ -58,29 +70,60 @@ def _read_secret_from_env(key: str, default: str | None = None) -> str | None:
     return default
 
 
-# Quick-start development settings - unsuitable for production
-# See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
+# ==========================================================
+# SECURITY / SECRET KEY
+# ==========================================================
 
-# SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = _read_secret_from_env(
     "SECRET_KEY",
     "django-insecure-mcy!=kcqn+ac*5*x7q8@3xs$0&c5p-wngx!#qd-jm@1j98klm)",
 )
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.environ.get("DEBUG", "True").lower() in {"1", "true", "yes", "on"}
-ENVIRONMENT = os.environ.get("ENVIRONMENT", "development" if DEBUG else "production")
+
+# ==========================================================
+# DEBUG / ENVIRONMENT
+# ==========================================================
+
+DEBUG = os.environ.get("DEBUG", "True").lower() in {
+    "1",
+    "true",
+    "yes",
+    "on",
+}
+
+ENVIRONMENT = os.environ.get(
+    "ENVIRONMENT",
+    "development" if DEBUG else "production",
+)
+
 if not DEBUG and SECRET_KEY.startswith("django-insecure-"):
-    raise RuntimeError("INSECURE SECRET_KEY in production. Set SECRET_KEY to a strong secret.")
+    raise RuntimeError(
+        "INSECURE SECRET_KEY in production. "
+        "Set SECRET_KEY to a strong secret."
+    )
+
+
+# ==========================================================
+# ALLOWED HOSTS
+# ==========================================================
 
 def _normalise_allowed_host(host: str) -> str:
-    host = (host or '').strip()
+    host = (host or "").strip()
+
     if not host:
-        return ''
-    host = host.removeprefix('http://').removeprefix('https://').split('/')[0]
-    if host.startswith('['):
-        return host.split(']')[0].lstrip('[')
-    return host.rsplit(':', 1)[0] if ':' in host else host
+        return ""
+
+    host = (
+        host
+        .removeprefix("http://")
+        .removeprefix("https://")
+        .split("/")[0]
+    )
+
+    if host.startswith("["):
+        return host.split("]")[0].lstrip("[")
+
+    return host.rsplit(":", 1)[0] if ":" in host else host
 
 
 ALLOWED_HOSTS = sorted({
@@ -89,16 +132,31 @@ ALLOWED_HOSTS = sorted({
     for normalised in [_normalise_allowed_host(raw_host)]
     if normalised
 })
+
+
 if DEBUG:
-    for dev_host in (".devtunnels.ms", ".inc1.devtunnels.ms"):
+    for dev_host in (
+        ".devtunnels.ms",
+        ".inc1.devtunnels.ms",
+    ):
         if dev_host not in ALLOWED_HOSTS:
             ALLOWED_HOSTS.append(dev_host)
 
+
+# ==========================================================
+# CSRF TRUSTED ORIGINS
+# ==========================================================
+
 CSRF_TRUSTED_ORIGINS = [
     origin.strip()
-    for origin in os.environ.get("CSRF_TRUSTED_ORIGINS", "").split(",")
+    for origin in os.environ.get(
+        "CSRF_TRUSTED_ORIGINS",
+        "",
+    ).split(",")
     if origin.strip()
 ]
+
+
 if DEBUG:
     for dev_origin in (
         "http://localhost:8000",
@@ -111,29 +169,58 @@ if DEBUG:
         if dev_origin not in CSRF_TRUSTED_ORIGINS:
             CSRF_TRUSTED_ORIGINS.append(dev_origin)
 
-SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
+# ==========================================================
+# REVERSE PROXY / HTTPS
+# ==========================================================
+
+# NGINX terminates TLS and forwards the original protocol.
+SECURE_PROXY_SSL_HEADER = (
+    "HTTP_X_FORWARDED_PROTO",
+    "https",
+)
+
 USE_X_FORWARDED_HOST = True
 
-REDIS_CACHE_URL = os.environ.get('REDIS_CACHE_URL') or os.environ.get('REDIS_URL')
+
+# ==========================================================
+# CACHE
+# ==========================================================
+
+REDIS_CACHE_URL = (
+    os.environ.get("REDIS_CACHE_URL")
+    or os.environ.get("REDIS_URL")
+)
+
 if REDIS_CACHE_URL:
+
     CACHES = {
-        'default': {
-            'BACKEND': 'django.core.cache.backends.redis.RedisCache',
-            'LOCATION': REDIS_CACHE_URL,
+        "default": {
+            "BACKEND": "django.core.cache.backends.redis.RedisCache",
+            "LOCATION": REDIS_CACHE_URL,
         }
     }
+
 elif not DEBUG:
-    raise RuntimeError('REDIS_CACHE_URL or REDIS_URL must be configured when DEBUG=False so rate limits are shared across workers.')
+
+    raise RuntimeError(
+        "REDIS_CACHE_URL or REDIS_URL must be configured "
+        "when DEBUG=False so rate limits are shared across workers."
+    )
+
 else:
+
     CACHES = {
-        'default': {
-            'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
-            'LOCATION': 'vfm-suite-local-cache',
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "vfm-suite-local-cache",
         }
     }
 
 
-
+# ==========================================================
+# INSTALLED APPS
+# ==========================================================
 
 INSTALLED_APPS = [
     "daphne",
@@ -144,13 +231,18 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
-    'django.contrib.humanize',
-     "tailwind",
+    "django.contrib.humanize",
+    "tailwind",
     "theme",
     "userManagement.apps.UsermanagementConfig",
     "vfmDigitalSystem",
     "vfmBatchProcessing.apps.VfmbatchprocessingConfig",
 ]
+
+
+# ==========================================================
+# MIDDLEWARE
+# ==========================================================
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
@@ -168,12 +260,27 @@ MIDDLEWARE = [
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 
+
+# ==========================================================
+# URL / APPLICATION CONFIGURATION
+# ==========================================================
+
 ROOT_URLCONF = "vfmSuite.urls"
+
+WSGI_APPLICATION = "vfmSuite.wsgi.application"
+ASGI_APPLICATION = "vfmSuite.asgi.application"
+
+
+# ==========================================================
+# TEMPLATES
+# ==========================================================
 
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
-        "DIRS": [BASE_DIR / "templates"],
+        "DIRS": [
+            BASE_DIR / "templates"
+        ],
         "APP_DIRS": True,
         "OPTIONS": {
             "context_processors": [
@@ -187,31 +294,58 @@ TEMPLATES = [
     },
 ]
 
-WSGI_APPLICATION = "vfmSuite.wsgi.application"
-ASGI_APPLICATION = "vfmSuite.asgi.application"
 
-REDIS_URL = os.environ.get("REDIS_URL", os.environ.get("CELERY_BROKER_URL", "redis://127.0.0.1:6379/0"))
-CHANNEL_LAYER_BACKEND = os.environ.get("CHANNEL_LAYER_BACKEND")
-_has_redis = bool(os.environ.get("REDIS_URL") or os.environ.get("CELERY_BROKER_URL"))
+# ==========================================================
+# REDIS / CHANNELS
+# ==========================================================
+
+REDIS_URL = os.environ.get(
+    "REDIS_URL",
+    os.environ.get(
+        "CELERY_BROKER_URL",
+        "redis://127.0.0.1:6379/0",
+    ),
+)
+
+CHANNEL_LAYER_BACKEND = os.environ.get(
+    "CHANNEL_LAYER_BACKEND"
+)
+
+_has_redis = bool(
+    os.environ.get("REDIS_URL")
+    or os.environ.get("CELERY_BROKER_URL")
+)
+
 if CHANNEL_LAYER_BACKEND:
+
     CHANNEL_LAYERS = {
         "default": {
             "BACKEND": CHANNEL_LAYER_BACKEND,
-            "CONFIG": {"hosts": [REDIS_URL]} if "redis" in CHANNEL_LAYER_BACKEND else {},
+            "CONFIG": {
+                "hosts": [REDIS_URL]
+            } if "redis" in CHANNEL_LAYER_BACKEND else {},
         }
     }
+
 elif _has_redis:
+
     CHANNEL_LAYERS = {
         "default": {
             "BACKEND": "channels_redis.core.RedisChannelLayer",
-            "CONFIG": {"hosts": [REDIS_URL]},
+            "CONFIG": {
+                "hosts": [REDIS_URL]
+            },
         }
     }
+
 else:
+
     if not DEBUG:
         raise RuntimeError(
-            "REDIS_URL must be set in production so WebSocket channel layer works across workers."
+            "REDIS_URL must be set in production so WebSocket "
+            "channel layer works across workers."
         )
+
     CHANNEL_LAYERS = {
         "default": {
             "BACKEND": "channels.layers.InMemoryChannelLayer",
@@ -219,269 +353,738 @@ else:
     }
 
 
-# Database
-# https://docs.djangoproject.com/en/5.2/ref/settings/#databases
+# ==========================================================
+# DATABASE
+# ==========================================================
 
-import os
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.postgresql",
-        "NAME": os.environ.get("DB_NAME", "vfmSuite"),
-        "USER": os.environ.get("DB_USER", "postgres"),
-        "PASSWORD": _read_secret_from_env("DB_PASSWORD", ""),
-        "HOST": os.environ.get("DB_HOST", "localhost"),
-        "PORT": os.environ.get("DB_PORT", "5432"),
-        # CONN_MAX_AGE=0 is required under Daphne/ASGI. Persistent connections
-        # (any value > 0) are held per-thread; Daphne reuses threads across
-        # requests so those connections are never released, exhausting Postgres
-        # max_connections and causing every new request to hang until timeout.
+        "NAME": os.environ.get(
+            "DB_NAME",
+            "vfmSuite",
+        ),
+        "USER": os.environ.get(
+            "DB_USER",
+            "postgres",
+        ),
+        "PASSWORD": _read_secret_from_env(
+            "DB_PASSWORD",
+            "",
+        ),
+        "HOST": os.environ.get(
+            "DB_HOST",
+            "localhost",
+        ),
+        "PORT": os.environ.get(
+            "DB_PORT",
+            "5432",
+        ),
         "CONN_MAX_AGE": 0,
         "OPTIONS": {
-            # Fail fast if Postgres is unreachable rather than hanging forever.
-            "connect_timeout": int(os.environ.get("DB_CONNECT_TIMEOUT", "5")),
+            "connect_timeout": int(
+                os.environ.get(
+                    "DB_CONNECT_TIMEOUT",
+                    "5",
+                )
+            ),
         },
     }
 }
 
+
 def _mask(value, visible=3):
     value = str(value)
-    return value[:visible] + "*" * max(0, len(value) - visible)
+    return value[:visible] + "*" * max(
+        0,
+        len(value) - visible,
+    )
 
-print(f"Database: PostgreSQL  |  name={_mask(DATABASES['default'].get('NAME', ''))}  |  host={_mask(DATABASES['default'].get('HOST', ''))}")
 
-# Password validation
-# https://docs.djangoproject.com/en/5.2/ref/settings/#auth-password-validators
+print(
+    f"Database: PostgreSQL  |  "
+    f"name={_mask(DATABASES['default'].get('NAME', ''))}  |  "
+    f"host={_mask(DATABASES['default'].get('HOST', ''))}"
+)
+
+
+# ==========================================================
+# PASSWORD VALIDATION
+# ==========================================================
 
 AUTH_PASSWORD_VALIDATORS = [
     {
-        "NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator",
+        "NAME":
+            "django.contrib.auth.password_validation."
+            "UserAttributeSimilarityValidator",
     },
     {
-        "NAME": "django.contrib.auth.password_validation.MinimumLengthValidator",
+        "NAME":
+            "django.contrib.auth.password_validation."
+            "MinimumLengthValidator",
     },
     {
-        "NAME": "django.contrib.auth.password_validation.CommonPasswordValidator",
+        "NAME":
+            "django.contrib.auth.password_validation."
+            "CommonPasswordValidator",
     },
     {
-        "NAME": "django.contrib.auth.password_validation.NumericPasswordValidator",
+        "NAME":
+            "django.contrib.auth.password_validation."
+            "NumericPasswordValidator",
     },
 ]
 
-# Authentication backends
-# https://docs.djangoproject.com/en/5.2/topics/auth/customizing/
+
+# ==========================================================
+# AUTHENTICATION
+# ==========================================================
 
 AUTHENTICATION_BACKENDS = [
-    'userManagement.backends.CaseInsensitiveModelBackend',
+    "userManagement.backends.CaseInsensitiveModelBackend",
 ]
 
 
-# Internationalization
-# https://docs.djangoproject.com/en/5.2/topics/i18n/
+# ==========================================================
+# INTERNATIONALIZATION
+# ==========================================================
 
 LANGUAGE_CODE = "en-us"
 
 TIME_ZONE = "UTC"
 
 USE_I18N = True
-
 USE_TZ = True
 
 
-# Static files (CSS, JavaScript, Images)
-# https://docs.djangoproject.com/en/5.2/howto/static-files/
+# ==========================================================
+# STATIC FILES
+# ==========================================================
 
 STATIC_URL = "/static/"
 
 STATICFILES_DIRS = [
     BASE_DIR / "staticfiles",
 ]
+
 STATIC_ROOT = BASE_DIR / "collected_static"
 
 STORAGES = {
     "default": {
-        "BACKEND": "django.core.files.storage.FileSystemStorage",
+        "BACKEND":
+            "django.core.files.storage.FileSystemStorage",
     },
     "staticfiles": {
-        "BACKEND": "whitenoise.storage.CompressedStaticFilesStorage",
+        "BACKEND":
+            "whitenoise.storage.CompressedStaticFilesStorage",
     },
 }
 
-# Default primary key field type
-# https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
+
+# ==========================================================
+# DEFAULT PRIMARY KEY
+# ==========================================================
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
-# Tailwind CSS Configuration
+
+# ==========================================================
+# TAILWIND
+# ==========================================================
+
 TAILWIND_APP_NAME = "theme"
 
-# Custom User Model
-AUTH_USER_MODEL = 'userManagement.User'
 
-# Auth redirects
-LOGIN_URL = 'signin'
-VFM_SUITE_URL = os.environ.get('VFM_SUITE_URL', '')
-# Sessions expire after 25 minutes of inactivity. Saving the session on every
-# request turns SESSION_COOKIE_AGE into a sliding idle timeout instead of a
-# fixed lifetime from login time.
-SESSION_COOKIE_AGE = int(os.environ.get('SESSION_COOKIE_AGE', '1500'))
-TRUSTED_DEVICE_EXPIRY_HOURS = int(os.environ.get('TRUSTED_DEVICE_EXPIRY_HOURS', '2'))
+# ==========================================================
+# CUSTOM USER MODEL
+# ==========================================================
+
+AUTH_USER_MODEL = "userManagement.User"
+
+
+# ==========================================================
+# AUTH REDIRECTS
+# ==========================================================
+
+LOGIN_URL = "signin"
+
+VFM_SUITE_URL = os.environ.get(
+    "VFM_SUITE_URL",
+    "",
+)
+
+
+# ==========================================================
+# SESSION CONFIGURATION
+# ==========================================================
+
+SESSION_COOKIE_AGE = int(
+    os.environ.get(
+        "SESSION_COOKIE_AGE",
+        "1500",
+    )
+)
+
+TRUSTED_DEVICE_EXPIRY_HOURS = int(
+    os.environ.get(
+        "TRUSTED_DEVICE_EXPIRY_HOURS",
+        "2",
+    )
+)
+
 SESSION_SAVE_EVERY_REQUEST = True
 SESSION_EXPIRE_AT_BROWSER_CLOSE = True
 
-# Security hardening. HTTPS/HSTS are enforced automatically when DEBUG=False.
-# HTTPS enforcement — default False until a TLS terminator (IIS/nginx) is in place.
-# Set SECURE_SSL_REDIRECT=True, SESSION_COOKIE_SECURE=True, CSRF_COOKIE_SECURE=True,
-# and SECURE_HSTS_SECONDS=31536000 in the env file once HTTPS is configured.
-_https_default = 'false'
-SECURE_SSL_REDIRECT = os.environ.get('SECURE_SSL_REDIRECT', _https_default).lower() in {'1', 'true', 'yes', 'on'}
-SESSION_COOKIE_SECURE = os.environ.get('SESSION_COOKIE_SECURE', _https_default).lower() in {'1', 'true', 'yes', 'on'}
-CSRF_COOKIE_SECURE = os.environ.get('CSRF_COOKIE_SECURE', _https_default).lower() in {'1', 'true', 'yes', 'on'}
-SECURE_HSTS_SECONDS = int(os.environ.get('SECURE_HSTS_SECONDS', '0'))
-SECURE_HSTS_INCLUDE_SUBDOMAINS = os.environ.get('SECURE_HSTS_INCLUDE_SUBDOMAINS', _https_default).lower() in {'1', 'true', 'yes', 'on'}
-SECURE_HSTS_PRELOAD = os.environ.get('SECURE_HSTS_PRELOAD', _https_default).lower() in {'1', 'true', 'yes', 'on'}
+
+# ==========================================================
+# HTTPS / SECURITY HARDENING
+# ==========================================================
+
+# These are intentionally controlled by .env.
+#
+# Enable these AFTER NGINX is configured with a working
+# TLS certificate on port 443.
+
+_https_default = "false"
+
+SECURE_SSL_REDIRECT = (
+    os.environ.get(
+        "SECURE_SSL_REDIRECT",
+        _https_default,
+    ).lower()
+    in {"1", "true", "yes", "on"}
+)
+
+SESSION_COOKIE_SECURE = (
+    os.environ.get(
+        "SESSION_COOKIE_SECURE",
+        _https_default,
+    ).lower()
+    in {"1", "true", "yes", "on"}
+)
+
+CSRF_COOKIE_SECURE = (
+    os.environ.get(
+        "CSRF_COOKIE_SECURE",
+        _https_default,
+    ).lower()
+    in {"1", "true", "yes", "on"}
+)
+
+SECURE_HSTS_SECONDS = int(
+    os.environ.get(
+        "SECURE_HSTS_SECONDS",
+        "0",
+    )
+)
+
+SECURE_HSTS_INCLUDE_SUBDOMAINS = (
+    os.environ.get(
+        "SECURE_HSTS_INCLUDE_SUBDOMAINS",
+        _https_default,
+    ).lower()
+    in {"1", "true", "yes", "on"}
+)
+
+# Keep False for now because this is an internal/private service.
+SECURE_HSTS_PRELOAD = (
+    os.environ.get(
+        "SECURE_HSTS_PRELOAD",
+        "false",
+    ).lower()
+    in {"1", "true", "yes", "on"}
+)
+
 SECURE_CONTENT_TYPE_NOSNIFF = True
-X_FRAME_OPTIONS = os.environ.get('X_FRAME_OPTIONS', 'SAMEORIGIN')
-SILENCED_SYSTEM_CHECKS = ["security.W019"]  # SAMEORIGIN is intentional; app renders its own frames
-SECURE_REFERRER_POLICY = 'strict-origin-when-cross-origin'
-CSP_ALLOW_UNSAFE_INLINE = os.environ.get('CSP_ALLOW_UNSAFE_INLINE', str(DEBUG)).lower() in {'1', 'true', 'yes', 'on'}
+
+X_FRAME_OPTIONS = os.environ.get(
+    "X_FRAME_OPTIONS",
+    "SAMEORIGIN",
+)
+
+SILENCED_SYSTEM_CHECKS = [
+    "security.W019"
+]
+
+SECURE_REFERRER_POLICY = (
+    "strict-origin-when-cross-origin"
+)
+
+CSP_ALLOW_UNSAFE_INLINE = (
+    os.environ.get(
+        "CSP_ALLOW_UNSAFE_INLINE",
+        str(DEBUG),
+    ).lower()
+    in {"1", "true", "yes", "on"}
+)
+
 SESSION_COOKIE_HTTPONLY = True
 CSRF_COOKIE_HTTPONLY = False
-SESSION_COOKIE_SAMESITE = 'Lax'
-CSRF_COOKIE_SAMESITE = 'Lax'
 
-# Production email service settings
-# Configure these from environment/secrets. Example SMTP providers include
-# Microsoft 365, AWS SES, SendGrid, Mailgun, or your organisation's relay.
-EMAIL_BACKEND = os.environ.get('EMAIL_BACKEND', 'django.core.mail.backends.smtp.EmailBackend')
-EMAIL_HOST = os.environ.get('EMAIL_HOST', '')
-EMAIL_PORT = int(os.environ.get('EMAIL_PORT', '587'))
-EMAIL_HOST_USER = os.environ.get('EMAIL_HOST_USER', '')
-EMAIL_HOST_PASSWORD = os.environ.get('EMAIL_HOST_PASSWORD', '')
-EMAIL_USE_TLS = os.environ.get('EMAIL_USE_TLS', 'True').lower() in {'1', 'true', 'yes', 'on'}
-EMAIL_USE_SSL = os.environ.get('EMAIL_USE_SSL', 'False').lower() in {'1', 'true', 'yes', 'on'}
+SESSION_COOKIE_SAMESITE = "Lax"
+CSRF_COOKIE_SAMESITE = "Lax"
+
+
+# ==========================================================
+# EMAIL
+# ==========================================================
+
+EMAIL_BACKEND = os.environ.get(
+    "EMAIL_BACKEND",
+    "django.core.mail.backends.smtp.EmailBackend",
+)
+
+EMAIL_HOST = os.environ.get(
+    "EMAIL_HOST",
+    "",
+)
+
+EMAIL_PORT = int(
+    os.environ.get(
+        "EMAIL_PORT",
+        "587",
+    )
+)
+
+EMAIL_HOST_USER = os.environ.get(
+    "EMAIL_HOST_USER",
+    "",
+)
+
+EMAIL_HOST_PASSWORD = os.environ.get(
+    "EMAIL_HOST_PASSWORD",
+    "",
+)
+
+EMAIL_USE_TLS = (
+    os.environ.get(
+        "EMAIL_USE_TLS",
+        "True",
+    ).lower()
+    in {"1", "true", "yes", "on"}
+)
+
+EMAIL_USE_SSL = (
+    os.environ.get(
+        "EMAIL_USE_SSL",
+        "False",
+    ).lower()
+    in {"1", "true", "yes", "on"}
+)
+
 if EMAIL_USE_TLS and EMAIL_USE_SSL:
-    if EMAIL_HOST.lower() in {'smtp.office365.com', 'smtp-mail.outlook.com'} or EMAIL_PORT == 587:
+
+    if EMAIL_HOST.lower() in {
+        "smtp.office365.com",
+        "smtp-mail.outlook.com",
+    } or EMAIL_PORT == 587:
+
         EMAIL_USE_SSL = False
+
     else:
-        raise RuntimeError('EMAIL_USE_TLS and EMAIL_USE_SSL cannot both be True. Use TLS for port 587 or SSL for port 465, not both.')
-EMAIL_FORCE_IPV4 = os.environ.get('EMAIL_FORCE_IPV4', 'False').lower() in {'1', 'true', 'yes', 'on'}
-DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', EMAIL_HOST_USER or 'no-reply@visionfund.mw')
-SERVER_EMAIL = os.environ.get('SERVER_EMAIL', DEFAULT_FROM_EMAIL)
-EMAIL_SENDER_NAME = os.environ.get('EMAIL_SENDER_NAME', 'VFM Suite')
-EMAIL_REPLY_TO = os.environ.get('EMAIL_REPLY_TO', os.environ.get('REPLY_TO_EMAIL', DEFAULT_FROM_EMAIL))
-EMAIL_MESSAGE_ID_DOMAIN = os.environ.get('EMAIL_MESSAGE_ID_DOMAIN', DEFAULT_FROM_EMAIL.split('@')[-1] if '@' in DEFAULT_FROM_EMAIL else 'localhost')
-EMAIL_TIMEOUT = int(os.environ.get('EMAIL_TIMEOUT', '20'))
-EMAIL_NOTIFICATIONS = os.environ.get('EMAIL_NOTIFICATIONS', 'True').lower() in {'1', 'true', 'yes', 'on'}
-if EMAIL_NOTIFICATIONS and EMAIL_BACKEND == 'django.core.mail.backends.smtp.EmailBackend' and not EMAIL_HOST:
-    raise RuntimeError('EMAIL_HOST must be configured when EMAIL_NOTIFICATIONS=True for production SMTP delivery.')
-if not DEBUG and os.environ.get('CLAMAV_ENABLED', 'False').lower() not in {'1', 'true', 'yes', 'on'}:
-    raise RuntimeError('CLAMAV_ENABLED=True is required when DEBUG=False so uploaded files are malware-scanned.')
-if not DEBUG and os.environ.get('CLAMAV_FAIL_OPEN', 'False').lower() in {'1', 'true', 'yes', 'on'}:
-    raise RuntimeError('CLAMAV_FAIL_OPEN must remain False when DEBUG=False so malware scan failures fail closed.')
-BATCH_APPROVAL_EMAILS_ENABLED = os.environ.get('BATCH_APPROVAL_EMAILS_ENABLED', 'True').lower() in {'1', 'true', 'yes', 'on'}
+
+        raise RuntimeError(
+            "EMAIL_USE_TLS and EMAIL_USE_SSL cannot both be True. "
+            "Use TLS for port 587 or SSL for port 465, not both."
+        )
+
+
+EMAIL_FORCE_IPV4 = (
+    os.environ.get(
+        "EMAIL_FORCE_IPV4",
+        "False",
+    ).lower()
+    in {"1", "true", "yes", "on"}
+)
+
+DEFAULT_FROM_EMAIL = os.environ.get(
+    "DEFAULT_FROM_EMAIL",
+    EMAIL_HOST_USER or "no-reply@visionfund.mw",
+)
+
+SERVER_EMAIL = os.environ.get(
+    "SERVER_EMAIL",
+    DEFAULT_FROM_EMAIL,
+)
+
+EMAIL_SENDER_NAME = os.environ.get(
+    "EMAIL_SENDER_NAME",
+    "VFM Suite",
+)
+
+EMAIL_REPLY_TO = os.environ.get(
+    "EMAIL_REPLY_TO",
+    os.environ.get(
+        "REPLY_TO_EMAIL",
+        DEFAULT_FROM_EMAIL,
+    ),
+)
+
+EMAIL_MESSAGE_ID_DOMAIN = os.environ.get(
+    "EMAIL_MESSAGE_ID_DOMAIN",
+    DEFAULT_FROM_EMAIL.split("@")[-1]
+    if "@" in DEFAULT_FROM_EMAIL
+    else "localhost",
+)
+
+EMAIL_TIMEOUT = int(
+    os.environ.get(
+        "EMAIL_TIMEOUT",
+        "20",
+    )
+)
+
+EMAIL_NOTIFICATIONS = (
+    os.environ.get(
+        "EMAIL_NOTIFICATIONS",
+        "True",
+    ).lower()
+    in {"1", "true", "yes", "on"}
+)
+
+if (
+    EMAIL_NOTIFICATIONS
+    and EMAIL_BACKEND
+    == "django.core.mail.backends.smtp.EmailBackend"
+    and not EMAIL_HOST
+):
+    raise RuntimeError(
+        "EMAIL_HOST must be configured when "
+        "EMAIL_NOTIFICATIONS=True for production SMTP delivery."
+    )
+
+
+# ==========================================================
+# PRODUCTION SECURITY REQUIREMENTS
+# ==========================================================
+
+if (
+    not DEBUG
+    and os.environ.get(
+        "CLAMAV_ENABLED",
+        "False",
+    ).lower()
+    not in {"1", "true", "yes", "on"}
+):
+    raise RuntimeError(
+        "CLAMAV_ENABLED=True is required when DEBUG=False "
+        "so uploaded files are malware-scanned."
+    )
+
+if (
+    not DEBUG
+    and os.environ.get(
+        "CLAMAV_FAIL_OPEN",
+        "False",
+    ).lower()
+    in {"1", "true", "yes", "on"}
+):
+    raise RuntimeError(
+        "CLAMAV_FAIL_OPEN must remain False when DEBUG=False "
+        "so malware scan failures fail closed."
+    )
+
+
+# ==========================================================
+# BATCH EMAIL SETTINGS
+# ==========================================================
+
+BATCH_APPROVAL_EMAILS_ENABLED = (
+    os.environ.get(
+        "BATCH_APPROVAL_EMAILS_ENABLED",
+        "True",
+    ).lower()
+    in {"1", "true", "yes", "on"}
+)
+
 EMAIL_TEST_RECIPIENTS = [
     email.strip()
-    for email in os.environ.get('EMAIL_TEST_RECIPIENTS', '').split(',')
+    for email in os.environ.get(
+        "EMAIL_TEST_RECIPIENTS",
+        "",
+    ).split(",")
     if email.strip()
 ]
-SITE_URL = os.environ.get('SITE_URL', os.environ.get('APP_BASE_URL', '')).rstrip('/')
+
+
+# ==========================================================
+# SITE URL
+# ==========================================================
+
+SITE_URL = os.environ.get(
+    "SITE_URL",
+    os.environ.get(
+        "APP_BASE_URL",
+        "",
+    ),
+).rstrip("/")
+
 APP_BASE_URL = SITE_URL
 
-# Celery / background jobs
-# Use Redis by default. In production set CELERY_BROKER_URL and CELERY_RESULT_BACKEND
-# explicitly, for example: redis://redis:6379/0 or amqp://user:pass@rabbitmq:5672//
-CELERY_BROKER_URL = os.environ.get('CELERY_BROKER_URL', 'redis://127.0.0.1:6379/0')
-CELERY_RESULT_BACKEND = os.environ.get('CELERY_RESULT_BACKEND', CELERY_BROKER_URL)
-# Keep Celery's existing startup behavior explicit for Celery 6.0+.
-CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
-CELERY_TASK_ACKS_LATE = True
-CELERY_TASK_REJECT_ON_WORKER_LOST = True
-CELERY_TASK_TRACK_STARTED = True
-CELERY_TASK_TIME_LIMIT = int(os.environ.get('CELERY_TASK_TIME_LIMIT', '900'))
-CELERY_TASK_SOFT_TIME_LIMIT = int(os.environ.get('CELERY_TASK_SOFT_TIME_LIMIT', '840'))
-CELERY_WORKER_PREFETCH_MULTIPLIER = int(os.environ.get('CELERY_WORKER_PREFETCH_MULTIPLIER', '1'))
-CELERY_TASK_DEFAULT_QUEUE = os.environ.get('CELERY_TASK_DEFAULT_QUEUE', 'default')
-CELERY_BEAT_SCHEDULE_FILENAME = os.environ.get(
-    'CELERY_BEAT_SCHEDULE_FILENAME',
-    str(BASE_DIR / 'runtime' / 'celerybeat' / 'celerybeat-schedule'),
+
+# ==========================================================
+# CELERY
+# ==========================================================
+
+CELERY_BROKER_URL = os.environ.get(
+    "CELERY_BROKER_URL",
+    "redis://127.0.0.1:6379/0",
 )
-# Celery beat does not create missing parent directories for its shelve schedule
-# file. Create it during settings load so local runs and deployments do not fail
-# with FileNotFoundError when runtime/celerybeat is absent.
-Path(CELERY_BEAT_SCHEDULE_FILENAME).expanduser().resolve().parent.mkdir(parents=True, exist_ok=True)
+
+CELERY_RESULT_BACKEND = os.environ.get(
+    "CELERY_RESULT_BACKEND",
+    CELERY_BROKER_URL,
+)
+
+CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
+
+CELERY_TASK_ACKS_LATE = True
+
+CELERY_TASK_REJECT_ON_WORKER_LOST = True
+
+CELERY_TASK_TRACK_STARTED = True
+
+CELERY_TASK_TIME_LIMIT = int(
+    os.environ.get(
+        "CELERY_TASK_TIME_LIMIT",
+        "900",
+    )
+)
+
+CELERY_TASK_SOFT_TIME_LIMIT = int(
+    os.environ.get(
+        "CELERY_TASK_SOFT_TIME_LIMIT",
+        "840",
+    )
+)
+
+CELERY_WORKER_PREFETCH_MULTIPLIER = int(
+    os.environ.get(
+        "CELERY_WORKER_PREFETCH_MULTIPLIER",
+        "1",
+    )
+)
+
+CELERY_TASK_DEFAULT_QUEUE = os.environ.get(
+    "CELERY_TASK_DEFAULT_QUEUE",
+    "default",
+)
+
+CELERY_BEAT_SCHEDULE_FILENAME = os.environ.get(
+    "CELERY_BEAT_SCHEDULE_FILENAME",
+    str(
+        BASE_DIR
+        / "runtime"
+        / "celerybeat"
+        / "celerybeat-schedule"
+    ),
+)
+
+Path(
+    CELERY_BEAT_SCHEDULE_FILENAME
+).expanduser().resolve().parent.mkdir(
+    parents=True,
+    exist_ok=True,
+)
+
+
+# ==========================================================
+# CELERY BEAT
+# ==========================================================
+
 CELERY_BEAT_SCHEDULE = {
-    'flush-email-outbox': {
-        'task': 'vfmBatchProcessing.tasks.flush_email_outbox',
-        'schedule': 120,  # every 2 minutes
+
+    "flush-email-outbox": {
+        "task":
+            "vfmBatchProcessing.tasks.flush_email_outbox",
+        "schedule": 120,
     },
-    'process-approved-t24-batch-results': {
-        'task': 'vfmBatchProcessing.tasks.process_approved_t24_batch_results',
-        'schedule': int(os.environ.get('T24_RESULT_SWEEP_INTERVAL_SECONDS', '60')),
+
+    "process-approved-t24-batch-results": {
+        "task":
+            "vfmBatchProcessing.tasks.process_approved_t24_batch_results",
+        "schedule": int(
+            os.environ.get(
+                "T24_RESULT_SWEEP_INTERVAL_SECONDS",
+                "60",
+            )
+        ),
     },
-    'retry-due-t24-submissions': {
-    'task': 'vfmBatchProcessing.tasks.retry_due_t24_submissions',
-    'schedule': int(os.environ.get('T24_RETRY_SWEEP_INTERVAL_SECONDS', '120')),
+
+    "retry-due-t24-submissions": {
+        "task":
+            "vfmBatchProcessing.tasks.retry_due_t24_submissions",
+        "schedule": int(
+            os.environ.get(
+                "T24_RETRY_SWEEP_INTERVAL_SECONDS",
+                "120",
+            )
+        ),
     },
-    'check-t24-reachability-and-retry-pending-batches': {
-        'task': 'vfmBatchProcessing.tasks.check_t24_reachability_and_retry_pending_batches',
-        'schedule': int(os.environ.get('T24_HEALTHCHECK_INTERVAL_SECONDS', '300')),
+
+    "check-t24-reachability-and-retry-pending-batches": {
+        "task":
+            "vfmBatchProcessing.tasks.check_t24_reachability_and_retry_pending_batches",
+        "schedule": int(
+            os.environ.get(
+                "T24_HEALTHCHECK_INTERVAL_SECONDS",
+                "300",
+            )
+        ),
     },
-    'purge-old-login-attempts': {
-        'task': 'userManagement.tasks.purge_old_login_attempts',
-        'schedule': 86400,  # runs once every 24 hours
+
+    "purge-old-login-attempts": {
+        "task":
+            "userManagement.tasks.purge_old_login_attempts",
+        "schedule": 86400,
     },
-    'purge-expired-trusted-devices': {
-        'task': 'userManagement.tasks.purge_expired_trusted_devices',
-        'schedule': 3600,  # runs once every hour
+
+    "purge-expired-trusted-devices": {
+        "task":
+            "userManagement.tasks.purge_expired_trusted_devices",
+        "schedule": 3600,
     },
-    'purge-old-mfa-resend-attempts': {
-        'task': 'userManagement.tasks.purge_old_mfa_resend_attempts',
-        'schedule': 3600,  # runs once every hour
+
+    "purge-old-mfa-resend-attempts": {
+        "task":
+            "userManagement.tasks.purge_old_mfa_resend_attempts",
+        "schedule": 3600,
     },
 }
+
+
+# ==========================================================
+# LOGGING
+# ==========================================================
 
 LOGGING = {
-    'version': 1,
-    'disable_existing_loggers': False,
-    'formatters': {
-        'structured': {
-            'format': '%(asctime)s %(levelname)s %(name)s %(process)d %(thread)d %(message)s',
+    "version": 1,
+
+    "disable_existing_loggers": False,
+
+    "formatters": {
+        "structured": {
+            "format":
+                "%(asctime)s %(levelname)s %(name)s "
+                "%(process)d %(thread)d %(message)s",
         },
     },
-    'handlers': {
-        'console': {
-            'class': 'logging.StreamHandler',
-            'formatter': 'structured',
+
+    "handlers": {
+        "console": {
+            "class": "logging.StreamHandler",
+            "formatter": "structured",
         },
     },
-    'loggers': {
-        'django.request': {'handlers': ['console'], 'level': 'WARNING', 'propagate': False},
-        'django.db.backends': {'handlers': ['console'], 'level': os.environ.get('DB_LOG_LEVEL', 'WARNING'), 'propagate': False},
-        'vfmBatchProcessing': {'handlers': ['console'], 'level': os.environ.get('APP_LOG_LEVEL', 'INFO'), 'propagate': False},
-        'vfmDigitalSystem': {'handlers': ['console'], 'level': os.environ.get('APP_LOG_LEVEL', 'INFO'), 'propagate': False},
-        'userManagement': {'handlers': ['console'], 'level': os.environ.get('APP_LOG_LEVEL', 'INFO'), 'propagate': False},
-        'security': {'handlers': ['console'], 'level': 'WARNING', 'propagate': False},
+
+    "loggers": {
+        "django.request": {
+            "handlers": ["console"],
+            "level": "WARNING",
+            "propagate": False,
+        },
+
+        "django.db.backends": {
+            "handlers": ["console"],
+            "level": os.environ.get(
+                "DB_LOG_LEVEL",
+                "WARNING",
+            ),
+            "propagate": False,
+        },
+
+        "vfmBatchProcessing": {
+            "handlers": ["console"],
+            "level": os.environ.get(
+                "APP_LOG_LEVEL",
+                "INFO",
+            ),
+            "propagate": False,
+        },
+
+        "vfmDigitalSystem": {
+            "handlers": ["console"],
+            "level": os.environ.get(
+                "APP_LOG_LEVEL",
+                "INFO",
+            ),
+            "propagate": False,
+        },
+
+        "userManagement": {
+            "handlers": ["console"],
+            "level": os.environ.get(
+                "APP_LOG_LEVEL",
+                "INFO",
+            ),
+            "propagate": False,
+        },
+
+        "security": {
+            "handlers": ["console"],
+            "level": "WARNING",
+            "propagate": False,
+        },
     },
 }
 
-SENTRY_DSN = os.environ.get('SENTRY_DSN', '').strip()
+
+# ==========================================================
+# SENTRY
+# ==========================================================
+
+SENTRY_DSN = os.environ.get(
+    "SENTRY_DSN",
+    "",
+).strip()
+
 if SENTRY_DSN:
+
     try:
+
         import sentry_sdk
-        from sentry_sdk.integrations.celery import CeleryIntegration
-        from sentry_sdk.integrations.django import DjangoIntegration
-        from sentry_sdk.integrations.logging import LoggingIntegration
+
+        from sentry_sdk.integrations.celery import (
+            CeleryIntegration,
+        )
+
+        from sentry_sdk.integrations.django import (
+            DjangoIntegration,
+        )
+
+        from sentry_sdk.integrations.logging import (
+            LoggingIntegration,
+        )
 
         sentry_sdk.init(
             dsn=SENTRY_DSN,
+
             integrations=[
                 DjangoIntegration(),
                 CeleryIntegration(),
-                LoggingIntegration(level=logging.INFO, event_level=logging.ERROR),
+                LoggingIntegration(
+                    level=logging.INFO,
+                    event_level=logging.ERROR,
+                ),
             ],
-            traces_sample_rate=float(os.environ.get('SENTRY_TRACES_SAMPLE_RATE', '0.1' if not DEBUG else '1.0')),
+
+            traces_sample_rate=float(
+                os.environ.get(
+                    "SENTRY_TRACES_SAMPLE_RATE",
+                    "0.1" if not DEBUG else "1.0",
+                )
+            ),
+
             send_default_pii=False,
+
             environment=ENVIRONMENT,
         )
+
     except ImportError:
-        logging.getLogger(__name__).warning('SENTRY_DSN is set but sentry-sdk is not installed; error tracking disabled.')
+
+        logging.getLogger(
+            __name__
+        ).warning(
+            "SENTRY_DSN is set but sentry-sdk is not installed; "
+            "error tracking disabled."
+        )
