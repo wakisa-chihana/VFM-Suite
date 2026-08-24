@@ -521,9 +521,12 @@ VFM_SUITE_URL = os.environ.get(
 SESSION_COOKIE_AGE = int(
     os.environ.get(
         "SESSION_COOKIE_AGE",
-        "1500",
+        "600",
     )
 )
+
+SESSION_SAVE_EVERY_REQUEST = True
+SESSION_EXPIRE_AT_BROWSER_CLOSE = True
 
 TRUSTED_DEVICE_EXPIRY_HOURS = int(
     os.environ.get(
