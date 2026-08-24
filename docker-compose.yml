@@ -72,13 +72,22 @@ services:
       daphne -b 0.0.0.0 -p 8000 vfmSuite.asgi:application
       "
 
+    # ----------------------------------------------------------
+    # HEALTH CHECK
+    #
+    # Uses the dedicated /health/ endpoint instead of /
+    # because SECURE_SSL_REDIRECT=True redirects normal HTTP
+    # requests to HTTPS. The internal health endpoint is exempt
+    # from Django's SSL redirect.
+    # ----------------------------------------------------------
+
     healthcheck:
       test:
         [
           "CMD",
           "python",
           "-c",
-          "import urllib.request; urllib.request.urlopen('http://localhost:8000/')"
+          "import urllib.request; urllib.request.urlopen('http://localhost:8000/health/')"
         ]
       interval: 15s
       timeout: 5s
