@@ -231,36 +231,105 @@ jobs:
           docker compose ps
 
       # ============================================================
-      # RELOAD NGINX
+      # VERIFY AND RELOAD NGINX
       # ============================================================
-      - name: Reload nginx
+      - name: Verify and reload nginx
         working-directory: /opt/systems/vfm-suite
         run: |
           set -euo pipefail
 
-          if docker compose ps \
-              --status running \
-              --services 2>/dev/null |
-              grep -Fxq nginx; then
+          echo ""
+          echo "============================================================"
+          echo "WAITING FOR NGINX"
+          echo "============================================================"
 
-            echo "Reloading nginx..."
+          nginx_running=false
 
-            docker compose exec -T nginx nginx -s reload
+          for i in $(seq 1 15); do
 
-            echo "nginx reloaded successfully."
+            if docker inspect \
+              --format '{{.State.Running}}' \
+              vfm-suite-nginx 2>/dev/null |
+              grep -qx "true"; then
 
-          else
+              nginx_running=true
+
+              echo "Nginx container is running."
+
+              break
+            fi
+
+            echo "Waiting for nginx... ($i/15)"
+
+            sleep 2
+
+          done
+
+          # --------------------------------------------------------
+          # NGINX FAILED TO START
+          # --------------------------------------------------------
+
+          if [ "$nginx_running" != "true" ]; then
 
             echo ""
             echo "============================================================"
-            echo "ERROR: nginx container is not running"
+            echo "ERROR: NGINX FAILED TO START"
             echo "============================================================"
             echo ""
 
+            echo "Docker Compose status:"
             docker compose ps
+
+            echo ""
+            echo "Nginx container state:"
+
+            docker inspect \
+              --format='Status={{.State.Status}} Running={{.State.Running}} ExitCode={{.State.ExitCode}} Error={{.State.Error}}' \
+              vfm-suite-nginx 2>/dev/null || true
+
+            echo ""
+            echo "Nginx logs:"
+
+            docker compose logs --tail=100 nginx
 
             exit 1
           fi
+
+          # --------------------------------------------------------
+          # VALIDATE NGINX CONFIGURATION
+          # --------------------------------------------------------
+
+          echo ""
+          echo "Testing nginx configuration..."
+
+          if ! docker compose exec -T nginx nginx -t; then
+
+            echo ""
+            echo "============================================================"
+            echo "ERROR: NGINX CONFIGURATION TEST FAILED"
+            echo "============================================================"
+            echo ""
+
+            echo "Nginx logs:"
+            docker compose logs --tail=100 nginx
+
+            exit 1
+          fi
+
+          echo ""
+          echo "Nginx configuration is valid."
+
+          # --------------------------------------------------------
+          # RELOAD NGINX
+          # --------------------------------------------------------
+
+          echo ""
+          echo "Reloading nginx..."
+
+          docker compose exec -T nginx nginx -s reload
+
+          echo ""
+          echo "nginx reloaded successfully."
 
       # ============================================================
       # APPLICATION HEALTH CHECK
@@ -300,6 +369,7 @@ jobs:
               echo "HTTP status: $status"
 
               healthy=true
+
               break
             fi
 
