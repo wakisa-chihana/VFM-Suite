@@ -264,7 +264,8 @@ services:
 
 
       # --------------------------------------------------------
-      # CURRENT SSL CERTIFICATE
+      # SSL CERTIFICATE (kept updated automatically by certbot's
+      # deploy hook, which copies renewed files here)
       #
       # Host:
       #   /etc/ssl/
@@ -301,6 +302,49 @@ services:
     depends_on:
       web:
         condition: service_healthy
+
+
+  # ============================================================
+  # CERTBOT — AUTOMATED LET'S ENCRYPT ISSUANCE + RENEWAL
+  #
+  # Runs certbot renew every 12 hours (certbot itself only
+  # actually renews when within 30 days of expiry, so this is
+  # safe to run often). On every successful renewal, the
+  # deploy-hook.sh script copies the fresh cert into /etc/ssl,
+  # which nginx already reads from via its own volume mounts.
+  #
+  # NOTE: this container only handles RENEWAL, not the very
+  # first issuance. Run the one-time issuance command manually
+  # first (see deployment notes) before this loop has anything
+  # to renew.
+  # ============================================================
+
+  certbot:
+    image: certbot/certbot
+
+    container_name: vfm-suite-certbot
+
+    <<: *default-logging
+
+    restart: unless-stopped
+
+    volumes:
+      - /etc/letsencrypt:/etc/letsencrypt
+      - /etc/letsencrypt/webroot:/var/www/certbot
+      - /etc/ssl:/etc/ssl
+      - ./certbot/deploy-hook.sh:/etc/letsencrypt/renewal-hooks/deploy/deploy-hook.sh:ro
+
+    entrypoint: >
+      sh -c "chmod +x /etc/letsencrypt/renewal-hooks/deploy/deploy-hook.sh;
+      trap exit TERM;
+      while :; do
+        certbot renew --webroot -w /var/www/certbot --quiet;
+        sleep 12h & wait $${!};
+      done"
+
+    depends_on:
+      nginx:
+        condition: service_started
 
 
 # ============================================================
