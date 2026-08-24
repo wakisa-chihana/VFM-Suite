@@ -11,10 +11,11 @@ from django.contrib import admin, messages
 from django.contrib.admin import SimpleListFilter
 from django.contrib.auth import get_user_model
 from django.db.models import Count, Q
+from django.db.models.deletion import ProtectedError
 from django.http import HttpResponse, HttpResponseRedirect
 from django.urls import NoReverseMatch, reverse
 from django.utils import timezone
-from django.utils.html import format_html
+from django.utils.html import format_html, format_html_join
 from django.utils.safestring import mark_safe
 
 from . import models
@@ -140,38 +141,76 @@ ACTION_COLORS: dict[str, str] = {
 }
 
 
-def pill(text: str, color: str, size: int = 11) -> str:
-    """Small rounded badge with a tinted background."""
-    return mark_safe(
-        f'<span style="'
-        f"background:{color}1a;"
-        f"color:{color};"
-        f"padding:2px 9px;"
-        f"border-radius:12px;"
-        f"font-size:{size}px;"
-        f"font-weight:600;"
-        f'letter-spacing:.02em;">'
-        f"{text}</span>"
+def pill(text, color: str, size: int = 11) -> str:
+    """
+    Small rounded badge with a tinted background.
+
+    *text* is auto-escaped by ``format_html`` — safe even when it
+    originates from user-editable data, not just fixed choice labels.
+    """
+    style = (
+        f"background:{color}1a;color:{color};padding:2px 9px;"
+        f"border-radius:12px;font-size:{size}px;font-weight:600;"
+        f"letter-spacing:.02em;"
     )
+    return format_html('<span style="{}">{}</span>', style, text)
 
 
-def dot(color: str, text: str) -> str:
-    """Coloured dot + label — good for boolean-ish statuses."""
-    return mark_safe(
-        f'<span style="display:inline-flex;align-items:center;gap:5px;">'
-        f'<span style="width:7px;height:7px;border-radius:50%;'
-        f'background:{color};flex-shrink:0;"></span>'
-        f'<span style="color:#111827;">{text}</span>'
-        f"</span>"
+def dot(color: str, text) -> str:
+    """Coloured dot + label — good for boolean-ish statuses. *text* is escaped."""
+    dot_style = f"width:7px;height:7px;border-radius:50%;background:{color};flex-shrink:0;"
+    return format_html(
+        '<span style="display:inline-flex;align-items:center;gap:5px;">'
+        '<span style="{}"></span><span style="color:#111827;">{}</span></span>',
+        dot_style, text,
     )
 
 
 def mwk(amount) -> str:
     """Format *amount* as a right-aligned MWK currency string."""
-    return mark_safe(
-        f'<span style="font-weight:600;font-variant-numeric:tabular-nums;">'
-        f"MWK {safe_number(amount):,.2f}</span>"
+    return format_html(
+        '<span style="font-weight:600;font-variant-numeric:tabular-nums;">MWK {}</span>',
+        f"{safe_number(amount):,.2f}",
     )
+
+
+def code_block(content, *, bg: str = "#f9fafb", border: str = "#e5e7eb", max_height: int = 260) -> str:
+    """
+    Render *content* inside a small scrollable, monospace box.
+
+    Used for anything that echoes back raw data — audit-log JSON, T24
+    result payloads, error text, CSV rows, etc. Content is HTML-escaped
+    by ``format_html`` so it can never break out of the box and inject
+    markup, even when the source data is external/untrusted (e.g. a
+    T24 response or a user-supplied filename).
+    """
+    if not content:
+        return "—"
+    style = (
+        f"white-space:pre-wrap;font-size:11px;line-height:1.4;background:{bg};"
+        f"border:1px solid {border};border-radius:6px;padding:10px;"
+        f"max-height:{max_height}px;overflow:auto;"
+    )
+    return format_html('<pre style="{}">{}</pre>', style, content)
+
+
+class BatchLinkMixin:
+    """
+    Shared "Batch" list-display column that links to the parent
+    Batch's change page. Centralised so every admin below that has a
+    `batch` FK renders it identically instead of re-implementing the
+    same method eight times.
+    """
+
+    @admin.display(description="Batch", ordering="batch__reference_number")
+    def batch_link(self, obj):
+        batch = getattr(obj, "batch", None)
+        if batch is None:
+            return "—"
+        url = _admin_url("batch", obj.batch_id)
+        if url:
+            return format_html('<a href="{}">{}</a>', url, batch.reference_number)
+        return batch.reference_number
 
 
 # ═══════════════════════════════════════════════════════════════
@@ -348,7 +387,11 @@ class BatchApprovalMemberInline(admin.TabularInline):
             kwargs["queryset"] = User.objects.filter(is_active=True).order_by(
                 "first_name", "last_name"
             )
-        return super().formfield_for_foreignkey(db_field, request, **kwargs)
+        field = super().formfield_for_foreignkey(db_field, request, **kwargs)
+        if db_field.name == "user" and field is not None:
+            # Show username in the dropdown rather than the user's full name.
+            field.label_from_instance = lambda obj: obj.username
+        return field
 
 
 class BatchT24ResultRecordInline(admin.TabularInline):
@@ -402,9 +445,10 @@ class BatchAuditLogInline(admin.TabularInline):
         if not obj.details:
             return "—"
         rendered = json.dumps(obj.details, indent=2)
-        return mark_safe(
-            f"<details><summary style='cursor:pointer;color:#2563eb;'>View</summary>"
-            f"<pre style='font-size:11px;margin-top:4px;'>{rendered}</pre></details>"
+        return format_html(
+            "<details><summary style='cursor:pointer;color:#2563eb;'>View</summary>"
+            "<pre style='font-size:11px;margin-top:4px;'>{}</pre></details>",
+            rendered,
         )
 
 
@@ -413,10 +457,46 @@ class BatchAuditLogInline(admin.TabularInline):
 # ═══════════════════════════════════════════════════════════════
 
 class AllowBatchTestDeleteMixin:
-    """Temporarily allow staff to delete batch-related records from admin for testing."""
+    """
+    Temporarily allow active staff to delete batch-related records
+    from admin for testing, and turn any ``ProtectedError`` raised by
+    a delete into a friendly admin message instead of a 500-style
+    traceback. Subclasses may still override ``delete_model`` /
+    ``delete_queryset`` for tree-deletes, but they should call
+    ``self._safe_delete(request, obj)`` to keep the same error
+    handling.
+    """
 
     def has_delete_permission(self, request, obj=None):
-        return request.user.is_active and request.user.is_staff
+        return bool(request.user.is_active and request.user.is_staff)
+
+    def _safe_delete(self, request, obj):
+        """Delete *obj*, converting a ProtectedError into a clear message."""
+        try:
+            obj.delete()
+            return True
+        except ProtectedError as exc:
+            related = ", ".join(
+                sorted({o._meta.verbose_name.title() for o in exc.protected_objects})
+            ) or "related records"
+            messages.error(
+                request,
+                f"Could not delete “{obj}” because it is still referenced by "
+                f"{related} (e.g. audit history). Reassign or remove those "
+                f"records first, then try again.",
+            )
+            return False
+
+    def delete_model(self, request, obj):
+        self._safe_delete(request, obj)
+
+    def delete_queryset(self, request, queryset):
+        deleted = 0
+        for obj in queryset:
+            if self._safe_delete(request, obj):
+                deleted += 1
+        if deleted:
+            messages.success(request, f"{deleted} record(s) deleted.")
 
 
 @admin.register(models.Batch)
@@ -505,8 +585,7 @@ class BatchAdmin(admin.ModelAdmin):
 
     @admin.display(description="Name", ordering="name")
     def name_display(self, obj):
-        name = obj.name[:60]
-        return mark_safe(f'<span style="font-weight:600;color:#111827;">{name}</span>')
+        return format_html('<span style="font-weight:600;color:#111827;">{}</span>', obj.name[:60])
 
     @admin.display(description="Payment type", ordering="payment_type")
     def payment_type_display(self, obj):
@@ -560,13 +639,13 @@ class BatchAdmin(admin.ModelAdmin):
         if not obj.original_filename:
             return "No file uploaded"
         hash_display = (obj.file_hash[:20] + "…") if obj.file_hash else "N/A"
-        return mark_safe(
-            f'<table style="font-size:13px;border-collapse:collapse;">'
-            f'<tr><td style="padding:2px 12px 2px 0;color:#6b7280;">Filename</td>'
-            f"<td>{obj.original_filename}</td></tr>"
-            f'<tr><td style="padding:2px 12px 2px 0;color:#6b7280;">SHA-256</td>'
-            f'<td><code style="font-size:12px;">{hash_display}</code></td></tr>'
-            f"</table>"
+        return format_html(
+            '<table style="font-size:13px;border-collapse:collapse;">'
+            '<tr><td style="padding:2px 12px 2px 0;color:#6b7280;">Filename</td><td>{}</td></tr>'
+            '<tr><td style="padding:2px 12px 2px 0;color:#6b7280;">SHA-256</td>'
+            '<td><code style="font-size:12px;">{}</code></td></tr>'
+            "</table>",
+            obj.original_filename, hash_display,
         )
 
 
@@ -575,7 +654,7 @@ class BatchAdmin(admin.ModelAdmin):
 # ═══════════════════════════════════════════════════════════════
 
 @admin.register(models.BatchTransaction)
-class BatchTransactionAdmin(AllowBatchTestDeleteMixin, admin.ModelAdmin):
+class BatchTransactionAdmin(BatchLinkMixin, AllowBatchTestDeleteMixin, admin.ModelAdmin):
     list_display = [
         "batch_link", "row_number", "source_account", "credited_account",
         "amount_display", "reference", "validity_display",
@@ -620,13 +699,6 @@ class BatchTransactionAdmin(AllowBatchTestDeleteMixin, admin.ModelAdmin):
         }),
     )
 
-    @admin.display(description="Batch")
-    def batch_link(self, obj):
-        url = _admin_url("batch", obj.batch_id)
-        if url:
-            return format_html('<a href="{}">{}</a>', url, obj.batch.reference_number)
-        return obj.batch.reference_number
-
     @admin.display(description="Amount", ordering="amount")
     def amount_display(self, obj):
         return mwk(obj.amount)
@@ -637,11 +709,9 @@ class BatchTransactionAdmin(AllowBatchTestDeleteMixin, admin.ModelAdmin):
             return dot("#059669", "Valid")
         errors = obj.validation_errors or []
         tooltip = "; ".join(errors) if errors else "Unknown errors"
-        return mark_safe(
-            f'<span title="{tooltip}">'
-            + dot("#dc2626", f"Invalid ({len(errors)})")
-            + "</span>"
-        )
+        # tooltip is escaped by format_html, so it can't break out of the
+        # title="" attribute even if a validation message contains quotes/HTML
+        return format_html('<span title="{}">{}</span>', tooltip, dot("#dc2626", f"Invalid ({len(errors)})"))
 
     @admin.display(description="Status")
     def status_display(self, obj):
@@ -658,11 +728,11 @@ class BatchTransactionAdmin(AllowBatchTestDeleteMixin, admin.ModelAdmin):
     @admin.display(description="Validation errors")
     def validation_errors_display(self, obj):
         if obj.validation_errors:
-            items = "".join(
-                f'<li style="color:#dc2626;margin-bottom:2px;">{e}</li>'
-                for e in obj.validation_errors
+            items = format_html_join(
+                "", '<li style="color:#dc2626;margin-bottom:2px;">{}</li>',
+                ((e,) for e in obj.validation_errors),
             )
-            return mark_safe(f'<ul style="margin:0;padding-left:18px;">{items}</ul>')
+            return format_html('<ul style="margin:0;padding-left:18px;">{}</ul>', items)
         return dot("#059669", "No errors")
 
 
@@ -671,7 +741,7 @@ class BatchTransactionAdmin(AllowBatchTestDeleteMixin, admin.ModelAdmin):
 # ═══════════════════════════════════════════════════════════════
 
 @admin.register(models.BatchApprovalGroup)
-class BatchApprovalGroupAdmin(AllowBatchTestDeleteMixin, admin.ModelAdmin):
+class BatchApprovalGroupAdmin(BatchLinkMixin, AllowBatchTestDeleteMixin, admin.ModelAdmin):
     list_display = [
         "batch_link", "group_order", "group_name",
         "required_approvals", "approvals_count_display", "status_display",
@@ -680,13 +750,6 @@ class BatchApprovalGroupAdmin(AllowBatchTestDeleteMixin, admin.ModelAdmin):
     search_fields = ["group_name", "batch__reference_number"]
     list_select_related = ["batch"]
     inlines = [BatchApprovalMemberInline]
-
-    @admin.display(description="Batch")
-    def batch_link(self, obj):
-        url = _admin_url("batch", obj.batch_id)
-        if url:
-            return format_html('<a href="{}">{}</a>', url, obj.batch.reference_number)
-        return obj.batch.reference_number
 
     @admin.display(description="Approvals")
     def approvals_count_display(self, obj):
@@ -744,6 +807,14 @@ class BatchApprovalMemberAdmin(AllowBatchTestDeleteMixin, admin.ModelAdmin):
         }),
     )
 
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if db_field.name in ("user", "delegated_to", "delegated_by"):
+            kwargs["queryset"] = User.objects.filter(is_active=True).order_by("username")
+        field = super().formfield_for_foreignkey(db_field, request, **kwargs)
+        if db_field.name in ("user", "delegated_to", "delegated_by") and field is not None:
+            field.label_from_instance = lambda obj: obj.username
+        return field
+
     # ── safe group link ───────────────────────────────────────
 
     @admin.display(description="Group")
@@ -788,8 +859,7 @@ class BatchApprovalMemberAdmin(AllowBatchTestDeleteMixin, admin.ModelAdmin):
     @admin.display(description="Delegation")
     def delegation_display(self, obj):
         if obj.delegated_to:
-            name = obj.delegated_to.get_full_name() or obj.delegated_to.username
-            return mark_safe(f'<span style="color:#7c3aed;">→ {name}</span>')
+            return format_html('<span style="color:#7c3aed;">→ {}</span>', obj.delegated_to.username)
         return "—"
 
 
@@ -798,7 +868,7 @@ class BatchApprovalMemberAdmin(AllowBatchTestDeleteMixin, admin.ModelAdmin):
 # ═══════════════════════════════════════════════════════════════
 
 @admin.register(models.BatchSupportingDocument)
-class BatchSupportingDocumentAdmin(AllowBatchTestDeleteMixin, admin.ModelAdmin):
+class BatchSupportingDocumentAdmin(BatchLinkMixin, AllowBatchTestDeleteMixin, admin.ModelAdmin):
     list_display = [
         "batch_link", "label", "filename_truncated",
         "file_size_display", "uploaded_by", "uploaded_at_display", "storage_note",
@@ -821,13 +891,6 @@ class BatchSupportingDocumentAdmin(AllowBatchTestDeleteMixin, admin.ModelAdmin):
         }),
     )
 
-    @admin.display(description="Batch")
-    def batch_link(self, obj):
-        url = _admin_url("batch", obj.batch_id)
-        if url:
-            return format_html('<a href="{}">{}</a>', url, obj.batch.reference_number)
-        return obj.batch.reference_number
-
     @admin.display(description="Filename")
     def filename_truncated(self, obj):
         n = obj.original_filename
@@ -844,7 +907,7 @@ class BatchSupportingDocumentAdmin(AllowBatchTestDeleteMixin, admin.ModelAdmin):
     @admin.display(description="Storage")
     def storage_note(self, obj):
         if obj.document_data:
-            return mark_safe('<span style="color:#2563eb;">Stored in DB</span>')
+            return format_html('<span style="color:#2563eb;">Stored in DB</span>')
         return "—"
 
 
@@ -853,7 +916,7 @@ class BatchSupportingDocumentAdmin(AllowBatchTestDeleteMixin, admin.ModelAdmin):
 # ═══════════════════════════════════════════════════════════════
 
 @admin.register(models.BatchAuditLog)
-class BatchAuditLogAdmin(AllowBatchTestDeleteMixin, admin.ModelAdmin):
+class BatchAuditLogAdmin(BatchLinkMixin, AllowBatchTestDeleteMixin, admin.ModelAdmin):
     list_display = [
         "batch_link", "action_display", "performed_by",
         "performed_at_display", "ip_address", "request_id_short",
@@ -863,6 +926,11 @@ class BatchAuditLogAdmin(AllowBatchTestDeleteMixin, admin.ModelAdmin):
         "batch__reference_number", "performed_by__username",
         "ip_address",
     ]
+    search_help_text = "Search by batch reference, performer's username, or IP address."
+    list_per_page = 50
+    # Audit logs can grow large; skip the exact COUNT(*) on every page
+    # load and just show "N of many" in the paginator for speed.
+    show_full_result_count = False
     readonly_fields = [
         "action", "performed_by", "performed_at", "ip_address",
         "user_agent", "details", "request_id", "review_status_display",
@@ -908,12 +976,13 @@ class BatchAuditLogAdmin(AllowBatchTestDeleteMixin, admin.ModelAdmin):
         base += ["review_status_display"]
         return base
 
-    @admin.display(description="Batch")
-    def batch_link(self, obj):
-        url = _admin_url("batch", obj.batch_id)
-        if url:
-            return format_html('<a href="{}">{}</a>', url, obj.batch.reference_number)
-        return obj.batch.reference_number
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if db_field.name == "reviewed_by":
+            kwargs["queryset"] = User.objects.filter(is_active=True).order_by("username")
+        field = super().formfield_for_foreignkey(db_field, request, **kwargs)
+        if db_field.name == "reviewed_by" and field is not None:
+            field.label_from_instance = lambda obj: obj.username
+        return field
 
     @admin.display(description="Action")
     def action_display(self, obj):
@@ -931,7 +1000,7 @@ class BatchAuditLogAdmin(AllowBatchTestDeleteMixin, admin.ModelAdmin):
     @admin.display(description="Review status")
     def review_status_display(self, obj):
         if obj.is_reviewed:
-            reviewer = (obj.reviewed_by.get_full_name() if obj.reviewed_by else "Unknown")
+            reviewer = obj.reviewed_by.username if obj.reviewed_by else "Unknown"
             ts = obj.reviewed_at.strftime("%Y-%m-%d %H:%M") if obj.reviewed_at else "N/A"
             return dot("#059669", f"Reviewed by {reviewer} on {ts}")
         return dot("#d97706", "Pending review")
@@ -942,7 +1011,7 @@ class BatchAuditLogAdmin(AllowBatchTestDeleteMixin, admin.ModelAdmin):
 # ═══════════════════════════════════════════════════════════════
 
 @admin.register(models.BatchComment)
-class BatchCommentAdmin(AllowBatchTestDeleteMixin, admin.ModelAdmin):
+class BatchCommentAdmin(BatchLinkMixin, AllowBatchTestDeleteMixin, admin.ModelAdmin):
     list_display = [
         "batch_link", "user", "comment_preview",
         "created_at_display", "status_display", "reply_count",
@@ -959,20 +1028,13 @@ class BatchCommentAdmin(AllowBatchTestDeleteMixin, admin.ModelAdmin):
             )
         )
 
-    @admin.display(description="Batch")
-    def batch_link(self, obj):
-        url = _admin_url("batch", obj.batch_id)
-        if url:
-            return format_html('<a href="{}">{}</a>', url, obj.batch.reference_number)
-        return obj.batch.reference_number
-
     @admin.display(description="Comment")
     def comment_preview(self, obj):
         text = obj.comment[:100] + ("…" if len(obj.comment) > 100 else "")
         if obj.is_deleted:
-            return mark_safe(
-                f'<span style="color:#9ca3af;text-decoration:line-through;">'
-                f"[Deleted] {text}</span>"
+            return format_html(
+                '<span style="color:#9ca3af;text-decoration:line-through;">[Deleted] {}</span>',
+                text,
             )
         return text
 
@@ -995,8 +1057,25 @@ class BatchCommentAdmin(AllowBatchTestDeleteMixin, admin.ModelAdmin):
 # ═══════════════════════════════════════════════════════════════
 
 @admin.register(models.BatchApprover)
-class BatchApproverAdmin(admin.ModelAdmin):
-    list_display  = ["user", "full_name_display", "email_display", "status_display", "created_at"]
+class BatchApproverAdmin(AllowBatchTestDeleteMixin, admin.ModelAdmin):
+    """
+    Admin for the approver roster.
+
+    Two fixes applied here:
+      1. Deleting an approver used to either fail on a bare permission
+         check or blow up with a raw ``ProtectedError`` if that user is
+         still referenced elsewhere (e.g. audit history). This now
+         inherits ``AllowBatchTestDeleteMixin``, so active staff can
+         delete, and if the delete is blocked by related records the
+         admin shows a clear message telling you what to unlink first
+         — instead of a stack trace.
+      2. The "user" picker when adding/editing an approver now shows
+         the account **username** rather than the full name, so it
+         matches how approvers are identified everywhere else in the
+         system.
+    """
+
+    list_display  = ["username_display", "full_name_display", "email_display", "status_display", "created_at"]
     list_filter   = ["is_active", "created_at"]
     search_fields = [
         "user__username", "user__first_name",
@@ -1013,6 +1092,19 @@ class BatchApproverAdmin(admin.ModelAdmin):
             "classes": ("collapse",),
         }),
     )
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if db_field.name in ("user", "created_by"):
+            kwargs["queryset"] = User.objects.filter(is_active=True).order_by("username")
+        field = super().formfield_for_foreignkey(db_field, request, **kwargs)
+        if db_field.name in ("user", "created_by") and field is not None:
+            # Display username instead of full name in the dropdown.
+            field.label_from_instance = lambda obj: obj.username
+        return field
+
+    @admin.display(description="Username", ordering="user__username")
+    def username_display(self, obj):
+        return obj.user.username
 
     @admin.display(description="Full name")
     def full_name_display(self, obj):
@@ -1034,8 +1126,9 @@ class BatchApproverAdmin(admin.ModelAdmin):
     def get_queryset(self, request):
         return super().get_queryset(request).select_related("user")
 
+
 @admin.register(models.BatchT24Submission)
-class BatchT24SubmissionAdmin(AllowBatchTestDeleteMixin, admin.ModelAdmin):
+class BatchT24SubmissionAdmin(BatchLinkMixin, AllowBatchTestDeleteMixin, admin.ModelAdmin):
     list_display = [
         "batch_link", "csv_filename", "status_display", "transaction_count",
         "uploaded_at", "completed_at", "csv_hash_short", "results_file_size_display",
@@ -1076,13 +1169,6 @@ class BatchT24SubmissionAdmin(AllowBatchTestDeleteMixin, admin.ModelAdmin):
     def has_add_permission(self, request):
         return False
 
-    @admin.display(description="Batch")
-    def batch_link(self, obj):
-        url = _admin_url("batch", obj.batch_id)
-        if url:
-            return format_html('<a href="{}">{}</a>', url, obj.batch.reference_number)
-        return obj.batch.reference_number
-
     @admin.display(description="Status", ordering="status")
     def status_display(self, obj):
         return pill(obj.get_status_display(), STATUS_COLORS.get(obj.status, "#6b7280"))
@@ -1093,11 +1179,7 @@ class BatchT24SubmissionAdmin(AllowBatchTestDeleteMixin, admin.ModelAdmin):
 
     @admin.display(description="CSV payload submitted")
     def csv_message_display(self, obj):
-        return mark_safe(
-            "<pre style='white-space:pre-wrap;font-size:11px;line-height:1.4;"
-            "background:#f9fafb;border:1px solid #e5e7eb;border-radius:6px;"
-            f"padding:10px;max-height:420px;overflow:auto;'>{obj.csv_message}</pre>"
-        ) if obj.csv_message else "—"
+        return code_block(obj.csv_message, max_height=420)
 
     @admin.display(description="Result file size")
     def results_file_size_display(self, obj):
@@ -1112,15 +1194,13 @@ class BatchT24SubmissionAdmin(AllowBatchTestDeleteMixin, admin.ModelAdmin):
 
     @admin.display(description="T24 results content")
     def results_content_display(self, obj):
-        return mark_safe(
-            "<pre style='white-space:pre-wrap;font-size:11px;line-height:1.4;"
-            "background:#f9fafb;border:1px solid #e5e7eb;border-radius:6px;"
-            f"padding:10px;max-height:420px;overflow:auto;'>{obj.results_content}</pre>"
-        ) if obj.results_content else "—"
+        # T24's response is external, untrusted data — code_block() escapes
+        # it so it can't inject markup into the change page.
+        return code_block(obj.results_content, max_height=420)
 
 
 @admin.register(models.BatchT24ResultRecord)
-class BatchT24ResultRecordAdmin(AllowBatchTestDeleteMixin, admin.ModelAdmin):
+class BatchT24ResultRecordAdmin(BatchLinkMixin, AllowBatchTestDeleteMixin, admin.ModelAdmin):
     list_display = [
         "batch_link", "row_number", "status_display", "ft_id",
         "debit_acct_no", "credit_acct_no", "debit_amount",
@@ -1135,6 +1215,7 @@ class BatchT24ResultRecordAdmin(AllowBatchTestDeleteMixin, admin.ModelAdmin):
     ]
     list_select_related = ["batch", "submission", "source_transaction"]
     list_per_page = 50
+    show_full_result_count = False
     date_hierarchy = "created_at"
     readonly_fields = [
         "id", "batch", "submission", "source_transaction", "result_file_name",
@@ -1193,42 +1274,25 @@ class BatchT24ResultRecordAdmin(AllowBatchTestDeleteMixin, admin.ModelAdmin):
     def has_add_permission(self, request):
         return False
 
-    @admin.display(description="Batch", ordering="batch__reference_number")
-    def batch_link(self, obj):
-        url = _admin_url("batch", obj.batch_id)
-        if url:
-            return format_html('<a href="{}">{}</a>', url, obj.batch.reference_number)
-        return obj.batch.reference_number
-
     @admin.display(description="Status", ordering="status")
     def status_display(self, obj):
         return pill(obj.status.title(), STATUS_COLORS.get(obj.status, "#6b7280"))
 
     @admin.display(description="Error message")
     def error_message_display(self, obj):
-        return mark_safe(
-            "<pre style='white-space:pre-wrap;font-size:11px;line-height:1.4;"
-            "background:#fef2f2;border:1px solid #fecaca;border-radius:6px;"
-            f"padding:10px;max-height:220px;overflow:auto;'>{obj.error_message}</pre>"
-        ) if obj.error_message else "—"
+        return code_block(obj.error_message, bg="#fef2f2", border="#fecaca", max_height=220)
 
     @admin.display(description="Extra / repeated fields")
     def extra_fields_display(self, obj):
         if not obj.extra_fields:
             return "—"
-        return mark_safe(
-            "<pre style='white-space:pre-wrap;font-size:11px;line-height:1.4;"
-            "background:#f9fafb;border:1px solid #e5e7eb;border-radius:6px;"
-            f"padding:10px;max-height:260px;overflow:auto;'>{json.dumps(obj.extra_fields, indent=2)}</pre>"
-        )
+        return code_block(json.dumps(obj.extra_fields, indent=2))
 
     @admin.display(description="Raw result line")
     def raw_line_display(self, obj):
-        return mark_safe(
-            "<pre style='white-space:pre-wrap;font-size:11px;line-height:1.4;"
-            "background:#f9fafb;border:1px solid #e5e7eb;border-radius:6px;"
-            f"padding:10px;max-height:260px;overflow:auto;'>{obj.raw_line}</pre>"
-        ) if obj.raw_line else "—"
+        # obj.raw_line is a verbatim line from an external T24 result
+        # file — code_block() escapes it before it ever reaches the page.
+        return code_block(obj.raw_line)
 
 
 @admin.register(models.GroupNotificationEmail)
@@ -1259,7 +1323,7 @@ class GroupNotificationEmailAdmin(admin.ModelAdmin):
 
 
 @admin.register(models.BatchNotification)
-class BatchNotificationAdmin(AllowBatchTestDeleteMixin, admin.ModelAdmin):
+class BatchNotificationAdmin(BatchLinkMixin, AllowBatchTestDeleteMixin, admin.ModelAdmin):
     list_display = ["title", "user_link", "batch_link", "notification_type_display", "read_display", "created_at"]
     list_filter = ["notification_type", "is_read", "created_at", "read_at"]
     search_fields = ["title", "message", "user__username", "user__email", "batch__reference_number"]
@@ -1272,16 +1336,7 @@ class BatchNotificationAdmin(AllowBatchTestDeleteMixin, admin.ModelAdmin):
 
     @admin.display(description="User", ordering="user__username")
     def user_link(self, obj):
-        return obj.user.get_full_name() or obj.user.username
-
-    @admin.display(description="Batch", ordering="batch__reference_number")
-    def batch_link(self, obj):
-        if not obj.batch_id:
-            return "—"
-        url = _admin_url("batch", obj.batch_id)
-        if url:
-            return format_html('<a href="{}">{}</a>', url, obj.batch.reference_number)
-        return obj.batch.reference_number
+        return obj.user.username
 
     @admin.display(description="Type", ordering="notification_type")
     def notification_type_display(self, obj):
