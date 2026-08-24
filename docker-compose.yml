@@ -80,7 +80,6 @@ services:
           "-c",
           "import urllib.request; urllib.request.urlopen('http://localhost:8000/')"
         ]
-
       interval: 15s
       timeout: 5s
       retries: 5
@@ -162,7 +161,6 @@ services:
           "redis-cli",
           "ping"
         ]
-
       interval: 10s
       timeout: 5s
       retries: 5
@@ -209,7 +207,6 @@ services:
           "CMD",
           "/usr/local/bin/clamdcheck.sh"
         ]
-
       interval: 30s
       timeout: 10s
       retries: 10
@@ -286,22 +283,23 @@ services:
 
 
       # --------------------------------------------------------
-      # SSL CERTIFICATE
+      # SSL CERTIFICATES
       #
       # HOST:
-      #   /etc/ssl/fullchain.pem
-      #   /etc/ssl/privkey.pem
+      #   /etc/ssl/vfm-suite/fullchain.pem
+      #   /etc/ssl/vfm-suite/privkey.pem
       #
       # CONTAINER:
       #   /etc/nginx/ssl/fullchain.pem
       #   /etc/nginx/ssl/privkey.pem
       #
-      # The Certbot deploy hook updates the host files
-      # automatically after successful issuance/renewal.
+      # Certbot's deploy hook copies the current certificate
+      # from Let's Encrypt into /etc/ssl/vfm-suite/.
+      # Nginx reads the certificate from /etc/nginx/ssl/.
       # --------------------------------------------------------
 
-      - /etc/ssl/fullchain.pem:/etc/nginx/ssl/fullchain.pem:ro
-      - /etc/ssl/privkey.pem:/etc/nginx/ssl/privkey.pem:ro
+      - /etc/ssl/vfm-suite/fullchain.pem:/etc/nginx/ssl/fullchain.pem:ro
+      - /etc/ssl/vfm-suite/privkey.pem:/etc/nginx/ssl/privkey.pem:ro
 
 
     depends_on:
@@ -314,20 +312,19 @@ services:
   #
   # Handles automatic Let's Encrypt renewal.
   #
-  # Certificates are stored permanently under:
+  # Certificates are permanently stored under:
   #
   #   /etc/letsencrypt/
   #
   # The deploy hook copies the active certificate to:
   #
-  #   /etc/ssl/fullchain.pem
-  #   /etc/ssl/privkey.pem
+  #   /etc/ssl/vfm-suite/fullchain.pem
+  #   /etc/ssl/vfm-suite/privkey.pem
   #
-  # Nginx reads those files.
+  # Nginx reads those files through bind mounts.
   #
-  # The certificate itself is valid for approximately 90 days.
-  # Certbot checks for renewal every 12 hours and only renews
-  # when renewal is required.
+  # Certbot checks for renewal every 12 hours.
+  # Certbot itself only renews when renewal is required.
   # ============================================================
 
   certbot:
@@ -358,10 +355,13 @@ services:
       # --------------------------------------------------------
       # SSL DESTINATION
       #
-      # Deploy hook writes:
+      # The deploy hook writes:
       #
-      #   /etc/ssl/fullchain.pem
-      #   /etc/ssl/privkey.pem
+      #   /etc/ssl/vfm-suite/fullchain.pem
+      #   /etc/ssl/vfm-suite/privkey.pem
+      #
+      # The entire host /etc/ssl directory is mounted so that
+      # /etc/ssl/vfm-suite is available inside the container.
       # --------------------------------------------------------
 
       - /etc/ssl:/etc/ssl:rw
@@ -369,6 +369,9 @@ services:
 
       # --------------------------------------------------------
       # DEPLOY HOOK
+      #
+      # This is executed automatically after every successful
+      # certificate issuance or renewal.
       # --------------------------------------------------------
 
       - ./certbot/deploy-hook.sh:/etc/letsencrypt/renewal-hooks/deploy/deploy-hook.sh:ro
@@ -380,8 +383,6 @@ services:
 
     command:
       - |
-        chmod +x /etc/letsencrypt/renewal-hooks/deploy/deploy-hook.sh
-
         trap 'exit 0' TERM INT
 
         while :; do
