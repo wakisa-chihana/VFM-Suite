@@ -403,7 +403,7 @@ class AppAdmin(admin.ModelAdmin):
     list_filter = ('is_active', 'created_at')
     search_fields = ('name', 'slug', 'description', 'url_name')
     prepopulated_fields = {'slug': ('name',)}
-    readonly_fields = ('id', 'created_at', 'updated_at')
+    readonly_fields = ('created_at', 'updated_at')
     ordering = ('order', 'name')
     save_on_top = True
     list_per_page = 50
@@ -463,7 +463,7 @@ class RoleAdmin(admin.ModelAdmin):
     list_filter = ('is_active', 'created_at', 'updated_at')
     search_fields = ('name', 'slug', 'description')
     prepopulated_fields = {'slug': ('name',)}
-    readonly_fields = ('id', 'created_at', 'updated_at')
+    readonly_fields = ('created_at', 'updated_at')
     ordering = ('-updated_at', 'name')
     date_hierarchy = 'created_at'
     inlines = [RolePermissionInline]
@@ -480,12 +480,18 @@ class RoleAdmin(admin.ModelAdmin):
         )
 
     def get_form(self, request, obj=None, **kwargs):
-        # 'apps' controls what a role can grant access to — same
-        # sensitivity as User.apps, so it's superuser-only here too.
-        # Removing it from the form (not just the fieldset) means it
-        # can't be set even via a hand-crafted POST.
-        if not request.user.is_superuser:
-            kwargs['exclude'] = list(kwargs.get('exclude') or []) + ['apps']
+        # Keep the non-editable primary key out of the generated form.
+        # Non-superusers cannot modify role application access.
+        exclude = list(kwargs.get('exclude') or [])
+
+        if 'id' not in exclude:
+            exclude.append('id')
+
+        if not request.user.is_superuser and 'apps' not in exclude:
+            exclude.append('apps')
+
+        kwargs['exclude'] = exclude
+
         return super().get_form(request, obj, **kwargs)
 
     def get_fieldsets(self, request, obj=None):
