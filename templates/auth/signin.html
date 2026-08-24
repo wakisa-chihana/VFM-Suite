@@ -1444,7 +1444,7 @@
         }
       }
 
-      function showAuthError(message, persistent) {
+      function showAuthError(message) {
         let box = document.getElementById('errorAlert');
         if (!box) {
           box = document.createElement('div');
@@ -1457,7 +1457,15 @@
         const p = box.querySelector('p');
         if (p) p.textContent = message;
         box.style.display = 'block';
-        box.dataset.persistent = persistent ? '1' : '';
+        box.style.opacity = '1';
+        box.style.transform = 'translateY(0)';
+        clearTimeout(box._hideTimer);
+        box._hideTimer = setTimeout(function () {
+          box.style.transition = 'opacity .5s ease, transform .5s ease';
+          box.style.opacity = '0';
+          box.style.transform = 'translateY(-6px)';
+          setTimeout(function () { if (box.parentNode) box.remove(); }, 500);
+        }, 5000);
       }
 
       function getCsrfToken() {
@@ -1556,13 +1564,12 @@
               const errs = payload.field_errors || {};
               setFieldError(usernameInput, usernameError, errs.username || '');
               setFieldError(passwordInput, passwordError, errs.password || '');
-              const isLocked = (payload.error || '').toLowerCase().includes('locked');
-              throw Object.assign(new Error(payload.error || "We couldn't sign you in. Check your credentials and try again."), { locked: isLocked });
+              throw new Error(payload.error || 'Invalid username or password.');
             }
             window.location.assign(payload.redirect_url || '/');
           })
           .catch(function (err) {
-            showAuthError(err.message, err.locked);
+            showAuthError(err.message);
             setLoading(false);
             passwordInput.value = '';
             passwordInput.focus();
@@ -1571,13 +1578,13 @@
 
       document.addEventListener('DOMContentLoaded', function () {
         const box = document.getElementById('errorAlert');
-        if (!box || box.dataset.persistent) return;
+        if (!box) return;
         setTimeout(function () {
           box.style.transition = 'opacity .5s ease, transform .5s ease';
           box.style.opacity = '0';
           box.style.transform = 'translateY(-6px)';
           setTimeout(function () { if (box.parentNode) box.remove(); }, 500);
-        }, 4500);
+        }, 5000);
       });
 
       // Subtle mouse-move parallax on the background layer (desktop, motion allowed)
