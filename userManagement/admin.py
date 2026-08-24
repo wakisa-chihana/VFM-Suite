@@ -10,16 +10,16 @@ from django import forms
 from django.contrib.auth.forms import ReadOnlyPasswordHashField, SetPasswordForm
 from django.contrib.auth.hashers import check_password
 from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
-from .email_utils import build_account_creation_message, build_password_reset_message
-logger = logging.getLogger(__name__)
 
+from .email_utils import build_account_creation_message, build_password_reset_message
 from .models import User, PasswordHistory
-from .email_utils import build_account_creation_message
 from .modelsComponents.app import App
 from .modelsComponents.permission import Permission
 from .modelsComponents.roles import Role, RolePermission
 from .modelsComponents.userRole import UserRole
 from .modelsComponents.Audit import LoginAttempt, MFAToken, MFAResendAttempt, TrustedDevice, TrustAuditLog
+
+logger = logging.getLogger(__name__)
 
 
 admin.site.site_header = 'VFM Suite Administration'
@@ -110,7 +110,6 @@ class UserCreationForm(forms.ModelForm):
         label='Password',
         widget=forms.PasswordInput
     )
-
     password2 = forms.CharField(
         label='Password confirmation',
         widget=forms.PasswordInput
@@ -128,59 +127,47 @@ class UserCreationForm(forms.ModelForm):
 
     def clean_username(self):
         username = self.cleaned_data.get('username')
-
         if username:
             username = username.strip().upper()
-
         return username
 
     def clean_first_name(self):
         first_name = self.cleaned_data.get('first_name')
-
         if first_name:
             first_name = ' '.join(
                 word.capitalize()
                 for word in first_name.strip().split()
             )
-
         return first_name
 
     def clean_last_name(self):
         last_name = self.cleaned_data.get('last_name')
-
         if last_name:
             last_name = ' '.join(
                 word.capitalize()
                 for word in last_name.strip().split()
             )
-
         return last_name
 
     def clean_password2(self):
         pw1 = self.cleaned_data.get('password1')
         pw2 = self.cleaned_data.get('password2')
-
         if pw1 and pw2 and pw1 != pw2:
             raise forms.ValidationError(
                 "Passwords don't match"
             )
-
         return pw2
 
     def save(self, commit=True):
         user = super().save(commit=False)
-
         user.set_password(
             self.cleaned_data['password1']
         )
-
         # Require password change on first login
         user.must_change_password = True
-
         if commit:
             user.save()
             self.save_m2m()
-
         return user
 
 
@@ -189,7 +176,29 @@ class UserChangeForm(forms.ModelForm):
 
     class Meta:
         model = User
-        fields = ('username', 'email', 'first_name', 'last_name', 'phone', 'is_active', 'is_staff', 'is_locked', 'is_superuser', 'groups', 'user_permissions', 'apps')
+        fields = (
+            'username',
+            'email',
+            'first_name',
+            'last_name',
+            'phone',
+            'is_active',
+            'is_staff',
+            'is_locked',
+            'is_superuser',
+            'groups',
+            'user_permissions',
+            'apps',
+        )
+
+    def __init__(self, *args, **kwargs):
+        request = kwargs.pop('request', None)
+        super().__init__(*args, **kwargs)
+        # Only superusers may manage Django Groups
+        # and Django User permissions.
+        if request is None or not request.user.is_superuser:
+            self.fields.pop('groups', None)
+            self.fields.pop('user_permissions', None)
 
     def clean_password(self):
         return self.initial.get('password')
@@ -206,7 +215,6 @@ class UserAdmin(DjangoUserAdmin):
     readonly_fields = ('id', 'date_joined', 'last_login', 'set_password_button')
     filter_horizontal = ('groups', 'user_permissions', 'apps')
     inlines = [UserRoleInline]
-
     fieldsets = (
         (None, {'fields': ('username',)}),
         ('Identity', {'fields': ('id', 'email', 'first_name', 'last_name', 'phone', 'set_password_button')}),
@@ -214,15 +222,12 @@ class UserAdmin(DjangoUserAdmin):
         ('Roles', {'fields': (), 'classes': ('collapse',)}),
         ('Timestamps', {'fields': ('date_joined', 'last_login'), 'classes': ('collapse',)}),
     )
-
     add_fieldsets = (
         (None, {
             'classes': ('wide',),
             'fields': ('username', 'email', 'first_name', 'last_name', 'phone', 'password1', 'password2', 'is_active', 'is_staff', 'is_superuser', 'groups', 'user_permissions', 'apps'),
         }),
     )
-
-    
 
     def get_urls(self):
         urls = super().get_urls()
@@ -231,15 +236,42 @@ class UserAdmin(DjangoUserAdmin):
         ]
         return custom_urls + urls
 
+    def get_form(self, request, obj=None, **kwargs):
+        # Pass the current request into UserChangeForm so it can tell
+        # whether the logged-in user is a superuser.
+        FormClass = super().get_form(request, obj, **kwargs)
+
+        class RequestAwareForm(FormClass):
+            def __init__(self, *args, **kw):
+                kw['request'] = request
+                super().__init__(*args, **kw)
+
+        return RequestAwareForm
+
+    def get_fieldsets(self, request, obj=None):
+        # Groups and User permissions are superuser-only. Strip them from
+        # the fieldset for everyone else so the rendered form always
+        # matches the fields UserChangeForm actually exposes.
+        fieldsets = super().get_fieldsets(request, obj)
+        if request.user.is_superuser:
+            return fieldsets
+        new_fieldsets = []
+        for name, opts in fieldsets:
+            opts = dict(opts)
+            opts['fields'] = tuple(
+                f for f in opts.get('fields', ())
+                if f not in ('groups', 'user_permissions')
+            )
+            new_fieldsets.append((name, opts))
+        return new_fieldsets
+
     def set_password_view(self, request, object_id):
         if not request.user.is_authenticated:
             return HttpResponseRedirect(reverse('admin:login'))
-
         user = self.get_object(request, object_id)
         if not user:
             self.message_user(request, 'User not found.', level=messages.ERROR)
             return HttpResponseRedirect(reverse('admin:userManagement_user_changelist'))
-
         if request.method == 'POST':
             form = NoReuseSetPasswordForm(user, request.POST)
             if form.is_valid():
@@ -247,7 +279,7 @@ class UserAdmin(DjangoUserAdmin):
                     PasswordHistory.objects.create(user=user, password=user.password)
                 except Exception:
                     pass
-                plain_password = form.cleaned_data.get('new_password1')  # <-- NEW LINE
+                plain_password = form.cleaned_data.get('new_password1')
                 form.save()
                 user.must_change_password = True
                 user.is_locked = False
@@ -258,16 +290,13 @@ class UserAdmin(DjangoUserAdmin):
                     event=TrustAuditLog.REVOKED_ALL,
                     detail=f'password reset by admin {request.user.username}',
                 )
-                # <-- NEW BLOCK START -->
                 try:
                     build_password_reset_message(user, plain_password).send()
                 except Exception:
                     logger.exception('Failed to send password reset email to user=%s', user.pk)
-                # <-- NEW BLOCK END -->
                 self.message_user(request, 'Password set successfully. The user will be required to change it on next login.', level=messages.SUCCESS)
                 return HttpResponseRedirect(reverse('admin:userManagement_user_change', args=[object_id]))
             self.message_user(request, 'Failed to set password.', level=messages.ERROR)
-
         form = NoReuseSetPasswordForm(user)
         context = dict(
             self.admin_site.each_context(request),
@@ -277,7 +306,7 @@ class UserAdmin(DjangoUserAdmin):
             opts=self.model._meta,
         )
         return render(request, 'admin/user_set_password.html', context)
-    
+
     def set_password_button(self, obj):
         if not obj:
             return ''
@@ -322,8 +351,6 @@ class UserAdmin(DjangoUserAdmin):
                 if form_instance.cleaned_data and not form_instance.cleaned_data.get('assigned_by'):
                     form_instance.instance.assigned_by = request.user
         super().save_formset(request, form, formset, change)
-
-    
 
     def full_name_display(self, obj):
         return format_html('{}', obj.get_full_name() or obj.username)
