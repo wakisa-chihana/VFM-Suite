@@ -15,14 +15,11 @@ DOMAIN="vfmsuite.mw.vft24.org"
 SRC="/etc/letsencrypt/live/${DOMAIN}"
 DEST="/etc/ssl/vfm-suite"
 
-# Create destination directory if it does not exist
 mkdir -p "${DEST}"
 
-# Copy the renewed certificate and private key
 cp "${SRC}/fullchain.pem" "${DEST}/fullchain.pem"
 cp "${SRC}/privkey.pem" "${DEST}/privkey.pem"
 
-# Set secure permissions
 chmod 644 "${DEST}/fullchain.pem"
 chmod 600 "${DEST}/privkey.pem"
 
