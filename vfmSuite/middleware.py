@@ -53,7 +53,6 @@ class CurrentUserMiddleware:
 
 
 class SecurityHeadersMiddleware:
-
     def __init__(self, get_response):
         self.get_response = get_response
 
@@ -82,7 +81,6 @@ class SecurityHeadersMiddleware:
         )
 
         if csp is None:
-
             allow_inline = getattr(
                 settings,
                 "CSP_ALLOW_UNSAFE_INLINE",
@@ -143,7 +141,6 @@ class ApiSecurityMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
-
         response = self.get_response(request)
 
         response = self._normalize_unauthenticated_ajax_redirect(
@@ -162,7 +159,6 @@ class ApiSecurityMiddleware:
         return response
 
     def _is_json_like_request(self, request):
-
         accepts = (
             request.headers.get("Accept") or ""
         ).lower()
@@ -190,7 +186,6 @@ class ApiSecurityMiddleware:
         request,
         response,
     ):
-
         user = getattr(
             request,
             "user",
@@ -241,7 +236,6 @@ class ApiSecurityMiddleware:
         request,
         response,
     ):
-
         content_type = response.get(
             "Content-Type",
             "",
@@ -258,7 +252,6 @@ class ApiSecurityMiddleware:
         )
 
     def _sanitize_json_error(self, response):
-
         if (
             response.status_code < 400
             or "application/json"
@@ -289,7 +282,6 @@ class ApiSecurityMiddleware:
             response.status_code >= 500
             or SENSITIVE_ERROR_RE.search(error)
         ):
-
             payload["error"] = (
                 "The request could not be completed. "
                 "Please try again or contact support."
@@ -315,7 +307,6 @@ class ApiSecurityMiddleware:
         request,
         response,
     ):
-
         if (
             response.status_code in {
                 401,
@@ -327,7 +318,6 @@ class ApiSecurityMiddleware:
                 and response.status_code == 403
             )
         ):
-
             user = getattr(
                 request,
                 "user",
@@ -388,8 +378,8 @@ class AdminMFAMiddleware:
     4. Non-staff users:
        - Cannot access Django Admin.
 
-    Django's AdminSite and ModelAdmin permission system
-    are responsible for filtering models and actions.
+    Django's AdminSite and ModelAdmin permission system are responsible
+    for filtering applications, models and actions.
     """
 
     ADMIN_PREFIX = "/admin.vfmsuite/"
@@ -398,6 +388,10 @@ class AdminMFAMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
+
+        # ---------------------------------------------------------
+        # Only process Django Admin URLs
+        # ---------------------------------------------------------
 
         if not request.path.startswith(
             self.ADMIN_PREFIX
@@ -411,10 +405,79 @@ class AdminMFAMiddleware:
         )
 
         # ---------------------------------------------------------
+        # REAL REQUEST DEBUGGING
+        # ---------------------------------------------------------
+        #
+        # This tells us what the actual browser session sees.
+        #
+
+        try:
+            permissions = (
+                sorted(user.get_all_permissions())
+                if (
+                    user
+                    and user.is_authenticated
+                )
+                else []
+            )
+        except Exception:
+            permissions = []
+
+        logger.warning(
+            "ADMIN DEBUG | "
+            "path=%s | "
+            "user=%s | "
+            "authenticated=%s | "
+            "active=%s | "
+            "staff=%s | "
+            "superuser=%s | "
+            "permissions=%s | "
+            "mfa=%s",
+            request.path,
+            getattr(
+                user,
+                "username",
+                None,
+            ),
+            getattr(
+                user,
+                "is_authenticated",
+                False,
+            ),
+            getattr(
+                user,
+                "is_active",
+                False,
+            ),
+            getattr(
+                user,
+                "is_staff",
+                False,
+            ),
+            getattr(
+                user,
+                "is_superuser",
+                False,
+            ),
+            permissions,
+            request.session.get(
+                "admin_mfa_verified",
+                False,
+            ),
+        )
+
+        # ---------------------------------------------------------
         # 1. USER MUST BE AUTHENTICATED
         # ---------------------------------------------------------
 
         if not user or not user.is_authenticated:
+
+            logger.warning(
+                "ADMIN DENIED | "
+                "reason=NOT_AUTHENTICATED | "
+                "path=%s",
+                request.path,
+            )
 
             from django.contrib.admin import site as admin_site
 
@@ -429,35 +492,35 @@ class AdminMFAMiddleware:
         # ---------------------------------------------------------
         # 2. SUPERUSER
         # ---------------------------------------------------------
+        #
+        # Superusers bypass the permission requirement.
+        # Django Admin will give them full access.
+        #
 
         if user.is_superuser:
+
+            logger.info(
+                "ADMIN ALLOWED | "
+                "reason=SUPERUSER | "
+                "user=%s",
+                user.username,
+            )
 
             return self._check_admin_mfa(
                 request
             )
 
         # ---------------------------------------------------------
-        # 3. NON-SUPERUSER
+        # 3. NON-SUPERUSER MUST BE STAFF
         # ---------------------------------------------------------
-        #
-        # Django Admin requires is_staff=True.
-        #
-        # A user who receives permissions through a Group must
-        # therefore also have is_staff=True.
-        #
-        # We do NOT require is_superuser here.
-        #
 
         if not user.is_staff:
 
             logger.warning(
-                "Admin access denied: user is not staff. "
+                "ADMIN DENIED | "
+                "reason=NOT_STAFF | "
                 "user=%s",
-                getattr(
-                    user,
-                    "username",
-                    user.pk,
-                ),
+                user.username,
             )
 
             return redirect(
@@ -465,7 +528,7 @@ class AdminMFAMiddleware:
             )
 
         # ---------------------------------------------------------
-        # 4. STAFF USER MUST HAVE AT LEAST ONE PERMISSION
+        # 4. STAFF USER MUST HAVE PERMISSIONS
         # ---------------------------------------------------------
         #
         # This includes permissions inherited from Groups.
@@ -476,13 +539,10 @@ class AdminMFAMiddleware:
         if not permissions:
 
             logger.warning(
-                "Admin access denied: staff user has no permissions. "
+                "ADMIN DENIED | "
+                "reason=NO_PERMISSIONS | "
                 "user=%s",
-                getattr(
-                    user,
-                    "username",
-                    user.pk,
-                ),
+                user.username,
             )
 
             return redirect(
@@ -490,15 +550,24 @@ class AdminMFAMiddleware:
             )
 
         # ---------------------------------------------------------
-        # 5. PERMISSION-BASED USER
+        # 5. PERMISSION-BASED ADMIN USER
         # ---------------------------------------------------------
         #
-        # Allow access to Django Admin.
+        # The user is allowed into Django Admin.
         #
-        # Django Admin will now automatically determine which
-        # applications, models and actions this user can see
-        # according to their permissions.
+        # Django's AdminSite/ModelAdmin permission system then
+        # controls exactly which applications, models and actions
+        # are visible.
         #
+
+        logger.info(
+            "ADMIN ALLOWED | "
+            "reason=STAFF_WITH_PERMISSIONS | "
+            "user=%s | "
+            "permissions=%s",
+            user.username,
+            sorted(permissions),
+        )
 
         return self._check_admin_mfa(
             request
@@ -508,23 +577,48 @@ class AdminMFAMiddleware:
         self,
         request,
     ):
-
-        # Admin MFA applies to both superusers and
-        # permission-based staff administrators.
+        """
+        Require Admin MFA for both superusers and
+        permission-based staff administrators.
+        """
 
         if not request.session.get(
             "admin_mfa_verified"
         ):
 
-            request.session["admin_mfa_next"] = (
-                request.get_full_path()
+            logger.warning(
+                "ADMIN MFA REQUIRED | "
+                "user=%s | "
+                "path=%s",
+                getattr(
+                    request.user,
+                    "username",
+                    None,
+                ),
+                request.path,
             )
+
+            request.session[
+                "admin_mfa_next"
+            ] = request.get_full_path()
 
             return redirect(
                 reverse(
                     "admin_mfa_verify"
                 )
             )
+
+        logger.info(
+            "ADMIN MFA VERIFIED | "
+            "user=%s | "
+            "path=%s",
+            getattr(
+                request.user,
+                "username",
+                None,
+            ),
+            request.path,
+        )
 
         return self.get_response(
             request
@@ -537,7 +631,6 @@ class ForcePasswordChangeMiddleware:
     """
 
     def __init__(self, get_response):
-
         self.get_response = get_response
         self._exempt_prefixes = None
 
