@@ -46,19 +46,16 @@ jobs:
       # ============================================================
       # SYNC APPLICATION
       # ============================================================
-      # /opt/systems/vfm-suite is the single source of truth for the
-      # running production application.
+      # /opt/systems/vfm-suite is the production application directory.
       #
-      # The GitHub Actions runner checks out the repository into
-      # its own _work directory. This step synchronizes the
-      # repository into /opt/systems/vfm-suite.
-      #
-      # Production-only directories are excluded:
+      # The following production-only directories/files MUST remain
+      # on the server and must never be deleted by rsync:
       #
       # env/       = production environment/secrets
       # media/     = uploaded files
       # runtime/   = runtime information
       # logs/      = application/service logs
+      # ssl/       = TLS certificates/private key
       # .git/      = repository metadata
       #
       - name: Sync checkout into /opt/systems/vfm-suite
@@ -70,10 +67,20 @@ jobs:
             --exclude 'media/' \
             --exclude 'runtime/' \
             --exclude 'logs/' \
+            --exclude 'ssl/' \
             --exclude '.git/' \
             "$GITHUB_WORKSPACE"/ /opt/systems/vfm-suite/
 
           echo "Repository synchronized into /opt/systems/vfm-suite"
+
+          echo ""
+          echo "Protected production directories:"
+          echo "  env/"
+          echo "  media/"
+          echo "  runtime/"
+          echo "  logs/"
+          echo "  ssl/"
+          echo "  .git/"
 
       # ============================================================
       # VALIDATE SERVER
@@ -90,6 +97,11 @@ jobs:
           docker compose version
 
           ENV_FILE="/opt/systems/vfm-suite/env/.env"
+          SSL_DIR="/opt/systems/vfm-suite/ssl"
+
+          # --------------------------------------------------------
+          # Environment file
+          # --------------------------------------------------------
 
           if [ ! -f "$ENV_FILE" ]; then
             echo ""
@@ -106,6 +118,67 @@ jobs:
           echo "Production environment file found:"
           echo "$ENV_FILE"
 
+          # --------------------------------------------------------
+          # TLS certificates
+          # --------------------------------------------------------
+
+          if [ ! -d "$SSL_DIR" ]; then
+            echo ""
+            echo "============================================================"
+            echo "ERROR: SSL directory is missing"
+            echo "============================================================"
+            echo ""
+            echo "Expected:"
+            echo "$SSL_DIR"
+            echo ""
+            exit 1
+          fi
+
+          if [ ! -f "$SSL_DIR/fullchain.pem" ]; then
+            echo ""
+            echo "============================================================"
+            echo "ERROR: TLS certificate is missing"
+            echo "============================================================"
+            echo ""
+            echo "Expected:"
+            echo "$SSL_DIR/fullchain.pem"
+            echo ""
+            exit 1
+          fi
+
+          if [ ! -f "$SSL_DIR/privkey.pem" ]; then
+            echo ""
+            echo "============================================================"
+            echo "ERROR: TLS private key is missing"
+            echo "============================================================"
+            echo ""
+            echo "Expected:"
+            echo "$SSL_DIR/privkey.pem"
+            echo ""
+            exit 1
+          fi
+
+          echo ""
+          echo "TLS certificate files found:"
+          ls -lh "$SSL_DIR/fullchain.pem" "$SSL_DIR/privkey.pem"
+
+          # --------------------------------------------------------
+          # Basic certificate validation
+          # --------------------------------------------------------
+
+          echo ""
+          echo "Checking TLS certificate..."
+
+          openssl x509 \
+            -in "$SSL_DIR/fullchain.pem" \
+            -noout \
+            -subject \
+            -issuer \
+            -dates
+
+          echo ""
+          echo "TLS certificate validation passed."
+
       # ============================================================
       # RUNTIME DIRECTORIES
       # ============================================================
@@ -118,17 +191,15 @@ jobs:
             media \
             runtime/celerybeat \
             logs/nginx \
-            logs/clamav
+            logs/clamav \
+            ssl
 
           echo "Runtime directories verified."
 
-          # Fix ownership for the application container.
-          #
-          # UID/GID 999 is the non-root application user defined
-          # by the Dockerfile.
-          #
-          # Alpine is used as a temporary root helper container
-          # so the GitHub runner does not require sudo.
+          # --------------------------------------------------------
+          # Fix application directory ownership.
+          # --------------------------------------------------------
+
           docker run --rm \
             -v "$PWD/media:/target/media" \
             -v "$PWD/runtime/celerybeat:/target/celerybeat" \
@@ -136,6 +207,15 @@ jobs:
             sh -c 'chown -R 999:999 /target/media /target/celerybeat'
 
           echo "Runtime ownership verified."
+
+          # --------------------------------------------------------
+          # Protect private key permissions.
+          # --------------------------------------------------------
+
+          chmod 600 ssl/privkey.pem
+          chmod 644 ssl/fullchain.pem
+
+          echo "TLS certificate permissions verified."
 
       # ============================================================
       # VALIDATE DOCKER COMPOSE
@@ -412,9 +492,6 @@ jobs:
             echo "Nginx logs:"
             docker compose logs --tail=100 nginx
 
-            echo ""
-            echo "Application did not become healthy."
-
             exit 1
           fi
 
@@ -424,21 +501,6 @@ jobs:
       # ============================================================
       # RECORD SUCCESSFUL DEPLOYMENT
       # ============================================================
-      # IMPORTANT:
-      #
-      # This step runs ONLY after the application has successfully
-      # passed the health check.
-      #
-      # Therefore .deploy-info always represents the last
-      # successfully deployed version.
-      #
-      # Deployment number is stored separately in:
-      #
-      #   /opt/systems/vfm-suite/.deploy-count
-      #
-      # This file is NOT inside the Git repository and is therefore
-      # not affected by rsync --delete.
-      # ============================================================
       - name: Record successful deployment
         working-directory: /opt/systems/vfm-suite
         run: |
@@ -447,30 +509,19 @@ jobs:
           DEPLOY_FILE="/opt/systems/vfm-suite/.deploy-info"
           COUNT_FILE="/opt/systems/vfm-suite/.deploy-count"
 
-          # --------------------------------------------------------
-          # Get previous deployment number
-          # --------------------------------------------------------
-
           COUNT=0
 
           if [ -f "$COUNT_FILE" ]; then
             COUNT=$(cat "$COUNT_FILE" 2>/dev/null || echo "0")
           fi
 
-          # Make sure the counter contains only digits.
           if ! [[ "$COUNT" =~ ^[0-9]+$ ]]; then
             COUNT=0
           fi
 
-          # Increment deployment number.
           COUNT=$((COUNT + 1))
 
-          # Save deployment counter.
           printf '%s\n' "$COUNT" > "$COUNT_FILE"
-
-          # --------------------------------------------------------
-          # GitHub deployment information
-          # --------------------------------------------------------
 
           SHORT_SHA="${GITHUB_SHA:0:7}"
           BRANCH="${GITHUB_REF_NAME:-unknown}"
@@ -478,13 +529,6 @@ jobs:
           RUN_NUMBER="${GITHUB_RUN_NUMBER:-unknown}"
           RUN_ID="${GITHUB_RUN_ID:-unknown}"
           DEPLOY_TIME="$(date '+%Y-%m-%d %H:%M:%S %Z')"
-
-          # --------------------------------------------------------
-          # Write deployment information
-          #
-          # Do NOT use "source" on this file from the MOTD.
-          # The MOTD reads these values safely using grep/cut.
-          # --------------------------------------------------------
 
           {
             printf 'DEPLOY_NUMBER=%s\n' "$COUNT"
@@ -495,10 +539,6 @@ jobs:
             printf 'DEPLOY_RUN=%s\n' "$RUN_NUMBER"
             printf 'DEPLOY_RUN_ID=%s\n' "$RUN_ID"
           } > "$DEPLOY_FILE"
-
-          # --------------------------------------------------------
-          # Display deployment information in GitHub Actions
-          # --------------------------------------------------------
 
           echo ""
           echo "============================================================"
