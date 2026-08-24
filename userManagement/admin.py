@@ -4,6 +4,8 @@ from django.contrib import admin, messages
 from django.urls import reverse, path
 from django.http import HttpResponseRedirect
 from django.shortcuts import render
+from django.db import transaction
+from django.db.models import Count
 from django.utils import timezone
 from django.utils.html import format_html
 from django import forms
@@ -26,6 +28,35 @@ admin.site.site_header = 'VFM Suite Administration'
 admin.site.site_title = 'VFM Suite Administration'
 admin.site.index_title = 'Administration'
 admin.site.site_url = '/'
+
+
+# Shared colour palette + badge renderer so every admin list column that
+# shows a status pill (Active/Locked/Valid/etc.) stays visually consistent
+# instead of hand-rolling its own inline HTML string.
+BADGE_COLORS = {
+    'success': '#198754',
+    'danger': '#dc3545',
+    'info': '#0dcaf0',
+    'warning': '#fd7e14',
+    'purple': '#6f42c1',
+    'muted': '#6c757d',
+}
+
+
+def render_badge(text, variant='muted'):
+    """Return a small colored pill (used across list_display columns)."""
+    color = BADGE_COLORS.get(variant, BADGE_COLORS['muted'])
+    return format_html(
+        '<span style="background-color:{}; color:#fff; padding:3px 8px; '
+        'border-radius:3px; font-weight:bold; white-space:nowrap;">{}</span>',
+        color,
+        text,
+    )
+
+
+def render_link(url, text):
+    """Return a plain anchor tag for list_display link-style columns."""
+    return format_html('<a href="{}">{}</a>', url, text)
 
 
 class NoReuseSetPasswordForm(SetPasswordForm):
@@ -70,7 +101,7 @@ class UserRoleInline(admin.TabularInline):
     model = UserRole
     fk_name = 'user'
     extra = 0
-    raw_id_fields = ('role',)
+    autocomplete_fields = ('role',)
     readonly_fields = ('id', 'assigned_at', 'assigned_by_display')
     fields = ('role', 'expires_at', 'assigned_by_display', 'assigned_at')
     ordering = ('-assigned_at',)
@@ -89,7 +120,7 @@ class UserRoleInline(admin.TabularInline):
 class RolePermissionInline(admin.TabularInline):
     model = RolePermission
     extra = 0
-    raw_id_fields = ('permission',)
+    autocomplete_fields = ('permission',)
     readonly_fields = ('id', 'assigned_at', 'assigned_by_display')
     fields = ('permission', 'assigned_by_display', 'assigned_at')
     ordering = ('-assigned_at',)
@@ -209,12 +240,17 @@ class UserAdmin(DjangoUserAdmin):
     form = UserChangeForm
     add_form = UserCreationForm
     list_display = ('username', 'full_name_display', 'email', 'phone', 'is_active', 'is_staff', 'is_locked', 'date_joined')
+    list_display_links = ('username', 'full_name_display')
     list_filter = ('is_active', 'is_staff', 'is_locked', 'date_joined')
     search_fields = ('username', 'email', 'first_name', 'last_name', 'phone')
     ordering = ('last_name', 'first_name')
     readonly_fields = ('id', 'date_joined', 'last_login', 'set_password_button')
     filter_horizontal = ('groups', 'user_permissions', 'apps')
     inlines = [UserRoleInline]
+    save_on_top = True
+    list_per_page = 50
+    list_select_related = False
+    empty_value_display = '—'
     fieldsets = (
         (None, {'fields': ('username',)}),
         ('Identity', {'fields': ('id', 'email', 'first_name', 'last_name', 'phone', 'set_password_button')}),
@@ -268,36 +304,53 @@ class UserAdmin(DjangoUserAdmin):
     def set_password_view(self, request, object_id):
         if not request.user.is_authenticated:
             return HttpResponseRedirect(reverse('admin:login'))
+
         user = self.get_object(request, object_id)
         if not user:
             self.message_user(request, 'User not found.', level=messages.ERROR)
             return HttpResponseRedirect(reverse('admin:userManagement_user_changelist'))
+
+        # Only admins who are actually allowed to edit this user may reset
+        # their password — this view bypasses the normal form permission
+        # checks Django applies to the change form, so it needs its own.
+        if not self.has_change_permission(request, user):
+            self.message_user(request, "You don't have permission to reset this user's password.", level=messages.ERROR)
+            return HttpResponseRedirect(reverse('admin:userManagement_user_changelist'))
+
         if request.method == 'POST':
             form = NoReuseSetPasswordForm(user, request.POST)
             if form.is_valid():
-                try:
-                    PasswordHistory.objects.create(user=user, password=user.password)
-                except Exception:
-                    pass
                 plain_password = form.cleaned_data.get('new_password1')
-                form.save()
-                user.must_change_password = True
-                user.is_locked = False
-                user.save(update_fields=['must_change_password', 'is_locked'])
-                TrustedDevice.revoke_all_for_user(user, reason='admin password reset')
-                TrustAuditLog.objects.create(
-                    user=user,
-                    event=TrustAuditLog.REVOKED_ALL,
-                    detail=f'password reset by admin {request.user.username}',
-                )
+                try:
+                    with transaction.atomic():
+                        PasswordHistory.objects.create(user=user, password=user.password)
+                        form.save()
+                        user.must_change_password = True
+                        user.is_locked = False
+                        user.save(update_fields=['must_change_password', 'is_locked'])
+                        TrustedDevice.revoke_all_for_user(user, reason='admin password reset')
+                        TrustAuditLog.objects.create(
+                            user=user,
+                            event=TrustAuditLog.REVOKED_ALL,
+                            detail=f'password reset by admin {request.user.username}',
+                        )
+                except Exception:
+                    logger.exception('Password reset failed for user=%s (admin=%s)', user.pk, request.user.pk)
+                    self.message_user(request, 'Something went wrong while resetting the password. No changes were saved.', level=messages.ERROR)
+                    return HttpResponseRedirect(reverse('admin:userManagement_user_change', args=[object_id]))
+
                 try:
                     build_password_reset_message(user, plain_password).send()
                 except Exception:
                     logger.exception('Failed to send password reset email to user=%s', user.pk)
+                    self.message_user(request, 'Password was reset, but the notification email could not be sent.', level=messages.WARNING)
+
                 self.message_user(request, 'Password set successfully. The user will be required to change it on next login.', level=messages.SUCCESS)
                 return HttpResponseRedirect(reverse('admin:userManagement_user_change', args=[object_id]))
             self.message_user(request, 'Failed to set password.', level=messages.ERROR)
-        form = NoReuseSetPasswordForm(user)
+        else:
+            form = NoReuseSetPasswordForm(user)
+
         context = dict(
             self.admin_site.each_context(request),
             title='Set password',
@@ -365,10 +418,28 @@ class AppAdmin(admin.ModelAdmin):
     prepopulated_fields = {'slug': ('name',)}
     readonly_fields = ('id', 'created_at', 'updated_at')
     ordering = ('order', 'name')
+    save_on_top = True
+    list_per_page = 50
+    empty_value_display = '—'
+
+    def get_queryset(self, request):
+        # Annotate the role count once per query instead of running
+        # obj.roles.count() per row (N+1 queries on a long app list).
+        return super().get_queryset(request).annotate(_role_count=Count('roles', distinct=True))
 
     def role_count(self, obj):
-        return obj.roles.count()
+        return getattr(obj, '_role_count', obj.roles.count())
     role_count.short_description = 'Roles'
+    role_count.admin_order_field = '_role_count'
+
+
+PERMISSION_CATEGORY_VARIANTS = {
+    'read': 'info',
+    'write': 'success',
+    'delete': 'danger',
+    'admin': 'purple',
+    'system': 'warning',
+}
 
 
 @admin.register(Permission)
@@ -379,22 +450,15 @@ class PermissionAdmin(admin.ModelAdmin):
     readonly_fields = ('id', 'created_at')
     ordering = ('-created_at', 'category', 'code')
     date_hierarchy = 'created_at'
+    save_on_top = True
+    list_per_page = 50
+    empty_value_display = '—'
 
     def category_badge(self, obj):
-        colors = {
-            'read': '#0dcaf0',
-            'write': '#198754',
-            'delete': '#dc3545',
-            'admin': '#6f42c1',
-            'system': '#fd7e14',
-        }
-        color = colors.get((obj.category or '').lower(), '#6c757d')
-        return format_html(
-            '<span style="background-color: {}; color: white; padding: 3px 8px; border-radius: 3px; font-weight: bold;">{}</span>',
-            color,
-            obj.category,
-        )
+        variant = PERMISSION_CATEGORY_VARIANTS.get((obj.category or '').lower(), 'muted')
+        return render_badge(obj.category or 'Uncategorized', variant)
     category_badge.short_description = 'Category'
+    category_badge.admin_order_field = 'category'
 
     def role_count(self, obj):
         return format_html('<strong>{}</strong> role(s)', obj.roles.count())
@@ -403,6 +467,7 @@ class PermissionAdmin(admin.ModelAdmin):
     def created_at_formatted(self, obj):
         return format_html('{}', obj.created_at.strftime('%b %d, %Y'))
     created_at_formatted.short_description = 'Created'
+    created_at_formatted.admin_order_field = 'created_at'
 
 
 @admin.register(Role)
@@ -417,28 +482,42 @@ class RoleAdmin(admin.ModelAdmin):
     inlines = [RolePermissionInline]
     actions = ['activate_roles', 'deactivate_roles']
     filter_horizontal = ('apps',)
+    save_on_top = True
+    list_per_page = 50
+    empty_value_display = '—'
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).annotate(
+            _permission_count=Count('permissions', distinct=True),
+            _user_count=Count('users', distinct=True),
+        )
 
     def status_badge(self, obj):
-        if obj.is_active:
-            return format_html('<span style="background-color: #198754; color: white; padding: 4px 10px; border-radius: 3px; font-weight: bold;">Active</span>')
-        return format_html('<span style="background-color: #dc3545; color: white; padding: 4px 10px; border-radius: 3px; font-weight: bold;">Inactive</span>')
+        return render_badge('Active', 'success') if obj.is_active else render_badge('Inactive', 'danger')
     status_badge.short_description = 'Status'
+    status_badge.admin_order_field = 'is_active'
 
     def permission_count_display(self, obj):
-        return format_html('<strong>{}</strong> permission(s)', obj.permissions.count())
+        count = getattr(obj, '_permission_count', obj.permissions.count())
+        return format_html('<strong>{}</strong> permission(s)', count)
     permission_count_display.short_description = 'Permissions'
+    permission_count_display.admin_order_field = '_permission_count'
 
     def user_count_display(self, obj):
-        return format_html('<strong>{}</strong> user(s)', obj.users.count())
+        count = getattr(obj, '_user_count', obj.users.count())
+        return format_html('<strong>{}</strong> user(s)', count)
     user_count_display.short_description = 'Users'
+    user_count_display.admin_order_field = '_user_count'
 
     def created_at_formatted(self, obj):
         return format_html('{}', obj.created_at.strftime('%b %d, %Y'))
     created_at_formatted.short_description = 'Created'
+    created_at_formatted.admin_order_field = 'created_at'
 
     def updated_at_formatted(self, obj):
         return format_html('{}', obj.updated_at.strftime('%b %d, %Y'))
     updated_at_formatted.short_description = 'Updated'
+    updated_at_formatted.admin_order_field = 'updated_at'
 
     def activate_roles(self, request, queryset):
         updated = queryset.update(is_active=True)
@@ -463,31 +542,43 @@ class RolePermissionAdmin(admin.ModelAdmin):
     list_display = ('id', 'role_link', 'permission_link', 'assigned_by_link', 'assigned_at_formatted')
     list_filter = ('role', 'assigned_at')
     search_fields = ('role__name', 'permission__code', 'permission__name', 'assigned_by__username')
-    raw_id_fields = ('role', 'permission')
+    autocomplete_fields = ('role', 'permission')
+    raw_id_fields = ('assigned_by',)
     readonly_fields = ('id', 'assigned_at')
     ordering = ('-assigned_at',)
     date_hierarchy = 'assigned_at'
+    save_on_top = True
+    list_per_page = 50
+    empty_value_display = '—'
+
+    def get_queryset(self, request):
+        # Every row renders role/permission/assigned_by links — without
+        # select_related this is a 3N+1 query list page.
+        return super().get_queryset(request).select_related('role', 'permission', 'assigned_by')
 
     def role_link(self, obj):
         url = reverse('admin:userManagement_role_change', args=[obj.role.id])
-        return format_html('<a href="{}">{}</a>', url, obj.role.name)
+        return render_link(url, obj.role.name)
     role_link.short_description = 'Role'
+    role_link.admin_order_field = 'role__name'
 
     def permission_link(self, obj):
         url = reverse('admin:userManagement_permission_change', args=[obj.permission.id])
-        return format_html('<code><a href="{}">{}</a></code>', url, obj.permission.code)
+        return format_html('<code>{}</code>', render_link(url, obj.permission.code))
     permission_link.short_description = 'Permission'
+    permission_link.admin_order_field = 'permission__code'
 
     def assigned_by_link(self, obj):
         if obj.assigned_by:
             url = reverse('admin:userManagement_user_change', args=[obj.assigned_by.id])
-            return format_html('<a href="{}">{}</a>', url, obj.assigned_by.get_full_name() or obj.assigned_by.username)
+            return render_link(url, obj.assigned_by.get_full_name() or obj.assigned_by.username)
         return format_html('<em>System</em>')
     assigned_by_link.short_description = 'Assigned By'
 
     def assigned_at_formatted(self, obj):
         return format_html('{}', obj.assigned_at.strftime('%b %d, %Y %H:%M'))
     assigned_at_formatted.short_description = 'Assigned At'
+    assigned_at_formatted.admin_order_field = 'assigned_at'
 
 
 @admin.register(UserRole)
@@ -495,10 +586,17 @@ class UserRoleAdmin(admin.ModelAdmin):
     list_display = ('id', 'user_link', 'role_link', 'assigned_by_link', 'status_badge', 'assigned_at_formatted', 'expires_at_display')
     list_filter = ('role', 'assigned_at', ExpiringRoleFilter)
     search_fields = ('user__username', 'user__email', 'user__first_name', 'user__last_name', 'role__name')
-    raw_id_fields = ('user', 'role', 'assigned_by')
+    autocomplete_fields = ('user', 'role')
+    raw_id_fields = ('assigned_by',)
     readonly_fields = ('id', 'assigned_at')
     ordering = ('-assigned_at',)
     date_hierarchy = 'assigned_at'
+    save_on_top = True
+    list_per_page = 50
+    empty_value_display = '—'
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).select_related('user', 'role', 'assigned_by')
 
     def save_model(self, request, obj, form, change):
         # When creating via the standalone UserRole admin, set assigned_by to the current user if missing
@@ -508,52 +606,60 @@ class UserRoleAdmin(admin.ModelAdmin):
 
     def user_link(self, obj):
         url = reverse('admin:userManagement_user_change', args=[obj.user.id])
-        return format_html('<strong><a href="{}">{}</a></strong>', url, obj.user.get_full_name() or obj.user.username)
+        return format_html('<strong>{}</strong>', render_link(url, obj.user.get_full_name() or obj.user.username))
     user_link.short_description = 'User'
+    user_link.admin_order_field = 'user__username'
 
     def role_link(self, obj):
         url = reverse('admin:userManagement_role_change', args=[obj.role.id])
-        return format_html('<a href="{}">{}</a>', url, obj.role.name)
+        return render_link(url, obj.role.name)
     role_link.short_description = 'Role'
+    role_link.admin_order_field = 'role__name'
 
     def assigned_by_link(self, obj):
         if obj.assigned_by:
             url = reverse('admin:userManagement_user_change', args=[obj.assigned_by.id])
-            return format_html('<a href="{}">{}</a>', url, obj.assigned_by.get_full_name() or obj.assigned_by.username)
+            return render_link(url, obj.assigned_by.get_full_name() or obj.assigned_by.username)
         return format_html('<em>System</em>')
     assigned_by_link.short_description = 'Assigned By'
 
     def status_badge(self, obj):
         if obj.expires_at and obj.expires_at < timezone.now():
-            return format_html('<span style="background-color: #dc3545; color: white; padding: 4px 10px; border-radius: 3px; font-weight: bold;">Expired</span>')
-        return format_html('<span style="background-color: #198754; color: white; padding: 4px 10px; border-radius: 3px; font-weight: bold;">Active</span>')
+            return render_badge('Expired', 'danger')
+        return render_badge('Active', 'success')
     status_badge.short_description = 'Status'
 
     def assigned_at_formatted(self, obj):
         return format_html('{}', obj.assigned_at.strftime('%b %d, %Y %H:%M'))
     assigned_at_formatted.short_description = 'Assigned At'
+    assigned_at_formatted.admin_order_field = 'assigned_at'
 
     def expires_at_display(self, obj):
         if obj.expires_at:
             return format_html('{}', obj.expires_at.strftime('%b %d, %Y'))
         return format_html('<em>Permanent</em>')
     expires_at_display.short_description = 'Expires'
+    expires_at_display.admin_order_field = 'expires_at'
 
 
 @admin.register(LoginAttempt)
 class LoginAttemptAdmin(admin.ModelAdmin):
+    """Read-only audit log of sign-in attempts. Never editable, only
+    superusers may prune it, so the trail stays trustworthy."""
+
     list_display = ('username', 'ip_address', 'success', 'failure_reason', 'locked_badge', 'locked_reason', 'attempted_at')
     list_filter = ('success', 'is_locked', 'attempted_at')
     search_fields = ('username', 'ip_address', 'failure_reason', 'locked_reason')
     readonly_fields = ('username', 'ip_address', 'user_agent', 'path', 'success', 'failure_reason', 'is_locked', 'locked_reason', 'attempted_at')
     ordering = ('-attempted_at',)
     date_hierarchy = 'attempted_at'
+    list_per_page = 50
+    empty_value_display = '—'
 
     def locked_badge(self, obj):
-        if obj.is_locked:
-            return format_html('<span style="background-color: #dc3545; color: white; padding: 3px 8px; border-radius: 3px; font-weight: bold;">Locked</span>')
-        return format_html('<span style="color: #6c757d;">—</span>')
+        return render_badge('Locked', 'danger') if obj.is_locked else '—'
     locked_badge.short_description = 'Locked'
+    locked_badge.admin_order_field = 'is_locked'
 
     def has_add_permission(self, request):
         return False
@@ -561,20 +667,32 @@ class LoginAttemptAdmin(admin.ModelAdmin):
     def has_change_permission(self, request, obj=None):
         return False
 
+    def has_delete_permission(self, request, obj=None):
+        return request.user.is_superuser
+
 
 @admin.register(PasswordHistory)
 class PasswordHistoryAdmin(admin.ModelAdmin):
+    """Read-only record of past password hashes, kept only to enforce
+    'no password reuse'. Never editable; deletion is superuser-only."""
+
     list_display = ('id', 'user_link', 'created_at')
     list_filter = ('created_at',)
     search_fields = ('user__username', 'user__email', 'user__first_name', 'user__last_name')
     readonly_fields = ('id', 'user', 'password', 'created_at')
     ordering = ('-created_at',)
     date_hierarchy = 'created_at'
+    list_per_page = 50
+    empty_value_display = '—'
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).select_related('user')
 
     def user_link(self, obj):
         url = reverse('admin:userManagement_user_change', args=[obj.user.id])
-        return format_html('<a href="{}">{}</a>', url, obj.user.get_full_name() or obj.user.username)
+        return render_link(url, obj.user.get_full_name() or obj.user.username)
     user_link.short_description = 'User'
+    user_link.admin_order_field = 'user__username'
 
     def has_add_permission(self, request):
         return False
@@ -582,25 +700,34 @@ class PasswordHistoryAdmin(admin.ModelAdmin):
     def has_change_permission(self, request, obj=None):
         return False
 
+    def has_delete_permission(self, request, obj=None):
+        return request.user.is_superuser
+
 
 @admin.register(MFAToken)
 class MFATokenAdmin(admin.ModelAdmin):
+    """Read-only record of issued MFA codes."""
+
     list_display = ('id', 'user_link', 'code', 'used', 'valid_badge', 'created_at')
     list_filter = ('used', 'created_at')
     search_fields = ('user__username', 'user__email', 'code')
     readonly_fields = ('id', 'user', 'code', 'created_at', 'used')
     ordering = ('-created_at',)
     date_hierarchy = 'created_at'
+    list_per_page = 50
+    empty_value_display = '—'
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).select_related('user')
 
     def user_link(self, obj):
         url = reverse('admin:userManagement_user_change', args=[obj.user.id])
-        return format_html('<a href="{}">{}</a>', url, obj.user.get_full_name() or obj.user.username)
+        return render_link(url, obj.user.get_full_name() or obj.user.username)
     user_link.short_description = 'User'
+    user_link.admin_order_field = 'user__username'
 
     def valid_badge(self, obj):
-        if obj.is_valid():
-            return format_html('<span style="background-color:#198754;color:white;padding:3px 8px;border-radius:3px;font-weight:bold;">Valid</span>')
-        return format_html('<span style="background-color:#dc3545;color:white;padding:3px 8px;border-radius:3px;font-weight:bold;">Expired</span>')
+        return render_badge('Valid', 'success') if obj.is_valid() else render_badge('Expired', 'danger')
     valid_badge.short_description = 'Status'
 
     def has_add_permission(self, request):
@@ -609,20 +736,31 @@ class MFATokenAdmin(admin.ModelAdmin):
     def has_change_permission(self, request, obj=None):
         return False
 
+    def has_delete_permission(self, request, obj=None):
+        return request.user.is_superuser
+
 
 @admin.register(MFAResendAttempt)
 class MFAResendAttemptAdmin(admin.ModelAdmin):
+    """Read-only record of MFA code resend attempts (rate-limit audit trail)."""
+
     list_display = ('id', 'user_link', 'attempt_number', 'created_at')
     list_filter = ('attempt_number', 'created_at')
     search_fields = ('user__username', 'user__email')
     readonly_fields = ('id', 'user', 'attempt_number', 'created_at')
     ordering = ('-created_at',)
     date_hierarchy = 'created_at'
+    list_per_page = 50
+    empty_value_display = '—'
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).select_related('user')
 
     def user_link(self, obj):
         url = reverse('admin:userManagement_user_change', args=[obj.user.id])
-        return format_html('<a href="{}">{}</a>', url, obj.user.get_full_name() or obj.user.username)
+        return render_link(url, obj.user.get_full_name() or obj.user.username)
     user_link.short_description = 'User'
+    user_link.admin_order_field = 'user__username'
 
     def has_add_permission(self, request):
         return False
@@ -630,9 +768,15 @@ class MFAResendAttemptAdmin(admin.ModelAdmin):
     def has_change_permission(self, request, obj=None):
         return False
 
+    def has_delete_permission(self, request, obj=None):
+        return request.user.is_superuser
+
 
 @admin.register(TrustedDevice)
 class TrustedDeviceAdmin(admin.ModelAdmin):
+    """Devices a user has chosen to trust past MFA. Read-only except for
+    the bulk 'revoke' action; deletion is superuser-only."""
+
     list_display = ('id', 'user_link', 'ip_address', 'valid_badge', 'created_at', 'expires_at', 'is_revoked')
     list_filter = ('is_revoked', 'created_at')
     search_fields = ('user__username', 'user__email', 'ip_address', 'user_agent')
@@ -640,20 +784,33 @@ class TrustedDeviceAdmin(admin.ModelAdmin):
     ordering = ('-created_at',)
     date_hierarchy = 'created_at'
     actions = ['revoke_selected']
+    list_per_page = 50
+    empty_value_display = '—'
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).select_related('user')
 
     def user_link(self, obj):
         url = reverse('admin:userManagement_user_change', args=[obj.user.id])
-        return format_html('<a href="{}">{}</a>', url, obj.user.get_full_name() or obj.user.username)
+        return render_link(url, obj.user.get_full_name() or obj.user.username)
     user_link.short_description = 'User'
+    user_link.admin_order_field = 'user__username'
 
     def valid_badge(self, obj):
-        if obj.is_valid():
-            return format_html('<span style="background-color:#198754;color:white;padding:3px 8px;border-radius:3px;font-weight:bold;">Trusted</span>')
-        return format_html('<span style="background-color:#dc3545;color:white;padding:3px 8px;border-radius:3px;font-weight:bold;">Revoked/Expired</span>')
+        return render_badge('Trusted', 'success') if obj.is_valid() else render_badge('Revoked/Expired', 'danger')
     valid_badge.short_description = 'Status'
 
     def revoke_selected(self, request, queryset):
-        updated = queryset.filter(is_revoked=False).update(is_revoked=True)
+        updated = 0
+        for device in queryset.filter(is_revoked=False):
+            device.is_revoked = True
+            device.save(update_fields=['is_revoked'])
+            TrustAuditLog.objects.create(
+                user=device.user,
+                event=TrustAuditLog.REVOKED_ALL,
+                detail=f'device revoked by admin {request.user.username} (admin action)',
+            )
+            updated += 1
         self.message_user(request, f'{updated} trusted device(s) revoked.', messages.SUCCESS)
     revoke_selected.short_description = 'Revoke selected trusted devices'
 
@@ -662,3 +819,6 @@ class TrustedDeviceAdmin(admin.ModelAdmin):
 
     def has_change_permission(self, request, obj=None):
         return False
+
+    def has_delete_permission(self, request, obj=None):
+        return request.user.is_superuser
