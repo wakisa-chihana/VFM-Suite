@@ -230,7 +230,10 @@ services:
     restart: unless-stopped
 
     ports:
+      # HTTP
       - "80:80"
+
+      # HTTPS
       - "443:443"
 
     volumes:
@@ -264,39 +267,41 @@ services:
 
 
       # --------------------------------------------------------
-      # SSL CERTIFICATE (kept updated automatically by certbot's
-      # deploy hook, which copies renewed files here)
-      #
-      # Host:
-      #   /etc/ssl/
-      #
-      # Container:
-      #   /etc/nginx/ssl/
-      # --------------------------------------------------------
-
-      - /etc/ssl/fullchain.pem:/etc/nginx/ssl/fullchain.pem:ro
-      - /etc/ssl/privkey.pem:/etc/nginx/ssl/privkey.pem:ro
-
-
-      # --------------------------------------------------------
       # LET'S ENCRYPT ACME WEBROOT
       #
-      # Host:
+      # HOST:
       #   /etc/letsencrypt/webroot/
       #
-      # Container:
+      # CONTAINER:
       #   /var/www/certbot/
       #
-      # Certbot creates:
-      #
+      # Certbot writes:
       #   /etc/letsencrypt/webroot/.well-known/acme-challenge/
       #
-      # Nginx serves it from:
-      #
+      # Nginx serves:
       #   /var/www/certbot/.well-known/acme-challenge/
       # --------------------------------------------------------
 
       - /etc/letsencrypt/webroot:/var/www/certbot:ro
+
+
+      # --------------------------------------------------------
+      # SSL CERTIFICATE
+      #
+      # HOST:
+      #   /etc/ssl/fullchain.pem
+      #   /etc/ssl/privkey.pem
+      #
+      # CONTAINER:
+      #   /etc/nginx/ssl/fullchain.pem
+      #   /etc/nginx/ssl/privkey.pem
+      #
+      # The Certbot deploy hook updates the host files
+      # automatically after successful issuance/renewal.
+      # --------------------------------------------------------
+
+      - /etc/ssl/fullchain.pem:/etc/nginx/ssl/fullchain.pem:ro
+      - /etc/ssl/privkey.pem:/etc/nginx/ssl/privkey.pem:ro
 
 
     depends_on:
@@ -305,18 +310,24 @@ services:
 
 
   # ============================================================
-  # CERTBOT — AUTOMATED LET'S ENCRYPT ISSUANCE + RENEWAL
+  # CERTBOT
   #
-  # Runs certbot renew every 12 hours (certbot itself only
-  # actually renews when within 30 days of expiry, so this is
-  # safe to run often). On every successful renewal, the
-  # deploy-hook.sh script copies the fresh cert into /etc/ssl,
-  # which nginx already reads from via its own volume mounts.
+  # Handles automatic Let's Encrypt renewal.
   #
-  # NOTE: this container only handles RENEWAL, not the very
-  # first issuance. Run the one-time issuance command manually
-  # first (see deployment notes) before this loop has anything
-  # to renew.
+  # Certificates are stored permanently under:
+  #
+  #   /etc/letsencrypt/
+  #
+  # The deploy hook copies the active certificate to:
+  #
+  #   /etc/ssl/fullchain.pem
+  #   /etc/ssl/privkey.pem
+  #
+  # Nginx reads those files.
+  #
+  # The certificate itself is valid for approximately 90 days.
+  # Certbot checks for renewal every 12 hours and only renews
+  # when renewal is required.
   # ============================================================
 
   certbot:
@@ -329,18 +340,65 @@ services:
     restart: unless-stopped
 
     volumes:
+
+      # --------------------------------------------------------
+      # LET'S ENCRYPT DATA
+      # --------------------------------------------------------
+
       - /etc/letsencrypt:/etc/letsencrypt
+
+
+      # --------------------------------------------------------
+      # ACME WEBROOT
+      # --------------------------------------------------------
+
       - /etc/letsencrypt/webroot:/var/www/certbot
-      - /etc/ssl:/etc/ssl
+
+
+      # --------------------------------------------------------
+      # SSL DESTINATION
+      #
+      # Deploy hook writes:
+      #
+      #   /etc/ssl/fullchain.pem
+      #   /etc/ssl/privkey.pem
+      # --------------------------------------------------------
+
+      - /etc/ssl:/etc/ssl:rw
+
+
+      # --------------------------------------------------------
+      # DEPLOY HOOK
+      # --------------------------------------------------------
+
       - ./certbot/deploy-hook.sh:/etc/letsencrypt/renewal-hooks/deploy/deploy-hook.sh:ro
 
-    entrypoint: >
-      sh -c "chmod +x /etc/letsencrypt/renewal-hooks/deploy/deploy-hook.sh;
-      trap exit TERM;
-      while :; do
-        certbot renew --webroot -w /var/www/certbot --quiet;
-        sleep 12h & wait $${!};
-      done"
+
+    entrypoint:
+      - /bin/sh
+      - -c
+
+    command:
+      - |
+        chmod +x /etc/letsencrypt/renewal-hooks/deploy/deploy-hook.sh
+
+        trap 'exit 0' TERM INT
+
+        while :; do
+          echo "Running Certbot renewal check..."
+
+          certbot renew \
+            --webroot \
+            -w /var/www/certbot \
+            --quiet
+
+          echo "Certbot renewal check completed."
+
+          sleep 12h &
+
+          wait $${!}
+        done
+
 
     depends_on:
       nginx:
