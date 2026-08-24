@@ -10,6 +10,7 @@ from decimal import Decimal
 from django.contrib import admin, messages
 from django.contrib.admin import SimpleListFilter
 from django.contrib.auth import get_user_model
+from django.db import transaction
 from django.db.models import Count, Q
 from django.db.models.deletion import ProtectedError
 from django.http import HttpResponse, HttpResponseRedirect
@@ -270,62 +271,185 @@ class TransactionValidityFilter(SimpleListFilter):
 
 @admin.action(description="Submit selected batches for approval")
 def action_submit(modeladmin, request, queryset):
-    n = queryset.filter(status=models.Batch.Status.DRAFT).update(
-        status=models.Batch.Status.PENDING_APPROVAL,
-        submitted_at=timezone.now(),
-    )
-    modeladmin.message_user(request, f"{n} batch(es) submitted for approval.")
+    """
+    Uses ``Batch.submit_for_approval()`` rather than a bulk ``.update()`` so
+    the parallel ``approval_workflow_state`` / ``processing_workflow_state``
+    fields stay in sync with ``status`` (a raw queryset update only touches
+    the column it's given, so it used to leave the workflow-state fields
+    stuck on their old value). Also writes a BatchAuditLog entry per batch,
+    matching how every other status change in this app is tracked.
+    """
+    submitted, skipped = 0, 0
+    for batch in queryset.filter(status=models.Batch.Status.DRAFT):
+        try:
+            with transaction.atomic():
+                batch.submit_for_approval(request.user)
+                models.BatchAuditLog.log_action(
+                    batch=batch,
+                    action=models.BatchAuditLog.Action.SUBMIT,
+                    performed_by=request.user,
+                    ip_address=request.META.get("REMOTE_ADDR"),
+                    user_agent=request.META.get("HTTP_USER_AGENT", "")[:500],
+                    details={"source": "admin_bulk_action"},
+                )
+            submitted += 1
+        except ValueError:
+            skipped += 1
+    msg = f"{submitted} batch(es) submitted for approval."
+    if skipped:
+        msg += f" {skipped} skipped (not in Draft status)."
+    modeladmin.message_user(request, msg)
 
 
-@admin.action(description="Approve selected batches")
+@admin.action(description="Approve selected batches (admin override)")
 def action_approve(modeladmin, request, queryset):
-    n = queryset.filter(status=models.Batch.Status.PENDING_APPROVAL).update(
-        status=models.Batch.Status.APPROVED
-    )
-    modeladmin.message_user(request, f"{n} batch(es) approved.")
+    """
+    Calls ``Batch.approve()`` — the model's own docstring flags this as the
+    "admin override" path that deliberately bypasses the T24 auto-submission
+    gate normally driven by ``update_approval_status()`` (group approvals ->
+    atomic claim -> ``t24_submission_queued_at`` -> Celery task). A bulk
+    ``.update(status=APPROVED)`` did the same status flip but silently, with
+    no warning that T24 submission would NOT be queued — a batch could sit
+    "Approved" forever without the money ever being sent. We surface that
+    explicitly via a warning-level message instead.
+    """
+    approved, skipped = 0, 0
+    for batch in queryset.filter(
+        status__in=[models.Batch.Status.PENDING_APPROVAL, models.Batch.Status.PROCESSING]
+    ):
+        try:
+            with transaction.atomic():
+                batch.approve(request.user)
+                models.BatchAuditLog.log_action(
+                    batch=batch,
+                    action=models.BatchAuditLog.Action.APPROVE,
+                    performed_by=request.user,
+                    ip_address=request.META.get("REMOTE_ADDR"),
+                    user_agent=request.META.get("HTTP_USER_AGENT", "")[:500],
+                    details={
+                        "source": "admin_bulk_action",
+                        "note": "Direct admin override — T24 submission was NOT auto-queued.",
+                    },
+                )
+            approved += 1
+        except ValueError:
+            skipped += 1
+    msg = f"{approved} batch(es) approved directly. T24 submission was NOT queued — do that separately if needed."
+    if skipped:
+        msg += f" {skipped} skipped (wrong status)."
+    modeladmin.message_user(request, msg, level=messages.WARNING if approved else messages.INFO)
 
 
 @admin.action(description="Reject selected batches")
 def action_reject(modeladmin, request, queryset):
-    n = queryset.filter(status=models.Batch.Status.PENDING_APPROVAL).update(
-        status=models.Batch.Status.REJECTED
-    )
-    modeladmin.message_user(request, f"{n} batch(es) rejected.")
+    rejected, skipped = 0, 0
+    for batch in queryset.filter(
+        status__in=[models.Batch.Status.PENDING_APPROVAL, models.Batch.Status.PROCESSING]
+    ):
+        try:
+            with transaction.atomic():
+                batch.reject(request.user)
+                models.BatchAuditLog.log_action(
+                    batch=batch,
+                    action=models.BatchAuditLog.Action.REJECT,
+                    performed_by=request.user,
+                    ip_address=request.META.get("REMOTE_ADDR"),
+                    user_agent=request.META.get("HTTP_USER_AGENT", "")[:500],
+                    details={"source": "admin_bulk_action"},
+                )
+            rejected += 1
+        except ValueError:
+            skipped += 1
+    msg = f"{rejected} batch(es) rejected."
+    if skipped:
+        msg += f" {skipped} skipped (wrong status)."
+    modeladmin.message_user(request, msg)
 
 
-@admin.action(description="Process selected batches")
+@admin.action(description="Mark selected approved batches as processed")
 def action_process(modeladmin, request, queryset):
-    n = queryset.filter(status=models.Batch.Status.APPROVED).update(
-        status=models.Batch.Status.PROCESSED,
-        processed_at=timezone.now(),
-    )
-    modeladmin.message_user(request, f"{n} batch(es) processed.")
+    processed, skipped = 0, 0
+    for batch in queryset.filter(status=models.Batch.Status.APPROVED):
+        try:
+            with transaction.atomic():
+                batch.process_batch(request.user)
+                models.BatchAuditLog.log_action(
+                    batch=batch,
+                    action=models.BatchAuditLog.Action.PROCESS,
+                    performed_by=request.user,
+                    ip_address=request.META.get("REMOTE_ADDR"),
+                    user_agent=request.META.get("HTTP_USER_AGENT", "")[:500],
+                    details={"source": "admin_bulk_action"},
+                )
+            processed += 1
+        except ValueError:
+            skipped += 1
+    msg = f"{processed} batch(es) marked processed."
+    if skipped:
+        msg += f" {skipped} skipped (not Approved)."
+    modeladmin.message_user(request, msg)
 
 
 @admin.action(description="Cancel selected batches")
 def action_cancel(modeladmin, request, queryset):
-    n = queryset.exclude(status=models.Batch.Status.PROCESSED).update(
-        status=models.Batch.Status.CANCELLED
-    )
-    modeladmin.message_user(request, f"{n} batch(es) cancelled.")
+    cancelled = 0
+    for batch in queryset.exclude(
+        status__in=[models.Batch.Status.PROCESSED, models.Batch.Status.CANCELLED]
+    ):
+        with transaction.atomic():
+            previous_status = batch.status
+            batch.status = models.Batch.Status.CANCELLED
+            batch.approval_workflow_state = models.Batch.ApprovalWorkflowState.CANCELLED
+            batch.save(update_fields=["status", "approval_workflow_state", "updated_at"])
+            models.BatchAuditLog.log_action(
+                batch=batch,
+                action=models.BatchAuditLog.Action.CANCEL,
+                performed_by=request.user,
+                ip_address=request.META.get("REMOTE_ADDR"),
+                user_agent=request.META.get("HTTP_USER_AGENT", "")[:500],
+                previous_state={"status": previous_status},
+                new_state={"status": models.Batch.Status.CANCELLED},
+                details={"source": "admin_bulk_action"},
+            )
+        cancelled += 1
+    modeladmin.message_user(request, f"{cancelled} batch(es) cancelled.")
 
 
-@admin.action(description="Delete selected batches and all related batch records")
 def delete_batch_tree(batch):
-    batch.comments.all().delete()
-    batch.audit_logs.all().delete()
-    batch.supporting_documents.all().delete()
-    batch.t24_submissions.all().delete()
-    batch.approval_groups.all().delete()
-    batch.transactions.all().delete()
-    batch.delete()
+    """
+    Bulk-delete every child relation before deleting the batch itself.
+
+    Every child model's FK to ``Batch`` is ``on_delete=CASCADE``, so
+    Django's own delete collector would eventually reach the same rows —
+    but for a batch with a large CSV (thousands of transactions and T24
+    result rows), letting the collector walk the whole object graph in
+    Python is slow and memory-heavy. One bulk ``DELETE ... WHERE batch_id
+    = ...`` per relation is far cheaper. Wrapped in a transaction so a
+    failure partway through rolls back instead of leaving the batch
+    half-deleted.
+    """
+    with transaction.atomic():
+        batch.comments.all().delete()
+        batch.notifications.all().delete()
+        batch.audit_logs.all().delete()
+        batch.supporting_documents.all().delete()
+        batch.t24_result_records.all().delete()
+        batch.t24_submissions.all().delete()
+        batch.approval_groups.all().delete()
+        batch.transactions.all().delete()
+        batch.delete()
 
 
+@admin.action(description="Force delete selected batches and ALL related records (irreversible)")
 def action_force_delete_batches(modeladmin, request, queryset):
     count = queryset.count()
     for batch in queryset:
         delete_batch_tree(batch)
-    modeladmin.message_user(request, f"{count} batch(es) and their related records were deleted.")
+    modeladmin.message_user(
+        request,
+        f"{count} batch(es) and their related records were permanently deleted.",
+        level=messages.WARNING,
+    )
 
 
 @admin.action(description="Download CSV files for selected batches (.zip)")
@@ -508,15 +632,21 @@ class BatchAdmin(admin.ModelAdmin):
         "total_amount_display",
         "validation_summary",
         "status_display",
+        "t24_status_display",
         "approval_progress_display",
         "created_at",
     ]
-    list_filter = ["status", "payment_type", "created_at", ApprovalStatusFilter]
+    list_filter = [
+        "status", "payment_type", "approval_workflow_state",
+        "processing_workflow_state", "created_at", ApprovalStatusFilter,
+    ]
     search_fields = ["reference_number", "name", "description", "created_by__username"]
+    search_help_text = "Search by reference number, batch name, description, or creator's username."
     readonly_fields = [
         "reference_number", "created_at", "updated_at", "submitted_at",
         "processed_at", "file_hash", "file_info_display",
         "total_amount_display", "file_size_display",
+        "t24_submission_queued_at", "t24_submitted_at",
     ]
     inlines = [
         BatchTransactionInline,
@@ -548,10 +678,26 @@ class BatchAdmin(admin.ModelAdmin):
         }),
         ("Lifecycle", {
             "fields": (
-                "status", "created_by", "created_at",
-                "submitted_at", "processed_at", "updated_at",
+                "status", "approval_workflow_state", "processing_workflow_state",
+                "created_by", "created_at", "submitted_at", "processed_at", "updated_at",
             ),
             "classes": ("wide",),
+        }),
+        ("Approval reminders", {
+            "fields": ("approval_reminder_count", "last_approval_reminder_sent_at"),
+            "classes": ("collapse",),
+        }),
+        ("T24 integration", {
+            # These were previously invisible in admin, which made it hard
+            # to see *why* a batch was stuck (e.g. retrying against T24, or
+            # failed with a specific error) without digging into the DB or
+            # the BatchT24Submission audit trail directly.
+            "fields": (
+                "t24_csv_filename", "t24_submission_queued_at", "t24_submitted_at",
+                "t24_retry_count", "t24_next_retry_at",
+                "t24_last_error", "t24_last_error_at",
+            ),
+            "classes": ("wide", "collapse"),
         }),
     )
 
@@ -611,6 +757,26 @@ class BatchAdmin(admin.ModelAdmin):
     @admin.display(description="Status", ordering="status")
     def status_display(self, obj):
         return pill(obj.get_status_display(), STATUS_COLORS.get(obj.status, "#6b7280"))
+
+    @admin.display(description="T24")
+    def t24_status_display(self, obj):
+        """
+        At-a-glance T24 health: surfaces retry count and the last error
+        without opening the change form. This is the fastest way for
+        support staff to spot a batch stuck in a retry loop.
+        """
+        if obj.t24_retry_count:
+            tooltip = obj.t24_last_error or "No error message recorded"
+            return format_html(
+                '<span title="{}">{}</span>',
+                tooltip,
+                pill(f"Retry {obj.t24_retry_count}", "#dc2626", size=10),
+            )
+        if obj.t24_submitted_at:
+            return dot("#059669", "Submitted")
+        if obj.t24_submission_queued_at:
+            return dot("#d97706", "Queued")
+        return mark_safe('<span style="color:#9ca3af;">—</span>')
 
     @admin.display(description="Approvals")
     def approval_progress_display(self, obj):
@@ -778,6 +944,14 @@ class BatchApprovalMemberAdmin(AllowBatchTestDeleteMixin, admin.ModelAdmin):
         "approved_at_display",
         "delegation_display",
     ]
+    # BatchApprovalMember.title (used by member_title below) does its own
+    # DB query per row (a UserRole lookup, with an exception-guarded
+    # fallback to user.roles.first()) — it can't be select_related'd away
+    # since it's a cross-app property, not an FK on this model. Keeping
+    # the page size modest bounds the resulting N+1 query fan-out; if this
+    # list grows large, consider dropping member_title from list_display
+    # and only showing it on the change form.
+    list_per_page = 25
     list_filter   = ["has_approved"]
     search_fields = [
         "user__username", "user__first_name", "user__last_name",
@@ -1020,6 +1194,28 @@ class BatchCommentAdmin(BatchLinkMixin, AllowBatchTestDeleteMixin, admin.ModelAd
     search_fields = ["comment", "batch__reference_number", "user__username"]
     list_select_related = ["batch", "user", "parent"]
     readonly_fields = ["created_at", "updated_at", "edited_at"]
+    # mentioned_users is a ManyToManyField that had no admin exposure at
+    # all before — filter_horizontal makes it usable instead of a giant
+    # unfiltered multi-select.
+    filter_horizontal = ["mentioned_users"]
+    fieldsets = (
+        ("Comment", {
+            "fields": ("batch", "user", "comment", "parent", "mentioned_users"),
+            "classes": ("wide",),
+        }),
+        ("Edit history", {
+            "fields": ("edited_by", "edited_at"),
+            "classes": ("collapse",),
+        }),
+        ("Moderation", {
+            "fields": ("is_deleted", "deleted_by", "deleted_at"),
+            "classes": ("collapse",),
+        }),
+        ("Timestamps", {
+            "fields": ("created_at", "updated_at"),
+            "classes": ("collapse",),
+        }),
+    )
 
     def get_queryset(self, request):
         return super().get_queryset(request).annotate(
@@ -1346,3 +1542,98 @@ class BatchNotificationAdmin(BatchLinkMixin, AllowBatchTestDeleteMixin, admin.Mo
     @admin.display(description="Read", boolean=True, ordering="is_read")
     def read_display(self, obj):
         return obj.is_read
+
+
+@admin.register(models.EmailOutbox)
+class EmailOutboxAdmin(admin.ModelAdmin):
+    """
+    Admin for the durable email outbox.
+
+    This model existed with no admin registration at all — meaning a
+    failed notification email (SMTP error, bad recipient, etc.) was
+    completely invisible anywhere in the UI. You'd have to query the DB
+    directly to find out why someone never got a "batch approved" email.
+    Registering it gives ops visibility into ``retry_count`` / ``last_error``
+    and a one-click way to force a retry outside Celery beat's normal
+    backoff schedule.
+    """
+
+    list_display = [
+        "category", "recipient", "subject_truncated", "status_display",
+        "retry_display", "send_after", "sent_at", "created_at",
+    ]
+    list_filter = ["status", "category", "created_at"]
+    search_fields = ["recipient", "subject", "category", "last_error"]
+    search_help_text = "Search by recipient, subject, category, or error text."
+    date_hierarchy = "created_at"
+    list_per_page = 50
+    actions = ["action_retry_now"]
+    readonly_fields = [
+        "id", "category", "recipient", "subject", "from_email", "reply_to",
+        "headers_display", "html_body_display", "text_body_display",
+        "retry_count", "last_error_display", "sent_at", "created_at",
+    ]
+    fieldsets = (
+        ("Message", {
+            "fields": ("id", "category", "recipient", "subject", "from_email", "reply_to"),
+        }),
+        ("Body", {
+            "fields": ("text_body_display", "html_body_display", "headers_display"),
+            "classes": ("wide", "collapse"),
+        }),
+        ("Delivery", {
+            "fields": (
+                "status", "send_after", "sent_at",
+                "retry_count", "max_retries", "last_error_display", "created_at",
+            ),
+            "classes": ("wide",),
+        }),
+    )
+
+    def has_add_permission(self, request):
+        # System-generated only — nothing sensible for a human to hand-craft here.
+        return False
+
+    @admin.display(description="Subject")
+    def subject_truncated(self, obj):
+        return (obj.subject[:60] + "…") if len(obj.subject) > 60 else obj.subject
+
+    @admin.display(description="Status", ordering="status")
+    def status_display(self, obj):
+        return pill(obj.get_status_display(), STATUS_COLORS.get(obj.status, "#6b7280"))
+
+    @admin.display(description="Retries", ordering="retry_count")
+    def retry_display(self, obj):
+        color = "#dc2626" if obj.retry_count >= obj.max_retries else "#d97706" if obj.retry_count else "#9ca3af"
+        return format_html('<span style="color:{};">{} / {}</span>', color, obj.retry_count, obj.max_retries)
+
+    @admin.display(description="Last error")
+    def last_error_display(self, obj):
+        return code_block(obj.last_error, bg="#fef2f2", border="#fecaca", max_height=160)
+
+    @admin.display(description="HTML body")
+    def html_body_display(self, obj):
+        # Rendered as escaped text, not live HTML — we don't want tracking
+        # pixels/remote images firing or markup rendering inside admin.
+        return code_block(obj.html_body, max_height=300)
+
+    @admin.display(description="Text body")
+    def text_body_display(self, obj):
+        return code_block(obj.text_body, max_height=200)
+
+    @admin.display(description="Headers")
+    def headers_display(self, obj):
+        if not obj.headers:
+            return "—"
+        return code_block(json.dumps(obj.headers, indent=2), max_height=160)
+
+    @admin.action(description="Retry now (reset to Pending, clear backoff)")
+    def action_retry_now(self, request, queryset):
+        n = queryset.filter(status=models.EmailOutbox.Status.FAILED).update(
+            status=models.EmailOutbox.Status.PENDING,
+            send_after=timezone.now(),
+        )
+        self.message_user(
+            request,
+            f"{n} email(s) reset to Pending — will be retried on the next Celery beat run.",
+        )
