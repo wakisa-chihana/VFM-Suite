@@ -55,8 +55,11 @@ jobs:
       # media/     = uploaded files
       # runtime/   = runtime information
       # logs/      = application/service logs
-      # ssl/       = TLS certificates/private key
       # .git/      = repository metadata
+      #
+      # NOTE: TLS certificates now live at /etc/ssl on the host
+      # (managed by certbot's deploy hook), not under this
+      # project directory, so 'ssl/' is no longer excluded here.
       #
       - name: Sync checkout into /opt/systems/vfm-suite
         run: |
@@ -67,7 +70,6 @@ jobs:
             --exclude 'media/' \
             --exclude 'runtime/' \
             --exclude 'logs/' \
-            --exclude 'ssl/' \
             --exclude '.git/' \
             "$GITHUB_WORKSPACE"/ /opt/systems/vfm-suite/
 
@@ -79,7 +81,6 @@ jobs:
           echo "  media/"
           echo "  runtime/"
           echo "  logs/"
-          echo "  ssl/"
           echo "  .git/"
 
       # ============================================================
@@ -97,7 +98,7 @@ jobs:
           docker compose version
 
           ENV_FILE="/opt/systems/vfm-suite/env/.env"
-          SSL_DIR="/opt/systems/vfm-suite/ssl"
+          SSL_DIR="/etc/ssl"
 
           # --------------------------------------------------------
           # Environment file
@@ -191,8 +192,7 @@ jobs:
             media \
             runtime/celerybeat \
             logs/nginx \
-            logs/clamav \
-            ssl
+            logs/clamav
 
           echo "Runtime directories verified."
 
@@ -209,13 +209,10 @@ jobs:
           echo "Runtime ownership verified."
 
           # --------------------------------------------------------
-          # Protect private key permissions.
+          # NOTE: TLS certificate permissions at /etc/ssl are
+          # managed by certbot's deploy hook on issuance/renewal,
+          # not by this workflow.
           # --------------------------------------------------------
-
-          chmod 600 ssl/privkey.pem
-          chmod 644 ssl/fullchain.pem
-
-          echo "TLS certificate permissions verified."
 
       # ============================================================
       # VALIDATE DOCKER COMPOSE
