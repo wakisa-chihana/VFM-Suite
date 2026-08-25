@@ -260,9 +260,11 @@ class UserAdmin(DjangoUserAdmin):
         return custom_urls + urls
 
     def get_form(self, request, obj=None, **kwargs):
-        # Pass the current request into UserChangeForm so it can tell
-        # whether the logged-in user is a superuser.
         FormClass = super().get_form(request, obj, **kwargs)
+
+        if not issubclass(FormClass, UserChangeForm):
+            # add form (UserCreationForm) doesn't accept `request`
+            return FormClass
 
         class RequestAwareForm(FormClass):
             def __init__(self, *args, **kw):
