@@ -573,12 +573,12 @@ TRUSTED_DEVICE_EXPIRY_HOURS = int(
 
 SESSION_COOKIE_NAME = os.environ.get(
     "SESSION_COOKIE_NAME",
-    "vfm_suite_sessionid",
+    "sessionid",
 )
 
 CSRF_COOKIE_NAME = os.environ.get(
     "CSRF_COOKIE_NAME",
-    "vfm_suite_csrftoken",
+    "csrftoken",
 )
 
 # Django session cookie security.
