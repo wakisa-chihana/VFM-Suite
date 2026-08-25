@@ -8,9 +8,9 @@ from django.test import RequestFactory, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from .admin import UserCreationForm
+from .admin import UserAdmin, UserCreationForm
 from .mfa import grant_trusted_device, is_device_trusted, issue_mfa_token
-from .modelsComponents.Audit import TRUSTED_DEVICE_COOKIE_NAME, TrustedDevice, _trusted_device_expiry_hours
+from .modelsComponents.Audit import LoginAttempt, TRUSTED_DEVICE_COOKIE_NAME, TrustedDevice, _trusted_device_expiry_hours
 
 
 @override_settings(ALLOWED_HOSTS=['testserver', 'example.com'])
@@ -181,6 +181,44 @@ class SigninSecurityTests2(TestCase):
 
         self.assertRedirects(response, reverse('mfa_verify'), fetch_redirect_response=False)
         self.assertEqual(self.client.session['mfa_next_url'], reverse('vfmSuite_home'))
+
+    def test_admin_unlock_allows_existing_password_after_lockout(self):
+        LoginAttempt.objects.bulk_create([
+            LoginAttempt(
+                username=self.user.username,
+                success=False,
+                failure_reason='invalid_credentials',
+            )
+            for _ in range(3)
+        ])
+        self.user.is_locked = True
+        self.user.save(update_fields=['is_locked'])
+
+        self.user.is_locked = False
+        admin_user = get_user_model().objects.create_superuser(
+            username='unlock-admin',
+            email='unlock-admin@example.com',
+            first_name='Unlock',
+            last_name='Admin',
+            password='StrongPass123!',
+        )
+        request = RequestFactory().post('/admin/')
+        request.user = admin_user
+        UserAdmin(get_user_model(), None).save_model(
+            request,
+            self.user,
+            mock.Mock(),
+            change=True,
+        )
+
+        response = self.client.post(reverse('signin'), {
+            'username': self.user.username,
+            'password': 'correct-horse-battery-staple',
+        })
+
+        self.assertRedirects(response, reverse('mfa_verify'), fetch_redirect_response=False)
+        self.user.refresh_from_db()
+        self.assertFalse(self.user.is_locked)
 
     def test_signin_allows_local_next_url(self):
         response = self.client.post(reverse('signin'), {

@@ -372,12 +372,23 @@ class UserAdmin(DjangoUserAdmin):
 
         # Detect account being locked so we can revoke trusted devices
         being_locked = False
+        being_unlocked = False
+        original_username = obj.username
         if change and obj.pk:
-            original = User.objects.filter(pk=obj.pk).values('is_locked').first()
-            if original and not original['is_locked'] and obj.is_locked:
-                being_locked = True
+            original = User.objects.filter(pk=obj.pk).values('username', 'is_locked').first()
+            if original:
+                being_locked = not original['is_locked'] and obj.is_locked
+                being_unlocked = original['is_locked'] and not obj.is_locked
+                original_username = original['username']
 
         super().save_model(request, obj, form, change)
+
+        if being_unlocked:
+            LoginAttempt.objects.filter(
+                username__in={original_username, obj.username},
+                success=False,
+                failure_reason='invalid_credentials',
+            ).update(failure_reason='invalid_credentials_cleared')
 
         if is_new_user and plain_password:
             try:
