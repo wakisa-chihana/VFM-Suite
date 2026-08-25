@@ -323,6 +323,14 @@ class UserAdmin(DjangoUserAdmin):
                             event=TrustAuditLog.REVOKED_ALL,
                             detail=f'password reset by admin {request.user.username}',
                         )
+                        # Clear failed-login history so the lockout check in
+                        # _authenticate_signin_request doesn't immediately
+                        # re-lock the account on the user's next signin attempt.
+                        LoginAttempt.objects.filter(
+                            username=user.username,
+                            success=False,
+                            failure_reason='invalid_credentials',
+                        ).update(failure_reason='invalid_credentials_cleared')
                 except Exception:
                     logger.exception('Password reset failed for user=%s (admin=%s)', user.pk, request.user.pk)
                     self.message_user(request, 'Something went wrong while resetting the password. No changes were saved.', level=messages.ERROR)
