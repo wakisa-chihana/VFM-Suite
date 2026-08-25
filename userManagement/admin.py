@@ -307,7 +307,7 @@ class UserAdmin(DjangoUserAdmin):
             return HttpResponseRedirect(reverse('admin:userManagement_user_changelist'))
 
         if request.method == 'POST':
-            form = NoReuseSetPasswordForm(user, request.POST)
+            form = SetPasswordForm(user, request.POST)
             if form.is_valid():
                 plain_password = form.cleaned_data.get('new_password1')
                 try:
@@ -338,7 +338,7 @@ class UserAdmin(DjangoUserAdmin):
                 return HttpResponseRedirect(reverse('admin:userManagement_user_change', args=[object_id]))
             self.message_user(request, 'Failed to set password.', level=messages.ERROR)
         else:
-            form = NoReuseSetPasswordForm(user)
+            form = SetPasswordForm(user)
 
         context = dict(
             self.admin_site.each_context(request),
