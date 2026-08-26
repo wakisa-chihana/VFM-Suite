@@ -35,6 +35,14 @@
     background-clip: text;
   }
 
+  @keyframes cursorBlink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0; }
+  }
+  #typingCursor {
+    animation: cursorBlink 0.8s ease-in-out infinite;
+  }
+
   /* ── 3-D App card ────────────────────────────────────────────── */
   .app-card-3d {
     position: relative;
@@ -53,6 +61,7 @@
     transform-style: preserve-3d;
     transform: perspective(600px) rotateX(0deg) rotateY(0deg) translateZ(0px);
     transition: transform 0.18s ease, box-shadow 0.18s ease;
+    will-change: transform;
 
     /* layered shadow that gives depth */
     box-shadow:
@@ -60,6 +69,12 @@
       0 4px 8px rgba(0,0,0,0.06),
       0 8px 0px -4px rgba(0,0,0,0.05),      /* "floor" slab */
       0 9px 1px -4px rgba(0,0,0,0.08);       /* slab bottom edge */
+  }
+
+  /* visible keyboard focus (cards are links, need this for a11y) */
+  .app-card-3d:focus-visible {
+    outline: 2px solid var(--orange);
+    outline-offset: 3px;
   }
 
   /* bottom-edge accent that makes the card look extruded */
@@ -91,7 +106,7 @@
     opacity: 0.7;
   }
 
-  /* ── Hover: lift up and tilt ─────────────────────────────────── */
+  /* ── Hover: lift up and tilt (fallback for reduced-motion / no-JS tilt) ── */
   .app-card-3d:hover {
     transform: perspective(600px) rotateX(-4deg) rotateY(2deg) translateY(-6px) translateZ(8px);
     box-shadow:
@@ -174,12 +189,25 @@
     background: linear-gradient(160deg, rgba(245,240,255,0.92) 0%, rgba(255,255,255,0.95) 100%);
   }
 
+  /* ── App name (bold title above description) ───────────────────── */
+  .app-name {
+    font-size: 11px;
+    font-weight: 600;
+    color: #1f2937;
+    width: 100%;
+    text-align: center;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    margin-bottom: 2px;
+  }
+
   /* ── Label text ──────────────────────────────────────────────── */
   .app-label {
-    font-size: 10px;
+    font-size: 11px;
     color: #6b7280;
     width: 100%;
-    text-align: left;
+    text-align: center;
     line-height: 1.3;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -263,10 +291,10 @@
   .anim-search   { animation: riseUp 0.55s cubic-bezier(.22,1,.36,1) 0.24s forwards; opacity:0; }
   .anim-grid     { animation: popIn  0.65s cubic-bezier(.22,1,.36,1) 0.32s forwards; opacity:0; }
 
-  /* stagger cards */
+  /* stagger cards, capped so late items don't wait forever */
   .app-card-3d { opacity:0; animation: popIn 0.5s cubic-bezier(.22,1,.36,1) forwards; }
 
-  /* ── Empty state ─────────────────────────────────────────────── */
+  /* ── Empty / no-results state ───────────────────────────────── */
   .empty-state {
     display: flex;
     flex-direction: column;
@@ -276,6 +304,22 @@
     text-align: center;
     color: #9ca3af;
   }
+
+  #noSearchResults {
+    display: none;
+  }
+
+  /* ── Respect reduced-motion preference ─────────────────────── */
+  @media (prefers-reduced-motion: reduce) {
+    .anim-header, .anim-subtitle, .anim-viewall, .anim-search, .anim-grid,
+    .app-card-3d {
+      animation: none !important;
+      opacity: 1 !important;
+    }
+    .app-card-3d {
+      transition: none !important;
+    }
+  }
 </style>
 {% endblock %}
 
@@ -283,48 +327,106 @@
 <div class="dashboard-root max-w-7xl mx-auto px-4 py-8 sm:px-6 lg:px-8">
 
   <!-- ── Section header ── -->
-<div class="flex items-start justify-between mb-5">
-  <div class="anim-header">
-    <h1 class="welcome-heading font-normal text-gray-700">
-      Welcome back,
-      <span class="welcome-name font-semibold">{{ user.first_name|default:user.username }}</span>
-      <span class="inline-block ml-1 text-[15px]" id="greetingEmoji">👋</span>
-    </h1>
-    <div class="flex items-center gap-2 mt-0.5">
-      <p class="welcome-subtitle text-gray-400 anim-subtitle">
-        <span id="typingSubtitle"></span><span id="typingCursor" class="inline-block w-[2px] h-3 bg-orange-500 ml-0.5 align-middle animate-pulse"></span>
-      </p>
+  <div class="flex items-start justify-between mb-5">
+    <div class="anim-header">
+      <h1 class="welcome-heading font-normal text-gray-700">
+        Welcome back,
+        <span class="welcome-name font-semibold">{{ user.first_name|default:user.username }}</span>
+        <span class="inline-block ml-1 text-[15px]" aria-hidden="true">👋</span>
+      </h1>
+      <div class="flex items-center gap-2 mt-0.5">
+        <p class="welcome-subtitle text-gray-400 anim-subtitle">
+          <span id="typingSubtitle"></span><span id="typingCursor" class="inline-block w-[2px] h-3 bg-orange-500 ml-0.5 align-middle" aria-hidden="true"></span>
+        </p>
+      </div>
+    </div>
+    <a href="#" target="_blank" rel="noopener noreferrer"
+       class="anim-viewall text-xs font-medium text-orange-600 hover:text-orange-700
+              transition-all duration-200 flex items-center gap-1 group mt-0.5">
+      View all
+      <svg class="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-0.5"
+           viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <path d="M3 8h10M9 4l4 4-4 4"/>
+      </svg>
+    </a>
+  </div>
+
+  <!-- ── Search ── -->
+  <div class="w-full mt-8 px-1">
+    <div id="localAppSearchWrapper" class="mb-4 search-wrap anim-search" style="display:none;">
+      <div class="relative w-full max-w-md">
+        <label for="appSearch" class="sr-only">Search apps</label>
+        <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400"
+             viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <circle cx="11" cy="11" r="7"/><path d="m21 21-4.35-4.35"/>
+        </svg>
+        <input id="appSearch" type="text" placeholder="Search apps…" autocomplete="off" />
+        <button id="clearAppSearch" type="button" aria-label="Clear search"
+                class="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400
+                       hover:text-gray-600 transition-colors hidden text-xs">✕</button>
+      </div>
+    </div>
+
+    <!-- ── Apps container ── -->
+    <div class="apps-container anim-grid">
+      <!-- white blur blobs -->
+      <div aria-hidden="true" style="pointer-events:none;position:absolute;inset:0;overflow:hidden;border-radius:16px;z-index:0;">
+        <div style="position:absolute;top:-40px;left:-40px;width:220px;height:220px;background:white;border-radius:50%;filter:blur(48px);"></div>
+        <div style="position:absolute;bottom:-30px;right:-30px;width:180px;height:180px;background:white;border-radius:50%;filter:blur(40px);"></div>
+        <div style="position:absolute;top:30%;left:50%;transform:translateX(-50%);width:260px;height:120px;background:rgba(255, 255, 255, 0.607);border-radius:50%;filter:blur(36px);"></div>
+      </div>
+
+      <div style="position:relative;z-index:1;" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8 gap-4" id="appsGrid">
+
+        {% for app in apps %}
+        <a data-search="{{ app.name }} {{ app.description }}"
+           href="{% url app.url_name %}" target="_blank" rel="noopener noreferrer"
+           aria-label="{{ app.name }}"
+           class="app-card-3d accent-{{ app.accent|default:'orange' }}"
+           style="animation-delay: {% if forloop.counter0 < 10 %}{{ forloop.counter0 }}00ms{% else %}900ms{% endif %}">
+          <div class="app-icon-wrap"
+               {% if app.icon_type != 'image' %}style="background: {{ app.icon_bg }};"{% endif %}>
+            {% if app.icon_type == 'image' %}
+              <img src="{{ app.icon_image_url }}" alt="">
+            {% else %}
+              <i class="{{ app.icon }} text-white {{ app.icon_size|default:'text-lg' }}" aria-hidden="true"></i>
+            {% endif %}
+          </div>
+          <p class="app-name truncate">{{ app.name }}</p>
+          <span class="app-label">{{ app.description }}</span>
+        </a>
+        {% empty %}
+        <div class="col-span-full empty-state">
+          <div class="w-12 h-12 rounded-full bg-gray-100 flex items-center justify-center mb-3">
+            <i class="fas fa-box-open text-lg text-gray-400" aria-hidden="true"></i>
+          </div>
+          <p class="text-sm text-gray-500">No available apps.</p>
+        </div>
+        {% endfor %}
+
+        <!-- shown by JS when a search query matches nothing -->
+        <div id="noSearchResults" class="col-span-full empty-state">
+          <div class="w-12 h-12 rounded-full bg-gray-100 flex items-center justify-center mb-3">
+            <i class="fas fa-magnifying-glass text-lg text-gray-400" aria-hidden="true"></i>
+          </div>
+          <p class="text-sm text-gray-500">No apps match your search.</p>
+        </div>
+
+      </div>
     </div>
   </div>
-  <a href="#" target="_blank" rel="noopener noreferrer"
-     class="anim-viewall text-xs font-medium text-orange-600 hover:text-orange-700
-            transition-all duration-200 flex items-center gap-1 group mt-0.5">
-    View all
-    <svg class="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-0.5"
-         viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2">
-      <path d="M3 8h10M9 4l4 4-4 4"/>
-    </svg>
-  </a>
+
 </div>
 
-<style>
-  @keyframes cursorBlink {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0; }
-  }
-  #typingCursor {
-    animation: cursorBlink 0.8s ease-in-out infinite;
-  }
-</style>
-
 <script>
-(function() {
-  const subtitleEl = document.getElementById('typingSubtitle');
-  const cursorEl = document.getElementById('typingCursor');
-  const emojiEl = document.getElementById('greetingEmoji');
-  
-  // ── Rotating subtitle messages ──
-  const messages = [
+(function () {
+  'use strict';
+
+  // ── Rotating typing subtitle ──────────────────────────────────────
+  var subtitleEl = document.getElementById('typingSubtitle');
+  var cursorEl = document.getElementById('typingCursor');
+
+  var messages = [
     "Here's what's available for you today",
     "Your workspace is ready to go",
     "Let's make things happen today",
@@ -342,22 +444,18 @@
     "Power through your tasks today"
   ];
 
-  // ── Rotating emojis ──
-  const emojis = ['👋'];
-
-  // ── Time-based greetings ──
   function getTimeGreeting() {
-    const hour = new Date().getHours();
+    var hour = new Date().getHours();
     if (hour < 12) return 'morning';
     if (hour < 17) return 'afternoon';
     return 'evening';
   }
 
   function getTimeMessages() {
-    const greeting = getTimeGreeting();
-    const timeMessages = {
+    var greeting = getTimeGreeting();
+    var timeMessages = {
       morning: [
-        "Rise and shine  let's get started",
+        "Rise and shine — let's get started",
         "Fresh start to a productive day",
         "Morning! Your workspace is ready",
         "Early bird gets the workflow",
@@ -367,61 +465,57 @@
         "Power through your afternoon tasks",
         "Keep the momentum going",
         "Afternoon energy for your workflow",
-        "Halfway there stay focused",
+        "Halfway there — stay focused",
         "Your afternoon dashboard is live"
       ],
       evening: [
         "Wrapping up the day strong",
-        "Evening session let's finish well",
+        "Evening session — let's finish well",
         "Late night productivity mode",
         "Quiet hours, focused work",
         "End your day on a high note"
       ]
     };
-    return [...timeMessages[greeting], ...messages];
+    return timeMessages[greeting].concat(messages);
   }
 
-  let currentMessageIndex = 0;
-  let currentEmojiIndex = 0;
-  let isTyping = false;
-  let typingTimeout;
-  let pauseTimeout;
+  var currentMessageIndex = 0;
+  var isTyping = false;
+  var typingTimeout, pauseTimeout, refreshInterval;
+  var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   function typeMessage(message, callback) {
     if (isTyping) return;
     isTyping = true;
     subtitleEl.textContent = '';
-    cursorEl.style.display = 'inline-block';
-    
-    let charIndex = 0;
-    const speed = 40; // ms per character
-    const variance = 25; // random variance for natural feel
-    
+
+    var charIndex = 0;
+    var speed = 40;
+    var variance = 25;
+
     function typeChar() {
       if (charIndex < message.length) {
         subtitleEl.textContent += message.charAt(charIndex);
         charIndex++;
-        const delay = speed + (Math.random() * variance * 2 - variance);
+        var delay = speed + (Math.random() * variance * 2 - variance);
         typingTimeout = setTimeout(typeChar, delay);
       } else {
         isTyping = false;
-        // Keep cursor blinking after typing
-        typingTimeout = setTimeout(() => {
+        typingTimeout = setTimeout(function () {
           if (callback) callback();
-        }, 3000); // Pause before erasing
+        }, 3000);
       }
     }
-    
     typeChar();
   }
 
   function eraseMessage(callback) {
     if (isTyping) return;
     isTyping = true;
-    const text = subtitleEl.textContent;
-    let charIndex = text.length;
-    const speed = 20; // faster erasing
-    
+    var text = subtitleEl.textContent;
+    var charIndex = text.length;
+    var speed = 20;
+
     function eraseChar() {
       if (charIndex > 0) {
         subtitleEl.textContent = text.substring(0, charIndex - 1);
@@ -432,189 +526,138 @@
         if (callback) callback();
       }
     }
-    
     eraseChar();
   }
 
   function cycleMessages() {
-    const allMessages = getTimeMessages();
-    const message = allMessages[currentMessageIndex];
-    
-    // Update emoji
-    emojiEl.textContent = emojis[currentEmojiIndex];
-    currentEmojiIndex = (currentEmojiIndex + 1) % emojis.length;
-    
-    // Type new message
-    typeMessage(message, () => {
-      // After pause, erase and cycle to next
-      pauseTimeout = setTimeout(() => {
-        eraseMessage(() => {
+    var allMessages = getTimeMessages();
+    var message = allMessages[currentMessageIndex % allMessages.length];
+
+    typeMessage(message, function () {
+      pauseTimeout = setTimeout(function () {
+        eraseMessage(function () {
           currentMessageIndex = (currentMessageIndex + 1) % allMessages.length;
-          // Cycle every 5 minutes (300000ms) after erase completes
-          pauseTimeout = setTimeout(cycleMessages, 5000); // 5 second gap between messages
+          pauseTimeout = setTimeout(cycleMessages, 5000);
         });
       }, 3000);
     });
   }
 
-  // Start the cycle
-  setTimeout(cycleMessages, 1500);
-
-  // Refresh time-based messages every 5 minutes
-  setInterval(() => {
+  function stopSubtitleCycle() {
     clearTimeout(typingTimeout);
     clearTimeout(pauseTimeout);
-    isTyping = false;
-    subtitleEl.textContent = '';
-    currentMessageIndex = 0;
-    cycleMessages();
-  }, 300000); // 5 minutes = 300000ms
+    clearInterval(refreshInterval);
+  }
 
-  // Cleanup on page unload
-  window.addEventListener('beforeunload', () => {
-    clearTimeout(typingTimeout);
-    clearTimeout(pauseTimeout);
-  });
-})();
-</script>
+  if (subtitleEl && !reduceMotion) {
+    setTimeout(cycleMessages, 1500);
+    refreshInterval = setInterval(function () {
+      stopSubtitleCycle();
+      isTyping = false;
+      subtitleEl.textContent = '';
+      currentMessageIndex = 0;
+      setTimeout(cycleMessages, 1500);
+    }, 300000);
+  } else if (subtitleEl) {
+    // reduced motion: just show a static message, no typing animation
+    subtitleEl.textContent = getTimeMessages()[0];
+    if (cursorEl) cursorEl.style.display = 'none';
+  }
 
-  <!-- ── Search ── -->
-  <div class="w-full mt-8 px-1">
-    <div id="localAppSearchWrapper" class="mb-4 search-wrap anim-search" style="display:none;">
-      <div class="relative w-full max-w-md">
-        <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400"
-             viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-          <circle cx="11" cy="11" r="7"/><path d="m21 21-4.35-4.35"/>
-        </svg>
-        <input id="appSearch" type="text" placeholder="Search apps…" />
-        <button id="clearAppSearch"
-                class="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400
-                       hover:text-gray-600 transition-colors hidden text-xs">✕</button>
-      </div>
-    </div>
+  window.addEventListener('beforeunload', stopSubtitleCycle);
 
-    <!-- ── Apps container ── -->
-    <div class="apps-container anim-grid">
-      <!-- white blur blobs -->
-      <div aria-hidden="true" style="pointer-events:none;position:absolute;inset:0;overflow:hidden;border-radius:16px;z-index:0;">
-        <div style="position:absolute;top:-40px;left:-40px;width:220px;height:220px;background:white;border-radius:50%;filter:blur(48px);"></div>
-        <div style="position:absolute;bottom:-30px;right:-30px;width:180px;height:180px;background:white;border-radius:50%;filter:blur(40px);"></div>
-        <div style="position:absolute;top:30%;left:50%;transform:translateX(-50%);width:260px;height:120px;background:rgba(255, 255, 255, 0.607);border-radius:50%;filter:blur(36px);"></div>
-      </div>
-      <div style="position:relative;z-index:1;" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8 gap-4">
-
-        {% for app in apps %}
-
-        {% if app.slug == 'digital-system' %}
-        <a data-search="{{ app.name }} {{ app.description }}"
-           href="{% url app.url_name %}" target="_blank" rel="noopener noreferrer"
-           aria-label="Digital Reporting System"
-           class="app-card-3d accent-orange"
-           style="animation-delay: {{ forloop.counter0 }}00ms">
-          <div class="app-icon-wrap">
-            <img src="{% static 'vfmDigitalSystem/assets/app-icon/Digital-Reporting-System.jpg' %}"
-                 alt="Digital Reporting">
-          </div>
-          <span class="app-label">Digital reporting system</span>
-        </a>
-
-        {% elif app.slug == 'batch-processing' %}
-        <a data-search="{{ app.name }} {{ app.description }}"
-           href="{% url 'vfmBatchProcessing:dashboard' %}" target="_blank" rel="noopener noreferrer"
-           aria-label="Batch Processing"
-           class="app-card-3d accent-purple"
-           style="animation-delay: {{ forloop.counter0 }}00ms">
-          <div class="app-icon-wrap"
-               style="background: linear-gradient(135deg, #8b5cf6, #6d28d9);">
-            <i class="{{ app.icon }} text-white text-2xl"></i>
-          </div>
-          <span class="app-label">Batch processing</span>
-        </a>
-
-        {% else %}
-        <a data-search="{{ app.name }} {{ app.description }}"
-           href="{% url app.url_name %}" target="_blank" rel="noopener noreferrer"
-           class="app-card-3d accent-orange"
-           style="animation-delay: {{ forloop.counter0 }}00ms">
-          <div class="app-icon-wrap"
-               style="background: linear-gradient(135deg, #f97316, #ea580c);">
-            <i class="{{ app.icon }} text-white text-lg"></i>
-          </div>
-          <p class="text-[10px] font-semibold text-gray-800 w-full text-left truncate mb-0.5">{{ app.name }}</p>
-          <span class="app-label">{{ app.description }}</span>
-        </a>
-        {% endif %}
-
-        {% empty %}
-        <div class="col-span-full empty-state">
-          <div class="w-12 h-12 rounded-full bg-gray-100 flex items-center justify-center mb-3">
-            <i class="fas fa-box-open text-lg text-gray-400"></i>
-          </div>
-          <p class="text-sm text-gray-500">No available apps.</p>
-        </div>
-        {% endfor %}
-
-      </div></div>
-    </div>
-  </div>
-
-</div>
-
-<script>
-(function(){
+  // ── Search / filter ────────────────────────────────────────────────
   var headerInp = document.getElementById('topbarPageSearchInput');
   var localWrapper = document.getElementById('localAppSearchWrapper');
   var localInp = document.getElementById('appSearch');
   var clearBtn = document.getElementById('clearAppSearch');
   var inp = headerInp || localInp;
-  var tiles = Array.from(document.querySelectorAll('.grid a'));
+  var grid = document.getElementById('appsGrid');
+  var noResultsEl = document.getElementById('noSearchResults');
+  var tiles = grid ? Array.prototype.slice.call(grid.querySelectorAll('a.app-card-3d')) : [];
+  var debounceHandle;
 
-  // Show local search only if no topbar input
   if (!headerInp && localWrapper) localWrapper.style.display = 'block';
 
-  function update(q){
-    q = (q||'').toLowerCase().trim();
-    tiles.forEach(function(a){
-      var s = (a.dataset.search||'').toLowerCase();
+  function applyFilter(q) {
+    q = (q || '').toLowerCase().trim();
+    var visibleCount = 0;
+    tiles.forEach(function (a) {
+      var s = (a.dataset.search || '').toLowerCase();
       var show = !q || s.indexOf(q) !== -1;
       a.style.display = show ? '' : 'none';
+      if (show) visibleCount++;
     });
-    if(clearBtn) clearBtn.style.display = (inp === localInp && q) ? 'block' : 'none';
+    if (noResultsEl) {
+      noResultsEl.style.display = (q && visibleCount === 0) ? 'flex' : 'none';
+    }
+    if (clearBtn) clearBtn.style.display = (inp === localInp && q) ? 'block' : 'none';
   }
 
-  if(inp){
-    inp.addEventListener('input', function(e){ update(e.target.value); });
-    if(clearBtn && localInp){
-      clearBtn.addEventListener('click', function(){
-        localInp.value = ''; localInp.dispatchEvent(new Event('input')); localInp.focus();
+  function debouncedFilter(q) {
+    clearTimeout(debounceHandle);
+    debounceHandle = setTimeout(function () { applyFilter(q); }, 120);
+  }
+
+  if (inp) {
+    inp.addEventListener('input', function (e) { debouncedFilter(e.target.value); });
+    if (clearBtn && localInp) {
+      clearBtn.addEventListener('click', function () {
+        localInp.value = '';
+        applyFilter('');
+        localInp.focus();
       });
     }
-    document.addEventListener('keydown', function(e){
-      if((e.ctrlKey||e.metaKey) && e.key === 'k'){ e.preventDefault(); inp.focus(); }
+    document.addEventListener('keydown', function (e) {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+        e.preventDefault();
+        inp.focus();
+      }
     });
   }
 
-  // ── JS tilt on mousemove for richer 3D ─────────────────────────────────
-  document.querySelectorAll('.app-card-3d').forEach(function(card){
-    card.addEventListener('mousemove', function(e){
-      var rect = card.getBoundingClientRect();
-      var x = (e.clientX - rect.left) / rect.width  - 0.5;  // -0.5 to 0.5
-      var y = (e.clientY - rect.top)  / rect.height - 0.5;
-      var rx = -y * 14;   // up to ±7 deg X
-      var ry =  x * 10;   // up to ±5 deg Y
-      card.style.transform =
-        'perspective(600px) rotateX('+rx+'deg) rotateY('+ry+'deg) translateY(-6px) translateZ(8px)';
+  // ── JS tilt on mousemove, throttled with requestAnimationFrame ─────
+  if (!reduceMotion) {
+    tiles.forEach(function (card) {
+      var rect = null;
+      var pending = false;
+      var lastX = 0, lastY = 0;
+
+      card.addEventListener('mouseenter', function () {
+        rect = card.getBoundingClientRect();
+      });
+
+      card.addEventListener('mousemove', function (e) {
+        if (!rect) rect = card.getBoundingClientRect();
+        lastX = (e.clientX - rect.left) / rect.width - 0.5;
+        lastY = (e.clientY - rect.top) / rect.height - 0.5;
+
+        if (!pending) {
+          pending = true;
+          requestAnimationFrame(function () {
+            var rx = -lastY * 14;
+            var ry = lastX * 10;
+            card.style.transform =
+              'perspective(600px) rotateX(' + rx + 'deg) rotateY(' + ry + 'deg) translateY(-6px) translateZ(8px)';
+            pending = false;
+          });
+        }
+      });
+
+      card.addEventListener('mouseleave', function () {
+        rect = null;
+        card.style.transform = '';
+      });
+
+      card.addEventListener('mousedown', function () {
+        card.style.transform = 'perspective(600px) rotateX(2deg) rotateY(0deg) translateY(-1px)';
+      });
+
+      card.addEventListener('mouseup', function () {
+        card.style.transform = '';
+      });
     });
-    card.addEventListener('mouseleave', function(){
-      card.style.transform = '';
-    });
-    card.addEventListener('mousedown', function(){
-      card.style.transform = 'perspective(600px) rotateX(2deg) rotateY(0deg) translateY(-1px)';
-    });
-    card.addEventListener('mouseup', function(){
-      card.style.transform = '';
-    });
-  });
+  }
 })();
 </script>
 {% endblock %}
