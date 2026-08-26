@@ -1,5 +1,3 @@
-"""Idempotent registration for VFM Suite apps shown on the home page."""
-
 from __future__ import annotations
 
 import logging
