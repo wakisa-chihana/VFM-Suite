@@ -175,18 +175,10 @@
     border-radius: 12px;
   }
 
-  /* ── Orange accent variant ───────────────────────────────────── */
-  .app-card-3d.accent-orange { border-color: rgba(234,88,12,0.18); }
-  .app-card-3d.accent-orange:hover {
-    border-color: rgba(234,88,12,0.35);
-    background: linear-gradient(160deg, rgba(255,247,240,0.92) 0%, rgba(255,255,255,0.95) 100%);
-  }
-
-  /* ── Purple accent variant ───────────────────────────────────── */
-  .app-card-3d.accent-purple { border-color: rgba(124,58,237,0.18); }
-  .app-card-3d.accent-purple:hover {
-    border-color: rgba(124,58,237,0.35);
-    background: linear-gradient(160deg, rgba(245,240,255,0.92) 0%, rgba(255,255,255,0.95) 100%);
+  /* ── Card hover tint (gradient-agnostic, works for any app color) ── */
+  .app-card-3d:hover {
+    border-color: rgba(0,0,0,0.12);
+    background: linear-gradient(160deg, rgba(250,250,250,0.95) 0%, rgba(255,255,255,0.97) 100%);
   }
 
   /* ── App name (bold title above description) ───────────────────── */
@@ -382,15 +374,10 @@
         <a data-search="{{ app.name }} {{ app.description }}"
            href="{% url app.url_name %}" target="_blank" rel="noopener noreferrer"
            aria-label="{{ app.name }}"
-           class="app-card-3d accent-{{ app.accent|default:'orange' }}"
+           class="app-card-3d"
            style="animation-delay: {% if forloop.counter0 < 10 %}{{ forloop.counter0 }}00ms{% else %}900ms{% endif %}">
-          <div class="app-icon-wrap"
-               {% if app.icon_type != 'image' %}style="background: {{ app.icon_bg }};"{% endif %}>
-            {% if app.icon_type == 'image' %}
-              <img src="{{ app.icon_image_url }}" alt="">
-            {% else %}
-              <i class="{{ app.icon }} text-white {{ app.icon_size|default:'text-lg' }}" aria-hidden="true"></i>
-            {% endif %}
+          <div class="app-icon-wrap bg-gradient-to-br {{ app.color_from }} {{ app.color_to }}">
+            <i class="{{ app.icon }} text-white text-lg" aria-hidden="true"></i>
           </div>
           <p class="app-name truncate">{{ app.name }}</p>
           <span class="app-label">{{ app.description }}</span>
