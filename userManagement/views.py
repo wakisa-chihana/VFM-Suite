@@ -71,7 +71,12 @@ def _safe_next_url(request):
     }:
         return default_next_url
 
-    if path.startswith('/api/') or path.startswith('/vfmBatchProcessing/api/') or path.startswith('/vfmDigitalSystem/api/'):
+    api_prefixes = (
+        '/api',
+        '/vfmBatchProcessing/api',
+        '/vfmDigitalSystem/api',
+    )
+    if any(path == prefix or path.startswith(f"{prefix}/") for prefix in api_prefixes):
         return default_next_url
 
     if parsed.scheme or parsed.netloc:
