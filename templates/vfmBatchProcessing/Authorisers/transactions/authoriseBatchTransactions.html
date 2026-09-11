@@ -1084,7 +1084,7 @@
         border-radius: 0.75rem;
       }
 
-      .batch-header-panel .flex.items-start.justify-between {
+      .batch-header-panel > .flex {
         flex-direction: column;
         gap: 0.5rem;
         align-items: stretch;
@@ -1115,10 +1115,10 @@
       }
 
       /* Ensure filter selects stack and don't overflow */
-      .flex.items-center.gap-1.5 > .relative {
+      .mobile-batch-filters > .relative {
         min-width: 0;
       }
-      .flex.items-center.gap-1.5 .relative select {
+      .mobile-batch-filters .relative select {
         min-width: 0;
         width: 100%;
       }
@@ -1137,7 +1137,7 @@
       }
 
       /* Make stats cards stack more compactly */
-      .grid.grid-cols-2.sm\:grid-cols-3.xl\:grid-cols-7 {
+      .batch-header-panel .grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 0.5rem;
       }
@@ -3293,17 +3293,30 @@
       window.closeAuthPopover = closeAuthPopover;
 
       function positionPopover(trigger, popover, arrow) {
-        popover.style.width = '280px';
+        const viewportPadding = 8;
+        const desiredWidth = Math.min(280, Math.max(260, window.innerWidth - (viewportPadding * 2)));
+        const popoverWidth = desiredWidth;
+
+        popover.style.boxSizing = 'border-box';
+        popover.style.width = `${popoverWidth}px`;
+        popover.style.maxWidth = `calc(100vw - ${viewportPadding * 2}px)`;
+
         const triggerRect = trigger.getBoundingClientRect();
-        const popoverWidth = 280, gap = 6;
-        let left = triggerRect.left + (triggerRect.width / 2) - (popoverWidth / 2);
+        const gap = 6;
+        const triggerCenterX = triggerRect.left + (triggerRect.width / 2);
+        let left = triggerCenterX - (popoverWidth / 2);
         let top = triggerRect.bottom + gap;
-        if (left < 8) left = 8;
-        if (left + popoverWidth > window.innerWidth - 8) left = window.innerWidth - popoverWidth - 8;
+
+        if (left < viewportPadding) left = viewportPadding;
+        if (left + popoverWidth > window.innerWidth - viewportPadding) {
+          left = window.innerWidth - popoverWidth - viewportPadding;
+        }
+
         popover.style.left = `${left}px`;
         popover.style.top = `${top}px`;
+
         const popoverHeight = popover.offsetHeight || 200;
-        if (top + popoverHeight > window.innerHeight - 8) {
+        if (top + popoverHeight > window.innerHeight - viewportPadding) {
           top = triggerRect.top - popoverHeight - gap;
           arrow.style.top = 'auto';
           arrow.style.bottom = '-4px';
@@ -3313,7 +3326,8 @@
           arrow.style.bottom = 'auto';
           arrow.style.transform = 'rotate(45deg)';
         }
-        const arrowLeft = triggerRect.left + (triggerRect.width / 2) - left - 4;
+
+        const arrowLeft = triggerCenterX - left - 4;
         arrow.style.left = `${Math.max(10, Math.min(arrowLeft, popoverWidth - 20))}px`;
         popover.style.left = `${left}px`;
         popover.style.top = `${top}px`;

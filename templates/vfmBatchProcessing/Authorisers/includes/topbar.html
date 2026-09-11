@@ -84,11 +84,15 @@
   .vfm-topnav__hamburger[aria-expanded="true"] span:nth-child(2) { opacity: 0; }
   .vfm-topnav__hamburger[aria-expanded="true"] span:nth-child(3) { transform: translateY(-6px) rotate(-45deg); }
 
-  /* we fully own this dropdown's show/hide now — no dependency on any external stylesheet */
+  /* we fully own this dropdown's show/hide now — no dependency on any external stylesheet.
+     Shown either when JS adds .is-open (click, on both mobile and desktop) OR when JS adds
+     .is-open-hover (desktop mouseenter). Both are driven from JS so there's a single source
+     of truth and no fighting between CSS :hover and the click-toggle logic. */
   .vfm-topnav__dropdown-menu.vfm-topnav__nav-menu {
     display: none !important;
   }
-  .vfm-topnav__dropdown.is-open > .vfm-topnav__dropdown-menu.vfm-topnav__nav-menu {
+  .vfm-topnav__dropdown.is-open > .vfm-topnav__dropdown-menu.vfm-topnav__nav-menu,
+  .vfm-topnav__dropdown.is-open-hover > .vfm-topnav__dropdown-menu.vfm-topnav__nav-menu {
     display: flex !important;
     flex-direction: column !important;
   }
@@ -174,53 +178,123 @@
 
 <script>
   (function () {
-    var toggle = document.querySelector('[data-topnav-toggle]');
-    var menu = document.querySelector('[data-topnav-menu]');
+    // Scope everything to each individual <nav data-top-navigation> instance instead of
+    // using a single global querySelector. This makes the script safe even if this partial
+    // ends up included more than once on the same page (e.g. base layout + a duplicate),
+    // because previously a single `document.querySelector(...)` would only ever bind to the
+    // FIRST matching element in the whole document — which may not be the one actually
+    // visible/clicked, silently breaking the toggle.
+    var navs = document.querySelectorAll('[data-top-navigation]');
 
-    var navDropdownBtn = document.querySelector('[data-topnav-dropdown]');
-    var navDropdown = navDropdownBtn ? navDropdownBtn.closest('.vfm-topnav__dropdown') : null;
+    navs.forEach(function (nav) {
+      var toggle = nav.querySelector('[data-topnav-toggle]');
+      var menu = nav.querySelector('[data-topnav-menu]');
 
-    function isMobile() { return window.innerWidth <= 768; }
+      var navDropdownBtn = nav.querySelector('[data-topnav-dropdown]');
+      var navDropdown = navDropdownBtn ? navDropdownBtn.closest('.vfm-topnav__dropdown') : null;
 
-    function openMainMenu() {
-      menu.classList.add('is-open');
-      toggle.setAttribute('aria-expanded', 'true');
-      // on mobile, the links dropdown is always "open" — no separate click needed
-      if (navDropdown && isMobile()) navDropdown.classList.add('is-open');
-    }
-    function closeMainMenu() {
-      menu.classList.remove('is-open');
-      toggle.setAttribute('aria-expanded', 'false');
-    }
+      function isMobile() { return window.innerWidth <= 768; }
 
-    if (toggle && menu) {
-      toggle.addEventListener('click', function (e) {
-        e.stopPropagation();
-        menu.classList.contains('is-open') ? closeMainMenu() : openMainMenu();
-      });
-    }
-
-    if (navDropdownBtn && navDropdown) {
-      navDropdownBtn.addEventListener('click', function (e) {
-        if (isMobile()) return;
-        e.stopPropagation();
-        var open = navDropdown.classList.toggle('is-open');
-        navDropdownBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
-      });
-    }
-
-    document.addEventListener('click', function (e) {
-      if (menu && menu.classList.contains('is-open') && !menu.contains(e.target) && e.target !== toggle && !toggle.contains(e.target)) {
-        closeMainMenu();
+      function openMainMenu() {
+        menu.classList.add('is-open');
+        toggle.setAttribute('aria-expanded', 'true');
+        // on mobile, the links dropdown is always "open" — no separate click needed
+        if (navDropdown && isMobile()) navDropdown.classList.add('is-open');
       }
-      if (!isMobile() && navDropdown && navDropdown.classList.contains('is-open') && !navDropdown.contains(e.target)) {
-        navDropdown.classList.remove('is-open');
-        navDropdownBtn && navDropdownBtn.setAttribute('aria-expanded', 'false');
+      function closeMainMenu() {
+        menu.classList.remove('is-open');
+        toggle.setAttribute('aria-expanded', 'false');
       }
-    });
 
-    window.addEventListener('resize', function () {
-      if (!isMobile()) { closeMainMenu(); navDropdown && navDropdown.classList.remove('is-open'); }
+      if (toggle && menu) {
+        toggle.addEventListener('click', function (e) {
+          e.stopPropagation();
+          menu.classList.contains('is-open') ? closeMainMenu() : openMainMenu();
+        });
+      }
+
+      if (navDropdownBtn && navDropdown) {
+        var hoverCloseTimer = null;
+        // A "suppressed" flag stops hover from immediately reopening the menu right
+        // after the user click-closes it while their mouse is still resting over it.
+        var suppressHoverUntilLeave = false;
+
+        function isDropdownOpen() {
+          return navDropdown.classList.contains('is-open') || navDropdown.classList.contains('is-open-hover');
+        }
+        function setDropdownOpen(open) {
+          navDropdown.classList.toggle('is-open', open);
+          navDropdown.classList.toggle('is-open-hover', open);
+          navDropdownBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        }
+
+        // ---- Click support (desktop + keyboard/touch) ----
+        // Treats the dropdown as "open" if EITHER the click-state or hover-state class
+        // is present, so a click always fully closes it — even if it was opened by
+        // hovering rather than by clicking.
+        navDropdownBtn.addEventListener('click', function (e) {
+          if (isMobile()) return;
+          e.stopPropagation();
+          clearTimeout(hoverCloseTimer);
+          if (isDropdownOpen()) {
+            setDropdownOpen(false);
+            suppressHoverUntilLeave = true; // don't let the still-hovering mouse reopen it
+          } else {
+            setDropdownOpen(true);
+          }
+        });
+
+        // ---- Hover support (desktop only) ----
+        // A short close-delay avoids the menu snapping shut while moving the mouse
+        // from the button down into the menu itself.
+        function openOnHover() {
+          if (isMobile() || suppressHoverUntilLeave) return;
+          clearTimeout(hoverCloseTimer);
+          navDropdown.classList.add('is-open-hover');
+          navDropdownBtn.setAttribute('aria-expanded', 'true');
+        }
+        function scheduleCloseOnHover() {
+          if (isMobile()) return;
+          clearTimeout(hoverCloseTimer);
+          hoverCloseTimer = setTimeout(function () {
+            navDropdown.classList.remove('is-open-hover');
+            if (!navDropdown.classList.contains('is-open')) {
+              navDropdownBtn.setAttribute('aria-expanded', 'false');
+            }
+          }, 150);
+        }
+
+        navDropdown.addEventListener('mouseenter', openOnHover);
+        navDropdown.addEventListener('mouseleave', function () {
+          suppressHoverUntilLeave = false; // mouse has left, hover is free to work again next time
+          scheduleCloseOnHover();
+        });
+        // Keyboard users get focus-based access to the same hover behaviour.
+        navDropdownBtn.addEventListener('focus', openOnHover);
+        navDropdown.addEventListener('focusout', function (e) {
+          if (!navDropdown.contains(e.relatedTarget)) scheduleCloseOnHover();
+        });
+      }
+
+      nav.addEventListener('click', function noop(e) { /* placeholder to keep scope local */ });
+
+      document.addEventListener('click', function (e) {
+        if (menu && menu.classList.contains('is-open') && !menu.contains(e.target) && e.target !== toggle && !toggle.contains(e.target)) {
+          closeMainMenu();
+        }
+        if (!isMobile() && navDropdown && (navDropdown.classList.contains('is-open') || navDropdown.classList.contains('is-open-hover')) && !navDropdown.contains(e.target)) {
+          navDropdown.classList.remove('is-open', 'is-open-hover');
+          navDropdownBtn && navDropdownBtn.setAttribute('aria-expanded', 'false');
+        }
+      });
+
+      window.addEventListener('resize', function () {
+        if (!isMobile()) {
+          closeMainMenu();
+        } else if (navDropdown) {
+          navDropdown.classList.remove('is-open-hover');
+        }
+      });
     });
   })();
 </script>
