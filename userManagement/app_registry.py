@@ -1,8 +1,7 @@
-"""Idempotent registration for VFM Suite apps shown on the home page."""
-
 from __future__ import annotations
 
 import logging
+import textwrap
 
 from typing import Dict, Iterable
 
@@ -52,6 +51,32 @@ DEFAULT_REGISTERED_APPS: Iterable[Dict[str, object]] = (
         "is_active": True,
     },
 )
+
+
+# Fields Django admin users are expected to customize per-app once a row
+# exists. These are only ever set at creation time; a later re-run of
+# ensure_registered_apps() will not clobber admin edits to them.
+_PRESENTATION_FIELDS = (
+    "name",
+    "description",
+    "icon",
+    "color_from",
+    "color_to",
+    "order",
+    "is_active",
+)
+
+# Fields that are determined by code (routes, slugs) rather than admin
+# preference, and so should always be kept in sync with the registration
+# source even for apps that already exist.
+_STRUCTURAL_FIELDS = (
+    "url_name",
+)
+
+# Cap on how much of an auto-discovered AppConfig's module docstring is
+# used as a fallback card description, so a dev-facing multi-paragraph
+# docstring never dumps verbatim onto the dashboard.
+_AUTO_DESCRIPTION_MAX_CHARS = 160
 
 
 # ============================================================
@@ -121,10 +146,18 @@ def _extract_app_registration_from_config(
         or app_config.label.replace("_", " ").title(),
     )
 
-    normalized.setdefault(
-        "description",
-        app_config.module.__doc__ or "",
-    )
+    # Only fall back to the module docstring when no explicit description
+    # was supplied, and trim it to a card-appropriate length so a
+    # dev-facing multi-paragraph docstring never lands verbatim on the
+    # dashboard.
+    if not normalized.get("description"):
+        raw_doc = (app_config.module.__doc__ or "").strip()
+        first_line = raw_doc.splitlines()[0].strip() if raw_doc else ""
+        normalized["description"] = textwrap.shorten(
+            first_line,
+            width=_AUTO_DESCRIPTION_MAX_CHARS,
+            placeholder="…",
+        )
 
     normalized.setdefault(
         "icon",
@@ -259,6 +292,14 @@ def ensure_registered_apps(**kwargs) -> None:
     Registration is intentionally non-fatal. If one application
     cannot be registered, the remaining applications are still
     attempted and Django startup/migrations are not blocked.
+
+    Presentation fields (name, description, icon, color_from,
+    color_to, order, is_active) are only ever written when the
+    App row is first created — if an admin has since edited any
+    of them in Django admin, a later migration will not silently
+    overwrite that edit. Structural fields (currently url_name)
+    are always kept in sync with the registration source, since
+    those reflect real routes rather than admin preference.
     """
 
     try:
@@ -280,21 +321,45 @@ def ensure_registered_apps(**kwargs) -> None:
 
         slug = str(app_data["slug"])
 
-        defaults = {
+        creation_defaults = {
             key: value
             for key, value in app_data.items()
             if key != "slug"
         }
 
         try:
-            app, created = App.objects.update_or_create(
+            app, created = App.objects.get_or_create(
                 slug=slug,
-                defaults=defaults,
+                defaults=creation_defaults,
             )
 
             if created:
                 logger.info(
                     "Registered VFM Suite app '%s'.",
+                    slug,
+                )
+                continue
+
+            # Existing app: only resync structural fields, leave any
+            # admin-customized presentation fields untouched.
+            update_fields = []
+
+            for field in _STRUCTURAL_FIELDS:
+                new_value = app_data.get(field)
+
+                if new_value is None:
+                    continue
+
+                if getattr(app, field, None) != new_value:
+                    setattr(app, field, new_value)
+                    update_fields.append(field)
+
+            if update_fields:
+                app.save(update_fields=update_fields)
+                logger.info(
+                    "Resynced structural fields %s for VFM Suite "
+                    "app '%s'.",
+                    update_fields,
                     slug,
                 )
             else:

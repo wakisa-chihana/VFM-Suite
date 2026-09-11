@@ -125,6 +125,31 @@
   .app-card-3d:active::after { height: 4px; bottom: -4px; }
   .app-card-3d:active::before { opacity: 0.4; bottom: -8px; }
 
+  /* ── Keyboard focus state ────────────────────────────────────── */
+  .app-card-3d:focus {
+    outline: none;
+  }
+  .app-card-3d:focus-visible {
+    outline: 2px solid var(--orange);
+    outline-offset: 3px;
+    transform: perspective(600px) rotateX(-4deg) rotateY(2deg) translateY(-6px) translateZ(8px);
+    box-shadow:
+      0 2px 4px rgba(0,0,0,0.06),
+      0 12px 24px rgba(0,0,0,0.10),
+      0 20px 0px -8px rgba(0,0,0,0.04),
+      0 21px 2px -8px rgba(0,0,0,0.06);
+  }
+  .app-card-3d.keyboard-focus {
+    outline: 2px solid var(--orange);
+    outline-offset: 3px;
+    transform: perspective(600px) rotateX(-4deg) rotateY(2deg) translateY(-6px) translateZ(8px);
+    box-shadow:
+      0 2px 4px rgba(0,0,0,0.06),
+      0 12px 24px rgba(0,0,0,0.10),
+      0 20px 0px -8px rgba(0,0,0,0.04),
+      0 21px 2px -8px rgba(0,0,0,0.06);
+  }
+
   /* ── Icon container ──────────────────────────────────────────── */
   .app-icon-wrap {
     width: 52px;
@@ -145,7 +170,8 @@
     transition: transform 0.18s ease, box-shadow 0.18s ease;
   }
 
-  .app-card-3d:hover .app-icon-wrap {
+  .app-card-3d:hover .app-icon-wrap,
+  .app-card-3d.keyboard-focus .app-icon-wrap {
     transform: translateZ(12px) rotateX(3deg);
     box-shadow:
       inset 0 1px 0 rgba(255,255,255,0.4),
@@ -179,14 +205,17 @@
     font-size: 10px;
     color: #6b7280;
     width: 100%;
-    text-align: left;
+    text-align: center;
     line-height: 1.3;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
     transition: color 0.18s ease;
   }
-  .app-card-3d:hover .app-label { color: #374151; }
+  .app-card-3d:hover .app-label,
+  .app-card-3d.keyboard-focus .app-label {
+    color: #374151;
+  }
 
   /* ── Grid container (subtle depth bg) ───────────────────────── */
   .apps-container {
@@ -322,7 +351,7 @@
   const subtitleEl = document.getElementById('typingSubtitle');
   const cursorEl = document.getElementById('typingCursor');
   const emojiEl = document.getElementById('greetingEmoji');
-  
+
   // ── Rotating subtitle messages ──
   const messages = [
     "Here's what's available for you today",
@@ -392,11 +421,11 @@
     isTyping = true;
     subtitleEl.textContent = '';
     cursorEl.style.display = 'inline-block';
-    
+
     let charIndex = 0;
     const speed = 40; // ms per character
     const variance = 25; // random variance for natural feel
-    
+
     function typeChar() {
       if (charIndex < message.length) {
         subtitleEl.textContent += message.charAt(charIndex);
@@ -411,7 +440,7 @@
         }, 3000); // Pause before erasing
       }
     }
-    
+
     typeChar();
   }
 
@@ -421,7 +450,7 @@
     const text = subtitleEl.textContent;
     let charIndex = text.length;
     const speed = 20; // faster erasing
-    
+
     function eraseChar() {
       if (charIndex > 0) {
         subtitleEl.textContent = text.substring(0, charIndex - 1);
@@ -432,18 +461,18 @@
         if (callback) callback();
       }
     }
-    
+
     eraseChar();
   }
 
   function cycleMessages() {
     const allMessages = getTimeMessages();
     const message = allMessages[currentMessageIndex];
-    
+
     // Update emoji
     emojiEl.textContent = emojis[currentEmojiIndex];
     currentEmojiIndex = (currentEmojiIndex + 1) % emojis.length;
-    
+
     // Type new message
     typeMessage(message, () => {
       // After pause, erase and cycle to next
@@ -486,10 +515,11 @@
              viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
           <circle cx="11" cy="11" r="7"/><path d="m21 21-4.35-4.35"/>
         </svg>
-        <input id="appSearch" type="text" placeholder="Search apps…" />
-        <button id="clearAppSearch"
+        <input id="appSearch" type="text" placeholder="Search apps… (Ctrl/⌘+K)" aria-label="Search apps" />
+        <button id="clearAppSearch" type="button"
                 class="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400
-                       hover:text-gray-600 transition-colors hidden text-xs">✕</button>
+                       hover:text-gray-600 transition-colors hidden text-xs"
+                aria-label="Clear search">✕</button>
       </div>
     </div>
 
@@ -501,7 +531,7 @@
         <div style="position:absolute;bottom:-30px;right:-30px;width:180px;height:180px;background:white;border-radius:50%;filter:blur(40px);"></div>
         <div style="position:absolute;top:30%;left:50%;transform:translateX(-50%);width:260px;height:120px;background:rgba(255, 255, 255, 0.607);border-radius:50%;filter:blur(36px);"></div>
       </div>
-      <div style="position:relative;z-index:1;" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8 gap-4">
+      <div style="position:relative;z-index:1;" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8 gap-4" id="appsGrid" role="list">
 
         {% for app in apps %}
 
@@ -509,12 +539,14 @@
         <a data-search="{{ app.name }} {{ app.description }}"
            href="{% url app.url_name %}" target="_blank" rel="noopener noreferrer"
            aria-label="Digital Reporting System"
+           role="listitem" tabindex="0"
            class="app-card-3d accent-orange"
            style="animation-delay: {{ forloop.counter0 }}00ms">
           <div class="app-icon-wrap">
             <img src="{% static 'vfmDigitalSystem/assets/app-icon/Digital-Reporting-System.jpg' %}"
                  alt="Digital Reporting">
           </div>
+          <p class="text-[10px] font-semibold text-gray-800 w-full text-center truncate mb-0.5">{{ app.name }}</p>
           <span class="app-label">Digital reporting system</span>
         </a>
 
@@ -522,25 +554,29 @@
         <a data-search="{{ app.name }} {{ app.description }}"
            href="{% url 'vfmBatchProcessing:dashboard' %}" target="_blank" rel="noopener noreferrer"
            aria-label="Batch Processing"
+           role="listitem" tabindex="0"
            class="app-card-3d accent-purple"
            style="animation-delay: {{ forloop.counter0 }}00ms">
           <div class="app-icon-wrap"
                style="background: linear-gradient(135deg, #8b5cf6, #6d28d9);">
             <i class="{{ app.icon }} text-white text-2xl"></i>
           </div>
+          <p class="text-[10px] font-semibold text-gray-800 w-full text-center truncate mb-0.5">{{ app.name }}</p>
           <span class="app-label">Batch processing</span>
         </a>
 
         {% else %}
         <a data-search="{{ app.name }} {{ app.description }}"
            href="{% url app.url_name %}" target="_blank" rel="noopener noreferrer"
+           aria-label="{{ app.name }}"
+           role="listitem" tabindex="0"
            class="app-card-3d accent-orange"
            style="animation-delay: {{ forloop.counter0 }}00ms">
           <div class="app-icon-wrap"
                style="background: linear-gradient(135deg, #f97316, #ea580c);">
             <i class="{{ app.icon }} text-white text-lg"></i>
           </div>
-          <p class="text-[10px] font-semibold text-gray-800 w-full text-left truncate mb-0.5">{{ app.name }}</p>
+          <p class="text-[10px] font-semibold text-gray-800 w-full text-center truncate mb-0.5">{{ app.name }}</p>
           <span class="app-label">{{ app.description }}</span>
         </a>
         {% endif %}
@@ -567,10 +603,16 @@
   var localInp = document.getElementById('appSearch');
   var clearBtn = document.getElementById('clearAppSearch');
   var inp = headerInp || localInp;
+  var gridEl = document.getElementById('appsGrid');
   var tiles = Array.from(document.querySelectorAll('.grid a'));
+  var keyboardFocusIndex = -1; // index within the *visible* tiles array
 
   // Show local search only if no topbar input
   if (!headerInp && localWrapper) localWrapper.style.display = 'block';
+
+  function getVisibleTiles() {
+    return tiles.filter(function(a){ return a.style.display !== 'none'; });
+  }
 
   function update(q){
     q = (q||'').toLowerCase().trim();
@@ -580,10 +622,69 @@
       a.style.display = show ? '' : 'none';
     });
     if(clearBtn) clearBtn.style.display = (inp === localInp && q) ? 'block' : 'none';
+    // Reset keyboard focus tracking whenever the visible set changes
+    setKeyboardFocus(-1);
+  }
+
+  function clearAllKeyboardFocus() {
+    tiles.forEach(function(a){ a.classList.remove('keyboard-focus'); });
+  }
+
+  function setKeyboardFocus(index) {
+    var visible = getVisibleTiles();
+    clearAllKeyboardFocus();
+    if (index < 0 || index >= visible.length) {
+      keyboardFocusIndex = -1;
+      return;
+    }
+    keyboardFocusIndex = index;
+    var el = visible[index];
+    el.classList.add('keyboard-focus');
+    el.focus({ preventScroll: false });
+    if (typeof el.scrollIntoView === 'function') {
+      el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+  }
+
+  function columnsPerRow() {
+    var visible = getVisibleTiles();
+    if (!gridEl || visible.length === 0) return 1;
+    var containerWidth = gridEl.clientWidth;
+    var firstTile = visible[0];
+    var tileWidth = firstTile.getBoundingClientRect().width;
+    if (!tileWidth) return 1;
+    // Account for the gap (Tailwind gap-4 = 1rem = 16px)
+    var gap = 16;
+    var cols = Math.max(1, Math.round((containerWidth + gap) / (tileWidth + gap)));
+    return cols;
+  }
+
+  function activateTile(el) {
+    if (!el) return;
+    if (typeof el.click === 'function') {
+      el.click();
+    }
   }
 
   if(inp){
     inp.addEventListener('input', function(e){ update(e.target.value); });
+    inp.addEventListener('keydown', function(e){
+      if (e.key === 'Escape') {
+        if (inp === localInp) {
+          e.preventDefault();
+          localInp.value = '';
+          localInp.dispatchEvent(new Event('input'));
+          localInp.blur();
+        }
+      } else if (e.key === 'ArrowDown') {
+        // Move focus from the search box straight into the grid
+        var visible = getVisibleTiles();
+        if (visible.length) {
+          e.preventDefault();
+          setKeyboardFocus(0);
+        }
+      }
+    });
     if(clearBtn && localInp){
       clearBtn.addEventListener('click', function(){
         localInp.value = ''; localInp.dispatchEvent(new Event('input')); localInp.focus();
@@ -593,6 +694,78 @@
       if((e.ctrlKey||e.metaKey) && e.key === 'k'){ e.preventDefault(); inp.focus(); }
     });
   }
+
+  // ── Keyboard navigation across the app grid (arrow keys, Home/End, Enter/Space) ──
+  tiles.forEach(function(card, idx){
+    card.addEventListener('keydown', function(e){
+      var visible = getVisibleTiles();
+      var currentIndex = visible.indexOf(card);
+      var cols = columnsPerRow();
+
+      switch (e.key) {
+        case 'ArrowRight':
+          e.preventDefault();
+          setKeyboardFocus(Math.min(currentIndex + 1, visible.length - 1));
+          break;
+        case 'ArrowLeft':
+          e.preventDefault();
+          if (currentIndex - 1 < 0) {
+            // Move focus back up to the search box, if present
+            if (inp) inp.focus();
+          } else {
+            setKeyboardFocus(currentIndex - 1);
+          }
+          break;
+        case 'ArrowDown':
+          e.preventDefault();
+          setKeyboardFocus(Math.min(currentIndex + cols, visible.length - 1));
+          break;
+        case 'ArrowUp':
+          e.preventDefault();
+          if (currentIndex - cols < 0) {
+            if (inp) inp.focus();
+          } else {
+            setKeyboardFocus(currentIndex - cols);
+          }
+          break;
+        case 'Home':
+          e.preventDefault();
+          setKeyboardFocus(0);
+          break;
+        case 'End':
+          e.preventDefault();
+          setKeyboardFocus(visible.length - 1);
+          break;
+        case 'Enter':
+        case ' ':
+        case 'Spacebar':
+          // Anchors already activate on Enter natively; handle Space explicitly
+          if (e.key !== 'Enter') {
+            e.preventDefault();
+            activateTile(card);
+          }
+          break;
+        case 'Escape':
+          card.blur();
+          clearAllKeyboardFocus();
+          keyboardFocusIndex = -1;
+          break;
+        default:
+          break;
+      }
+    });
+
+    card.addEventListener('focus', function(){
+      var visible = getVisibleTiles();
+      keyboardFocusIndex = visible.indexOf(card);
+      clearAllKeyboardFocus();
+      card.classList.add('keyboard-focus');
+    });
+
+    card.addEventListener('blur', function(){
+      card.classList.remove('keyboard-focus');
+    });
+  });
 
   // ── JS tilt on mousemove for richer 3D ─────────────────────────────────
   document.querySelectorAll('.app-card-3d').forEach(function(card){
