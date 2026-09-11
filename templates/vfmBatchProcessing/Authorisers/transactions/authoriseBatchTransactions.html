@@ -1372,7 +1372,7 @@
       class="animate-element-run [animation-delay:600ms] flex flex-col gap-3 sm:flex-row items-stretch sm:items-center justify-between mb-3">
       <div class="flex flex-1 flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full">
 
-        <div class="flex items-center gap-1.5">
+        <div class="mobile-batch-filters flex items-center gap-1.5">
           <div class="relative w-full sm:w-auto">
             <div class="absolute inset-0 bg-white/60 dark:bg-zinc-800/60 backdrop-blur-md rounded-lg"></div>
             <select id="typeFilter"
@@ -2910,6 +2910,13 @@
       document.getElementById('viewGridBtn')?.addEventListener('click', () => switchView('grid'));
       switchView(initialView);
 
+      const mobileGridMediaQuery = window.matchMedia('(max-width: 767px)');
+      const syncMobileView = () => {
+        if (mobileGridMediaQuery.matches && currentView !== 'grid') switchView('grid');
+        if (!mobileGridMediaQuery.matches && currentView !== 'table') switchView('table');
+      };
+      mobileGridMediaQuery.addEventListener?.('change', syncMobileView);
+
       function isTypingTarget(element) {
         return !!element?.closest?.('input, textarea, select, [contenteditable="true"], [role="textbox"]');
       }
@@ -3219,7 +3226,7 @@
       // ========================
       setBatchListUiState('loading');
       refreshAuthoriserBatches({ preservePage: true });
-      switchView('table');
+      switchView(window.matchMedia('(max-width: 767px)').matches ? 'grid' : 'table');
 
       // ========================
       // AUTH POPOVER
@@ -3236,6 +3243,7 @@
       window.closeAuthPopover = closeAuthPopover;
 
       function positionPopover(trigger, popover, arrow) {
+        popover.style.width = '280px';
         const triggerRect = trigger.getBoundingClientRect();
         const popoverWidth = 280, gap = 6;
         let left = triggerRect.left + (triggerRect.width / 2) - (popoverWidth / 2);
