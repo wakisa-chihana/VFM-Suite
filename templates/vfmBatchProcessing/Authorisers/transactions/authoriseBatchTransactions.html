@@ -1171,33 +1171,52 @@
       }
     }
 
-    /* Force Grid-only mode on small screens: hide table/skeleton and show grid */
+    /* Keep the default mobile grid view but retain all desktop-style filter and toggle controls on small screens */
     @media (max-width: 640px) {
-      /* hide table-based views and errors on mobile */
       #tableViewContainer,
-      #skeletonLoader,
-      #tableError,
-      #emptyState {
+      #skeletonLoader {
         display: none !important;
       }
 
-      /* ensure grid view is visible */
       #gridViewContainer {
         display: block !important;
       }
 
-      /* hide the table view toggle, show grid toggle as active */
-      #viewTableBtn {
-        display: none !important;
+      .mobile-batch-filters {
+        width: 100% !important;
+        display: flex !important;
+        flex-wrap: wrap !important;
+        gap: 0.5rem !important;
+      }
+
+      .mobile-batch-filters > .relative {
+        flex: 1 1 100% !important;
+        min-width: 0 !important;
+      }
+
+      #typeFilter,
+      #authStatusFilter,
+      #dateFilter {
+        width: 100% !important;
+        min-width: 0 !important;
+        font-size: 10px !important;
+        padding-right: 1.5rem !important;
+      }
+
+      #viewTableBtn,
+      #viewGridBtn {
+        display: inline-flex !important;
+        min-width: 0 !important;
+        flex: 1 1 auto !important;
+        padding: 0.45rem 0.65rem !important;
+        font-size: 10px !important;
       }
 
       #viewGridBtn {
-        display: inline-flex !important;
         background: #ffffff !important;
         color: #111827 !important;
       }
 
-      /* ensure skeleton placeholders that might exist inside grid are hidden */
       .skel-line, .skel-block, .skel-circle {
         display: none !important;
       }
@@ -1403,7 +1422,7 @@
       class="animate-element-run [animation-delay:600ms] flex flex-col gap-3 sm:flex-row items-stretch sm:items-center justify-between mb-3">
       <div class="flex flex-1 flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full">
 
-        <div class="flex items-center gap-1.5">
+        <div class="mobile-batch-filters flex items-center gap-1.5">
           <div class="relative w-full sm:w-auto">
             <div class="absolute inset-0 bg-white/60 dark:bg-zinc-800/60 backdrop-blur-md rounded-lg"></div>
             <select id="typeFilter"
@@ -2941,6 +2960,13 @@
       document.getElementById('viewGridBtn')?.addEventListener('click', () => switchView('grid'));
       switchView(initialView);
 
+      const mobileGridMediaQuery = window.matchMedia('(max-width: 767px)');
+      const syncMobileView = () => {
+        if (mobileGridMediaQuery.matches && currentView !== 'grid') switchView('grid');
+        if (!mobileGridMediaQuery.matches && currentView !== 'table') switchView('table');
+      };
+      mobileGridMediaQuery.addEventListener?.('change', syncMobileView);
+
       function isTypingTarget(element) {
         return !!element?.closest?.('input, textarea, select, [contenteditable="true"], [role="textbox"]');
       }
@@ -3250,7 +3276,7 @@
       // ========================
       setBatchListUiState('loading');
       refreshAuthoriserBatches({ preservePage: true });
-      switchView('table');
+      switchView(window.matchMedia('(max-width: 767px)').matches ? 'grid' : 'table');
 
       // ========================
       // AUTH POPOVER
@@ -3267,6 +3293,7 @@
       window.closeAuthPopover = closeAuthPopover;
 
       function positionPopover(trigger, popover, arrow) {
+        popover.style.width = '280px';
         const triggerRect = trigger.getBoundingClientRect();
         const popoverWidth = 280, gap = 6;
         let left = triggerRect.left + (triggerRect.width / 2) - (popoverWidth / 2);
