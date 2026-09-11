@@ -85,14 +85,12 @@
   .vfm-topnav__hamburger[aria-expanded="true"] span:nth-child(3) { transform: translateY(-6px) rotate(-45deg); }
 
   /* we fully own this dropdown's show/hide now — no dependency on any external stylesheet.
-     Shown either when JS adds .is-open (click, on both mobile and desktop) OR when JS adds
-     .is-open-hover (desktop mouseenter). Both are driven from JS so there's a single source
-     of truth and no fighting between CSS :hover and the click-toggle logic. */
+     Shown when JS adds .is-open — used for both click-opened and hover-opened states,
+     since a single class is now the one source of truth (see script below). */
   .vfm-topnav__dropdown-menu.vfm-topnav__nav-menu {
     display: none !important;
   }
-  .vfm-topnav__dropdown.is-open > .vfm-topnav__dropdown-menu.vfm-topnav__nav-menu,
-  .vfm-topnav__dropdown.is-open-hover > .vfm-topnav__dropdown-menu.vfm-topnav__nav-menu {
+  .vfm-topnav__dropdown.is-open > .vfm-topnav__dropdown-menu.vfm-topnav__nav-menu {
     display: flex !important;
     flex-direction: column !important;
   }
@@ -173,6 +171,24 @@
       border: 1px solid rgba(220,38,38,0.2) !important;
     }
     html.dark .vfm-topnav__mobile-signout button { color: #f87171 !important; background: rgba(248,113,113,0.08) !important; }
+
+    /* The search form was built with Tailwind's `hidden md:flex`, so below the md
+       breakpoint it stayed `display:none` permanently — it never had any mobile
+       layout at all. It already lives inside #vfmTopnavMenu in the markup, so on
+       mobile we just need to force it visible and give it its own full-width
+       styling (Tailwind's `hidden` has no !important, so our !important here
+       safely wins and overrides it). `order: -1` places it above the nav links,
+       inside the same flex column as the rest of the mobile panel. */
+    .vfm-topnav__menu form[role="search"] {
+      display: flex !important;
+      width: 100% !important;
+      max-width: none !important;
+      margin: 0 0 8px 0 !important;
+      order: -1 !important;
+    }
+    .vfm-topnav__menu form[role="search"] > div {
+      width: 100% !important;
+    }
   }
 </style>
 
@@ -207,70 +223,86 @@
       }
 
       if (toggle && menu) {
+        // Clicking the hamburger toggles it: opens when closed, closes when open —
+        // this already worked, kept as-is.
         toggle.addEventListener('click', function (e) {
           e.stopPropagation();
           menu.classList.contains('is-open') ? closeMainMenu() : openMainMenu();
+        });
+
+        // Also close the mobile panel automatically once the person taps a link
+        // inside it (common expected mobile UX — otherwise the menu stays open
+        // and covering the page after navigation starts).
+        menu.querySelectorAll('a[data-topnav-link], a[download]').forEach(function (link) {
+          link.addEventListener('click', function () {
+            if (isMobile()) closeMainMenu();
+          });
         });
       }
 
       if (navDropdownBtn && navDropdown) {
         var hoverCloseTimer = null;
         // A "suppressed" flag stops hover from immediately reopening the menu right
-        // after the user click-closes it while their mouse is still resting over it.
-        var suppressHoverUntilLeave = false;
+        // A single class ('is-open') is now the ONLY source of truth for whether the
+        // dropdown is visible — the earlier version used a second 'is-open-hover'
+        // class alongside a 'suppress' flag to keep click and hover in sync, but
+        // mouseenter/focus fire right BEFORE the click event on the very same
+        // interaction (the cursor has to be over the button to click it), which
+        // created a race: hover could flip the dropdown open a split-second before
+        // the click handler ran, so the click's "is it open?" check didn't always
+        // see the state the person expected. With one class, a click always just
+        // inverts whatever is currently visible — no ambiguity about *why* it's open.
+        var openedByHover = false; // only used to decide whether mouseleave should auto-close
 
         function isDropdownOpen() {
-          return navDropdown.classList.contains('is-open') || navDropdown.classList.contains('is-open-hover');
+          return navDropdown.classList.contains('is-open');
         }
-        function setDropdownOpen(open) {
-          navDropdown.classList.toggle('is-open', open);
-          navDropdown.classList.toggle('is-open-hover', open);
-          navDropdownBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        function openDropdown(reason) {
+          clearTimeout(hoverCloseTimer);
+          navDropdown.classList.add('is-open');
+          navDropdownBtn.setAttribute('aria-expanded', 'true');
+          openedByHover = (reason === 'hover');
+        }
+        function closeDropdown() {
+          clearTimeout(hoverCloseTimer);
+          navDropdown.classList.remove('is-open');
+          navDropdownBtn.setAttribute('aria-expanded', 'false');
+          openedByHover = false;
         }
 
         // ---- Click support (desktop + keyboard/touch) ----
-        // Treats the dropdown as "open" if EITHER the click-state or hover-state class
-        // is present, so a click always fully closes it — even if it was opened by
-        // hovering rather than by clicking.
+        // Always inverts the current visible state, whether it got opened by a
+        // previous click or by hovering — so clicking reliably hides it either way.
         navDropdownBtn.addEventListener('click', function (e) {
           if (isMobile()) return;
           e.stopPropagation();
-          clearTimeout(hoverCloseTimer);
-          if (isDropdownOpen()) {
-            setDropdownOpen(false);
-            suppressHoverUntilLeave = true; // don't let the still-hovering mouse reopen it
-          } else {
-            setDropdownOpen(true);
-          }
+          isDropdownOpen() ? closeDropdown() : openDropdown('click');
         });
 
         // ---- Hover support (desktop only) ----
-        // A short close-delay avoids the menu snapping shut while moving the mouse
-        // from the button down into the menu itself.
-        function openOnHover() {
-          if (isMobile() || suppressHoverUntilLeave) return;
-          clearTimeout(hoverCloseTimer);
-          navDropdown.classList.add('is-open-hover');
-          navDropdownBtn.setAttribute('aria-expanded', 'true');
-        }
+        // Hovering only ever opens it, and only auto-closes on mouseleave if THIS
+        // hover was what opened it (openedByHover) — so hovering away from a menu
+        // the person explicitly opened by click won't yank it shut on them. A short
+        // close-delay avoids it snapping shut while moving the mouse from the
+        // button down into the menu itself.
         function scheduleCloseOnHover() {
           if (isMobile()) return;
           clearTimeout(hoverCloseTimer);
           hoverCloseTimer = setTimeout(function () {
-            navDropdown.classList.remove('is-open-hover');
-            if (!navDropdown.classList.contains('is-open')) {
-              navDropdownBtn.setAttribute('aria-expanded', 'false');
-            }
+            if (openedByHover) closeDropdown();
           }, 150);
         }
 
-        navDropdown.addEventListener('mouseenter', openOnHover);
-        navDropdown.addEventListener('mouseleave', function () {
-          suppressHoverUntilLeave = false; // mouse has left, hover is free to work again next time
-          scheduleCloseOnHover();
+        navDropdown.addEventListener('mouseenter', function () {
+          if (isMobile()) return;
+          if (!isDropdownOpen()) openDropdown('hover');
+          else clearTimeout(hoverCloseTimer); // already open — just cancel any pending close
         });
+        navDropdown.addEventListener('mouseleave', scheduleCloseOnHover);
         // Keyboard users get focus-based access to the same hover behaviour.
-        navDropdownBtn.addEventListener('focus', openOnHover);
+        navDropdownBtn.addEventListener('focus', function () {
+          if (!isMobile() && !isDropdownOpen()) openDropdown('hover');
+        });
         navDropdown.addEventListener('focusout', function (e) {
           if (!navDropdown.contains(e.relatedTarget)) scheduleCloseOnHover();
         });
@@ -282,8 +314,8 @@
         if (menu && menu.classList.contains('is-open') && !menu.contains(e.target) && e.target !== toggle && !toggle.contains(e.target)) {
           closeMainMenu();
         }
-        if (!isMobile() && navDropdown && (navDropdown.classList.contains('is-open') || navDropdown.classList.contains('is-open-hover')) && !navDropdown.contains(e.target)) {
-          navDropdown.classList.remove('is-open', 'is-open-hover');
+        if (!isMobile() && navDropdown && navDropdown.classList.contains('is-open') && !navDropdown.contains(e.target)) {
+          navDropdown.classList.remove('is-open');
           navDropdownBtn && navDropdownBtn.setAttribute('aria-expanded', 'false');
         }
       });
@@ -291,8 +323,7 @@
       window.addEventListener('resize', function () {
         if (!isMobile()) {
           closeMainMenu();
-        } else if (navDropdown) {
-          navDropdown.classList.remove('is-open-hover');
+          if (navDropdown) navDropdown.classList.remove('is-open');
         }
       });
     });

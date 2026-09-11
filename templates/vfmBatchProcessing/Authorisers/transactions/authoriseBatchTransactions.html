@@ -591,11 +591,23 @@
     .modal-container {
       background: #ffffff;
       border-radius: 10px;
-      width: 100%;
-      max-width: 500px;
+      width: min(92vw, 440px);
+      max-width: 440px;
       box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.12), 0 10px 10px -5px rgba(0, 0, 0, 0.06), 0 0 0 1px rgba(0, 0, 0, 0.03);
       animation: modalScaleIn 0.22s cubic-bezier(0.16, 1, 0.3, 1);
       overflow: hidden;
+    }
+
+    #app[data-layout="top"] .modal-container,
+    body.mobile-topbar-mode .modal-container {
+      width: min(92vw, 420px);
+      max-width: 420px;
+    }
+
+    @media (max-width: 640px) {
+      .modal-container {
+        width: min(92vw, 420px);
+      }
     }
 
     .dark .modal-container {
@@ -1659,15 +1671,9 @@
   </div>
 
   <!-- ═══════════════════════════ AUTH POPOVER ═══════════════════════════ -->
-  <div id="authPopover"
-    class="fixed hidden z-[9999] bg-white dark:bg-zinc-800 rounded-lg shadow-2xl border border-zinc-200 dark:border-zinc-700 p-3 min-w-[260px] max-w-[300px] transition-all duration-200 opacity-0 scale-95"
-    role="tooltip">
-    <div id="authPopoverArrow"
-      class="absolute w-2.5 h-2.5 bg-white dark:bg-zinc-800 border-l border-t border-zinc-200 dark:border-zinc-700 transform rotate-45">
-    </div>
-    <button type="button" id="authPopoverCloseBtn"
-      class="absolute top-2 right-2 p-0.5 rounded hover:bg-zinc-100 dark:hover:bg-zinc-700 transition-colors text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300"
-      aria-label="Close authorizers popover">
+  <div id="authPopover" class="fixed hidden z-[9999] bg-white dark:bg-zinc-800 rounded-lg shadow-2xl border border-zinc-200 dark:border-zinc-700 p-3 min-w-[260px] max-w-[300px] transition-all duration-200 opacity-0 scale-95" role="tooltip">
+    <div id="authPopoverArrow" class="absolute w-2.5 h-2.5 bg-white dark:bg-zinc-800 border-l border-t border-zinc-200 dark:border-zinc-700 transform rotate-45"></div>
+    <button type="button" id="authPopoverCloseBtn" class="absolute top-2 right-2 p-0.5 rounded hover:bg-zinc-100 dark:hover:bg-zinc-700 transition-colors text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300" aria-label="Close authorizers popover">
       <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
         <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
       </svg>
@@ -2168,7 +2174,7 @@
         overlay.className = 'modal-overlay';
         overlay.style.zIndex = '10070';
         overlay.innerHTML = `
-          <div class="modal-container" style="max-width:460px;" role="dialog" aria-modal="true" aria-labelledby="approvModalTitle">
+          <div class="modal-container" style="width:min(92vw,420px);max-width:420px;" role="dialog" aria-modal="true" aria-labelledby="approvModalTitle">
             <div class="modal-header">
               <div class="modal-icon success">
                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -3243,44 +3249,25 @@
       window.closeAuthPopover = closeAuthPopover;
 
       function positionPopover(trigger, popover, arrow) {
-        const viewportPadding = 8;
-        const desiredWidth = Math.min(280, Math.max(260, window.innerWidth - (viewportPadding * 2)));
-        const popoverWidth = desiredWidth;
-
-        popover.style.boxSizing = 'border-box';
-        popover.style.width = `${popoverWidth}px`;
-        popover.style.maxWidth = `calc(100vw - ${viewportPadding * 2}px)`;
-
         const triggerRect = trigger.getBoundingClientRect();
-        const gap = 6;
-        const triggerCenterX = triggerRect.left + (triggerRect.width / 2);
-        let left = triggerCenterX - (popoverWidth / 2);
-        let top = triggerRect.bottom + gap;
-
-        if (left < viewportPadding) left = viewportPadding;
-        if (left + popoverWidth > window.innerWidth - viewportPadding) {
-          left = window.innerWidth - popoverWidth - viewportPadding;
-        }
-
+        const popoverWidth = 280, gap = 6;
+        let left = triggerRect.left + (triggerRect.width / 2) - (popoverWidth / 2);
+        let top  = triggerRect.bottom + gap;
+        if (left < 8) left = 8;
+        if (left + popoverWidth > window.innerWidth - 8) left = window.innerWidth - popoverWidth - 8;
         popover.style.left = `${left}px`;
-        popover.style.top = `${top}px`;
-
+        popover.style.top  = `${top}px`;
         const popoverHeight = popover.offsetHeight || 200;
-        if (top + popoverHeight > window.innerHeight - viewportPadding) {
+        if (top + popoverHeight > window.innerHeight - 8) {
           top = triggerRect.top - popoverHeight - gap;
-          arrow.style.top = 'auto';
-          arrow.style.bottom = '-4px';
-          arrow.style.transform = 'rotate(225deg)';
+          arrow.style.top = 'auto'; arrow.style.bottom = '-4px'; arrow.style.transform = 'rotate(225deg)';
         } else {
-          arrow.style.top = '-4px';
-          arrow.style.bottom = 'auto';
-          arrow.style.transform = 'rotate(45deg)';
+          arrow.style.top = '-4px'; arrow.style.bottom = 'auto'; arrow.style.transform = 'rotate(45deg)';
         }
-
-        const arrowLeft = triggerCenterX - left - 4;
+        const arrowLeft = triggerRect.left + (triggerRect.width / 2) - left - 4;
         arrow.style.left = `${Math.max(10, Math.min(arrowLeft, popoverWidth - 20))}px`;
         popover.style.left = `${left}px`;
-        popover.style.top = `${top}px`;
+        popover.style.top  = `${top}px`;
       }
 
       function renderAuthPopoverContent(content, batchName, refNumber, groups) {
