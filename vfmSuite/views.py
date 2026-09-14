@@ -1,6 +1,7 @@
 from django.shortcuts import render
 from django.http import HttpResponse
 from django.contrib.auth.decorators import login_required
+from django.views.decorators.csrf import csrf
 from userManagement.modelsComponents.app import App
 
 
@@ -37,3 +38,10 @@ def custom_404(request, exception):
 
 def custom_403(request, exception=None):
     return render(request, 'errors/403-error.html', status=403)
+
+
+@csrf
+def csrf_failure(request, reason=''):
+    return render(request, 'errors/403-error.html', {
+        'reason': reason,
+    }, status=403)

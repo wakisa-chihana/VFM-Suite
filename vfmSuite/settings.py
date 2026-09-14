@@ -659,9 +659,9 @@ SILENCED_SYSTEM_CHECKS = [
     "security.W019",
 ]
 
-SECURE_REFERRER_POLICY = (
-    "strict-origin-when-cross-origin"
-)
+SECURE_REFERRER_POLICY = "same-origin"
+
+CSRF_FAILURE_VIEW = "vfmSuite.views.csrf_failure"
 
 CSP_ALLOW_UNSAFE_INLINE = (
     os.environ.get(
