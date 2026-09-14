@@ -1,5 +1,8 @@
+from pathlib import Path
+
+from django.conf import settings
 from django.shortcuts import render
-from django.http import HttpResponse
+from django.http import FileResponse
 from django.contrib.auth.decorators import login_required
 from userManagement.modelsComponents.app import App
 
@@ -26,9 +29,18 @@ def home(request):
 
 
 def favicon(request):
-    """Return a tiny inline SVG favicon to avoid noisy browser 404s in dev/prod."""
-    svg = '''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#0f6b3f"/><path fill="#fff" d="M15 18h10l7 22 7-22h10L37 50H27z"/></svg>'''
-    return HttpResponse(svg, content_type='image/svg+xml')
+    """Serve the VFM suite favicon using the project logo PNG."""
+    base_dir = Path(settings.BASE_DIR)
+    candidates = [
+        base_dir / "staticfiles" / "vfmBatchProcessing" / "assets" / "images" / "logo.png",
+        base_dir / "static" / "vfmBatchProcessing" / "assets" / "images" / "logo.png",
+    ]
+
+    for candidate in candidates:
+        if candidate.exists():
+            return FileResponse(open(candidate, "rb"), content_type="image/png")
+
+    return FileResponse(open(base_dir / "staticfiles" / "vfmBatchProcessing" / "assets" / "images" / "logo.png", "rb"), content_type="image/png")
 
 
 def custom_404(request, exception):
