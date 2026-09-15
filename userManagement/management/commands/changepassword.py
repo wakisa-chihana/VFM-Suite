@@ -1,3 +1,99 @@
+from __future__ import annotations
+
+import getpass
+import logging
+
+from django.core.management.base import BaseCommand, CommandError
+from django.db import transaction
+from django.contrib.auth import get_user_model
+
+from userManagement.models import PasswordHistory
+from userManagement.modelsComponents.Audit import LoginAttempt, TrustedDevice, TrustAuditLog
+from userManagement.email_utils import build_password_reset_message
+
+logger = logging.getLogger(__name__)
+
+
+class Command(BaseCommand):
+    help = "Change a user's password and perform post-reset cleanup (clear failed logins, revoke trusts, send email)."
+
+    def add_arguments(self, parser):
+        parser.add_argument('username', help='Username of the account to change the password for')
+
+    def handle(self, *args, **options):
+        username = options.get('username')
+        User = get_user_model()
+
+        try:
+            user = User.objects.get(username__iexact=username)
+        except User.DoesNotExist:
+            raise CommandError(f"user '{username}' does not exist")
+
+        self.stdout.write(f"Changing password for user '{user.get_full_name() or user.username}'")
+
+        # Prompt for password until matched
+        while True:
+            pw1 = getpass.getpass('Password: ')
+            pw2 = getpass.getpass('Password (again): ')
+            if pw1 != pw2:
+                self.stdout.write("Passwords do not match. Please try again.")
+                continue
+            if not pw1:
+                self.stdout.write("Empty passwords are not allowed. Please try again.")
+                continue
+            break
+
+        # Persist changes and perform cleanup
+        try:
+            with transaction.atomic():
+                # Keep old password for history
+                try:
+                    PasswordHistory.objects.create(user=user, password=user.password)
+                except Exception:
+                    logger.exception('Failed to record password history for user=%s', user.pk)
+
+                user.set_password(pw1)
+                # enforce change on next login, mirror admin behaviour
+                user.must_change_password = True
+                user.is_locked = False
+                user.save(update_fields=['password', 'must_change_password', 'is_locked'])
+
+                # Revoke trusted devices and create audit log
+                try:
+                    revoked = TrustedDevice.revoke_all_for_user(user, reason='management password reset')
+                    if revoked:
+                        TrustAuditLog.objects.create(
+                            user=user,
+                            event=TrustAuditLog.REVOKED_ALL,
+                            detail='password reset via manage.py changepassword',
+                        )
+                except Exception:
+                    logger.exception('Failed to revoke trusted devices for user=%s', user.pk)
+
+                # Clear failed-login history so account isn't immediately re-locked
+                try:
+                    LoginAttempt.objects.filter(
+                        username=user.username,
+                        success=False,
+                        failure_reason='invalid_credentials',
+                    ).update(failure_reason='invalid_credentials_cleared')
+                except Exception:
+                    logger.exception('Failed to clear LoginAttempt records for user=%s', user.pk)
+
+        except Exception as exc:
+            raise CommandError(f'Failed to change password: {exc}')
+
+        # Notify administrator running the command
+        self.stdout.write(self.style.SUCCESS(f"Password changed successfully for user '{user.get_full_name() or user.username}'"))
+
+        # Try to send email notification containing the new password
+        try:
+            # build_password_reset_message expects (user, plain_password)
+            build_password_reset_message(user, pw1).send()
+            self.stdout.write(self.style.SUCCESS(f"Password reset email sent to {user.email}"))
+        except Exception:
+            logger.exception('Failed to send password reset email for user=%s', user.pk)
+            self.stdout.write(self.style.WARNING('Password was changed, but the notification email could not be sent.'))
 from django.contrib.auth.management.commands.changepassword import Command as DjangoChangePassword
 from django.core.management.base import CommandError
 
