@@ -27,21 +27,59 @@ class Command(BaseCommand):
     def add_arguments(self, parser):
         parser.add_argument(
             'username',
-            help='Username of the account to reset',
+            nargs='?',
+            help='Username or email of the account to reset (optional). If omitted you will be prompted.',
         )
 
     def handle(self, *args, **options):
         username = (options.get('username') or '').strip()
 
         if not username:
+            try:
+                username = input('Enter username or email: ').strip()
+            except (EOFError, KeyboardInterrupt):
+                raise CommandError('Username is required.')
+
+        if not username:
             raise CommandError('Username is required.')
 
         User = get_user_model()
 
-        try:
-            user = User.objects.get(username__iexact=username)
-        except User.DoesNotExist as exc:
-            raise CommandError(f"user '{username}' does not exist") from exc
+        user = None
+        # If looks like an email, try email lookup first
+        if '@' in username:
+            users = list(User.objects.filter(email__iexact=username))
+            if len(users) == 1:
+                user = users[0]
+            elif len(users) > 1:
+                # Ask operator to choose if multiple accounts share the email
+                self.stdout.write(self.style.WARNING(
+                    f'Multiple users found with email {username}; please choose one:'
+                ))
+                for i, u in enumerate(users, start=1):
+                    display = u.get_full_name() or u.username
+                    self.stdout.write(f'  {i}. {display} (@{u.username})')
+
+                while True:
+                    try:
+                        choice = input(f'Select a user [1-{len(users)}]: ').strip()
+                    except (EOFError, KeyboardInterrupt):
+                        raise CommandError('Operation cancelled by operator.')
+
+                    if choice.isdigit() and 1 <= int(choice) <= len(users):
+                        user = users[int(choice) - 1]
+                        break
+                    self.stderr.write(self.style.WARNING('Please enter a valid selection.'))
+
+        # If not found by email (or not an email), try username then email fallback
+        if user is None:
+            try:
+                user = User.objects.get(username__iexact=username)
+            except User.DoesNotExist:
+                try:
+                    user = User.objects.get(email__iexact=username)
+                except User.DoesNotExist as exc:
+                    raise CommandError(f"user '{username}' does not exist") from exc
 
         display_name = user.get_full_name() or user.username
         self.stdout.write(self.style.MIGRATE_HEADING('Password Reset'))
@@ -127,11 +165,24 @@ class Command(BaseCommand):
         self.stdout.write('  1. Generate a secure password')
         self.stdout.write('  2. Enter a password manually')
 
+        empty_count = 0
+
         while True:
             try:
                 choice = input('Select an option [1/2]: ').strip()
-            except (EOFError, KeyboardInterrupt) as exc:
+            except (EOFError, KeyboardInterrupt):
                 return None
+
+            if not choice:
+                empty_count += 1
+                # Two consecutive empty enters cancels
+                if empty_count >= 2:
+                    return None
+                self.stderr.write(self.style.WARNING('Please enter 1 or 2 to continue. (Press Enter twice to cancel)'))
+                continue
+
+            # reset empty counter when non-empty input received
+            empty_count = 0
 
             if choice in {'1', '2'}:
                 return choice
