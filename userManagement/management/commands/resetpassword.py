@@ -44,19 +44,24 @@ class Command(BaseCommand):
             raise CommandError(f"user '{username}' does not exist") from exc
 
         display_name = user.get_full_name() or user.username
-        self.stdout.write(f"Found user: {display_name} (@{user.username})")
-        self.stdout.write(f"Registered email: {user.email or '[not set]'}")
+        self.stdout.write(self.style.MIGRATE_HEADING('Password Reset'))
+        self.stdout.write(f'User: {display_name} (@{user.username})')
+        self.stdout.write(f'Registered email: {user.email or "[not set]"}')
 
         if not user.email:
             self.stdout.write(
                 self.style.WARNING(
-                    'No email address is registered for this user; the notification email will be skipped.'
+                    'No email address is registered for this user. The notification email will be skipped.'
                 )
             )
 
         password = self._get_password(user)
+        if password is None:
+            self.stdout.write(self.style.WARNING('Password reset cancelled by operator.'))
+            return
+
         self.stdout.write('')
-        self.stdout.write('Applying password change...')
+        self.stdout.write(self.style.MIGRATE_HEADING('Applying Password Change'))
 
         try:
             self._reset_password(user, password)
@@ -78,16 +83,16 @@ class Command(BaseCommand):
         else:
             self.stdout.write(
                 self.style.WARNING(
-                    'Password was reset, but no email address is available so no notification was sent.'
+                    'Password was reset, but no email address is available, so no notification was sent.'
                 )
             )
 
-        self.stdout.write(self.style.SUCCESS(f"Password reset successfully for user '{user.username}'."))
+        self.stdout.write(self.style.SUCCESS(f"Password reset successfully for {user.username}."))
 
         if email_sent:
             self.stdout.write(
                 self.style.SUCCESS(
-                    f'Password reset email sent to {user.email}.'
+                    f'Notification email sent to {user.email}.'
                 )
             )
 
@@ -95,6 +100,9 @@ class Command(BaseCommand):
     def _get_password(self, user):
         while True:
             choice = self._prompt_for_choice()
+
+            if choice is None:
+                return None
 
             if choice == '1':
                 password = self._generate_secure_password(user)
@@ -123,12 +131,12 @@ class Command(BaseCommand):
             try:
                 choice = input('Select an option [1/2]: ').strip()
             except (EOFError, KeyboardInterrupt) as exc:
-                raise CommandError('Password reset cancelled.') from exc
+                return None
 
             if choice in {'1', '2'}:
                 return choice
 
-            self.stderr.write(self.style.WARNING('Please enter 1 or 2.'))
+            self.stderr.write(self.style.WARNING('Please enter 1 or 2 to continue.'))
 
     def _prompt_for_manual_password(self, user):
         while True:
@@ -136,7 +144,7 @@ class Command(BaseCommand):
                 first_password = getpass.getpass('New password: ')
                 second_password = getpass.getpass('Confirm new password: ')
             except (EOFError, KeyboardInterrupt) as exc:
-                raise CommandError('Password reset cancelled.') from exc
+                return None
 
             if not first_password:
                 self.stderr.write(self.style.WARNING('Password cannot be empty. Please try again.'))
