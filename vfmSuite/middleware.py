@@ -5,7 +5,7 @@ import threading
 from urllib.parse import quote
 
 from django.conf import settings
-from django.http import JsonResponse
+from django.http import HttpResponseForbidden, JsonResponse
 from django.shortcuts import redirect
 from django.urls import reverse
 
@@ -19,6 +19,40 @@ SENSITIVE_ERROR_RE = re.compile(
     r"(traceback|password|secret|token|key|database|sql|connection|stack)",
     re.I,
 )
+
+BLOCKED_PATH_PATTERNS = (
+    re.compile(r"(^|/)(\.env|\.git|\.svn|\.hg|\.well-known)(/|$)", re.I),
+    re.compile(r"(^|/)(ecp|owa|exchange|autodiscover|microsoft\.exchange|\.well-known/security\.txt)(/|$)", re.I),
+    re.compile(r"(^|/)(phpmyadmin|wp-admin|admin\.php|console|actuator|sellers\.json|robots\.txt|sitemap\.xml)(/|$)", re.I),
+    re.compile(r"(^|/).*\.(env|ini|log|bak|old|cfg|conf)(/|$)", re.I),
+)
+
+
+class ReconnaissanceBlockMiddleware:
+    """Reject common scanner and enumeration paths before they reach the app."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        path = request.path or "/"
+        if self._is_blocked_path(path):
+            security_logger.warning(
+                "blocked_probe path=%s method=%s ip=%s",
+                path,
+                request.method,
+                request.META.get(
+                    "HTTP_X_FORWARDED_FOR",
+                    request.META.get("REMOTE_ADDR", ""),
+                ).split(",")[0],
+            )
+            return HttpResponseForbidden("Forbidden")
+        return self.get_response(request)
+
+    @staticmethod
+    def _is_blocked_path(path):
+        lowered = path.lower()
+        return any(pattern.search(lowered) for pattern in BLOCKED_PATH_PATTERNS)
 
 
 class CurrentUserMiddleware:

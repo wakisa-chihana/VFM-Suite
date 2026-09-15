@@ -25,6 +25,19 @@ class SigninSecurityTests(TestCase):
         )
 
 
+@override_settings(ALLOWED_HOSTS=['testserver'])
+class ReconnaissanceProbeBlockTests(TestCase):
+    def test_common_probe_paths_are_blocked(self):
+        for path in (
+            '/.env',
+            '/ecp/Current/exporttool/microsoft.exchange.ediscovery.exporttool.application',
+            '/sellers.json',
+            '/.well-known/security.txt',
+        ):
+            response = self.client.get(path)
+            self.assertEqual(response.status_code, 403, path)
+
+
 class AdminUserCreationEmailTests(TestCase):
     def test_admin_create_user_sends_credentials_email(self):
         form = UserCreationForm(data={
