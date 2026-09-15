@@ -610,20 +610,20 @@ class ScheduleManager {
                     `}
                 </td>
                 <td class="text-end pe-3">
-                    <div class="btn-group btn-group-sm">
-                        <button class="btn btn-outline-success btn-sm py-0 px-1" title="Export Excel" data-action="export-schedule">
+                    <div class="flex items-center gap-1">
+                        <button class="rounded-none border border-emerald-300 bg-emerald-50 px-1.5 py-0.5 text-[11px] text-emerald-700 transition-colors hover:border-emerald-400 hover:bg-emerald-100" title="Export Excel" data-action="export-schedule">
                             <i class="ti ti-file-excel" style="font-size: 0.7rem;"></i>
                         </button>
                         ${schedule.is_completed ? `
                             <span class="text-secondary small align-self-center ms-2">Locked</span>
                         ` : `
-                            <button class="btn btn-outline-secondary btn-sm py-0 px-1" title="Edit" data-action="edit-schedule">
+                            <button class="rounded-none border border-zinc-300 bg-white px-1.5 py-0.5 text-[11px] text-zinc-700 transition-colors hover:border-zinc-400 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800" title="Edit" data-action="edit-schedule">
                                 <i class="ti ti-edit" style="font-size: 0.7rem;"></i>
                             </button>
-                            <button class="btn ${schedule.is_active ? 'btn-outline-secondary' : 'btn-outline-success'} btn-sm py-0 px-1" title="${schedule.is_active ? 'Pause' : 'Resume'}" data-action="${schedule.is_active ? 'pause-schedule' : 'resume-schedule'}">
+                            <button class="rounded-none border px-1.5 py-0.5 text-[11px] transition-colors ${schedule.is_active ? 'border-zinc-300 bg-white text-zinc-700 hover:border-zinc-400 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800' : 'border-emerald-300 bg-emerald-50 text-emerald-700 hover:border-emerald-400 hover:bg-emerald-100 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-300 dark:hover:bg-emerald-950/50'}" title="${schedule.is_active ? 'Pause' : 'Resume'}" data-action="${schedule.is_active ? 'pause-schedule' : 'resume-schedule'}">
                                 <i class="ti ${schedule.is_active ? 'ti-player-pause' : 'ti-player-play'}" style="font-size: 0.7rem;"></i>
                             </button>
-                            <button class="btn btn-outline-danger btn-sm py-0 px-1" title="Delete" data-action="delete-schedule">
+                            <button class="rounded-none border border-red-300 bg-red-50 px-1.5 py-0.5 text-[11px] text-red-700 transition-colors hover:border-red-400 hover:bg-red-100 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-300 dark:hover:bg-red-950/50" title="Delete" data-action="delete-schedule">
                                 <i class="ti ti-trash" style="font-size: 0.7rem;"></i>
                             </button>
                         `}
@@ -666,7 +666,7 @@ class ScheduleManager {
         const addPageButton = (page) => {
             const isActive = page === current;
             pageButtons.push(`
-                <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2 ${isActive ? 'active' : ''}" data-schedule-page="${page}" ${isActive ? 'disabled' : ''}>
+                <button type="button" class="rounded-none border px-2 py-0.5 text-xs ${isActive ? 'border-orange-700 bg-orange-700 text-white' : 'border-zinc-300 bg-white text-zinc-700 hover:border-zinc-400 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800'}" data-schedule-page="${page}" ${isActive ? 'disabled' : ''}>
                     ${page}
                 </button>
             `);
@@ -676,9 +676,9 @@ class ScheduleManager {
         const shouldShowEllipsisAfter = current < totalPages - 2;
 
         if (current > 1) {
-            pageButtons.push(`<button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-schedule-page="${current - 1}">← Prev</button>`);
+            pageButtons.push(`<button type="button" class="rounded-none border border-zinc-300 bg-white px-2 py-0.5 text-xs text-zinc-700 hover:border-zinc-400 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800" data-schedule-page="${current - 1}">← Prev</button>`);
         } else {
-            pageButtons.push(`<button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" disabled>← Prev</button>`);
+            pageButtons.push(`<button type="button" class="rounded-none border border-zinc-200 bg-zinc-100 px-2 py-0.5 text-xs text-zinc-400 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-600" disabled>← Prev</button>`);
         }
 
         addPageButton(1);
@@ -701,9 +701,9 @@ class ScheduleManager {
         }
 
         if (current < totalPages) {
-            pageButtons.push(`<button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" data-schedule-page="${current + 1}">Next →</button>`);
+            pageButtons.push(`<button type="button" class="rounded-none border border-zinc-300 bg-white px-2 py-0.5 text-xs text-zinc-700 hover:border-zinc-400 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800" data-schedule-page="${current + 1}">Next →</button>`);
         } else {
-            pageButtons.push(`<button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" disabled>Next →</button>`);
+            pageButtons.push(`<button type="button" class="rounded-none border border-zinc-200 bg-zinc-100 px-2 py-0.5 text-xs text-zinc-400 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-600" disabled>Next →</button>`);
         }
 
         container.innerHTML = pageButtons.join('');
@@ -810,7 +810,7 @@ class ScheduleManager {
 
         const count = memberSequence.querySelectorAll('.member-row').length + 1;
         const row = document.createElement('div');
-        row.className = 'member-row grid grid-cols-[1.75rem_minmax(0,1fr)_6.5rem_1.75rem] items-center gap-2';
+        row.className = 'member-row min-w-[30rem] grid grid-cols-[2rem_minmax(14rem,1fr)_6.75rem_2.25rem] items-center gap-2 border-b border-zinc-200 pb-2 last:border-b-0 last:pb-0 dark:border-zinc-800';
         
         // Get current rotation type to set default duration
         let rotationType = 'weekly';
@@ -821,15 +821,15 @@ class ScheduleManager {
         const defaultDays = this.getRotationDefaultDays(rotationType);
         
         row.innerHTML = `
-            <span class="member-index flex h-6 w-6 items-center justify-center rounded-full bg-zinc-100 text-[11px] font-extrabold text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">${count}</span>
-            <select class="form-select form-select-sm small min-h-9 rounded-lg" name="user[]">
+            <span class="member-index flex h-6 w-6 shrink-0 items-center justify-center rounded-none border border-zinc-300 bg-zinc-100 text-[11px] font-extrabold text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">${count}</span>
+            <select class="min-h-9 min-w-0 rounded-none border border-zinc-300 bg-white px-2.5 py-1.5 text-xs text-zinc-800 focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500/20 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200" name="user[]">
                 <option value="">Select team member...</option>
             </select>
-            <div class="flex items-center gap-1.5">
-                <input type="number" class="form-control form-control-sm small min-h-9 rounded-lg text-center" name="duration_days[]" value="${defaultDays}" min="1" aria-label="Duration in days">
-                <span class="text-[11px] text-zinc-500 dark:text-zinc-400">days</span>
+            <div class="flex w-full shrink-0 items-center gap-1.5">
+                <input type="number" class="min-h-9 w-full rounded-none border border-zinc-300 bg-white px-2 py-1 text-center text-xs text-zinc-800 focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500/20 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200" name="duration_days[]" value="${defaultDays}" min="1" aria-label="Duration in days">
+                <span class="whitespace-nowrap text-[11px] text-zinc-500 dark:text-zinc-400">days</span>
             </div>
-            <button class="btn btn-sm btn-outline-danger py-0 px-1 remove-member" style="font-size: 0.6rem;" type="button" aria-label="Remove member">×</button>
+            <button class="flex h-9 w-9 shrink-0 items-center justify-center rounded-none border border-red-300 bg-red-50 text-[11px] font-semibold text-red-700 transition-colors hover:border-red-400 hover:bg-red-100 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-300 dark:hover:bg-red-950/50" type="button" aria-label="Remove member">×</button>
         `;
 
         memberSequence.appendChild(row);
@@ -895,6 +895,8 @@ class ScheduleManager {
      * Populate user dropdowns with loaded users
      */
     populateUserDropdowns(users) {
+        const authorizedUsers = (users || []).filter(user => user && user.id && user.first_name !== undefined);
+
         // Update member selects (clear and repopulate)
         const memberSelects = document.querySelectorAll('select[name="user[]"]');
         memberSelects.forEach(select => {
@@ -902,17 +904,17 @@ class ScheduleManager {
             const currentLabel = select.dataset.currentLabel || select.options[select.selectedIndex]?.textContent || '';
             select.innerHTML = '<option value="">Select team member...</option>';
             
-            if (users.length === 0) {
+            if (authorizedUsers.length === 0) {
                 const noOpt = document.createElement('option');
                 noOpt.value = '';
                 noOpt.textContent = 'No authorized users';
                 noOpt.disabled = true;
                 select.appendChild(noOpt);
             } else {
-                users.forEach(user => {
+                authorizedUsers.forEach(user => {
                     const option = document.createElement('option');
                     option.value = user.id;
-                    option.textContent = `${user.first_name} ${user.last_name}`;
+                    option.textContent = [user.first_name, user.last_name].filter(Boolean).join(' ') || user.username || 'User';
                     if (user.email) {
                         option.textContent += ` (${user.email})`;
                     }
@@ -920,17 +922,11 @@ class ScheduleManager {
                 });
             }
 
-            if (currentValue && !users.some(u => u.id === currentValue)) {
-                const option = document.createElement('option');
-                option.value = currentValue;
-                option.textContent = currentLabel || 'Current member';
-                option.selected = true;
-                select.appendChild(option);
-            }
-            
-            // Restore value if still valid
-            if (currentValue && users.some(u => u.id === currentValue)) {
+            // Restore value only when it is still authorized.
+            if (currentValue && authorizedUsers.some(u => u.id === currentValue)) {
                 select.value = currentValue;
+            } else {
+                select.value = '';
             }
         });
 
@@ -939,17 +935,17 @@ class ScheduleManager {
             const currentValue = eodSelect.value;
             eodSelect.innerHTML = '<option value="">Select one officer...</option>';
 
-            if (users.length === 0) {
+            if (authorizedUsers.length === 0) {
                 const noOpt = document.createElement('option');
                 noOpt.value = '';
                 noOpt.textContent = 'No authorized users';
                 noOpt.disabled = true;
                 eodSelect.appendChild(noOpt);
             } else {
-                users.forEach(user => {
+                authorizedUsers.forEach(user => {
                     const option = document.createElement('option');
                     option.value = user.id;
-                    option.textContent = `${user.first_name} ${user.last_name}`;
+                    option.textContent = [user.first_name, user.last_name].filter(Boolean).join(' ') || user.username || 'User';
                     if (user.email) {
                         option.textContent += ` (${user.email})`;
                     }
@@ -957,8 +953,10 @@ class ScheduleManager {
                 });
             }
 
-            if (currentValue && users.some(u => u.id === currentValue)) {
+            if (currentValue && authorizedUsers.some(u => u.id === currentValue)) {
                 eodSelect.value = currentValue;
+            } else {
+                eodSelect.value = '';
             }
         }
 
@@ -968,10 +966,10 @@ class ScheduleManager {
             const currentValue = select.value;
             select.innerHTML = '<option value="">Select user...</option>';
             
-            users.forEach(user => {
+            authorizedUsers.forEach(user => {
                 const option = document.createElement('option');
                 option.value = user.id;
-                option.textContent = `${user.first_name} ${user.last_name}`;
+                option.textContent = [user.first_name, user.last_name].filter(Boolean).join(' ') || user.username || 'User';
                 if (user.email) {
                     option.textContent += ` (${user.email})`;
                 }
@@ -979,8 +977,10 @@ class ScheduleManager {
             });
             
             // Restore value if still valid
-            if (currentValue && users.some(u => u.id === currentValue)) {
+            if (currentValue && authorizedUsers.some(u => u.id === currentValue)) {
                 select.value = currentValue;
+            } else {
+                select.value = '';
             }
         });
     }
@@ -1311,12 +1311,18 @@ class ScheduleManager {
         const modalTitle = document.getElementById('scheduleActionConfirmTitle');
         const modalBody = document.getElementById('scheduleActionConfirmBody');
         const modalButton = document.getElementById('scheduleActionConfirmBtn');
+        const confirmStyles = {
+            'btn-primary': 'border-orange-700 bg-orange-700 text-white hover:border-orange-800 hover:bg-orange-800 dark:border-orange-600 dark:bg-orange-600 dark:hover:border-orange-500 dark:hover:bg-orange-500',
+            'btn-success': 'border-emerald-700 bg-emerald-700 text-white hover:border-emerald-800 hover:bg-emerald-800 dark:border-emerald-600 dark:bg-emerald-600 dark:hover:border-emerald-500 dark:hover:bg-emerald-500',
+            'btn-warning': 'border-amber-700 bg-amber-700 text-white hover:border-amber-800 hover:bg-amber-800 dark:border-amber-600 dark:bg-amber-600 dark:hover:border-amber-500 dark:hover:bg-amber-500',
+            'btn-danger': 'border-red-700 bg-red-700 text-white hover:border-red-800 hover:bg-red-800 dark:border-red-600 dark:bg-red-600 dark:hover:border-red-500 dark:hover:bg-red-500',
+        };
 
         if (modalTitle) modalTitle.textContent = title;
         if (modalBody) modalBody.innerHTML = body;
         if (modalButton) {
             modalButton.textContent = confirmText;
-            modalButton.className = `btn btn-sm px-3 py-1.5 ${confirmClass}`;
+            modalButton.className = `min-w-[120px] rounded-none border px-3 py-1.5 text-xs font-semibold transition-colors ${confirmStyles[confirmClass] || 'border-zinc-700 bg-zinc-700 text-white hover:border-zinc-800 hover:bg-zinc-800 dark:border-zinc-600 dark:bg-zinc-600 dark:hover:border-zinc-500 dark:hover:bg-zinc-500'}`;
             modalButton.style.minWidth = '120px';
         }
 
@@ -1642,15 +1648,17 @@ class ScheduleManager {
         memberSequence.innerHTML = '';
         schedule.members.forEach((member, idx) => {
             const row = document.createElement('div');
-            row.className = 'd-flex align-items-center gap-1 mb-1 member-row';
+            row.className = 'member-row min-w-[30rem] grid grid-cols-[2rem_minmax(14rem,1fr)_6.75rem_2.25rem] items-center gap-2 border-b border-zinc-200 pb-2 last:border-b-0 last:pb-0 dark:border-zinc-800';
             row.innerHTML = `
-                <span class="badge bg-secondary rounded-pill" style="font-size: 0.55rem;">${idx + 1}</span>
-                <select class="form-select form-select-sm small flex-grow-1" name="user[]" data-current-label="${member.user.full_name}">
+                <span class="member-index flex h-6 w-6 shrink-0 items-center justify-center rounded-none border border-zinc-300 bg-zinc-100 text-[11px] font-extrabold text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">${idx + 1}</span>
+                <select class="min-h-9 min-w-0 rounded-none border border-zinc-300 bg-white px-2.5 py-1.5 text-xs text-zinc-800 focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500/20 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200" name="user[]" data-current-label="${member.user.full_name}">
                     <option value="${member.user.id}" selected>${member.user.full_name}</option>
                 </select>
-                <input type="number" class="form-control form-control-sm small" name="duration_days[]" value="${member.duration_days}" style="width: 55px;" min="1">
-                <span class="text-secondary" style="font-size: 0.6rem;">d</span>
-                <button class="btn btn-sm btn-outline-danger py-0 px-1 remove-member" style="font-size: 0.6rem;">×</button>
+                <div class="flex w-full shrink-0 items-center gap-1.5">
+                    <input type="number" class="min-h-9 w-full rounded-none border border-zinc-300 bg-white px-2 py-1 text-center text-xs text-zinc-800 focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500/20 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200" name="duration_days[]" value="${member.duration_days}" min="1">
+                    <span class="whitespace-nowrap text-[11px] text-zinc-500 dark:text-zinc-400">days</span>
+                </div>
+                <button class="flex h-9 w-9 shrink-0 items-center justify-center rounded-none border border-red-300 bg-red-50 text-[11px] font-semibold text-red-700 transition-colors hover:border-red-400 hover:bg-red-100 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-300 dark:hover:bg-red-950/50">×</button>
             `;
             memberSequence.appendChild(row);
         });
@@ -1917,7 +1925,7 @@ class ScheduleManager {
                 <div class="list-group-item border-0 px-3 py-2 ${isNext ? 'bg-light' : ''}">
                     <div class="d-flex gap-2">
                         <div class="timeline-marker ${markerClass} rounded-circle mt-1" style="min-width: 8px; height: 8px;"></div>
-                        <div class="flex-grow-1">
+                        <div class="grow">
                             <div class="d-flex justify-content-between align-items-start">
                                 <div>
                                     <strong style="font-size: 0.75rem;">${member.user.full_name}</strong>
@@ -1943,11 +1951,11 @@ class ScheduleManager {
      */
     showSuccess(message) {
         const alertDiv = document.createElement('div');
-        alertDiv.className = 'alert alert-success alert-dismissible fade show position-fixed top-0 end-0 m-3';
+        alertDiv.className = 'fixed right-3 top-3 z-[9999] border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-800 shadow-none dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-300';
         alertDiv.style.zIndex = '9999';
         alertDiv.innerHTML = `
             ${message}
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            <button type="button" class="ml-3 inline-flex items-center justify-center border-0 bg-transparent p-0 text-emerald-700 hover:text-emerald-900 dark:text-emerald-300 dark:hover:text-white">×</button>
         `;
         document.body.appendChild(alertDiv);
         setTimeout(() => alertDiv.remove(), 5000);
@@ -1958,11 +1966,11 @@ class ScheduleManager {
      */
     showError(message) {
         const alertDiv = document.createElement('div');
-        alertDiv.className = 'alert alert-danger alert-dismissible fade show position-fixed top-0 end-0 m-3';
+        alertDiv.className = 'fixed right-3 top-3 z-[9999] border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800 shadow-none dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-300';
         alertDiv.style.zIndex = '9999';
         alertDiv.innerHTML = `
             ${message}
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            <button type="button" class="ml-3 inline-flex items-center justify-center border-0 bg-transparent p-0 text-red-700 hover:text-red-900 dark:text-red-300 dark:hover:text-white">×</button>
         `;
         document.body.appendChild(alertDiv);
         setTimeout(() => alertDiv.remove(), 5000);

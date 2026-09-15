@@ -3550,7 +3550,7 @@ def api_schedule_rotate_now(request, schedule_id):
 @login_required
 @require_http_methods(["GET"])
 def api_users(request):
-    """Fetch users who have access to the Digital System app or have staff permissions."""
+    """Fetch users who have access to the Digital System app."""
     try:
         from userManagement.models import User
         from userManagement.modelsComponents.app import App
@@ -3559,18 +3559,15 @@ def api_users(request):
         digital_system_app = App.objects.filter(slug='digital-system').first()
         
         if digital_system_app:
-            # Get users assigned to the Digital System app directly or via roles, and are active
+            # Only users explicitly assigned to the Digital System app directly or via roles.
             users = User.objects.filter(
-                Q(apps=digital_system_app) | Q(roles__apps=digital_system_app) | Q(is_staff=True),
+                Q(apps=digital_system_app) | Q(roles__apps=digital_system_app),
                 is_active=True
             ).distinct().order_by('first_name', 'last_name').values(
                 'id', 'first_name', 'last_name', 'username', 'email'
             )
         else:
-            # If app doesn't exist, return all active staff users (fallback)
-            users = User.objects.filter(is_active=True).order_by(
-                'first_name', 'last_name'
-            ).values('id', 'first_name', 'last_name', 'username', 'email')
+            users = User.objects.none().values('id', 'first_name', 'last_name', 'username', 'email')
 
         data = [
             {
@@ -3579,7 +3576,7 @@ def api_users(request):
                 'last_name': user['last_name'],
                 'username': user['username'],
                 'email': user.get('email', ''),
-                'full_name': f"{user['first_name']} {user['last_name']}",
+                'full_name': f"{(user['first_name'] or '').strip()} {(user['last_name'] or '').strip()}".strip() or user['username'],
             }
             for user in users
         ]

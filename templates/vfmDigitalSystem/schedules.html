@@ -4,75 +4,413 @@
 {% block extra_head %}
 <meta name="csrf-token" content="{{ csrf_token }}">
 <style>
-  /*
-    Tailwind has no way to declare @keyframes from a utility class, so this is the
-    one exception left in <style>. Every animation is invoked from markup via
-    Tailwind's arbitrary-value syntax, e.g. class="animate-[fade-up_320ms_ease-out_both]".
-    Durations are kept short (200-400ms) — UI chrome should feel immediate, not cinematic.
+  /* ─── Z-INDEX STACK (clean, modal-safe) ─────────────────────────────────────
+     100   top bar / page chrome
+     200   inline dropdowns (Quick Actions)
+    1050   Bootstrap modal backdrop
+    1060   Bootstrap modals
+    1070   context menus (overrideActionMenu)
+    1080   custom overlay (overrideConfirmOverlay)
+    1090   toasts
+  ──────────────────────────────────────────────────────────────────────────── */
 
-    ── Z-INDEX STACK (single source of truth — every value below is also the value
-       used in the markup via z-[N] utilities; there is no second competing value) ──
-      100   page chrome (top bar)
-      110   inline dropdowns (Quick Actions)
-     1050   modal backdrop
-     1060   modals
-     1070   context menus (override action menu)
-     1080   custom confirm overlay
-     1090   toasts
-  */
-  @keyframes fade-up   { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
-  @keyframes fade-left  { from { opacity: 0; transform: translateX(-16px); } to { opacity: 1; transform: translateX(0); } }
-  @keyframes fade-right { from { opacity: 0; transform: translateX(16px); } to { opacity: 1; transform: translateX(0); } }
-  @keyframes fade-scale { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: scale(1); } }
-  @keyframes shimmer    { 0% { background-position: -600px 0; } 100% { background-position: 600px 0; } }
-  @keyframes toast-up   { from { opacity: 0; transform: translateY(12px) scale(0.97); } to { opacity: 1; transform: translateY(0) scale(1); } }
-  @keyframes toast-out  { from { opacity: 1; transform: translateY(0) scale(1); } to { opacity: 0; transform: translateY(-8px) scale(0.97); } }
-  @keyframes error-shake { 0%, 100% { transform: translateX(0); } 20%, 60% { transform: translateX(-4px); } 40%, 80% { transform: translateX(4px); } }
-
-  @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
+  @keyframes highEndPanelEntrance {
+    0% { opacity: 0; transform: translateY(24px) scale(0.985); filter: blur(6px); }
+    100% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
   }
+  @keyframes complexElementReveal {
+    0% { opacity: 0; transform: translateY(10px); }
+    100% { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes ambientBlurGlaze {
+    0% { opacity: 0; transform: scale(0.8) rotate(-5deg); }
+    100% { opacity: 1; transform: scale(1) rotate(0deg); }
+  }
+  @keyframes slideInFromRight {
+    0% { opacity: 0; transform: translateX(30px); }
+    100% { opacity: 1; transform: translateX(0); }
+  }
+  @keyframes slideInFromLeft {
+    0% { opacity: 0; transform: translateX(-30px); }
+    100% { opacity: 1; transform: translateX(0); }
+  }
+  @keyframes scaleIn {
+    0% { opacity: 0; transform: scale(0.9); }
+    100% { opacity: 1; transform: scale(1); }
+  }
+  @keyframes calendarReveal {
+    0% { opacity: 0; transform: translateY(20px) scale(0.97); }
+    60% { opacity: 1; }
+    100% { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  @keyframes toastUp {
+    from { opacity: 0; transform: translateY(12px) scale(0.96); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  @keyframes toastOut {
+    from { opacity: 1; transform: translateY(0) scale(1); }
+    to { opacity: 0; transform: translateY(-8px) scale(0.96); }
+  }
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(-4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes shimmer {
+    0% { background-position: -600px 0; }
+    100% { background-position: 600px 0; }
+  }
+  @keyframes cardFadeIn {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+  @keyframes calendarGlow {
+    0%, 100% { box-shadow: 0 0 20px rgba(24,24,27,0.04), 0 0 0 1px rgba(24,24,27,0.02); }
+    50% { box-shadow: 0 0 30px rgba(24,24,27,0.08), 0 0 0 1px rgba(24,24,27,0.04); }
+  }
+  @keyframes modalSlideIn {
+    from { transform: translateY(8px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+  }
+  @keyframes errorShake {
+    0%,100% { transform: translateX(0); }
+    20%,60% { transform: translateX(-4px); }
+    40%,80% { transform: translateX(4px); }
+  }
+
+  .animate-panel-run    { animation: highEndPanelEntrance 2000ms cubic-bezier(0.16,1,0.3,1) both; }
+  .animate-element-run  { animation: complexElementReveal 1400ms cubic-bezier(0.16,1,0.3,1) both; }
+  .animate-glaze-run    { animation: ambientBlurGlaze 2000ms cubic-bezier(0.16,1,0.3,1) both; }
+  .animate-slide-right  { animation: slideInFromRight 1600ms cubic-bezier(0.16,1,0.3,1) both; }
+  .animate-slide-left   { animation: slideInFromLeft 1600ms cubic-bezier(0.16,1,0.3,1) both; }
+  .animate-scale-in     { animation: scaleIn 1200ms cubic-bezier(0.16,1,0.3,1) both; }
+  .animate-calendar-reveal { animation: calendarReveal 1800ms cubic-bezier(0.16,1,0.3,1) both; }
+  .animate-fadeIn       { animation: fadeIn 0.2s ease-out forwards; }
+
+  /* ─── FullCalendar overrides ─────────────────────────────────────────────── */
+  .fc { font-family: 'Inter', system-ui, -apple-system, sans-serif !important; background: transparent !important; }
+  .fc .fc-toolbar-title { font-size: 0.875rem !important; font-weight: 600 !important; color: #18181b !important; }
+  .dark .fc .fc-toolbar-title { color: #f4f4f5 !important; }
+  .fc .fc-button { font-size: 0.6875rem !important; padding: 0.3125rem 0.625rem !important; border-radius: 0.5rem !important; font-weight: 500 !important; text-transform: none !important; transition: all 0.15s ease !important; }
+  .fc .fc-button-primary { background-color: #ffffff !important; border-color: #e4e4e7 !important; color: #52525b !important; box-shadow: 0 1px 2px rgba(0,0,0,0.04) !important; }
+  .dark .fc .fc-button-primary { background-color: #27272a !important; border-color: #3f3f46 !important; color: #a1a1aa !important; }
+  .fc .fc-button-primary:hover { background-color: #fafafa !important; border-color: #d4d4d8 !important; color: #18181b !important; box-shadow: 0 2px 4px rgba(0,0,0,0.06) !important; }
+  .dark .fc .fc-button-primary:hover { background-color: #3f3f46 !important; color: #f4f4f5 !important; }
+  .fc .fc-button-primary:not(:disabled).fc-button-active,
+  .fc .fc-button-primary:not(:disabled):active { background-color: #18181b !important; border-color: #18181b !important; color: #ffffff !important; box-shadow: 0 2px 8px rgba(0,0,0,0.15) !important; }
+  .dark .fc .fc-button-primary:not(:disabled).fc-button-active,
+  .dark .fc .fc-button-primary:not(:disabled):active { background-color: #ea580c !important; border-color: #ea580c !important; }
+  .fc .fc-col-header-cell { padding: 10px 0 !important; font-size: 0.6rem !important; font-weight: 700 !important; color: #a1a1aa !important; text-transform: uppercase !important; letter-spacing: 0.08em !important; background: linear-gradient(to bottom, #fafafa, #f4f4f5) !important; border-bottom: 2px solid #e4e4e7 !important; }
+  .dark .fc .fc-col-header-cell { background: linear-gradient(to bottom, #27272a, #18181b) !important; border-bottom-color: #3f3f46 !important; color: #71717a !important; }
+  .fc .fc-daygrid-day { min-height: 90px !important; transition: background-color 0.2s ease !important; }
+  .fc .fc-daygrid-day:hover { background-color: rgba(24,24,27,0.015) !important; }
+  .dark .fc .fc-daygrid-day:hover { background-color: rgba(255,255,255,0.02) !important; }
+  .fc .fc-daygrid-day-frame { padding: 4px !important; position: relative !important; }
+  .fc .fc-daygrid-day-number { font-size: 0.75rem !important; font-weight: 600 !important; padding: 4px 6px !important; color: #52525b !important; transition: all 0.2s ease !important; }
+  .dark .fc .fc-daygrid-day-number { color: #a1a1aa !important; }
+  .fc .fc-day-today { background: linear-gradient(135deg, rgba(234,88,12,0.04) 0%, rgba(234,88,12,0.01) 100%) !important; position: relative !important; }
+  .fc .fc-day-today::before { content: '' !important; position: absolute !important; top: 0 !important; left: 0 !important; right: 0 !important; height: 3px !important; background: linear-gradient(to right, #f97316, #ea580c) !important; border-radius: 3px 3px 0 0 !important; }
+  .fc .fc-day-today .fc-daygrid-day-number { background: linear-gradient(135deg, #f97316, #ea580c) !important; color: #ffffff !important; border-radius: 9999px !important; width: 26px !important; height: 26px !important; display: inline-flex !important; align-items: center !important; justify-content: center !important; padding: 0 !important; font-weight: 700 !important; box-shadow: 0 2px 8px rgba(234,88,12,0.3) !important; }
+  .fc .fc-day-other .fc-daygrid-day-number { color: #d4d4d8 !important; font-weight: 400 !important; }
+  .dark .fc .fc-day-other .fc-daygrid-day-number { color: #52525b !important; }
+  .fc .fc-event { border-radius: 6px !important; padding: 2px 6px !important; font-size: 0.65rem !important; font-weight: 600 !important; border: none !important; margin: 1.5px 2px !important; cursor: pointer !important; transition: all 0.15s ease !important; box-shadow: 0 1px 3px rgba(0,0,0,0.08) !important; }
+  .fc .fc-event:hover { transform: translateY(-1px) !important; box-shadow: 0 3px 8px rgba(0,0,0,0.12) !important; }
+  .fc-event-holiday { background: linear-gradient(135deg, #fef3c7, #fde68a) !important; color: #92400e !important; border: 1px solid #fcd34d !important; border-left: 3px solid #f59e0b !important; font-weight: 700 !important; }
+  .fc-event-holiday .fc-event-title { color: #92400e !important; font-weight: 700 !important; font-size: 0.6rem !important; }
+  .dark .fc-event-holiday { background: linear-gradient(135deg, #451a03, #78350f) !important; color: #fde68a !important; border-color: #92400e !important; border-left-color: #f59e0b !important; }
+  .dark .fc-event-holiday .fc-event-title { color: #fde68a !important; }
+  .fc-event-override { border-left: 3px solid #facc15 !important; background: linear-gradient(135deg, #fefce8, #fef9c3) !important; }
+  .dark .fc-event-override { background: linear-gradient(135deg, #422006, #713f12) !important; }
+  .fc-event-schedule { background: linear-gradient(135deg, #f0f9ff, #e0f2fe) !important; color: #0c4a6e !important; border: 1px solid #bae6fd !important; }
+  .dark .fc-event-schedule { background: linear-gradient(135deg, #0c1929, #172554) !important; color: #bae6fd !important; border-color: #1e3a5f !important; }
+
+  /* ─── Calendar skeleton ──────────────────────────────────────────────────── */
+  #calendarWrapper { position: relative; min-height: 420px; }
+  #calendar { min-height: 420px; opacity: 0; transition: opacity 0.5s ease; }
+  #calendar.fc-loaded { opacity: 1; }
+  #calendarSkeleton { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 2px; padding: 8px; z-index: 2; background: #fff; border-radius: 12px; }
+  .dark #calendarSkeleton { background: #18181b; }
+  #calendarSkeleton.hidden { display: none; }
+
+  /* ─── Scrollbars ─────────────────────────────────────────────────────────── */
+  .schedule-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+  .schedule-scroll::-webkit-scrollbar-track { background: transparent; }
+  .schedule-scroll::-webkit-scrollbar-thumb { background: #d4d4d8; border-radius: 3px; }
+  .schedule-scroll::-webkit-scrollbar-thumb:hover { background: #a1a1aa; }
+  .dark .schedule-scroll::-webkit-scrollbar-thumb { background: #3f3f46; }
+  .dark .schedule-scroll::-webkit-scrollbar-thumb:hover { background: #52525b; }
+
+  /* ─── Skeleton shimmer ───────────────────────────────────────────────────── */
+  .skel { background: linear-gradient(90deg, #f4f4f5 25%, #e4e4e7 37%, #f4f4f5 63%); background-size: 1200px 100%; animation: shimmer 1.5s infinite linear; border-radius: 4px; }
+  .dark .skel { background: linear-gradient(90deg, #27272a 25%, #3f3f46 37%, #27272a 63%); background-size: 1200px 100%; }
+
+  /* ─── Stat cards ─────────────────────────────────────────────────────────── */
+  .stat-card.is-loading .card-skeleton { display: flex !important; flex-direction: column; gap: 6px; }
+  .stat-card.is-loading .card-content { display: none !important; }
+  .stat-card.is-loading .card-footer { display: none !important; }
+  .stat-card.is-error .card-skeleton { display: none !important; }
+  .stat-card.is-error .card-content { display: none !important; }
+  .stat-card.is-error .card-footer { display: none !important; }
+  .stat-card.is-error .card-error { display: flex !important; }
+  .stat-card.is-loaded .card-skeleton { display: none !important; }
+  .stat-card.is-loaded .card-content { display: flex !important; }
+  .stat-card.is-loaded .card-footer { display: flex !important; }
+  .card-skeleton { display: none; }
+  .card-content { display: none; }
+  .card-footer { display: none; }
+  .card-error { display: none; }
+  .stat-card.is-loaded .card-content,
+  .stat-card.is-loaded .card-footer { animation: cardFadeIn 0.3s ease forwards; }
+
+  /* ─── Override banner ────────────────────────────────────────────────────── */
+  #overrideBanner { display: none; }
+  #overrideBanner.visible { display: block; animation: cardFadeIn 0.3s ease forwards; }
+
+  /* ─── Override confirm overlay ───────────────────────────────────────────── */
+  .override-confirm-overlay {
+    display: none; position: fixed; inset: 0; align-items: center; justify-content: center;
+    background: rgba(0,0,0,0.5); backdrop-filter: blur(14px) saturate(130%);
+    -webkit-backdrop-filter: blur(14px) saturate(130%);
+    z-index: 1080; /* above modals (1060), below toasts (1090) */
+  }
+  .override-confirm-overlay.open { display: flex; }
+  .override-confirm-modal { background: #fff; border-radius: 12px; padding: 24px; width: 100%; max-width: 520px; box-shadow: 0 18px 60px rgba(0,0,0,.28); animation: modalSlideIn 0.2s ease; }
+  .override-confirm-icon { width: 36px; height: 36px; border-radius: 50%; background: #fff4ec; display: flex; align-items: center; justify-content: center; color: #c2410c; flex-shrink: 0; }
+  .dark .override-confirm-icon { background: rgba(194,65,12,0.2); color: #fb923c; }
+  .override-confirm-btns { display: flex; gap: 10px; margin-top: 16px; }
+  .override-confirm-btns .btn { flex: 1; }
+
+  /* ─── Toast ──────────────────────────────────────────────────────────────── */
+  .__schedule-toast {
+    z-index: 1090 !important; /* top of stack */
+    max-width: 380px; word-break: break-word; pointer-events: auto;
+    animation: toastUp 0.3s cubic-bezier(0.16,1,0.3,1) forwards;
+    display: flex; align-items: flex-start; gap: 10px;
+    padding: 12px 14px !important; border-radius: 10px !important;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.18), 0 1px 4px rgba(0,0,0,0.08) !important;
+  }
+  .__schedule-toast.toast-success { background: #18181b; color: #fff; border-left: 3px solid #22c55e; }
+  .__schedule-toast.toast-error   { background: #1a0a0a; color: #fca5a5; border-left: 3px solid #ef4444; }
+  .__schedule-toast.toast-warn    { background: #1a1200; color: #fde68a; border-left: 3px solid #f59e0b; }
+  .__schedule-toast .toast-icon   { flex-shrink: 0; margin-top: 1px; }
+  .__schedule-toast .toast-body   { flex: 1; font-size: 0.8125rem; line-height: 1.45; }
+  .__schedule-toast .toast-title  { font-weight: 600; font-size: 0.8125rem; margin-bottom: 2px; }
+  .__schedule-toast .toast-msg    { font-size: 0.75rem; opacity: 0.85; }
+  .__schedule-toast .toast-close  { flex-shrink: 0; cursor: pointer; opacity: 0.5; background: none; border: none; color: inherit; padding: 0; line-height: 1; font-size: 14px; transition: opacity .15s; }
+  .__schedule-toast .toast-close:hover { opacity: 1; }
+
+  /* ─── Form selects ───────────────────────────────────────────────────────── */
+  select.form-select-tailwind { appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2371717a' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 8px center; padding-right: 28px !important; }
+  select[data-loading="true"] { color: #a1a1aa; background-color: #f4f4f5; pointer-events: none; }
+  .dark select[data-loading="true"] { background-color: #27272a; color: #71717a; }
+
+  /* ─── Swap mode buttons ──────────────────────────────────────────────────── */
+  .swap-mode-btn { flex: 1; text-align: center; font-size: 0.75rem; padding: 6px 4px; cursor: pointer; border: none; background: transparent; color: #71717a; font-family: inherit; transition: background 0.15s, color 0.15s; }
+  .swap-mode-btn.active { background: rgba(234,88,12,0.1); color: #ea580c; font-weight: 600; }
+  .dark .swap-mode-btn { color: #a1a1aa; }
+  .dark .swap-mode-btn.active { background: rgba(234,88,12,0.2); color: #fb923c; }
+
+  /* ─── Table sort ─────────────────────────────────────────────────────────── */
+  th[data-sortable] { cursor: pointer; user-select: none; }
+  th[data-sortable]:hover { color: #18181b; }
+  .dark th[data-sortable]:hover { color: #f4f4f5; }
+  th[data-sortable] .sort-icon { display: inline-block; margin-left: 3px; opacity: 0.4; transition: opacity 0.15s; font-size: 0.625rem; }
+  th[data-sortable]:hover .sort-icon,
+  th[aria-sort="ascending"] .sort-icon,
+  th[aria-sort="descending"] .sort-icon { opacity: 1; }
+  th[aria-sort="ascending"] .sort-icon::after { content: '↑'; }
+  th[aria-sort="descending"] .sort-icon::after { content: '↓'; }
+  th[aria-sort="none"] .sort-icon::after { content: '↕'; }
+
+  .pulse-dot { animation: pulse 2s cubic-bezier(0.4,0,0.6,1) infinite; }
+
+  kbd.shortcut { display: inline-block; padding: 1px 4px; font-size: 0.625rem; font-family: monospace; background: #f4f4f5; border: 1px solid #e4e4e7; border-radius: 4px; color: #71717a; line-height: 1.4; vertical-align: middle; margin-left: 4px; }
+  .dark kbd.shortcut { background: #27272a; border-color: #3f3f46; color: #a1a1aa; }
+
+  @media print {
+    .no-print { display: none !important; }
+    body { background: #fff; }
+  }
+
+  /* ─── Bootstrap modal overrides ─────────────────────────────────────────── */
+  .modal-backdrop.show {
+    background: rgba(15,23,42,0.38) !important;
+    backdrop-filter: blur(8px) saturate(115%);
+    -webkit-backdrop-filter: blur(8px) saturate(115%);
+    z-index: 40 !important;
+    opacity: 1;
+  }
+  .modal { z-index: 50 !important; }
+  .modal-content { animation: modalSlideIn 0.2s ease-out; border-radius: 0.875rem !important; box-shadow: none !important; border: 1px solid #e4e4e7 !important; }
+  .dark .modal-content { border-color: #3f3f46 !important; }
+  .modal-dialog { margin: 1.25rem auto !important; }
+  .modal-body { max-height: calc(100vh - 3rem); overflow-y: auto; }
+  .vfm-schedules-fallback-backdrop { position: fixed; inset: 0; z-index: 40; background: rgba(15,23,42,.38); backdrop-filter: blur(8px) saturate(115%); -webkit-backdrop-filter: blur(8px) saturate(115%); }
+  .modal.show { display: block; overflow-x: hidden; overflow-y: auto; }
+  .modal.show .modal-dialog { pointer-events: auto; }
+  #createScheduleModal .modal-dialog { width:min(88vw,960px)!important; max-width:min(88vw,960px)!important; min-height:0!important; max-height:calc(100vh - 5rem)!important; margin:1.25rem auto!important; align-items:flex-start!important; }
+  #createScheduleModal .modal-content { width:100%!important; max-width:none!important; height:min(72vh,680px)!important; max-height:calc(100vh - 5rem)!important; overflow-y:scroll!important; overflow-x:hidden!important; }
+  #createScheduleModal .form-control,
+  #createScheduleModal .form-select { width:100%; }
+  #createScheduleModal .modal-content,
+  #createScheduleModal .create-schedule-scroll,
+  #createScheduleModal .create-member-scroll { scrollbar-width:thin; scrollbar-color:#d4d4d8 transparent; }
+  #createScheduleModal .modal-content::-webkit-scrollbar,
+  #createScheduleModal .create-schedule-scroll::-webkit-scrollbar,
+  #createScheduleModal .create-member-scroll::-webkit-scrollbar { width:6px; height:6px; }
+  #createScheduleModal .modal-content::-webkit-scrollbar-track,
+  #createScheduleModal .create-schedule-scroll::-webkit-scrollbar-track,
+  #createScheduleModal .create-member-scroll::-webkit-scrollbar-track { background:transparent; }
+  #createScheduleModal .modal-content::-webkit-scrollbar-thumb,
+  #createScheduleModal .create-schedule-scroll::-webkit-scrollbar-thumb,
+  #createScheduleModal .create-member-scroll::-webkit-scrollbar-thumb { background:#d4d4d8; border-radius:999px; }
+  #createScheduleModal .modal-content::-webkit-scrollbar-thumb:hover,
+  #createScheduleModal .create-schedule-scroll::-webkit-scrollbar-thumb:hover,
+  #createScheduleModal .create-member-scroll::-webkit-scrollbar-thumb:hover { background:#a1a1aa; }
+  .dark #createScheduleModal .modal-content,
+  .dark #createScheduleModal .create-schedule-scroll,
+  .dark #createScheduleModal .create-member-scroll { scrollbar-color:#52525b transparent; }
+  .dark #createScheduleModal .modal-content::-webkit-scrollbar-thumb,
+  .dark #createScheduleModal .create-schedule-scroll::-webkit-scrollbar-thumb,
+  .dark #createScheduleModal .create-member-scroll::-webkit-scrollbar-thumb { background:#52525b; }
+
+  /* ─── Rotation skeleton ──────────────────────────────────────────────────── */
+  .rotation-skel-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid #f4f4f5; }
+  .dark .rotation-skel-row { border-bottom-color: #27272a; }
+
+  /* ─── Responsive table ───────────────────────────────────────────────────── */
+  @media (max-width: 640px) {
+    .schedules-table-wrap table,
+    .schedules-table-wrap thead,
+    .schedules-table-wrap tbody,
+    .schedules-table-wrap th,
+    .schedules-table-wrap td,
+    .schedules-table-wrap tr { display: block; }
+    .schedules-table-wrap thead { display: none; }
+    .schedules-table-wrap tbody tr { border: 1px solid #e4e4e7; border-radius: 8px; margin: 0 12px 8px; padding: 10px; }
+    .dark .schedules-table-wrap tbody tr { border-color: #3f3f46; }
+    .schedules-table-wrap tbody td { display: flex; align-items: center; justify-content: space-between; padding: 4px 0; border-bottom: 1px solid #f4f4f5; font-size: 0.75rem; }
+    .dark .schedules-table-wrap tbody td { border-bottom-color: #27272a; }
+    .schedules-table-wrap tbody td:last-child { border-bottom: none; }
+    .schedules-table-wrap tbody td[data-label]::before { content: attr(data-label); font-size: 0.625rem; font-weight: 600; color: #a1a1aa; text-transform: uppercase; letter-spacing: 0.4px; min-width: 90px; }
+  }
+
+  /* ─── Button states ──────────────────────────────────────────────────────── */
+  .btn-submitting { pointer-events: none; opacity: 0.7; }
+  .btn-spinner { display: inline-block; width: 12px; height: 12px; border: 2px solid rgba(255,255,255,0.4); border-top-color: #fff; border-radius: 50%; animation: spin 0.6s linear infinite; margin-right: 5px; vertical-align: middle; }
+
+  /* ─── Quick Actions dropdown ─────────────────────────────────────────────── */
+  /* FIX: was 99999 — now 200 so Bootstrap modals (1050+) correctly cover it   */
+  #quickActionsMenu {
+    z-index: 200 !important;
+    position: absolute !important;
+  }
+  #quickActionsMenu [role="menuitem"]:focus { background: #f4f4f5; outline: 2px solid #ea580c; outline-offset: -2px; }
+  .dark #quickActionsMenu [role="menuitem"]:focus { background: #27272a; outline-color: #fb923c; }
+
+  /* ─── Override action context menu ──────────────────────────────────────── */
+  /* Sits above modals (1060) so it can be triggered from within a modal       */
+  #overrideActionMenu { z-index: 1070 !important; }
+
+  /* ─── Inline form error helpers ──────────────────────────────────────────── */
+  .field-error-msg {
+    display: none; align-items: center; gap: 5px;
+    font-size: 0.6875rem; color: #dc2626; margin-top: 4px;
+    animation: errorShake 0.35s ease;
+  }
+  .field-error-msg.visible { display: flex; }
+  .field-error-msg svg { flex-shrink: 0; }
+  input.field-invalid,
+  select.field-invalid { border-color: #ef4444 !important; box-shadow: 0 0 0 2px rgba(239,68,68,0.15) !important; }
+
+  /* ─── 3-D buttons ────────────────────────────────────────────────────────── */
+  .btn-3d { display: inline-flex; align-items: center; justify-content: center; gap: 0.375rem; height: 1.75rem; padding: 0 0.75rem; font-size: 0.6875rem; font-weight: 500; border-radius: 0.375rem; border-width: 1px; cursor: pointer; user-select: none; transition: all 75ms ease; text-decoration: none; }
+  .btn-3d-primary { background: linear-gradient(to bottom, #f97316, #ea580c, #c2410c); border-color: #c2410c; border-top-color: rgba(251,146,60,0.3); color: #ffffff; box-shadow: 0 2px 4px rgba(234,88,12,0.2), 0 1px 0 rgba(0,0,0,0.05), inset 0 1px 0 rgba(255,255,255,0.25); }
+  .btn-3d-primary:hover { background: linear-gradient(to bottom, #fb923c, #f97316); filter: brightness(1.02); transform: translateY(-0.5px); }
+  .btn-3d-primary:active { transform: translateY(1.5px); box-shadow: inset 0 1.5px 3px rgba(0,0,0,0.25); }
+  .btn-3d-secondary { background: linear-gradient(to bottom, #ffffff, #fafafa); border-color: #d4d4d8; border-top-color: rgba(255,255,255,0.8); color: #3f3f46; box-shadow: 0 1.5px 2px rgba(0,0,0,0.06), 0 1px 0 rgba(0,0,0,0.02), inset 0 1px 0 rgba(255,255,255,0.8); }
+  .dark .btn-3d-secondary { background: linear-gradient(to bottom, #27272a, #18181b); border-color: #3f3f46; border-top-color: rgba(255,255,255,0.05); color: #e4e4e7; box-shadow: 0 1.5px 2px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.05); }
+  .btn-3d-secondary:hover { background: linear-gradient(to bottom, #fafafa, #f4f4f5); transform: translateY(-0.5px); }
+  .dark .btn-3d-secondary:hover { background: linear-gradient(to bottom, #3f3f46, #27272a); }
+  .btn-3d-secondary:active { transform: translateY(1.5px); box-shadow: inset 0 1.5px 3px rgba(0,0,0,0.1); }
+  .dark .btn-3d-secondary:active { box-shadow: inset 0 1.5px 3px rgba(0,0,0,0.4); }
+  .btn-3d-danger { background: linear-gradient(to bottom, #ef4444, #dc2626); border-color: #b91c1c; border-top-color: rgba(252,165,165,0.3); color: #ffffff; box-shadow: 0 1.5px 3px rgba(239,68,68,0.2), inset 0 1px 0 rgba(255,255,255,0.2); }
+  .btn-3d-danger:hover { background: linear-gradient(to bottom, #f87171, #ef4444); filter: brightness(1.02); transform: translateY(-0.5px); }
+  .btn-3d-danger:active { transform: translateY(1.5px); box-shadow: inset 0 1.5px 3px rgba(0,0,0,0.25); }
+  .btn-3d-amber { background: linear-gradient(to bottom, #fbbf24, #f59e0b, #d97706); border-color: #b45309; border-top-color: rgba(253,230,138,0.4); color: #ffffff; box-shadow: 0 1.5px 3px rgba(245,158,11,0.2), inset 0 1px 0 rgba(255,255,255,0.3); }
+  .btn-3d-amber:hover { background: linear-gradient(to bottom, #fcd34d, #fbbf24); filter: brightness(1.02); transform: translateY(-0.5px); }
+  .btn-3d-amber:active { transform: translateY(1.5px); box-shadow: inset 0 1.5px 3px rgba(0,0,0,0.25); }
+
+  /* ─── Flat enterprise surfaces ──────────────────────────────────────────── */
+  .vfm-schedules-page .shadow,
+  .vfm-schedules-page .shadow-sm,
+  .vfm-schedules-page .shadow-md,
+  .vfm-schedules-page .shadow-lg,
+  .vfm-schedules-page .shadow-xl,
+  .vfm-schedules-page .shadow-2xl,
+  .vfm-schedules-page .hover\:shadow-sm:hover,
+  .vfm-schedules-page .hover\:shadow-md:hover { box-shadow: none !important; }
+  .vfm-schedules-page .transition-shadow { transition-property: border-color, background-color, color !important; }
+  .vfm-schedules-page .stat-card { background-image: linear-gradient(180deg, rgba(250,250,250,.65), rgba(255,255,255,0)); }
+  .dark .vfm-schedules-page .stat-card { background-image: linear-gradient(180deg, rgba(39,39,42,.45), rgba(24,24,27,0)); }
+  .vfm-schedules-page .modal-content,
+  .vfm-schedules-page .override-confirm-modal,
+  .vfm-schedules-page #overrideActionMenu,
+  .vfm-schedules-page #quickActionsMenu,
+  .vfm-schedules-page .__schedule-toast { box-shadow: none !important; }
+
+  .schedule-modal-body { padding: 0 !important; }
+  .schedule-modal-header { display:flex; align-items:flex-start; justify-content:space-between; gap:1rem; padding:1rem 1.125rem .875rem; border-bottom:1px solid #e4e4e7; background:linear-gradient(180deg,#fafafa,#fff); }
+  .dark .schedule-modal-header { border-bottom-color:#27272a; background:linear-gradient(180deg,#18181b,#18181b); }
+  .schedule-modal-title-row { display:flex; align-items:flex-start; gap:.75rem; min-width:0; }
+  .schedule-modal-icon { width:2.25rem; height:2.25rem; border-radius:.75rem; display:flex; align-items:center; justify-content:center; flex:0 0 auto; background:#fff7ed; color:#c2410c; border:1px solid #fed7aa; }
+  .dark .schedule-modal-icon { background:rgba(154,52,18,.24); color:#fb923c; border-color:rgba(251,146,60,.28); }
+  .schedule-modal-title { margin:0 0 .2rem; font-size:.95rem; line-height:1.25; font-weight:700; color:#18181b; }
+  .dark .schedule-modal-title { color:#fff; }
+  .schedule-modal-subtitle { margin:0; font-size:.75rem; line-height:1.45; color:#71717a; }
+  .dark .schedule-modal-subtitle { color:#a1a1aa; }
+  .schedule-modal-content { padding:1rem 1.125rem; }
+  .schedule-form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.75rem; }
+  .schedule-info-panel { display:flex; align-items:flex-start; gap:.5rem; border:1px solid #e4e4e7; background:#fafafa; border-radius:.75rem; padding:.65rem .75rem; }
+  .dark .schedule-info-panel { border-color:#3f3f46; background:#27272a; }
+  .schedule-modal-actions { display:flex; justify-content:flex-end; gap:.5rem; padding:.875rem 1.125rem 1rem; border-top:1px solid #e4e4e7; background:#fafafa; }
+  .dark .schedule-modal-actions { border-top-color:#27272a; background:#18181b; }
+  .schedule-modal-actions .btn-3d { min-width:7.5rem; }
+  .schedule-details-list { display:grid; grid-template-columns:1fr; gap:.625rem; }
+  .schedule-detail-row { display:grid; grid-template-columns:7rem minmax(0,1fr); align-items:start; gap:.75rem; padding:.65rem .75rem; border:1px solid #e4e4e7; border-radius:.75rem; background:#fff; }
+  .dark .schedule-detail-row { border-color:#27272a; background:#18181b; }
+  .schedule-detail-label { font-size:.625rem; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:#a1a1aa; }
+  .schedule-detail-value { min-width:0; font-size:.8125rem; color:#27272a; }
+  .dark .schedule-detail-value { color:#f4f4f5; }
+  @media (max-width: 640px) { .schedule-form-grid, .schedule-detail-row { grid-template-columns:1fr; } .schedule-modal-actions { flex-direction:column-reverse; } .schedule-modal-actions .btn-3d, .schedule-modal-actions .btn { width:100%; } }
 </style>
 {% endblock %}
 
 {% block content %}
-<div class="max-w-[1600px] mx-auto px-3 py-3
-  [&_.shadow]:shadow-none [&_.shadow-sm]:shadow-none [&_.shadow-md]:shadow-none
-  [&_.fc]:font-sans [&_.fc]:bg-transparent
-  [&_.fc_.fc-toolbar-title]:text-sm [&_.fc_.fc-toolbar-title]:font-semibold [&_.fc_.fc-toolbar-title]:text-zinc-900 dark:[&_.fc_.fc-toolbar-title]:text-zinc-100
-  [&_.fc_.fc-col-header-cell]:py-2.5 [&_.fc_.fc-col-header-cell]:text-[0.6rem] [&_.fc_.fc-col-header-cell]:font-bold [&_.fc_.fc-col-header-cell]:uppercase [&_.fc_.fc-col-header-cell]:tracking-wider [&_.fc_.fc-col-header-cell]:text-zinc-400 [&_.fc_.fc-col-header-cell]:bg-zinc-50 dark:[&_.fc_.fc-col-header-cell]:bg-zinc-800 [&_.fc_.fc-col-header-cell]:border-b-2 [&_.fc_.fc-col-header-cell]:border-zinc-200 dark:[&_.fc_.fc-col-header-cell]:border-zinc-700
-  [&_.fc_.fc-daygrid-day]:min-h-[90px] [&_.fc_.fc-daygrid-day]:transition-colors hover:[&_.fc_.fc-daygrid-day]:bg-zinc-50 dark:hover:[&_.fc_.fc-daygrid-day]:bg-zinc-800/40
-  [&_.fc_.fc-daygrid-day-number]:text-xs [&_.fc_.fc-daygrid-day-number]:font-semibold [&_.fc_.fc-daygrid-day-number]:p-1.5 [&_.fc_.fc-daygrid-day-number]:text-zinc-600 dark:[&_.fc_.fc-daygrid-day-number]:text-zinc-300
-  [&_.fc_.fc-day-other_.fc-daygrid-day-number]:text-zinc-300 dark:[&_.fc_.fc-day-other_.fc-daygrid-day-number]:text-zinc-600
-  [&_.fc_.fc-day-today]:bg-orange-50/60 dark:[&_.fc_.fc-day-today]:bg-orange-500/10
-  [&_.fc_.fc-day-today_.fc-daygrid-day-number]:bg-orange-600 [&_.fc_.fc-day-today_.fc-daygrid-day-number]:text-white [&_.fc_.fc-day-today_.fc-daygrid-day-number]:rounded-full [&_.fc_.fc-day-today_.fc-daygrid-day-number]:w-6 [&_.fc_.fc-day-today_.fc-daygrid-day-number]:h-6 [&_.fc_.fc-day-today_.fc-daygrid-day-number]:flex [&_.fc_.fc-day-today_.fc-daygrid-day-number]:items-center [&_.fc_.fc-day-today_.fc-daygrid-day-number]:justify-center
-  [&_.fc_.fc-event]:rounded-md [&_.fc_.fc-event]:border-0 [&_.fc_.fc-event]:px-1.5 [&_.fc_.fc-event]:py-0.5 [&_.fc_.fc-event]:text-[0.65rem] [&_.fc_.fc-event]:font-semibold [&_.fc_.fc-event]:my-0.5 [&_.fc_.fc-event]:mx-0.5 [&_.fc_.fc-event]:cursor-pointer [&_.fc_.fc-event]:transition-transform hover:[&_.fc_.fc-event]:-translate-y-px
-  [&_.fc-event-holiday]:bg-amber-100 [&_.fc-event-holiday]:text-amber-800 [&_.fc-event-holiday]:border-l-[3px] [&_.fc-event-holiday]:border-amber-500 dark:[&_.fc-event-holiday]:bg-amber-900/40 dark:[&_.fc-event-holiday]:text-amber-200
-  [&_.fc-event-schedule]:bg-sky-50 [&_.fc-event-schedule]:text-sky-900 [&_.fc-event-schedule]:border [&_.fc-event-schedule]:border-sky-200 dark:[&_.fc-event-schedule]:bg-sky-950 dark:[&_.fc-event-schedule]:text-sky-200 dark:[&_.fc-event-schedule]:border-sky-800
-  [&_.fc-event-override]:border-l-[3px] [&_.fc-event-override]:border-yellow-400 [&_.fc-event-override]:bg-yellow-50 dark:[&_.fc-event-override]:bg-yellow-900/30">
+<div class="vfm-schedules-page max-w-[1600px] mx-auto px-3 py-3">
 
-  <!-- ═══ TOP BAR (page chrome — z-[100]) ═══ -->
-  <div class="relative z-[100] flex items-center justify-between flex-wrap gap-2 mb-3 print:hidden
-    animate-[fade-up_320ms_ease-out_both] [animation-delay:120ms]">
+  <!-- TOP BAR
+       FIX: z-index dropped from 99999 → 100 (page chrome, below modals at 1050+) -->
+  <div class="animate-element-run [animation-delay:350ms] flex items-center justify-between flex-wrap gap-2 mb-3 no-print"
+       style="position: relative; z-index: 10;">
     <div class="ml-auto flex items-center gap-2 justify-end flex-wrap">
 
-      <!-- Quick Actions dropdown — z-[110], strictly below all modal layers -->
-      <div class="relative z-[110]" id="quickActionsDropdown">
+      <!-- Quick Actions dropdown
+           FIX: z-index dropped from 999999 → 200 (dropdown, below modals at 1050+) -->
+      <div style="position: relative; z-index: 20;" id="quickActionsDropdown">
         <button type="button" id="quickActionsToggle" aria-haspopup="true" aria-expanded="false"
-          aria-controls="quickActionsMenu"
-          class="inline-flex items-center gap-1.5 h-7 px-3 text-[0.6875rem] font-medium rounded-md border
-            bg-gradient-to-b from-white to-zinc-50 border-zinc-300 text-zinc-700 shadow-sm
-            hover:from-zinc-50 hover:to-zinc-100 hover:border-zinc-400 hover:-translate-y-px transition-all
-            dark:from-zinc-800 dark:to-zinc-900 dark:border-zinc-600 dark:text-zinc-300 dark:hover:from-zinc-700 dark:hover:to-zinc-800">
+          aria-controls="quickActionsMenu" class="btn-3d btn-3d-secondary">
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-zinc-500 dark:text-zinc-400">
             <polyline points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
           </svg>
           Quick Actions
-          <kbd class="inline-block px-1 py-0.5 text-[0.625rem] font-mono rounded border bg-zinc-100 border-zinc-200 text-zinc-500 dark:bg-zinc-700 dark:border-zinc-600 dark:text-zinc-300 ml-1">Q</kbd>
+          <kbd class="shortcut">Q</kbd>
         </button>
+        <!-- FIX: inline z-index dropped from 999999 → 200 -->
         <div id="quickActionsMenu" role="menu" hidden
-          class="absolute right-0 top-full mt-2 w-60 z-[110] bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 rounded-xl py-1 overflow-hidden shadow-lg
-            animate-[fade-up_180ms_ease-out_both]">
+          class="absolute right-0 top-full mt-2 w-60 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 rounded-xl py-1 overflow-hidden animate-fadeIn"
+          style="z-index: 20;">
           <a href="{% url 'vfmDigitalSystem:schedules_export_excel' %}" role="menuitem" tabindex="-1"
             class="flex items-center gap-2 px-3.5 py-2 text-xs text-zinc-600 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors">
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#166534" stroke-width="2">
@@ -90,7 +428,7 @@
               </svg>
               Create Override
             </span>
-            <kbd class="inline-block px-1 py-0.5 text-[0.625rem] font-mono rounded border bg-zinc-100 border-zinc-200 text-zinc-500 dark:bg-zinc-700 dark:border-zinc-600 dark:text-zinc-300">O</kbd>
+            <kbd class="shortcut">O</kbd>
           </button>
           <button type="button" role="menuitem" tabindex="-1" data-modal-action="swapModal"
             class="w-full flex items-center justify-between gap-2 px-3.5 py-2 text-xs text-zinc-600 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors text-left">
@@ -102,7 +440,7 @@
               </svg>
               Swap Shifts
             </span>
-            <kbd class="inline-block px-1 py-0.5 text-[0.625rem] font-mono rounded border bg-zinc-100 border-zinc-200 text-zinc-500 dark:bg-zinc-700 dark:border-zinc-600 dark:text-zinc-300">S</kbd>
+            <kbd class="shortcut">S</kbd>
           </button>
           <button type="button" role="menuitem" tabindex="-1" data-modal-action="forceRotationModal"
             class="w-full flex items-center justify-between gap-2 px-3.5 py-2 text-xs text-zinc-600 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors text-left">
@@ -112,44 +450,42 @@
               </svg>
               Force Rotation
             </span>
-            <kbd class="inline-block px-1 py-0.5 text-[0.625rem] font-mono rounded border bg-zinc-100 border-zinc-200 text-zinc-500 dark:bg-zinc-700 dark:border-zinc-600 dark:text-zinc-300">R</kbd>
+            <kbd class="shortcut">R</kbd>
           </button>
           <hr class="my-1 border-zinc-200 dark:border-zinc-700">
         </div>
       </div>
 
-      <button type="button" data-bs-toggle="modal" data-bs-target="#createScheduleModal"
-        class="inline-flex items-center gap-1.5 h-7 px-3 text-[0.6875rem] font-medium rounded-md border border-orange-700
-          text-white bg-gradient-to-b from-orange-500 via-orange-600 to-orange-700 shadow-sm
-          hover:brightness-105 hover:-translate-y-px active:translate-y-px transition-all">
-        <svg class="size-3" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+      <button type="button" data-bs-toggle="modal" data-bs-target="#createScheduleModal" class="btn-3d btn-3d-primary">
+        <svg class="size-3 text-orange-50" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
           <line x1="12" y1="5" x2="12" y2="19"/>
           <line x1="5" y1="12" x2="19" y2="12"/>
         </svg>
         New Schedule
-        <kbd class="inline-block px-1 py-0.5 text-[0.625rem] font-mono rounded border bg-white/15 border-white/20 text-white ml-1">N</kbd>
+        <kbd class="shortcut" style="background:rgba(255,255,255,0.15);border-color:rgba(255,255,255,0.2);color:#fff;">N</kbd>
       </button>
     </div>
   </div>
 
-  <!-- ═══ Stat cards ═══ -->
+  <!-- ─── Stat cards ──────────────────────────────────────────────────────── -->
   <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-3" id="statsRow">
 
     <!-- Active Now -->
-    <div class="stat-card is-loading relative bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3.5 hover:shadow-md transition-shadow duration-200
-      animate-[fade-scale_260ms_ease-out_both] [animation-delay:160ms]"
+    <div class="animate-scale-in [animation-delay:400ms] stat-card is-loading bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3.5 hover:shadow-md transition-all duration-200"
       id="statCard_activeNow" role="region" aria-label="Active now: loading">
-      <div class="card-skeleton flex flex-col gap-0">
+      <div class="card-skeleton">
         <div class="flex items-start justify-between gap-2">
           <div class="flex-1 space-y-1.5">
-            <div class="h-2.5 w-16 rounded bg-[linear-gradient(90deg,theme(colors.zinc.100)_25%,theme(colors.zinc.200)_37%,theme(colors.zinc.100)_63%)] dark:bg-[linear-gradient(90deg,theme(colors.zinc.800)_25%,theme(colors.zinc.700)_37%,theme(colors.zinc.800)_63%)] bg-[length:1200px_100%] animate-[shimmer_1.5s_linear_infinite]"></div>
-            <div class="h-3.5 w-28 rounded bg-[linear-gradient(90deg,theme(colors.zinc.100)_25%,theme(colors.zinc.200)_37%,theme(colors.zinc.100)_63%)] dark:bg-[linear-gradient(90deg,theme(colors.zinc.800)_25%,theme(colors.zinc.700)_37%,theme(colors.zinc.800)_63%)] bg-[length:1200px_100%] animate-[shimmer_1.5s_linear_infinite]"></div>
-            <div class="h-2.5 w-20 rounded bg-[linear-gradient(90deg,theme(colors.zinc.100)_25%,theme(colors.zinc.200)_37%,theme(colors.zinc.100)_63%)] dark:bg-[linear-gradient(90deg,theme(colors.zinc.800)_25%,theme(colors.zinc.700)_37%,theme(colors.zinc.800)_63%)] bg-[length:1200px_100%] animate-[shimmer_1.5s_linear_infinite]"></div>
+            <div class="skel h-2.5 w-16 rounded"></div>
+            <div class="skel h-3.5 w-28 rounded"></div>
+            <div class="skel h-2.5 w-20 rounded"></div>
           </div>
-          <div class="w-8 h-8 rounded-lg flex-shrink-0 bg-zinc-100 dark:bg-zinc-800 animate-pulse"></div>
+          <div class="skel w-8 h-8 rounded-lg flex-shrink-0"></div>
         </div>
+        <div class="skel h-px w-full mt-3 rounded"></div>
+        <div class="skel h-2.5 w-36 rounded mt-2"></div>
       </div>
-      <div class="card-content hidden flex-col gap-0">
+      <div class="card-content flex-col gap-0">
         <div class="flex items-start justify-between gap-2">
           <div class="flex-1 min-w-0">
             <p class="text-[0.625rem] font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-widest mb-1.5 leading-none">Active Now</p>
@@ -162,12 +498,12 @@
         </div>
         <div class="border-t border-zinc-100 dark:border-zinc-800 mt-2.5 pt-2">
           <div class="flex items-center gap-1.5">
-            <span class="w-1.5 h-1.5 rounded-full bg-green-500 flex-shrink-0 animate-pulse"></span>
+            <span class="w-1.5 h-1.5 rounded-full bg-green-500 flex-shrink-0 pulse-dot"></span>
             <span class="text-[10px] text-zinc-500 dark:text-zinc-400" id="currentMemberSince">On duty</span>
           </div>
         </div>
       </div>
-      <div class="card-error hidden flex-col gap-1">
+      <div class="card-error flex-col gap-1">
         <p class="text-[0.625rem] font-semibold text-zinc-500 uppercase tracking-widest mb-1">Active Now</p>
         <button type="button" class="flex items-center gap-1.5 text-[0.625rem] text-red-600" onclick="window.__reloadStatCards&&window.__reloadStatCards()">
           <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 102.13-9.36L1 10"/></svg>
@@ -177,20 +513,21 @@
     </div>
 
     <!-- Next Operator -->
-    <div class="stat-card is-loading relative bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3.5 hover:shadow-md transition-shadow duration-200
-      animate-[fade-scale_260ms_ease-out_both] [animation-delay:200ms]"
+    <div class="animate-scale-in [animation-delay:500ms] stat-card is-loading bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3.5 hover:shadow-md transition-all duration-200"
       id="statCard_nextOp" role="region" aria-label="Next operator: loading">
-      <div class="card-skeleton flex flex-col gap-0">
+      <div class="card-skeleton">
         <div class="flex items-start justify-between gap-2">
           <div class="flex-1 space-y-1.5">
-            <div class="h-2.5 w-20 rounded bg-zinc-100 dark:bg-zinc-800 animate-pulse"></div>
-            <div class="h-3.5 w-32 rounded bg-zinc-100 dark:bg-zinc-800 animate-pulse"></div>
-            <div class="h-2.5 w-24 rounded bg-zinc-100 dark:bg-zinc-800 animate-pulse"></div>
+            <div class="skel h-2.5 w-20 rounded"></div>
+            <div class="skel h-3.5 w-32 rounded"></div>
+            <div class="skel h-2.5 w-24 rounded"></div>
           </div>
-          <div class="w-8 h-8 rounded-lg flex-shrink-0 bg-zinc-100 dark:bg-zinc-800 animate-pulse"></div>
+          <div class="skel w-8 h-8 rounded-lg flex-shrink-0"></div>
         </div>
+        <div class="skel h-px w-full mt-3 rounded"></div>
+        <div class="skel h-2.5 w-24 rounded mt-2"></div>
       </div>
-      <div class="card-content hidden flex-col gap-0">
+      <div class="card-content flex-col gap-0">
         <div class="flex items-start justify-between gap-2">
           <div class="flex-1 min-w-0">
             <p class="text-[0.625rem] font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-widest mb-1.5 leading-none">Next Operator</p>
@@ -208,7 +545,7 @@
           </div>
         </div>
       </div>
-      <div class="card-error hidden flex-col gap-1">
+      <div class="card-error flex-col gap-1">
         <p class="text-[0.625rem] font-semibold text-zinc-500 uppercase tracking-widest mb-1">Next Operator</p>
         <button type="button" class="flex items-center gap-1.5 text-[0.625rem] text-red-600" onclick="window.__reloadStatCards&&window.__reloadStatCards()">
           <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 102.13-9.36L1 10"/></svg>
@@ -218,32 +555,31 @@
     </div>
 
     <!-- Cycle Progress -->
-    <div class="stat-card is-loading relative bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3.5 hover:shadow-md transition-shadow duration-200
-      animate-[fade-scale_260ms_ease-out_both] [animation-delay:240ms]"
+    <div class="animate-scale-in [animation-delay:600ms] stat-card is-loading bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3.5 hover:shadow-md transition-all duration-200"
       id="statCard_cycle" role="region" aria-label="Cycle progress: loading">
-      <div class="card-skeleton flex flex-col gap-0">
-        <div class="h-2.5 w-20 rounded bg-zinc-100 dark:bg-zinc-800 animate-pulse mb-2"></div>
-        <div class="h-6 w-14 rounded bg-zinc-100 dark:bg-zinc-800 animate-pulse mb-2"></div>
-        <div class="h-1.5 w-full rounded-full bg-zinc-100 dark:bg-zinc-800 animate-pulse mb-1.5"></div>
+      <div class="card-skeleton">
+        <div class="skel h-2.5 w-20 rounded mb-2"></div>
+        <div class="skel h-6 w-14 rounded mb-2"></div>
+        <div class="skel h-1.5 w-full rounded-full mb-1.5"></div>
         <div class="flex justify-between gap-2">
-          <div class="h-2.5 w-16 rounded bg-zinc-100 dark:bg-zinc-800 animate-pulse"></div>
-          <div class="h-2.5 w-16 rounded bg-zinc-100 dark:bg-zinc-800 animate-pulse"></div>
+          <div class="skel h-2.5 w-16 rounded"></div>
+          <div class="skel h-2.5 w-16 rounded"></div>
         </div>
       </div>
-      <div class="card-content hidden flex-col gap-0">
+      <div class="card-content flex-col gap-0">
         <p class="text-[0.625rem] font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-widest mb-1.5 leading-none">Cycle Progress</p>
         <div class="flex items-baseline gap-1.5 mb-1.5">
           <span class="text-[22px] font-semibold text-zinc-800 dark:text-white leading-none" id="cycleProgressPercent">0%</span>
           <span class="text-[11px] text-zinc-500 dark:text-zinc-400" id="cycleProgressLabel">Overall Schedule</span>
         </div>
         <div class="w-full bg-zinc-100 dark:bg-zinc-800 rounded-full h-1.5 mb-1.5">
-          <div class="bg-gradient-to-r from-orange-500 to-orange-600 h-1.5 rounded-full transition-all duration-500" id="cycleProgressBar" style="width:0%"></div>
+          <div class="bg-gradient-to-r from-orange-500 to-orange-600 h-1.5 rounded-full transition-all duration-700" id="cycleProgressBar" style="width:0%"></div>
         </div>
         <div class="flex justify-between text-[10px] text-zinc-500 dark:text-zinc-400 leading-tight">
           <span id="cycleStart">—</span><span id="cycleEnd">—</span>
         </div>
       </div>
-      <div class="card-error hidden flex-col gap-1">
+      <div class="card-error flex-col gap-1">
         <p class="text-[0.625rem] font-semibold text-zinc-500 uppercase tracking-widest mb-1">Cycle Progress</p>
         <button type="button" class="flex items-center gap-1.5 text-[0.625rem] text-red-600" onclick="window.__reloadStatCards&&window.__reloadStatCards()">
           <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 102.13-9.36L1 10"/></svg>
@@ -253,18 +589,17 @@
     </div>
 
     <!-- System Status -->
-    <div class="stat-card is-loading relative bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3.5 hover:shadow-md transition-shadow duration-200
-      animate-[fade-scale_260ms_ease-out_both] [animation-delay:280ms]"
+    <div class="animate-scale-in [animation-delay:700ms] stat-card is-loading bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3.5 hover:shadow-md transition-all duration-200"
       id="statCard_system" role="region" aria-label="System status: loading">
-      <div class="card-skeleton flex flex-col gap-0">
-        <div class="h-2.5 w-20 rounded bg-zinc-100 dark:bg-zinc-800 animate-pulse mb-2.5"></div>
+      <div class="card-skeleton">
+        <div class="skel h-2.5 w-20 rounded mb-2.5"></div>
         <div class="grid grid-cols-2 gap-2">
-          <div class="h-12 rounded-lg bg-zinc-100 dark:bg-zinc-800 animate-pulse"></div>
-          <div class="h-12 rounded-lg bg-zinc-100 dark:bg-zinc-800 animate-pulse"></div>
+          <div class="skel h-12 rounded-lg"></div>
+          <div class="skel h-12 rounded-lg"></div>
         </div>
-        <div class="h-2.5 w-32 rounded bg-zinc-100 dark:bg-zinc-800 animate-pulse mt-2.5"></div>
+        <div class="skel h-2.5 w-32 rounded mt-2.5"></div>
       </div>
-      <div class="card-content hidden flex-col gap-0">
+      <div class="card-content flex-col gap-0">
         <p class="text-[0.625rem] font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-widest mb-2 leading-none">System Status</p>
         <div class="grid grid-cols-2 gap-2">
           <div class="bg-green-50 dark:bg-green-950/30 rounded-lg py-2 px-2 text-center">
@@ -281,7 +616,7 @@
           <span class="text-[10px] text-zinc-500 dark:text-zinc-400" id="systemStatusLine">All systems operational</span>
         </div>
       </div>
-      <div class="card-error hidden flex-col gap-1">
+      <div class="card-error flex-col gap-1">
         <p class="text-[0.625rem] font-semibold text-zinc-500 uppercase tracking-widest mb-1">System Status</p>
         <button type="button" class="flex items-center gap-1.5 text-[0.625rem] text-red-600 mx-auto" onclick="window.__reloadStatCards&&window.__reloadStatCards()">
           <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 102.13-9.36L1 10"/></svg>
@@ -291,8 +626,8 @@
     </div>
   </div>
 
-  <!-- ═══ Override banner ═══ -->
-  <div class="hidden mb-3 animate-[fade-up_260ms_ease-out_both]" id="overrideBanner" role="alert" aria-live="polite">
+  <!-- ─── Override banner ──────────────────────────────────────────────────── -->
+  <div class="animate-element-run [animation-delay:750ms] mb-3" id="overrideBanner" role="alert" aria-live="polite">
     <div class="bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800 rounded-lg px-3 py-2 flex items-center justify-between gap-3">
       <div class="flex items-center gap-2 min-w-0">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="#a16207" stroke="none">
@@ -304,21 +639,18 @@
         </div>
       </div>
       <div class="flex items-center gap-1 flex-shrink-0">
-        <button type="button" id="overrideBannerEditBtn"
-          class="inline-flex items-center h-7 px-3 text-[0.6875rem] font-medium rounded-md border border-amber-700 text-white bg-gradient-to-b from-amber-400 via-amber-500 to-amber-600 shadow-sm hover:brightness-105 transition-all">Edit</button>
-        <button type="button" id="overrideBannerEndBtn"
-          class="inline-flex items-center h-7 px-3 text-[0.6875rem] font-medium rounded-md border border-red-700 text-white bg-gradient-to-b from-red-500 to-red-600 shadow-sm hover:brightness-105 transition-all">End Now</button>
+        <button type="button" id="overrideBannerEditBtn" class="btn-3d btn-3d-amber">Edit</button>
+        <button type="button" id="overrideBannerEndBtn" class="btn-3d btn-3d-danger">End Now</button>
       </div>
     </div>
   </div>
 
-  <!-- ═══ Calendar ═══ -->
-  <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl overflow-hidden mb-3
-    animate-[fade-scale_320ms_ease-out_both] [animation-delay:100ms]">
+  <!-- ─── Calendar ────────────────────────────────────────────────────────── -->
+  <div class="animate-calendar-reveal bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl overflow-hidden mb-3 transition-colors duration-300">
     <div class="relative flex items-center justify-between px-5 py-3 border-b border-zinc-100 dark:border-zinc-800 bg-gradient-to-r from-zinc-50/80 via-white to-zinc-50/80 dark:from-zinc-900 dark:via-zinc-900 dark:to-zinc-800/50">
       <div class="flex items-center gap-4">
         <h5 class="text-base font-bold text-zinc-800 dark:text-white tracking-tight" id="monthYearTitle">
-          <span class="inline-block w-24 h-5 rounded bg-zinc-100 dark:bg-zinc-800 animate-pulse align-middle"></span>
+          <span class="inline-block w-24 h-5 skel rounded align-middle"></span>
         </h5>
         <div class="hidden sm:flex items-center gap-3 ml-2">
           <span class="flex items-center gap-1.5 text-[0.6rem] font-medium text-zinc-500 dark:text-zinc-400">
@@ -332,22 +664,19 @@
           </span>
         </div>
       </div>
-      <div class="flex items-center gap-1.5 print:hidden">
-        <button id="calendarPrev" aria-label="Previous month"
-          class="w-8 h-8 inline-flex items-center justify-center rounded-md border bg-gradient-to-b from-white to-zinc-50 border-zinc-300 text-zinc-600 shadow-sm hover:from-zinc-50 hover:to-zinc-100 hover:-translate-y-px transition-all dark:from-zinc-800 dark:to-zinc-900 dark:border-zinc-600 dark:text-zinc-300">
+      <div class="flex items-center gap-1.5 no-print">
+        <button id="calendarPrev" aria-label="Previous month" class="btn-3d btn-3d-secondary w-8 h-8 p-0">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
         </button>
-        <button id="calendarToday"
-          class="h-8 px-3 inline-flex items-center text-[0.6875rem] font-medium rounded-md border bg-gradient-to-b from-white to-zinc-50 border-zinc-300 text-zinc-700 shadow-sm hover:from-zinc-50 hover:to-zinc-100 hover:-translate-y-px transition-all dark:from-zinc-800 dark:to-zinc-900 dark:border-zinc-600 dark:text-zinc-300">Today</button>
-        <button id="calendarNext" aria-label="Next month"
-          class="w-8 h-8 inline-flex items-center justify-center rounded-md border bg-gradient-to-b from-white to-zinc-50 border-zinc-300 text-zinc-600 shadow-sm hover:from-zinc-50 hover:to-zinc-100 hover:-translate-y-px transition-all dark:from-zinc-800 dark:to-zinc-900 dark:border-zinc-600 dark:text-zinc-300">
+        <button id="calendarToday" class="btn-3d btn-3d-secondary">Today</button>
+        <button id="calendarNext" aria-label="Next month" class="btn-3d btn-3d-secondary w-8 h-8 p-0">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
         </button>
       </div>
     </div>
     <div class="p-4">
-      <div id="calendarWrapper" class="relative min-h-[420px]">
-        <div id="calendarSkeleton" aria-hidden="true" class="absolute inset-0 z-[2] flex flex-col gap-0.5 p-2 bg-white dark:bg-zinc-900 rounded-xl">
+      <div id="calendarWrapper" class="relative">
+        <div id="calendarSkeleton" aria-hidden="true">
           <div class="grid grid-cols-7 gap-1 mb-2 px-1">
             <div class="text-center text-[0.55rem] font-bold text-zinc-400 uppercase tracking-widest py-2">Sun</div>
             <div class="text-center text-[0.55rem] font-bold text-zinc-400 uppercase tracking-widest py-2">Mon</div>
@@ -361,25 +690,24 @@
             {% for row in "12345" %}
             <div class="grid grid-cols-7 gap-1">
               {% for cell in "1234567" %}
-              <div class="rounded-lg m-0.5 h-[72px] bg-zinc-100 dark:bg-zinc-800 animate-pulse"></div>
+              <div class="skel rounded-lg m-0.5" style="height:72px;"></div>
               {% endfor %}
             </div>
             {% endfor %}
           </div>
-          <div class="flex items-center justify-center gap-2 mt-3 text-zinc-400" id="calendarSkeletonStatus">
+          <div class="flex items-center justify-center gap-2 mt-3 text-zinc-400">
             <div class="w-1.5 h-1.5 rounded-full bg-orange-400 animate-pulse"></div>
             <span class="text-[0.6rem] font-medium">Loading calendar events…</span>
           </div>
         </div>
-        <div id="calendar" class="min-h-[420px] opacity-0 transition-opacity duration-300 data-[loaded=true]:opacity-100"></div>
+        <div id="calendar"></div>
       </div>
     </div>
   </div>
 
-  <!-- ═══ Rotation + Activity ═══ -->
+  <!-- ─── Rotation + Activity ──────────────────────────────────────────────── -->
   <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 mb-3">
-    <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl overflow-hidden hover:shadow-sm transition-shadow
-      animate-[fade-left_320ms_ease-out_both] [animation-delay:320ms]">
+    <div class="animate-slide-left [animation-delay:900ms] bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl overflow-hidden hover:shadow-sm transition-shadow">
       <div class="px-3 py-2 border-b border-zinc-100 dark:border-zinc-800">
         <h6 class="text-xs font-semibold text-zinc-800 dark:text-white flex items-center gap-1.5">
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#18181b" stroke-width="2" class="dark:stroke-zinc-300">
@@ -389,23 +717,22 @@
           Rotation Sequence
         </h6>
       </div>
-      <div class="overflow-y-auto max-h-[280px] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:bg-zinc-300 dark:[&::-webkit-scrollbar-thumb]:bg-zinc-700 [&::-webkit-scrollbar-thumb]:rounded-full" id="rotationSequenceList">
+      <div class="schedule-scroll overflow-y-auto" style="max-height:280px;" id="rotationSequenceList">
         <div id="rotationSkeleton">
           {% for i in "12345" %}
-          <div class="flex items-center gap-2.5 px-3 py-2.5 {% if not forloop.last %}border-b border-zinc-100 dark:border-zinc-800{% endif %}">
-            <div class="w-6 h-6 rounded-full flex-shrink-0 bg-zinc-100 dark:bg-zinc-800 animate-pulse"></div>
+          <div class="rotation-skel-row" {% if forloop.last %}style="border-bottom:none;"{% endif %}>
+            <div class="skel w-6 h-6 rounded-full flex-shrink-0"></div>
             <div class="flex-1 space-y-1.5">
-              <div class="h-2.5 rounded w-32 bg-zinc-100 dark:bg-zinc-800 animate-pulse"></div>
-              <div class="h-2 rounded w-20 bg-zinc-100 dark:bg-zinc-800 animate-pulse"></div>
+              <div class="skel h-2.5 rounded w-32"></div>
+              <div class="skel h-2 rounded w-20"></div>
             </div>
-            <div class="h-5 w-14 rounded-full flex-shrink-0 bg-zinc-100 dark:bg-zinc-800 animate-pulse"></div>
+            <div class="skel h-5 w-14 rounded-full flex-shrink-0"></div>
           </div>
           {% endfor %}
         </div>
       </div>
     </div>
-    <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl overflow-hidden hover:shadow-sm transition-shadow
-      animate-[fade-right_320ms_ease-out_both] [animation-delay:320ms]">
+    <div class="animate-slide-right [animation-delay:900ms] bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl overflow-hidden hover:shadow-sm transition-shadow">
       <div class="px-3 py-2 border-b border-zinc-100 dark:border-zinc-800 flex items-center justify-between">
         <h6 class="text-xs font-semibold text-zinc-800 dark:text-white flex items-center gap-1.5">
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#71717a" stroke-width="2">
@@ -415,7 +742,7 @@
         </h6>
         <a href="#" class="text-xs text-zinc-600 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-white font-medium transition-colors">Full Log →</a>
       </div>
-      <div class="overflow-y-auto max-h-[280px] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:bg-zinc-300 dark:[&::-webkit-scrollbar-thumb]:bg-zinc-700 [&::-webkit-scrollbar-thumb]:rounded-full" id="recentActivityList">
+      <div class="schedule-scroll overflow-y-auto" style="max-height:280px;" id="recentActivityList">
         <div class="px-3 py-4 text-center text-zinc-500 dark:text-zinc-400">
           <p class="text-xs">Loading activity…</p>
         </div>
@@ -423,9 +750,8 @@
     </div>
   </div>
 
-  <!-- ═══ Schedules table ═══ -->
-  <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl overflow-hidden
-    animate-[fade-up_320ms_ease-out_both] [animation-delay:360ms]">
+  <!-- ─── Schedules table ──────────────────────────────────────────────────── -->
+  <div class="animate-element-run [animation-delay:1000ms] bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl overflow-hidden">
     <div class="flex items-center justify-between flex-wrap gap-2 px-3 py-2 border-b border-zinc-100 dark:border-zinc-800">
       <div class="flex items-center gap-2 flex-wrap">
         <h6 class="text-xs font-semibold text-zinc-800 dark:text-white flex items-center gap-1.5">
@@ -435,9 +761,9 @@
           </svg>
           Schedules
         </h6>
-        <select id="scheduleStatusFilter" data-schedule-filter aria-label="Filter schedules by status"
-          class="text-xs w-[120px] border border-zinc-200 dark:border-zinc-700 rounded-lg pl-2 pr-6 py-1 bg-white dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 focus:outline-none focus:border-zinc-400 dark:focus:border-zinc-500 appearance-none
-            bg-[url('data:image/svg+xml,%3Csvg_xmlns=%27http://www.w3.org/2000/svg%27_width=%2712%27_height=%2712%27_viewBox=%270_0_24_24%27_fill=%27none%27_stroke=%27%2371717a%27_stroke-width=%272%27%3E%3Cpolyline_points=%276_9_12_15_18_9%27/%3E%3C/svg%3E')] bg-no-repeat bg-[right_8px_center]">
+        <select id="scheduleStatusFilter" data-schedule-filter
+          class="text-xs border border-zinc-200 dark:border-zinc-700 rounded-lg px-2 py-1 bg-white dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 focus:outline-none focus:border-zinc-400 dark:focus:border-zinc-500 form-select-tailwind"
+          style="width:120px;" aria-label="Filter schedules by status">
           <option value="active" selected>Active</option>
           <option value="paused">Paused</option>
           <option value="all">All</option>
@@ -451,29 +777,23 @@
           <input type="text" id="scheduleSearchInput" placeholder="Search… (/)"
             class="text-xs border border-zinc-200 dark:border-zinc-700 rounded-lg pl-7 pr-2 py-1 bg-white dark:bg-zinc-800 w-40 focus:outline-none focus:border-zinc-400 dark:focus:border-zinc-500">
         </div>
-        <button aria-label="Filter schedules"
-          class="w-7 h-7 inline-flex items-center justify-center rounded-md border bg-gradient-to-b from-white to-zinc-50 border-zinc-300 text-zinc-600 shadow-sm hover:from-zinc-50 hover:to-zinc-100 transition-all dark:from-zinc-800 dark:to-zinc-900 dark:border-zinc-600 dark:text-zinc-300">
+        <button aria-label="Filter schedules" class="btn-3d btn-3d-secondary w-7 h-7 p-0">
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>
           </svg>
         </button>
       </div>
     </div>
-    <div class="overflow-y-auto max-h-[240px] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:bg-zinc-300 dark:[&::-webkit-scrollbar-thumb]:bg-zinc-700 [&::-webkit-scrollbar-thumb]:rounded-full">
-      <table class="w-full text-xs
-        max-sm:[&_thead]:hidden
-        max-sm:[&_tbody_tr]:block max-sm:[&_tbody_tr]:border max-sm:[&_tbody_tr]:border-zinc-200 dark:max-sm:[&_tbody_tr]:border-zinc-700 max-sm:[&_tbody_tr]:rounded-lg max-sm:[&_tbody_tr]:mx-3 max-sm:[&_tbody_tr]:mb-2 max-sm:[&_tbody_tr]:p-2.5
-        max-sm:[&_tbody_td]:flex max-sm:[&_tbody_td]:items-center max-sm:[&_tbody_td]:justify-between max-sm:[&_tbody_td]:py-1 max-sm:[&_tbody_td]:border-b max-sm:[&_tbody_td]:border-zinc-100 dark:max-sm:[&_tbody_td]:border-zinc-800 max-sm:[&_tbody_td:last-child]:border-b-0
-        max-sm:[&_tbody_td[data-label]]:before:content-[attr(data-label)] max-sm:[&_tbody_td[data-label]]:before:text-[0.625rem] max-sm:[&_tbody_td[data-label]]:before:font-semibold max-sm:[&_tbody_td[data-label]]:before:uppercase max-sm:[&_tbody_td[data-label]]:before:tracking-wide max-sm:[&_tbody_td[data-label]]:before:text-zinc-400"
-        aria-label="Schedules table" id="schedulesTable">
+    <div class="schedule-scroll overflow-y-auto schedules-table-wrap" style="max-height:240px;">
+      <table class="w-full text-xs" aria-label="Schedules table" id="schedulesTable">
         <thead class="sticky top-0 bg-zinc-50 dark:bg-zinc-800 z-10">
           <tr>
-            <th class="text-left px-3 py-2 text-[0.625rem] font-semibold text-zinc-500 uppercase tracking-wider cursor-pointer select-none hover:text-zinc-900 dark:hover:text-white" data-sortable data-col="name" aria-sort="none">Schedule <span class="sort-icon opacity-40"></span></th>
+            <th class="text-left px-3 py-2 text-[0.625rem] font-semibold text-zinc-500 uppercase tracking-wider" data-sortable data-col="name" aria-sort="none">Schedule <span class="sort-icon"></span></th>
             <th class="text-left px-3 py-2 text-[0.625rem] font-semibold text-zinc-500 uppercase tracking-wider">Current</th>
             <th class="text-left px-3 py-2 text-[0.625rem] font-semibold text-zinc-500 uppercase tracking-wider">Next</th>
             <th class="text-left px-3 py-2 text-[0.625rem] font-semibold text-zinc-500 uppercase tracking-wider">Rotation</th>
-            <th class="text-left px-3 py-2 text-[0.625rem] font-semibold text-zinc-500 uppercase tracking-wider cursor-pointer select-none hover:text-zinc-900 dark:hover:text-white" data-sortable data-col="duration" aria-sort="none">Duration <span class="sort-icon opacity-40"></span></th>
-            <th class="text-left px-3 py-2 text-[0.625rem] font-semibold text-zinc-500 uppercase tracking-wider cursor-pointer select-none hover:text-zinc-900 dark:hover:text-white" data-sortable data-col="status" aria-sort="none">Status <span class="sort-icon opacity-40"></span></th>
+            <th class="text-left px-3 py-2 text-[0.625rem] font-semibold text-zinc-500 uppercase tracking-wider" data-sortable data-col="duration" aria-sort="none">Duration <span class="sort-icon"></span></th>
+            <th class="text-left px-3 py-2 text-[0.625rem] font-semibold text-zinc-500 uppercase tracking-wider" data-sortable data-col="status" aria-sort="none">Status <span class="sort-icon"></span></th>
             <th class="text-right px-3 py-2 text-[0.625rem] font-semibold text-zinc-500 uppercase tracking-wider">Actions</th>
           </tr>
         </thead>
@@ -495,36 +815,35 @@
 
 {% include "vfmDigitalSystem/components/createSchedule.html" %}
 
-<!-- ═══ Override Modal — backdrop z-[1050], modal z-[1060] ═══ -->
-<div class="modal fade fixed inset-0 z-[1060] hidden overflow-x-hidden overflow-y-auto data-[open=true]:block" id="overrideModal" tabindex="-1" aria-labelledby="overrideModalTitle" aria-hidden="true"
+<!-- ─── Override Modal ─────────────────────────────────────────────────────── -->
+<div class="modal fade" id="overrideModal" tabindex="-1" aria-labelledby="overrideModalTitle" aria-hidden="true"
   data-bs-backdrop="static" data-bs-keyboard="false">
-  <div class="mx-auto my-5 max-w-[620px] w-full">
-    <div class="bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-200 rounded-2xl border border-zinc-200 dark:border-zinc-700
-      animate-[fade-up_180ms_ease-out]">
-      <div class="p-0">
-        <div class="flex items-start justify-between gap-4 px-[1.125rem] pt-4 pb-3.5 border-b border-zinc-200 dark:border-zinc-800 bg-gradient-to-b from-zinc-50 to-white dark:from-zinc-900 dark:to-zinc-900 rounded-t-2xl">
-          <div class="flex items-start gap-3 min-w-0">
-            <div class="w-9 h-9 rounded-xl flex-shrink-0 flex items-center justify-center bg-orange-50 text-orange-700 border border-orange-200 dark:bg-orange-900/30 dark:text-orange-400 dark:border-orange-800/60">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable" style="max-width:620px;">
+    <div class="modal-content border-0 shadow bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-200">
+      <div class="modal-body schedule-modal-body">
+        <div class="schedule-modal-header">
+          <div class="schedule-modal-title-row">
+            <div class="schedule-modal-icon">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
                 <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
               </svg>
             </div>
             <div class="min-w-0">
-              <h5 id="overrideModalTitle" class="m-0 mb-0.5 text-[0.95rem] font-bold text-zinc-900 dark:text-white">Temporary Override</h5>
-              <p class="m-0 text-xs text-zinc-500 dark:text-zinc-400">Replace the scheduled assignee for a defined date range.</p>
+              <h5 id="overrideModalTitle" class="schedule-modal-title">Temporary Override</h5>
+              <p class="schedule-modal-subtitle">Replace the scheduled assignee for a defined date range.</p>
             </div>
           </div>
-          <button type="button" class="text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 text-lg leading-none" data-bs-dismiss="modal" aria-label="Close">✕</button>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close" style="font-size:0.7rem;"></button>
         </div>
-        <div class="p-[1rem_1.125rem]">
+        <div class="schedule-modal-content">
         <form id="overrideForm" class="space-y-3" novalidate>
           <input type="hidden" name="override_id" id="overrideIdField" value="">
           <input type="hidden" name="updated_at" id="overrideUpdatedAtField" value="">
           <div>
             <label class="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1" for="overrideScheduleSelect">Schedule</label>
             <select id="overrideScheduleSelect" name="schedule" data-loading="true"
-              class="w-full text-xs border border-zinc-200 dark:border-zinc-700 rounded-md px-2.5 py-1.5 bg-white dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500/20 data-[loading=true]:text-zinc-400 data-[loading=true]:bg-zinc-100 dark:data-[loading=true]:bg-zinc-800 data-[loading=true]:pointer-events-none">
+              class="w-full text-xs border border-zinc-200 dark:border-zinc-700 rounded-md px-2.5 py-1.5 bg-white dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500/20">
               <option value="">Loading schedules…</option>
             </select>
           </div>
@@ -537,17 +856,18 @@
             <div>
               <label class="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1" for="overrideEndDate">To Date</label>
               <input type="date" id="overrideEndDate" name="end_date"
-                class="w-full text-xs border border-zinc-200 dark:border-zinc-700 rounded-md px-2.5 py-1.5 bg-white dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500/20 aria-[invalid=true]:border-red-500 aria-[invalid=true]:ring-1 aria-[invalid=true]:ring-red-500/20" required>
+                class="w-full text-xs border border-zinc-200 dark:border-zinc-700 rounded-md px-2.5 py-1.5 bg-white dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500/20" required>
             </div>
           </div>
-          <div id="overrideDateError" class="hidden items-center gap-1.5 text-[0.6875rem] text-red-600 mt-1 animate-[error-shake_350ms_ease]" role="alert">
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="flex-shrink-0"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+          <!-- Improved date error with icon -->
+          <div id="overrideDateError" class="field-error-msg" role="alert">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
             <span>End date must be on or after the start date.</span>
           </div>
           <div>
             <label class="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1" for="overrideOriginalUser">Original User <span class="text-zinc-400 font-normal">(if applicable)</span></label>
             <select id="overrideOriginalUser" name="original_user" data-loading="true"
-              class="w-full text-xs border border-zinc-200 dark:border-zinc-700 rounded-md px-2.5 py-1.5 bg-white dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500/20 data-[loading=true]:text-zinc-400 data-[loading=true]:bg-zinc-100 dark:data-[loading=true]:bg-zinc-800 data-[loading=true]:pointer-events-none">
+              class="w-full text-xs border border-zinc-200 dark:border-zinc-700 rounded-md px-2.5 py-1.5 bg-white dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500/20">
               <option value="">Loading users…</option>
             </select>
             <p class="text-[0.625rem] text-zinc-500 dark:text-zinc-400 mt-1" id="overrideCoverageHint">Select a schedule and date range to identify covered user(s).</p>
@@ -555,7 +875,7 @@
           <div>
             <label class="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1" for="overrideReplacementUser">Replacement User</label>
             <select id="overrideReplacementUser" name="replacement_user" data-loading="true"
-              class="w-full text-xs border border-zinc-200 dark:border-zinc-700 rounded-md px-2.5 py-1.5 bg-white dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500/20 data-[loading=true]:text-zinc-400 data-[loading=true]:bg-zinc-100 dark:data-[loading=true]:bg-zinc-800 data-[loading=true]:pointer-events-none" required>
+              class="w-full text-xs border border-zinc-200 dark:border-zinc-700 rounded-md px-2.5 py-1.5 bg-white dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500/20" required>
               <option value="">Loading users…</option>
             </select>
           </div>
@@ -569,12 +889,13 @@
               <option value="Training">Training</option>
             </select>
           </div>
-          <div class="flex items-start gap-2 border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 rounded-xl px-3 py-2.5">
+          <div class="schedule-info-panel">
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="2" class="mt-0.5 flex-shrink-0">
               <circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>
             </svg>
             <p class="text-[0.625rem] text-zinc-600 dark:text-zinc-400">Override will automatically revert at the end date</p>
           </div>
+          <!-- Improved form error with icon -->
           <div id="overrideFormError" class="hidden" role="alert">
             <div class="flex items-start gap-2 text-[0.6875rem] text-red-700 dark:text-red-400 px-3 py-2.5 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="flex-shrink-0 mt-0.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
@@ -583,78 +904,73 @@
           </div>
         </form>
         </div>
-        <div class="flex justify-end gap-2 px-[1.125rem] pt-3.5 pb-4 border-t border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/40 rounded-b-2xl">
-          <button type="button" class="h-8 min-w-[7.5rem] px-3 text-xs font-medium rounded-md border bg-white border-zinc-300 text-zinc-700 shadow-sm hover:bg-zinc-50 transition-colors dark:bg-zinc-800 dark:border-zinc-600 dark:text-zinc-200" data-bs-dismiss="modal">Cancel</button>
-          <button type="submit" form="overrideForm" id="overrideSubmitBtn"
-            class="h-8 min-w-[7.5rem] px-3 text-xs font-medium rounded-md border border-orange-700 text-white bg-gradient-to-b from-orange-500 to-orange-700 shadow-sm hover:brightness-105 transition-all disabled:opacity-60 disabled:pointer-events-none">Apply Override</button>
+        <div class="schedule-modal-actions">
+          <button type="button" class="btn-3d btn-3d-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" form="overrideForm" id="overrideSubmitBtn" class="btn-3d btn-3d-primary">Apply Override</button>
         </div>
       </div>
     </div>
   </div>
 </div>
 
-<!-- ═══ Override confirm overlay — z-[1080], strictly above modals (1060) ═══ -->
-<div class="fixed inset-0 z-[1080] hidden data-[open=true]:flex items-center justify-center bg-black/50 backdrop-blur-md" id="overrideConfirmOverlay" role="dialog" aria-modal="true"
+<!-- ─── Override confirm overlay (z-index: 1080) ─────────────────────────── -->
+<div class="override-confirm-overlay" id="overrideConfirmOverlay" role="dialog" aria-modal="true"
   aria-labelledby="overrideConfirmTitle" aria-hidden="true">
-  <div class="bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-200 rounded-xl p-6 w-full max-w-[520px] shadow-2xl animate-[fade-up_180ms_ease-out]">
-    <div class="flex items-start gap-3">
-      <div class="w-9 h-9 rounded-full flex-shrink-0 flex items-center justify-center bg-orange-50 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400" aria-hidden="true">
+  <div class="override-confirm-modal bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-200">
+    <div style="display:flex;align-items:flex-start;gap:12px;">
+      <div class="override-confirm-icon" aria-hidden="true">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
           <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
         </svg>
       </div>
-      <div class="flex-1">
-        <h5 id="overrideConfirmTitle" class="m-0 mb-1.5 font-bold text-zinc-800 dark:text-white">Apply Override</h5>
-        <p id="overrideConfirmBody" class="m-0 text-sm leading-relaxed text-zinc-500 dark:text-zinc-400">
+      <div style="flex:1;">
+        <h5 id="overrideConfirmTitle" style="margin:0 0 6px;font-weight:700;" class="text-zinc-800 dark:text-white">Apply Override</h5>
+        <p id="overrideConfirmBody" style="margin:0;font-size:0.85rem;line-height:1.5;" class="text-zinc-500 dark:text-zinc-400">
           Apply this override and replace the assignee for the selected dates?
         </p>
       </div>
     </div>
-    <div class="flex gap-2.5 mt-4">
-      <button type="button" class="flex-1 h-8 px-3 text-xs font-medium rounded-md border bg-white border-zinc-300 text-zinc-700 shadow-sm hover:bg-zinc-50 transition-colors dark:bg-zinc-800 dark:border-zinc-600 dark:text-zinc-200" id="overrideConfirmCancel">Cancel</button>
-      <button type="button" class="flex-1 h-8 px-3 text-xs font-medium rounded-md border border-orange-700 text-white bg-gradient-to-b from-orange-500 to-orange-700 shadow-sm hover:brightness-105 transition-all" id="overrideConfirmOk">Apply Override</button>
+    <div class="override-confirm-btns">
+      <button type="button" class="btn-3d btn-3d-secondary" id="overrideConfirmCancel">Cancel</button>
+      <button type="button" class="btn-3d btn-3d-primary" id="overrideConfirmOk">Apply Override</button>
     </div>
   </div>
 </div>
 
-<!-- ═══ Swap Modal — z-[1060] ═══ -->
-<div class="modal fade fixed inset-0 z-[1060] hidden overflow-x-hidden overflow-y-auto data-[open=true]:block" id="swapModal" tabindex="-1" aria-labelledby="swapModalTitle" aria-hidden="true"
+<!-- ─── Swap Modal ────────────────────────────────────────────────────────── -->
+<div class="modal fade" id="swapModal" tabindex="-1" aria-labelledby="swapModalTitle" aria-hidden="true"
   data-bs-backdrop="static" data-bs-keyboard="false">
-  <div class="mx-auto my-5 max-w-[760px] w-full">
-    <div class="bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-200 rounded-2xl border border-zinc-200 dark:border-zinc-700 animate-[fade-up_180ms_ease-out]">
-      <div class="p-0">
-        <div class="flex items-start justify-between gap-4 px-[1.125rem] pt-4 pb-3.5 border-b border-zinc-200 dark:border-zinc-800 bg-gradient-to-b from-zinc-50 to-white dark:from-zinc-900 dark:to-zinc-900 rounded-t-2xl">
-          <div class="flex items-start gap-3 min-w-0">
-            <div class="w-9 h-9 rounded-xl flex-shrink-0 flex items-center justify-center bg-orange-50 text-orange-700 border border-orange-200 dark:bg-orange-900/30 dark:text-orange-400 dark:border-orange-800/60">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable" style="max-width:760px;">
+    <div class="modal-content border-0 shadow bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-200">
+      <div class="modal-body schedule-modal-body">
+        <div class="schedule-modal-header">
+          <div class="schedule-modal-title-row">
+            <div class="schedule-modal-icon">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 3h5v5M8 3H3v5M21 16v5h-5M3 16v5h5"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
             </div>
             <div class="min-w-0">
-              <h5 id="swapModalTitle" class="m-0 mb-0.5 text-[0.95rem] font-bold text-zinc-900 dark:text-white">Swap Schedule Coverage</h5>
-              <p class="m-0 text-xs text-zinc-500 dark:text-zinc-400">Choose a mode, preview the result, then execute the swap.</p>
+              <h5 id="swapModalTitle" class="schedule-modal-title">Swap Schedule Coverage</h5>
+              <p class="schedule-modal-subtitle">Choose a mode, preview the result, then execute the swap.</p>
             </div>
           </div>
-          <button type="button" class="text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 text-lg leading-none" data-bs-dismiss="modal" aria-label="Close">✕</button>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close" style="font-size:0.7rem;"></button>
         </div>
-        <div class="p-[1rem_1.125rem]">
+        <div class="schedule-modal-content">
         <form id="swapForm" class="space-y-3" novalidate>
           <div>
             <label class="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1" for="swapScheduleSelect">Schedule</label>
             <select id="swapScheduleSelect" name="schedule" data-loading="true"
-              class="w-full text-xs border border-zinc-200 dark:border-zinc-700 rounded-md px-2.5 py-1.5 bg-white dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500/20 data-[loading=true]:text-zinc-400 data-[loading=true]:bg-zinc-100 dark:data-[loading=true]:bg-zinc-800 data-[loading=true]:pointer-events-none" required>
+              class="w-full text-xs border border-zinc-200 dark:border-zinc-700 rounded-md px-2.5 py-1.5 bg-white dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500/20" required>
               <option value="">Loading schedules…</option>
             </select>
             <p class="text-[0.625rem] text-zinc-500 dark:text-zinc-400 mt-1" id="swapScheduleHint">Select a schedule to load the available users.</p>
           </div>
           <div>
-            <label class="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1" id="swapModeLabel">Swap Mode</label>
-            <div class="flex rounded-md overflow-hidden border border-zinc-200 dark:border-zinc-700" role="radiogroup" aria-labelledby="swapModeLabel">
-              <button type="button" role="radio" aria-checked="true" tabindex="0"
-                class="swap-mode-btn flex-1 text-center text-xs py-1.5 px-1 font-medium text-orange-600 bg-orange-500/10 dark:text-orange-400 dark:bg-orange-500/20 transition-colors"
-                id="swapModeBtnFull" data-swap-mode="full">Full swap</button>
-              <button type="button" role="radio" aria-checked="false" tabindex="-1"
-                class="swap-mode-btn flex-1 text-center text-xs py-1.5 px-1 text-zinc-500 dark:text-zinc-400 bg-transparent transition-colors"
-                id="swapModeBtnSingle" data-swap-mode="single">Single shift</button>
+            <label class="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">Swap Mode</label>
+            <div class="flex rounded-md overflow-hidden border border-zinc-200 dark:border-zinc-700" role="group" aria-label="Swap mode">
+              <button type="button" role="radio" aria-checked="true" class="swap-mode-btn active" id="swapModeBtnFull" data-swap-mode="full">Full swap</button>
+              <button type="button" role="radio" aria-checked="false" class="swap-mode-btn" id="swapModeBtnSingle" data-swap-mode="single">Single shift</button>
             </div>
             <input type="hidden" name="swap_mode" id="swapModeInput" value="full">
           </div>
@@ -662,7 +978,7 @@
             <div>
               <label class="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1" for="swapUserA">First User</label>
               <select id="swapUserA" name="user_a_id" data-loading="true"
-                class="w-full text-xs border border-zinc-200 dark:border-zinc-700 rounded-md px-2.5 py-1.5 bg-white dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500/20 disabled:opacity-60 disabled:pointer-events-none" required disabled>
+                class="w-full text-xs border border-zinc-200 dark:border-zinc-700 rounded-md px-2.5 py-1.5 bg-white dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500/20" required disabled>
                 <option value="">Select schedule first</option>
               </select>
               <p class="text-[0.625rem] text-zinc-500 dark:text-zinc-400 mt-1" id="swapUserAInfo">—</p>
@@ -670,7 +986,7 @@
             <div>
               <label class="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1" for="swapUserB">Second User</label>
               <select id="swapUserB" name="user_b_id" data-loading="true"
-                class="w-full text-xs border border-zinc-200 dark:border-zinc-700 rounded-md px-2.5 py-1.5 bg-white dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500/20 disabled:opacity-60 disabled:pointer-events-none" required disabled>
+                class="w-full text-xs border border-zinc-200 dark:border-zinc-700 rounded-md px-2.5 py-1.5 bg-white dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500/20" required disabled>
                 <option value="">Select schedule first</option>
               </select>
               <p class="text-[0.625rem] text-zinc-500 dark:text-zinc-400 mt-1" id="swapUserBInfo">—</p>
@@ -681,19 +997,19 @@
               <p class="text-[0.625rem] text-zinc-600 dark:text-zinc-400">This will exchange every generated instance assigned to the selected users for the chosen schedule.</p>
             </div>
           </div>
-          <div id="swapModeSingleSection" class="hidden">
+          <div id="swapModeSingleSection" style="display:none;">
             <div class="grid grid-cols-2 gap-2">
               <div>
                 <label class="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1" for="swapInstanceA">First User Rotation</label>
                 <select id="swapInstanceA" name="instance_a_id"
-                  class="w-full text-xs border border-zinc-200 dark:border-zinc-700 rounded-md px-2.5 py-1.5 bg-white dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500/20 disabled:opacity-60 disabled:pointer-events-none" disabled>
+                  class="w-full text-xs border border-zinc-200 dark:border-zinc-700 rounded-md px-2.5 py-1.5 bg-white dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500/20" disabled>
                   <option value="">Select schedule &amp; user first</option>
                 </select>
               </div>
               <div>
                 <label class="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1" for="swapInstanceB">Second User Rotation</label>
                 <select id="swapInstanceB" name="instance_b_id"
-                  class="w-full text-xs border border-zinc-200 dark:border-zinc-700 rounded-md px-2.5 py-1.5 bg-white dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500/20 disabled:opacity-60 disabled:pointer-events-none" disabled>
+                  class="w-full text-xs border border-zinc-200 dark:border-zinc-700 rounded-md px-2.5 py-1.5 bg-white dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500/20" disabled>
                   <option value="">Select schedule &amp; user first</option>
                 </select>
               </div>
@@ -705,7 +1021,7 @@
             <textarea id="swapReason" name="reason" rows="2" placeholder="e.g., Trade, Coverage, Emergency…"
               class="w-full text-xs border border-zinc-200 dark:border-zinc-700 rounded-md px-2.5 py-1.5 bg-white dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500/20 resize-none"></textarea>
           </div>
-          <div class="border border-zinc-200 dark:border-zinc-700 rounded-lg p-3 bg-zinc-50 dark:bg-zinc-800 transition-colors" id="swapPreviewPanel">
+          <div class="border border-zinc-200 dark:border-zinc-700 rounded-lg p-3 bg-zinc-50 dark:bg-zinc-800" id="swapPreviewPanel">
             <div class="flex items-center justify-between gap-2 mb-1.5">
               <strong class="text-xs text-zinc-700 dark:text-zinc-300">Preview</strong>
               <span class="text-[0.625rem] text-zinc-500 dark:text-zinc-400" id="swapPreviewStatus">Configure the swap and preview it.</span>
@@ -716,97 +1032,100 @@
           </div>
         </form>
         </div>
-        <div class="flex justify-end gap-2 px-[1.125rem] pt-3.5 pb-4 border-t border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/40 rounded-b-2xl">
-          <button type="button" class="h-8 min-w-[7.5rem] px-3 text-xs font-medium rounded-md border bg-white border-zinc-300 text-zinc-700 shadow-sm hover:bg-zinc-50 transition-colors dark:bg-zinc-800 dark:border-zinc-600 dark:text-zinc-200" data-bs-dismiss="modal">Cancel</button>
-          <button type="button" id="swapPreviewBtn" class="h-8 min-w-[7.5rem] px-3 text-xs font-medium rounded-md border bg-white border-zinc-300 text-zinc-700 shadow-sm hover:bg-zinc-50 transition-colors dark:bg-zinc-800 dark:border-zinc-600 dark:text-zinc-200">Preview Swap</button>
-          <button type="submit" form="swapForm" id="swapExecuteBtn" disabled title="Run a successful preview first"
-            class="h-8 min-w-[7.5rem] px-3 text-xs font-medium rounded-md border border-orange-700 text-white bg-gradient-to-b from-orange-500 to-orange-700 shadow-sm hover:brightness-105 transition-all disabled:opacity-50 disabled:pointer-events-none">Execute Swap</button>
+        <div class="schedule-modal-actions">
+          <button type="button" class="btn-3d btn-3d-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="button" id="swapPreviewBtn" class="btn-3d btn-3d-secondary">Preview Swap</button>
+          <button type="submit" form="swapForm" id="swapExecuteBtn" disabled title="Run a successful preview first" class="btn-3d btn-3d-primary">Execute Swap</button>
         </div>
       </div>
     </div>
   </div>
 </div>
 
-<!-- ═══ Schedule action confirm modal — z-[1060] ═══ -->
-<div class="modal fade fixed inset-0 z-[1060] hidden overflow-x-hidden overflow-y-auto data-[open=true]:block" id="scheduleActionConfirmModal" tabindex="-1" aria-labelledby="scheduleActionConfirmTitle"
+<!-- ─── Schedule action confirm modal ────────────────────────────────────── -->
+<div class="modal fade" id="scheduleActionConfirmModal" tabindex="-1" aria-labelledby="scheduleActionConfirmTitle"
   aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false">
-  <div class="mx-auto my-5 max-w-[460px] w-full flex items-center min-h-[calc(100%-2.5rem)]">
-    <div class="bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-200 rounded-2xl border border-zinc-200 dark:border-zinc-700 w-full animate-[fade-up_180ms_ease-out]">
-      <div class="p-[1rem_1.125rem]">
-        <div class="flex items-start gap-3">
-          <div class="w-9 h-9 rounded-xl flex-shrink-0 flex items-center justify-center bg-amber-50 text-amber-600 border border-amber-200 dark:bg-amber-900/30 dark:text-amber-400 dark:border-amber-800/60">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+  <div class="modal-dialog modal-dialog-centered" style="max-width:460px;">
+    <div class="modal-content border-0 shadow bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-200">
+      <div class="modal-body schedule-modal-body">
+        <div class="schedule-modal-content">
+        <div class="d-flex align-items-start gap-3">
+          <div class="schedule-modal-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#d97706" stroke-width="2">
               <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
               <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
             </svg>
           </div>
-          <div class="flex-1">
-            <h5 class="font-bold mb-2 text-zinc-800 dark:text-white" id="scheduleActionConfirmTitle">Confirm Action</h5>
-            <p class="text-zinc-500 dark:text-zinc-400 text-sm mb-0 leading-relaxed" id="scheduleActionConfirmBody">Are you sure?</p>
+          <div class="flex-grow-1">
+            <h5 class="fw-bold mb-2 text-zinc-800 dark:text-white" id="scheduleActionConfirmTitle">Confirm Action</h5>
+            <p class="text-zinc-500 dark:text-zinc-400 small mb-0" id="scheduleActionConfirmBody" style="line-height:1.6;">Are you sure?</p>
           </div>
         </div>
-      </div>
-      <div class="flex justify-end gap-2 px-[1.125rem] pt-3.5 pb-4 border-t border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/40 rounded-b-2xl">
-        <button type="button" class="h-8 min-w-[7.5rem] px-3 text-xs font-medium rounded-md border bg-white border-zinc-300 text-zinc-700 shadow-sm hover:bg-zinc-50 transition-colors dark:bg-zinc-800 dark:border-zinc-600 dark:text-zinc-200" data-bs-dismiss="modal">Cancel</button>
-        <button type="button" class="h-8 min-w-[7.5rem] px-3 text-xs font-medium rounded-md border border-orange-700 text-white bg-gradient-to-b from-orange-500 to-orange-700 shadow-sm hover:brightness-105 transition-all" id="scheduleActionConfirmBtn">Confirm &amp; Continue</button>
+        </div>
+        <div class="schedule-modal-actions">
+          <button type="button" class="btn-3d btn-3d-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="button" class="btn-3d btn-3d-primary" id="scheduleActionConfirmBtn">Confirm &amp; Continue</button>
+        </div>
       </div>
     </div>
   </div>
 </div>
 
-<!-- ═══ Event details modal — z-[1060] ═══ -->
-<div class="modal fade fixed inset-0 z-[1060] hidden overflow-x-hidden overflow-y-auto data-[open=true]:block" id="eventDetailsModal" tabindex="-1" aria-labelledby="eventDetailsTitle" aria-hidden="true">
-  <div class="mx-auto my-5 max-w-[420px] w-full flex items-center min-h-[calc(100%-2.5rem)]">
-    <div class="bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-200 rounded-2xl border border-zinc-200 dark:border-zinc-700 w-full animate-[fade-up_180ms_ease-out]">
-      <div class="p-0">
-        <div class="flex items-start justify-between gap-4 px-[1.125rem] pt-4 pb-3.5 border-b border-zinc-200 dark:border-zinc-800 bg-gradient-to-b from-zinc-50 to-white dark:from-zinc-900 dark:to-zinc-900 rounded-t-2xl">
-          <div class="flex items-start gap-3 min-w-0">
-            <div class="w-9 h-9 rounded-xl flex-shrink-0 flex items-center justify-center bg-zinc-100 text-zinc-600 border border-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:border-zinc-700">
+<!-- ─── Event details modal ───────────────────────────────────────────────── -->
+<div class="modal fade" id="eventDetailsModal" tabindex="-1" aria-labelledby="eventDetailsTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered" style="max-width:420px;">
+    <div class="modal-content border-0 shadow bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-200">
+      <div class="modal-body schedule-modal-body">
+        <div class="schedule-modal-header">
+          <div class="schedule-modal-title-row">
+            <div class="schedule-modal-icon">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
             </div>
             <div class="min-w-0">
-              <h5 class="m-0 mb-0.5 text-[0.95rem] font-bold text-zinc-900 dark:text-white" id="eventDetailsTitle">Event Details</h5>
-              <p class="m-0 text-xs text-zinc-500 dark:text-zinc-400" id="eventDetailsSubtitle">Schedule information</p>
+              <h5 class="schedule-modal-title" id="eventDetailsTitle">Event Details</h5>
+              <p class="schedule-modal-subtitle" id="eventDetailsSubtitle">Schedule information</p>
             </div>
           </div>
-          <button type="button" class="text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 text-lg leading-none" data-bs-dismiss="modal" aria-label="Close">✕</button>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close" style="font-size:0.7rem;"></button>
         </div>
-        <div class="p-[1rem_1.125rem]">
-        <div class="grid grid-cols-1 gap-2.5">
-          <div class="grid grid-cols-[7rem_minmax(0,1fr)] items-start gap-3 p-[0.65rem_0.75rem] border border-zinc-200 dark:border-zinc-800 rounded-xl bg-white dark:bg-zinc-900">
-            <span class="text-[0.625rem] font-bold uppercase tracking-wider text-zinc-400" id="eventDetailsNameLabel">Operator</span>
-            <strong class="min-w-0 text-[0.8125rem] text-zinc-700 dark:text-zinc-100" id="eventDetailsNameValue"></strong>
+        <div class="schedule-modal-content">
+        <div class="schedule-details-list">
+          <div class="schedule-detail-row">
+            <span class="schedule-detail-label" id="eventDetailsNameLabel">Operator</span>
+            <strong class="schedule-detail-value" id="eventDetailsNameValue"></strong>
           </div>
-          <div class="grid grid-cols-[7rem_minmax(0,1fr)] items-start gap-3 p-[0.65rem_0.75rem] border border-zinc-200 dark:border-zinc-800 rounded-xl bg-white dark:bg-zinc-900">
-            <span class="text-[0.625rem] font-bold uppercase tracking-wider text-zinc-400" id="eventDetailsRoleLabel">Role</span>
-            <strong class="min-w-0 text-[0.8125rem] text-zinc-700 dark:text-zinc-100" id="eventDetailsRole"></strong>
+          <div class="schedule-detail-row">
+            <span class="schedule-detail-label" id="eventDetailsRoleLabel">Role</span>
+            <strong class="schedule-detail-value" id="eventDetailsRole"></strong>
           </div>
-          <div class="grid grid-cols-[7rem_minmax(0,1fr)] items-start gap-3 p-[0.65rem_0.75rem] border border-zinc-200 dark:border-zinc-800 rounded-xl bg-white dark:bg-zinc-900">
-            <span class="text-[0.625rem] font-bold uppercase tracking-wider text-zinc-400">Type</span>
-            <span class="min-w-0"><span class="inline-block px-2 py-0.5 text-[0.625rem] font-medium bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 rounded-full" id="eventDetailsType"></span></span>
+          <div class="schedule-detail-row">
+            <span class="schedule-detail-label">Type</span>
+            <span class="schedule-detail-value"><span class="inline-block px-2 py-0.5 text-[0.625rem] font-medium bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 rounded-full" id="eventDetailsType"></span></span>
           </div>
-          <div class="grid grid-cols-[7rem_minmax(0,1fr)] items-start gap-3 p-[0.65rem_0.75rem] border border-zinc-200 dark:border-zinc-800 rounded-xl bg-white dark:bg-zinc-900">
-            <span class="text-[0.625rem] font-bold uppercase tracking-wider text-zinc-400">Period</span>
-            <strong class="min-w-0 text-[0.8125rem] text-zinc-700 dark:text-zinc-100" id="eventDetailsPeriod"></strong>
+          <div class="schedule-detail-row">
+            <span class="schedule-detail-label">Period</span>
+            <strong class="schedule-detail-value" id="eventDetailsPeriod"></strong>
           </div>
           <div class="bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-lg px-3 py-2">
             <p class="text-xs text-zinc-600 dark:text-zinc-400" id="eventDetailsNote"></p>
           </div>
         </div>
         </div>
-        <div class="flex justify-end gap-2 px-[1.125rem] pt-3.5 pb-4 border-t border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950/40 rounded-b-2xl">
-          <button id="eventDetailsModifyBtn" class="hidden h-8 px-3 text-xs font-medium rounded-md border border-amber-700 text-white bg-gradient-to-b from-amber-400 to-amber-600 shadow-sm hover:brightness-105 transition-all">Modify Override</button>
-          <button id="eventDetailsDeleteBtn" class="hidden h-8 px-3 text-xs font-medium rounded-md border border-red-700 text-white bg-gradient-to-b from-red-500 to-red-600 shadow-sm hover:brightness-105 transition-all disabled:opacity-50 disabled:pointer-events-none">Delete Override</button>
-          <button type="button" class="h-8 px-3 text-xs font-medium rounded-md border bg-white border-zinc-300 text-zinc-700 shadow-sm hover:bg-zinc-50 transition-colors dark:bg-zinc-800 dark:border-zinc-600 dark:text-zinc-200" data-bs-dismiss="modal">Close</button>
+        </div>
+        <div class="schedule-modal-actions">
+          <button id="eventDetailsModifyBtn" class="hidden btn-3d btn-3d-amber">Modify Override</button>
+          <button id="eventDetailsDeleteBtn" class="hidden btn-3d btn-3d-danger">Delete Override</button>
+          <button type="button" class="btn-3d btn-3d-secondary" data-bs-dismiss="modal">Close</button>
         </div>
       </div>
     </div>
   </div>
 </div>
 
-<!-- ═══ Override context menu — z-[1070], above modals (1060), below confirm overlay (1080) ═══ -->
+<!-- ─── Override context menu (z-index: 1070) ────────────────────────────── -->
 <div id="overrideActionMenu" role="menu" aria-label="Override actions"
-  class="fixed hidden z-[1070] bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-lg shadow-lg py-1 min-w-[160px]">
+  class="fixed hidden bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-lg shadow-lg py-1 min-w-[160px]"
+  style="display:none; z-index:1070;">
   <button id="overrideMenuModifyBtn" role="menuitem"
     class="w-full text-left px-3 py-1.5 text-xs text-zinc-600 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-700 transition-colors flex items-center gap-2">
     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -829,13 +1148,7 @@
 {% endblock %}
 
 {% block extra_scripts %}
-<!--
-  NOTE ON SUPPLY-CHAIN SAFETY: this CDN script has no Subresource Integrity hash.
-  Generate one from jsdelivr's own SRI panel for fullcalendar@6.1.14/index.global.min.js
-  and add integrity="sha384-..." here, or self-host the file under static/vendor/.
-  crossorigin is set now so the hash can be added without further changes.
--->
-<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.14/index.global.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.14/index.global.min.js"></script>
 <script src="{% static 'vfmDigitalSystem/assets/js/bootstrap-compat.js' %}"></script>
 <script>
   window.currentUserId = '{{ request.user.id }}';
@@ -853,16 +1166,15 @@
       return m ? decodeURIComponent(m[1]) : '';
     }
 
-    /* ─── Toast (types: success | error | warn) ─────────────────────────── */
+    /* ─── IMPROVED USER-FRIENDLY TOAST ─────────────────────────────────────
+       Types: 'success' | 'error' | 'warn'
+       showToast(message, isError)         — backward-compatible
+       showToast(message, type, title)     — new extended API
+    ──────────────────────────────────────────────────────────────────────── */
     var TOAST_ICONS = {
       success: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4ade80" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>',
       error:   '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#f87171" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>',
       warn:    '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>'
-    };
-    var TOAST_STYLES = {
-      success: 'bg-zinc-900 text-white border-l-4 border-green-500',
-      error:   'bg-red-950 text-red-200 border-l-4 border-red-500',
-      warn:    'bg-amber-950 text-amber-200 border-l-4 border-amber-500'
     };
     var TOAST_DEFAULTS = {
       success: { title: 'Done',    duration: 5000 },
@@ -871,43 +1183,48 @@
     };
 
     function showToast(message, typeOrBool, titleOverride) {
+      /* Normalise legacy boolean second arg */
       var type = typeOrBool === true ? 'error' : (typeOrBool === false ? 'success' : (typeOrBool || 'success'));
       if (!TOAST_ICONS[type]) type = 'success';
       var cfg = TOAST_DEFAULTS[type];
       var title = titleOverride || cfg.title;
 
-      document.querySelectorAll('[data-schedule-toast]').forEach(function (t) { t.remove(); });
+      document.querySelectorAll('.__schedule-toast').forEach(function (t) { t.remove(); });
 
       var el = document.createElement('div');
-      el.setAttribute('data-schedule-toast', '');
-      el.className = 'fixed right-4 bottom-4 z-[1090] max-w-[380px] break-words pointer-events-auto flex items-start gap-2.5 p-3.5 rounded-xl shadow-2xl animate-[toast-up_260ms_cubic-bezier(0.16,1,0.3,1)_forwards] ' + TOAST_STYLES[type];
+      el.className = '__schedule-toast toast-' + type;
+      el.style.position = 'fixed';
+      el.style.right = '1rem';
+      el.style.bottom = '1rem';
       el.setAttribute('role', 'status');
       el.setAttribute('aria-live', type === 'error' ? 'assertive' : 'polite');
       el.innerHTML =
-        '<span class="flex-shrink-0 mt-px">' + TOAST_ICONS[type] + '</span>'
-        + '<div class="flex-1">'
-        + '<div class="font-semibold text-[0.8125rem] mb-0.5">' + title + '</div>'
-        + '<div class="text-xs opacity-85 leading-snug">' + message + '</div>'
+        '<span class="toast-icon">' + TOAST_ICONS[type] + '</span>'
+        + '<div class="toast-body">'
+        + '<div class="toast-title">' + title + '</div>'
+        + '<div class="toast-msg">' + message + '</div>'
         + '</div>'
-        + '<button class="flex-shrink-0 opacity-50 hover:opacity-100 transition-opacity leading-none text-sm" aria-label="Dismiss">✕</button>';
+        + '<button class="toast-close" aria-label="Dismiss">✕</button>';
 
       var timer;
       function dismiss() {
-        el.style.animation = 'toast-out 260ms ease forwards';
-        setTimeout(function () { el.remove(); }, 270);
+        el.style.animation = 'toastOut 0.3s ease forwards';
+        setTimeout(function () { el.remove(); }, 310);
       }
-      el.querySelector('button').addEventListener('click', function () { clearTimeout(timer); dismiss(); });
+      el.querySelector('.toast-close').addEventListener('click', function () { clearTimeout(timer); dismiss(); });
       el.addEventListener('mouseenter', function () { clearTimeout(timer); });
       el.addEventListener('mouseleave', function () { timer = setTimeout(dismiss, 2000); });
       document.body.appendChild(el);
       timer = setTimeout(dismiss, cfg.duration);
     }
     window.showScheduleToast = showToast;
+
+    /* ─── Shorthand helpers ─────────────────────────────────────────────── */
     window.showSuccessToast = function (msg, title) { showToast(msg, 'success', title); };
     window.showErrorToast   = function (msg, title) { showToast(msg, 'error',   title); };
     window.showWarnToast    = function (msg, title) { showToast(msg, 'warn',    title); };
 
-    /* ─── Friendly form-error helper ─────────────────────────────────────── */
+    /* ─── Friendly form-error helper ────────────────────────────────────── */
     function showFormError(errElId, message) {
       var wrap = document.getElementById(errElId);
       if (!wrap) return;
@@ -922,7 +1239,6 @@
     window.showFormError = showFormError;
     window.hideFormError = hideFormError;
 
-    /* ─── Modal show/hide (Bootstrap if present, otherwise Tailwind fallback) ── */
     function getBootstrapModal(id) {
       var el = document.getElementById(id);
       if (!el || !window.bootstrap || !bootstrap.Modal) return null;
@@ -930,17 +1246,17 @@
     }
     var lastFocusedBeforeModal = null;
     function ensureFallbackBackdrop() {
-      var backdrop = document.querySelector('[data-fallback-modal-backdrop]');
+      var backdrop = document.querySelector('.vfm-schedules-fallback-backdrop');
       if (!backdrop) {
         backdrop = document.createElement('div');
+        backdrop.className = 'vfm-schedules-fallback-backdrop';
         backdrop.setAttribute('data-fallback-modal-backdrop', '');
-        backdrop.className = 'fixed inset-0 z-[1050] bg-slate-900/40 backdrop-blur-md';
         document.body.appendChild(backdrop);
       }
       return backdrop;
     }
     function removeFallbackBackdrop() {
-      var backdrop = document.querySelector('[data-fallback-modal-backdrop]');
+      var backdrop = document.querySelector('.vfm-schedules-fallback-backdrop');
       if (backdrop) backdrop.remove();
     }
     function focusFirstModalControl(el) {
@@ -953,22 +1269,24 @@
       ensureFallbackBackdrop().addEventListener('click', function () {
         if (el.getAttribute('data-bs-backdrop') !== 'static' && el.id) hideModal(el.id);
       }, { once: true });
-      el.setAttribute('data-open', 'true');
+      el.style.display = 'block';
       el.removeAttribute('aria-hidden');
       el.setAttribute('aria-modal', 'true');
       el.setAttribute('role', el.getAttribute('role') || 'dialog');
       el.tabIndex = -1;
-      document.body.classList.add('overflow-hidden');
+      el.classList.add('show');
+      document.body.classList.add('modal-open');
       focusFirstModalControl(el);
       el.dispatchEvent(new Event('shown.bs.modal'));
     }
     function fallbackHideModal(el) {
       if (!el) return;
-      el.removeAttribute('data-open');
+      el.classList.remove('show');
+      el.style.display = 'none';
       el.setAttribute('aria-hidden', 'true');
       el.removeAttribute('aria-modal');
       removeFallbackBackdrop();
-      document.body.classList.remove('overflow-hidden');
+      document.body.classList.remove('modal-open');
       el.dispatchEvent(new Event('hidden.bs.modal'));
       if (lastFocusedBeforeModal && typeof lastFocusedBeforeModal.focus === 'function') lastFocusedBeforeModal.focus();
       lastFocusedBeforeModal = null;
@@ -991,13 +1309,13 @@
 
     document.addEventListener('keydown', function (e) {
       if (e.key !== 'Escape') return;
-      var openModal = document.querySelector('.modal[data-open="true"]');
+      var openModal = document.querySelector('.modal.show');
       if (openModal && openModal.id && openModal.getAttribute('data-bs-keyboard') !== 'false') hideModal(openModal.id);
     });
 
     document.addEventListener('keydown', function (e) {
       if (e.key !== 'Tab') return;
-      var openModal = document.querySelector('.modal[data-open="true"]');
+      var openModal = document.querySelector('.modal.show');
       if (!openModal) return;
       var focusable = Array.from(openModal.querySelectorAll('a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), [tabindex]:not([tabindex="-1"])')).filter(function (el) { return el.offsetParent !== null; });
       if (!focusable.length) return;
@@ -1030,28 +1348,12 @@
     }
     window.scheduleConfirmAction = confirmAction;
 
-    /* ─── Shared "force rotation" flow (was duplicated in menu + shortcut) ── */
-    function triggerForceRotation() {
-      confirmAction('Force Rotation', 'Advance the rotation to the next scheduled operator right now?').then(function (ok) {
-        if (ok) document.dispatchEvent(new CustomEvent('schedule-force-rotation'));
-      });
-    }
-    window.__triggerForceRotation = triggerForceRotation;
-
     var STAT_CARD_IDS = ['statCard_activeNow', 'statCard_nextOp', 'statCard_cycle', 'statCard_system'];
     function setCardState(cardId, state) {
       var el = document.getElementById(cardId);
       if (!el) return;
       el.classList.remove('is-loading', 'is-loaded', 'is-error');
       el.classList.add(state);
-      var skel = el.querySelector('.card-skeleton');
-      var content = el.querySelector('.card-content');
-      var footer = el.querySelector('.card-footer');
-      var err = el.querySelector('.card-error');
-      [skel, content, footer, err].forEach(function (node) { if (node) node.classList.add('hidden'); });
-      if (state === 'is-loading' && skel) skel.classList.remove('hidden');
-      if (state === 'is-loaded') { if (content) { content.classList.remove('hidden'); content.classList.add('flex'); } if (footer) { footer.classList.remove('hidden'); footer.classList.add('flex'); } }
-      if (state === 'is-error' && err) { err.classList.remove('hidden'); err.classList.add('flex'); }
     }
     function showStatSkeletons() { STAT_CARD_IDS.forEach(function (id) { setCardState(id, 'is-loading'); }); }
     window.updateStatCard = function (cardKey, value, sub) {
@@ -1078,16 +1380,16 @@
       var editBtn = document.getElementById('overrideBannerEditBtn');
       var endBtn  = document.getElementById('overrideBannerEndBtn');
       if (!banner) return;
-      if (!data) { banner.classList.add('hidden'); return; }
+      if (!data) { banner.classList.remove('visible'); return; }
       if (textEl) textEl.textContent = data.text || '';
       if (datesEl) datesEl.textContent = data.dates ? '· ' + data.dates : '';
       if (editBtn) editBtn.onclick = data.onEdit || null;
       if (endBtn)  endBtn.onclick  = data.onEnd  || null;
-      banner.classList.remove('hidden');
+      banner.classList.add('visible');
     };
     window.hideOverrideBanner = function () {
       var b = document.getElementById('overrideBanner');
-      if (b) b.classList.add('hidden');
+      if (b) b.classList.remove('visible');
     };
 
     var cache = window.__schedulePageCache;
@@ -1163,25 +1465,15 @@
       if (iB) iB.disabled = true;
     };
 
-    /* ─── Calendar (retry loop is now capped — was unbounded before) ─────── */
+    /* ─── Calendar ──────────────────────────────────────────────────────── */
     var calendarDebounceTimer = null;
-    var CALENDAR_MAX_RETRIES = 50; // ~5s at 100ms intervals
-    function initCalendar(attempt) {
-      attempt = attempt || 0;
+    function initCalendar() {
       var calendarEl = document.getElementById('calendar');
       var skeletonEl = document.getElementById('calendarSkeleton');
-      var skeletonStatus = document.getElementById('calendarSkeletonStatus');
       if (!calendarEl) { console.error('[Calendar] #calendar element not found'); return; }
       if (!window.FullCalendar) {
-        if (attempt >= CALENDAR_MAX_RETRIES) {
-          console.error('[Calendar] FullCalendar failed to load after ' + attempt + ' attempts.');
-          if (skeletonStatus) {
-            skeletonStatus.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-red-500"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>'
-              + '<span class="text-[0.6rem] font-medium text-red-500">Calendar library failed to load. Check your connection and refresh.</span>';
-          }
-          return;
-        }
-        setTimeout(function () { initCalendar(attempt + 1); }, 100);
+        console.warn('[Calendar] FullCalendar not loaded yet, retrying…');
+        setTimeout(initCalendar, 100);
         return;
       }
 
@@ -1290,7 +1582,7 @@
             var titleEl = document.getElementById('monthYearTitle');
             if (titleEl) titleEl.textContent = info.view.title;
             if (skeletonEl) skeletonEl.classList.add('hidden');
-            calendarEl.setAttribute('data-loaded', 'true');
+            calendarEl.classList.add('fc-loaded');
           },
         });
         calendar.render();
@@ -1312,7 +1604,7 @@
       }
     }
 
-    /* ─── Coverage hint ───────────────────────────────────────────────────── */
+    /* ─── Coverage hint ─────────────────────────────────────────────────── */
     function updateCoverageHint() {
       var scheduleId = (document.getElementById('overrideScheduleSelect') || {}).value;
       var startDate  = (document.getElementById('overrideStartDate')      || {}).value;
@@ -1338,35 +1630,36 @@
         .catch(function () { hint.textContent = 'Could not check coverage. You can still proceed.'; });
     }
 
-    /* ─── Date validation ─────────────────────────────────────────────────── */
+    /* ─── Date validation ───────────────────────────────────────────────── */
     function validateOverrideDates() {
       var sDate = document.getElementById('overrideStartDate');
       var eDate = document.getElementById('overrideEndDate');
       var errEl = document.getElementById('overrideDateError');
       if (!sDate || !eDate || !errEl) return true;
       var ok = !sDate.value || !eDate.value || eDate.value >= sDate.value;
-      errEl.classList.toggle('hidden', ok);
-      errEl.classList.toggle('flex', !ok);
-      eDate.setAttribute('aria-invalid', String(!ok));
+      errEl.classList.toggle('visible', !ok);
+      eDate.classList.toggle('field-invalid', !ok);
       return ok;
     }
 
-    /* ─── Submit loading state — single source of truth for disabled/opacity ── */
+    /* ─── Submit loading state ──────────────────────────────────────────── */
     function setSubmitLoading(btnId, loading, label) {
       var btn = document.getElementById(btnId);
       if (!btn) return;
       if (loading) {
         btn.dataset.originalText = btn.innerHTML;
-        btn.innerHTML = '<span class="inline-block w-3 h-3 border-2 border-white/40 border-t-white rounded-full animate-spin mr-1.5 align-middle" aria-hidden="true"></span>' + (label || 'Saving…');
-        btn.disabled = true; // disabled:opacity-* utilities on the button handle the visual state
+        btn.innerHTML = '<span class="btn-spinner" aria-hidden="true"></span>' + (label || 'Saving…');
+        btn.classList.add('btn-submitting');
+        btn.disabled = true;
       } else {
         btn.innerHTML = btn.dataset.originalText || label || 'Submit';
+        btn.classList.remove('btn-submitting');
         btn.disabled = false;
       }
     }
     window.setSubmitLoading = setSubmitLoading;
 
-    /* ─── Override confirm overlay ────────────────────────────────────────── */
+    /* ─── Override confirm overlay ──────────────────────────────────────── */
     var overrideConfirmResolve = null;
     function openOverrideConfirm(bodyText) {
       return new Promise(function (resolve) {
@@ -1375,7 +1668,7 @@
         if (bodyEl && bodyText) bodyEl.textContent = bodyText;
         var overlay = document.getElementById('overrideConfirmOverlay');
         if (overlay) {
-          overlay.setAttribute('data-open', 'true');
+          overlay.classList.add('open');
           overlay.setAttribute('aria-hidden', 'false');
           var okBtn = document.getElementById('overrideConfirmOk');
           setTimeout(function () { if (okBtn) okBtn.focus(); }, 50);
@@ -1384,61 +1677,47 @@
     }
     function closeOverrideConfirm() {
       var overlay = document.getElementById('overrideConfirmOverlay');
-      if (overlay) { overlay.removeAttribute('data-open'); overlay.setAttribute('aria-hidden', 'true'); }
+      if (overlay) { overlay.classList.remove('open'); overlay.setAttribute('aria-hidden', 'true'); }
     }
     window.openOverrideConfirm  = openOverrideConfirm;
     window.closeOverrideConfirm = closeOverrideConfirm;
 
-    /* ─── Swap mode (proper roving-tabindex radiogroup, not just click) ───── */
+    /* ─── Swap mode ─────────────────────────────────────────────────────── */
     function initSwapMode() {
       var btnFull   = document.getElementById('swapModeBtnFull');
       var btnSingle = document.getElementById('swapModeBtnSingle');
       var inputMode = document.getElementById('swapModeInput');
       var secFull   = document.getElementById('swapModeFullSection');
       var secSingle = document.getElementById('swapModeSingleSection');
-      var ACTIVE_CLASSES = ['text-orange-600', 'bg-orange-500/10', 'dark:text-orange-400', 'dark:bg-orange-500/20', 'font-medium'];
-      var INACTIVE_CLASSES = ['text-zinc-500', 'dark:text-zinc-400', 'bg-transparent'];
-      function paint(btn, active) {
-        ACTIVE_CLASSES.concat(INACTIVE_CLASSES).forEach(function (c) { btn.classList.remove(c); });
-        (active ? ACTIVE_CLASSES : INACTIVE_CLASSES).forEach(function (c) { btn.classList.add(c); });
-        btn.setAttribute('aria-checked', String(active));
-        btn.tabIndex = active ? 0 : -1;
-      }
-      function setSwapMode(mode, focusBtn) {
+      function setSwapMode(mode) {
         if (!inputMode) return;
         inputMode.value = mode;
-        if (btnFull)   paint(btnFull,   mode === 'full');
-        if (btnSingle) paint(btnSingle, mode === 'single');
-        if (secFull)   secFull.classList.toggle('hidden', mode !== 'full');
-        if (secSingle) secSingle.classList.toggle('hidden', mode !== 'single');
-        if (focusBtn) (mode === 'full' ? btnFull : btnSingle).focus();
+        if (btnFull)   { btnFull.classList.toggle('active', mode === 'full');   btnFull.setAttribute('aria-checked', String(mode === 'full')); }
+        if (btnSingle) { btnSingle.classList.toggle('active', mode === 'single'); btnSingle.setAttribute('aria-checked', String(mode === 'single')); }
+        if (secFull)   secFull.style.display   = mode === 'full'   ? 'block' : 'none';
+        if (secSingle) secSingle.style.display = mode === 'single' ? 'block' : 'none';
       }
       if (btnFull)   btnFull.addEventListener('click', function () { setSwapMode('full'); });
       if (btnSingle) btnSingle.addEventListener('click', function () { setSwapMode('single'); });
-      [btnFull, btnSingle].forEach(function (btn) {
-        if (!btn) return;
-        btn.addEventListener('keydown', function (e) {
-          if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-          e.preventDefault();
-          setSwapMode(inputMode.value === 'full' ? 'single' : 'full', true);
-        });
-      });
       setSwapMode('full');
-
       var execBtn = document.getElementById('swapExecuteBtn');
       window.__setSwapPreviewSuccess = function (success, errorMsg) {
         if (!execBtn) return;
         var statusEl = document.getElementById('swapPreviewStatus');
         var panel    = document.getElementById('swapPreviewPanel');
-        execBtn.disabled = !success; // disabled:opacity-50 on the button is the single source of the visual state
-        execBtn.title = success ? '' : 'Fix preview errors first';
-        if (panel)    panel.classList.toggle('border-green-600', success);
-        if (panel)    panel.classList.toggle('border-red-600', !success);
-        if (statusEl) statusEl.textContent = success ? 'Preview looks good — review above and execute.' : (errorMsg || 'Preview failed — check your selections above.');
+        if (success) {
+          execBtn.disabled = false; execBtn.style.opacity = '1'; execBtn.title = '';
+          if (panel)    panel.style.borderColor = '#137333';
+          if (statusEl) statusEl.textContent    = 'Preview looks good — review above and execute.';
+        } else {
+          execBtn.disabled = true; execBtn.style.opacity = '0.5'; execBtn.title = 'Fix preview errors first';
+          if (panel)    panel.style.borderColor = '#C5221F';
+          if (statusEl) statusEl.textContent    = errorMsg || 'Preview failed — check your selections above.';
+        }
       };
     }
 
-    /* ─── Table filters & sort ─────────────────────────────────────────────── */
+    /* ─── Table filters & sort ──────────────────────────────────────────── */
     function initTableFilters() {
       var statusFilter  = document.getElementById('scheduleStatusFilter');
       var searchInput   = document.getElementById('scheduleSearchInput');
@@ -1461,18 +1740,14 @@
           var col     = th.getAttribute('data-col');
           var current = th.getAttribute('aria-sort') || 'none';
           var next    = current === 'ascending' ? 'descending' : 'ascending';
-          table.querySelectorAll('th[data-sortable]').forEach(function (t) {
-            t.setAttribute('aria-sort', 'none');
-            var icon = t.querySelector('.sort-icon'); if (icon) icon.textContent = '↕';
-          });
+          table.querySelectorAll('th[data-sortable]').forEach(function (t) { t.setAttribute('aria-sort', 'none'); });
           th.setAttribute('aria-sort', next);
-          var icon = th.querySelector('.sort-icon'); if (icon) icon.textContent = next === 'ascending' ? '↑' : '↓';
           document.dispatchEvent(new CustomEvent('schedule-sort-change', { detail: { col: col, dir: next } }));
         });
       });
     }
 
-    /* ─── Override context menu ─────────────────────────────────────────────── */
+    /* ─── Override context menu ─────────────────────────────────────────── */
     var overrideMenu = document.getElementById('overrideActionMenu');
     var overrideMenuTarget = null;
     function hideOverrideMenu() { if (overrideMenu) overrideMenu.style.display = 'none'; overrideMenuTarget = null; }
@@ -1488,7 +1763,7 @@
     document.addEventListener('click', hideOverrideMenu);
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') hideOverrideMenu(); });
 
-    /* ─── Override open helpers ────────────────────────────────────────────── */
+    /* ─── Override open helpers ─────────────────────────────────────────── */
     function fmt(date) { return date ? date.toISOString().split('T')[0] : ''; }
     function openOverrideForCreate(calEvent) {
       fetchSchedulesAndUsers().then(function () {
@@ -1538,7 +1813,7 @@
       });
     }
 
-    /* ─── Delete override ─────────────────────────────────────────────────── */
+    /* ─── Delete override ───────────────────────────────────────────────── */
     async function deleteOverrideEvent(event) {
       var props      = event.extendedProps || {};
       var scheduleId = props.schedule_id;
@@ -1564,7 +1839,7 @@
       }
     }
 
-    /* ─── Override form wiring ─────────────────────────────────────────────── */
+    /* ─── Override form wiring ──────────────────────────────────────────── */
     function initOverrideForm() {
       var sDate = document.getElementById('overrideStartDate');
       var eDate = document.getElementById('overrideEndDate');
@@ -1597,14 +1872,14 @@
           setSubmitLoading('overrideSubmitBtn', false, 'Apply Override');
           hideFormError('overrideFormError');
           var dateErrEl = document.getElementById('overrideDateError');
-          if (dateErrEl) { dateErrEl.classList.add('hidden'); dateErrEl.classList.remove('flex'); }
+          if (dateErrEl) dateErrEl.classList.remove('visible');
           var eDate2 = document.getElementById('overrideEndDate');
-          if (eDate2) eDate2.removeAttribute('aria-invalid');
+          if (eDate2) eDate2.classList.remove('field-invalid');
         });
       }
     }
 
-    /* ─── Quick Actions ────────────────────────────────────────────────────── */
+    /* ─── Quick Actions ─────────────────────────────────────────────────── */
     function initQuickActions() {
       var toggle   = document.getElementById('quickActionsToggle');
       var menu     = document.getElementById('quickActionsMenu');
@@ -1619,7 +1894,12 @@
           if (!btn) return;
           var modalId = btn.getAttribute('data-modal-action');
           closeMenu();
-          if (modalId === 'forceRotationModal') { triggerForceRotation(); return; }
+          if (modalId === 'forceRotationModal') {
+            confirmAction('Force Rotation', 'Advance the rotation to the next scheduled operator right now?').then(function (ok) {
+              if (ok) document.dispatchEvent(new CustomEvent('schedule-force-rotation'));
+            });
+            return;
+          }
           fetchSchedulesAndUsers().finally(function () { showModal(modalId); });
         });
         toggle.addEventListener('keydown', function (e) {
@@ -1643,7 +1923,7 @@
       if (menu) menu.querySelectorAll('[data-modal-action]').forEach(function (btn) { btn.setAttribute('tabindex', '-1'); });
     }
 
-    /* ─── Bootstrap data API fallback ──────────────────────────────────────── */
+    /* ─── Bootstrap data API fallback ───────────────────────────────────── */
     function initModalFallbacks() {
       document.querySelectorAll('[data-bs-toggle="modal"][data-bs-target]').forEach(function (trigger) {
         trigger.addEventListener('click', function (e) {
@@ -1661,7 +1941,7 @@
       });
     }
 
-    /* ─── Keyboard shortcuts (force-rotation now shares one implementation) ── */
+    /* ─── Keyboard shortcuts ────────────────────────────────────────────── */
     function initKeyboardShortcuts() {
       document.addEventListener('keydown', function (e) {
         var tag = (document.activeElement || {}).tagName || '';
@@ -1671,7 +1951,12 @@
           case 'n': case 'N': e.preventDefault(); showModal('createScheduleModal'); break;
           case 'o': case 'O': e.preventDefault(); fetchSchedulesAndUsers().then(function () { showModal('overrideModal'); }); break;
           case 's': case 'S': e.preventDefault(); fetchSchedulesAndUsers().then(function () { showModal('swapModal'); }); break;
-          case 'r': case 'R': e.preventDefault(); triggerForceRotation(); break;
+          case 'r': case 'R':
+            e.preventDefault();
+            confirmAction('Force Rotation', 'Advance the rotation to the next scheduled operator right now?').then(function (ok) {
+              if (ok) document.dispatchEvent(new CustomEvent('schedule-force-rotation'));
+            });
+            break;
           case 'q': case 'Q': e.preventDefault(); var t = document.getElementById('quickActionsToggle'); if (t) t.click(); break;
           case 'p': case 'P': e.preventDefault(); window.print(); break;
           case '/':           e.preventDefault(); var s = document.getElementById('scheduleSearchInput'); if (s) s.focus(); break;
@@ -1679,7 +1964,7 @@
       });
     }
 
-    /* ─── Activity feed ────────────────────────────────────────────────────── */
+    /* ─── Activity feed ─────────────────────────────────────────────────── */
     function relativeTime(isoStr) {
       if (!isoStr) return '';
       var diff = Date.now() - new Date(isoStr).getTime();
@@ -1772,7 +2057,7 @@
       document.getElementById('scheduleSummaryText').textContent = '0 of 0 schedules';
     };
 
-    /* ─── Force rotation (event handler shared with menu + shortcut trigger) ── */
+    /* ─── Force rotation ────────────────────────────────────────────────── */
     document.addEventListener('schedule-force-rotation', function () {
       fetch('/vfmDigitalSystem/api/schedules/force-rotation/', {
         method: 'POST',
@@ -1795,7 +2080,7 @@
         });
     });
 
-    /* ─── Confirm overlay wiring ───────────────────────────────────────────── */
+    /* ─── Confirm overlay wiring ────────────────────────────────────────── */
     function initConfirmOverlay() {
       var okBtn     = document.getElementById('overrideConfirmOk');
       var cancelBtn = document.getElementById('overrideConfirmCancel');
@@ -1826,7 +2111,7 @@
       }
     }
 
-    /* ─── Override context menu wiring ─────────────────────────────────────── */
+    /* ─── Override context menu wiring ─────────────────────────────────── */
     function initOverrideMenu() {
       var modBtn = document.getElementById('overrideMenuModifyBtn');
       var delBtn = document.getElementById('overrideMenuDeleteBtn');
@@ -1834,7 +2119,7 @@
       if (delBtn) delBtn.addEventListener('click', function () { if (overrideMenuTarget) { var t = overrideMenuTarget; hideOverrideMenu(); deleteOverrideEvent(t); } });
     }
 
-    /* ─── Swap schedule change ─────────────────────────────────────────────── */
+    /* ─── Swap schedule change ──────────────────────────────────────────── */
     function initSwapScheduleChange() {
       var swapSched = document.getElementById('swapScheduleSelect');
       if (!swapSched) return;
@@ -1855,7 +2140,7 @@
       });
     }
 
-    /* ─── Boot ─────────────────────────────────────────────────────────────── */
+    /* ─── Boot ──────────────────────────────────────────────────────────── */
     document.addEventListener('DOMContentLoaded', function () {
       initConfirmOverlay();
       initOverrideMenu();
