@@ -428,13 +428,6 @@ def _mask(value, visible=3):
     )
 
 
-print(
-    f"Database: PostgreSQL  |  "
-    f"name={_mask(DATABASES['default'].get('NAME', ''))}  |  "
-    f"host={_mask(DATABASES['default'].get('HOST', ''))}"
-)
-
-
 # ==========================================================
 # PASSWORD VALIDATION
 # ==========================================================

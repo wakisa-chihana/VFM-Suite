@@ -1,10 +1,12 @@
 from email.mime.image import MIMEImage
 from email.utils import formataddr, make_msgid
 from pathlib import Path
+import ipaddress
+from urllib.parse import urljoin
 
 from django.conf import settings
-from django.core.exceptions import ImproperlyConfigured
 from django.core.mail import EmailMultiAlternatives
+from django.urls import reverse
 from django.template.loader import render_to_string
 from django.utils.html import strip_tags
 
@@ -37,17 +39,49 @@ def _get_account_creation_reply_to():
     return [reply_to] if reply_to else None
 
 
-# <-- CHANGED FUNCTION -->
+def _get_fallback_app_host():
+    for host in getattr(settings, 'ALLOWED_HOSTS', []) or []:
+        candidate = (host or '').strip()
+
+        if not candidate or candidate == '*':
+            continue
+
+        if candidate.startswith('.'):
+            continue
+
+        if ':' in candidate and candidate.count(':') == 1:
+            candidate = candidate.rsplit(':', 1)[0]
+
+        try:
+            ipaddress.ip_address(candidate)
+            continue
+        except ValueError:
+            pass
+
+        return candidate
+
+    return ''
+
+
 def _get_account_creation_login_url():
-    site_url = getattr(settings, 'VFM_SUITE_URL', '').rstrip('/')
+    login_path = reverse('signin')
+    site_url = (
+        getattr(settings, 'VFM_SUITE_URL', '')
+        or getattr(settings, 'SITE_URL', '')
+        or getattr(settings, 'APP_BASE_URL', '')
+        or ''
+    ).rstrip('/')
 
     if not site_url:
-        raise ImproperlyConfigured(
-            'VFM_SUITE_URL must be set to build account creation email links.'
-        )
+        fallback_host = _get_fallback_app_host()
 
-    return site_url
-# <-- END CHANGED FUNCTION -->
+        if fallback_host:
+            scheme = 'http' if fallback_host in {'localhost', '127.0.0.1'} else 'https'
+            return f'{scheme}://{fallback_host}{login_path}'
+
+        return login_path
+
+    return urljoin(f'{site_url}/', login_path.lstrip('/'))
 
 
 def build_account_creation_message(user, password):

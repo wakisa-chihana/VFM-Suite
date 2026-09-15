@@ -3,6 +3,7 @@ from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.core import mail
+from django.core.management import call_command, CommandError
 from django.http import HttpResponse
 from django.test import RequestFactory, TestCase, override_settings
 from django.urls import reverse
@@ -332,3 +333,70 @@ class SigninSecurityTests2(TestCase):
 
         self.assertEqual(response.status_code, 302)
         self.assertNotEqual(response.url, reverse('mfa_verify'))
+
+
+@override_settings(VFM_SUITE_URL='https://vfm-suite.example.test')
+class ResetPasswordCommandTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            username='reset-command-user',
+            email='reset-command-user@example.com',
+            first_name='Reset',
+            last_name='Command',
+            password='OriginalPass123!',
+        )
+
+    def test_resetpassword_generated_password_updates_user_and_sends_email(self):
+        with mock.patch('builtins.input', return_value='1'):
+            with mock.patch(
+                'userManagement.management.commands.resetpassword.Command._generate_secure_password',
+                return_value='TempPass123!',
+            ):
+                call_command('resetpassword', self.user.username)
+
+        self.user.refresh_from_db()
+
+        self.assertTrue(self.user.check_password('TempPass123!'))
+        self.assertTrue(self.user.must_change_password)
+        self.assertFalse(self.user.is_locked)
+        self.assertEqual(len(mail.outbox), 1)
+
+        email = mail.outbox[0]
+        self.assertEqual(email.to, [self.user.email])
+        self.assertIn('Your VFM Suite password has been reset', email.subject)
+        self.assertIn(self.user.username, email.body)
+        self.assertIn('TempPass123!', email.body)
+
+    def test_resetpassword_manual_password_retries_until_valid(self):
+        with mock.patch('builtins.input', return_value='2'):
+            with mock.patch(
+                'getpass.getpass',
+                side_effect=['short', 'short', 'StrongPass123!', 'StrongPass123!'],
+            ):
+                call_command('resetpassword', self.user.username)
+
+        self.user.refresh_from_db()
+
+        self.assertTrue(self.user.check_password('StrongPass123!'))
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn('StrongPass123!', mail.outbox[0].body)
+
+    def test_resetpassword_skips_notification_when_email_is_missing(self):
+        self.user.email = ''
+        self.user.save(update_fields=['email'])
+
+        with mock.patch('builtins.input', return_value='1'):
+            with mock.patch(
+                'userManagement.management.commands.resetpassword.Command._generate_secure_password',
+                return_value='TempPass123!',
+            ):
+                call_command('resetpassword', self.user.username)
+
+        self.user.refresh_from_db()
+
+        self.assertTrue(self.user.check_password('TempPass123!'))
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_resetpassword_missing_user_raises_command_error(self):
+        with self.assertRaises(CommandError):
+            call_command('resetpassword', 'missing-reset-command-user')
