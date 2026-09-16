@@ -4,11 +4,11 @@
 {% block extra_head %}
 <meta name="csrf-token" content="{{ csrf_token }}">
 <style>
-  /* ─── Z-INDEX STACK (clean, modal-safe) ─────────────────────────────────────
+  /* ─── Z-INDEX STACK ──────────────────────────────────────────────────────
      100   top bar / page chrome
      200   inline dropdowns (Quick Actions)
-    1050   Bootstrap modal backdrop
-    1060   Bootstrap modals
+    1050   modal backdrop
+    1060   modals
     1070   context menus (overrideActionMenu)
     1080   custom overlay (overrideConfirmOverlay)
     1090   toasts
@@ -145,41 +145,7 @@
   .skel { background: linear-gradient(90deg, #f4f4f5 25%, #e4e4e7 37%, #f4f4f5 63%); background-size: 1200px 100%; animation: shimmer 1.5s infinite linear; border-radius: 4px; }
   .dark .skel { background: linear-gradient(90deg, #27272a 25%, #3f3f46 37%, #27272a 63%); background-size: 1200px 100%; }
 
-  /* ─── Stat cards ─────────────────────────────────────────────────────────── */
-  .stat-card.is-loading .card-skeleton { display: flex !important; flex-direction: column; gap: 6px; }
-  .stat-card.is-loading .card-content { display: none !important; }
-  .stat-card.is-loading .card-footer { display: none !important; }
-  .stat-card.is-error .card-skeleton { display: none !important; }
-  .stat-card.is-error .card-content { display: none !important; }
-  .stat-card.is-error .card-footer { display: none !important; }
-  .stat-card.is-error .card-error { display: flex !important; }
-  .stat-card.is-loaded .card-skeleton { display: none !important; }
-  .stat-card.is-loaded .card-content { display: flex !important; }
-  .stat-card.is-loaded .card-footer { display: flex !important; }
-  .card-skeleton { display: none; }
-  .card-content { display: none; }
-  .card-footer { display: none; }
-  .card-error { display: none; }
-  .stat-card.is-loaded .card-content,
-  .stat-card.is-loaded .card-footer { animation: cardFadeIn 0.3s ease forwards; }
-
-  /* ─── Override banner ────────────────────────────────────────────────────── */
-  #overrideBanner { display: none; }
-  #overrideBanner.visible { display: block; animation: cardFadeIn 0.3s ease forwards; }
-
-  /* ─── Override confirm overlay ───────────────────────────────────────────── */
-  .override-confirm-overlay {
-    display: none; position: fixed; inset: 0; align-items: center; justify-content: center;
-    background: rgba(0,0,0,0.5); backdrop-filter: blur(14px) saturate(130%);
-    -webkit-backdrop-filter: blur(14px) saturate(130%);
-    z-index: 1080; /* above modals (1060), below toasts (1090) */
-  }
-  .override-confirm-overlay.open { display: flex; }
-  .override-confirm-modal { background: #fff; border-radius: 12px; padding: 24px; width: 100%; max-width: 520px; box-shadow: 0 18px 60px rgba(0,0,0,.28); animation: modalSlideIn 0.2s ease; }
-  .override-confirm-icon { width: 36px; height: 36px; border-radius: 50%; background: #fff4ec; display: flex; align-items: center; justify-content: center; color: #c2410c; flex-shrink: 0; }
-  .dark .override-confirm-icon { background: rgba(194,65,12,0.2); color: #fb923c; }
-  .override-confirm-btns { display: flex; gap: 10px; margin-top: 16px; }
-  .override-confirm-btns .btn { flex: 1; }
+  /* ─── Stat cards and banner moved to the stat-card component ───────────── */
 
   /* ─── Toast ──────────────────────────────────────────────────────────────── */
   .__schedule-toast {
@@ -205,12 +171,6 @@
   select[data-loading="true"] { color: #a1a1aa; background-color: #f4f4f5; pointer-events: none; }
   .dark select[data-loading="true"] { background-color: #27272a; color: #71717a; }
 
-  /* ─── Swap mode buttons ──────────────────────────────────────────────────── */
-  .swap-mode-btn { flex: 1; text-align: center; font-size: 0.75rem; padding: 6px 4px; cursor: pointer; border: none; background: transparent; color: #71717a; font-family: inherit; transition: background 0.15s, color 0.15s; }
-  .swap-mode-btn.active { background: rgba(234,88,12,0.1); color: #ea580c; font-weight: 600; }
-  .dark .swap-mode-btn { color: #a1a1aa; }
-  .dark .swap-mode-btn.active { background: rgba(234,88,12,0.2); color: #fb923c; }
-
   /* ─── Table sort ─────────────────────────────────────────────────────────── */
   th[data-sortable] { cursor: pointer; user-select: none; }
   th[data-sortable]:hover { color: #18181b; }
@@ -233,51 +193,42 @@
     body { background: #fff; }
   }
 
-  /* ─── Bootstrap modal overrides ─────────────────────────────────────────── */
-  .modal-backdrop.show {
-    background: rgba(15,23,42,0.38) !important;
+  /* ─── Modal system (pure custom, no framework) ──────────────────────────── */
+  .modal-backdrop {
+    position: fixed; inset: 0; z-index: 1050;
+    background: rgba(15,23,42,0.38);
     backdrop-filter: blur(8px) saturate(115%);
     -webkit-backdrop-filter: blur(8px) saturate(115%);
-    z-index: 40 !important;
-    opacity: 1;
+    opacity: 0; transition: opacity 0.15s ease;
   }
-  .modal { z-index: 50 !important; }
-  .modal-content { animation: modalSlideIn 0.2s ease-out; border-radius: 0.875rem !important; box-shadow: none !important; border: 1px solid #e4e4e7 !important; }
-  .dark .modal-content { border-color: #3f3f46 !important; }
-  .modal-dialog { margin: 1.25rem auto !important; }
-  .modal-body { max-height: calc(100vh - 3rem); overflow-y: auto; }
-  .vfm-schedules-fallback-backdrop { position: fixed; inset: 0; z-index: 40; background: rgba(15,23,42,.38); backdrop-filter: blur(8px) saturate(115%); -webkit-backdrop-filter: blur(8px) saturate(115%); }
-  .modal.show { display: block; overflow-x: hidden; overflow-y: auto; }
+  .modal-backdrop.show { opacity: 1; }
+  .modal {
+    position: fixed; inset: 0; z-index: 1060; display: none;
+    overflow-x: hidden; overflow-y: auto;
+  }
+  .modal.show { display: block; }
+  .modal-dialog {
+    position: relative; width: 100%; margin: 1.25rem auto;
+    min-height: calc(100% - 2.5rem);
+    display: flex; align-items: center; justify-content: center;
+    padding: 0 1rem; pointer-events: none;
+  }
   .modal.show .modal-dialog { pointer-events: auto; }
-  #createScheduleModal .modal-dialog { width:min(88vw,960px)!important; max-width:min(88vw,960px)!important; min-height:0!important; max-height:calc(100vh - 5rem)!important; margin:1.25rem auto!important; align-items:flex-start!important; }
-  #createScheduleModal .modal-content { width:100%!important; max-width:none!important; height:min(72vh,680px)!important; max-height:calc(100vh - 5rem)!important; overflow-y:scroll!important; overflow-x:hidden!important; }
-  #createScheduleModal .form-control,
-  #createScheduleModal .form-select { width:100%; }
-  #createScheduleModal .modal-content,
-  #createScheduleModal .create-schedule-scroll,
-  #createScheduleModal .create-member-scroll { scrollbar-width:thin; scrollbar-color:#d4d4d8 transparent; }
-  #createScheduleModal .modal-content::-webkit-scrollbar,
-  #createScheduleModal .create-schedule-scroll::-webkit-scrollbar,
-  #createScheduleModal .create-member-scroll::-webkit-scrollbar { width:6px; height:6px; }
-  #createScheduleModal .modal-content::-webkit-scrollbar-track,
-  #createScheduleModal .create-schedule-scroll::-webkit-scrollbar-track,
-  #createScheduleModal .create-member-scroll::-webkit-scrollbar-track { background:transparent; }
-  #createScheduleModal .modal-content::-webkit-scrollbar-thumb,
-  #createScheduleModal .create-schedule-scroll::-webkit-scrollbar-thumb,
-  #createScheduleModal .create-member-scroll::-webkit-scrollbar-thumb { background:#d4d4d8; border-radius:999px; }
-  #createScheduleModal .modal-content::-webkit-scrollbar-thumb:hover,
-  #createScheduleModal .create-schedule-scroll::-webkit-scrollbar-thumb:hover,
-  #createScheduleModal .create-member-scroll::-webkit-scrollbar-thumb:hover { background:#a1a1aa; }
-  .dark #createScheduleModal .modal-content,
-  .dark #createScheduleModal .create-schedule-scroll,
-  .dark #createScheduleModal .create-member-scroll { scrollbar-color:#52525b transparent; }
-  .dark #createScheduleModal .modal-content::-webkit-scrollbar-thumb,
-  .dark #createScheduleModal .create-schedule-scroll::-webkit-scrollbar-thumb,
-  .dark #createScheduleModal .create-member-scroll::-webkit-scrollbar-thumb { background:#52525b; }
-
-  /* ─── Rotation skeleton ──────────────────────────────────────────────────── */
-  .rotation-skel-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid #f4f4f5; }
-  .dark .rotation-skel-row { border-bottom-color: #27272a; }
+  .modal-content {
+    position: relative; width: 100%; display: flex; flex-direction: column;
+    background: #ffffff; border: 1px solid #e4e4e7; border-radius: 0.875rem;
+    animation: modalSlideIn 0.2s ease-out; max-height: calc(100vh - 2.5rem);
+  }
+  .dark .modal-content { background: #18181b; border-color: #3f3f46; }
+  .modal-body { max-height: calc(100vh - 3rem); overflow-y: auto; }
+  .modal-close-btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 1.75rem; height: 1.75rem; border-radius: 0.5rem; flex-shrink: 0;
+    color: #a1a1aa; background: transparent; border: none; cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
+  }
+  .modal-close-btn:hover { background: #f4f4f5; color: #18181b; }
+  .dark .modal-close-btn:hover { background: #27272a; color: #f4f4f5; }
 
   /* ─── Responsive table ───────────────────────────────────────────────────── */
   @media (max-width: 640px) {
@@ -301,7 +252,6 @@
   .btn-spinner { display: inline-block; width: 12px; height: 12px; border: 2px solid rgba(255,255,255,0.4); border-top-color: #fff; border-radius: 50%; animation: spin 0.6s linear infinite; margin-right: 5px; vertical-align: middle; }
 
   /* ─── Quick Actions dropdown ─────────────────────────────────────────────── */
-  /* FIX: was 99999 — now 200 so Bootstrap modals (1050+) correctly cover it   */
   #quickActionsMenu {
     z-index: 200 !important;
     position: absolute !important;
@@ -310,7 +260,6 @@
   .dark #quickActionsMenu [role="menuitem"]:focus { background: #27272a; outline-color: #fb923c; }
 
   /* ─── Override action context menu ──────────────────────────────────────── */
-  /* Sits above modals (1060) so it can be triggered from within a modal       */
   #overrideActionMenu { z-index: 1070 !important; }
 
   /* ─── Inline form error helpers ──────────────────────────────────────────── */
@@ -352,52 +301,24 @@
   .vfm-schedules-page .hover\:shadow-sm:hover,
   .vfm-schedules-page .hover\:shadow-md:hover { box-shadow: none !important; }
   .vfm-schedules-page .transition-shadow { transition-property: border-color, background-color, color !important; }
-  .vfm-schedules-page .stat-card { background-image: linear-gradient(180deg, rgba(250,250,250,.65), rgba(255,255,255,0)); }
-  .dark .vfm-schedules-page .stat-card { background-image: linear-gradient(180deg, rgba(39,39,42,.45), rgba(24,24,27,0)); }
   .vfm-schedules-page .modal-content,
   .vfm-schedules-page .override-confirm-modal,
   .vfm-schedules-page #overrideActionMenu,
   .vfm-schedules-page #quickActionsMenu,
   .vfm-schedules-page .__schedule-toast { box-shadow: none !important; }
 
-  .schedule-modal-body { padding: 0 !important; }
-  .schedule-modal-header { display:flex; align-items:flex-start; justify-content:space-between; gap:1rem; padding:1rem 1.125rem .875rem; border-bottom:1px solid #e4e4e7; background:linear-gradient(180deg,#fafafa,#fff); }
-  .dark .schedule-modal-header { border-bottom-color:#27272a; background:linear-gradient(180deg,#18181b,#18181b); }
-  .schedule-modal-title-row { display:flex; align-items:flex-start; gap:.75rem; min-width:0; }
-  .schedule-modal-icon { width:2.25rem; height:2.25rem; border-radius:.75rem; display:flex; align-items:center; justify-content:center; flex:0 0 auto; background:#fff7ed; color:#c2410c; border:1px solid #fed7aa; }
-  .dark .schedule-modal-icon { background:rgba(154,52,18,.24); color:#fb923c; border-color:rgba(251,146,60,.28); }
-  .schedule-modal-title { margin:0 0 .2rem; font-size:.95rem; line-height:1.25; font-weight:700; color:#18181b; }
-  .dark .schedule-modal-title { color:#fff; }
-  .schedule-modal-subtitle { margin:0; font-size:.75rem; line-height:1.45; color:#71717a; }
-  .dark .schedule-modal-subtitle { color:#a1a1aa; }
-  .schedule-modal-content { padding:1rem 1.125rem; }
-  .schedule-form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.75rem; }
-  .schedule-info-panel { display:flex; align-items:flex-start; gap:.5rem; border:1px solid #e4e4e7; background:#fafafa; border-radius:.75rem; padding:.65rem .75rem; }
-  .dark .schedule-info-panel { border-color:#3f3f46; background:#27272a; }
-  .schedule-modal-actions { display:flex; justify-content:flex-end; gap:.5rem; padding:.875rem 1.125rem 1rem; border-top:1px solid #e4e4e7; background:#fafafa; }
-  .dark .schedule-modal-actions { border-top-color:#27272a; background:#18181b; }
-  .schedule-modal-actions .btn-3d { min-width:7.5rem; }
-  .schedule-details-list { display:grid; grid-template-columns:1fr; gap:.625rem; }
-  .schedule-detail-row { display:grid; grid-template-columns:7rem minmax(0,1fr); align-items:start; gap:.75rem; padding:.65rem .75rem; border:1px solid #e4e4e7; border-radius:.75rem; background:#fff; }
-  .dark .schedule-detail-row { border-color:#27272a; background:#18181b; }
-  .schedule-detail-label { font-size:.625rem; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:#a1a1aa; }
-  .schedule-detail-value { min-width:0; font-size:.8125rem; color:#27272a; }
-  .dark .schedule-detail-value { color:#f4f4f5; }
-  @media (max-width: 640px) { .schedule-form-grid, .schedule-detail-row { grid-template-columns:1fr; } .schedule-modal-actions { flex-direction:column-reverse; } .schedule-modal-actions .btn-3d, .schedule-modal-actions .btn { width:100%; } }
 </style>
 {% endblock %}
 
 {% block content %}
 <div class="vfm-schedules-page max-w-[1600px] mx-auto px-3 py-3">
 
-  <!-- TOP BAR
-       FIX: z-index dropped from 99999 → 100 (page chrome, below modals at 1050+) -->
+  <!-- TOP BAR -->
   <div class="animate-element-run [animation-delay:350ms] flex items-center justify-between flex-wrap gap-2 mb-3 no-print"
        style="position: relative; z-index: 10;">
     <div class="ml-auto flex items-center gap-2 justify-end flex-wrap">
 
-      <!-- Quick Actions dropdown
-           FIX: z-index dropped from 999999 → 200 (dropdown, below modals at 1050+) -->
+      <!-- Quick Actions dropdown -->
       <div style="position: relative; z-index: 20;" id="quickActionsDropdown">
         <button type="button" id="quickActionsToggle" aria-haspopup="true" aria-expanded="false"
           aria-controls="quickActionsMenu" class="btn-3d btn-3d-secondary">
@@ -407,7 +328,6 @@
           Quick Actions
           <kbd class="shortcut">Q</kbd>
         </button>
-        <!-- FIX: inline z-index dropped from 999999 → 200 -->
         <div id="quickActionsMenu" role="menu" hidden
           class="absolute right-0 top-full mt-2 w-60 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 rounded-xl py-1 overflow-hidden animate-fadeIn"
           style="z-index: 20;">
@@ -456,7 +376,7 @@
         </div>
       </div>
 
-      <button type="button" data-bs-toggle="modal" data-bs-target="#createScheduleModal" class="btn-3d btn-3d-primary">
+      <button type="button" data-modal-toggle="createScheduleModal" class="btn-3d btn-3d-primary">
         <svg class="size-3 text-orange-50" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
           <line x1="12" y1="5" x2="12" y2="19"/>
           <line x1="5" y1="12" x2="19" y2="12"/>
@@ -467,183 +387,7 @@
     </div>
   </div>
 
-  <!-- ─── Stat cards ──────────────────────────────────────────────────────── -->
-  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-3" id="statsRow">
-
-    <!-- Active Now -->
-    <div class="animate-scale-in [animation-delay:400ms] stat-card is-loading bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3.5 hover:shadow-md transition-all duration-200"
-      id="statCard_activeNow" role="region" aria-label="Active now: loading">
-      <div class="card-skeleton">
-        <div class="flex items-start justify-between gap-2">
-          <div class="flex-1 space-y-1.5">
-            <div class="skel h-2.5 w-16 rounded"></div>
-            <div class="skel h-3.5 w-28 rounded"></div>
-            <div class="skel h-2.5 w-20 rounded"></div>
-          </div>
-          <div class="skel w-8 h-8 rounded-lg flex-shrink-0"></div>
-        </div>
-        <div class="skel h-px w-full mt-3 rounded"></div>
-        <div class="skel h-2.5 w-36 rounded mt-2"></div>
-      </div>
-      <div class="card-content flex-col gap-0">
-        <div class="flex items-start justify-between gap-2">
-          <div class="flex-1 min-w-0">
-            <p class="text-[0.625rem] font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-widest mb-1.5 leading-none">Active Now</p>
-            <h6 class="text-[13px] font-semibold text-zinc-800 dark:text-white truncate leading-tight" id="currentMemberName">—</h6>
-            <p class="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5 leading-tight" id="currentMemberStatus">—</p>
-          </div>
-          <div class="w-8 h-8 rounded-lg bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center flex-shrink-0">
-            <span class="text-[13px] font-bold text-zinc-700 dark:text-zinc-300" id="currentMemberCount">—</span>
-          </div>
-        </div>
-        <div class="border-t border-zinc-100 dark:border-zinc-800 mt-2.5 pt-2">
-          <div class="flex items-center gap-1.5">
-            <span class="w-1.5 h-1.5 rounded-full bg-green-500 flex-shrink-0 pulse-dot"></span>
-            <span class="text-[10px] text-zinc-500 dark:text-zinc-400" id="currentMemberSince">On duty</span>
-          </div>
-        </div>
-      </div>
-      <div class="card-error flex-col gap-1">
-        <p class="text-[0.625rem] font-semibold text-zinc-500 uppercase tracking-widest mb-1">Active Now</p>
-        <button type="button" class="flex items-center gap-1.5 text-[0.625rem] text-red-600" onclick="window.__reloadStatCards&&window.__reloadStatCards()">
-          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 102.13-9.36L1 10"/></svg>
-          Failed to load · Retry
-        </button>
-      </div>
-    </div>
-
-    <!-- Next Operator -->
-    <div class="animate-scale-in [animation-delay:500ms] stat-card is-loading bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3.5 hover:shadow-md transition-all duration-200"
-      id="statCard_nextOp" role="region" aria-label="Next operator: loading">
-      <div class="card-skeleton">
-        <div class="flex items-start justify-between gap-2">
-          <div class="flex-1 space-y-1.5">
-            <div class="skel h-2.5 w-20 rounded"></div>
-            <div class="skel h-3.5 w-32 rounded"></div>
-            <div class="skel h-2.5 w-24 rounded"></div>
-          </div>
-          <div class="skel w-8 h-8 rounded-lg flex-shrink-0"></div>
-        </div>
-        <div class="skel h-px w-full mt-3 rounded"></div>
-        <div class="skel h-2.5 w-24 rounded mt-2"></div>
-      </div>
-      <div class="card-content flex-col gap-0">
-        <div class="flex items-start justify-between gap-2">
-          <div class="flex-1 min-w-0">
-            <p class="text-[0.625rem] font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-widest mb-1.5 leading-none">Next Operator</p>
-            <h6 class="text-[13px] font-semibold text-zinc-800 dark:text-white truncate leading-tight" id="nextMemberName">—</h6>
-            <p class="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5 leading-tight" id="nextMemberStatus">Coming up next</p>
-          </div>
-          <div class="w-8 h-8 rounded-lg bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center flex-shrink-0">
-            <span class="text-[13px] font-bold text-zinc-700 dark:text-zinc-300" id="nextMemberCount">—</span>
-          </div>
-        </div>
-        <div class="border-t border-zinc-100 dark:border-zinc-800 mt-2.5 pt-2">
-          <div class="flex items-center gap-1.5">
-            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#a1a1aa" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-            <span class="text-[10px] text-zinc-500 dark:text-zinc-400" id="nextMemberCountdown">—</span>
-          </div>
-        </div>
-      </div>
-      <div class="card-error flex-col gap-1">
-        <p class="text-[0.625rem] font-semibold text-zinc-500 uppercase tracking-widest mb-1">Next Operator</p>
-        <button type="button" class="flex items-center gap-1.5 text-[0.625rem] text-red-600" onclick="window.__reloadStatCards&&window.__reloadStatCards()">
-          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 102.13-9.36L1 10"/></svg>
-          Failed to load · Retry
-        </button>
-      </div>
-    </div>
-
-    <!-- Cycle Progress -->
-    <div class="animate-scale-in [animation-delay:600ms] stat-card is-loading bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3.5 hover:shadow-md transition-all duration-200"
-      id="statCard_cycle" role="region" aria-label="Cycle progress: loading">
-      <div class="card-skeleton">
-        <div class="skel h-2.5 w-20 rounded mb-2"></div>
-        <div class="skel h-6 w-14 rounded mb-2"></div>
-        <div class="skel h-1.5 w-full rounded-full mb-1.5"></div>
-        <div class="flex justify-between gap-2">
-          <div class="skel h-2.5 w-16 rounded"></div>
-          <div class="skel h-2.5 w-16 rounded"></div>
-        </div>
-      </div>
-      <div class="card-content flex-col gap-0">
-        <p class="text-[0.625rem] font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-widest mb-1.5 leading-none">Cycle Progress</p>
-        <div class="flex items-baseline gap-1.5 mb-1.5">
-          <span class="text-[22px] font-semibold text-zinc-800 dark:text-white leading-none" id="cycleProgressPercent">0%</span>
-          <span class="text-[11px] text-zinc-500 dark:text-zinc-400" id="cycleProgressLabel">Overall Schedule</span>
-        </div>
-        <div class="w-full bg-zinc-100 dark:bg-zinc-800 rounded-full h-1.5 mb-1.5">
-          <div class="bg-gradient-to-r from-orange-500 to-orange-600 h-1.5 rounded-full transition-all duration-700" id="cycleProgressBar" style="width:0%"></div>
-        </div>
-        <div class="flex justify-between text-[10px] text-zinc-500 dark:text-zinc-400 leading-tight">
-          <span id="cycleStart">—</span><span id="cycleEnd">—</span>
-        </div>
-      </div>
-      <div class="card-error flex-col gap-1">
-        <p class="text-[0.625rem] font-semibold text-zinc-500 uppercase tracking-widest mb-1">Cycle Progress</p>
-        <button type="button" class="flex items-center gap-1.5 text-[0.625rem] text-red-600" onclick="window.__reloadStatCards&&window.__reloadStatCards()">
-          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 102.13-9.36L1 10"/></svg>
-          Failed to load · Retry
-        </button>
-      </div>
-    </div>
-
-    <!-- System Status -->
-    <div class="animate-scale-in [animation-delay:700ms] stat-card is-loading bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3.5 hover:shadow-md transition-all duration-200"
-      id="statCard_system" role="region" aria-label="System status: loading">
-      <div class="card-skeleton">
-        <div class="skel h-2.5 w-20 rounded mb-2.5"></div>
-        <div class="grid grid-cols-2 gap-2">
-          <div class="skel h-12 rounded-lg"></div>
-          <div class="skel h-12 rounded-lg"></div>
-        </div>
-        <div class="skel h-2.5 w-32 rounded mt-2.5"></div>
-      </div>
-      <div class="card-content flex-col gap-0">
-        <p class="text-[0.625rem] font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-widest mb-2 leading-none">System Status</p>
-        <div class="grid grid-cols-2 gap-2">
-          <div class="bg-green-50 dark:bg-green-950/30 rounded-lg py-2 px-2 text-center">
-            <p class="text-[18px] font-semibold text-green-700 dark:text-green-400 leading-none mb-0.5" id="activeCount">0</p>
-            <p class="text-[10px] font-medium text-green-700 dark:text-green-400 leading-none">Active</p>
-          </div>
-          <div class="bg-amber-50 dark:bg-amber-950/30 rounded-lg py-2 px-2 text-center">
-            <p class="text-[18px] font-semibold text-amber-700 dark:text-amber-400 leading-none mb-0.5" id="overrideCount">0</p>
-            <p class="text-[10px] font-medium text-amber-700 dark:text-amber-400 leading-none">Override</p>
-          </div>
-        </div>
-        <div class="border-t border-zinc-100 dark:border-zinc-800 mt-2.5 pt-2 flex items-center gap-1.5">
-          <span class="w-1.5 h-1.5 rounded-full bg-green-500 flex-shrink-0"></span>
-          <span class="text-[10px] text-zinc-500 dark:text-zinc-400" id="systemStatusLine">All systems operational</span>
-        </div>
-      </div>
-      <div class="card-error flex-col gap-1">
-        <p class="text-[0.625rem] font-semibold text-zinc-500 uppercase tracking-widest mb-1">System Status</p>
-        <button type="button" class="flex items-center gap-1.5 text-[0.625rem] text-red-600 mx-auto" onclick="window.__reloadStatCards&&window.__reloadStatCards()">
-          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 102.13-9.36L1 10"/></svg>
-          Failed to load · Retry
-        </button>
-      </div>
-    </div>
-  </div>
-
-  <!-- ─── Override banner ──────────────────────────────────────────────────── -->
-  <div class="animate-element-run [animation-delay:750ms] mb-3" id="overrideBanner" role="alert" aria-live="polite">
-    <div class="bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800 rounded-lg px-3 py-2 flex items-center justify-between gap-3">
-      <div class="flex items-center gap-2 min-w-0">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="#a16207" stroke="none">
-          <path d="M12 2L2 22h20L12 2zm0 3.99L19.53 20H4.47L12 5.99zM11 16h2v2h-2zm0-6h2v4h-2z"/>
-        </svg>
-        <div class="min-w-0">
-          <span class="text-xs font-medium text-zinc-800 dark:text-white" id="overrideBannerText"></span>
-          <span class="text-[0.625rem] text-zinc-500 dark:text-zinc-400 ml-1" id="overrideBannerDates"></span>
-        </div>
-      </div>
-      <div class="flex items-center gap-1 flex-shrink-0">
-        <button type="button" id="overrideBannerEditBtn" class="btn-3d btn-3d-amber">Edit</button>
-        <button type="button" id="overrideBannerEndBtn" class="btn-3d btn-3d-danger">End Now</button>
-      </div>
-    </div>
-  </div>
+  {% include 'vfmDigitalSystem/components/schedule-stat-cards.html' %}
 
   <!-- ─── Calendar ────────────────────────────────────────────────────────── -->
   <div class="animate-calendar-reveal bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl overflow-hidden mb-3 transition-colors duration-300">
@@ -670,7 +414,7 @@
         </button>
         <button id="calendarToday" class="btn-3d btn-3d-secondary">Today</button>
         <button id="calendarNext" aria-label="Next month" class="btn-3d btn-3d-secondary w-8 h-8 p-0">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6 6-6"/></svg>
         </button>
       </div>
     </div>
@@ -705,451 +449,19 @@
     </div>
   </div>
 
-  <!-- ─── Rotation + Activity ──────────────────────────────────────────────── -->
-  <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 mb-3">
-    <div class="animate-slide-left [animation-delay:900ms] bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl overflow-hidden hover:shadow-sm transition-shadow">
-      <div class="px-3 py-2 border-b border-zinc-100 dark:border-zinc-800">
-        <h6 class="text-xs font-semibold text-zinc-800 dark:text-white flex items-center gap-1.5">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#18181b" stroke-width="2" class="dark:stroke-zinc-300">
-            <line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/>
-            <path d="M18 9a9 9 0 01-9 9"/>
-          </svg>
-          Rotation Sequence
-        </h6>
-      </div>
-      <div class="schedule-scroll overflow-y-auto" style="max-height:280px;" id="rotationSequenceList">
-        <div id="rotationSkeleton">
-          {% for i in "12345" %}
-          <div class="rotation-skel-row" {% if forloop.last %}style="border-bottom:none;"{% endif %}>
-            <div class="skel w-6 h-6 rounded-full flex-shrink-0"></div>
-            <div class="flex-1 space-y-1.5">
-              <div class="skel h-2.5 rounded w-32"></div>
-              <div class="skel h-2 rounded w-20"></div>
-            </div>
-            <div class="skel h-5 w-14 rounded-full flex-shrink-0"></div>
-          </div>
-          {% endfor %}
-        </div>
-      </div>
-    </div>
-    <div class="animate-slide-right [animation-delay:900ms] bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl overflow-hidden hover:shadow-sm transition-shadow">
-      <div class="px-3 py-2 border-b border-zinc-100 dark:border-zinc-800 flex items-center justify-between">
-        <h6 class="text-xs font-semibold text-zinc-800 dark:text-white flex items-center gap-1.5">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#71717a" stroke-width="2">
-            <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
-          </svg>
-          Recent Activity
-        </h6>
-        <a href="#" class="text-xs text-zinc-600 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-white font-medium transition-colors">Full Log →</a>
-      </div>
-      <div class="schedule-scroll overflow-y-auto" style="max-height:280px;" id="recentActivityList">
-        <div class="px-3 py-4 text-center text-zinc-500 dark:text-zinc-400">
-          <p class="text-xs">Loading activity…</p>
-        </div>
-      </div>
-    </div>
-  </div>
+  {% include "vfmDigitalSystem/components/rotation-and-activity.html" %}
 
-  <!-- ─── Schedules table ──────────────────────────────────────────────────── -->
-  <div class="animate-element-run [animation-delay:1000ms] bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl overflow-hidden">
-    <div class="flex items-center justify-between flex-wrap gap-2 px-3 py-2 border-b border-zinc-100 dark:border-zinc-800">
-      <div class="flex items-center gap-2 flex-wrap">
-        <h6 class="text-xs font-semibold text-zinc-800 dark:text-white flex items-center gap-1.5">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#18181b" stroke-width="2" class="dark:stroke-zinc-300">
-            <polyline points="9 11 12 14 22 4"/>
-            <path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/>
-          </svg>
-          Schedules
-        </h6>
-        <select id="scheduleStatusFilter" data-schedule-filter
-          class="text-xs border border-zinc-200 dark:border-zinc-700 rounded-lg px-2 py-1 bg-white dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 focus:outline-none focus:border-zinc-400 dark:focus:border-zinc-500 form-select-tailwind"
-          style="width:120px;" aria-label="Filter schedules by status">
-          <option value="active" selected>Active</option>
-          <option value="paused">Paused</option>
-          <option value="all">All</option>
-        </select>
-      </div>
-      <div class="flex items-center gap-1.5">
-        <div class="relative">
-          <svg class="absolute left-2 top-1/2 -translate-y-1/2 text-zinc-400" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
-          </svg>
-          <input type="text" id="scheduleSearchInput" placeholder="Search… (/)"
-            class="text-xs border border-zinc-200 dark:border-zinc-700 rounded-lg pl-7 pr-2 py-1 bg-white dark:bg-zinc-800 w-40 focus:outline-none focus:border-zinc-400 dark:focus:border-zinc-500">
-        </div>
-        <button aria-label="Filter schedules" class="btn-3d btn-3d-secondary w-7 h-7 p-0">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>
-          </svg>
-        </button>
-      </div>
-    </div>
-    <div class="schedule-scroll overflow-y-auto schedules-table-wrap" style="max-height:240px;">
-      <table class="w-full text-xs" aria-label="Schedules table" id="schedulesTable">
-        <thead class="sticky top-0 bg-zinc-50 dark:bg-zinc-800 z-10">
-          <tr>
-            <th class="text-left px-3 py-2 text-[0.625rem] font-semibold text-zinc-500 uppercase tracking-wider" data-sortable data-col="name" aria-sort="none">Schedule <span class="sort-icon"></span></th>
-            <th class="text-left px-3 py-2 text-[0.625rem] font-semibold text-zinc-500 uppercase tracking-wider">Current</th>
-            <th class="text-left px-3 py-2 text-[0.625rem] font-semibold text-zinc-500 uppercase tracking-wider">Next</th>
-            <th class="text-left px-3 py-2 text-[0.625rem] font-semibold text-zinc-500 uppercase tracking-wider">Rotation</th>
-            <th class="text-left px-3 py-2 text-[0.625rem] font-semibold text-zinc-500 uppercase tracking-wider" data-sortable data-col="duration" aria-sort="none">Duration <span class="sort-icon"></span></th>
-            <th class="text-left px-3 py-2 text-[0.625rem] font-semibold text-zinc-500 uppercase tracking-wider" data-sortable data-col="status" aria-sort="none">Status <span class="sort-icon"></span></th>
-            <th class="text-right px-3 py-2 text-[0.625rem] font-semibold text-zinc-500 uppercase tracking-wider">Actions</th>
-          </tr>
-        </thead>
-        <tbody id="schedulesTableBody" class="divide-y divide-zinc-100 dark:divide-zinc-800">
-          <tr>
-            <td colspan="7" class="px-3 py-6 text-center text-zinc-500">
-              <p class="text-xs">Loading schedules…</p>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-    <div class="px-3 py-1.5 border-t border-zinc-100 dark:border-zinc-800 flex items-center justify-between gap-3 flex-wrap">
-      <span class="text-[0.625rem] text-zinc-500 dark:text-zinc-400" id="scheduleSummaryText">0 of 0 schedules</span>
-      <div id="schedulePaginationContainer" class="flex items-center gap-1"></div>
-    </div>
-  </div>
-</div>
+  {% include "vfmDigitalSystem/components/schedules-table.html" %}
+
 
 {% include "vfmDigitalSystem/components/createSchedule.html" %}
 
-<!-- ─── Override Modal ─────────────────────────────────────────────────────── -->
-<div class="modal fade" id="overrideModal" tabindex="-1" aria-labelledby="overrideModalTitle" aria-hidden="true"
-  data-bs-backdrop="static" data-bs-keyboard="false">
-  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable" style="max-width:620px;">
-    <div class="modal-content border-0 shadow bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-200">
-      <div class="modal-body schedule-modal-body">
-        <div class="schedule-modal-header">
-          <div class="schedule-modal-title-row">
-            <div class="schedule-modal-icon">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
-                <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
-              </svg>
-            </div>
-            <div class="min-w-0">
-              <h5 id="overrideModalTitle" class="schedule-modal-title">Temporary Override</h5>
-              <p class="schedule-modal-subtitle">Replace the scheduled assignee for a defined date range.</p>
-            </div>
-          </div>
-          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close" style="font-size:0.7rem;"></button>
-        </div>
-        <div class="schedule-modal-content">
-        <form id="overrideForm" class="space-y-3" novalidate>
-          <input type="hidden" name="override_id" id="overrideIdField" value="">
-          <input type="hidden" name="updated_at" id="overrideUpdatedAtField" value="">
-          <div>
-            <label class="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1" for="overrideScheduleSelect">Schedule</label>
-            <select id="overrideScheduleSelect" name="schedule" data-loading="true"
-              class="w-full text-xs border border-zinc-200 dark:border-zinc-700 rounded-md px-2.5 py-1.5 bg-white dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500/20">
-              <option value="">Loading schedules…</option>
-            </select>
-          </div>
-          <div class="grid grid-cols-2 gap-2">
-            <div>
-              <label class="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1" for="overrideStartDate">From Date</label>
-              <input type="date" id="overrideStartDate" name="start_date"
-                class="w-full text-xs border border-zinc-200 dark:border-zinc-700 rounded-md px-2.5 py-1.5 bg-white dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500/20" required>
-            </div>
-            <div>
-              <label class="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1" for="overrideEndDate">To Date</label>
-              <input type="date" id="overrideEndDate" name="end_date"
-                class="w-full text-xs border border-zinc-200 dark:border-zinc-700 rounded-md px-2.5 py-1.5 bg-white dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500/20" required>
-            </div>
-          </div>
-          <!-- Improved date error with icon -->
-          <div id="overrideDateError" class="field-error-msg" role="alert">
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-            <span>End date must be on or after the start date.</span>
-          </div>
-          <div>
-            <label class="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1" for="overrideOriginalUser">Original User <span class="text-zinc-400 font-normal">(if applicable)</span></label>
-            <select id="overrideOriginalUser" name="original_user" data-loading="true"
-              class="w-full text-xs border border-zinc-200 dark:border-zinc-700 rounded-md px-2.5 py-1.5 bg-white dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500/20">
-              <option value="">Loading users…</option>
-            </select>
-            <p class="text-[0.625rem] text-zinc-500 dark:text-zinc-400 mt-1" id="overrideCoverageHint">Select a schedule and date range to identify covered user(s).</p>
-          </div>
-          <div>
-            <label class="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1" for="overrideReplacementUser">Replacement User</label>
-            <select id="overrideReplacementUser" name="replacement_user" data-loading="true"
-              class="w-full text-xs border border-zinc-200 dark:border-zinc-700 rounded-md px-2.5 py-1.5 bg-white dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500/20" required>
-              <option value="">Loading users…</option>
-            </select>
-          </div>
-          <div>
-            <label class="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1" for="overrideReason">Reason</label>
-            <select id="overrideReason" name="reason"
-              class="w-full text-xs border border-zinc-200 dark:border-zinc-700 rounded-md px-2.5 py-1.5 bg-white dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500/20">
-              <option value="Sick Leave">Sick Leave</option>
-              <option value="Vacation">Vacation</option>
-              <option value="Emergency">Emergency</option>
-              <option value="Training">Training</option>
-            </select>
-          </div>
-          <div class="schedule-info-panel">
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="2" class="mt-0.5 flex-shrink-0">
-              <circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>
-            </svg>
-            <p class="text-[0.625rem] text-zinc-600 dark:text-zinc-400">Override will automatically revert at the end date</p>
-          </div>
-          <!-- Improved form error with icon -->
-          <div id="overrideFormError" class="hidden" role="alert">
-            <div class="flex items-start gap-2 text-[0.6875rem] text-red-700 dark:text-red-400 px-3 py-2.5 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="flex-shrink-0 mt-0.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-              <span id="overrideFormErrorText">Something went wrong. Please try again.</span>
-            </div>
-          </div>
-        </form>
-        </div>
-        <div class="schedule-modal-actions">
-          <button type="button" class="btn-3d btn-3d-secondary" data-bs-dismiss="modal">Cancel</button>
-          <button type="submit" form="overrideForm" id="overrideSubmitBtn" class="btn-3d btn-3d-primary">Apply Override</button>
-        </div>
-      </div>
-    </div>
-  </div>
-</div>
-
-<!-- ─── Override confirm overlay (z-index: 1080) ─────────────────────────── -->
-<div class="override-confirm-overlay" id="overrideConfirmOverlay" role="dialog" aria-modal="true"
-  aria-labelledby="overrideConfirmTitle" aria-hidden="true">
-  <div class="override-confirm-modal bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-200">
-    <div style="display:flex;align-items:flex-start;gap:12px;">
-      <div class="override-confirm-icon" aria-hidden="true">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
-          <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
-        </svg>
-      </div>
-      <div style="flex:1;">
-        <h5 id="overrideConfirmTitle" style="margin:0 0 6px;font-weight:700;" class="text-zinc-800 dark:text-white">Apply Override</h5>
-        <p id="overrideConfirmBody" style="margin:0;font-size:0.85rem;line-height:1.5;" class="text-zinc-500 dark:text-zinc-400">
-          Apply this override and replace the assignee for the selected dates?
-        </p>
-      </div>
-    </div>
-    <div class="override-confirm-btns">
-      <button type="button" class="btn-3d btn-3d-secondary" id="overrideConfirmCancel">Cancel</button>
-      <button type="button" class="btn-3d btn-3d-primary" id="overrideConfirmOk">Apply Override</button>
-    </div>
-  </div>
-</div>
-
-<!-- ─── Swap Modal ────────────────────────────────────────────────────────── -->
-<div class="modal fade" id="swapModal" tabindex="-1" aria-labelledby="swapModalTitle" aria-hidden="true"
-  data-bs-backdrop="static" data-bs-keyboard="false">
-  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable" style="max-width:760px;">
-    <div class="modal-content border-0 shadow bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-200">
-      <div class="modal-body schedule-modal-body">
-        <div class="schedule-modal-header">
-          <div class="schedule-modal-title-row">
-            <div class="schedule-modal-icon">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 3h5v5M8 3H3v5M21 16v5h-5M3 16v5h5"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
-            </div>
-            <div class="min-w-0">
-              <h5 id="swapModalTitle" class="schedule-modal-title">Swap Schedule Coverage</h5>
-              <p class="schedule-modal-subtitle">Choose a mode, preview the result, then execute the swap.</p>
-            </div>
-          </div>
-          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close" style="font-size:0.7rem;"></button>
-        </div>
-        <div class="schedule-modal-content">
-        <form id="swapForm" class="space-y-3" novalidate>
-          <div>
-            <label class="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1" for="swapScheduleSelect">Schedule</label>
-            <select id="swapScheduleSelect" name="schedule" data-loading="true"
-              class="w-full text-xs border border-zinc-200 dark:border-zinc-700 rounded-md px-2.5 py-1.5 bg-white dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500/20" required>
-              <option value="">Loading schedules…</option>
-            </select>
-            <p class="text-[0.625rem] text-zinc-500 dark:text-zinc-400 mt-1" id="swapScheduleHint">Select a schedule to load the available users.</p>
-          </div>
-          <div>
-            <label class="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">Swap Mode</label>
-            <div class="flex rounded-md overflow-hidden border border-zinc-200 dark:border-zinc-700" role="group" aria-label="Swap mode">
-              <button type="button" role="radio" aria-checked="true" class="swap-mode-btn active" id="swapModeBtnFull" data-swap-mode="full">Full swap</button>
-              <button type="button" role="radio" aria-checked="false" class="swap-mode-btn" id="swapModeBtnSingle" data-swap-mode="single">Single shift</button>
-            </div>
-            <input type="hidden" name="swap_mode" id="swapModeInput" value="full">
-          </div>
-          <div class="grid grid-cols-2 gap-2">
-            <div>
-              <label class="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1" for="swapUserA">First User</label>
-              <select id="swapUserA" name="user_a_id" data-loading="true"
-                class="w-full text-xs border border-zinc-200 dark:border-zinc-700 rounded-md px-2.5 py-1.5 bg-white dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500/20" required disabled>
-                <option value="">Select schedule first</option>
-              </select>
-              <p class="text-[0.625rem] text-zinc-500 dark:text-zinc-400 mt-1" id="swapUserAInfo">—</p>
-            </div>
-            <div>
-              <label class="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1" for="swapUserB">Second User</label>
-              <select id="swapUserB" name="user_b_id" data-loading="true"
-                class="w-full text-xs border border-zinc-200 dark:border-zinc-700 rounded-md px-2.5 py-1.5 bg-white dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500/20" required disabled>
-                <option value="">Select schedule first</option>
-              </select>
-              <p class="text-[0.625rem] text-zinc-500 dark:text-zinc-400 mt-1" id="swapUserBInfo">—</p>
-            </div>
-          </div>
-          <div id="swapModeFullSection">
-            <div class="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg px-3 py-2">
-              <p class="text-[0.625rem] text-zinc-600 dark:text-zinc-400">This will exchange every generated instance assigned to the selected users for the chosen schedule.</p>
-            </div>
-          </div>
-          <div id="swapModeSingleSection" style="display:none;">
-            <div class="grid grid-cols-2 gap-2">
-              <div>
-                <label class="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1" for="swapInstanceA">First User Rotation</label>
-                <select id="swapInstanceA" name="instance_a_id"
-                  class="w-full text-xs border border-zinc-200 dark:border-zinc-700 rounded-md px-2.5 py-1.5 bg-white dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500/20" disabled>
-                  <option value="">Select schedule &amp; user first</option>
-                </select>
-              </div>
-              <div>
-                <label class="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1" for="swapInstanceB">Second User Rotation</label>
-                <select id="swapInstanceB" name="instance_b_id"
-                  class="w-full text-xs border border-zinc-200 dark:border-zinc-700 rounded-md px-2.5 py-1.5 bg-white dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500/20" disabled>
-                  <option value="">Select schedule &amp; user first</option>
-                </select>
-              </div>
-            </div>
-            <p class="text-[0.625rem] text-zinc-500 dark:text-zinc-400 mt-1.5">Pick one rotation instance from each user to swap.</p>
-          </div>
-          <div>
-            <label class="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1" for="swapReason">Reason <span class="text-zinc-400 font-normal">(Optional)</span></label>
-            <textarea id="swapReason" name="reason" rows="2" placeholder="e.g., Trade, Coverage, Emergency…"
-              class="w-full text-xs border border-zinc-200 dark:border-zinc-700 rounded-md px-2.5 py-1.5 bg-white dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500/20 resize-none"></textarea>
-          </div>
-          <div class="border border-zinc-200 dark:border-zinc-700 rounded-lg p-3 bg-zinc-50 dark:bg-zinc-800" id="swapPreviewPanel">
-            <div class="flex items-center justify-between gap-2 mb-1.5">
-              <strong class="text-xs text-zinc-700 dark:text-zinc-300">Preview</strong>
-              <span class="text-[0.625rem] text-zinc-500 dark:text-zinc-400" id="swapPreviewStatus">Configure the swap and preview it.</span>
-            </div>
-            <div id="swapPreviewBody" class="text-xs text-zinc-600 dark:text-zinc-400">
-              Select options above and click Preview Swap to see the impact.
-            </div>
-          </div>
-        </form>
-        </div>
-        <div class="schedule-modal-actions">
-          <button type="button" class="btn-3d btn-3d-secondary" data-bs-dismiss="modal">Cancel</button>
-          <button type="button" id="swapPreviewBtn" class="btn-3d btn-3d-secondary">Preview Swap</button>
-          <button type="submit" form="swapForm" id="swapExecuteBtn" disabled title="Run a successful preview first" class="btn-3d btn-3d-primary">Execute Swap</button>
-        </div>
-      </div>
-    </div>
-  </div>
-</div>
-
-<!-- ─── Schedule action confirm modal ────────────────────────────────────── -->
-<div class="modal fade" id="scheduleActionConfirmModal" tabindex="-1" aria-labelledby="scheduleActionConfirmTitle"
-  aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false">
-  <div class="modal-dialog modal-dialog-centered" style="max-width:460px;">
-    <div class="modal-content border-0 shadow bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-200">
-      <div class="modal-body schedule-modal-body">
-        <div class="schedule-modal-content">
-        <div class="d-flex align-items-start gap-3">
-          <div class="schedule-modal-icon">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#d97706" stroke-width="2">
-              <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
-              <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
-            </svg>
-          </div>
-          <div class="flex-grow-1">
-            <h5 class="fw-bold mb-2 text-zinc-800 dark:text-white" id="scheduleActionConfirmTitle">Confirm Action</h5>
-            <p class="text-zinc-500 dark:text-zinc-400 small mb-0" id="scheduleActionConfirmBody" style="line-height:1.6;">Are you sure?</p>
-          </div>
-        </div>
-        </div>
-        <div class="schedule-modal-actions">
-          <button type="button" class="btn-3d btn-3d-secondary" data-bs-dismiss="modal">Cancel</button>
-          <button type="button" class="btn-3d btn-3d-primary" id="scheduleActionConfirmBtn">Confirm &amp; Continue</button>
-        </div>
-      </div>
-    </div>
-  </div>
-</div>
-
-<!-- ─── Event details modal ───────────────────────────────────────────────── -->
-<div class="modal fade" id="eventDetailsModal" tabindex="-1" aria-labelledby="eventDetailsTitle" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered" style="max-width:420px;">
-    <div class="modal-content border-0 shadow bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-200">
-      <div class="modal-body schedule-modal-body">
-        <div class="schedule-modal-header">
-          <div class="schedule-modal-title-row">
-            <div class="schedule-modal-icon">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
-            </div>
-            <div class="min-w-0">
-              <h5 class="schedule-modal-title" id="eventDetailsTitle">Event Details</h5>
-              <p class="schedule-modal-subtitle" id="eventDetailsSubtitle">Schedule information</p>
-            </div>
-          </div>
-          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close" style="font-size:0.7rem;"></button>
-        </div>
-        <div class="schedule-modal-content">
-        <div class="schedule-details-list">
-          <div class="schedule-detail-row">
-            <span class="schedule-detail-label" id="eventDetailsNameLabel">Operator</span>
-            <strong class="schedule-detail-value" id="eventDetailsNameValue"></strong>
-          </div>
-          <div class="schedule-detail-row">
-            <span class="schedule-detail-label" id="eventDetailsRoleLabel">Role</span>
-            <strong class="schedule-detail-value" id="eventDetailsRole"></strong>
-          </div>
-          <div class="schedule-detail-row">
-            <span class="schedule-detail-label">Type</span>
-            <span class="schedule-detail-value"><span class="inline-block px-2 py-0.5 text-[0.625rem] font-medium bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 rounded-full" id="eventDetailsType"></span></span>
-          </div>
-          <div class="schedule-detail-row">
-            <span class="schedule-detail-label">Period</span>
-            <strong class="schedule-detail-value" id="eventDetailsPeriod"></strong>
-          </div>
-          <div class="bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-lg px-3 py-2">
-            <p class="text-xs text-zinc-600 dark:text-zinc-400" id="eventDetailsNote"></p>
-          </div>
-        </div>
-        </div>
-        </div>
-        <div class="schedule-modal-actions">
-          <button id="eventDetailsModifyBtn" class="hidden btn-3d btn-3d-amber">Modify Override</button>
-          <button id="eventDetailsDeleteBtn" class="hidden btn-3d btn-3d-danger">Delete Override</button>
-          <button type="button" class="btn-3d btn-3d-secondary" data-bs-dismiss="modal">Close</button>
-        </div>
-      </div>
-    </div>
-  </div>
-</div>
-
-<!-- ─── Override context menu (z-index: 1070) ────────────────────────────── -->
-<div id="overrideActionMenu" role="menu" aria-label="Override actions"
-  class="fixed hidden bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-lg shadow-lg py-1 min-w-[160px]"
-  style="display:none; z-index:1070;">
-  <button id="overrideMenuModifyBtn" role="menuitem"
-    class="w-full text-left px-3 py-1.5 text-xs text-zinc-600 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-700 transition-colors flex items-center gap-2">
-    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-      <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/>
-      <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/>
-    </svg>
-    Modify Override
-  </button>
-  <button id="overrideMenuDeleteBtn" role="menuitem"
-    class="w-full text-left px-3 py-1.5 text-xs text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors flex items-center gap-2">
-    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-      <polyline points="3 6 5 6 21 6"/>
-      <path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/>
-      <path d="M10 11v6M14 11v6M9 6V4h6v2"/>
-    </svg>
-    Delete Override
-  </button>
-</div>
+{% include "vfmDigitalSystem/components/schedule-modals.html" %}
 
 {% endblock %}
 
 {% block extra_scripts %}
 <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.14/index.global.min.js"></script>
-<script src="{% static 'vfmDigitalSystem/assets/js/bootstrap-compat.js' %}"></script>
 <script>
   window.currentUserId = '{{ request.user.id }}';
   window.currentUserDisplayName = '{{ request.user.get_full_name|default:request.user.username|escapejs }}';
@@ -1166,11 +478,7 @@
       return m ? decodeURIComponent(m[1]) : '';
     }
 
-    /* ─── IMPROVED USER-FRIENDLY TOAST ─────────────────────────────────────
-       Types: 'success' | 'error' | 'warn'
-       showToast(message, isError)         — backward-compatible
-       showToast(message, type, title)     — new extended API
-    ──────────────────────────────────────────────────────────────────────── */
+    /* ─── TOAST ─────────────────────────────────────────────────────────── */
     var TOAST_ICONS = {
       success: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4ade80" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>',
       error:   '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#f87171" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>',
@@ -1183,7 +491,6 @@
     };
 
     function showToast(message, typeOrBool, titleOverride) {
-      /* Normalise legacy boolean second arg */
       var type = typeOrBool === true ? 'error' : (typeOrBool === false ? 'success' : (typeOrBool || 'success'));
       if (!TOAST_ICONS[type]) type = 'success';
       var cfg = TOAST_DEFAULTS[type];
@@ -1219,12 +526,10 @@
     }
     window.showScheduleToast = showToast;
 
-    /* ─── Shorthand helpers ─────────────────────────────────────────────── */
     window.showSuccessToast = function (msg, title) { showToast(msg, 'success', title); };
     window.showErrorToast   = function (msg, title) { showToast(msg, 'error',   title); };
     window.showWarnToast    = function (msg, title) { showToast(msg, 'warn',    title); };
 
-    /* ─── Friendly form-error helper ────────────────────────────────────── */
     function showFormError(errElId, message) {
       var wrap = document.getElementById(errElId);
       if (!wrap) return;
@@ -1239,35 +544,52 @@
     window.showFormError = showFormError;
     window.hideFormError = hideFormError;
 
-    function getBootstrapModal(id) {
-      var el = document.getElementById(id);
-      if (!el || !window.bootstrap || !bootstrap.Modal) return null;
-      return bootstrap.Modal.getOrCreateInstance(el);
-    }
+    /* ─── Pure Tailwind / vanilla-JS modal system (no framework) ────────── */
     var lastFocusedBeforeModal = null;
-    function ensureFallbackBackdrop() {
-      var backdrop = document.querySelector('.vfm-schedules-fallback-backdrop');
-      if (!backdrop) {
-        backdrop = document.createElement('div');
-        backdrop.className = 'vfm-schedules-fallback-backdrop';
-        backdrop.setAttribute('data-fallback-modal-backdrop', '');
-        document.body.appendChild(backdrop);
-      }
-      return backdrop;
-    }
-    function removeFallbackBackdrop() {
-      var backdrop = document.querySelector('.vfm-schedules-fallback-backdrop');
-      if (backdrop) backdrop.remove();
-    }
     function focusFirstModalControl(el) {
       var target = el.querySelector('[autofocus], input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), a[href]');
       setTimeout(function () { (target || el).focus && (target || el).focus(); }, 40);
     }
-    function fallbackShowModal(el) {
-      if (!el) return;
+        function ensureBackdrop() {
+      document.querySelectorAll('.modal-backdrop:not(.show)').forEach(function (b) { b.remove(); });
+      var backdrop = document.querySelector('.modal-backdrop');
+      if (!backdrop) {
+        backdrop = document.createElement('div');
+        backdrop.className = 'modal-backdrop';
+        document.body.appendChild(backdrop);
+      }
+      requestAnimationFrame(function () { backdrop.classList.add('show'); });
+      return backdrop;
+    }
+    function removeBackdrop() {
+      var backdrops = document.querySelectorAll('.modal-backdrop');
+      if (!backdrops.length) return;
+      backdrops.forEach(function (b) {
+        b.classList.remove('show');
+        var done = false;
+        var cleanup = function () {
+          if (done) return;
+          done = true;
+          if (b.parentNode) b.remove();
+        };
+        b.addEventListener('transitionend', cleanup, { once: true });
+        setTimeout(cleanup, 250);
+      });
+    }
+    function sweepOrphanBackdrops() {
+      if (document.querySelector('.modal.show')) return;
+      document.querySelectorAll('.modal-backdrop').forEach(function (b) {
+        b.classList.remove('show');
+        setTimeout(function () { if (b.parentNode) b.remove(); }, 250);
+      });
+    }
+    function showModal(id) {
+      var el = document.getElementById(id);
+      if (!el) { console.warn('[SchedulePage] Modal #' + id + ' not found'); return; }
       lastFocusedBeforeModal = document.activeElement;
-      ensureFallbackBackdrop().addEventListener('click', function () {
-        if (el.getAttribute('data-bs-backdrop') !== 'static' && el.id) hideModal(el.id);
+      var backdrop = ensureBackdrop();
+      backdrop.addEventListener('click', function () {
+        if (el.getAttribute('data-modal-backdrop-static') !== 'true') hideModal(id);
       }, { once: true });
       el.style.display = 'block';
       el.removeAttribute('aria-hidden');
@@ -1275,43 +597,49 @@
       el.setAttribute('role', el.getAttribute('role') || 'dialog');
       el.tabIndex = -1;
       el.classList.add('show');
-      document.body.classList.add('modal-open');
+      document.body.classList.add('overflow-hidden');
       focusFirstModalControl(el);
-      el.dispatchEvent(new Event('shown.bs.modal'));
+      el.dispatchEvent(new Event('shown.modal'));
     }
-    function fallbackHideModal(el) {
+    function hideModal(id) {
+      var el = document.getElementById(id);
       if (!el) return;
+      var active = document.activeElement;
+      if (active && el.contains(active) && typeof active.blur === 'function') active.blur();
       el.classList.remove('show');
       el.style.display = 'none';
       el.setAttribute('aria-hidden', 'true');
       el.removeAttribute('aria-modal');
-      removeFallbackBackdrop();
-      document.body.classList.remove('modal-open');
-      el.dispatchEvent(new Event('hidden.bs.modal'));
+      if (!document.querySelector('.modal.show')) {
+        removeBackdrop();
+        document.body.classList.remove('overflow-hidden');
+      }
+      el.dispatchEvent(new Event('hidden.modal'));
       if (lastFocusedBeforeModal && typeof lastFocusedBeforeModal.focus === 'function') lastFocusedBeforeModal.focus();
       lastFocusedBeforeModal = null;
-    }
-    function showModal(id) {
-      var el = document.getElementById(id);
-      if (!el) { console.warn('[SchedulePage] Modal #' + id + ' not found'); return; }
-      var m = getBootstrapModal(id);
-      if (m) m.show(); else fallbackShowModal(el);
-    }
-    function hideModal(id) {
-      var active = document.activeElement;
-      var modalEl = document.getElementById(id);
-      if (active && modalEl && modalEl.contains(active) && typeof active.blur === 'function') active.blur();
-      var m = getBootstrapModal(id);
-      if (m) m.hide(); else fallbackHideModal(modalEl);
     }
     window.showScheduleModal = showModal;
     window.hideScheduleModal = hideModal;
 
-    document.addEventListener('keydown', function (e) {
+        document.addEventListener('keydown', function (e) {
       if (e.key !== 'Escape') return;
       var openModal = document.querySelector('.modal.show');
-      if (openModal && openModal.id && openModal.getAttribute('data-bs-keyboard') !== 'false') hideModal(openModal.id);
+      if (openModal && openModal.id && openModal.getAttribute('data-modal-keyboard') !== 'false') hideModal(openModal.id);
     });
+
+    document.addEventListener('hidden.modal', function () {
+      setTimeout(sweepOrphanBackdrops, 400);
+    });
+
+    var __backdropObserver = new MutationObserver(function () {
+      if (document.querySelector('.modal.show')) return;
+      var stray = document.querySelector('.modal-backdrop');
+      if (stray) {
+        clearTimeout(__backdropObserver._t);
+        __backdropObserver._t = setTimeout(sweepOrphanBackdrops, 500);
+      }
+    });
+    __backdropObserver.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
 
     document.addEventListener('keydown', function (e) {
       if (e.key !== 'Tab') return;
@@ -1337,60 +665,16 @@
         var settled = false;
         var cleanup = function () {
           confirmBtn.removeEventListener('click', onConfirm);
-          modalEl.removeEventListener('hidden.bs.modal', onDismiss);
+          modalEl.removeEventListener('hidden.modal', onDismiss);
         };
         var onConfirm = function () { if (settled) return; settled = true; cleanup(); hideModal('scheduleActionConfirmModal'); resolve(true); };
         var onDismiss = function () { if (settled) return; settled = true; cleanup(); resolve(false); };
         confirmBtn.addEventListener('click', onConfirm, { once: true });
-        modalEl.addEventListener('hidden.bs.modal', onDismiss, { once: true });
+        modalEl.addEventListener('hidden.modal', onDismiss, { once: true });
         showModal('scheduleActionConfirmModal');
       });
     }
     window.scheduleConfirmAction = confirmAction;
-
-    var STAT_CARD_IDS = ['statCard_activeNow', 'statCard_nextOp', 'statCard_cycle', 'statCard_system'];
-    function setCardState(cardId, state) {
-      var el = document.getElementById(cardId);
-      if (!el) return;
-      el.classList.remove('is-loading', 'is-loaded', 'is-error');
-      el.classList.add(state);
-    }
-    function showStatSkeletons() { STAT_CARD_IDS.forEach(function (id) { setCardState(id, 'is-loading'); }); }
-    window.updateStatCard = function (cardKey, value, sub) {
-      var el = document.getElementById(cardKey);
-      var subEl = document.getElementById(cardKey + 'Status') || document.getElementById(cardKey + 'Label');
-      if (el) el.textContent = value != null ? value : '—';
-      if (subEl && sub != null) subEl.textContent = sub;
-      var card = el && el.closest('.stat-card');
-      if (card) {
-        setCardState(card.id, 'is-loaded');
-        var label = card.querySelector('.uppercase');
-        card.setAttribute('aria-label', (label ? label.textContent.trim() + ': ' : '') + (value || '—') + (sub ? ', ' + sub : ''));
-      }
-    };
-    window.__reloadStatCards = function () {
-      showStatSkeletons();
-      document.dispatchEvent(new CustomEvent('schedule-reload-stats'));
-    };
-
-    window.showOverrideBanner = function (data) {
-      var banner = document.getElementById('overrideBanner');
-      var textEl  = document.getElementById('overrideBannerText');
-      var datesEl = document.getElementById('overrideBannerDates');
-      var editBtn = document.getElementById('overrideBannerEditBtn');
-      var endBtn  = document.getElementById('overrideBannerEndBtn');
-      if (!banner) return;
-      if (!data) { banner.classList.remove('visible'); return; }
-      if (textEl) textEl.textContent = data.text || '';
-      if (datesEl) datesEl.textContent = data.dates ? '· ' + data.dates : '';
-      if (editBtn) editBtn.onclick = data.onEdit || null;
-      if (endBtn)  endBtn.onclick  = data.onEnd  || null;
-      banner.classList.add('visible');
-    };
-    window.hideOverrideBanner = function () {
-      var b = document.getElementById('overrideBanner');
-      if (b) b.classList.remove('visible');
-    };
 
     var cache = window.__schedulePageCache;
     function fetchSchedulesAndUsers() {
@@ -1659,110 +943,6 @@
     }
     window.setSubmitLoading = setSubmitLoading;
 
-    /* ─── Override confirm overlay ──────────────────────────────────────── */
-    var overrideConfirmResolve = null;
-    function openOverrideConfirm(bodyText) {
-      return new Promise(function (resolve) {
-        overrideConfirmResolve = resolve;
-        var bodyEl  = document.getElementById('overrideConfirmBody');
-        if (bodyEl && bodyText) bodyEl.textContent = bodyText;
-        var overlay = document.getElementById('overrideConfirmOverlay');
-        if (overlay) {
-          overlay.classList.add('open');
-          overlay.setAttribute('aria-hidden', 'false');
-          var okBtn = document.getElementById('overrideConfirmOk');
-          setTimeout(function () { if (okBtn) okBtn.focus(); }, 50);
-        }
-      });
-    }
-    function closeOverrideConfirm() {
-      var overlay = document.getElementById('overrideConfirmOverlay');
-      if (overlay) { overlay.classList.remove('open'); overlay.setAttribute('aria-hidden', 'true'); }
-    }
-    window.openOverrideConfirm  = openOverrideConfirm;
-    window.closeOverrideConfirm = closeOverrideConfirm;
-
-    /* ─── Swap mode ─────────────────────────────────────────────────────── */
-    function initSwapMode() {
-      var btnFull   = document.getElementById('swapModeBtnFull');
-      var btnSingle = document.getElementById('swapModeBtnSingle');
-      var inputMode = document.getElementById('swapModeInput');
-      var secFull   = document.getElementById('swapModeFullSection');
-      var secSingle = document.getElementById('swapModeSingleSection');
-      function setSwapMode(mode) {
-        if (!inputMode) return;
-        inputMode.value = mode;
-        if (btnFull)   { btnFull.classList.toggle('active', mode === 'full');   btnFull.setAttribute('aria-checked', String(mode === 'full')); }
-        if (btnSingle) { btnSingle.classList.toggle('active', mode === 'single'); btnSingle.setAttribute('aria-checked', String(mode === 'single')); }
-        if (secFull)   secFull.style.display   = mode === 'full'   ? 'block' : 'none';
-        if (secSingle) secSingle.style.display = mode === 'single' ? 'block' : 'none';
-      }
-      if (btnFull)   btnFull.addEventListener('click', function () { setSwapMode('full'); });
-      if (btnSingle) btnSingle.addEventListener('click', function () { setSwapMode('single'); });
-      setSwapMode('full');
-      var execBtn = document.getElementById('swapExecuteBtn');
-      window.__setSwapPreviewSuccess = function (success, errorMsg) {
-        if (!execBtn) return;
-        var statusEl = document.getElementById('swapPreviewStatus');
-        var panel    = document.getElementById('swapPreviewPanel');
-        if (success) {
-          execBtn.disabled = false; execBtn.style.opacity = '1'; execBtn.title = '';
-          if (panel)    panel.style.borderColor = '#137333';
-          if (statusEl) statusEl.textContent    = 'Preview looks good — review above and execute.';
-        } else {
-          execBtn.disabled = true; execBtn.style.opacity = '0.5'; execBtn.title = 'Fix preview errors first';
-          if (panel)    panel.style.borderColor = '#C5221F';
-          if (statusEl) statusEl.textContent    = errorMsg || 'Preview failed — check your selections above.';
-        }
-      };
-    }
-
-    /* ─── Table filters & sort ──────────────────────────────────────────── */
-    function initTableFilters() {
-      var statusFilter  = document.getElementById('scheduleStatusFilter');
-      var searchInput   = document.getElementById('scheduleSearchInput');
-      var searchTimer;
-      function triggerFilter() {
-        var status = statusFilter ? statusFilter.value : 'active';
-        var query  = searchInput  ? searchInput.value.trim() : '';
-        document.dispatchEvent(new CustomEvent('schedule-filter-change', { detail: { status: status, query: query } }));
-      }
-      if (statusFilter) statusFilter.addEventListener('change', triggerFilter);
-      if (searchInput) {
-        searchInput.addEventListener('input', function () { clearTimeout(searchTimer); searchTimer = setTimeout(triggerFilter, 300); });
-      }
-    }
-    function initTableSort() {
-      var table = document.getElementById('schedulesTable');
-      if (!table) return;
-      table.querySelectorAll('th[data-sortable]').forEach(function (th) {
-        th.addEventListener('click', function () {
-          var col     = th.getAttribute('data-col');
-          var current = th.getAttribute('aria-sort') || 'none';
-          var next    = current === 'ascending' ? 'descending' : 'ascending';
-          table.querySelectorAll('th[data-sortable]').forEach(function (t) { t.setAttribute('aria-sort', 'none'); });
-          th.setAttribute('aria-sort', next);
-          document.dispatchEvent(new CustomEvent('schedule-sort-change', { detail: { col: col, dir: next } }));
-        });
-      });
-    }
-
-    /* ─── Override context menu ─────────────────────────────────────────── */
-    var overrideMenu = document.getElementById('overrideActionMenu');
-    var overrideMenuTarget = null;
-    function hideOverrideMenu() { if (overrideMenu) overrideMenu.style.display = 'none'; overrideMenuTarget = null; }
-    function showOverrideActionMenu(e, calEvent) {
-      if (!overrideMenu) return;
-      var x = Math.min(e.clientX, window.innerWidth  - 170);
-      var y = Math.min(e.clientY, window.innerHeight - 100);
-      overrideMenu.style.left = Math.max(8, x) + 'px';
-      overrideMenu.style.top  = Math.max(8, y) + 'px';
-      overrideMenu.style.display = 'block';
-      overrideMenuTarget = calEvent;
-    }
-    document.addEventListener('click', hideOverrideMenu);
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') hideOverrideMenu(); });
-
     /* ─── Override open helpers ─────────────────────────────────────────── */
     function fmt(date) { return date ? date.toISOString().split('T')[0] : ''; }
     function openOverrideForCreate(calEvent) {
@@ -1839,46 +1019,6 @@
       }
     }
 
-    /* ─── Override form wiring ──────────────────────────────────────────── */
-    function initOverrideForm() {
-      var sDate = document.getElementById('overrideStartDate');
-      var eDate = document.getElementById('overrideEndDate');
-      var sSel  = document.getElementById('overrideScheduleSelect');
-      var form  = document.getElementById('overrideForm');
-      var today = new Date().toISOString().split('T')[0];
-      if (sDate) {
-        sDate.min = today;
-        sDate.addEventListener('change', function () {
-          if (eDate && eDate.value && eDate.value < sDate.value) eDate.value = sDate.value;
-          if (eDate) eDate.min = sDate.value || today;
-          validateOverrideDates();
-          updateCoverageHint();
-        });
-      }
-      if (eDate) {
-        eDate.min = today;
-        eDate.addEventListener('change', function () { validateOverrideDates(); updateCoverageHint(); });
-      }
-      if (sSel) sSel.addEventListener('change', function () { updateCoverageHint(); });
-      if (form) {
-        form.addEventListener('submit', function (e) {
-          if (!validateOverrideDates()) { e.preventDefault(); return; }
-          setSubmitLoading('overrideSubmitBtn', true, 'Applying…');
-        });
-      }
-      var modalEl = document.getElementById('overrideModal');
-      if (modalEl) {
-        modalEl.addEventListener('hidden.bs.modal', function () {
-          setSubmitLoading('overrideSubmitBtn', false, 'Apply Override');
-          hideFormError('overrideFormError');
-          var dateErrEl = document.getElementById('overrideDateError');
-          if (dateErrEl) dateErrEl.classList.remove('visible');
-          var eDate2 = document.getElementById('overrideEndDate');
-          if (eDate2) eDate2.classList.remove('field-invalid');
-        });
-      }
-    }
-
     /* ─── Quick Actions ─────────────────────────────────────────────────── */
     function initQuickActions() {
       var toggle   = document.getElementById('quickActionsToggle');
@@ -1923,17 +1063,17 @@
       if (menu) menu.querySelectorAll('[data-modal-action]').forEach(function (btn) { btn.setAttribute('tabindex', '-1'); });
     }
 
-    /* ─── Bootstrap data API fallback ───────────────────────────────────── */
-    function initModalFallbacks() {
-      document.querySelectorAll('[data-bs-toggle="modal"][data-bs-target]').forEach(function (trigger) {
+    /* ─── Modal trigger / dismiss wiring (data-modal-toggle / data-modal-dismiss) ── */
+    function initModalTriggers() {
+      document.querySelectorAll('[data-modal-toggle]').forEach(function (trigger) {
         trigger.addEventListener('click', function (e) {
-          var target = trigger.getAttribute('data-bs-target');
+          var target = trigger.getAttribute('data-modal-toggle');
           if (!target) return;
           e.preventDefault();
-          fetchSchedulesAndUsers().finally(function () { showModal(target.replace(/^#/, '')); });
+          fetchSchedulesAndUsers().finally(function () { showModal(target); });
         });
       });
-      document.querySelectorAll('[data-bs-dismiss="modal"]').forEach(function (trigger) {
+      document.querySelectorAll('[data-modal-dismiss]').forEach(function (trigger) {
         trigger.addEventListener('click', function () {
           var modal = trigger.closest('.modal');
           if (modal && modal.id) hideModal(modal.id);
@@ -1948,7 +1088,7 @@
         if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tag) && e.key !== 'Escape') return;
         if (e.ctrlKey || e.metaKey || e.altKey) return;
         switch (e.key) {
-          case 'n': case 'N': e.preventDefault(); showModal('createScheduleModal'); break;
+          case 'n': case 'N': e.preventDefault(); fetchSchedulesAndUsers().finally(function(){ showModal('createScheduleModal'); }); break;
           case 'o': case 'O': e.preventDefault(); fetchSchedulesAndUsers().then(function () { showModal('overrideModal'); }); break;
           case 's': case 'S': e.preventDefault(); fetchSchedulesAndUsers().then(function () { showModal('swapModal'); }); break;
           case 'r': case 'R':
@@ -1963,99 +1103,6 @@
         }
       });
     }
-
-    /* ─── Activity feed ─────────────────────────────────────────────────── */
-    function relativeTime(isoStr) {
-      if (!isoStr) return '';
-      var diff = Date.now() - new Date(isoStr).getTime();
-      var mins = Math.floor(diff / 60000);
-      if (mins < 1)  return 'just now';
-      if (mins < 60) return mins + 'm ago';
-      var hrs = Math.floor(mins / 60);
-      if (hrs < 24)  return hrs + 'h ago';
-      return Math.floor(hrs / 24) + 'd ago';
-    }
-    function initActivityFallback() {
-      var container = document.getElementById('recentActivityList');
-      if (!container) return;
-      if (container.getAttribute('data-activity-loaded') === 'true') return;
-      var page = 1, pageSize = 25, hasNext = true, isLoading = false;
-      function setFooter(msg) {
-        var ex = container.querySelector('.activity-footer');
-        if (ex) ex.remove();
-        var f = document.createElement('div');
-        f.className = 'activity-footer px-3 py-2 text-center';
-        f.innerHTML = '<span class="text-[0.625rem] text-zinc-500">' + esc(msg) + '</span>';
-        container.appendChild(f);
-      }
-      function renderRows(rows, append) {
-        var html = rows.map(function (a) {
-          var ts = a.created_at || a.timestamp || '';
-          return '<div class="px-3 py-2 border-b border-zinc-50 dark:border-zinc-800 last:border-0 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors" data-activity-row="1" data-ts="' + esc(ts) + '">'
-            + '<div class="flex items-center justify-between gap-2">'
-            + '<strong class="text-xs text-zinc-800 dark:text-zinc-200 truncate">' + esc(a.title || 'Activity') + '</strong>'
-            + '<span class="text-[0.625rem] text-zinc-500 dark:text-zinc-400 flex-shrink-0 ts-relative">' + esc(relativeTime(ts)) + '</span>'
-            + '</div>'
-            + '<p class="text-[0.625rem] text-zinc-600 dark:text-zinc-400 mt-0.5 truncate">' + esc(a.description || '') + '</p>'
-            + '<span class="text-[0.625rem] text-zinc-500 dark:text-zinc-400">By ' + esc((a.user && a.user.full_name) || 'System') + '</span>'
-            + '</div>';
-        }).join('');
-        if (append) container.insertAdjacentHTML('beforeend', html);
-        else container.innerHTML = html;
-      }
-      async function loadNext(reset) {
-        if (isLoading || (!hasNext && !reset)) return;
-        if (reset) { page = 1; hasNext = true; container.innerHTML = '<div class="px-3 py-4 text-center text-zinc-500"><p class="text-xs">Loading activity…</p></div>'; }
-        isLoading = true;
-        var footer = container.querySelector('.activity-footer');
-        if (footer) footer.remove();
-        try {
-          var res  = await fetch('/vfmDigitalSystem/api/activity/?page=' + page + '&page_size=' + pageSize, {
-            credentials: 'same-origin', headers: { 'Accept': 'application/json' }, cache: 'no-store'
-          });
-          var data = await res.json();
-          var rows = Array.isArray(data.activities) ? data.activities : [];
-          if (rows.length === 0 && page === 1) {
-            container.innerHTML = '<div class="px-3 py-6 text-center text-zinc-500"><svg class="mx-auto mb-2 opacity-30" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg><p class="text-xs">No recent activity yet</p></div>';
-            hasNext = false; return;
-          }
-          if (rows.length > 0) {
-            renderRows(rows, page > 1);
-            hasNext = !!(data.pagination && data.pagination.has_next);
-            page++;
-            if (hasNext) setFooter('Scroll for more…');
-            if (container.scrollHeight <= container.clientHeight + 4 && hasNext) setTimeout(function () { loadNext(false); }, 100);
-          } else { hasNext = false; }
-        } catch (e) {
-          if (page === 1) container.innerHTML = '<div class="px-3 py-4 text-center text-zinc-500"><p class="text-xs">Unable to load activity — please refresh.</p></div>';
-          hasNext = false;
-        } finally { isLoading = false; }
-      }
-      container.addEventListener('scroll', function () {
-        if (container.scrollTop + container.clientHeight >= container.scrollHeight - 50 && hasNext && !isLoading) loadNext(false);
-      });
-      var txt = (container.textContent || '').toLowerCase();
-      if (txt.indexOf('loading') !== -1 || txt.indexOf('no recent') !== -1) loadNext(true);
-      setInterval(function () {
-        container.querySelectorAll('[data-ts]').forEach(function (row) {
-          var ts = row.getAttribute('data-ts');
-          var el = row.querySelector('.ts-relative');
-          if (el && ts) el.textContent = relativeTime(ts);
-        });
-      }, 60000);
-    }
-
-    window.__renderSchedulesEmpty = function (filterActive) {
-      var tbody = document.getElementById('schedulesTableBody');
-      if (!tbody) return;
-      var msg = filterActive ? 'No schedules match your search or filter.' : 'No schedules yet.';
-      tbody.innerHTML = '<tr><td colspan="7" class="px-3 py-10 text-center">'
-        + '<svg class="mx-auto mb-2 opacity-30" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#5F6368" stroke-width="1.5"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>'
-        + '<p class="text-xs text-zinc-500 mb-2">' + esc(msg) + '</p>'
-        + (!filterActive ? '<button type="button" onclick="document.querySelector(\'[data-bs-target=\\\"#createScheduleModal\\\"]\').click()" class="text-xs text-orange-600 hover:text-orange-800 font-medium underline">Create your first schedule</button>' : '')
-        + '</td></tr>';
-      document.getElementById('scheduleSummaryText').textContent = '0 of 0 schedules';
-    };
 
     /* ─── Force rotation ────────────────────────────────────────────────── */
     document.addEventListener('schedule-force-rotation', function () {
@@ -2080,81 +1127,13 @@
         });
     });
 
-    /* ─── Confirm overlay wiring ────────────────────────────────────────── */
-    function initConfirmOverlay() {
-      var okBtn     = document.getElementById('overrideConfirmOk');
-      var cancelBtn = document.getElementById('overrideConfirmCancel');
-      var overlay   = document.getElementById('overrideConfirmOverlay');
-      if (okBtn) {
-        okBtn.addEventListener('click', function () {
-          closeOverrideConfirm();
-          if (overrideConfirmResolve) { overrideConfirmResolve(true); overrideConfirmResolve = null; }
-        });
-      }
-      if (cancelBtn) {
-        cancelBtn.addEventListener('click', function () {
-          closeOverrideConfirm();
-          if (overrideConfirmResolve) { overrideConfirmResolve(false); overrideConfirmResolve = null; }
-        });
-      }
-      if (overlay) {
-        overlay.addEventListener('keydown', function (e) {
-          if (e.key === 'Escape') { closeOverrideConfirm(); if (overrideConfirmResolve) { overrideConfirmResolve(false); overrideConfirmResolve = null; } }
-          if (e.key === 'Tab') {
-            var focusable = Array.from(overlay.querySelectorAll('button:not([disabled])'));
-            if (!focusable.length) return;
-            var first = focusable[0], last = focusable[focusable.length - 1];
-            if (e.shiftKey) { if (document.activeElement === first) { last.focus(); e.preventDefault(); } }
-            else { if (document.activeElement === last) { first.focus(); e.preventDefault(); } }
-          }
-        });
-      }
-    }
-
-    /* ─── Override context menu wiring ─────────────────────────────────── */
-    function initOverrideMenu() {
-      var modBtn = document.getElementById('overrideMenuModifyBtn');
-      var delBtn = document.getElementById('overrideMenuDeleteBtn');
-      if (modBtn) modBtn.addEventListener('click', function () { if (overrideMenuTarget) { var t = overrideMenuTarget; hideOverrideMenu(); openOverrideForEdit(t); } });
-      if (delBtn) delBtn.addEventListener('click', function () { if (overrideMenuTarget) { var t = overrideMenuTarget; hideOverrideMenu(); deleteOverrideEvent(t); } });
-    }
-
-    /* ─── Swap schedule change ──────────────────────────────────────────── */
-    function initSwapScheduleChange() {
-      var swapSched = document.getElementById('swapScheduleSelect');
-      if (!swapSched) return;
-      swapSched.addEventListener('change', function () {
-        var id     = this.value;
-        var hintEl = document.getElementById('swapScheduleHint');
-        if (!id) return;
-        if (hintEl) hintEl.textContent = 'Loading users for this schedule…';
-        if (cache.schedules) {
-          window.__hydrateSwapUsers(id);
-          if (hintEl) hintEl.textContent = 'Users loaded — select two to swap.';
-        } else {
-          fetchSchedulesAndUsers().then(function () {
-            window.__hydrateSwapUsers(id);
-            if (hintEl) hintEl.textContent = 'Users loaded — select two to swap.';
-          });
-        }
-      });
-    }
-
     /* ─── Boot ──────────────────────────────────────────────────────────── */
     document.addEventListener('DOMContentLoaded', function () {
-      initConfirmOverlay();
-      initOverrideMenu();
-      initSwapMode();
-      initSwapScheduleChange();
       initQuickActions();
-      initModalFallbacks();
+      initModalTriggers();
       initKeyboardShortcuts();
-      initTableFilters();
-      initTableSort();
-      initOverrideForm();
       initCalendar();
       fetchSchedulesAndUsers();
-      setTimeout(initActivityFallback, 900);
     });
   })();
 </script>

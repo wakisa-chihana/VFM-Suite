@@ -1,0 +1,157 @@
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-3 mb-3">
+  <div class="animate-slide-left [animation-delay:900ms] bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl overflow-hidden hover:shadow-sm transition-shadow">
+    <div class="px-3 py-2 border-b border-zinc-100 dark:border-zinc-800">
+      <h6 class="text-xs font-semibold text-zinc-800 dark:text-white flex items-center gap-1.5">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#18181b" stroke-width="2" class="dark:stroke-zinc-300">
+          <line x1="6" y1="3" x2="6" y2="15"/>
+          <circle cx="18" cy="6" r="3"/>
+          <circle cx="6" cy="18" r="3"/>
+          <path d="M18 9a9 9 0 0 1-9 9"/>
+        </svg>
+        Rotation Sequence
+      </h6>
+    </div>
+    <div class="schedule-scroll overflow-y-auto" style="max-height:280px;" id="rotationSequenceList">
+      <div id="rotationSkeleton">
+        {% for i in "12345" %}
+        <div class="rotation-skel-row" {% if forloop.last %}style="border-bottom:none;"{% endif %}>
+          <div class="skel w-6 h-6 rounded-full flex-shrink-0"></div>
+          <div class="flex-1 space-y-1.5">
+            <div class="skel h-2.5 rounded w-32"></div>
+            <div class="skel h-2 rounded w-20"></div>
+          </div>
+          <div class="skel h-5 w-14 rounded-full flex-shrink-0"></div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <div class="animate-slide-right [animation-delay:900ms] bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl overflow-hidden hover:shadow-sm transition-shadow">
+    <div class="px-3 py-2 border-b border-zinc-100 dark:border-zinc-800 flex items-center justify-between">
+      <h6 class="text-xs font-semibold text-zinc-800 dark:text-white flex items-center gap-1.5">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#71717a" stroke-width="2">
+          <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+        </svg>
+        Recent Activity
+      </h6>
+      <a href="#" class="text-xs text-zinc-600 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-white font-medium transition-colors">Full Log →</a>
+    </div>
+    <div class="schedule-scroll overflow-y-auto" style="max-height:280px;" id="recentActivityList">
+      <div class="px-3 py-4 text-center text-zinc-500 dark:text-zinc-400">
+        <p class="text-xs">Loading activity…</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+  .rotation-skel-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border-bottom: 1px solid #f4f4f5;
+  }
+  .dark .rotation-skel-row {
+    border-bottom-color: #27272a;
+  }
+</style>
+
+<script>
+  (function () {
+    'use strict';
+    if (window.__rotationActivityJsInit) return;
+    window.__rotationActivityJsInit = true;
+
+    function relativeTime(isoStr) {
+      if (!isoStr) return '';
+      var diff = Date.now() - new Date(isoStr).getTime();
+      var mins = Math.floor(diff / 60000);
+      if (mins < 1) return 'just now';
+      if (mins < 60) return mins + 'm ago';
+      var hrs = Math.floor(mins / 60);
+      if (hrs < 24) return hrs + 'h ago';
+      return Math.floor(hrs / 24) + 'd ago';
+    }
+    function initActivityFallback() {
+      var container = document.getElementById('recentActivityList');
+      if (!container) return;
+      if (container.getAttribute('data-activity-loaded') === 'true') return;
+      var page = 1, pageSize = 25, hasNext = true, isLoading = false;
+      function setFooter(msg) {
+        var ex = container.querySelector('.activity-footer');
+        if (ex) ex.remove();
+        var f = document.createElement('div');
+        f.className = 'activity-footer px-3 py-2 text-center';
+        f.innerHTML = '<span class="text-[0.625rem] text-zinc-500 dark:text-zinc-400">' + msg + '</span>';
+        container.appendChild(f);
+      }
+      function renderRows(rows, append) {
+        var html = rows.map(function (a) {
+          var ts = a.created_at || a.timestamp || '';
+          return '<div class="px-3 py-2 border-b border-zinc-50 dark:border-zinc-800 last:border-0 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors" data-activity-row="1" data-ts="' + ts + '">'
+            + '<div class="flex items-center justify-between gap-2">'
+            + '<strong class="text-xs text-zinc-800 dark:text-zinc-200 truncate">' + (a.title || 'Activity') + '</strong>'
+            + '<span class="text-[0.625rem] text-zinc-500 dark:text-zinc-400 flex-shrink-0 ts-relative">' + relativeTime(ts) + '</span>'
+            + '</div>'
+            + '<p class="text-[0.625rem] text-zinc-600 dark:text-zinc-400 mt-0.5 truncate">' + (a.description || '') + '</p>'
+            + '<span class="text-[0.625rem] text-zinc-500 dark:text-zinc-400">By ' + ((a.user && a.user.full_name) || 'System') + '</span>'
+            + '</div>';
+        }).join('');
+        if (append) container.insertAdjacentHTML('beforeend', html);
+        else container.innerHTML = html;
+      }
+      async function loadNext(reset) {
+        if (isLoading || (!hasNext && !reset)) return;
+        if (reset) {
+          page = 1; hasNext = true; container.innerHTML = '<div class="px-3 py-4 text-center text-zinc-500"><p class="text-xs">Loading activity…</p></div>';
+        }
+        isLoading = true;
+        var footer = container.querySelector('.activity-footer');
+        if (footer) footer.remove();
+        try {
+          var res = await fetch('/vfmDigitalSystem/api/activity/?page=' + page + '&page_size=' + pageSize, {
+            credentials: 'same-origin', headers: { 'Accept': 'application/json' }, cache: 'no-store'
+          });
+          var data = await res.json();
+          var rows = Array.isArray(data.activities) ? data.activities : [];
+          if (rows.length === 0 && page === 1) {
+            container.innerHTML = '<div class="px-3 py-6 text-center text-zinc-500"><svg class="mx-auto mb-2 opacity-30" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg><p class="text-xs">No recent activity yet</p></div>';
+            hasNext = false; return;
+          }
+          if (rows.length > 0) {
+            renderRows(rows, page > 1);
+            hasNext = !!(data.pagination && data.pagination.has_next);
+            page++;
+            if (hasNext) setFooter('Scroll for more…');
+            if (container.scrollHeight <= container.clientHeight + 4 && hasNext) setTimeout(function () { loadNext(false); }, 100);
+          } else {
+            hasNext = false;
+          }
+        } catch (e) {
+          if (page === 1) container.innerHTML = '<div class="px-3 py-4 text-center text-zinc-500"><p class="text-xs">Unable to load activity — please refresh.</p></div>';
+          hasNext = false;
+        } finally { isLoading = false; }
+      }
+      container.addEventListener('scroll', function () {
+        if (container.scrollTop + container.clientHeight >= container.scrollHeight - 50 && hasNext && !isLoading) loadNext(false);
+      });
+      var txt = (container.textContent || '').toLowerCase();
+      if (txt.indexOf('loading') !== -1 || txt.indexOf('no recent') !== -1) loadNext(true);
+      setInterval(function () {
+        container.querySelectorAll('[data-ts]').forEach(function (row) {
+          var ts = row.getAttribute('data-ts');
+          var el = row.querySelector('.ts-relative');
+          if (el && ts) el.textContent = relativeTime(ts);
+        });
+      }, 60000);
+      container.setAttribute('data-activity-loaded', 'true');
+    }
+
+    window.initActivityFallback = initActivityFallback;
+    document.addEventListener('DOMContentLoaded', function () {
+      setTimeout(initActivityFallback, 900);
+    });
+  })();
+</script>

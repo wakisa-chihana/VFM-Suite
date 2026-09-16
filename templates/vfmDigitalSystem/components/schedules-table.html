@@ -1,0 +1,1651 @@
+<div
+    class="animate-element-run [animation-delay:1000ms] bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl overflow-hidden">
+
+    <!-- Header -->
+    <div
+        class="flex items-center justify-between flex-wrap gap-3 px-4 py-3 border-b border-zinc-100 dark:border-zinc-800 bg-gradient-to-b from-zinc-50/60 to-white dark:from-zinc-800/40 dark:to-zinc-900">
+
+        <div class="flex items-center gap-3 min-w-0">
+
+            <div
+                class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-orange-50 text-orange-600 ring-1 ring-inset ring-orange-200/70 dark:bg-orange-950/40 dark:text-orange-400 dark:ring-orange-900/50">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="4" width="18" height="18" rx="2" />
+                    <path d="M16 2v4M8 2v4M3 10h18" />
+                    <path d="M9 16l2 2 4-4" />
+                </svg>
+            </div>
+
+            <div class="min-w-0">
+                <h6 class="text-sm font-semibold text-zinc-900 dark:text-white leading-tight">
+                    Schedules
+                </h6>
+
+                <p class="text-[11px] text-zinc-500 dark:text-zinc-400 leading-tight mt-0.5">
+                    Manage rotation coverage and statuses
+                </p>
+            </div>
+
+            <div class="ml-2 hidden sm:block h-8 w-px bg-zinc-200 dark:bg-zinc-700"></div>
+
+            <select id="scheduleStatusFilter" data-schedule-filter
+                class="text-xs border border-zinc-200 dark:border-zinc-700 rounded-lg pl-2.5 pr-7 py-1.5 bg-white dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/10 dark:focus:border-orange-500 form-select-tailwind"
+                style="width:130px;" aria-label="Filter schedules by status">
+
+                <option value="active" selected>Active</option>
+                <option value="paused">Paused</option>
+                <option value="all">All</option>
+            </select>
+
+        </div>
+
+        <!-- Search / Filter -->
+        <div class="flex items-center gap-2">
+
+            <div class="relative">
+
+                <svg class="absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-400 pointer-events-none" width="12"
+                    height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+
+                    <circle cx="11" cy="11" r="8" />
+                    <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                </svg>
+
+                <input type="text" id="scheduleSearchInput" placeholder="Search schedules… (/)" autocomplete="off"
+                    class="text-xs border border-zinc-200 dark:border-zinc-700 rounded-lg pl-7 pr-2.5 py-1.5 bg-white dark:bg-zinc-800 w-44 sm:w-52 text-zinc-800 dark:text-zinc-200 placeholder-zinc-400 focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/10 dark:focus:border-orange-500 transition-colors">
+            </div>
+
+            <button type="button" aria-label="Advanced filters" title="Advanced filters"
+                class="btn-3d btn-3d-secondary w-8 h-8 p-0">
+
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+
+                    <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
+                </svg>
+
+            </button>
+
+        </div>
+    </div>
+
+
+    <!-- Schedule Table -->
+    <div class="schedule-scroll overflow-y-auto schedules-table-wrap" style="max-height:420px;">
+
+        <table class="w-full text-xs" aria-label="Schedules table" id="schedulesTable">
+
+            <!-- Column sizing -->
+            <colgroup>
+                <col class="schedule-col">
+                <col class="current-col">
+                <col class="next-col">
+                <col class="rotation-col">
+                <col class="duration-col">
+                <col class="status-col">
+                <col class="actions-col">
+            </colgroup>
+
+
+            <!-- Table Header -->
+            <thead>
+
+                <tr>
+
+                    <th class="schedule-head text-left" data-sortable data-col="name" aria-sort="none">
+
+                        <span>Schedule</span>
+                        <span class="sort-icon"></span>
+
+                    </th>
+
+
+                    <th class="schedule-head text-left">
+                        Current
+                    </th>
+
+
+                    <th class="schedule-head text-left">
+                        Next
+                    </th>
+
+
+                    <th class="schedule-head text-left">
+                        Rotation
+                    </th>
+
+
+                    <th class="schedule-head duration-head text-right" data-sortable data-col="duration"
+                        aria-sort="none">
+
+                        <span>Duration</span>
+                        <span class="sort-icon"></span>
+
+                    </th>
+
+
+                    <th class="schedule-head text-left" data-sortable data-col="status" aria-sort="none">
+
+                        <span>Status</span>
+                        <span class="sort-icon"></span>
+
+                    </th>
+
+
+                    <th class="schedule-head actions-head text-right">
+                        Actions
+                    </th>
+
+                </tr>
+
+            </thead>
+
+
+            <!-- Table Body -->
+            <tbody id="schedulesTableBody" class="divide-y divide-zinc-100 dark:divide-zinc-800/80">
+
+                <tr>
+
+                    <td colspan="7" class="px-4 py-12 text-center">
+
+                        <div class="inline-flex items-center gap-2 text-zinc-400 dark:text-zinc-500">
+
+                            <span
+                                class="inline-block h-3.5 w-3.5 rounded-full border-2 border-zinc-300 dark:border-zinc-600 border-t-orange-500 animate-spin">
+                            </span>
+
+                            <span class="text-xs font-medium">
+                                Loading schedules…
+                            </span>
+
+                        </div>
+
+                    </td>
+
+                </tr>
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+
+    <!-- Footer / Pagination -->
+    <div
+        class="px-4 py-2.5 border-t border-zinc-100 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-900/40 flex items-center justify-between gap-3 flex-wrap">
+
+        <div class="flex items-center gap-2">
+
+            <span class="inline-flex items-center gap-1.5 text-[0.6875rem] text-zinc-500 dark:text-zinc-400">
+
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+
+                    <circle cx="12" cy="12" r="10" />
+                    <path d="M12 6v6l4 2" />
+
+                </svg>
+
+                <span id="scheduleSummaryText">
+                    0 of 0 schedules
+                </span>
+
+            </span>
+
+        </div>
+
+
+        <div id="schedulePaginationContainer" class="flex items-center gap-1">
+        </div>
+
+    </div>
+
+</div>
+
+<!-- Delete / Trash Confirmation Modal (self-contained for schedules table) -->
+<div id="scheduleDeleteModal" class="hidden fixed inset-0 z-50 items-center justify-center bg-black/40">
+    <div class="bg-white dark:bg-zinc-900 rounded-lg p-4 w-[420px] shadow-lg">
+        <h4 class="text-sm font-semibold mb-2 text-zinc-900 dark:text-white">Confirm deletion</h4>
+        <p id="scheduleDeleteModalMessage" class="text-xs text-zinc-600 dark:text-zinc-300 mb-4">Are you sure you want to move this schedule to trash?</p>
+        <div class="flex justify-end gap-2">
+            <button id="scheduleDeleteCancel" class="py-2 px-3 text-xs rounded-md border border-zinc-200 dark:border-zinc-700">Cancel</button>
+            <button id="scheduleDeleteConfirm" class="py-2 px-3 text-xs rounded-md bg-red-600 text-white">Move to Trash</button>
+        </div>
+    </div>
+</div>
+
+
+<style>
+    /* =========================================================
+   SCHEDULE TABLE
+   ========================================================= */
+
+    #schedulesTable {
+        width: 100%;
+        min-width: 760px;
+        border-collapse: separate;
+        border-spacing: 0;
+        table-layout: fixed;
+    }
+
+
+    /* =========================================================
+   COLUMN WIDTHS
+   ========================================================= */
+
+    #schedulesTable .schedule-col {
+        width: 23%;
+    }
+
+    #schedulesTable .current-col {
+        width: 15%;
+    }
+
+    #schedulesTable .next-col {
+        width: 15%;
+    }
+
+    #schedulesTable .rotation-col {
+        width: 13%;
+    }
+
+    #schedulesTable .duration-col {
+        width: 10%;
+    }
+
+    #schedulesTable .status-col {
+        width: 12%;
+    }
+
+    #schedulesTable .actions-col {
+        width: 12%;
+    }
+
+
+    /* =========================================================
+   HEADER
+   ========================================================= */
+
+    #schedulesTable thead th {
+        position: sticky;
+        top: 0;
+        z-index: 10;
+
+        height: 38px;
+
+        padding: 0.625rem 0.875rem;
+
+        background:
+            linear-gradient(180deg,
+                rgba(250, 250, 250, 0.98),
+                rgba(244, 244, 245, 0.96));
+
+        color: rgb(82 82 91);
+
+        font-size: 0.625rem;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+
+        white-space: nowrap;
+
+        border-bottom: 1px solid rgb(228 228 231);
+
+        backdrop-filter: blur(8px);
+    }
+
+
+    .dark #schedulesTable thead th {
+        background:
+            linear-gradient(180deg,
+                rgba(39, 39, 42, 0.98),
+                rgba(24, 24, 27, 0.96));
+
+        color: rgb(161 161 170);
+
+        border-bottom-color: rgb(63 63 70);
+    }
+
+
+    /* Header alignment */
+
+    #schedulesTable thead th:first-child {
+        padding-left: 1.125rem;
+    }
+
+    #schedulesTable thead th:last-child {
+        padding-right: 1.125rem;
+    }
+
+    #schedulesTable .duration-head,
+    #schedulesTable .actions-head {
+        text-align: right;
+    }
+
+
+    /* =========================================================
+   SORTING
+   ========================================================= */
+
+    #schedulesTable th[data-sortable] {
+        cursor: pointer;
+        user-select: none;
+        transition:
+            color 120ms ease,
+            background-color 120ms ease;
+    }
+
+    #schedulesTable th[data-sortable]:hover {
+        color: rgb(24 24 27);
+        background: rgba(249, 115, 22, 0.035);
+    }
+
+    .dark #schedulesTable th[data-sortable]:hover {
+        color: rgb(244 244 245);
+        background: rgba(249, 115, 22, 0.06);
+    }
+
+
+    #schedulesTable th[data-sortable] .sort-icon {
+        display: inline-block;
+        margin-left: 4px;
+        opacity: 0.35;
+        font-size: 0.625rem;
+        transition: opacity 120ms ease;
+    }
+
+
+    #schedulesTable th[data-sortable]:hover .sort-icon,
+    #schedulesTable th[aria-sort="ascending"] .sort-icon,
+    #schedulesTable th[aria-sort="descending"] .sort-icon {
+        opacity: 1;
+        color: rgb(234 88 12);
+    }
+
+
+    .dark #schedulesTable th[aria-sort="ascending"] .sort-icon,
+    .dark #schedulesTable th[aria-sort="descending"] .sort-icon {
+        color: rgb(251 146 60);
+    }
+
+
+    /* =========================================================
+   TABLE ROWS
+   ========================================================= */
+
+    #schedulesTableBody tr {
+        height: 62px;
+
+        transition:
+            background-color 150ms ease,
+            box-shadow 150ms ease;
+
+        box-shadow:
+            inset 3px 0 0 rgba(249, 115, 22, 0);
+    }
+
+
+    #schedulesTableBody tr:nth-child(even) {
+        background: rgba(250, 250, 250, 0.45);
+    }
+
+
+    .dark #schedulesTableBody tr:nth-child(even) {
+        background: rgba(255, 255, 255, 0.018);
+    }
+
+
+    #schedulesTableBody tr:hover,
+    #schedulesTableBody tr:focus-within {
+        background: rgba(249, 115, 22, 0.045);
+
+        box-shadow:
+            inset 3px 0 0 rgba(249, 115, 22, 0.75);
+    }
+
+
+    .dark #schedulesTableBody tr:hover,
+    .dark #schedulesTableBody tr:focus-within {
+        background: rgba(249, 115, 22, 0.065);
+    }
+
+
+    /* =========================================================
+   ALL CELLS
+   ========================================================= */
+
+    #schedulesTableBody td {
+        padding: 0.75rem 0.875rem;
+
+        vertical-align: middle;
+
+        color: rgb(63 63 70);
+
+        font-size: 0.75rem;
+        line-height: 1.4;
+
+        border-bottom: 1px solid rgb(244 244 245);
+
+        overflow: hidden;
+        min-width: 0;
+        max-width: 0;
+        word-break: break-word;
+    }
+
+    #schedulesTableBody td.schedule-cell--name {
+        width: 23%;
+        max-width: 23%;
+    }
+
+    #schedulesTableBody td.schedule-cell--current {
+        width: 15%;
+        max-width: 15%;
+    }
+
+    #schedulesTableBody td.schedule-cell--next {
+        width: 15%;
+        max-width: 15%;
+    }
+
+    #schedulesTableBody td.schedule-cell--rotation {
+        width: 13%;
+        max-width: 13%;
+    }
+
+    #schedulesTableBody td.schedule-cell--duration {
+        width: 10%;
+        max-width: 10%;
+    }
+
+    #schedulesTableBody td.schedule-cell--status {
+        width: 12%;
+        max-width: 12%;
+    }
+
+    #schedulesTableBody td.schedule-cell--actions {
+        width: 12%;
+        max-width: 12%;
+    }
+
+    #schedulesTableBody .schedule-cell--name,
+    #schedulesTableBody .schedule-cell--current,
+    #schedulesTableBody .schedule-cell--next,
+    #schedulesTableBody .schedule-cell--rotation,
+    #schedulesTableBody .schedule-cell--duration,
+    #schedulesTableBody .schedule-cell--status,
+    #schedulesTableBody .schedule-cell--actions {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: normal;
+        position: relative;
+    }
+
+
+    .dark #schedulesTableBody td {
+        color: rgb(212 212 216);
+        border-bottom-color: rgba(39, 39, 42, 0.95);
+    }
+
+
+    #schedulesTableBody td:first-child {
+        padding-left: 1.125rem;
+    }
+
+
+    #schedulesTableBody td:last-child {
+        padding-right: 1.125rem;
+    }
+
+
+    /* =========================================================
+   SCHEDULE COLUMN
+   ========================================================= */
+
+    #schedulesTableBody td:first-child {
+        text-align: left;
+    }
+
+
+    #schedulesTableBody td .schedule-title {
+        display: block;
+
+        max-width: 100%;
+
+        font-size: 0.8125rem;
+        font-weight: 650;
+
+        letter-spacing: -0.01em;
+
+        color: rgb(24 24 27);
+
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+
+    .dark #schedulesTableBody td .schedule-title {
+        color: rgb(244 244 245);
+    }
+
+
+    #schedulesTableBody td .schedule-subtitle {
+        display: block;
+
+        margin-top: 3px;
+
+        font-size: 0.6875rem;
+
+        color: rgb(161 161 170);
+
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+
+    .dark #schedulesTableBody td .schedule-subtitle {
+        color: rgb(113 113 122);
+    }
+
+
+    /* =========================================================
+   CURRENT / NEXT COLUMNS
+   ========================================================= */
+
+    #schedulesTableBody td:nth-child(2),
+    #schedulesTableBody td:nth-child(3) {
+        color: rgb(63 63 70);
+    }
+
+
+    .dark #schedulesTableBody td:nth-child(2),
+    .dark #schedulesTableBody td:nth-child(3) {
+        color: rgb(212 212 216);
+    }
+
+
+    /* Person container */
+
+    #schedulesTableBody td .person {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+
+        min-width: 0;
+        width: 100%;
+        max-width: 100%;
+        overflow: hidden;
+        flex-shrink: 1;
+    }
+
+    #schedulesTableBody td .person .meta {
+        min-width: 0;
+        max-width: 100%;
+        overflow: hidden;
+        flex: 1 1 auto;
+    }
+
+
+    /* Avatar */
+
+    #schedulesTableBody td .initials,
+    #schedulesTableBody td .avatar {
+        display: inline-flex;
+
+        align-items: center;
+        justify-content: center;
+
+        width: 1.65rem;
+        height: 1.65rem;
+
+        flex: 0 0 auto;
+
+        border-radius: 9999px;
+
+        font-size: 0.6rem;
+        font-weight: 700;
+
+        letter-spacing: 0.02em;
+
+        background:
+            linear-gradient(135deg,
+                #fed7aa,
+                #fdba74);
+
+        color: #7c2d12;
+    }
+
+
+    .dark #schedulesTableBody td .initials,
+    .dark #schedulesTableBody td .avatar {
+        background:
+            linear-gradient(135deg,
+                #7c2d12,
+                #9a3412);
+
+        color: #fed7aa;
+    }
+
+
+    /* Person text */
+
+    #schedulesTableBody td .person .meta {
+        display: flex;
+        flex-direction: column;
+
+        min-width: 0;
+        max-width: 100%;
+        flex: 1 1 auto;
+
+        line-height: 1.25;
+        overflow: hidden;
+    }
+
+
+    #schedulesTableBody td .person .meta .name {
+        display: block;
+
+        font-size: 0.71875rem;
+        font-weight: 600;
+
+        color: rgb(39 39 42);
+
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 100%;
+    }
+
+
+    .dark #schedulesTableBody td .person .meta .name {
+        color: rgb(244 244 245);
+    }
+
+
+    #schedulesTableBody td .person .meta .state {
+        display: block;
+
+        margin-top: 2px;
+
+        font-size: 0.625rem;
+
+        color: rgb(113 113 122);
+
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+
+    .dark #schedulesTableBody td .person .meta .state {
+        color: rgb(161 161 170);
+    }
+
+
+    /* Dimmed person */
+
+    #schedulesTableBody td .person--dim {
+        opacity: 0.5;
+    }
+
+
+    #schedulesTableBody td .person--dim .initials,
+    #schedulesTableBody td .person--dim .avatar {
+        background: rgb(228 228 231);
+        color: rgb(161 161 170);
+    }
+
+
+    .dark #schedulesTableBody td .person--dim .initials,
+    .dark #schedulesTableBody td .person--dim .avatar {
+        background: rgba(63, 63, 70, 0.6);
+        color: rgb(113 113 122);
+    }
+
+
+    /* Empty values */
+
+    #schedulesTableBody td .empty,
+    #schedulesTableBody td em {
+        color: rgb(161 161 170);
+        font-style: normal;
+    }
+
+
+    /* =========================================================
+   ROTATION COLUMN
+   ========================================================= */
+
+    #schedulesTableBody td .rotation-chip {
+        display: inline-flex;
+
+        align-items: center;
+        gap: 5px;
+
+        max-width: 100%;
+        width: auto;
+        min-width: 0;
+
+        padding: 4px 8px;
+
+        border-radius: 7px;
+
+        background: rgb(244 244 245);
+
+        color: rgb(63 63 70);
+
+        font-size: 0.65625rem;
+        font-weight: 600;
+
+        white-space: nowrap;
+
+        border: 1px solid rgb(228 228 231);
+
+        overflow: hidden;
+        text-overflow: ellipsis;
+        flex-shrink: 1;
+    }
+
+
+    .dark #schedulesTableBody td .rotation-chip {
+        background: rgba(63, 63, 70, 0.5);
+
+        color: rgb(212 212 216);
+
+        border-color: rgba(82, 82, 91, 0.65);
+    }
+
+
+    #schedulesTableBody td .rotation-chip svg {
+        width: 11px;
+        height: 11px;
+
+        opacity: 0.7;
+
+        flex-shrink: 0;
+    }
+
+
+    /* =========================================================
+   DURATION COLUMN
+   ========================================================= */
+
+    #schedulesTableBody td:nth-child(5) {
+        text-align: right;
+    }
+
+
+    #schedulesTableBody td .duration {
+        display: block;
+
+        text-align: right;
+
+        font-variant-numeric: tabular-nums;
+
+        font-weight: 650;
+        font-size: 0.75rem;
+
+        color: rgb(24 24 27);
+
+        white-space: nowrap;
+    }
+
+
+    .dark #schedulesTableBody td .duration {
+        color: rgb(244 244 245);
+    }
+
+
+    #schedulesTableBody td .duration.negative {
+        color: rgb(161 161 170);
+        font-weight: 400;
+    }
+
+
+    #schedulesTableBody td .duration .duration-unit {
+        font-size: 0.7em;
+
+        font-weight: 400;
+
+        color: rgb(161 161 170);
+
+        margin-left: 2px;
+    }
+
+
+    #schedulesTableBody td .duration-sub {
+        display: block;
+
+        margin-top: 2px;
+
+        text-align: right;
+
+        font-size: 0.6rem;
+
+        color: rgb(161 161 170);
+
+        white-space: nowrap;
+    }
+
+
+    /* =========================================================
+   STATUS COLUMN
+   ========================================================= */
+
+    .status-pill {
+        display: inline-flex;
+
+        align-items: center;
+        gap: 6px;
+
+        padding: 4px 9px;
+
+        border-radius: 9999px;
+
+        font-size: 0.65625rem;
+        font-weight: 650;
+
+        line-height: 1.2;
+
+        white-space: nowrap;
+
+        border: 1px solid transparent;
+    }
+
+
+    .status-pill::before {
+        content: '';
+
+        width: 6px;
+        height: 6px;
+
+        border-radius: 9999px;
+
+        background: currentColor;
+
+        flex-shrink: 0;
+    }
+
+
+    /* Active */
+
+    .status-pill.pill-active {
+        color: rgb(21 128 61);
+
+        background: rgba(34, 197, 94, 0.1);
+
+        border-color: rgba(34, 197, 94, 0.22);
+    }
+
+
+    .dark .status-pill.pill-active {
+        color: rgb(74 222 128);
+
+        background: rgba(20, 83, 45, 0.4);
+
+        border-color: rgba(34, 197, 94, 0.28);
+    }
+
+
+    /* Paused */
+
+    .status-pill.pill-paused {
+        color: rgb(180 83 9);
+
+        background: rgba(245, 158, 11, 0.1);
+
+        border-color: rgba(245, 158, 11, 0.22);
+    }
+
+
+    .dark .status-pill.pill-paused {
+        color: rgb(252 211 77);
+
+        background: rgba(120, 53, 15, 0.4);
+
+        border-color: rgba(245, 158, 11, 0.3);
+    }
+
+
+    /* Ended / Locked */
+
+    .status-pill.pill-ended,
+    .status-pill.pill-locked {
+        color: rgb(82 82 91);
+
+        background: rgb(244 244 245);
+
+        border-color: rgb(228 228 231);
+    }
+
+
+    .dark .status-pill.pill-ended,
+    .dark .status-pill.pill-locked {
+        color: rgb(161 161 170);
+
+        background: rgba(63, 63, 70, 0.45);
+
+        border-color: rgba(82, 82, 91, 0.6);
+    }
+
+
+    /* =========================================================
+   ACTIONS
+   ========================================================= */
+
+    #schedulesTableBody td:last-child {
+        text-align: right;
+    }
+
+
+    #schedulesTableBody td .row-actions {
+        display: inline-flex;
+
+        align-items: center;
+        justify-content: flex-end;
+
+        gap: 4px;
+
+        flex-wrap: nowrap;
+        width: auto;
+        min-width: 0;
+        max-width: 100%;
+        margin-left: auto;
+        overflow: hidden;
+    }
+
+
+    #schedulesTableBody td .row-actions button,
+    #schedulesTableBody td .row-actions a {
+        display: inline-flex;
+
+        align-items: center;
+        justify-content: center;
+
+        width: 1.75rem;
+        height: 1.75rem;
+
+        padding: 0;
+
+        border-radius: 7px;
+
+        border: 1px solid transparent;
+
+        background: transparent;
+
+        color: rgb(113 113 122);
+
+        cursor: pointer;
+
+        transition:
+            background-color 120ms ease,
+            border-color 120ms ease,
+            color 120ms ease,
+            transform 120ms ease;
+    }
+
+
+    #schedulesTableBody td .row-actions button:hover,
+    #schedulesTableBody td .row-actions a:hover {
+        background: rgb(244 244 245);
+
+        border-color: rgb(228 228 231);
+
+        color: rgb(24 24 27);
+
+        transform: translateY(-1px);
+    }
+
+
+    #schedulesTableBody td .row-actions button:active,
+    #schedulesTableBody td .row-actions a:active {
+        transform: translateY(0);
+    }
+
+
+    #schedulesTableBody td .row-actions button:focus-visible,
+    #schedulesTableBody td .row-actions a:focus-visible {
+        outline: 2px solid rgba(249, 115, 22, 0.5);
+        outline-offset: 1px;
+    }
+
+
+    /* Dark actions */
+
+    .dark #schedulesTableBody td .row-actions button,
+    .dark #schedulesTableBody td .row-actions a {
+        color: rgb(161 161 170);
+    }
+
+
+    .dark #schedulesTableBody td .row-actions button:hover,
+    .dark #schedulesTableBody td .row-actions a:hover {
+        background: rgba(63, 63, 70, 0.65);
+
+        border-color: rgb(82 82 91);
+
+        color: rgb(244 244 245);
+    }
+
+
+    /* Action types */
+
+    #schedulesTableBody td .action-btn--default {
+        color: rgb(113 113 122);
+    }
+
+
+    #schedulesTableBody td .action-btn--success {
+        color: rgb(21 128 61);
+    }
+
+
+    #schedulesTableBody td .action-btn--success:hover {
+        background: rgba(34, 197, 94, 0.1);
+
+        border-color: rgba(34, 197, 94, 0.25);
+    }
+
+
+    #schedulesTableBody td .action-btn--danger {
+        color: rgb(190 24 93);
+    }
+
+
+    #schedulesTableBody td .action-btn--danger:hover {
+        background: rgba(244, 63, 94, 0.1);
+
+        border-color: rgba(244, 63, 94, 0.25);
+
+        color: rgb(225 29 72);
+    }
+
+
+    .dark #schedulesTableBody td .action-btn--success {
+        color: rgb(74 222 128);
+    }
+
+
+    .dark #schedulesTableBody td .action-btn--danger {
+        color: rgb(251 113 133);
+    }
+
+
+    /* =========================================================
+   PAGINATION
+   ========================================================= */
+
+    #schedulePaginationContainer {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+    }
+
+
+    #schedulePaginationContainer button {
+        min-width: 1.75rem;
+        height: 1.75rem;
+
+        padding: 0 0.5rem;
+
+        font-size: 0.6875rem;
+        font-weight: 500;
+
+        border-radius: 7px;
+
+        border: 1px solid rgb(228 228 231);
+
+        background: white;
+
+        color: rgb(82 82 91);
+
+        cursor: pointer;
+
+        transition:
+            background-color 120ms ease,
+            border-color 120ms ease,
+            color 120ms ease;
+    }
+
+
+    #schedulePaginationContainer button:hover:not(:disabled) {
+        background: rgb(250 250 250);
+
+        border-color: rgb(212 212 216);
+    }
+
+
+    #schedulePaginationContainer button:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+    }
+
+
+    .dark #schedulePaginationContainer button {
+        background: rgb(24 24 27);
+
+        border-color: rgb(63 63 70);
+
+        color: rgb(228 228 231);
+    }
+
+
+    .dark #schedulePaginationContainer button:hover:not(:disabled) {
+        background: rgb(39 39 42);
+
+        border-color: rgb(82 82 91);
+    }
+
+
+    /* Current page */
+
+    #schedulePaginationContainer button[aria-current="page"],
+    #schedulePaginationContainer button.active {
+        background:
+            linear-gradient(180deg,
+                #f97316,
+                #ea580c);
+
+        border-color: #c2410c;
+
+        color: #fff;
+    }
+
+
+    #schedulePaginationContainer button[aria-current="page"]:hover,
+    #schedulePaginationContainer button.active:hover {
+        background:
+            linear-gradient(180deg,
+                #f97316,
+                #ea580c);
+
+        border-color: #c2410c;
+
+        color: #fff;
+    }
+
+
+    /* =========================================================
+   SCROLLBAR
+   ========================================================= */
+
+    .schedules-table-wrap {
+        scrollbar-width: thin;
+
+        scrollbar-color:
+            rgb(212 212 216) transparent;
+    }
+
+
+    .dark .schedules-table-wrap {
+        scrollbar-color:
+            rgb(63 63 70) transparent;
+    }
+
+
+    .schedules-table-wrap::-webkit-scrollbar {
+        width: 7px;
+        height: 7px;
+    }
+
+
+    .schedules-table-wrap::-webkit-scrollbar-track {
+        background: transparent;
+    }
+
+
+    .schedules-table-wrap::-webkit-scrollbar-thumb {
+        background: rgb(212 212 216);
+
+        border-radius: 9999px;
+    }
+
+
+    .dark .schedules-table-wrap::-webkit-scrollbar-thumb {
+        background: rgb(63 63 70);
+    }
+
+
+    /* =========================================================
+   RESPONSIVE
+   ========================================================= */
+
+    @media (max-width: 900px) {
+
+        #schedulesTable {
+            min-width: 850px;
+        }
+
+        .schedules-table-wrap {
+            overflow-x: auto;
+        }
+
+    }
+
+
+    @media (max-width: 640px) {
+
+        #schedulesTable {
+            min-width: 820px;
+        }
+
+        #schedulesTableBody td {
+            padding: 0.65rem 0.75rem;
+        }
+
+        #schedulesTableBody td:first-child {
+            padding-left: 0.875rem;
+        }
+
+        #schedulesTableBody td:last-child {
+            padding-right: 0.875rem;
+        }
+
+        #schedulesTableBody td .schedule-title {
+            font-size: 0.75rem;
+        }
+
+        #schedulesTableBody td .person .meta .name {
+            max-width: 7rem;
+        }
+
+        #schedulesTable th[data-sortable] .sort-icon {
+            font-size: 0.55rem;
+        }
+
+    }
+</style>
+
+<script>
+  (function () {
+    'use strict';
+
+    if (window.__schedulesTableComponentReady) return;
+    window.__schedulesTableComponentReady = true;
+
+    var state = {
+      schedules: [],
+      filtered: [],
+      page: 1,
+      pageSize: 8,
+      filter: 'active',
+      sortKey: 'name',
+      sortDir: 'asc',
+      search: ''
+    };
+
+    function getCsrfToken() {
+      var meta = document.querySelector('meta[name="csrf-token"]');
+      if (meta) return meta.getAttribute('content');
+      return '';
+    }
+
+    function escapeHtml(value) {
+      return String(value == null ? '' : value).replace(/[&<>"']/g, function (char) {
+        var map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+        return map[char] || char;
+      });
+    }
+
+    function initialsFromName(name) {
+      if (!name) return 'N';
+      var parts = name.trim().split(/\s+/).filter(Boolean);
+      if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+      return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+    }
+
+    function labelForUser(user) {
+      if (!user) return 'Unassigned';
+      if (typeof user === 'string') return user;
+      return user.full_name || user.username || user.name || 'Unassigned';
+    }
+
+    function formatPersonCell(member, fallbackLabel, dimmed) {
+      if (!member || !member.user) {
+        return '<span class="person person--dim"><span class="avatar">--</span><span class="meta"><span class="name">' + escapeHtml(fallbackLabel || 'Unassigned') + '</span><span class="state">Unassigned</span></span></span>';
+      }
+
+      var user = member.user || {};
+      var name = labelForUser(user);
+      var statusText = member.order ? 'Rotation #' + member.order : member.duration_days ? 'Duration ' + member.duration_days + 'd' : 'Scheduled';
+      var avatar = '<span class="initials" title="' + escapeHtml(name) + '">' + escapeHtml(initialsFromName(name)) + '</span>';
+
+      return '<span class="person' + (dimmed ? ' person--dim' : '') + '">' + avatar + '<span class="meta"><span class="name">' + escapeHtml(name) + '</span><span class="state">' + escapeHtml(statusText) + '</span></span></span>';
+    }
+
+    function renderStatusPill(status) {
+      var normalized = (status || 'active').toString().toLowerCase();
+      var label = normalized === 'paused' ? 'Paused' : (normalized === 'inactive' || normalized === 'ended' || normalized === 'locked' ? 'Ended' : 'Active');
+      var className = normalized === 'paused' ? 'pill-paused' : (normalized === 'inactive' || normalized === 'ended' || normalized === 'locked' ? 'pill-ended' : 'pill-active');
+      return '<span class="status-pill ' + className + '">' + escapeHtml(label) + '</span>';
+    }
+
+    function renderRotationChip(schedule) {
+      var current = schedule && schedule.current_member && schedule.current_member.user ? schedule.current_member.user : null;
+      var next = schedule && schedule.next_member && schedule.next_member.user ? schedule.next_member.user : null;
+      var nextLabel = next ? labelForUser(next) : 'Awaiting profile';
+      return '<span class="rotation-chip" title="Current: ' + escapeHtml(current ? labelForUser(current) : 'Unassigned') + ' / Next: ' + escapeHtml(nextLabel) + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3h5v5M8 3H3v5M21 16v5h-5M3 16v5h5"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg><span>' + escapeHtml(nextLabel) + '</span></span>';
+    }
+
+    function formatDuration(schedule) {
+      var duration = schedule.duration_days || schedule.length_days || schedule.duration || 0;
+      if (duration === null || typeof duration === 'undefined' || duration === '') return '<span class="duration negative">—</span>';
+      var isNegative = Number(duration) < 0;
+      return '<span class="duration' + (isNegative ? ' negative' : '') + '">' + escapeHtml(String(Math.abs(duration))) + '<span class="duration-unit">d</span></span>' + '<span class="duration-sub">' + escapeHtml(schedule.next_rotation_date ? 'Next ' + schedule.next_rotation_date : 'Flexible') + '</span>';
+    }
+
+        function buildActionButtons(schedule) {
+            var disabledDelete = schedule.is_completed ? ' disabled aria-disabled="true"' : '';
+            var deleteTitle = schedule.is_completed ? 'Cannot delete completed schedule' : 'Delete schedule';
+            return '<div class="row-actions">' +
+                '<button type="button" class="action-btn--default" data-schedule-action="export" data-schedule-id="' + escapeHtml(schedule.id) + '" title="Export schedule" aria-label="Export schedule">' +
+                '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>' +
+                '</button>' +
+                '<button type="button" class="action-btn--success" data-schedule-action="edit" data-schedule-id="' + escapeHtml(schedule.id) + '" title="Edit schedule" aria-label="Edit schedule">' +
+                '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 113 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>' +
+                '</button>' +
+                '<button type="button" class="action-btn--danger" data-schedule-action="delete" data-schedule-id="' + escapeHtml(schedule.id) + '" title="' + escapeHtml(deleteTitle) + '" aria-label="Delete schedule"' + disabledDelete + '>' +
+                '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>' +
+                '</button>' +
+                '</div>';
+        }
+
+    function updateSummary() {
+      var summary = document.getElementById('scheduleSummaryText');
+      if (!summary) return;
+      summary.textContent = state.filtered.length ? ((state.page - 1) * state.pageSize + 1) + '-' + Math.min(state.page * state.pageSize, state.filtered.length) + ' of ' + state.filtered.length + ' schedules' : '0 of 0 schedules';
+    }
+
+    function renderPagination() {
+      var container = document.getElementById('schedulePaginationContainer');
+      if (!container) return;
+
+      var totalPages = Math.max(1, Math.ceil(state.filtered.length / state.pageSize));
+      state.page = Math.min(state.page, totalPages);
+
+      var buttons = [];
+      buttons.push('<button type="button" ' + (state.page === 1 ? 'disabled' : '') + ' data-page="prev" aria-label="Previous page">‹</button>');
+
+      for (var i = 1; i <= totalPages; i++) {
+        buttons.push('<button type="button" data-page="' + i + '" ' + (i === state.page ? 'aria-current="page" class="active"' : '') + '>' + i + '</button>');
+      }
+
+      buttons.push('<button type="button" ' + (state.page === totalPages ? 'disabled' : '') + ' data-page="next" aria-label="Next page">›</button>');
+      container.innerHTML = buttons.join('');
+
+      container.querySelectorAll('button[data-page]').forEach(function (button) {
+        button.addEventListener('click', function () {
+          var pageValue = button.getAttribute('data-page');
+          if (pageValue === 'prev') state.page = Math.max(1, state.page - 1);
+          else if (pageValue === 'next') state.page = Math.min(totalPages, state.page + 1);
+          else state.page = Number(pageValue);
+          renderScheduleTable();
+        });
+      });
+    }
+
+        function normalizeSchedule(schedule) {
+            var item = schedule || {};
+            var current = item.current_member || {};
+            var next = item.next_member || {};
+            // Determine status: completed -> ended, inactive/paused -> paused, else active
+            var status = 'active';
+            if (item.is_completed) status = 'ended';
+            else if (item.is_active === false) status = 'paused';
+            return {
+                id: item.id,
+                name: item.name || 'Untitled schedule',
+                description: item.description || 'No description',
+                is_active: item.is_active !== false,
+                is_completed: !!item.is_completed,
+                status: status,
+                current_member: current,
+                next_member: next,
+                duration_days: item.duration_days || item.member_count || 0,
+                next_rotation_date: item.next_rotation_date || null,
+                raw: item
+            };
+        }
+
+    function applyFiltersAndSort() {
+      var rows = state.schedules.map(normalizeSchedule);
+
+      if (state.filter !== 'all') {
+        rows = rows.filter(function (s) {
+          return state.filter === 'active' ? s.is_active : !s.is_active;
+        });
+      }
+
+      if (state.search) {
+        var q = state.search.toLowerCase();
+        rows = rows.filter(function (s) {
+          return (s.name || '').toLowerCase().indexOf(q) !== -1 || (s.description || '').toLowerCase().indexOf(q) !== -1 || (s.current_member && s.current_member.user && (s.current_member.user.full_name || s.current_member.user.username || '').toLowerCase().indexOf(q) !== -1) || (s.next_member && s.next_member.user && (s.next_member.user.full_name || s.next_member.user.username || '').toLowerCase().indexOf(q) !== -1);
+        });
+      }
+
+      rows.sort(function (a, b) {
+        var av = a[state.sortKey] == null ? '' : a[state.sortKey];
+        var bv = b[state.sortKey] == null ? '' : b[state.sortKey];
+
+        if (state.sortKey === 'duration') {
+          av = Number(a.duration_days || 0);
+          bv = Number(b.duration_days || 0);
+        }
+
+        if (typeof av === 'string') av = av.toLowerCase();
+        if (typeof bv === 'string') bv = bv.toLowerCase();
+
+        if (av < bv) return state.sortDir === 'asc' ? -1 : 1;
+        if (av > bv) return state.sortDir === 'asc' ? 1 : -1;
+        return 0;
+      });
+
+      state.filtered = rows;
+      state.page = 1;
+      renderScheduleTable();
+    }
+
+    function renderScheduleTable() {
+      var tbody = document.getElementById('schedulesTableBody');
+      if (!tbody) return;
+
+      if (!state.filtered.length) {
+        tbody.innerHTML = '<tr><td colspan="7" class="px-4 py-12 text-center"><div class="inline-flex items-center gap-2 text-zinc-400 dark:text-zinc-500"><span class="inline-block h-3.5 w-3.5 rounded-full border-2 border-zinc-300 dark:border-zinc-600 border-t-orange-500 animate-spin"></span><span class="text-xs font-medium">No schedules found</span></div></td></tr>';
+        updateSummary();
+        renderPagination();
+        return;
+      }
+
+      var totalPages = Math.max(1, Math.ceil(state.filtered.length / state.pageSize));
+      state.page = Math.min(state.page, totalPages);
+      var start = (state.page - 1) * state.pageSize;
+      var pageItems = state.filtered.slice(start, start + state.pageSize);
+
+      tbody.innerHTML = pageItems.map(function (schedule) {
+        var current = schedule.current_member && schedule.current_member.user ? schedule.current_member.user : null;
+        var next = schedule.next_member && schedule.next_member.user ? schedule.next_member.user : null;
+        var currentCell = formatPersonCell(schedule.current_member, 'No current officer', false);
+        var nextCell = formatPersonCell(schedule.next_member, 'Pending', false);
+
+        return '<tr>' +
+          '<td class="schedule-cell--name"><span class="schedule-title">' + escapeHtml(schedule.name) + '</span><span class="schedule-subtitle">' + escapeHtml(schedule.description) + '</span></td>' +
+          '<td class="schedule-cell--current">' + currentCell + '</td>' +
+          '<td class="schedule-cell--next">' + nextCell + '</td>' +
+          '<td class="schedule-cell--rotation">' + renderRotationChip(schedule) + '</td>' +
+          '<td class="schedule-cell--duration">' + formatDuration(schedule) + '</td>' +
+          '<td class="schedule-cell--status">' + renderStatusPill(schedule.status) + '</td>' +
+          '<td class="schedule-cell--actions">' + buildActionButtons(schedule) + '</td>' +
+          '</tr>';
+      }).join('');
+
+      updateSummary();
+      renderPagination();
+    }
+
+    function bindSortHeaders() {
+      var headers = document.querySelectorAll('#schedulesTable th[data-sortable]');
+      headers.forEach(function (header) {
+        header.addEventListener('click', function () {
+          var key = header.getAttribute('data-col');
+          if (!key) return;
+
+          if (state.sortKey === key) {
+            state.sortDir = state.sortDir === 'asc' ? 'desc' : 'asc';
+          } else {
+            state.sortKey = key;
+            state.sortDir = key === 'name' ? 'asc' : 'desc';
+          }
+
+          headers.forEach(function (cell) {
+            cell.setAttribute('aria-sort', cell === header ? (state.sortDir === 'asc' ? 'ascending' : 'descending') : 'none');
+          });
+
+          applyFiltersAndSort();
+        });
+      });
+    }
+
+    function bindControls() {
+      var filterSelect = document.getElementById('scheduleStatusFilter');
+      var searchInput = document.getElementById('scheduleSearchInput');
+
+      if (filterSelect) {
+        filterSelect.addEventListener('change', function () {
+          state.filter = filterSelect.value || 'active';
+          applyFiltersAndSort();
+        });
+      }
+
+      if (searchInput) {
+        searchInput.addEventListener('input', function () {
+          state.search = searchInput.value || '';
+          applyFiltersAndSort();
+        });
+      }
+
+      bindSortHeaders();
+    }
+
+    function fetchSchedules() {
+      var tbody = document.getElementById('schedulesTableBody');
+      if (tbody) {
+        tbody.innerHTML = '<tr><td colspan="7" class="px-4 py-12 text-center"><div class="inline-flex items-center gap-2 text-zinc-400 dark:text-zinc-500"><span class="inline-block h-3.5 w-3.5 rounded-full border-2 border-zinc-300 dark:border-zinc-600 border-t-orange-500 animate-spin"></span><span class="text-xs font-medium">Loading schedules…</span></div></td></tr>';
+      }
+
+      var url = '/vfmDigitalSystem/api/schedules/';
+      var params = [];
+      if (state.filter && state.filter !== 'all') params.push('status=' + encodeURIComponent(state.filter));
+      if (params.length) url += '?' + params.join('&');
+
+      return fetch(url, {
+        credentials: 'same-origin',
+        headers: { 'Accept': 'application/json', 'X-CSRFToken': getCsrfToken() }
+      }).then(function (response) {
+        if (!response.ok) {
+          throw new Error('HTTP ' + response.status);
+        }
+        return response.json();
+      }).then(function (data) {
+        var entries = Array.isArray(data.schedules) ? data.schedules : [];
+        state.schedules = entries;
+        applyFiltersAndSort();
+        window.__scheduleTableData = entries;
+        return entries;
+      }).catch(function (error) {
+        console.error('[SchedulesTable] Failed to load schedules:', error);
+        if (tbody) {
+          tbody.innerHTML = '<tr><td colspan="7" class="px-4 py-12 text-center"><div class="inline-flex items-center gap-2 text-red-500"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg><span class="text-xs font-medium">Unable to load schedules</span></div></td></tr>';
+        }
+      });
+    }
+
+        function initTableActions() {
+            var pendingDeleteId = null;
+
+            document.addEventListener('click', function (event) {
+                var button = event.target.closest('[data-schedule-action]');
+                if (!button) return;
+                var action = button.getAttribute('data-schedule-action');
+                var scheduleId = button.getAttribute('data-schedule-id');
+
+                if (action === 'export') {
+                    var url = '/vfmDigitalSystem/schedules/export/excel/';
+                    if (scheduleId) url += '?schedule_id=' + encodeURIComponent(scheduleId);
+                    window.location.href = url;
+                    return;
+                }
+
+                if (action === 'edit') {
+                    window.dispatchEvent(new CustomEvent('schedule-table-edit', { detail: { scheduleId: scheduleId } }));
+                    return;
+                }
+
+                if (action === 'delete') {
+                    var modal = document.getElementById('scheduleDeleteModal');
+                    var msg = document.getElementById('scheduleDeleteModalMessage');
+                    if (!modal || !msg) return;
+
+                    pendingDeleteId = scheduleId;
+                    msg.textContent = 'Are you sure you want to move this schedule to trash? This action cannot be undone for active schedules.';
+                    modal.classList.remove('hidden');
+
+                    var cancel = document.getElementById('scheduleDeleteCancel');
+                    var confirm = document.getElementById('scheduleDeleteConfirm');
+
+                    function cleanup() {
+                        if (cancel) cancel.removeEventListener('click', onCancel);
+                        if (confirm) confirm.removeEventListener('click', onConfirm);
+                        modal.classList.add('hidden');
+                        pendingDeleteId = null;
+                    }
+
+                    function onCancel() { cleanup(); }
+
+                    function onConfirm() {
+                        if (!pendingDeleteId) { cleanup(); return; }
+                        var apiUrl = '/vfmDigitalSystem/api/schedules/' + encodeURIComponent(pendingDeleteId) + '/delete/';
+                        fetch(apiUrl, {
+                            method: 'POST',
+                            credentials: 'same-origin',
+                            headers: {
+                                'Accept': 'application/json',
+                                'Content-Type': 'application/json',
+                                'X-CSRFToken': getCsrfToken()
+                            }
+                        }).then(function (resp) {
+                            return resp.json().then(function (data) { return { ok: resp.ok, status: resp.status, body: data }; });
+                        }).then(function (result) {
+                            if (result.ok && result.body && result.body.success) {
+                                try { if (window.toast) window.toast(result.body.message || 'Schedule moved to trash', true); } catch (e) { console.log(result.body.message); }
+                                window.dispatchEvent(new CustomEvent('schedule-data-changed'));
+                            } else {
+                                var err = (result.body && result.body.error) ? result.body.error : 'Unable to delete schedule';
+                                try { if (window.toast) window.toast(err, false); else alert(err); } catch (e) { alert(err); }
+                            }
+                        }).catch(function (err) {
+                            try { if (window.toast) window.toast('Network error deleting schedule', false); else alert('Network error deleting schedule'); } catch (e) { alert('Network error deleting schedule'); }
+                        }).finally(function () { cleanup(); });
+                    }
+
+                    if (cancel) cancel.addEventListener('click', onCancel);
+                    if (confirm) confirm.addEventListener('click', onConfirm);
+                }
+            });
+        }
+
+    function init() {
+      bindControls();
+      initTableActions();
+      fetchSchedules();
+
+      document.addEventListener('schedule-data-changed', function () {
+        fetchSchedules();
+      });
+    }
+
+    window.__scheduleTableRefresh = fetchSchedules;
+    window.__scheduleTableState = state;
+    document.addEventListener('DOMContentLoaded', init);
+  })();
+</script>

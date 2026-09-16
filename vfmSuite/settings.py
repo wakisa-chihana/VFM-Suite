@@ -1000,6 +1000,14 @@ CELERY_BEAT_SCHEDULE = {
         ),
         "schedule": 3600,
     },
+    "mark-completed-schedules": {
+        "task": (
+            "vfmDigitalSystem.tasks."
+            "mark_completed_schedules"
+        ),
+        # run hourly to detect schedules that have passed their end_date
+        "schedule": int(os.environ.get('MARK_COMPLETED_SCHEDULES_INTERVAL_SECONDS', '3600')),
+    },
 }
 
 

@@ -1,182 +1,534 @@
-<!-- CREATE SCHEDULE MODAL -->
-<div class="modal fade" id="createScheduleModal" tabindex="-1" aria-hidden="true" aria-labelledby="createScheduleModalTitle">
-  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable w-[min(92vw,1040px)] max-w-none">
-    <div class="modal-content overflow-hidden rounded-none border-2 border-zinc-300 bg-white text-zinc-800 shadow-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100">
-      <div class="flex items-start justify-between gap-4 border-b border-zinc-300 bg-zinc-100 px-4 py-3 dark:border-zinc-700 dark:bg-zinc-900">
-        <div class="flex min-w-0 items-start gap-3">
-          <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-none border border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-900/50 dark:bg-orange-950/30 dark:text-orange-300" aria-hidden="true">
-            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+<div class="modal" id="createScheduleModal" tabindex="-1" aria-hidden="true" aria-labelledby="createScheduleModalTitle"
+  data-modal-backdrop-static="false" data-modal-keyboard="true">
+  <div class="modal-dialog" id="createScheduleDialog">
+    <div class="modal-content flex flex-col overflow-clip rounded-xl bg-white shadow-2xl ring-1 ring-zinc-900/5 dark:bg-zinc-900 dark:ring-zinc-800 sm:rounded-2xl">
+
+      <header class="flex shrink-0 items-center justify-between gap-3 border-b border-zinc-100 px-4 py-3 dark:border-zinc-800 sm:gap-4 sm:px-6 sm:py-4">
+        <div class="flex min-w-0 items-center gap-3">
+          <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-orange-50 text-orange-600 ring-1 ring-inset ring-orange-200/70 dark:bg-orange-950/40 dark:text-orange-400 dark:ring-orange-900/50">
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <rect x="3" y="4" width="18" height="18" rx="2"/>
               <path d="M16 2v4M8 2v4M3 10h18M12 14v5M9.5 16.5h5"/>
             </svg>
           </div>
           <div class="min-w-0">
-            <h5 id="createScheduleModalTitle" class="m-0 text-base font-bold leading-6 text-zinc-900 dark:text-white">Create New Schedule</h5>
-            <p class="m-0 mt-1 max-w-3xl text-xs leading-5 text-zinc-500 dark:text-zinc-400">Configure the COB rotation pattern, coverage period, and ordered team sequence.</p>
+            <h5 id="createScheduleModalTitle" class="m-0 text-sm font-semibold tracking-tight text-zinc-900 dark:text-white sm:text-base">
+              Create New Schedule
+            </h5>
+            <p class="m-0 mt-0.5 hidden text-xs leading-5 text-zinc-500 dark:text-zinc-400 sm:block">
+              Configure the rotation pattern, coverage period, and ordered team sequence.
+            </p>
           </div>
         </div>
-        <button type="button" class="shrink-0 border-0 bg-transparent p-1 text-zinc-500 transition-colors hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-white" data-bs-dismiss="modal" aria-label="Close">
-          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M18 6 6 18M6 6l12 12"/>
-          </svg>
+        <button type="button"
+          class="shrink-0 rounded-lg p-1.5 text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+          data-modal-dismiss aria-label="Close">
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
         </button>
-      </div>
+      </header>
 
-      <form id="createScheduleForm">
+      <form id="createScheduleForm" class="flex min-h-0 flex-1 flex-col">
         {% csrf_token %}
-        <div class="create-schedule-scroll px-4 py-3 pr-3">
-          <div class="grid grid-cols-1 gap-3 xl:grid-cols-[0.95fr_1.15fr]">
-            <section class="rounded-none border border-zinc-300 bg-white p-3.5 dark:border-zinc-700 dark:bg-zinc-900" aria-labelledby="createScheduleBasicsTitle">
-              <div class="mb-3 border-b border-zinc-100 pb-2 dark:border-zinc-800">
-                <span class="text-[10px] font-extrabold uppercase tracking-[0.16em] text-orange-700 dark:text-orange-400">Step 1</span>
-                <h6 id="createScheduleBasicsTitle" class="m-0 mt-1 text-sm font-bold text-zinc-900 dark:text-white">Schedule details</h6>
-                <p class="m-0 mt-1 text-xs leading-5 text-zinc-500 dark:text-zinc-400">Name the schedule and define the active coverage window.</p>
-              </div>
+        <div class="cs-scroll-body flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">
 
-              <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
-                <div class="md:col-span-2">
-                  <label for="createScheduleName" class="mb-1.5 block text-xs font-semibold text-zinc-700 dark:text-zinc-300">Schedule Name <span class="text-red-600" aria-hidden="true">*</span></label>
-                  <input id="createScheduleName" type="text" name="name" class="w-full rounded-none border border-zinc-300 bg-white px-2.5 py-1.5 text-xs text-zinc-800 placeholder:text-zinc-400 focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500/20 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200" placeholder="e.g., Evening COB Duty" required>
-                </div>
+          <section aria-labelledby="secDetailsTitle">
+            <div class="mb-3 flex items-center gap-3 sm:mb-4">
+              <h6 id="secDetailsTitle" class="text-[11px] font-semibold uppercase tracking-[0.12em] text-zinc-500 dark:text-zinc-400">Schedule details</h6>
+              <div class="h-px flex-1 bg-zinc-200 dark:bg-zinc-800"></div>
+            </div>
 
-                <div>
-                  <label for="scheduleStartDate" class="mb-1.5 block text-xs font-semibold text-zinc-700 dark:text-zinc-300">Start Date <span class="text-red-600" aria-hidden="true">*</span></label>
-                  <input type="date" name="start_date" class="w-full rounded-none border border-zinc-300 bg-white px-2.5 py-1.5 text-xs text-zinc-800 focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500/20 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200" required id="scheduleStartDate">
-                  <small class="text-danger d-none mt-1 block text-[10px]" id="startDateError"></small>
-                </div>
-
-                <div>
-                  <label for="scheduleEndDate" class="mb-1.5 block text-xs font-semibold text-zinc-700 dark:text-zinc-300">End Date <span class="text-red-600" aria-hidden="true">*</span></label>
-                  <input type="date" name="end_date" class="w-full rounded-none border border-zinc-300 bg-white px-2.5 py-1.5 text-xs text-zinc-800 focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500/20 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200" required id="scheduleEndDate">
-                  <small class="text-danger d-none mt-1 block text-[10px]" id="endDateError"></small>
-                </div>
-
-                <div>
-                  <label for="modalRotationType" class="mb-1.5 block text-xs font-semibold text-zinc-700 dark:text-zinc-300">Rotation Type <span class="text-red-600" aria-hidden="true">*</span></label>
-                  <select class="w-full rounded-none border border-zinc-300 bg-white px-2.5 py-1.5 text-xs text-zinc-800 focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500/20 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200" name="rotation_type" id="modalRotationType" required>
-                    <option value="daily">Daily</option>
-                    <option value="weekly" selected>Weekly</option>
-                    <option value="biweekly">Bi-weekly</option>
-                    <option value="monthly">Monthly</option>
-                    <option value="custom">Custom Interval</option>
-                  </select>
-                </div>
-
-                <div id="modalCustomDays" style="display:none;">
-                  <label for="customDaysInput" class="mb-1.5 block text-xs font-semibold text-zinc-700 dark:text-zinc-300">Custom Days</label>
-                  <input type="number" name="rotation_interval" class="w-full rounded-none border border-zinc-300 bg-white px-2.5 py-1.5 text-xs text-zinc-800 focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500/20 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200" value="2" min="1" id="customDaysInput">
-                </div>
-
-                <div class="md:col-span-2">
-                  <label for="createScheduleDescription" class="mb-1.5 block text-xs font-semibold text-zinc-700 dark:text-zinc-300">Description</label>
-                  <textarea id="createScheduleDescription" name="description" class="w-full rounded-none border border-zinc-300 bg-white px-2.5 py-1.5 text-xs text-zinc-800 placeholder:text-zinc-400 focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500/20 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200" rows="3" placeholder="Optional operational notes for this schedule..."></textarea>
-                </div>
-              </div>
-            </section>
-
-            <section class="rounded-none border border-zinc-300 bg-white p-3.5 dark:border-zinc-700 dark:bg-zinc-900" aria-labelledby="createScheduleCoverageTitle">
-              <div class="mb-3 border-b border-zinc-100 pb-2 dark:border-zinc-800">
-                <span class="text-[10px] font-extrabold uppercase tracking-[0.16em] text-orange-700 dark:text-orange-400">Step 2</span>
-                <h6 id="createScheduleCoverageTitle" class="m-0 mt-1 text-sm font-bold text-zinc-900 dark:text-white">Coverage and sequence</h6>
-                <p class="m-0 mt-1 text-xs leading-5 text-zinc-500 dark:text-zinc-400">Select the EOD support officer and arrange the rotation order.</p>
+            <div class="grid grid-cols-1 gap-x-4 gap-y-3.5 sm:grid-cols-2 sm:gap-y-4">
+              <div>
+                <label for="createScheduleName" class="mb-1.5 block text-xs font-medium text-zinc-600 dark:text-zinc-400">Schedule name <span class="text-red-500">*</span></label>
+                <input id="createScheduleName" type="text" name="name" required
+                  class="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 placeholder-zinc-400 shadow-sm transition-colors focus:border-orange-500 focus:outline-none focus:ring-4 focus:ring-orange-500/10 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:placeholder-zinc-500"
+                  placeholder="e.g., Evening COB Duty">
               </div>
 
               <div>
-                <label for="eodSupportOfficerSelect" class="mb-1.5 block text-xs font-semibold text-zinc-700 dark:text-zinc-300">EOD Support - Officer Name <span class="text-red-600" aria-hidden="true">*</span></label>
-                <select id="eodSupportOfficerSelect" class="w-full rounded-none border border-zinc-300 bg-white px-2.5 py-1.5 text-xs text-zinc-800 focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500/20 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200" name="eod_support_officer" required>
-                  <option value="">Select one officer...</option>
+                <label for="modalRotationType" class="mb-1.5 block text-xs font-medium text-zinc-600 dark:text-zinc-400">Rotation type <span class="text-red-500">*</span></label>
+                <select name="rotation_type" id="modalRotationType" required
+                  class="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 shadow-sm transition-colors focus:border-orange-500 focus:outline-none focus:ring-4 focus:ring-orange-500/10 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100">
+                  <option value="daily">Daily</option>
+                  <option value="weekly" selected>Weekly</option>
+                  <option value="biweekly">Bi-weekly</option>
+                  <option value="monthly">Monthly</option>
+                  <option value="custom">Custom interval</option>
                 </select>
-                <small class="mt-1.5 block text-[11px] leading-4 text-zinc-500 dark:text-zinc-400">Choose one person only for the EOD support column.</small>
               </div>
 
-              <div class="mt-3 overflow-hidden rounded-none border border-zinc-300 bg-white dark:border-zinc-700 dark:bg-zinc-900">
-                <div class="flex items-start justify-between gap-4 border-b border-zinc-200 bg-gradient-to-r from-zinc-50 via-white to-orange-50/40 px-3 py-3 dark:border-zinc-700 dark:from-zinc-900 dark:via-zinc-900 dark:to-orange-950/20">
-                  <div class="flex min-w-0 items-start gap-2.5">
-                    <div class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-none border border-zinc-200 bg-white text-orange-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-orange-300" aria-hidden="true">
-                      <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
-                        <circle cx="9" cy="7" r="4"/>
-                        <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
-                        <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
-                      </svg>
+              <div>
+                <label for="scheduleStartDate" class="mb-1.5 block text-xs font-medium text-zinc-600 dark:text-zinc-400">Start date <span class="text-red-500">*</span></label>
+                <input type="date" name="start_date" id="scheduleStartDate" required
+                  class="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 shadow-sm transition-colors focus:border-orange-500 focus:outline-none focus:ring-4 focus:ring-orange-500/10 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100">
+                <small class="mt-1 hidden text-[10px] text-red-500" id="startDateError"></small>
+              </div>
+
+              <div>
+                <label for="scheduleEndDate" class="mb-1.5 block text-xs font-medium text-zinc-600 dark:text-zinc-400">End date <span class="text-red-500">*</span></label>
+                <input type="date" name="end_date" id="scheduleEndDate" required
+                  class="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 shadow-sm transition-colors focus:border-orange-500 focus:outline-none focus:ring-4 focus:ring-orange-500/10 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100">
+                <small class="mt-1 hidden text-[10px] text-red-500" id="endDateError"></small>
+              </div>
+
+              <div id="modalCustomDays" class="sm:col-span-2" style="display:none;">
+                <label for="customDaysInput" class="mb-1.5 block text-xs font-medium text-zinc-600 dark:text-zinc-400">Custom days</label>
+                <input type="number" name="rotation_interval" id="customDaysInput" value="2" min="1"
+                  class="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 shadow-sm transition-colors focus:border-orange-500 focus:outline-none focus:ring-4 focus:ring-orange-500/10 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100">
+              </div>
+
+              <div class="sm:col-span-2">
+                <label for="createScheduleDescription" class="mb-1.5 block text-xs font-medium text-zinc-600 dark:text-zinc-400">Description</label>
+                <textarea id="createScheduleDescription" name="description" rows="2"
+                  class="w-full resize-none rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 placeholder-zinc-400 shadow-sm transition-colors focus:border-orange-500 focus:outline-none focus:ring-4 focus:ring-orange-500/10 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:placeholder-zinc-500"
+                  placeholder="Optional operational notes for this schedule…"></textarea>
+              </div>
+            </div>
+          </section>
+
+          <section class="mt-6 sm:mt-7" aria-labelledby="secCoverageTitle">
+            <div class="mb-3 flex items-center gap-3 sm:mb-4">
+              <h6 id="secCoverageTitle" class="text-[11px] font-semibold uppercase tracking-[0.12em] text-zinc-500 dark:text-zinc-400">Coverage &amp; sequence</h6>
+              <div class="h-px flex-1 bg-zinc-200 dark:bg-zinc-800"></div>
+            </div>
+
+            <div>
+              <label for="eodSupportOfficerSelect" class="mb-1.5 block text-xs font-medium text-zinc-600 dark:text-zinc-400">
+                EOD support officer <span class="text-red-500">*</span>
+              </label>
+              <select id="eodSupportOfficerSelect" name="eod_support_officer" required
+                class="w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 shadow-sm transition-colors focus:border-orange-500 focus:outline-none focus:ring-4 focus:ring-orange-500/10 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100">
+                <option value="">Select one officer…</option>
+              </select>
+              <p class="mt-1.5 text-[11px] text-zinc-400 dark:text-zinc-500">Choose one person only for the EOD support column.</p>
+            </div>
+
+            <div class="mt-4 overflow-clip rounded-xl border border-zinc-200 dark:border-zinc-800 sm:mt-5">
+
+              <div class="sticky top-0 z-20 border-b border-zinc-100 bg-white/95 backdrop-blur-md dark:border-zinc-800 dark:bg-zinc-900/95">
+                <div class="flex items-start justify-between gap-3 px-3 pt-3 pb-2.5 sm:gap-4 sm:px-4 sm:pt-3.5">
+                  <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <h6 class="m-0 text-sm font-semibold text-zinc-900 dark:text-white">Team members sequence</h6>
+                      <span id="memberCountBadge"
+                        class="inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-zinc-100 px-1.5 text-[10px] font-semibold text-zinc-600 tabular-nums dark:bg-zinc-800 dark:text-zinc-300"
+                        aria-live="polite">0</span>
+                      <span class="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-emerald-700 ring-1 ring-inset ring-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-400 dark:ring-emerald-900/50">
+                        Authorized
+                      </span>
                     </div>
-                    <div class="min-w-0">
-                      <div class="flex flex-wrap items-center gap-2">
-                        <label class="block text-xs font-extrabold uppercase tracking-[0.16em] text-zinc-800 dark:text-zinc-200">Team Members Sequence</label>
-                        <span class="rounded-none border border-emerald-300 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-300">Authorized</span>
-                      </div>
-                      <p class="m-0 mt-1 max-w-2xl text-[11px] leading-4 text-zinc-500 dark:text-zinc-400">Only Digital System authorized users appear here. Order determines the generated rotation sequence.</p>
-                    </div>
+                    <p class="m-0 mt-0.5 hidden text-[11px] leading-4 text-zinc-500 dark:text-zinc-400 sm:block">
+                      Order determines the generated rotation. Each user can be assigned once.
+                    </p>
                   </div>
-                  <button class="shrink-0 rounded-none border border-zinc-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-zinc-700 transition-colors hover:border-orange-400 hover:text-orange-700 hover:bg-orange-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-orange-800 dark:hover:text-orange-300 dark:hover:bg-orange-950/30" id="addMember" type="button">
-                    <span class="mr-1 inline-block text-[10px] leading-none">+</span>Add Member
+                  <button class="btn-3d btn-3d-secondary btn-compact shrink-0" id="addMember" type="button">
+                    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                    <span class="hidden sm:inline">Add member</span>
+                    <span class="sm:hidden">Add</span>
                   </button>
                 </div>
 
-                <div id="memberSequence" class="create-member-scroll grid max-h-48 gap-2 overflow-x-auto overflow-y-scroll p-3 pr-2">
-                  <div class="member-row min-w-[30rem] grid grid-cols-[2rem_minmax(14rem,1fr)_6.75rem_2.25rem] items-center gap-2 border-b border-zinc-200 pb-2 last:border-b-0 last:pb-0 dark:border-zinc-800">
-                    <span class="member-index flex h-6 w-6 shrink-0 items-center justify-center rounded-none border border-zinc-300 bg-zinc-100 text-[11px] font-extrabold text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">1</span>
-                    <select class="min-h-9 min-w-0 rounded-none border border-zinc-300 bg-white px-2.5 py-1.5 text-xs text-zinc-800 focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500/20 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200" name="user[]">
-                      <option>Select team member...</option>
-                    </select>
-                    <div class="flex w-full items-center gap-1.5 shrink-0">
-                      <input type="number" name="duration_days[]" class="min-h-9 w-full rounded-none border border-zinc-300 bg-white px-2 py-1 text-center text-xs text-zinc-800 focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500/20 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200" value="7" min="1" aria-label="Duration in days">
-                      <span class="text-[11px] text-zinc-500 dark:text-zinc-400 whitespace-nowrap">days</span>
-                    </div>
-                    <button class="flex h-9 w-9 shrink-0 items-center justify-center rounded-none border border-red-300 bg-red-50 text-[11px] font-semibold text-red-700 transition-colors hover:border-red-400 hover:bg-red-100 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-300 dark:hover:bg-red-950/50" type="button" aria-label="Remove member">×</button>
-                  </div>
+                <div class="cs-grid-row px-2.5 pb-2 text-[10px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500 sm:px-3">
+                  <span class="text-center">#</span>
+                  <span>Team member</span>
+                  <span class="text-center">Duration</span>
+                  <span></span>
                 </div>
               </div>
 
-              <div class="mt-3 grid grid-cols-1 gap-2 md:grid-cols-3">
-                <label class="flex cursor-pointer items-start gap-2 rounded-none border border-zinc-300 bg-white p-3 dark:border-zinc-700 dark:bg-zinc-900">
-                  <input class="mt-0.5 accent-orange-600" type="checkbox" name="auto_rotate" checked>
-                  <span class="min-w-0">
-                    <strong class="block text-xs text-zinc-800 dark:text-zinc-200">Auto-Rotation</strong>
-                    <small class="mt-0.5 block text-[10px] leading-4 text-zinc-500 dark:text-zinc-400">Advance assignments automatically.</small>
-                  </span>
-                </label>
-                <label class="flex cursor-pointer items-start gap-2 rounded-none border border-zinc-300 bg-white p-3 dark:border-zinc-700 dark:bg-zinc-900">
-                  <input class="mt-0.5 accent-orange-600" type="checkbox" name="skip_weekends">
-                  <span class="min-w-0">
-                    <strong class="block text-xs text-zinc-800 dark:text-zinc-200">Skip Weekends</strong>
-                    <small class="mt-0.5 block text-[10px] leading-4 text-zinc-500 dark:text-zinc-400">Exclude Saturday and Sunday.</small>
-                  </span>
-                </label>
-                <label class="flex cursor-pointer items-start gap-2 rounded-none border border-zinc-300 bg-white p-3 dark:border-zinc-700 dark:bg-zinc-900">
-                  <input class="mt-0.5 accent-orange-600" type="checkbox" name="skip_holidays">
-                  <span class="min-w-0">
-                    <strong class="block text-xs text-zinc-800 dark:text-zinc-200">Skip Holidays</strong>
-                    <small class="mt-0.5 block text-[10px] leading-4 text-zinc-500 dark:text-zinc-400">Exclude configured public holidays.</small>
-                  </span>
-                </label>
-              </div>
-            </section>
-          </div>
+              <div id="memberSequence" class="create-member-scroll max-h-56 overflow-y-auto p-2 sm:max-h-64"></div>
+            </div>
+
+            <div class="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
+              <label class="flex cursor-pointer items-center gap-2.5 rounded-lg border border-zinc-200 bg-white px-3 py-2.5 transition-colors hover:border-zinc-300 hover:bg-zinc-50/60 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-zinc-700 dark:hover:bg-zinc-800/40">
+                <input class="h-3.5 w-3.5 shrink-0 rounded border-zinc-300 text-orange-600 focus:ring-orange-500 focus:ring-offset-0 dark:border-zinc-600 dark:bg-zinc-800" type="checkbox" name="auto_rotate" checked>
+                <span class="min-w-0">
+                  <span class="block text-xs font-medium text-zinc-800 dark:text-zinc-200">Auto-rotation</span>
+                  <span class="block text-[10px] text-zinc-500 dark:text-zinc-400">Advance automatically</span>
+                </span>
+              </label>
+              <label class="flex cursor-pointer items-center gap-2.5 rounded-lg border border-zinc-200 bg-white px-3 py-2.5 transition-colors hover:border-zinc-300 hover:bg-zinc-50/60 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-zinc-700 dark:hover:bg-zinc-800/40">
+                <input class="h-3.5 w-3.5 shrink-0 rounded border-zinc-300 text-orange-600 focus:ring-orange-500 focus:ring-offset-0 dark:border-zinc-600 dark:bg-zinc-800" type="checkbox" name="skip_weekends">
+                <span class="min-w-0">
+                  <span class="block text-xs font-medium text-zinc-800 dark:text-zinc-200">Skip weekends</span>
+                  <span class="block text-[10px] text-zinc-500 dark:text-zinc-400">Exclude Sat &amp; Sun</span>
+                </span>
+              </label>
+              <label class="flex cursor-pointer items-center gap-2.5 rounded-lg border border-zinc-200 bg-white px-3 py-2.5 transition-colors hover:border-zinc-300 hover:bg-zinc-50/60 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-zinc-700 dark:hover:bg-zinc-800/40">
+                <input class="h-3.5 w-3.5 shrink-0 rounded border-zinc-300 text-orange-600 focus:ring-orange-500 focus:ring-offset-0 dark:border-zinc-600 dark:bg-zinc-800" type="checkbox" name="skip_holidays">
+                <span class="min-w-0">
+                  <span class="block text-xs font-medium text-zinc-800 dark:text-zinc-200">Skip holidays</span>
+                  <span class="block text-[10px] text-zinc-500 dark:text-zinc-400">Exclude public holidays</span>
+                </span>
+              </label>
+            </div>
+          </section>
         </div>
 
-        <script>
-          // Ensure member selects are populated when modal opens
-          document.addEventListener('DOMContentLoaded', function() {
-            var createModal = document.getElementById('createScheduleModal');
-            if (!createModal) return;
-            createModal.addEventListener('show.bs.modal', function () {
-              if (window.scheduleManager && typeof window.scheduleManager.populateMemberSelects === 'function') {
-                window.scheduleManager.populateMemberSelects();
-              }
-            });
-            createModal.addEventListener('shown.bs.modal', function () {
-              var first = document.getElementById('createScheduleName');
-              if (first) first.focus();
-            });
-          });
-        </script>
+        <footer class="flex shrink-0 items-center justify-end gap-2 border-t border-zinc-100 bg-zinc-50/70 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] dark:border-zinc-800 dark:bg-zinc-900/60 sm:px-6">
+          <button type="button" class="btn-3d btn-3d-secondary btn-compact" data-modal-dismiss>Cancel</button>
+          <button type="submit" id="createScheduleSubmitBtn" class="btn-3d btn-3d-primary btn-compact">Create schedule</button>
+        </footer>
       </form>
-
-      <div class="flex items-center justify-end gap-2 border-t border-zinc-200 bg-zinc-50 px-4 py-3 dark:border-zinc-800 dark:bg-zinc-900">
-        <button type="button" class="min-w-28 rounded-none border border-zinc-300 bg-white px-4 py-1.5 text-xs font-semibold text-zinc-700 transition-colors hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800" data-bs-dismiss="modal">Cancel</button>
-        <button type="submit" form="createScheduleForm" class="min-w-36 rounded-none border border-orange-700 bg-orange-700 px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:border-orange-800 hover:bg-orange-800">Create Schedule</button>
-      </div>
     </div>
   </div>
 </div>
+
+<style>
+  #createScheduleDialog {
+    width: 100%;
+    margin: 0.5rem auto;
+    max-width: min(calc(100vw - 1rem), 1024px);
+  }
+  @media (min-width: 640px) {
+    #createScheduleDialog { margin: 1.75rem auto; max-width: min(92vw, 1024px); }
+  }
+  #createScheduleModal .modal-content {
+    max-height: calc(100vh - 1rem);
+    max-height: calc(100dvh - 1rem);
+  }
+  @media (min-width: 640px) {
+    #createScheduleModal .modal-content {
+      max-height: calc(100vh - 3.5rem);
+      max-height: calc(100dvh - 3.5rem);
+    }
+  }
+
+  #createScheduleModal .btn-3d.btn-compact {
+    padding: 0.375rem 0.75rem;
+    font-size: 12px;
+    line-height: 1.25rem;
+    min-width: 0;
+    width: auto;
+  }
+  @media (max-width: 639px) {
+    #createScheduleModal .btn-3d.btn-compact { padding: 0.4rem 0.7rem; }
+  }
+
+  .cs-scroll-body::-webkit-scrollbar,
+  .create-member-scroll::-webkit-scrollbar { width: 6px; }
+  .cs-scroll-body::-webkit-scrollbar-track,
+  .create-member-scroll::-webkit-scrollbar-track { background: transparent; }
+  .cs-scroll-body::-webkit-scrollbar-thumb,
+  .create-member-scroll::-webkit-scrollbar-thumb { background: #d4d4d8; border-radius: 9999px; }
+  .dark .cs-scroll-body::-webkit-scrollbar-thumb,
+  .dark .create-member-scroll::-webkit-scrollbar-thumb { background: #52525b; }
+  #memberSequence { scrollbar-gutter: stable; }
+
+  .cs-grid-row {
+    display: grid;
+    grid-template-columns: 1.75rem minmax(0, 1fr) 4.25rem 1.75rem;
+    align-items: center;
+    column-gap: 0.375rem;
+  }
+  @media (min-width: 640px) {
+    .cs-grid-row {
+      grid-template-columns: 2rem minmax(0, 1fr) 5.5rem 2rem;
+      column-gap: 0.5rem;
+    }
+  }
+
+  #memberSequence .member-row {
+    padding: 0.375rem 0.25rem;
+    border-radius: 0.5rem;
+    transition: background-color 120ms ease;
+  }
+  #memberSequence .member-row:hover { background-color: rgb(250 250 250); }
+  .dark #memberSequence .member-row:hover { background-color: rgba(39 39 42, 0.6); }
+  #memberSequence .member-row + .member-row {
+    border-top: 1px solid rgb(244 244 245);
+    margin-top: 0.125rem;
+    padding-top: 0.5rem;
+  }
+  .dark #memberSequence .member-row + .member-row { border-top-color: rgb(39 39 42); }
+
+  #memberSequence .member-row:focus-within {
+    background-color: rgba(251, 146, 60, 0.06);
+    box-shadow: inset 0 0 0 1px rgba(251, 146, 60, 0.2);
+  }
+  .dark #memberSequence .member-row:focus-within {
+    background-color: rgba(251, 146, 60, 0.08);
+    box-shadow: inset 0 0 0 1px rgba(251, 146, 60, 0.25);
+  }
+
+  @keyframes csRowIn {
+    from { opacity: 0; transform: translateY(-4px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  #memberSequence .member-row.cs-row-enter {
+    animation: csRowIn 200ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  #addMember:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  @media (max-width: 639px) {
+    #createScheduleModal input,
+    #createScheduleModal select,
+    #createScheduleModal textarea {
+      font-size: 16px;
+    }
+    #memberSequence input,
+    #memberSequence select {
+      font-size: 16px;
+      padding-top: 0.375rem;
+      padding-bottom: 0.375rem;
+    }
+  }
+</style>
+
+<script>
+  (function () {
+    'use strict';
+
+    function initCreateScheduleModal() {
+      var modalEl        = document.getElementById('createScheduleModal');
+      var memberSequence = document.getElementById('memberSequence');
+      var rotationSelect = document.getElementById('modalRotationType');
+      var customDaysWrap = document.getElementById('modalCustomDays');
+      var form           = document.getElementById('createScheduleForm');
+      var nameField      = document.getElementById('createScheduleName');
+      var startDateField = document.getElementById('scheduleStartDate');
+      var endDateField   = document.getElementById('scheduleEndDate');
+      var countBadge     = document.getElementById('memberCountBadge');
+
+      if (!modalEl || !memberSequence) return;
+      if (modalEl.dataset.csInit === '1') return;
+      modalEl.dataset.csInit = '1';
+
+      function esc(v) {
+        return String(v == null ? '' : v).replace(/[&<>"']/g, function (ch) {
+          return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch] || ch;
+        });
+      }
+      function getCachedUsers() {
+        return (window.__schedulePageCache && window.__schedulePageCache.users) || [];
+      }
+      function userLabel(u) {
+        var name  = u.full_name || u.username || u.name || ('User #' + u.id);
+        var email = u.email ? ' (' + u.email + ')' : '';
+        return name + email;
+      }
+
+      function getAllTakenIds(exceptSelect) {
+        var taken = [];
+        var eod = document.getElementById('eodSupportOfficerSelect');
+        if (eod && eod !== exceptSelect && eod.value) taken.push(String(eod.value));
+        memberSequence.querySelectorAll('.member-row select[name="user[]"]').forEach(function (sel) {
+          if (sel !== exceptSelect && sel.value) taken.push(String(sel.value));
+        });
+        return taken;
+      }
+
+      function buildFullOptions(sel, users, placeholder) {
+        var current = sel.value || '';
+        var html = '<option value="">' + esc(placeholder) + '</option>';
+        users.forEach(function (u) {
+          var idStr = String(u.id);
+          html += '<option value="' + esc(idStr) + '"' +
+                  (current === idStr ? ' selected' : '') + '>' +
+                  esc(userLabel(u)) + '</option>';
+        });
+        sel.innerHTML = html;
+        if (current && sel.querySelector('option[value="' + current + '"]')) {
+          sel.value = current;
+        }
+      }
+
+      function rebuildSelectOptions(sel, users, placeholder) {
+        var current = sel.value || '';
+        var taken = getAllTakenIds(sel);
+        var takenSet = Object.create(null);
+        taken.forEach(function (id) { takenSet[id] = true; });
+
+        var html = '<option value="">' + esc(placeholder) + '</option>';
+        users.forEach(function (u) {
+          var idStr = String(u.id);
+          if (takenSet[idStr]) return;
+          html += '<option value="' + esc(idStr) + '"' +
+                  (current === idStr ? ' selected' : '') + '>' +
+                  esc(userLabel(u)) + '</option>';
+        });
+        sel.innerHTML = html;
+        if (current && sel.querySelector('option[value="' + current + '"]')) {
+          sel.value = current;
+        }
+      }
+
+      function refreshAllSelects() {
+        var users = getCachedUsers();
+
+        var eod = document.getElementById('eodSupportOfficerSelect');
+        if (eod) buildFullOptions(eod, users, 'Select one officer…');
+
+        memberSequence.querySelectorAll('.member-row select[name="user[]"]').forEach(function (sel) {
+          rebuildSelectOptions(sel, users, 'Select team member…');
+        });
+
+        var addBtn = document.getElementById('addMember');
+        if (addBtn) {
+          var taken = getAllTakenIds(null);
+          var allTaken = users.length > 0 && users.every(function (u) {
+            return taken.indexOf(String(u.id)) !== -1;
+          });
+          addBtn.disabled = allTaken;
+          addBtn.title = allTaken ? 'All users are already assigned' : '';
+        }
+      }
+      window.__populateCreateScheduleSelects = refreshAllSelects;
+
+      function buildMemberRow(index, users) {
+        var row = document.createElement('div');
+        row.className = 'member-row cs-grid-row';
+        row.innerHTML =
+          '<span class="member-index mx-auto flex h-6 w-6 items-center justify-center rounded-full bg-zinc-100 text-[10px] font-bold text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400">' + index + '</span>' +
+          '<select name="user[]" class="min-w-0 w-full rounded-lg border border-zinc-200 bg-white px-2 py-1.5 text-xs text-zinc-900 shadow-sm transition-colors focus:border-orange-500 focus:outline-none focus:ring-4 focus:ring-orange-500/10 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 sm:px-2.5">' +
+            '<option value="">Select team member…</option>' +
+          '</select>' +
+          '<div class="flex items-center justify-center gap-1">' +
+            '<input type="number" name="duration_days[]" value="7" min="1" class="w-10 rounded-lg border border-zinc-200 bg-white px-1 py-1.5 text-center text-xs tabular-nums text-zinc-900 shadow-sm transition-colors focus:border-orange-500 focus:outline-none focus:ring-4 focus:ring-orange-500/10 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 sm:w-12 sm:px-1.5" aria-label="Duration in days">' +
+            '<span class="hidden text-[10px] font-medium text-zinc-500 dark:text-zinc-400 sm:inline">days</span>' +
+          '</div>' +
+          '<button type="button" data-remove-member class="group/rm mx-auto flex h-7 w-7 items-center justify-center rounded-md text-zinc-400 transition-all hover:bg-red-50 hover:text-red-600 hover:ring-1 hover:ring-inset hover:ring-red-200 active:scale-95 disabled:cursor-not-allowed disabled:opacity-25 disabled:hover:bg-transparent disabled:hover:text-zinc-400 disabled:hover:ring-0 dark:hover:bg-red-950/40 dark:hover:text-red-400 dark:hover:ring-red-900/50 dark:disabled:hover:text-zinc-400" aria-label="Remove member" title="Remove member">' +
+            '<svg class="h-3.5 w-3.5 transition-transform group-hover/rm:scale-110" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+              '<path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>' +
+              '<path d="M10 11v6M14 11v6"/>' +
+            '</svg>' +
+          '</button>';
+        return row;
+      }
+
+      function renumber() {
+        var rows = Array.prototype.slice.call(memberSequence.querySelectorAll('.member-row'));
+        rows.forEach(function (row, i) {
+          var badge = row.querySelector('.member-index');
+          if (badge) badge.textContent = String(i + 1);
+        });
+        var onlyOne = rows.length <= 1;
+        rows.forEach(function (row) {
+          var btn = row.querySelector('[data-remove-member]');
+          if (!btn) return;
+          btn.disabled = onlyOne;
+          btn.title = onlyOne ? 'At least one member is required' : 'Remove member';
+        });
+        if (countBadge) countBadge.textContent = String(rows.length);
+      }
+
+      function toggleCustomDays() {
+        if (!rotationSelect || !customDaysWrap) return;
+        customDaysWrap.style.display = rotationSelect.value === 'custom' ? 'block' : 'none';
+      }
+      if (rotationSelect) rotationSelect.onchange = toggleCustomDays;
+
+      if (startDateField && endDateField) {
+        startDateField.onchange = function () {
+          endDateField.min = startDateField.value || '';
+          if (endDateField.value && endDateField.value < startDateField.value) {
+            endDateField.value = startDateField.value;
+          }
+        };
+      }
+
+      function resetForm() {
+        if (form) form.reset();
+        var rows = memberSequence.querySelectorAll('.member-row');
+        rows.forEach(function (row, i) { if (i > 0) row.remove(); });
+        renumber();
+        toggleCustomDays();
+        refreshAllSelects();
+        var sErr = document.getElementById('startDateError');
+        var eErr = document.getElementById('endDateError');
+        if (sErr) sErr.classList.add('hidden');
+        if (eErr) eErr.classList.add('hidden');
+      }
+
+      modalEl.addEventListener('change', function (e) {
+        var t = e.target;
+        if (t.matches('#eodSupportOfficerSelect') ||
+            t.matches('#memberSequence select[name="user[]"]')) {
+          refreshAllSelects();
+        }
+      });
+
+      modalEl.addEventListener('shown.modal', function () {
+        refreshAllSelects();
+        toggleCustomDays();
+        if (nameField) setTimeout(function () { nameField.focus(); }, 60);
+      });
+      modalEl.addEventListener('hidden.modal', resetForm);
+
+      if (!memberSequence.querySelector('.member-row')) {
+        memberSequence.appendChild(buildMemberRow(1, getCachedUsers()));
+      }
+      renumber();
+      toggleCustomDays();
+      refreshAllSelects();
+
+      modalEl.__cs = {
+        buildRow: buildMemberRow,
+        renumber: renumber,
+        getUsers: getCachedUsers,
+        refresh:  refreshAllSelects,
+        seq:      memberSequence
+      };
+    }
+
+    if (!window.__csGlobalBound) {
+      window.__csGlobalBound = true;
+
+      document.addEventListener('click', function (e) {
+        var addBtn = e.target.closest && e.target.closest('#addMember');
+        if (!addBtn || addBtn.disabled) return;
+
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        e.stopPropagation();
+
+        var modal = addBtn.closest('#createScheduleModal');
+        if (!modal || !modal.__cs) return;
+
+        var now = Date.now();
+        if (modal.__cs.lastAdd && (now - modal.__cs.lastAdd) < 250) return;
+        modal.__cs.lastAdd = now;
+
+        var seq   = modal.__cs.seq;
+        var count = seq.querySelectorAll('.member-row').length;
+        var row   = modal.__cs.buildRow(count + 1, modal.__cs.getUsers());
+
+        row.classList.add('cs-row-enter');
+        seq.appendChild(row);
+        row.addEventListener('animationend', function () {
+          row.classList.remove('cs-row-enter');
+        }, { once: true });
+
+        modal.__cs.renumber();
+        modal.__cs.refresh();
+        row.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        var sel = row.querySelector('select');
+        if (sel) sel.focus({ preventScroll: true });
+      }, true);
+
+      document.addEventListener('click', function (e) {
+        var rmBtn = e.target.closest && e.target.closest('#memberSequence [data-remove-member]');
+        if (!rmBtn || rmBtn.disabled) return;
+        var modal = rmBtn.closest('#createScheduleModal');
+        if (!modal || !modal.__cs) return;
+        var seq = modal.__cs.seq;
+        if (seq.querySelectorAll('.member-row').length <= 1) return;
+        var row = rmBtn.closest('.member-row');
+        if (row) row.remove();
+        modal.__cs.renumber();
+        modal.__cs.refresh();
+      });
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initCreateScheduleModal);
+    } else {
+      initCreateScheduleModal();
+    }
+    window.__initCreateScheduleModal = initCreateScheduleModal;
+  })();
+</script>

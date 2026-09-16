@@ -1,0 +1,596 @@
+<style>
+  .override-confirm-overlay {
+    display: none; position: fixed; inset: 0; align-items: center; justify-content: center;
+    background: rgba(0,0,0,0.5); backdrop-filter: blur(14px) saturate(130%);
+    -webkit-backdrop-filter: blur(14px) saturate(130%);
+    z-index: 1080;
+  }
+  .override-confirm-overlay.open { display: flex; }
+  .override-confirm-modal { background: #fff; border-radius: 12px; padding: 24px; width: 100%; max-width: 520px; box-shadow: 0 18px 60px rgba(0,0,0,.28); animation: modalSlideIn 0.2s ease; }
+  .override-confirm-icon { width: 36px; height: 36px; border-radius: 50%; background: #fff4ec; display: flex; align-items: center; justify-content: center; color: #c2410c; flex-shrink: 0; }
+  .dark .override-confirm-icon { background: rgba(194,65,12,0.2); color: #fb923c; }
+  .override-confirm-btns { display: flex; gap: 10px; margin-top: 16px; }
+  .override-confirm-btns .btn { flex: 1; }
+
+  .swap-mode-btn { flex: 1; text-align: center; font-size: 0.75rem; padding: 6px 4px; cursor: pointer; border: none; background: transparent; color: #71717a; font-family: inherit; transition: background 0.15s, color 0.15s; }
+  .swap-mode-btn.active { background: rgba(234,88,12,0.1); color: #ea580c; font-weight: 600; }
+  .dark .swap-mode-btn { color: #a1a1aa; }
+  .dark .swap-mode-btn.active { background: rgba(234,88,12,0.2); color: #fb923c; }
+
+  .schedule-modal-body { padding: 0 !important; }
+  .schedule-modal-header { display:flex; align-items:flex-start; justify-content:space-between; gap:1rem; padding:1rem 1.125rem .875rem; border-bottom:1px solid #e4e4e7; background:linear-gradient(180deg,#fafafa,#fff); }
+  .dark .schedule-modal-header { border-bottom-color:#27272a; background:linear-gradient(180deg,#18181b,#18181b); }
+  .schedule-modal-title-row { display:flex; align-items:flex-start; gap:.75rem; min-width:0; }
+  .schedule-modal-icon { width:2.25rem; height:2.25rem; border-radius:.75rem; display:flex; align-items:center; justify-content:center; flex:0 0 auto; background:#fff7ed; color:#c2410c; border:1px solid #fed7aa; }
+  .dark .schedule-modal-icon { background:rgba(154,52,18,.24); color:#fb923c; border-color:rgba(251,146,60,.28); }
+  .schedule-modal-title { margin:0 0 .2rem; font-size:.95rem; line-height:1.25; font-weight:700; color:#18181b; }
+  .dark .schedule-modal-title { color:#fff; }
+  .schedule-modal-subtitle { margin:0; font-size:.75rem; line-height:1.45; color:#71717a; }
+  .dark .schedule-modal-subtitle { color:#a1a1aa; }
+  .schedule-modal-content { padding:1rem 1.125rem; }
+  .schedule-form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.75rem; }
+  .schedule-info-panel { display:flex; align-items:flex-start; gap:.5rem; border:1px solid #e4e4e7; background:#fafafa; border-radius:.75rem; padding:.65rem .75rem; }
+  .dark .schedule-info-panel { border-color:#3f3f46; background:#27272a; }
+  .schedule-modal-actions { display:flex; justify-content:flex-end; gap:.5rem; padding:.875rem 1.125rem 1rem; border-top:1px solid #e4e4e7; background:#fafafa; }
+  .dark .schedule-modal-actions { border-top-color:#27272a; background:#18181b; }
+  .schedule-modal-actions .btn-3d { min-width:7.5rem; }
+  .schedule-details-list { display:grid; grid-template-columns:1fr; gap:.625rem; }
+  .schedule-detail-row { display:grid; grid-template-columns:7rem minmax(0,1fr); align-items:start; gap:.75rem; padding:.65rem .75rem; border:1px solid #e4e4e7; border-radius:.75rem; background:#fff; }
+  .dark .schedule-detail-row { border-color:#27272a; background:#18181b; }
+  .schedule-detail-label { font-size:.625rem; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:#a1a1aa; }
+  .schedule-detail-value { min-width:0; font-size:.8125rem; color:#27272a; }
+  .dark .schedule-detail-value { color:#f4f4f5; }
+  @media (max-width: 640px) { .schedule-form-grid, .schedule-detail-row { grid-template-columns:1fr; } .schedule-modal-actions { flex-direction:column-reverse; } .schedule-modal-actions .btn-3d, .schedule-modal-actions .btn { width:100%; } }
+</style>
+
+<!-- ─── Override Modal ─────────────────────────────────────────────────────── -->
+<div class="modal" id="overrideModal" tabindex="-1" aria-labelledby="overrideModalTitle" aria-hidden="true"
+  data-modal-backdrop-static="false" data-modal-keyboard="true">
+  <div class="modal-dialog" style="max-width:620px;">
+    <div class="modal-content text-zinc-800 dark:text-zinc-200">
+      <div class="modal-body schedule-modal-body">
+        <div class="schedule-modal-header">
+          <div class="schedule-modal-title-row">
+            <div class="schedule-modal-icon">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
+                <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+              </svg>
+            </div>
+            <div class="min-w-0">
+              <h5 id="overrideModalTitle" class="schedule-modal-title">Temporary Override</h5>
+              <p class="schedule-modal-subtitle">Replace the scheduled assignee for a defined date range.</p>
+            </div>
+          </div>
+          <button type="button" class="modal-close-btn" data-modal-dismiss aria-label="Close">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+        <div class="schedule-modal-content">
+        <form id="overrideForm" class="space-y-3" novalidate>
+          <input type="hidden" name="override_id" id="overrideIdField" value="">
+          <input type="hidden" name="updated_at" id="overrideUpdatedAtField" value="">
+          <div>
+            <label class="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1" for="overrideScheduleSelect">Schedule</label>
+            <select id="overrideScheduleSelect" name="schedule" data-loading="true"
+              class="w-full text-xs border border-zinc-200 dark:border-zinc-700 rounded-md px-2.5 py-1.5 bg-white dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500/20">
+              <option value="">Loading schedules…</option>
+            </select>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1" for="overrideStartDate">From Date</label>
+              <input type="date" id="overrideStartDate" name="start_date"
+                class="w-full text-xs border border-zinc-200 dark:border-zinc-700 rounded-md px-2.5 py-1.5 bg-white dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500/20" required>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1" for="overrideEndDate">To Date</label>
+              <input type="date" id="overrideEndDate" name="end_date"
+                class="w-full text-xs border border-zinc-200 dark:border-zinc-700 rounded-md px-2.5 py-1.5 bg-white dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500/20" required>
+            </div>
+          </div>
+          <div id="overrideDateError" class="field-error-msg" role="alert">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+            <span>End date must be on or after the start date.</span>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1" for="overrideOriginalUser">Original User <span class="text-zinc-400 font-normal">(if applicable)</span></label>
+            <select id="overrideOriginalUser" name="original_user" data-loading="true"
+              class="w-full text-xs border border-zinc-200 dark:border-zinc-700 rounded-md px-2.5 py-1.5 bg-white dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500/20">
+              <option value="">Loading users…</option>
+            </select>
+            <p class="text-[0.625rem] text-zinc-500 dark:text-zinc-400 mt-1" id="overrideCoverageHint">Select a schedule and date range to identify covered user(s).</p>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1" for="overrideReplacementUser">Replacement User</label>
+            <select id="overrideReplacementUser" name="replacement_user" data-loading="true"
+              class="w-full text-xs border border-zinc-200 dark:border-zinc-700 rounded-md px-2.5 py-1.5 bg-white dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500/20" required>
+              <option value="">Loading users…</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1" for="overrideReason">Reason</label>
+            <select id="overrideReason" name="reason"
+              class="w-full text-xs border border-zinc-200 dark:border-zinc-700 rounded-md px-2.5 py-1.5 bg-white dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500/20">
+              <option value="Sick Leave">Sick Leave</option>
+              <option value="Vacation">Vacation</option>
+              <option value="Emergency">Emergency</option>
+              <option value="Training">Training</option>
+            </select>
+          </div>
+          <div class="schedule-info-panel">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="2" class="mt-0.5 flex-shrink-0">
+              <circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>
+            </svg>
+            <p class="text-[0.625rem] text-zinc-600 dark:text-zinc-400">Override will automatically revert at the end date</p>
+          </div>
+          <div id="overrideFormError" class="hidden" role="alert">
+            <div class="flex items-start gap-2 text-[0.6875rem] text-red-700 dark:text-red-400 px-3 py-2.5 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="flex-shrink-0 mt-0.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+              <span id="overrideFormErrorText">Something went wrong. Please try again.</span>
+            </div>
+          </div>
+        </form>
+        </div>
+        <div class="schedule-modal-actions">
+          <button type="button" class="btn-3d btn-3d-secondary" data-modal-dismiss>Cancel</button>
+          <button type="submit" form="overrideForm" id="overrideSubmitBtn" class="btn-3d btn-3d-primary">Apply Override</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ─── Override confirm overlay (z-index: 1080) ─────────────────────────── -->
+<div class="override-confirm-overlay" id="overrideConfirmOverlay" role="dialog" aria-modal="true"
+  aria-labelledby="overrideConfirmTitle" aria-hidden="true">
+  <div class="override-confirm-modal bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-200">
+    <div style="display:flex;align-items:flex-start;gap:12px;">
+      <div class="override-confirm-icon" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
+          <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+        </svg>
+      </div>
+      <div style="flex:1;">
+        <h5 id="overrideConfirmTitle" style="margin:0 0 6px;font-weight:700;" class="text-zinc-800 dark:text-white">Apply Override</h5>
+        <p id="overrideConfirmBody" style="margin:0;font-size:0.85rem;line-height:1.5;" class="text-zinc-500 dark:text-zinc-400">
+          Apply this override and replace the assignee for the selected dates?
+        </p>
+      </div>
+    </div>
+    <div class="override-confirm-btns">
+      <button type="button" class="btn-3d btn-3d-secondary" id="overrideConfirmCancel">Cancel</button>
+      <button type="button" class="btn-3d btn-3d-primary" id="overrideConfirmOk">Apply Override</button>
+    </div>
+  </div>
+</div>
+
+<!-- ─── Swap Modal ────────────────────────────────────────────────────────── -->
+<div class="modal" id="swapModal" tabindex="-1" aria-labelledby="swapModalTitle" aria-hidden="true"
+  data-modal-backdrop-static="false" data-modal-keyboard="true">
+  <div class="modal-dialog" style="max-width:760px;">
+    <div class="modal-content text-zinc-800 dark:text-zinc-200">
+      <div class="modal-body schedule-modal-body">
+        <div class="schedule-modal-header">
+          <div class="schedule-modal-title-row">
+            <div class="schedule-modal-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 3h5v5M8 3H3v5M21 16v5h-5M3 16v5h5"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+            </div>
+            <div class="min-w-0">
+              <h5 id="swapModalTitle" class="schedule-modal-title">Swap Schedule Coverage</h5>
+              <p class="schedule-modal-subtitle">Choose a mode, preview the result, then execute the swap.</p>
+            </div>
+          </div>
+          <button type="button" class="modal-close-btn" data-modal-dismiss aria-label="Close">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+        <div class="schedule-modal-content">
+        <form id="swapForm" class="space-y-3" novalidate>
+          <div>
+            <label class="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1" for="swapScheduleSelect">Schedule</label>
+            <select id="swapScheduleSelect" name="schedule" data-loading="true"
+              class="w-full text-xs border border-zinc-200 dark:border-zinc-700 rounded-md px-2.5 py-1.5 bg-white dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500/20" required>
+              <option value="">Loading schedules…</option>
+            </select>
+            <p class="text-[0.625rem] text-zinc-500 dark:text-zinc-400 mt-1" id="swapScheduleHint">Select a schedule to load the available users.</p>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">Swap Mode</label>
+            <div class="flex rounded-md overflow-hidden border border-zinc-200 dark:border-zinc-700" role="group" aria-label="Swap mode">
+              <button type="button" role="radio" aria-checked="true" class="swap-mode-btn active" id="swapModeBtnFull" data-swap-mode="full">Full swap</button>
+              <button type="button" role="radio" aria-checked="false" class="swap-mode-btn" id="swapModeBtnSingle" data-swap-mode="single">Single shift</button>
+            </div>
+            <input type="hidden" name="swap_mode" id="swapModeInput" value="full">
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1" for="swapUserA">First User</label>
+              <select id="swapUserA" name="user_a_id" data-loading="true"
+                class="w-full text-xs border border-zinc-200 dark:border-zinc-700 rounded-md px-2.5 py-1.5 bg-white dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500/20" required disabled>
+                <option value="">Select schedule first</option>
+              </select>
+              <p class="text-[0.625rem] text-zinc-500 dark:text-zinc-400 mt-1" id="swapUserAInfo">—</p>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1" for="swapUserB">Second User</label>
+              <select id="swapUserB" name="user_b_id" data-loading="true"
+                class="w-full text-xs border border-zinc-200 dark:border-zinc-700 rounded-md px-2.5 py-1.5 bg-white dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500/20" required disabled>
+                <option value="">Select schedule first</option>
+              </select>
+              <p class="text-[0.625rem] text-zinc-500 dark:text-zinc-400 mt-1" id="swapUserBInfo">—</p>
+            </div>
+          </div>
+          <div id="swapModeFullSection">
+            <div class="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg px-3 py-2">
+              <p class="text-[0.625rem] text-zinc-600 dark:text-zinc-400">This will exchange every generated instance assigned to the selected users for the chosen schedule.</p>
+            </div>
+          </div>
+          <div id="swapModeSingleSection" style="display:none;">
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1" for="swapInstanceA">First User Rotation</label>
+                <select id="swapInstanceA" name="instance_a_id"
+                  class="w-full text-xs border border-zinc-200 dark:border-zinc-700 rounded-md px-2.5 py-1.5 bg-white dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500/20" disabled>
+                  <option value="">Select schedule &amp; user first</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1" for="swapInstanceB">Second User Rotation</label>
+                <select id="swapInstanceB" name="instance_b_id"
+                  class="w-full text-xs border border-zinc-200 dark:border-zinc-700 rounded-md px-2.5 py-1.5 bg-white dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500/20" disabled>
+                  <option value="">Select schedule &amp; user first</option>
+                </select>
+              </div>
+            </div>
+            <p class="text-[0.625rem] text-zinc-500 dark:text-zinc-400 mt-1.5">Pick one rotation instance from each user to swap.</p>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1" for="swapReason">Reason <span class="text-zinc-400 font-normal">(Optional)</span></label>
+            <textarea id="swapReason" name="reason" rows="2" placeholder="e.g., Trade, Coverage, Emergency…"
+              class="w-full text-xs border border-zinc-200 dark:border-zinc-700 rounded-md px-2.5 py-1.5 bg-white dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500/20 resize-none"></textarea>
+          </div>
+          <div class="border border-zinc-200 dark:border-zinc-700 rounded-lg p-3 bg-zinc-50 dark:bg-zinc-800" id="swapPreviewPanel">
+            <div class="flex items-center justify-between gap-2 mb-1.5">
+              <strong class="text-xs text-zinc-700 dark:text-zinc-300">Preview</strong>
+              <span class="text-[0.625rem] text-zinc-500 dark:text-zinc-400" id="swapPreviewStatus">Configure the swap and preview it.</span>
+            </div>
+            <div id="swapPreviewBody" class="text-xs text-zinc-600 dark:text-zinc-400">
+              Select options above and click Preview Swap to see the impact.
+            </div>
+          </div>
+        </form>
+        </div>
+        <div class="schedule-modal-actions">
+          <button type="button" class="btn-3d btn-3d-secondary" data-modal-dismiss>Cancel</button>
+          <button type="button" id="swapPreviewBtn" class="btn-3d btn-3d-secondary">Preview Swap</button>
+          <button type="submit" form="swapForm" id="swapExecuteBtn" disabled title="Run a successful preview first" class="btn-3d btn-3d-primary">Execute Swap</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ─── Schedule action confirm modal ────────────────────────────────────── -->
+<div class="modal" id="scheduleActionConfirmModal" tabindex="-1" aria-labelledby="scheduleActionConfirmTitle"
+  aria-hidden="true" data-modal-backdrop-static="false" data-modal-keyboard="true">
+  <div class="modal-dialog" style="max-width:460px;">
+    <div class="modal-content text-zinc-800 dark:text-zinc-200">
+      <div class="modal-body schedule-modal-body">
+        <div class="schedule-modal-content">
+        <div class="flex items-start gap-3">
+          <div class="schedule-modal-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#d97706" stroke-width="2">
+              <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
+              <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+            </svg>
+          </div>
+          <div class="flex-1">
+            <h5 class="font-bold mb-2 text-zinc-800 dark:text-white" id="scheduleActionConfirmTitle">Confirm Action</h5>
+            <p class="text-zinc-500 dark:text-zinc-400 text-xs mb-0" id="scheduleActionConfirmBody" style="line-height:1.6;">Are you sure?</p>
+          </div>
+        </div>
+        </div>
+        </div>
+        <div class="schedule-modal-actions">
+          <button type="button" class="btn-3d btn-3d-secondary" data-modal-dismiss>Cancel</button>
+          <button type="button" class="btn-3d btn-3d-primary" id="scheduleActionConfirmBtn">Confirm &amp; Continue</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ─── Event details modal ───────────────────────────────────────────────── -->
+<div class="modal" id="eventDetailsModal" tabindex="-1" aria-labelledby="eventDetailsTitle" aria-hidden="true">
+  <div class="modal-dialog" style="max-width:420px;">
+    <div class="modal-content text-zinc-800 dark:text-zinc-200">
+      <div class="modal-body schedule-modal-body">
+        <div class="schedule-modal-header">
+          <div class="schedule-modal-title-row">
+            <div class="schedule-modal-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+            </div>
+            <div class="min-w-0">
+              <h5 class="schedule-modal-title" id="eventDetailsTitle">Event Details</h5>
+              <p class="schedule-modal-subtitle" id="eventDetailsSubtitle">Schedule information</p>
+            </div>
+          </div>
+          <button type="button" class="modal-close-btn" data-modal-dismiss aria-label="Close">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+        <div class="schedule-modal-content">
+        <div class="schedule-details-list">
+          <div class="schedule-detail-row">
+            <span class="schedule-detail-label" id="eventDetailsNameLabel">Operator</span>
+            <strong class="schedule-detail-value" id="eventDetailsNameValue"></strong>
+          </div>
+          <div class="schedule-detail-row">
+            <span class="schedule-detail-label" id="eventDetailsRoleLabel">Role</span>
+            <strong class="schedule-detail-value" id="eventDetailsRole"></strong>
+          </div>
+          <div class="schedule-detail-row">
+            <span class="schedule-detail-label">Type</span>
+            <span class="schedule-detail-value"><span class="inline-block px-2 py-0.5 text-[0.625rem] font-medium bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 rounded-full" id="eventDetailsType"></span></span>
+          </div>
+          <div class="schedule-detail-row">
+            <span class="schedule-detail-label">Period</span>
+            <strong class="schedule-detail-value" id="eventDetailsPeriod"></strong>
+          </div>
+          <div class="bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-lg px-3 py-2">
+            <p class="text-xs text-zinc-600 dark:text-zinc-400" id="eventDetailsNote"></p>
+          </div>
+        </div>
+        </div>
+        </div>
+        <div class="schedule-modal-actions">
+          <button id="eventDetailsModifyBtn" class="hidden btn-3d btn-3d-amber">Modify Override</button>
+          <button id="eventDetailsDeleteBtn" class="hidden btn-3d btn-3d-danger">Delete Override</button>
+          <button type="button" class="btn-3d btn-3d-secondary" data-modal-dismiss>Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ─── Override context menu (z-index: 1070) ────────────────────────────── -->
+<div id="overrideActionMenu" role="menu" aria-label="Override actions"
+  class="fixed hidden bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-lg shadow-lg py-1 min-w-[160px]"
+  style="display:none; z-index:1070;">
+  <button id="overrideMenuModifyBtn" role="menuitem"
+    class="w-full text-left px-3 py-1.5 text-xs text-zinc-600 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-700 transition-colors flex items-center gap-2">
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/>
+      <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/>
+    </svg>
+    Modify Override
+  </button>
+  <button id="overrideMenuDeleteBtn" role="menuitem"
+    class="w-full text-left px-3 py-1.5 text-xs text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors flex items-center gap-2">
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <polyline points="3 6 5 6 21 6"/>
+      <path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/>
+      <path d="M10 11v6M14 11v6M9 6V4h6v2"/>
+    </svg>
+    Delete Override
+  </button>
+</div>
+
+<script>
+  (function () {
+    'use strict';
+    if (window.__scheduleModalsJsInit) return;
+    window.__scheduleModalsJsInit = true;
+
+    function setSubmitLoading(btnId, loading, label) {
+      var btn = document.getElementById(btnId);
+      if (!btn) return;
+      if (loading) {
+        btn.dataset.originalText = btn.innerHTML;
+        btn.innerHTML = '<span class="btn-spinner" aria-hidden="true"></span>' + (label || 'Saving…');
+        btn.classList.add('btn-submitting');
+        btn.disabled = true;
+      } else {
+        btn.innerHTML = btn.dataset.originalText || label || 'Submit';
+        btn.classList.remove('btn-submitting');
+        btn.disabled = false;
+      }
+    }
+    window.setSubmitLoading = setSubmitLoading;
+
+    function validateOverrideDates() {
+      var sDate = document.getElementById('overrideStartDate');
+      var eDate = document.getElementById('overrideEndDate');
+      var errEl = document.getElementById('overrideDateError');
+      if (!sDate || !eDate || !errEl) return true;
+      var ok = !sDate.value || !eDate.value || eDate.value >= sDate.value;
+      errEl.classList.toggle('visible', !ok);
+      eDate.classList.toggle('field-invalid', !ok);
+      return ok;
+    }
+    window.validateOverrideDates = validateOverrideDates;
+
+    var overrideConfirmResolve = null;
+    function openOverrideConfirm(bodyText) {
+      return new Promise(function (resolve) {
+        overrideConfirmResolve = resolve;
+        var bodyEl = document.getElementById('overrideConfirmBody');
+        if (bodyEl && bodyText) bodyEl.textContent = bodyText;
+        var overlay = document.getElementById('overrideConfirmOverlay');
+        if (overlay) {
+          overlay.classList.add('open');
+          overlay.setAttribute('aria-hidden', 'false');
+          var okBtn = document.getElementById('overrideConfirmOk');
+          setTimeout(function () { if (okBtn) okBtn.focus(); }, 50);
+        }
+      });
+    }
+    function closeOverrideConfirm() {
+      var overlay = document.getElementById('overrideConfirmOverlay');
+      if (overlay) {
+        overlay.classList.remove('open');
+        overlay.setAttribute('aria-hidden', 'true');
+      }
+    }
+    window.openOverrideConfirm = openOverrideConfirm;
+    window.closeOverrideConfirm = closeOverrideConfirm;
+
+    function initSwapMode() {
+      var btnFull = document.getElementById('swapModeBtnFull');
+      var btnSingle = document.getElementById('swapModeBtnSingle');
+      var inputMode = document.getElementById('swapModeInput');
+      var secFull = document.getElementById('swapModeFullSection');
+      var secSingle = document.getElementById('swapModeSingleSection');
+      function setSwapMode(mode) {
+        if (!inputMode) return;
+        inputMode.value = mode;
+        if (btnFull) {
+          btnFull.classList.toggle('active', mode === 'full');
+          btnFull.setAttribute('aria-checked', String(mode === 'full'));
+        }
+        if (btnSingle) {
+          btnSingle.classList.toggle('active', mode === 'single');
+          btnSingle.setAttribute('aria-checked', String(mode === 'single'));
+        }
+        if (secFull) secFull.style.display = mode === 'full' ? 'block' : 'none';
+        if (secSingle) secSingle.style.display = mode === 'single' ? 'block' : 'none';
+      }
+      if (btnFull) btnFull.addEventListener('click', function () { setSwapMode('full'); });
+      if (btnSingle) btnSingle.addEventListener('click', function () { setSwapMode('single'); });
+      setSwapMode('full');
+      var execBtn = document.getElementById('swapExecuteBtn');
+      window.__setSwapPreviewSuccess = function (success, errorMsg) {
+        if (!execBtn) return;
+        var statusEl = document.getElementById('swapPreviewStatus');
+        var panel = document.getElementById('swapPreviewPanel');
+        if (success) {
+          execBtn.disabled = false; execBtn.style.opacity = '1'; execBtn.title = '';
+          if (panel) panel.style.borderColor = '#137333';
+          if (statusEl) statusEl.textContent = 'Preview looks good — review above and execute.';
+        } else {
+          execBtn.disabled = true; execBtn.style.opacity = '0.5'; execBtn.title = 'Fix preview errors first';
+          if (panel) panel.style.borderColor = '#C5221F';
+          if (statusEl) statusEl.textContent = errorMsg || 'Preview failed — check your selections above.';
+        }
+      };
+    }
+
+    function initConfirmOverlay() {
+      var okBtn = document.getElementById('overrideConfirmOk');
+      var cancelBtn = document.getElementById('overrideConfirmCancel');
+      var overlay = document.getElementById('overrideConfirmOverlay');
+      if (okBtn) {
+        okBtn.addEventListener('click', function () {
+          closeOverrideConfirm();
+          if (overrideConfirmResolve) { overrideConfirmResolve(true); overrideConfirmResolve = null; }
+        });
+      }
+      if (cancelBtn) {
+        cancelBtn.addEventListener('click', function () {
+          closeOverrideConfirm();
+          if (overrideConfirmResolve) { overrideConfirmResolve(false); overrideConfirmResolve = null; }
+        });
+      }
+      if (overlay) {
+        overlay.addEventListener('keydown', function (e) {
+          if (e.key === 'Escape') {
+            closeOverrideConfirm();
+            if (overrideConfirmResolve) { overrideConfirmResolve(false); overrideConfirmResolve = null; }
+          }
+        });
+      }
+    }
+
+    function initOverrideMenu() {
+      var modBtn = document.getElementById('overrideMenuModifyBtn');
+      var delBtn = document.getElementById('overrideMenuDeleteBtn');
+      if (modBtn) modBtn.addEventListener('click', function () {
+        if (window.overrideMenuTarget && window.openOverrideForEdit) {
+          var event = window.overrideMenuTarget;
+          window.hideOverrideMenu && window.hideOverrideMenu();
+          window.openOverrideForEdit(event);
+        }
+      });
+      if (delBtn) delBtn.addEventListener('click', function () {
+        if (window.overrideMenuTarget && window.deleteOverrideEvent) {
+          var event = window.overrideMenuTarget;
+          window.hideOverrideMenu && window.hideOverrideMenu();
+          window.deleteOverrideEvent(event);
+        }
+      });
+    }
+
+    function initOverrideForm() {
+      var sDate = document.getElementById('overrideStartDate');
+      var eDate = document.getElementById('overrideEndDate');
+      var sSel = document.getElementById('overrideScheduleSelect');
+      var form = document.getElementById('overrideForm');
+      var today = new Date().toISOString().split('T')[0];
+      if (sDate) {
+        sDate.min = today;
+        sDate.addEventListener('change', function () {
+          if (eDate && eDate.value && eDate.value < sDate.value) eDate.value = sDate.value;
+          if (eDate) eDate.min = sDate.value || today;
+          validateOverrideDates();
+          if (window.updateCoverageHint) window.updateCoverageHint();
+        });
+      }
+      if (eDate) {
+        eDate.min = today;
+        eDate.addEventListener('change', function () {
+          validateOverrideDates();
+          if (window.updateCoverageHint) window.updateCoverageHint();
+        });
+      }
+      if (sSel) sSel.addEventListener('change', function () { if (window.updateCoverageHint) window.updateCoverageHint(); });
+      if (form) {
+        form.addEventListener('submit', function (e) {
+          if (!validateOverrideDates()) { e.preventDefault(); return; }
+          window.setSubmitLoading && window.setSubmitLoading('overrideSubmitBtn', true, 'Applying…');
+        });
+      }
+      var modalEl = document.getElementById('overrideModal');
+      if (modalEl) {
+        modalEl.addEventListener('hidden.modal', function () {
+          window.setSubmitLoading && window.setSubmitLoading('overrideSubmitBtn', false, 'Apply Override');
+          var errEl = document.getElementById('overrideFormError');
+          if (errEl) errEl.classList.add('hidden');
+          var dateErrEl = document.getElementById('overrideDateError');
+          if (dateErrEl) dateErrEl.classList.remove('visible');
+          var eDate2 = document.getElementById('overrideEndDate');
+          if (eDate2) eDate2.classList.remove('field-invalid');
+        });
+      }
+    }
+
+    function initSwapScheduleChange() {
+      var swapSched = document.getElementById('swapScheduleSelect');
+      if (!swapSched) return;
+      swapSched.addEventListener('change', function () {
+        var id = this.value;
+        var hintEl = document.getElementById('swapScheduleHint');
+        if (!id) return;
+        if (hintEl) hintEl.textContent = 'Loading users for this schedule…';
+        if (window.__schedulePageCache && window.__schedulePageCache.schedules) {
+          if (window.__hydrateSwapUsers) window.__hydrateSwapUsers(id);
+          if (hintEl) hintEl.textContent = 'Users loaded — select two to swap.';
+        } else if (window.fetchSchedulesAndUsers) {
+          window.fetchSchedulesAndUsers().then(function () {
+            if (window.__hydrateSwapUsers) window.__hydrateSwapUsers(id);
+            if (hintEl) hintEl.textContent = 'Users loaded — select two to swap.';
+          });
+        }
+      });
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+      initConfirmOverlay();
+      initOverrideMenu();
+      initSwapMode();
+      initSwapScheduleChange();
+      initOverrideForm();
+    });
+  })();
+</script>

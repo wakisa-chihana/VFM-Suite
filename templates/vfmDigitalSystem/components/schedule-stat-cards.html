@@ -1,0 +1,254 @@
+<style>
+  .stat-card.is-loading .card-skeleton { display: flex !important; flex-direction: column; gap: 6px; }
+  .stat-card.is-loading .card-content { display: none !important; }
+  .stat-card.is-loading .card-footer { display: none !important; }
+  .stat-card.is-error .card-skeleton { display: none !important; }
+  .stat-card.is-error .card-content { display: none !important; }
+  .stat-card.is-error .card-footer { display: none !important; }
+  .stat-card.is-error .card-error { display: flex !important; }
+  .stat-card.is-loaded .card-skeleton { display: none !important; }
+  .stat-card.is-loaded .card-content { display: flex !important; }
+  .stat-card.is-loaded .card-footer { display: flex !important; }
+  .card-skeleton { display: none; }
+  .card-content { display: none; }
+  .card-footer { display: none; }
+  .card-error { display: none; }
+  .stat-card.is-loaded .card-content,
+  .stat-card.is-loaded .card-footer { animation: cardFadeIn 0.3s ease forwards; }
+
+  #overrideBanner { display: none; }
+  #overrideBanner.visible { display: block; animation: cardFadeIn 0.3s ease forwards; }
+
+  .vfm-schedules-page .stat-card { background-image: linear-gradient(180deg, rgba(250,250,250,.65), rgba(255,255,255,0)); }
+  .dark .vfm-schedules-page .stat-card { background-image: linear-gradient(180deg, rgba(39,39,42,.45), rgba(24,24,27,0)); }
+</style>
+
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-3" id="statsRow">
+  <div class="animate-scale-in [animation-delay:400ms] stat-card is-loading bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3.5 hover:shadow-md transition-all duration-200"
+    id="statCard_activeNow" role="region" aria-label="Active now: loading">
+    <div class="card-skeleton">
+      <div class="flex items-start justify-between gap-2">
+        <div class="flex-1 space-y-1.5">
+          <div class="skel h-2.5 w-16 rounded"></div>
+          <div class="skel h-3.5 w-28 rounded"></div>
+          <div class="skel h-2.5 w-20 rounded"></div>
+        </div>
+        <div class="skel w-8 h-8 rounded-lg flex-shrink-0"></div>
+      </div>
+      <div class="skel h-px w-full mt-3 rounded"></div>
+      <div class="skel h-2.5 w-36 rounded mt-2"></div>
+    </div>
+    <div class="card-content flex-col gap-0">
+      <div class="flex items-start justify-between gap-2">
+        <div class="flex-1 min-w-0">
+          <p class="text-[0.625rem] font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-widest mb-1.5 leading-none">Active Now</p>
+          <h6 class="text-[13px] font-semibold text-zinc-800 dark:text-white truncate leading-tight" id="currentMemberName">—</h6>
+          <p class="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5 leading-tight" id="currentMemberStatus">—</p>
+        </div>
+        <div class="w-8 h-8 rounded-lg bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center flex-shrink-0">
+          <span class="text-[13px] font-bold text-zinc-700 dark:text-zinc-300" id="currentMemberCount">—</span>
+        </div>
+      </div>
+      <div class="border-t border-zinc-100 dark:border-zinc-800 mt-2.5 pt-2">
+        <div class="flex items-center gap-1.5">
+          <span class="w-1.5 h-1.5 rounded-full bg-green-500 flex-shrink-0 pulse-dot"></span>
+          <span class="text-[10px] text-zinc-500 dark:text-zinc-400" id="currentMemberSince">On duty</span>
+        </div>
+      </div>
+    </div>
+    <div class="card-error flex-col gap-1">
+      <p class="text-[0.625rem] font-semibold text-zinc-500 uppercase tracking-widest mb-1">Active Now</p>
+      <button type="button" class="flex items-center gap-1.5 text-[0.625rem] text-red-600" onclick="window.__reloadStatCards&&window.__reloadStatCards()">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 102.13-9.36L1 10"/></svg>
+        Failed to load · Retry
+      </button>
+    </div>
+  </div>
+
+  <div class="animate-scale-in [animation-delay:500ms] stat-card is-loading bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3.5 hover:shadow-md transition-all duration-200"
+    id="statCard_nextOp" role="region" aria-label="Next operator: loading">
+    <div class="card-skeleton">
+      <div class="flex items-start justify-between gap-2">
+        <div class="flex-1 space-y-1.5">
+          <div class="skel h-2.5 w-20 rounded"></div>
+          <div class="skel h-3.5 w-32 rounded"></div>
+          <div class="skel h-2.5 w-24 rounded"></div>
+        </div>
+        <div class="skel w-8 h-8 rounded-lg flex-shrink-0"></div>
+      </div>
+      <div class="skel h-px w-full mt-3 rounded"></div>
+      <div class="skel h-2.5 w-24 rounded mt-2"></div>
+    </div>
+    <div class="card-content flex-col gap-0">
+      <div class="flex items-start justify-between gap-2">
+        <div class="flex-1 min-w-0">
+          <p class="text-[0.625rem] font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-widest mb-1.5 leading-none">Next Operator</p>
+          <h6 class="text-[13px] font-semibold text-zinc-800 dark:text-white truncate leading-tight" id="nextMemberName">—</h6>
+          <p class="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5 leading-tight" id="nextMemberStatus">Coming up next</p>
+        </div>
+        <div class="w-8 h-8 rounded-lg bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center flex-shrink-0">
+          <span class="text-[13px] font-bold text-zinc-700 dark:text-zinc-300" id="nextMemberCount">—</span>
+        </div>
+      </div>
+      <div class="border-t border-zinc-100 dark:border-zinc-800 mt-2.5 pt-2">
+        <div class="flex items-center gap-1.5">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#a1a1aa" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          <span class="text-[10px] text-zinc-500 dark:text-zinc-400" id="nextMemberCountdown">—</span>
+        </div>
+      </div>
+    </div>
+    <div class="card-error flex-col gap-1">
+      <p class="text-[0.625rem] font-semibold text-zinc-500 uppercase tracking-widest mb-1">Next Operator</p>
+      <button type="button" class="flex items-center gap-1.5 text-[0.625rem] text-red-600" onclick="window.__reloadStatCards&&window.__reloadStatCards()">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 102.13-9.36L1 10"/></svg>
+        Failed to load · Retry
+      </button>
+    </div>
+  </div>
+
+  <div class="animate-scale-in [animation-delay:600ms] stat-card is-loading bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3.5 hover:shadow-md transition-all duration-200"
+    id="statCard_cycle" role="region" aria-label="Cycle progress: loading">
+    <div class="card-skeleton">
+      <div class="skel h-2.5 w-20 rounded mb-2"></div>
+      <div class="skel h-6 w-14 rounded mb-2"></div>
+      <div class="skel h-1.5 w-full rounded-full mb-1.5"></div>
+      <div class="flex justify-between gap-2">
+        <div class="skel h-2.5 w-16 rounded"></div>
+        <div class="skel h-2.5 w-16 rounded"></div>
+      </div>
+    </div>
+    <div class="card-content flex-col gap-0">
+      <p class="text-[0.625rem] font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-widest mb-1.5 leading-none">Cycle Progress</p>
+      <div class="flex items-baseline gap-1.5 mb-1.5">
+        <span class="text-[22px] font-semibold text-zinc-800 dark:text-white leading-none" id="cycleProgressPercent">0%</span>
+        <span class="text-[11px] text-zinc-500 dark:text-zinc-400" id="cycleProgressLabel">Overall Schedule</span>
+      </div>
+      <div class="w-full bg-zinc-100 dark:bg-zinc-800 rounded-full h-1.5 mb-1.5">
+        <div class="bg-gradient-to-r from-orange-500 to-orange-600 h-1.5 rounded-full transition-all duration-700" id="cycleProgressBar" style="width:0%"></div>
+      </div>
+      <div class="flex justify-between text-[10px] text-zinc-500 dark:text-zinc-400 leading-tight">
+        <span id="cycleStart">—</span><span id="cycleEnd">—</span>
+      </div>
+    </div>
+    <div class="card-error flex-col gap-1">
+      <p class="text-[0.625rem] font-semibold text-zinc-500 uppercase tracking-widest mb-1">Cycle Progress</p>
+      <button type="button" class="flex items-center gap-1.5 text-[0.625rem] text-red-600" onclick="window.__reloadStatCards&&window.__reloadStatCards()">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 102.13-9.36L1 10"/></svg>
+        Failed to load · Retry
+      </button>
+    </div>
+  </div>
+
+  <div class="animate-scale-in [animation-delay:700ms] stat-card is-loading bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3.5 hover:shadow-md transition-all duration-200"
+    id="statCard_system" role="region" aria-label="System status: loading">
+    <div class="card-skeleton">
+      <div class="skel h-2.5 w-20 rounded mb-2.5"></div>
+      <div class="grid grid-cols-2 gap-2">
+        <div class="skel h-12 rounded-lg"></div>
+        <div class="skel h-12 rounded-lg"></div>
+      </div>
+      <div class="skel h-2.5 w-32 rounded mt-2.5"></div>
+    </div>
+    <div class="card-content flex-col gap-0">
+      <p class="text-[0.625rem] font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-widest mb-2 leading-none">System Status</p>
+      <div class="grid grid-cols-2 gap-2">
+        <div class="bg-green-50 dark:bg-green-950/30 rounded-lg py-2 px-2 text-center">
+          <p class="text-[18px] font-semibold text-green-700 dark:text-green-400 leading-none mb-0.5" id="activeCount">0</p>
+          <p class="text-[10px] font-medium text-green-700 dark:text-green-400 leading-none">Active</p>
+        </div>
+        <div class="bg-amber-50 dark:bg-amber-950/30 rounded-lg py-2 px-2 text-center">
+          <p class="text-[18px] font-semibold text-amber-700 dark:text-amber-400 leading-none mb-0.5" id="overrideCount">0</p>
+          <p class="text-[10px] font-medium text-amber-700 dark:text-amber-400 leading-none">Override</p>
+        </div>
+      </div>
+      <div class="border-t border-zinc-100 dark:border-zinc-800 mt-2.5 pt-2 flex items-center gap-1.5">
+        <span class="w-1.5 h-1.5 rounded-full bg-green-500 flex-shrink-0"></span>
+        <span class="text-[10px] text-zinc-500 dark:text-zinc-400" id="systemStatusLine">All systems operational</span>
+      </div>
+    </div>
+    <div class="card-error flex-col gap-1">
+      <p class="text-[0.625rem] font-semibold text-zinc-500 uppercase tracking-widest mb-1">System Status</p>
+      <button type="button" class="flex items-center gap-1.5 text-[0.625rem] text-red-600 mx-auto" onclick="window.__reloadStatCards&&window.__reloadStatCards()">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 102.13-9.36L1 10"/></svg>
+        Failed to load · Retry
+      </button>
+    </div>
+  </div>
+</div>
+
+<div class="animate-element-run [animation-delay:750ms] mb-3" id="overrideBanner" role="alert" aria-live="polite">
+  <div class="bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800 rounded-lg px-3 py-2 flex items-center justify-between gap-3">
+    <div class="flex items-center gap-2 min-w-0">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="#a16207" stroke="none">
+        <path d="M12 2L2 22h20L12 2zm0 3.99L19.53 20H4.47L12 5.99zM11 16h2v2h-2zm0-6h2v4h-2z"/>
+      </svg>
+      <div class="min-w-0">
+        <span class="text-xs font-medium text-zinc-800 dark:text-white" id="overrideBannerText"></span>
+        <span class="text-[0.625rem] text-zinc-500 dark:text-zinc-400 ml-1" id="overrideBannerDates"></span>
+      </div>
+    </div>
+    <div class="flex items-center gap-1 flex-shrink-0">
+      <button type="button" id="overrideBannerEditBtn" class="btn-3d btn-3d-amber">Edit</button>
+      <button type="button" id="overrideBannerEndBtn" class="btn-3d btn-3d-danger">End Now</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  (function () {
+    'use strict';
+    if (window.__scheduleStatCardsInitialized) return;
+    window.__scheduleStatCardsInitialized = true;
+
+    var STAT_CARD_IDS = ['statCard_activeNow', 'statCard_nextOp', 'statCard_cycle', 'statCard_system'];
+
+    function setCardState(cardId, state) {
+      var el = document.getElementById(cardId);
+      if (!el) return;
+      el.classList.remove('is-loading', 'is-loaded', 'is-error');
+      el.classList.add(state);
+    }
+
+    function showStatSkeletons() {
+      STAT_CARD_IDS.forEach(function (id) { setCardState(id, 'is-loading'); });
+    }
+
+    window.updateStatCard = function (cardKey, value, sub) {
+      var el = document.getElementById(cardKey);
+      var subEl = document.getElementById(cardKey + 'Status') || document.getElementById(cardKey + 'Label');
+      if (el) el.textContent = value != null ? value : '—';
+      if (subEl && sub != null) subEl.textContent = sub;
+      var card = el && el.closest('.stat-card');
+      if (card) {
+        setCardState(card.id, 'is-loaded');
+        var label = card.querySelector('.uppercase');
+        card.setAttribute('aria-label', (label ? label.textContent.trim() + ': ' : '') + (value || '—') + (sub ? ', ' + sub : ''));
+      }
+    };
+
+    window.__reloadStatCards = function () {
+      showStatSkeletons();
+      document.dispatchEvent(new CustomEvent('schedule-reload-stats'));
+    };
+
+    window.showOverrideBanner = function (data) {
+      var banner = document.getElementById('overrideBanner');
+      var textEl  = document.getElementById('overrideBannerText');
+      var datesEl = document.getElementById('overrideBannerDates');
+      var editBtn = document.getElementById('overrideBannerEditBtn');
+      var endBtn  = document.getElementById('overrideBannerEndBtn');
+      if (!banner) return;
+      if (!data) { banner.classList.remove('visible'); return; }
+      if (textEl) textEl.textContent = data.text || '';
+      if (datesEl) datesEl.textContent = data.dates ? '· ' + data.dates : '';
+      if (editBtn) editBtn.onclick = data.onEdit || null;
+      if (endBtn)  endBtn.onclick  = data.onEnd  || null;
+      banner.classList.add('visible');
+    };
+
+    window.hideOverrideBanner = function () {
+      var banner = document.getElementById('overrideBanner');
+      if (banner) banner.classList.remove('visible');
+    };
+  })();
+</script>
