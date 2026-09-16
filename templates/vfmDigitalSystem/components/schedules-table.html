@@ -216,7 +216,7 @@
 </div>
 
 
-<style>
+<style id="schedulesTableStyles">
     /* =========================================================
    SCHEDULE TABLE
    ========================================================= */
@@ -1259,6 +1259,25 @@
 </style>
 
 <script>
+  // ---------------------------------------------------------------------------
+  // Style dedupe — runs UNCONDITIONALLY on every insertion of this component.
+  // Placed BEFORE the component-ready guard below (which returns early on the
+  // 2nd+ insertion). Without this, a re-inserted copy of the partial would
+  // stack a second <style id="schedulesTableStyles"> on top of the first, and
+  // the browser would briefly paint with the old rules until the new block
+  // landed — the "flash of old styles".
+  // ---------------------------------------------------------------------------
+  (function () {
+    'use strict';
+
+    var styleBlocks = document.querySelectorAll('style#schedulesTableStyles');
+    if (styleBlocks.length > 1) {
+      for (var i = 0; i < styleBlocks.length - 1; i++) {
+        styleBlocks[i].parentNode.removeChild(styleBlocks[i]);
+      }
+    }
+  })();
+
   (function () {
     'use strict';
 
@@ -1525,7 +1544,12 @@
       if (filterSelect) {
         filterSelect.addEventListener('change', function () {
           state.filter = filterSelect.value || 'active';
-          applyFiltersAndSort();
+          // FIX: re-fetch from the server with the new status instead of
+          // re-filtering the stale, already status-limited state.schedules array.
+          // This is what made the filter appear to "only work the first time"
+          // and made row styling (status pill / action buttons) look wrong on
+          // subsequent changes — it was rendering data from the previous filter.
+          fetchSchedules();
         });
       }
 

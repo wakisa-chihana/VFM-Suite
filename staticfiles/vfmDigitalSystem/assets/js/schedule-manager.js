@@ -1869,11 +1869,26 @@ class ScheduleManager {
             dayCounter += memberDays;
         }
         
-        // If no member found, we're past all members, cycle back to start
+        // If no member found, we're past all members — compute by cycling
         if (currentMemberIndex === -1) {
-            currentMemberIndex = daysElapsed % schedule.members.reduce((sum, m) => sum + (m.duration_days || 7), 0);
-            const cycleTotalDays = schedule.members.reduce((sum, m) => sum + (m.duration_days || 7), 0);
-            dayCounter = (Math.floor(daysElapsed / cycleTotalDays)) * cycleTotalDays;
+            const cycleTotalDays = schedule.members.reduce((sum, m) => sum + (m.duration_days || 7), 0) || 1;
+            const remainder = daysElapsed % cycleTotalDays;
+            // Walk members to find the index that contains the remainder
+            let acc = 0;
+            for (let i = 0; i < schedule.members.length; i++) {
+                const md = schedule.members[i] && (schedule.members[i].duration_days || 7);
+                if (remainder < acc + md) {
+                    currentMemberIndex = i;
+                    dayCounter = (Math.floor(daysElapsed / cycleTotalDays)) * cycleTotalDays + acc;
+                    break;
+                }
+                acc += md;
+            }
+            // Fallback to first member if something unexpected happens
+            if (currentMemberIndex === -1) {
+                currentMemberIndex = 0;
+                dayCounter = Math.floor(daysElapsed / cycleTotalDays) * cycleTotalDays;
+            }
         }
         
         const currentMember = schedule.members[currentMemberIndex];

@@ -174,7 +174,7 @@
   </div>
 </div>
 
-<style>
+<style id="createScheduleStyles">
   #createScheduleDialog {
     width: 100%;
     margin: 0.5rem auto;
@@ -282,6 +282,20 @@
 <script>
   (function () {
     'use strict';
+
+    // Remove stale copies of the create schedule stylesheet so re-inserting
+    // this partial (AJAX/HTMX/tab swaps) doesn't flash older rules.
+    try {
+      var styleBlocks = document.querySelectorAll('style#createScheduleStyles');
+      if (styleBlocks && styleBlocks.length > 1) {
+        for (var i = 0; i < styleBlocks.length - 1; i++) {
+          var sb = styleBlocks[i];
+          if (sb && sb.parentNode) sb.parentNode.removeChild(sb);
+        }
+      }
+    } catch (e) {
+      console.warn('[CreateSchedule] style dedupe failed', e);
+    }
 
     function initCreateScheduleModal() {
       var modalEl        = document.getElementById('createScheduleModal');

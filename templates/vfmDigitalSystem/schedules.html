@@ -386,6 +386,12 @@
 
   {% include 'vfmDigitalSystem/components/schedule-stat-cards.html' %}
 
+  <!-- Persistent page alert (hidden by default) -->
+  <div id="schedulesPageAlert" class="hidden mb-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 flex items-start justify-between gap-3" role="alert" aria-live="assertive">
+    <div id="schedulesPageAlertMsg">An error occurred while loading the schedules.</div>
+    <button type="button" id="schedulesPageAlertClose" class="text-red-700 hover:text-red-900" aria-label="Dismiss alert">✕</button>
+  </div>
+
   <!-- ─── Calendar ────────────────────────────────────────────────────────── -->
   <div class="animate-calendar-reveal bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl overflow-hidden mb-3 transition-colors duration-300">
     <div class="relative flex items-center justify-between px-5 py-3 border-b border-zinc-100 dark:border-zinc-800 bg-gradient-to-r from-zinc-50/80 via-white to-zinc-50/80 dark:from-zinc-900 dark:via-zinc-900 dark:to-zinc-800/50">
@@ -538,6 +544,34 @@
       var el = document.getElementById(errElId);
       if (el) el.classList.add('hidden');
     }
+
+    // Persistent page-level alert banner
+    function showPageAlert(message, type) {
+      var el = document.getElementById('schedulesPageAlert');
+      if (!el) return;
+      var msg = document.getElementById('schedulesPageAlertMsg');
+      if (msg) msg.textContent = message || '';
+      // Simple type styling (error/warn/info)
+      el.classList.remove('hidden');
+      el.classList.remove('bg-yellow-50','border-yellow-200','text-amber-800');
+      el.classList.remove('bg-red-50','border-red-200','text-red-800');
+      el.classList.remove('bg-green-50','border-green-200','text-green-800');
+      if (type === 'warn') {
+        el.classList.add('bg-yellow-50','border-yellow-200','text-amber-800');
+      } else if (type === 'success') {
+        el.classList.add('bg-green-50','border-green-200','text-green-800');
+      } else {
+        el.classList.add('bg-red-50','border-red-200','text-red-800');
+      }
+    }
+    function hidePageAlert() {
+      var el = document.getElementById('schedulesPageAlert');
+      if (el) el.classList.add('hidden');
+    }
+    document.addEventListener('DOMContentLoaded', function () {
+      var closeBtn = document.getElementById('schedulesPageAlertClose');
+      if (closeBtn) closeBtn.addEventListener('click', function () { hidePageAlert(); });
+    });
     window.showFormError = showFormError;
     window.hideFormError = hideFormError;
 
@@ -685,7 +719,7 @@
           credentials: 'same-origin',
           headers: { 'Accept': 'application/json', 'X-CSRFToken': getCsrfToken() }
         }).then(function (r) { return r.json(); })
-      ]).then(function (results) {
+      }).then(function (results) {
         cache.schedules = results[0].schedules || results[0].results || [];
         cache.users     = results[1].users     || results[1].results || [];
         hydrateAllSelects();
@@ -694,6 +728,7 @@
         console.error('[SchedulePage] Failed to load cache:', err);
         cache.loadPromise = null;
         showToast('Could not load schedules or users. Please refresh the page.', 'error', 'Connection Error');
+        try { showPageAlert('Could not load schedules or users. Please refresh the page or contact the administrator.', 'error'); } catch (e) {}
         return cache;
       });
       return cache.loadPromise;
