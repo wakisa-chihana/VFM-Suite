@@ -297,6 +297,79 @@
       if (!modalEl || !memberSequence) return;
       if (modalEl.dataset.csInit === '1') return;
       modalEl.dataset.csInit = '1';
+        // Listen for table edit events to populate the create/edit modal
+        document.addEventListener('schedule-table-edit', function (e) {
+          try {
+            var scheduleId = (e && e.detail && e.detail.scheduleId) || null;
+            if (!scheduleId) return;
+            var url = '/vfmDigitalSystem/api/schedules/' + encodeURIComponent(scheduleId) + '/';
+            fetch(url, { credentials: 'same-origin', headers: { 'Accept': 'application/json', 'X-CSRFToken': (window.getCsrfToken && getCsrfToken()) || '' } })
+              .then(function (r) { return r.json(); })
+              .then(function (data) {
+                if (!data || !data.success) {
+                  console.error('Failed to load schedule for edit', data);
+                  return;
+                }
+                var s = data.schedule || {};
+                var modal = document.getElementById('createScheduleModal');
+                var form = document.getElementById('createScheduleForm');
+                if (!form || !modal) return;
+
+                // Basic fields
+                var nameField = document.getElementById('createScheduleName');
+                var descField = document.getElementById('createScheduleDescription');
+                var rotSelect = document.getElementById('modalRotationType');
+                var customDays = document.getElementById('customDaysInput');
+                var startField = document.getElementById('scheduleStartDate');
+                var endField = document.getElementById('scheduleEndDate');
+                if (nameField) nameField.value = s.name || '';
+                if (descField) descField.value = s.description || '';
+                if (rotSelect) rotSelect.value = s.rotation_type || rotSelect.value || 'weekly';
+                if (customDays && typeof s.rotation_interval !== 'undefined' && s.rotation_interval !== null) customDays.value = s.rotation_interval;
+                if (startField) startField.value = s.start_date || '';
+                if (endField) endField.value = s.end_date || '';
+
+                // Checkboxes
+                try { form.querySelector('input[name="auto_rotate"]').checked = !!s.auto_rotate; } catch (ex) {}
+                try { form.querySelector('input[name="skip_weekends"]').checked = !!s.skip_weekends; } catch (ex) {}
+                try { form.querySelector('input[name="skip_holidays"]').checked = !!s.skip_holidays; } catch (ex) {}
+
+                // EOD support officer
+                var eodSel = document.getElementById('eodSupportOfficerSelect');
+                if (eodSel && window.__populateCreateScheduleSelects) {
+                  window.__populateCreateScheduleSelects();
+                  eodSel.value = s.eod_support_officer ? s.eod_support_officer.id : '';
+                }
+
+                // Members: rebuild sequence
+                if (modal.__cs && modal.__cs.seq) {
+                  var seq = modal.__cs.seq;
+                  // Clear existing rows
+                  seq.querySelectorAll('.member-row').forEach(function (r) { r.remove(); });
+                  var members = s.members || [];
+                  members.forEach(function (m, idx) {
+                    var row = modal.__cs.buildRow(idx + 1, modal.__cs.getUsers());
+                    seq.appendChild(row);
+                    var sel = row.querySelector('select[name="user[]"]');
+                    if (sel && m.user) sel.value = m.user.id;
+                    var dur = row.querySelector('input[name="duration_days[]"]');
+                    if (dur) dur.value = m.duration_days || 7;
+                  });
+                  modal.__cs.renumber();
+                  modal.__cs.refresh();
+                }
+
+                // Mark form as editing and update submit label
+                form.dataset.editingScheduleId = scheduleId;
+                var submit = document.getElementById('createScheduleSubmitBtn');
+                if (submit) submit.textContent = 'Save changes';
+
+                // Show modal
+                if (window.showModal) showModal('createScheduleModal');
+              })
+              .catch(function (err) { console.error('Error loading schedule for edit', err); });
+          } catch (err) { console.error(err); }
+        });
 
       function esc(v) {
         return String(v == null ? '' : v).replace(/[&<>"']/g, function (ch) {
@@ -458,6 +531,56 @@
         if (nameField) setTimeout(function () { nameField.focus(); }, 60);
       });
       modalEl.addEventListener('hidden.modal', resetForm);
+
+      // Form submit handler: create or update schedule
+      if (form) {
+        form.addEventListener('submit', function (ev) {
+          ev.preventDefault();
+          var editingId = form.dataset.editingScheduleId || null;
+          var payload = {};
+          payload.name = (document.getElementById('createScheduleName') || {}).value || '';
+          payload.description = (document.getElementById('createScheduleDescription') || {}).value || '';
+          payload.rotation_type = (document.getElementById('modalRotationType') || {}).value || '';
+          var ri = document.getElementById('customDaysInput'); if (ri) payload.rotation_interval = ri.value || null;
+          payload.start_date = (document.getElementById('scheduleStartDate') || {}).value || null;
+          payload.end_date = (document.getElementById('scheduleEndDate') || {}).value || null;
+          payload.auto_rotate = !!(form.querySelector('input[name="auto_rotate"]') && form.querySelector('input[name="auto_rotate"]').checked);
+          payload.skip_weekends = !!(form.querySelector('input[name="skip_weekends"]') && form.querySelector('input[name="skip_weekends"]').checked);
+          payload.skip_holidays = !!(form.querySelector('input[name="skip_holidays"]') && form.querySelector('input[name="skip_holidays"]').checked);
+          var eod = document.getElementById('eodSupportOfficerSelect'); payload.eod_support_officer = eod && eod.value ? eod.value : null;
+
+          // members
+          payload.members = [];
+          if (modalEl && modalEl.__cs && modalEl.__cs.seq) {
+            var rows = modalEl.__cs.seq.querySelectorAll('.member-row');
+            rows.forEach(function (row, idx) {
+              var userSel = row.querySelector('select[name="user[]"]');
+              var dur = row.querySelector('input[name="duration_days[]"]');
+              if (!userSel || !userSel.value) return;
+              payload.members.push({ user: userSel.value, order: idx + 1, duration_days: dur && dur.value ? Number(dur.value) : 7 });
+            });
+          }
+
+          var url = editingId ? ('/vfmDigitalSystem/api/schedules/' + encodeURIComponent(editingId) + '/') : '/vfmDigitalSystem/api/schedules/';
+          fetch(url, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': (window.getCsrfToken && getCsrfToken()) || '' },
+            body: JSON.stringify(payload)
+          }).then(function (r) { return r.json(); })
+            .then(function (data) {
+              if (data && data.success) {
+                document.dispatchEvent(new CustomEvent('schedule-data-changed'));
+                if (form) delete form.dataset.editingScheduleId;
+                var submit = document.getElementById('createScheduleSubmitBtn'); if (submit) submit.textContent = 'Create schedule';
+                if (window.hideModal) hideModal('createScheduleModal');
+              } else {
+                console.error('Schedule save failed', data);
+                alert((data && (data.error || JSON.stringify(data.errors))) || 'Failed to save schedule');
+              }
+            }).catch(function (err) { console.error('Schedule save error', err); alert('Failed to save schedule'); });
+        });
+      }
 
       if (!memberSequence.querySelector('.member-row')) {
         memberSequence.appendChild(buildMemberRow(1, getCachedUsers()));

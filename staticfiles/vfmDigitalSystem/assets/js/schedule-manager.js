@@ -120,6 +120,11 @@ class ScheduleManager {
 
     setupModalListener() {
         const createModal = document.getElementById('createScheduleModal');
+        // If the template's own createSchedule initializer is present, avoid double-binding
+        if (window && window.__initCreateScheduleModal) {
+            console.log('[ScheduleManager] Detected template-managed createSchedule modal; skipping modal bindings.');
+            return;
+        }
         if (!createModal) {
             console.warn('[ScheduleManager] Create modal not found, retrying...');
             setTimeout(() => this.setupModalListener(), 500);
@@ -241,52 +246,55 @@ class ScheduleManager {
             });
         }
 
-        const addMemberBtn = document.getElementById('addMember');
-        if (addMemberBtn) {
-            addMemberBtn.addEventListener('click', (e) => {
-                e.preventDefault();
-                this.addMemberRow();
-            });
-        }
-
-        document.addEventListener('click', (e) => {
-            if (e.target.classList && e.target.classList.contains('remove-member')) {
-                e.preventDefault();
-                const row = e.target.closest('.member-row');
-                if (row) row.remove();
-                this.updateMemberNumbers();
-            }
-        });
-
-        const createScheduleForm = document.getElementById('createScheduleForm');
-        if (createScheduleForm) {
-            createScheduleForm.addEventListener('submit', (e) => {
-                if (createScheduleForm.dataset._confirmed === 'true') {
-                    delete createScheduleForm.dataset._confirmed;
+        // If the template provides its own createSchedule modal initializer, avoid double-binding handlers
+        if (!(window && window.__initCreateScheduleModal)) {
+            const addMemberBtn = document.getElementById('addMember');
+            if (addMemberBtn) {
+                addMemberBtn.addEventListener('click', (e) => {
                     e.preventDefault();
-                    this.submitCreateSchedule();
-                    return;
-                }
-                e.preventDefault();
-                this.showActionConfirmation({
-                    title: 'Create Schedule',
-                    body: 'Create this schedule now?',
-                    confirmText: 'Create Schedule',
-                    confirmClass: '',
-                    onConfirm: () => {
-                        createScheduleForm.dataset._confirmed = 'true';
-                        createScheduleForm.requestSubmit();
-                    }
+                    this.addMemberRow();
                 });
+            }
+
+            document.addEventListener('click', (e) => {
+                if (e.target.classList && e.target.classList.contains('remove-member')) {
+                    e.preventDefault();
+                    const row = e.target.closest('.member-row');
+                    if (row) row.remove();
+                    this.updateMemberNumbers();
+                }
+            });
+
+            const createScheduleForm = document.getElementById('createScheduleForm');
+            if (createScheduleForm) {
+                createScheduleForm.addEventListener('submit', (e) => {
+                    if (createScheduleForm.dataset._confirmed === 'true') {
+                        delete createScheduleForm.dataset._confirmed;
+                        e.preventDefault();
+                        this.submitCreateSchedule();
+                        return;
+                    }
+                    e.preventDefault();
+                    this.showActionConfirmation({
+                        title: 'Create Schedule',
+                        body: 'Create this schedule now?',
+                        confirmText: 'Create Schedule',
+                        confirmClass: '',
+                        onConfirm: () => {
+                            createScheduleForm.dataset._confirmed = 'true';
+                            createScheduleForm.requestSubmit();
+                        }
+                    });
+                });
+            }
+
+            document.addEventListener('click', (e) => {
+                const openCreateModalButton = e.target.closest && e.target.closest('[data-bs-target="#createScheduleModal"]');
+                if (openCreateModalButton && !e.target.closest('[data-action="edit-schedule"]')) {
+                    this.resetScheduleFormToCreate();
+                }
             });
         }
-
-        document.addEventListener('click', (e) => {
-            const openCreateModalButton = e.target.closest && e.target.closest('[data-bs-target="#createScheduleModal"]');
-            if (openCreateModalButton && !e.target.closest('[data-action="edit-schedule"]')) {
-                this.resetScheduleFormToCreate();
-            }
-        });
 
         const overrideForm = document.getElementById('overrideForm');
         if (overrideForm) {
