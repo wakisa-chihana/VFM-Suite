@@ -1,5 +1,6 @@
-<div
-    class="animate-element-run [animation-delay:1000ms] bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl overflow-hidden">
+<div id="schedulesTableRoot"
+    class="animate-element-run [animation-delay:1000ms] bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl overflow-hidden"
+    style="visibility:hidden;">
 
     <!-- Header -->
     <div
@@ -1267,22 +1268,41 @@
   // the browser would briefly paint with the old rules until the new block
   // landed — the "flash of old styles".
   // ---------------------------------------------------------------------------
+    (function () {
+        'use strict';
+
+        // When multiple copies exist, update the first (earliest) style block in
+        // place with the newest rules, then remove duplicates. This avoids
+        // reordering style blocks in the DOM which causes a visible flash when
+        // the browser repaints using the newer block that appears later.
+        try {
+            var styleBlocks = document.querySelectorAll('style#schedulesTableStyles');
+            if (styleBlocks && styleBlocks.length > 1) {
+                var first = styleBlocks[0];
+                var last = styleBlocks[styleBlocks.length - 1];
+                if (first && last && first !== last) {
+                    try { first.innerHTML = last.innerHTML; } catch (e) { first.textContent = last.textContent || last.innerText || last.innerHTML; }
+                }
+                for (var i = styleBlocks.length - 1; i >= 1; i--) {
+                    var sb = styleBlocks[i];
+                    if (sb && sb.parentNode) sb.parentNode.removeChild(sb);
+                }
+            }
+        } catch (e) { console.warn('[SchedulesTable] style dedupe error', e); }
+    })();
+
   (function () {
     'use strict';
 
-    var styleBlocks = document.querySelectorAll('style#schedulesTableStyles');
-    if (styleBlocks.length > 1) {
-      for (var i = 0; i < styleBlocks.length - 1; i++) {
-        styleBlocks[i].parentNode.removeChild(styleBlocks[i]);
-      }
-    }
-  })();
+        if (window.__schedulesTableComponentReady) return;
+        window.__schedulesTableComponentReady = true;
 
-  (function () {
-    'use strict';
-
-    if (window.__schedulesTableComponentReady) return;
-    window.__schedulesTableComponentReady = true;
+        // Reveal the table root after we've deduped/updated styles to avoid a
+        // flash where older rules are briefly visible before the new rules apply.
+        try {
+            var _r = document.getElementById('schedulesTableRoot');
+            if (_r) _r.style.visibility = '';
+        } catch (e) { /* ignore */ }
 
     var state = {
       schedules: [],
