@@ -144,9 +144,10 @@ def _authenticate_signin_request(request):
                     # mark used and prepare user for forced password change
                     tp.used = True
                     tp.save(update_fields=['used'])
+                    user.set_password(password)
                     user.must_change_password = True
                     user.is_locked = False
-                    user.save(update_fields=['must_change_password', 'is_locked'])
+                    user.save(update_fields=['password', 'must_change_password', 'is_locked'])
                     TrustedDevice.revoke_all_for_user(user, reason='temporary password used')
                     TrustAuditLog.objects.create(
                         user=user,
@@ -265,12 +266,29 @@ def forgot_password(request):
 
     error = ''
     success = ''
-    next_url = request.GET.get('next') or reverse('signin')
+    next_url = request.POST.get('next') or request.GET.get('next') or reverse('signin')
+    is_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+
+    def response(error_message='', success_message='', status=200):
+        if is_ajax:
+            payload = {
+                'success': not bool(error_message),
+                'message': success_message,
+            }
+            if error_message:
+                payload['error'] = error_message
+            return JsonResponse(payload, status=status)
+        return render(request, 'auth/forgot_password.html', {
+            'error': error_message,
+            'success': success_message,
+            'next_url': next_url,
+        }, status=status)
 
     if request.method == 'POST':
         email = (request.POST.get('email') or '').strip()
         if not email:
             error = 'Enter the email address associated with your account.'
+            return response(error, status=400)
         else:
             User = get_user_model()
             try:
@@ -278,7 +296,7 @@ def forgot_password(request):
             except User.DoesNotExist:
                 # Do not reveal whether email exists; show generic message
                 success = 'If the email is associated with an account, a temporary password has been sent.'
-                return render(request, 'auth/forgot_password.html', {'error': error, 'success': success})
+                return response(success_message=success)
 
             now = timezone.now()
             window_start = now - timezone.timedelta(days=7)
@@ -287,7 +305,7 @@ def forgot_password(request):
                 oldest = TemporaryPassword.objects.filter(user=user, created_at__gte=window_start).order_by('created_at').first()
                 blocked_until = (oldest.created_at + timezone.timedelta(days=7)) if oldest else (now + timezone.timedelta(days=7))
                 error = f'You have reached the maximum number of password reset requests. You may request another reset after {blocked_until.strftime("%Y-%m-%d %H:%M UTC")}.'
-                return render(request, 'auth/forgot_password.html', {'error': error})
+                return response(error, status=429)
 
             # Generate a temporary password and store hashed copy
             plain = secrets.token_urlsafe(10)
@@ -305,6 +323,9 @@ def forgot_password(request):
                 success = 'If the email is associated with an account, a temporary password has been sent.'
             except Exception:
                 error = 'Failed to send the email. Please try again later.'
+                return response(error, status=500)
+
+            return response(success_message=success)
 
     return render(request, 'auth/forgot_password.html', {'error': error, 'success': success, 'next_url': next_url})
 
@@ -494,6 +515,7 @@ def force_password_change(request):
             user = form.save()
             user.must_change_password = False
             user.save(update_fields=["must_change_password"])
+            TemporaryPassword.objects.filter(user=user).delete()
             update_session_auth_hash(request, user)
             # Revoke all trusted devices when the user changes their own password
             TrustedDevice.revoke_all_for_user(user, reason='user self-service password change')

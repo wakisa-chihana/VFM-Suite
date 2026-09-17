@@ -79,6 +79,29 @@ class AdminUserCreationEmailTests(TestCase):
         self.assertIn('StrongPass123!', email.body)
 
 
+class ForgotPasswordTests(TestCase):
+    @mock.patch('userManagement.views.build_password_reset_message')
+    def test_ajax_request_returns_json_success(self, build_message):
+        user = get_user_model().objects.create_user(
+            username='forgot-password-user',
+            email='forgot-password-user@example.com',
+            first_name='Forgot',
+            last_name='Password',
+            password='correct-horse-battery-staple',
+        )
+
+        response = self.client.post(
+            reverse('forgot_password'),
+            {'email': user.email},
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['success'], True)
+        self.assertIn('temporary password', response.json()['message'])
+        build_message.return_value.send.assert_called_once_with()
+
+
 class TrustedDeviceExpiryTests(TestCase):
     def setUp(self):
         self.user = get_user_model().objects.create_user(
