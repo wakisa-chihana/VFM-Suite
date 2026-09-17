@@ -15,11 +15,14 @@ from django.utils.html import escape
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_POST
+from django.contrib.auth.hashers import make_password, check_password
+import secrets
 
 from vfmSuite.rate_limit import rate_limit
 from .modelsComponents.Audit import LoginAttempt, MFAToken, MFAResendAttempt, TrustedDevice, TrustAuditLog
 from .mfa import issue_mfa_token, send_mfa_email, verify_mfa_token, grant_trusted_device, is_device_trusted
-from .models import PasswordHistory
+from .models import PasswordHistory, TemporaryPassword
+from .email_utils import build_password_reset_message
 
 logger = logging.getLogger(__name__)
 
@@ -123,6 +126,40 @@ def _authenticate_signin_request(request):
     if User.objects.filter(username=username[:150], is_locked=True).exists():
         return 'locked', next_url, username
 
+    # Allow temporary-password based sign-in (one-time tokens created by forgot-password)
+    User = get_user_model()
+    user = None
+    try:
+        user = User.objects.filter(username=username[:150]).first()
+    except Exception:
+        user = None
+
+    if user:
+        now = timezone.now()
+        temp_qs = TemporaryPassword.objects.filter(user=user, used=False)
+        temp_qs = temp_qs.filter(expires_at__isnull=True) | temp_qs.filter(expires_at__gte=now)
+        for tp in temp_qs.order_by('-created_at'):
+            try:
+                if check_password(password, tp.password_hash):
+                    # mark used and prepare user for forced password change
+                    tp.used = True
+                    tp.save(update_fields=['used'])
+                    user.must_change_password = True
+                    user.is_locked = False
+                    user.save(update_fields=['must_change_password', 'is_locked'])
+                    TrustedDevice.revoke_all_for_user(user, reason='temporary password used')
+                    TrustAuditLog.objects.create(
+                        user=user,
+                        event=TrustAuditLog.REVOKED_ALL,
+                        detail='temporary password used for signin',
+                    )
+                    login(request, user)
+                    if not remember_me:
+                        request.session.set_expiry(0)
+                    return 'trusted', next_url, username
+            except Exception:
+                continue
+
     user = authenticate(request, username=username, password=password)
     if user is not None:
         LoginAttempt.objects.create(
@@ -214,6 +251,62 @@ def signin(request):
             "username": escape(username),
         },
     )
+
+
+@ensure_csrf_cookie
+@rate_limit(key='ip', rate='5/m', methods=('POST',), namespace='forgot_password')
+def forgot_password(request):
+    """Allow users to request a one-time temporary password sent to their email.
+
+    Rate-limit: max 2 requests per user within a rolling 7-day window.
+    """
+    if request.user.is_authenticated:
+        return redirect("vfmSuite_home")
+
+    error = ''
+    success = ''
+    next_url = request.GET.get('next') or reverse('signin')
+
+    if request.method == 'POST':
+        email = (request.POST.get('email') or '').strip()
+        if not email:
+            error = 'Enter the email address associated with your account.'
+        else:
+            User = get_user_model()
+            try:
+                user = User.objects.get(email__iexact=email)
+            except User.DoesNotExist:
+                # Do not reveal whether email exists; show generic message
+                success = 'If the email is associated with an account, a temporary password has been sent.'
+                return render(request, 'auth/forgot_password.html', {'error': error, 'success': success})
+
+            now = timezone.now()
+            window_start = now - timezone.timedelta(days=7)
+            recent_count = TemporaryPassword.objects.filter(user=user, created_at__gte=window_start).count()
+            if recent_count >= 2:
+                oldest = TemporaryPassword.objects.filter(user=user, created_at__gte=window_start).order_by('created_at').first()
+                blocked_until = (oldest.created_at + timezone.timedelta(days=7)) if oldest else (now + timezone.timedelta(days=7))
+                error = f'You have reached the maximum number of password reset requests. You may request another reset after {blocked_until.strftime("%Y-%m-%d %H:%M UTC")}.'
+                return render(request, 'auth/forgot_password.html', {'error': error})
+
+            # Generate a temporary password and store hashed copy
+            plain = secrets.token_urlsafe(10)
+            hashed = make_password(plain)
+            expires = now + timezone.timedelta(hours=24)
+            TemporaryPassword.objects.create(user=user, password_hash=hashed, expires_at=expires)
+
+            # Ensure account is unlocked and requires password change on next login
+            user.must_change_password = True
+            user.is_locked = False
+            user.save(update_fields=['must_change_password', 'is_locked'])
+
+            try:
+                build_password_reset_message(user, plain).send()
+                success = 'If the email is associated with an account, a temporary password has been sent.'
+            except Exception:
+                error = 'Failed to send the email. Please try again later.'
+
+    return render(request, 'auth/forgot_password.html', {'error': error, 'success': success, 'next_url': next_url})
 
 
 @ensure_csrf_cookie

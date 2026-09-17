@@ -4,7 +4,7 @@
 
 <head>
   <meta charset="UTF-8" />
-  <title>SIGN IN | VFM SUITE</title>
+  <title>{% block title %}SIGN IN | VFM SUITE{% endblock %}</title>
   <meta name="viewport"
     content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="icon" type="image/png" href="{% static 'vfmBatchProcessing/assets/images/logo.png' %}">
@@ -1343,6 +1343,7 @@
           {% endfor %}
           {% endif %}
 
+          {% block auth_form %}
           <form id="signinForm" method="post" action="{% url 'signin' %}" data-ajax-url="{% url 'signin_ajax' %}"
             novalidate>
             {% csrf_token %}
@@ -1383,7 +1384,7 @@
                 <input id="remember" name="remember" type="checkbox">
                 <span>Remember me</span>
               </label>
-              <span class="help-text">Need help? Contact support</span>
+              <a class="help-text" href="{% url 'forgot_password' %}">Forgot Password?</a>
             </div>
 
             <button id="signinButton" type="submit" class="submit-btn">
@@ -1393,6 +1394,7 @@
             </button>
 
           </form>
+          {% endblock %}
         </div>
 
         <p class="footer-note">&copy; {% now "Y" %} Visionfund Malawi. All rights reserved.</p>

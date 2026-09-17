@@ -214,3 +214,27 @@ class PasswordHistory(models.Model):
     def __str__(self):
         return f'PasswordHistory for {self.user} at {self.created_at}'
 
+
+class TemporaryPassword(models.Model):
+    """
+    Stores a one-time temporary password for password-reset signins.
+    The temporary password is hashed using Django's password hasher and
+    is valid until `expires_at` or until `used` is set True.
+    """
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name='temporary_passwords',
+    )
+    password_hash = models.CharField(max_length=128)
+    created_at = models.DateTimeField(default=timezone.now)
+    expires_at = models.DateTimeField(blank=True, null=True)
+    used = models.BooleanField(default=False)
+
+    class Meta:
+        app_label = 'userManagement'
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f'TemporaryPassword for {self.user} at {self.created_at} (used={self.used})'
+

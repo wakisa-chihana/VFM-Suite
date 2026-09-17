@@ -6,6 +6,7 @@ urlpatterns = [
     path('ajax/', views.signin_ajax, name='signin_ajax'),
     path('signout/', views.signout, name='signout'),
     path('change-password/', views.force_password_change, name='force_password_change'),
+    path('forgot-password/', views.forgot_password, name='forgot_password'),
     path('mfa/', views.mfa_verify, name='mfa_verify'),
     path('mfa/resend/', views.mfa_resend, name='mfa_resend'),
     path('admin-mfa/', views.admin_mfa_verify, name='admin_mfa_verify'),
