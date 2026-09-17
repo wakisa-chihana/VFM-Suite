@@ -335,6 +335,10 @@ def _create_temporary_password(user):
     user.must_change_password = True
     user.is_locked = False
     user.save(update_fields=['must_change_password', 'is_locked'])
+    LoginAttempt.objects.filter(
+        username=user.username[:150],
+        success=False,
+    ).delete()
     build_password_reset_message(user, plain).send()
 
 
