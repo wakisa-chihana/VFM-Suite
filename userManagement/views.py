@@ -596,7 +596,13 @@ def signout(request):
 
 @login_required
 def force_password_change(request):
+    is_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
     if not request.user.must_change_password:
+        if is_ajax:
+            return JsonResponse({
+                'success': True,
+                'redirect_url': reverse('vfmSuite_home'),
+            })
         return redirect("vfmSuite_home")
 
     if request.method == "POST":
@@ -622,14 +628,18 @@ def force_password_change(request):
                 event=TrustAuditLog.REVOKED_ALL,
                 detail='user changed their own password',
             )
-            if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            if is_ajax:
                 return JsonResponse({'success': True, 'redirect_url': reverse('vfmSuite_home')})
             messages.success(request, "Your password has been updated successfully.")
             return redirect("vfmSuite_home")
 
-        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+        if is_ajax:
             field_errors = {field: errors.as_text() for field, errors in form.errors.items()}
-            return JsonResponse({'success': False, 'field_errors': field_errors}, status=400)
+            return JsonResponse({
+                'success': False,
+                'error': 'Please correct the highlighted fields.',
+                'field_errors': field_errors,
+            }, status=400)
     else:
         form = NoReusePasswordChangeForm(request.user)
 
