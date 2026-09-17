@@ -82,8 +82,8 @@ class AdminUserCreationEmailTests(TestCase):
 
 
 class ForgotPasswordTests(TestCase):
-    @mock.patch('userManagement.views.send_mfa_email', return_value=True)
-    def test_ajax_request_sends_otp_before_reset_password(self, send_mfa):
+    @mock.patch('userManagement.views.build_password_reset_message')
+    def test_ajax_request_sends_generated_password(self, build_message):
         user = get_user_model().objects.create_user(
             username='forgot-password-user',
             email='forgot-password-user@example.com',
@@ -100,12 +100,13 @@ class ForgotPasswordTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()['success'], True)
-        self.assertIn('verification code', response.json()['message'])
-        self.assertEqual(response.json()['redirect_url'], reverse('forgot_password_verify'))
-        send_mfa.assert_called_once()
-        self.assertFalse(TemporaryPassword.objects.filter(user=user).exists())
+        self.assertIn('temporary password', response.json()['message'])
+        self.assertTrue(TemporaryPassword.objects.filter(user=user).exists())
+        build_message.return_value.send.assert_called_once_with()
 
-    def test_temporary_password_can_be_used_as_current_password(self):
+    @mock.patch('userManagement.views.verify_mfa_token', return_value=True)
+    @mock.patch('userManagement.views.send_mfa_email', return_value=True)
+    def test_temporary_password_requires_mfa_before_change(self, send_mfa, verify_mfa):
         user = get_user_model().objects.create_user(
             username='temporary-login-user',
             email='temporary-login-user@example.com',
@@ -126,6 +127,8 @@ class ForgotPasswordTests(TestCase):
         })
 
         self.assertEqual(signin_response.status_code, 302)
+        self.assertEqual(signin_response.url, reverse('mfa_verify'))
+        self.client.post(reverse('mfa_verify'), {'mfa_code': 'ABC123'})
         user.refresh_from_db()
         self.assertTrue(user.check_password(temporary_password))
         self.assertTrue(user.must_change_password)

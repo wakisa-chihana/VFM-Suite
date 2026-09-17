@@ -154,10 +154,13 @@ def _authenticate_signin_request(request):
                         event=TrustAuditLog.REVOKED_ALL,
                         detail='temporary password used for signin',
                     )
-                    login(request, user)
+                    request.session['mfa_user_pk'] = str(user.pk)
+                    request.session['mfa_remember_me'] = remember_me
+                    token, raw_code = issue_mfa_token(user)
+                    send_mfa_email(user, token, raw_code)
                     if not remember_me:
                         request.session.set_expiry(0)
-                    return 'trusted', next_url, username
+                    return 'mfa', next_url, username
             except Exception:
                 continue
 
@@ -308,24 +311,15 @@ def forgot_password(request):
                 return response(error, status=429)
 
             try:
-                token, raw_code = issue_mfa_token(user, revoke_trusted_devices=True)
-                if not send_mfa_email(user, token, raw_code):
-                    raise RuntimeError('MFA email was not sent')
-                request.session['forgot_password_user_pk'] = str(user.pk)
-                request.session['forgot_password_next_url'] = next_url
-                request.session['forgot_password_attempts'] = 0
-                success = 'A verification code has been sent to your email.'
+                _create_temporary_password(user)
+                success = 'If the email is associated with an account, a temporary password has been sent.'
             except Exception:
-                error = 'Failed to send the verification code. Please try again later.'
+                error = 'Failed to send the temporary password. Please try again later.'
                 return response(error, status=500)
 
             if is_ajax:
-                return JsonResponse({
-                    'success': True,
-                    'message': success,
-                    'redirect_url': reverse('forgot_password_verify'),
-                })
-            return redirect('forgot_password_verify')
+                return JsonResponse({'success': True, 'message': success})
+            return response(success_message=success)
 
     return render(request, 'auth/forgot_password.html', {'error': error, 'success': success, 'next_url': next_url})
 
