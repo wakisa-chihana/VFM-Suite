@@ -2,6 +2,7 @@ import os
 from unittest import mock
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.hashers import make_password
 from django.core import mail
 from django.core.management import call_command, CommandError
 from django.http import HttpResponse
@@ -12,6 +13,7 @@ from django.utils import timezone
 from .admin import UserAdmin, UserCreationForm
 from .mfa import grant_trusted_device, is_device_trusted, issue_mfa_token
 from .modelsComponents.Audit import LoginAttempt, TRUSTED_DEVICE_COOKIE_NAME, TrustedDevice, _trusted_device_expiry_hours
+from .models import TemporaryPassword
 
 
 @override_settings(ALLOWED_HOSTS=['testserver', 'example.com'])
@@ -100,6 +102,42 @@ class ForgotPasswordTests(TestCase):
         self.assertEqual(response.json()['success'], True)
         self.assertIn('temporary password', response.json()['message'])
         build_message.return_value.send.assert_called_once_with()
+
+    def test_temporary_password_can_be_used_as_current_password(self):
+        user = get_user_model().objects.create_user(
+            username='temporary-login-user',
+            email='temporary-login-user@example.com',
+            first_name='Temporary',
+            last_name='Login',
+            password='OriginalPass123!',
+        )
+        temporary_password = 'TemporaryPass123!'
+        TemporaryPassword.objects.create(
+            user=user,
+            password_hash=make_password(temporary_password),
+            expires_at=timezone.now() + timezone.timedelta(hours=24),
+        )
+
+        signin_response = self.client.post(reverse('signin'), {
+            'username': user.username,
+            'password': temporary_password,
+        })
+
+        self.assertEqual(signin_response.status_code, 302)
+        user.refresh_from_db()
+        self.assertTrue(user.check_password(temporary_password))
+        self.assertTrue(user.must_change_password)
+
+        change_response = self.client.post(reverse('force_password_change'), {
+            'old_password': temporary_password,
+            'new_password1': 'NewStrongPass123!',
+            'new_password2': 'NewStrongPass123!',
+        })
+
+        self.assertEqual(change_response.status_code, 302)
+        user.refresh_from_db()
+        self.assertTrue(user.check_password('NewStrongPass123!'))
+        self.assertFalse(user.must_change_password)
 
 
 class TrustedDeviceExpiryTests(TestCase):
