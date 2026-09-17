@@ -91,6 +91,18 @@ class ForgotPasswordTests(TestCase):
             last_name='Password',
             password='correct-horse-battery-staple',
         )
+        user.is_locked = True
+        user.save(update_fields=['is_locked'])
+        LoginAttempt.objects.create(
+            username=user.username,
+            success=False,
+            failure_reason='invalid_credentials',
+        )
+        LoginAttempt.objects.create(
+            username=user.username,
+            success=False,
+            failure_reason='invalid_credentials',
+        )
 
         response = self.client.post(
             reverse('forgot_password'),
@@ -103,6 +115,9 @@ class ForgotPasswordTests(TestCase):
         self.assertIn('temporary password', response.json()['message'])
         self.assertTrue(TemporaryPassword.objects.filter(user=user).exists())
         build_message.return_value.send.assert_called_once_with()
+        user.refresh_from_db()
+        self.assertFalse(user.is_locked)
+        self.assertFalse(LoginAttempt.objects.filter(username=user.username, success=False).exists())
 
     @mock.patch('userManagement.views.verify_mfa_token', return_value=True)
     @mock.patch('userManagement.views.send_mfa_email', return_value=True)
