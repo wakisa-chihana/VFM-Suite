@@ -160,6 +160,56 @@ class ForgotPasswordTests(TestCase):
         self.assertFalse(user.must_change_password)
 
 
+class ForcePasswordChangeAjaxTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            username='ajax-password-user',
+            email='ajax-password-user@example.com',
+            first_name='Ajax',
+            last_name='Password',
+            password='CurrentPass123!',
+            must_change_password=True,
+        )
+        self.client.force_login(self.user)
+
+    def test_ajax_password_change_redirects_after_success(self):
+        response = self.client.post(
+            reverse('force_password_change'),
+            {
+                'old_password': 'CurrentPass123!',
+                'new_password1': 'NewStrongPass123!',
+                'new_password2': 'NewStrongPass123!',
+            },
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+            HTTP_ACCEPT='application/json',
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {
+            'success': True,
+            'redirect_url': reverse('vfmSuite_home'),
+        })
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password('NewStrongPass123!'))
+        self.assertFalse(self.user.must_change_password)
+
+    def test_ajax_password_change_returns_validation_errors(self):
+        response = self.client.post(
+            reverse('force_password_change'),
+            {
+                'old_password': 'wrong-password',
+                'new_password1': 'NewStrongPass123!',
+                'new_password2': 'NewStrongPass123!',
+            },
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+            HTTP_ACCEPT='application/json',
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(response.json()['success'])
+        self.assertIn('old_password', response.json()['field_errors'])
+
+
 class TrustedDeviceExpiryTests(TestCase):
     def setUp(self):
         self.user = get_user_model().objects.create_user(
