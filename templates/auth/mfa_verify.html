@@ -165,7 +165,7 @@
         {% endif %}
 
                   <!-- Hidden real input submitted with the form -->
-        <form id="mfaForm" method="post" action="{% url 'mfa_verify' %}" novalidate>
+        <form id="mfaForm" method="post" action="{{ verify_url|default_if_none:'' }}{% if not verify_url %}{% url 'mfa_verify' %}{% endif %}" novalidate>
           {% csrf_token %}
           <input type="hidden" name="next" value="{{ next_url }}">
           <input type="hidden" id="mfa_code" name="mfa_code" value="">
@@ -430,7 +430,7 @@
         if (resendMsg) resendMsg.classList.add('hidden');
 
         try {
-          const response = await fetch('{% url "mfa_resend" %}', {
+          const response = await fetch("{{ resend_url|default_if_none:'' }}{% if not resend_url %}{% url 'mfa_resend' %}{% endif %}", {
             method: 'POST',
             headers: {
               'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value,

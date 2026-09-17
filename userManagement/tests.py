@@ -82,8 +82,8 @@ class AdminUserCreationEmailTests(TestCase):
 
 
 class ForgotPasswordTests(TestCase):
-    @mock.patch('userManagement.views.build_password_reset_message')
-    def test_ajax_request_returns_json_success(self, build_message):
+    @mock.patch('userManagement.views.send_mfa_email', return_value=True)
+    def test_ajax_request_sends_otp_before_reset_password(self, send_mfa):
         user = get_user_model().objects.create_user(
             username='forgot-password-user',
             email='forgot-password-user@example.com',
@@ -100,8 +100,10 @@ class ForgotPasswordTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()['success'], True)
-        self.assertIn('temporary password', response.json()['message'])
-        build_message.return_value.send.assert_called_once_with()
+        self.assertIn('verification code', response.json()['message'])
+        self.assertEqual(response.json()['redirect_url'], reverse('forgot_password_verify'))
+        send_mfa.assert_called_once()
+        self.assertFalse(TemporaryPassword.objects.filter(user=user).exists())
 
     def test_temporary_password_can_be_used_as_current_password(self):
         user = get_user_model().objects.create_user(

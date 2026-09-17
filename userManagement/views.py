@@ -301,33 +301,133 @@ def forgot_password(request):
             now = timezone.now()
             window_start = now - timezone.timedelta(days=7)
             recent_count = TemporaryPassword.objects.filter(user=user, created_at__gte=window_start).count()
-            if recent_count >= 2:
+            if recent_count >= 5:
                 oldest = TemporaryPassword.objects.filter(user=user, created_at__gte=window_start).order_by('created_at').first()
                 blocked_until = (oldest.created_at + timezone.timedelta(days=7)) if oldest else (now + timezone.timedelta(days=7))
                 error = f'You have reached the maximum number of password reset requests. You may request another reset after {blocked_until.strftime("%Y-%m-%d %H:%M UTC")}.'
                 return response(error, status=429)
 
-            # Generate a temporary password and store hashed copy
-            plain = secrets.token_urlsafe(10)
-            hashed = make_password(plain)
-            expires = now + timezone.timedelta(hours=24)
-            TemporaryPassword.objects.create(user=user, password_hash=hashed, expires_at=expires)
-
-            # Ensure account is unlocked and requires password change on next login
-            user.must_change_password = True
-            user.is_locked = False
-            user.save(update_fields=['must_change_password', 'is_locked'])
-
             try:
-                build_password_reset_message(user, plain).send()
-                success = 'If the email is associated with an account, a temporary password has been sent.'
+                token, raw_code = issue_mfa_token(user, revoke_trusted_devices=True)
+                if not send_mfa_email(user, token, raw_code):
+                    raise RuntimeError('MFA email was not sent')
+                request.session['forgot_password_user_pk'] = str(user.pk)
+                request.session['forgot_password_next_url'] = next_url
+                request.session['forgot_password_attempts'] = 0
+                success = 'A verification code has been sent to your email.'
             except Exception:
-                error = 'Failed to send the email. Please try again later.'
+                error = 'Failed to send the verification code. Please try again later.'
                 return response(error, status=500)
 
-            return response(success_message=success)
+            if is_ajax:
+                return JsonResponse({
+                    'success': True,
+                    'message': success,
+                    'redirect_url': reverse('forgot_password_verify'),
+                })
+            return redirect('forgot_password_verify')
 
     return render(request, 'auth/forgot_password.html', {'error': error, 'success': success, 'next_url': next_url})
+
+
+def _create_temporary_password(user):
+    plain = secrets.token_urlsafe(10)
+    expires = timezone.now() + timezone.timedelta(hours=24)
+    TemporaryPassword.objects.create(
+        user=user,
+        password_hash=make_password(plain),
+        expires_at=expires,
+    )
+    user.must_change_password = True
+    user.is_locked = False
+    user.save(update_fields=['must_change_password', 'is_locked'])
+    build_password_reset_message(user, plain).send()
+
+
+@ensure_csrf_cookie
+@rate_limit(key='ip', rate='5/m', methods=('POST',), namespace='forgot_password_verify')
+def forgot_password_verify(request):
+    user_pk = request.session.get('forgot_password_user_pk')
+    if not user_pk:
+        return redirect('forgot_password')
+
+    User = get_user_model()
+    try:
+        user = User.objects.get(pk=user_pk)
+    except User.DoesNotExist:
+        request.session.pop('forgot_password_user_pk', None)
+        return redirect('forgot_password')
+
+    error = ''
+    if request.method == 'POST':
+        attempts = request.session.get('forgot_password_attempts', 0) + 1
+        request.session['forgot_password_attempts'] = attempts
+        if attempts > 5:
+            for key in ('forgot_password_user_pk', 'forgot_password_next_url', 'forgot_password_attempts'):
+                request.session.pop(key, None)
+            return redirect('forgot_password')
+
+        if verify_mfa_token(user, request.POST.get('mfa_code', '')):
+            try:
+                _create_temporary_password(user)
+            except Exception:
+                error = 'Failed to send the temporary password. Please try again later.'
+            else:
+                for key in ('forgot_password_user_pk', 'forgot_password_next_url', 'forgot_password_attempts'):
+                    request.session.pop(key, None)
+                return redirect('forgot_password')
+        else:
+            error = 'Invalid or expired verification code. Please try again.'
+
+    resend_status = MFAResendAttempt.can_resend(user)
+    return render(request, 'auth/mfa_verify.html', {
+        'error': error,
+        'masked_email': f'{user.email[:2]}***@{user.email.split("@", 1)[1]}' if '@' in user.email else 'your email',
+        'resend_data': {
+            'can_resend': resend_status.allowed,
+            'wait_seconds': int(resend_status.wait_seconds) if resend_status.wait_seconds else 0,
+            'attempt_num': resend_status.attempt_num,
+            'is_locked': resend_status.is_locked,
+        },
+        'verify_url': reverse('forgot_password_verify'),
+        'resend_url': reverse('forgot_password_resend'),
+    })
+
+
+@require_POST
+@rate_limit(key='ip', rate='10/m', methods=('POST',), namespace='forgot_password_resend')
+def forgot_password_resend(request):
+    user_pk = request.session.get('forgot_password_user_pk')
+    if not user_pk:
+        return JsonResponse({'success': False, 'error': 'Session expired.'}, status=401)
+
+    User = get_user_model()
+    try:
+        user = User.objects.get(pk=user_pk)
+    except User.DoesNotExist:
+        return JsonResponse({'success': False, 'error': 'User not found.'}, status=401)
+
+    resend_status = MFAResendAttempt.can_resend(user)
+    if resend_status.is_locked:
+        return JsonResponse({'success': False, 'error': 'Too many resend attempts.', 'is_locked': True}, status=429)
+    if not resend_status.allowed:
+        return JsonResponse({
+            'success': False,
+            'error': f'Please wait {int(resend_status.wait_seconds)} seconds before requesting a new code.',
+            'wait_seconds': int(resend_status.wait_seconds),
+        }, status=429)
+
+    MFAResendAttempt.objects.create(user=user, attempt_number=resend_status.attempt_num)
+    token, raw_code = issue_mfa_token(user, revoke_trusted_devices=True)
+    if not send_mfa_email(user, token, raw_code):
+        return JsonResponse({'success': False, 'error': 'Failed to send verification code.'}, status=500)
+
+    next_status = MFAResendAttempt.can_resend(user)
+    return JsonResponse({
+        'success': True,
+        'message': 'Code sent to your email.',
+        'wait_seconds': int(next_status.wait_seconds) if next_status.wait_seconds else 0,
+    })
 
 
 @ensure_csrf_cookie
