@@ -239,7 +239,7 @@ def signin(request):
             request.session['mfa_next_url'] = next_url
             return redirect('mfa_verify')
         if result == 'locked':
-            error = "Too many failed login attempts. Your account has been locked."
+            error = "Too many failed login attempts."
         else:
             error = "We couldn't sign you in. Check your credentials and try again."
         messages.error(request, error)
