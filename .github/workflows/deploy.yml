@@ -53,9 +53,15 @@ jobs:
       #
       # env/       = production environment/secrets
       # media/     = uploaded files
-      # runtime/   = runtime information
+      # runtime/   = runtime information (incl. the maintenance flag —
+      #              see runtime/maintenance/, never tracked in git)
       # logs/      = application/service logs
       # .git/      = repository metadata
+      #
+      # NOTE: templates/errors/503-error.html and
+      # templates/errors/includes/ (the maintenance page + logo
+      # assets) are intentionally NOT excluded — they're versioned
+      # in the repo like any other template and sync normally.
       #
       # NOTE: TLS certificates now live at /etc/ssl on the host
       # (managed by certbot's deploy hook), not under this
@@ -191,6 +197,7 @@ jobs:
           mkdir -p \
             media \
             runtime/celerybeat \
+            runtime/maintenance \
             logs/nginx \
             logs/clamav
 
@@ -212,6 +219,11 @@ jobs:
           # NOTE: TLS certificate permissions at /etc/ssl are
           # managed by certbot's deploy hook on issuance/renewal,
           # not by this workflow.
+          #
+          # NOTE: runtime/maintenance/ is left at default ownership
+          # (the runner's user) since nginx only needs read access
+          # to the flag file via the read-only bind mount, and
+          # default touch/rm permissions are world-readable.
           # --------------------------------------------------------
 
       # ============================================================
@@ -284,6 +296,22 @@ jobs:
             python manage.py collectstatic --noinput
 
           echo "Static files collected successfully."
+
+      # ============================================================
+      # ENABLE MAINTENANCE MODE
+      # ============================================================
+      # From here on, nginx serves the 503 maintenance page instead
+      # of proxying to Django, since the containers below are about
+      # to be recreated and Daphne will briefly be unreachable.
+      # ============================================================
+      - name: Enable maintenance mode
+        working-directory: /opt/systems/vfm-suite
+        run: |
+          set -euo pipefail
+
+          touch runtime/maintenance/maintenance.flag
+
+          echo "Maintenance mode ENABLED."
 
       # ============================================================
       # DEPLOY SERVICES
@@ -426,24 +454,18 @@ jobs:
           for i in $(seq 1 30); do
 
             status=$(
-              curl \
-                --silent \
-                --output /dev/null \
-                --write-out "%{http_code}" \
-                --max-time 5 \
-                http://127.0.0.1/ \
-                2>/dev/null || echo "000"
+              docker inspect \
+                --format '{{.State.Health.Status}}' \
+                vfm-suite-web \
+                2>/dev/null || echo "starting"
             )
 
-            echo "Attempt $i/30 - HTTP status: $status"
+            echo "Attempt $i/30 - web container health: $status"
 
-            if [[ "$status" =~ ^[0-9]+$ ]] &&
-               [ "$status" -ge 200 ] &&
-               [ "$status" -lt 500 ]; then
+            if [ "$status" = "healthy" ]; then
 
               echo ""
-              echo "Application is responding on port 80."
-              echo "HTTP status: $status"
+              echo "Application (web/Daphne) is healthy."
 
               healthy=true
 
@@ -494,6 +516,26 @@ jobs:
 
           echo ""
           echo "Application health check PASSED."
+
+      # ============================================================
+      # DISABLE MAINTENANCE MODE
+      # ============================================================
+      # Runs even if the health check above failed, so the site
+      # never gets stuck in permanent maintenance mode without
+      # anyone noticing. If the deploy genuinely broke something,
+      # the job has already failed loudly at the health-check step
+      # above — this just restores traffic flow so you can debug
+      # against the live (broken) container instead of a black box.
+      # ============================================================
+      - name: Disable maintenance mode
+        if: always()
+        working-directory: /opt/systems/vfm-suite
+        run: |
+          set -euo pipefail
+
+          rm -f runtime/maintenance/maintenance.flag
+
+          echo "Maintenance mode DISABLED."
 
       # ============================================================
       # RECORD SUCCESSFUL DEPLOYMENT
@@ -568,7 +610,7 @@ jobs:
           echo "============================================================"
 
       # ============================================================
-      # DOCKER CLEANUP 
+      # DOCKER CLEANUP
       # ============================================================
       - name: Prune dangling Docker images
         run: |

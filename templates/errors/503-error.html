@@ -1,12 +1,11 @@
-{% load static %}
 <!DOCTYPE html>
 <html lang="en">
 
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>Maintenance - VFM Suite</title>
-  <link rel="icon" type="image/png" href="{% static 'vfmBatchProcessing/assets/images/logo.png' %}">
+  <title>Scheduled Maintenance - VFM Suite</title>
+  <link rel="icon" type="image/png" href="/__maintenance_assets/logo.png">
   <style>
     :root {
       --primary: #f97316;
@@ -15,8 +14,6 @@
       --text: #1f2937;
       --muted: #6b7280;
       --line: rgba(249, 115, 22, 0.18);
-      --card: rgba(255, 255, 255, 0.9);
-      --shadow: 0 20px 45px rgba(15, 23, 42, 0.08);
     }
 
     * { box-sizing: border-box; }
@@ -37,17 +34,12 @@
     }
 
     .error-shell {
-      width: min(100%, 430px);
+      width: min(100%, 420px);
     }
 
     .error-card {
-      background: transparent;
-      border: 1px solid transparent;
-      border-radius: 18px;
-      box-shadow: none;
-      padding: 24px 20px;
       text-align: center;
-      backdrop-filter: none;
+      padding: 24px 20px;
     }
 
     .brand {
@@ -55,7 +47,7 @@
       flex-direction: column;
       align-items: center;
       text-decoration: none;
-      margin-bottom: 8px;
+      margin-bottom: 12px;
     }
 
     .brand img {
@@ -73,42 +65,52 @@
       margin-left: 54px;
     }
 
-    .code {
-      font-size: clamp(3rem, 10vw, 4.5rem);
-      line-height: 1;
-      font-weight: 800;
-      color: var(--primary);
-      margin: 0;
-    }
-
     h1 {
       margin: 0 0 8px;
-      font-size: clamp(1.2rem, 4vw, 1.75rem);
+      font-size: clamp(1.2rem, 4vw, 1.6rem);
       font-weight: 700;
       color: #111827;
     }
 
     p {
-      margin: 0 auto 12px;
-      max-width: 360px;
+      margin: 0 auto 6px;
+      max-width: 340px;
       color: var(--muted);
-      line-height: 1.5;
-      font-size: 0.82rem;
+      line-height: 1.55;
+      font-size: 0.83rem;
     }
 
-    .countdown {
-      margin: 0 auto 18px;
-      font-size: 0.75rem;
-      color: var(--primary-dark);
+    .eta {
+      font-size: 0.78rem;
+      color: var(--text);
       font-weight: 600;
+      margin-bottom: 18px;
     }
 
-    .actions {
-      display: flex;
-      gap: 10px;
-      align-items: center;
-      justify-content: center;
-      flex-wrap: wrap;
+    .eta span {
+      color: var(--primary-dark);
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 4px;
+      margin: 0 auto 20px;
+      border-radius: 999px;
+      background: var(--line);
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 4%;
+      border-radius: 999px;
+      background: var(--primary);
+      animation: progress 30s linear forwards;
+    }
+
+    @keyframes progress {
+      from { width: 4%; }
+      to { width: 100%; }
     }
 
     .btn {
@@ -117,7 +119,7 @@
       align-items: center;
       justify-content: center;
       min-height: 40px;
-      padding: 0 18px;
+      padding: 0 20px;
       border: 1px solid #ea580c;
       border-top-color: rgba(251, 146, 60, 0.5);
       border-radius: 10px;
@@ -151,35 +153,26 @@
       box-shadow: 0 6px 14px rgba(234, 88, 12, 0.35), 0 2px 0 rgba(0,0,0,0.06), inset 0 1.5px 0 rgba(255,255,255,0.4);
     }
 
-    .btn-outline {
-      background: #fff;
-      color: var(--primary-dark);
-      border: 1px solid var(--line);
-      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
+    .btn .fill {
+      position: absolute;
+      inset: 0;
+      width: 0%;
+      background: rgba(255, 255, 255, 0.25);
+      z-index: 0;
     }
 
-    .btn-outline:hover {
-      background: var(--primary-soft);
-      box-shadow: 0 4px 10px rgba(15, 23, 42, 0.08);
+    .btn.is-loading .fill {
+      animation: fill-grow 0.9s ease forwards;
     }
 
-    .btn .spinner {
-      display: none;
-      width: 12px;
-      height: 12px;
-      margin-right: 8px;
-      border: 2px solid rgba(255, 255, 255, 0.5);
-      border-top-color: #fff;
-      border-radius: 50%;
-      animation: spin 0.7s linear infinite;
+    .btn span#retryLabel {
+      position: relative;
+      z-index: 1;
     }
 
-    .btn.is-loading .spinner {
-      display: inline-block;
-    }
-
-    @keyframes spin {
-      to { transform: rotate(360deg); }
+    @keyframes fill-grow {
+      from { width: 0%; }
+      to { width: 100%; }
     }
 
     @keyframes buttonShimmer {
@@ -187,25 +180,23 @@
       100% { left: 200%; }
     }
 
+    .contact {
+      margin-top: 18px;
+      font-size: 0.72rem;
+      color: #9ca3af;
+    }
+
+    .contact a {
+      color: var(--primary-dark);
+      text-decoration: none;
+      font-weight: 600;
+    }
+
     @media (max-width: 480px) {
-      .error-card {
-        padding: 20px 16px;
-        border-radius: 14px;
-      }
-
-      .brand img {
-        width: 100px;
-      }
-
-      .brand-mark {
-        margin-left: 42px;
-      }
-
-      .btn {
-        min-height: 38px;
-        font-size: 0.68rem;
-        padding: 0 14px;
-      }
+      .error-card { padding: 20px 16px; }
+      .brand img { width: 100px; }
+      .brand-mark { margin-left: 42px; }
+      .btn { min-height: 38px; font-size: 0.68rem; padding: 0 16px; }
     }
   </style>
 </head>
@@ -214,21 +205,24 @@
   <div class="error-shell">
     <div class="error-card">
       <a href="/" class="brand" aria-label="Go to homepage">
-        <img src="{% static 'vfmDigitalSystem/assets/images/logo-icon.svg' %}" alt="VFM logo">
+        <img src="/__maintenance_assets/logo-1.svg" alt="VFM logo">
         <span class="brand-mark">MALAWI</span>
       </a>
 
-      <p class="code">503</p>
-      <h1>Undergoing Maintenance</h1>
-      <p>We're currently deploying an update and will be back shortly. Thanks for your patience.</p>
-      <p class="countdown">Retrying automatically in <span id="seconds">30</span>s&hellip;</p>
+      <h1>We'll Be Right Back</h1>
+      <p>We're installing an update to VFM Suite. Access will be restored automatically once it's complete.</p>
+      <p class="eta">This page will refresh in <span id="seconds">30</span>s</p>
 
-      <div class="actions">
-        <button type="button" class="btn" id="retryBtn" onclick="retryPage()">
-          <span class="spinner"></span>
-          <span id="retryLabel">Retry Now</span>
-        </button>
+      <div class="progress-track">
+        <div class="progress-fill"></div>
       </div>
+
+      <button type="button" class="btn" id="retryBtn" onclick="retryPage()">
+        <span class="fill"></span>
+        <span id="retryLabel">Check Again</span>
+      </button>
+
+      <p class="contact">If this persists, contact IT</p>
     </div>
   </div>
 
@@ -238,19 +232,18 @@
       const label = document.getElementById('retryLabel');
       btn.classList.add('is-loading');
       btn.disabled = true;
-      label.textContent = 'Retrying...';
+      label.textContent = 'Checking';
       setTimeout(function () {
         window.location.reload();
-      }, 400);
+      }, 900);
     }
 
-    // Auto-retry countdown, since this page usually means a deploy is in progress
     (function () {
       let seconds = 30;
       const el = document.getElementById('seconds');
       const timer = setInterval(function () {
         seconds -= 1;
-        if (el) el.textContent = seconds;
+        if (el) el.textContent = Math.max(seconds, 0);
         if (seconds <= 0) {
           clearInterval(timer);
           window.location.reload();

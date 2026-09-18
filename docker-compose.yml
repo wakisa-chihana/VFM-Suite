@@ -256,15 +256,39 @@ services:
 
 
       # --------------------------------------------------------
-      # MAINTENANCE PAGE + DEPLOY FLAG
+      # MAINTENANCE PAGE (tracked in git, synced every deploy)
       #
-      # ./nginx/maintenance/503-error.html   -> served during deploys
-      # ./nginx/maintenance/maintenance.flag -> touched/removed by
-      #                                          the GitHub Actions
-      #                                          deploy workflow
+      # templates/errors/503-error.html is the ONLY file served
+      # during maintenance. It must contain no Django template
+      # syntax ({% %} / {{ }}) since nginx serves it as raw HTML.
       # --------------------------------------------------------
 
-      - ./nginx/maintenance:/usr/share/nginx/maintenance:ro
+      - ./templates/errors/503-error.html:/usr/share/nginx/maintenance/503-error.html:ro
+
+
+      # --------------------------------------------------------
+      # MAINTENANCE PAGE ASSETS (tracked in git)
+      #
+      # templates/errors/includes/logo-1.svg
+      # templates/errors/includes/logo.png
+      #
+      # Served by nginx at /__maintenance_assets/ regardless of
+      # whether Django/collected_static is reachable.
+      # --------------------------------------------------------
+
+      - ./templates/errors/includes:/app/maintenance-assets:ro
+
+
+      # --------------------------------------------------------
+      # MAINTENANCE FLAG (runtime-only, NOT tracked in git)
+      #
+      # ./runtime/maintenance/maintenance.flag is touched/removed
+      # by the GitHub Actions deploy workflow. runtime/ is
+      # excluded from the deploy rsync --delete, so this survives
+      # every deployment's file sync step untouched.
+      # --------------------------------------------------------
+
+      - ./runtime/maintenance:/usr/share/nginx/maintenance-flag:ro
 
 
       # --------------------------------------------------------

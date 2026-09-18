@@ -9,6 +9,8 @@ def health_check(request):
     return JsonResponse({"status": "ok"})
 
 
+# at the bottom of urls.py
+handler500 = "vfmSuite.views.custom_500"
 handler403 = "vfmSuite.views.custom_403"
 handler404 = "vfmSuite.views.custom_404"
 

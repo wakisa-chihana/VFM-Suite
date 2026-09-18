@@ -50,6 +50,8 @@ def custom_404(request, exception):
 def custom_403(request, exception=None):
     return render(request, 'errors/403-error.html', status=403)
 
+def custom_500(request):
+    return render(request, 'errors/500-error.html', status=500)
 
 def csrf_failure(request, reason=''):
     return render(request, 'errors/403-error.html', {
