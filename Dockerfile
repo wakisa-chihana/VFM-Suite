@@ -76,14 +76,8 @@ RUN addgroup --system --gid 999 appgroup && \
     chown -R appuser:appgroup /app
 
 USER appuser
-
 # ==========================================================
 # GUNICORN + UVICORN WORKER (ASGI, supports websockets)
-#
-# Replaces the single daphne process. Multiple worker
-# processes = real concurrency for sync django views,
-# while uvicorn's worker class still handles ASGI/websocket
-# connections correctly.
 # ==========================================================
 EXPOSE 8000
 
