@@ -464,7 +464,8 @@
 {% endblock %}
 
 {% block extra_scripts %}
-<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.14/index.global.min.js"></script>
+<!-- Optional enhancement: the page keeps working if this CDN is slow or unavailable. -->
+<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.14/index.global.min.js" async></script>
 <script>
   window.currentUserId = '{{ request.user.id }}';
   window.currentUserDisplayName = '{{ request.user.get_full_name|default:request.user.username|escapejs }}';
@@ -719,7 +720,7 @@
           credentials: 'same-origin',
           headers: { 'Accept': 'application/json', 'X-CSRFToken': getCsrfToken() }
         }).then(function (r) { return r.json(); })
-      }).then(function (results) {
+        ]).then(function (results) {
         cache.schedules = results[0].schedules || results[0].results || [];
         cache.users     = results[1].users     || results[1].results || [];
         hydrateAllSelects();
@@ -783,13 +784,151 @@
 
     /* ─── Calendar ──────────────────────────────────────────────────────── */
     var calendarDebounceTimer = null;
+    function dateKey(date) {
+      var y = date.getFullYear();
+      var m = String(date.getMonth() + 1).padStart(2, '0');
+      var d = String(date.getDate()).padStart(2, '0');
+      return y + '-' + m + '-' + d;
+    }
+    function parseCalendarDate(value) {
+      return new Date(String(value || '').slice(0, 10) + 'T00:00:00');
+    }
+    function safeCalendarColor(value, fallback) {
+      return /^#[0-9a-f]{3,8}$/i.test(String(value || '')) ? value : fallback;
+    }
+    function showFallbackEventDetails(event) {
+      var props = event.extendedProps || {};
+      var start = parseCalendarDate(event.start);
+      var end = event.end ? parseCalendarDate(event.end) : start;
+      if (event.end) end.setDate(end.getDate() - 1);
+      var details = {
+        eventDetailsTitle: props.type === 'Holiday' ? 'Holiday Details' : 'Event Details',
+        eventDetailsSubtitle: props.type === 'Holiday' ? 'Public holiday information' : 'Schedule information',
+        eventDetailsNameLabel: props.type === 'Holiday' ? 'Holiday' : 'Operator',
+        eventDetailsRoleLabel: props.type === 'Holiday' ? 'Category' : 'Role',
+        eventDetailsNameValue: props.type === 'Holiday' ? (props.description || event.title) : (props.operator || event.title),
+        eventDetailsRole: props.role || (props.type === 'Holiday' ? 'Public holiday' : 'N/A'),
+        eventDetailsType: props.type || 'Schedule',
+        eventDetailsPeriod: start && !isNaN(start) ? (start.toDateString() + ' – ' + end.toDateString()) : '—',
+        eventDetailsNote: props.type === 'Holiday' ? (props.description || 'Public holiday') : ('Status: ' + (props.status || 'Scheduled'))
+      };
+      Object.keys(details).forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) el.textContent = details[id];
+      });
+      var modifyBtn = document.getElementById('eventDetailsModifyBtn');
+      var deleteBtn = document.getElementById('eventDetailsDeleteBtn');
+      if (modifyBtn) modifyBtn.classList.add('hidden');
+      if (deleteBtn) deleteBtn.classList.add('hidden');
+      showModal('eventDetailsModal');
+    }
+    function initFallbackCalendar(calendarEl, skeletonEl) {
+      if (!calendarEl || calendarEl.dataset.fallbackCalendar === 'true') return;
+      calendarEl.dataset.fallbackCalendar = 'true';
+      var currentMonth = new Date();
+      currentMonth = new Date(currentMonth.getFullYear(), currentMonth.getMonth(), 1);
+      var currentEvents = [];
+      var requestNumber = 0;
+      var weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+      function markLoaded() {
+        if (skeletonEl) skeletonEl.classList.add('hidden');
+        calendarEl.classList.add('fc-loaded');
+        calendarEl.setAttribute('aria-busy', 'false');
+      }
+      function eventsForDay(day) {
+        var key = dateKey(day);
+        return currentEvents.filter(function (event) {
+          var start = String(event.start || '').slice(0, 10);
+          var end = String(event.end || event.start || '').slice(0, 10);
+          return start <= key && key < end;
+        });
+      }
+      function render(message) {
+        var first = new Date(currentMonth.getFullYear(), currentMonth.getMonth(), 1);
+        var gridStart = new Date(first);
+        gridStart.setDate(gridStart.getDate() - gridStart.getDay());
+        var today = dateKey(new Date());
+        var html = '<div class="schedule-calendar-fallback" role="grid" aria-label="Schedule calendar">';
+        weekdays.forEach(function (day) { html += '<div class="schedule-calendar-fallback__weekday" role="columnheader">' + day + '</div>'; });
+        for (var i = 0; i < 42; i++) {
+          var day = new Date(gridStart);
+          day.setDate(gridStart.getDate() + i);
+          var key = dateKey(day);
+          var classes = 'schedule-calendar-fallback__day' + (day.getMonth() !== currentMonth.getMonth() ? ' schedule-calendar-fallback__day--other' : '') + (key === today ? ' schedule-calendar-fallback__day--today' : '');
+          var events = eventsForDay(day);
+          html += '<div class="' + classes + '" role="gridcell"><span class="schedule-calendar-fallback__date">' + day.getDate() + '</span>';
+          events.slice(0, 2).forEach(function (event) {
+            var index = currentEvents.indexOf(event);
+            var background = safeCalendarColor(event.backgroundColor, '#e0f2fe');
+            var border = safeCalendarColor(event.borderColor, '#bae6fd');
+            var color = safeCalendarColor(event.textColor, '#1f2937');
+            html += '<button type="button" class="schedule-calendar-fallback__event" data-fallback-event="' + index + '" title="' + esc(event.title) + '" style="background:' + background + ';border-color:' + border + ';color:' + color + '">' + esc(event.title) + '</button>';
+          });
+          if (events.length > 2) html += '<div class="schedule-calendar-fallback__more">+' + (events.length - 2) + ' more</div>';
+          html += '</div>';
+        }
+        if (message) html += '<div class="schedule-calendar-fallback__message">' + esc(message) + '</div>';
+        calendarEl.innerHTML = html + '</div>';
+        var title = document.getElementById('monthYearTitle');
+        if (title) title.textContent = currentMonth.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+        calendarEl.querySelectorAll('[data-fallback-event]').forEach(function (button) {
+          button.addEventListener('click', function () {
+            var event = currentEvents[Number(button.getAttribute('data-fallback-event'))];
+            if (event) showFallbackEventDetails(event);
+          });
+        });
+      }
+      function loadEvents() {
+        var first = new Date(currentMonth.getFullYear(), currentMonth.getMonth(), 1);
+        var last = new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1, 1);
+        var id = ++requestNumber;
+        calendarEl.setAttribute('aria-busy', 'true');
+        render();
+        fetch('/vfmDigitalSystem/api/calendar-events/?start=' + dateKey(first) + '&end=' + dateKey(last) + '&include_holidays=true&holiday_country=MW', {
+          headers: { 'X-CSRFToken': getCsrfToken(), 'Accept': 'application/json' }, credentials: 'same-origin'
+        }).then(function (response) {
+          if (!response.ok) throw new Error('HTTP ' + response.status);
+          return response.json();
+        }).then(function (data) {
+          if (id !== requestNumber) return;
+          currentEvents = data && data.success ? (data.events || []) : [];
+          render(data && data.success ? '' : 'Calendar events are unavailable right now.');
+          markLoaded();
+        }).catch(function (error) {
+          if (id !== requestNumber) return;
+          console.error('[Calendar] Fallback events fetch error:', error);
+          currentEvents = [];
+          render('Could not load calendar events. Use the controls to try another month.');
+          markLoaded();
+        });
+      }
+      function changeMonth(delta) {
+        currentMonth = new Date(currentMonth.getFullYear(), currentMonth.getMonth() + delta, 1);
+        loadEvents();
+      }
+      var prev = document.getElementById('calendarPrev');
+      var next = document.getElementById('calendarNext');
+      var today = document.getElementById('calendarToday');
+      if (prev) prev.onclick = function () { changeMonth(-1); };
+      if (next) next.onclick = function () { changeMonth(1); };
+      if (today) today.onclick = function () { currentMonth = new Date(); currentMonth = new Date(currentMonth.getFullYear(), currentMonth.getMonth(), 1); loadEvents(); };
+      window.vfmCalendar = { prev: function () { changeMonth(-1); }, next: function () { changeMonth(1); }, today: function () { if (today) today.click(); }, refetchEvents: loadEvents };
+      document.addEventListener('schedule-data-changed', function () {
+        clearTimeout(calendarDebounceTimer);
+        calendarDebounceTimer = setTimeout(loadEvents, 500);
+      });
+      loadEvents();
+    }
     function initCalendar() {
       var calendarEl = document.getElementById('calendar');
       var skeletonEl = document.getElementById('calendarSkeleton');
       if (!calendarEl) { console.error('[Calendar] #calendar element not found'); return; }
-      if (!window.FullCalendar) {
-        console.warn('[Calendar] FullCalendar not loaded yet, retrying…');
-        setTimeout(initCalendar, 100);
+      if (calendarEl.dataset.calendarInitialized === 'true') return;
+      calendarEl.dataset.calendarInitialized = 'true';
+      if (!window.FullCalendar || !window.FullCalendar.Calendar) {
+        console.warn('[Calendar] FullCalendar is unavailable; using the built-in calendar.');
+        initFallbackCalendar(calendarEl, skeletonEl);
         return;
       }
 
@@ -914,9 +1053,7 @@
         });
       } catch (err) {
         console.error('[Calendar] Initialization error:', err);
-        if (skeletonEl) {
-          skeletonEl.innerHTML = '<div class="flex items-center justify-center h-40 gap-2 text-red-500 text-sm"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>Failed to load calendar — please refresh.</div>';
-        }
+        initFallbackCalendar(calendarEl, skeletonEl);
       }
     }
 
@@ -1160,13 +1297,27 @@
     });
 
     /* ─── Boot ──────────────────────────────────────────────────────────── */
-    document.addEventListener('DOMContentLoaded', function () {
+    var schedulePageBooted = false;
+    function bootSchedulesPage() {
+      if (schedulePageBooted) return;
+      schedulePageBooted = true;
+      // This template can be inserted after DOMContentLoaded by partial page loads.
+      // Initialise its self-contained modal before wiring the page-level triggers.
+      if (window.__initCreateScheduleModal) window.__initCreateScheduleModal();
       initQuickActions();
       initModalTriggers();
       initKeyboardShortcuts();
       initCalendar();
       fetchSchedulesAndUsers();
-    });
+    }
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', bootSchedulesPage, { once: true });
+      // The controls are already present above this script.  Do not leave them
+      // inert while an optional third-party calendar asset is still loading.
+      setTimeout(bootSchedulesPage, 0);
+    } else {
+      bootSchedulesPage();
+    }
   })();
 </script>
 <script>window.scheduleExportExcelUrl = "{% url 'vfmDigitalSystem:schedules_export_excel' %}";</script>
