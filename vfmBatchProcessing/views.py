@@ -246,7 +246,10 @@ def get_dashboard_context(user=None):
     status_counts = {row['status']: row['count'] for row in batches.values('status').annotate(count=Count('id'))}
     draft_qs = batches.filter(status=Batch.Status.DRAFT).order_by('created_at')
     pending_qs = batches.filter(status=Batch.Status.PENDING_APPROVAL).order_by('submitted_at', 'created_at')
-    rejected_qs = batches.filter(status=Batch.Status.REJECTED).order_by('-updated_at')
+    rejected_qs = batches.filter(
+        status=Batch.Status.CANCELLED,
+        rejection_type=Batch.RejectionType.FINAL,
+    ).order_by('-rejected_at', '-updated_at')
     processing_qs = batches.filter(status__in=[Batch.Status.PROCESSING, Batch.Status.APPROVED]).order_by('-updated_at')
     processed_week_qs = batches.filter(status=Batch.Status.PROCESSED, processed_at__gte=now - timedelta(days=7))
 
@@ -300,9 +303,8 @@ def get_dashboard_context(user=None):
     rejected_cards = []
     for batch in rejected_qs[:5]:
         card = _batch_card(batch)
-        latest_reject = batch.audit_logs.filter(action=BatchAuditLog.Action.REJECT).select_related('performed_by').first()
-        card['rejected_by'] = latest_reject.performed_by.get_full_name() or latest_reject.performed_by.username if latest_reject else 'Approver'
-        card['rejection_reason'] = (latest_reject.details or {}).get('reason') if latest_reject else ''
+        card['rejected_by'] = batch.rejected_by.get_full_name() or batch.rejected_by.username if batch.rejected_by else 'Approver'
+        card['rejection_reason'] = batch.rejection_reason
         rejected_cards.append(card)
 
     validation_summary = batches.aggregate(
@@ -452,11 +454,11 @@ def get_dashboard_context(user=None):
         action_required.append({
             'type': 'Rejected',
             'batch': card,
-            'issue': card.get('rejection_reason') or 'Correction required',
-            'age': 'Needs correction',
-            'priority': 'Urgent',
-            'action_label': 'Fix',
-            'action_url': card.get('edit_url') or card.get('details_url'),
+            'issue': card.get('rejection_reason') or 'Permanently rejected',
+            'age': 'Closed',
+            'priority': 'Info',
+            'action_label': 'View',
+            'action_url': card.get('details_url'),
         })
     for warning in duplicate_warnings:
         action_required.append({
@@ -2460,8 +2462,6 @@ def api_batch_verify_otp(request, batch_id):
     }
     request.session.modified = True
     return JsonResponse({'success': True, 'approval_token': approval_token})
-
-
 @login_required
 @rate_limit(key='user', rate='60/h', methods=('POST',), namespace='api_batch_reject')
 def api_batch_reject(request, batch_id):
@@ -2473,6 +2473,15 @@ def api_batch_reject(request, batch_id):
     try:
         data = json.loads(request.body or '{}')
         reason = (data.get('reason') or data.get('comments') or '').strip()
+        rejection_type = (data.get('rejection_type') or '').strip().lower()
+
+        if not reason:
+            return JsonResponse({'success': False, 'error': 'A rejection reason is required.'}, status=400)
+        if rejection_type not in Batch.RejectionType.values:
+            return JsonResponse({
+                'success': False,
+                'error': "rejection_type must be either 'correction' or 'final'.",
+            }, status=400)
 
         with transaction.atomic():
             batch = Batch.objects.select_for_update().get(id=batch_id)
@@ -2494,7 +2503,8 @@ def api_batch_reject(request, batch_id):
                     status=403,
                 )
 
-            batch.reject(request.user)
+            previous_status = batch.status
+            batch.reject(request.user, reason=reason, rejection_type=rejection_type)
 
             meta = batch_services.get_client_meta(request)
             BatchAuditLog.log_action(
@@ -2503,19 +2513,34 @@ def api_batch_reject(request, batch_id):
                 performed_by=request.user,
                 ip_address=meta.get('ip_address'),
                 user_agent=meta.get('user_agent'),
-                details={'reason': reason} if reason else {},
-                previous_state={'status': Batch.Status.PENDING_APPROVAL},
-                new_state={'status': Batch.Status.REJECTED},
+                details={
+                    'reason': reason,
+                    'rejection_type': rejection_type,
+                    'rejection_type_label': dict(Batch.RejectionType.choices).get(rejection_type, rejection_type),
+                },
+                previous_state={'status': previous_status},
+                new_state={'status': batch.status, 'rejection_type': rejection_type},
             )
 
         from .notifications import notify_batch_status_to_creator
-        notify_batch_status_to_creator(batch, 'rejected', request=request)
+        notify_batch_status_to_creator(
+            batch,
+            'rejected',
+            request=request,
+            rejection_reason=reason,
+            rejection_type=rejection_type,
+        )
         broadcast_authoriser_batch_update(batch.id, 'Batch rejected')
         return JsonResponse({
             'success': True,
-            'message': 'Batch rejected successfully',
+            'message': (
+                'Batch returned to the creator for correction.'
+                if rejection_type == Batch.RejectionType.CORRECTION
+                else 'Batch has been permanently rejected.'
+            ),
             'batch_status': batch.status,
             'batch_status_label': batch.get_status_display(),
+            'rejection_type': rejection_type,
         })
     except Batch.DoesNotExist:
         return JsonResponse({'success': False, 'error': 'Batch not found'}, status=404)
@@ -2524,4 +2549,4 @@ def api_batch_reject(request, batch_id):
     except Exception as e:
         logger.exception('Rejection error for batch %s: %s', batch_id, str(e))
         return JsonResponse({'success': False, 'error': str(e)}, status=500)
-
+    

@@ -1304,6 +1304,25 @@
   </div>
 </div>
 
+{% if is_edit_mode and batch.status == 'draft' and batch.rejection_type == 'correction' %}
+<div class="animate-panel-run" style="margin:0 0 14px;padding:14px 16px;border:1px solid #fecaca;border-radius:12px;background:#fff7f7;">
+  <div style="display:flex;align-items:flex-start;gap:10px;">
+    <div style="width:28px;height:28px;flex:none;border-radius:999px;display:flex;align-items:center;justify-content:center;background:#fee2e2;color:#b91c1c;">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z"/></svg>
+    </div>
+    <div style="min-width:0;flex:1;">
+      <div style="font-size:12px;font-weight:700;color:#991b1b;">Returned for correction</div>
+      <p style="margin:3px 0 0;font-size:11px;line-height:1.5;color:#7f1d1d;">Review the authoriser's feedback, update this draft, then resubmit it for approval.</p>
+      <div style="margin-top:10px;padding:9px 10px;border:1px solid #fecaca;border-radius:8px;background:#fff;">
+        <div style="font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#991b1b;">Authoriser's reason</div>
+        <p style="margin:4px 0 0;font-size:11px;line-height:1.5;white-space:pre-wrap;color:#3f3f46;">{{ batch.rejection_reason }}</p>
+      </div>
+      <p style="margin:8px 0 0;font-size:10px;color:#71717a;">Rejected by {{ batch.rejected_by.get_full_name|default:batch.rejected_by.username|default:'an authoriser' }}{% if batch.rejected_at %} on {{ batch.rejected_at|date:'d M Y, H:i' }}{% endif %}.</p>
+    </div>
+  </div>
+</div>
+{% endif %}
+
 <form id="batchForm">
 
 <!-- ═══════════════════════════════════════════════════════════════════

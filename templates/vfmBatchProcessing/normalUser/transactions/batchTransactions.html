@@ -867,14 +867,22 @@ function statusBadgeClass(status) {
   return map[status] || map.draft;
 }
 
-function renderStatusBadge(status) {
-  const normalizedStatus = safeStatus(status);
-  const baseClass = statusBadgeClass(normalizedStatus);
+function renderStatusBadge(batch) {
+  const normalizedStatus = safeStatus(batch.status);
+  const isReturnedForCorrection = normalizedStatus === 'draft' && batch.rejection_type === 'correction';
+  const isFullyRejected = normalizedStatus === 'cancelled' && batch.rejection_type === 'final';
+  const baseClass = (isReturnedForCorrection || isFullyRejected)
+    ? 'bg-red-100 dark:bg-red-900/50 text-red-700'
+    : statusBadgeClass(normalizedStatus);
   const label = normalizedStatus === 'processing' ? 'Processing…' : normalizedStatus.replace(/_/g, ' ');
+
+  const rejectionLabel = isReturnedForCorrection ? 'Returned for correction' : isFullyRejected ? 'Fully rejected' : '';
+  const displayLabel = rejectionLabel || label;
+  const title = rejectionLabel && batch.rejection_reason ? `${rejectionLabel}: ${batch.rejection_reason}` : displayLabel;
 
   if (normalizedStatus === 'processing') {
     return `<span class="inline-flex w-fit max-w-full items-center justify-center gap-1.5 px-2 py-0.5 rounded-full text-[9px] font-semibold capitalize ${baseClass}" title="Processing">
-      <span class="tracking-wide whitespace-nowrap">${escapeHtml(label)}</span>
+      <span class="tracking-wide whitespace-nowrap">${escapeHtml(displayLabel)}</span>
       <span style="display:inline-flex;align-items:center;gap:2.5px;">
         <span class="badge-dot"></span>
         <span class="badge-dot d2"></span>
@@ -883,7 +891,7 @@ function renderStatusBadge(status) {
     </span>`;
   }
 
-  return `<span class="inline-flex w-fit max-w-full items-center justify-center px-2 py-0.5 rounded-full text-[9px] font-medium capitalize truncate ${baseClass}" title="${escapeHtml(label)}">${escapeHtml(label)}</span>`;
+  return `<span class="inline-flex w-fit max-w-full items-center justify-center px-2 py-0.5 rounded-full text-[9px] font-medium capitalize truncate ${baseClass}" title="${escapeAttr(title)}">${escapeHtml(displayLabel)}</span>`;
 }
 
 const FETCH_TIMEOUT_MS = 15000;
@@ -1262,7 +1270,7 @@ document.addEventListener('DOMContentLoaded', function () {
               <div class="min-w-0">
                 <div class="flex items-center gap-1.5 min-w-0">
                   <span class="truncate text-[11px] font-semibold text-zinc-800 dark:text-zinc-100 group-hover:text-orange-600 dark:group-hover:text-orange-300">${escapeHtml(b.name || b.reference_number)}</span>
-                  <span class="shrink-0">${renderStatusBadge(b.status)}</span>
+                  <span class="shrink-0">${renderStatusBadge(b)}</span>
                 </div>
                 <div class="mt-0.5 flex items-center gap-1 text-[9px] text-zinc-400 dark:text-zinc-500">
                   <span class="font-mono">${escapeHtml(b.reference_number)}</span>
@@ -1468,7 +1476,7 @@ document.addEventListener('DOMContentLoaded', function () {
             </div>
           </td>
           <td class="py-3 px-2">
-            ${renderStatusBadge(b.status)}
+            ${renderStatusBadge(b)}
           </td>
           <td class="py-2.5 px-1 text-[11px] text-zinc-600 truncate max-w-0" title="${escapeAttr(formatDate(b.created_at))}">${formatDate(b.created_at)}</td>
           <td class="py-2.5 px-1 text-[11px] text-zinc-600">
@@ -1548,7 +1556,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 <div class="text-[9px] text-zinc-500 truncate max-w-[180px]" title="${escapeAttr(b.reference_number)}">${escapeHtml(b.reference_number)}</div>
               </div>
             </div>
-            ${renderStatusBadge(b.status)}
+            ${renderStatusBadge(b)}
           </div>
           <div class="mt-2 grid grid-cols-2 gap-1 text-[10px]">
             <div><span class="text-zinc-500">Txns:</span> <span class="font-medium">${b.total_transactions}</span></div>

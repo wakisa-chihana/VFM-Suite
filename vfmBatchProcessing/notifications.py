@@ -576,7 +576,14 @@ def notify_batch_approval_otp(recipient_email, batch, approver_name, otp_code, *
     return sent_count
 
 
-def notify_batch_status_to_creator(batch, status, *, request=None):
+def notify_batch_status_to_creator(
+    batch,
+    status,
+    *,
+    request=None,
+    rejection_reason='',
+    rejection_type='',
+):
     """Email the batch creator when their batch is approved or rejected."""
     if not getattr(settings, 'EMAIL_NOTIFICATIONS', True):
         logger.info('Email notifications are disabled by EMAIL_NOTIFICATIONS=False')
@@ -591,11 +598,25 @@ def notify_batch_status_to_creator(batch, status, *, request=None):
     if status not in {'approved', 'rejected'}:
         raise ValueError('status must be "approved" or "rejected"')
 
+    # Rejections can return a batch for correction or permanently close it.
+    # Use the explicit arguments from the API when available, with the stored
+    # values as a safe fallback for other callers.
+    rejection_reason = (rejection_reason or getattr(batch, 'rejection_reason', '') or '').strip()
+    rejection_type = (rejection_type or getattr(batch, 'rejection_type', '') or '').strip()
+    rejection_type_label = (
+        batch.get_rejection_type_display()
+        if status == 'rejected' and rejection_type and hasattr(batch, 'get_rejection_type_display')
+        else ''
+    )
+
     context = {
         'batch': batch,
         'creator_name': batch.created_by.get_full_name() or batch.created_by.username,
         'status': status,
         'batch_url': _absolute_batch_url(request, batch),
+        'rejection_reason': rejection_reason,
+        'rejection_type': rejection_type,
+        'rejection_type_label': rejection_type_label,
     }
     try:
         notify_creator_batch_status(batch, status)

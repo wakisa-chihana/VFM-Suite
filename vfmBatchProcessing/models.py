@@ -13,6 +13,9 @@ from django.utils import timezone
 
 logger = logging.getLogger(__name__)
 
+class RejectionType(models.TextChoices):
+        CORRECTION = 'correction', 'Returned for Correction'
+        FINAL = 'final', 'Fully Rejected'
 
 class BatchApprover(models.Model):
     """
@@ -50,6 +53,11 @@ class Batch(models.Model):
     """
     Represents a batch of financial transactions.
     """
+
+    # Keep rejection outcomes alongside the other Batch state enums.  The
+    # rejection workflow, dashboard, and services all reference this as
+    # ``Batch.RejectionType``.
+    RejectionType = RejectionType
 
     class PaymentType(models.TextChoices):
         SALARY              = 'salary',              'Salary & Wages Payment'
@@ -143,7 +151,14 @@ class Batch(models.Model):
     processed_at = models.DateTimeField(null=True, blank=True)
     last_approval_reminder_sent_at = models.DateTimeField(null=True, blank=True)
     approval_reminder_count = models.PositiveIntegerField(default=0)
-
+    rejection_reason = models.TextField(blank=True, default='')
+    rejection_type = models.CharField(max_length=20, choices=RejectionType.choices, blank=True, default='')
+    rejected_at = models.DateTimeField(null=True, blank=True)
+    rejected_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='rejected_batches',
+    )
+    rejection_count = models.PositiveIntegerField(default=0)
     # -------------------------------------------------------------------------
     # T24 tracking fields
     # -------------------------------------------------------------------------
@@ -337,14 +352,47 @@ class Batch(models.Model):
         logger.info("Batch %s TRANSITIONED to APPROVED; T24 submission queued.", batch_id)
         return True
 
-    def reject(self, user):
-        """Reject batch."""
+    def reject(self, user, reason='', rejection_type=None):
+        """
+        rejection_type=CORRECTION: sends the batch back as an editable DRAFT,
+            with approvals cleared for a fresh approval cycle on resubmission.
+        rejection_type=FINAL: batch is permanently closed as CANCELLED —
+            can never be edited or resubmitted.
+        """
         if self.status not in (self.Status.PENDING_APPROVAL, self.Status.PROCESSING):
             raise ValueError(f"Cannot reject batch with status {self.status}")
-        self.status = self.Status.REJECTED
-        self.approval_workflow_state = self.ApprovalWorkflowState.REJECTED
-        self.processing_workflow_state = self.ProcessingWorkflowState.FAILED
-        self.save()
+
+        rejection_type = rejection_type or self.RejectionType.CORRECTION
+        if rejection_type not in self.RejectionType.values:
+            raise ValueError(f"Invalid rejection_type: {rejection_type}")
+
+        self.rejection_reason = reason
+        self.rejection_type = rejection_type
+        self.rejected_at = timezone.now()
+        self.rejected_by = user
+        self.rejection_count = (self.rejection_count or 0) + 1
+
+        if rejection_type == self.RejectionType.CORRECTION:
+            self.status = self.Status.DRAFT
+            self.approval_workflow_state = self.ApprovalWorkflowState.DRAFT
+            self.processing_workflow_state = self.ProcessingWorkflowState.PROCESSING
+            self.submitted_at = None
+            BatchApprovalMember.objects.filter(approval_group__batch=self).update(
+                has_approved=False, approved_at=None, comments='',
+            )
+            BatchApprovalGroup.objects.filter(batch=self).update(
+                is_approved=False, approved_at=None,
+            )
+        else:
+            self.status = self.Status.CANCELLED
+            self.approval_workflow_state = self.ApprovalWorkflowState.REJECTED
+            self.processing_workflow_state = self.ProcessingWorkflowState.FAILED
+
+        self.save(update_fields=[
+            'status', 'approval_workflow_state', 'processing_workflow_state',
+            'rejection_reason', 'rejection_type', 'rejected_at', 'rejected_by',
+            'rejection_count', 'submitted_at', 'updated_at',
+        ])
 
     def process_batch(self, user):
         """Mark batch as processed after APPROVED."""

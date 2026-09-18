@@ -438,6 +438,8 @@
     <span class="bdp-status bdp-status-green"><span class="dot"></span>APPROVED</span>
     {% elif batch.status == 'draft' %}
     <span class="bdp-status bdp-status-zinc"><span class="dot"></span>DRAFT</span>
+    {% elif batch.status == 'cancelled' and batch.rejection_type == 'final' %}
+    <span class="bdp-status bdp-status-red"><span class="dot"></span>FULLY REJECTED</span>
     {% elif batch.status == 'rejected' %}
     <span class="bdp-status bdp-status-red"><span class="dot"></span>REJECTED</span>
     {% else %}
@@ -472,6 +474,36 @@
   </div>
 </div>
 
+{% if batch.rejection_type == 'correction' and batch.status == 'draft' or batch.rejection_type == 'final' and batch.status == 'cancelled' %}
+<!-- REJECTION NOTICE -->
+<div class="animate-panel-run bdp-card mb-3" style="border-color:#fecaca;background:#fffafa;">
+  <div class="bdp-card-body">
+    <div class="flex items-start gap-3">
+      <div class="w-8 h-8 flex-none rounded-full flex items-center justify-center" style="background:#fee2e2;color:#b91c1c;">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z"/></svg>
+      </div>
+      <div class="min-w-0 flex-1">
+        {% if batch.rejection_type == 'correction' %}
+        <h2 class="text-xs font-bold" style="color:#991b1b;">Returned for correction</h2>
+        <p class="mt-0.5 text-[11px] leading-relaxed" style="color:#7f1d1d;">An authoriser returned this batch to you. Update it as needed, then resubmit it for approval.</p>
+        {% else %}
+        <h2 class="text-xs font-bold" style="color:#991b1b;">Batch permanently rejected</h2>
+        <p class="mt-0.5 text-[11px] leading-relaxed" style="color:#7f1d1d;">This batch has been closed and cannot be edited or resubmitted.</p>
+        {% endif %}
+        <div class="mt-3 rounded-lg p-2.5" style="background:#fff;border:1px solid #fecaca;">
+          <div class="text-[10px] font-bold uppercase tracking-wide" style="color:#991b1b;">Authoriser's reason</div>
+          <p class="mt-1 text-[11px] leading-relaxed whitespace-pre-wrap" style="color:#3f3f46;">{{ batch.rejection_reason }}</p>
+        </div>
+        <p class="mt-2 text-[10px]" style="color:#a16207;">
+          Rejected by {{ batch.rejected_by.get_full_name|default:batch.rejected_by.username|default:'an authoriser' }}
+          {% if batch.rejected_at %} on {{ batch.rejected_at|date:'d M Y, H:i' }}{% endif %}.
+        </p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
 <!-- SECTION 1: BATCH DETAILS -->
 <div class="animate-panel-run bdp-card mb-3">
   <div class="bdp-card-head">
@@ -482,6 +514,7 @@
     {% if batch.status == 'completed' %}<span class="bdp-pill bdp-pill-green">{{ batch.get_status_display|default:batch.status|capfirst }}</span>
     {% elif batch.status == 'pending_approval' %}<span class="bdp-pill bdp-pill-amber">{{ batch.get_status_display|default:batch.status|capfirst }}</span>
     {% elif batch.status == 'approved' %}<span class="bdp-pill bdp-pill-green">{{ batch.get_status_display|default:batch.status|capfirst }}</span>
+    {% elif batch.status == 'cancelled' and batch.rejection_type == 'final' %}<span class="bdp-pill bdp-pill-red">Fully Rejected</span>
     {% elif batch.status == 'rejected' %}<span class="bdp-pill bdp-pill-red">{{ batch.get_status_display|default:batch.status|capfirst }}</span>
     {% else %}<span class="bdp-pill bdp-pill-zinc">{{ batch.get_status_display|default:batch.status|capfirst }}</span>{% endif %}
   </div>
@@ -1184,4 +1217,4 @@ document.addEventListener('DOMContentLoaded', render);
   th, td { border: 1px solid #ddd; padding: 6px; }
 </style>
 
-{% endblock %} 
+{% endblock %}

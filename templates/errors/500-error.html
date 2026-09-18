@@ -1,0 +1,245 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>500 Error - VFM Suite</title>
+  <link rel="icon" type="image/png" href="{% static 'vfmBatchProcessing/assets/images/logo.png' %}">
+  <style>
+    :root {
+      --primary: #f97316;
+      --primary-dark: #ea580c;
+      --primary-soft: #fff7ed;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --line: rgba(249, 115, 22, 0.18);
+      --card: rgba(255, 255, 255, 0.9);
+      --shadow: 0 20px 45px rgba(15, 23, 42, 0.08);
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      min-height: 100%;
+      font-family: "Poppins", "Segoe UI", sans-serif;
+      background: #fffaf5;
+      color: var(--text);
+    }
+
+    body {
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+    }
+
+    .error-shell {
+      width: min(100%, 430px);
+    }
+
+    .error-card {
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 18px;
+      box-shadow: none;
+      padding: 24px 20px;
+      text-align: center;
+      backdrop-filter: none;
+    }
+
+    .brand {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      text-decoration: none;
+      margin-bottom: 8px;
+    }
+
+    .brand img {
+      width: 120px;
+      height: auto;
+      display: block;
+    }
+
+    .brand-mark {
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      font-size: 0.7rem;
+      color: var(--primary-dark);
+      margin-top: 6px;
+      margin-left: 54px;
+    }
+
+    .code {
+      font-size: clamp(3rem, 10vw, 4.5rem);
+      line-height: 1;
+      font-weight: 800;
+      color: var(--primary);
+      margin: 0;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: clamp(1.2rem, 4vw, 1.75rem);
+      font-weight: 700;
+      color: #111827;
+    }
+
+    p {
+      margin: 0 auto 18px;
+      max-width: 360px;
+      color: var(--muted);
+      line-height: 1.5;
+      font-size: 0.82rem;
+    }
+
+    .actions {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 40px;
+      padding: 0 18px;
+      border: 1px solid #ea580c;
+      border-top-color: rgba(251, 146, 60, 0.5);
+      border-radius: 10px;
+      background: linear-gradient(180deg, #f97316 0%, #ed6d13 15%, #ea580c 50%, #c2410c 100%);
+      color: #fff;
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 0.72rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      box-shadow: 0 2.5px 6px rgba(234, 88, 12, 0.25), 0 1px 0 rgba(0, 0, 0, 0.06), inset 0 1.5px 0 rgba(255, 255, 255, 0.3);
+      transition: transform 0.15s ease, filter 0.15s ease, box-shadow 0.15s ease;
+      overflow: hidden;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .btn::before {
+      content: "";
+      position: absolute;
+      inset: 0 auto 0 -120%;
+      width: 200%;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.08), transparent);
+      transform: skewX(-20deg);
+      animation: buttonShimmer 3.5s ease-in-out infinite;
+    }
+
+    .btn:hover {
+      transform: translateY(-1px);
+      filter: brightness(1.04);
+      box-shadow: 0 6px 14px rgba(234, 88, 12, 0.35), 0 2px 0 rgba(0,0,0,0.06), inset 0 1.5px 0 rgba(255,255,255,0.4);
+    }
+
+    .btn-outline {
+      background: #fff;
+      color: var(--primary-dark);
+      border: 1px solid var(--line);
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
+    }
+
+    .btn-outline:hover {
+      background: var(--primary-soft);
+      box-shadow: 0 4px 10px rgba(15, 23, 42, 0.08);
+    }
+
+    .btn .spinner {
+      display: none;
+      width: 12px;
+      height: 12px;
+      margin-right: 8px;
+      border: 2px solid rgba(255, 255, 255, 0.5);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+
+    .btn.is-loading .spinner {
+      display: inline-block;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    @keyframes buttonShimmer {
+      0% { left: -200%; }
+      100% { left: 200%; }
+    }
+
+    @media (max-width: 480px) {
+      .error-card {
+        padding: 20px 16px;
+        border-radius: 14px;
+      }
+
+      .brand img {
+        width: 100px;
+      }
+
+      .brand-mark {
+        margin-left: 42px;
+      }
+
+      .btn {
+        min-height: 38px;
+        font-size: 0.68rem;
+        padding: 0 14px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="error-shell">
+    <div class="error-card">
+      <a href="/" class="brand" aria-label="Go to homepage">
+        <img src="{% static 'vfmDigitalSystem/assets/images/logo-icon.svg' %}" alt="VFM logo">
+        <span class="brand-mark">MALAWI</span>
+      </a>
+
+      <p class="code">500</p>
+      <h1>Something Went Wrong</h1>
+      <p>Sorry, an unexpected error occurred on our end. Please try again in a moment.</p>
+
+      <div class="actions">
+        <button type="button" class="btn" id="retryBtn" onclick="retryPage()">
+          <span class="spinner"></span>
+          <span id="retryLabel">Retry</span>
+        </button>
+
+        <a href="{% if request.user.is_authenticated %}/{% else %}{% url 'signin' %}{% endif %}" class="btn btn-outline">
+          {% if request.user.is_authenticated %}Go to VFM SUITE{% else %}Login{% endif %}
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function retryPage() {
+      const btn = document.getElementById('retryBtn');
+      const label = document.getElementById('retryLabel');
+      btn.classList.add('is-loading');
+      btn.disabled = true;
+      label.textContent = 'Retrying...';
+      setTimeout(function () {
+        window.location.reload();
+      }, 400);
+    }
+  </script>
+</body>
+
+</html>

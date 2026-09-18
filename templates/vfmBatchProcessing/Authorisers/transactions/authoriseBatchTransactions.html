@@ -2393,36 +2393,70 @@
       async function handleReject(batchId) {
         const batch = filteredBatches.find(b => b.id === batchId);
         if (!batch || batch.myActionStatus !== 'awaiting-me') return;
+        showRejectModal(batch);
+      }
 
-        const confirmed = await showConfirmationModal({
-          title: 'Reject Batch',
-          message: `Are you sure you want to reject "${batch.name}" (${batchId})?`,
-          note: 'This action cannot be undone. The batch creator will be notified of the rejection.',
-          confirmText: 'Yes, Reject',
-          cancelText: 'Cancel',
-          type: 'danger'
-        });
-        if (!confirmed) return;
+      function showRejectModal(batch) {
+        const batchId = batch.id;
+        const overlay = document.createElement('div');
+        overlay.className = 'modal-overlay';
+        overlay.style.zIndex = '10070';
+        overlay.innerHTML = `
+          <div class="modal-container" style="width:min(92vw,460px);max-width:460px;" role="dialog" aria-modal="true" aria-labelledby="rejectModalTitle">
+            <div class="modal-header">
+              <div class="modal-icon error"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z"/></svg></div>
+              <div class="modal-header-text"><div class="modal-title" id="rejectModalTitle">Reject Batch</div></div>
+              <button type="button" class="modal-close-btn" id="rejectCloseBtn" aria-label="Close"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg></button>
+            </div>
+            <div class="modal-body"><div class="modal-body-text"><p class="text-[11.5px] text-zinc-600 dark:text-zinc-300 leading-relaxed">Rejecting <strong class="text-zinc-800 dark:text-zinc-100">&quot;${escapeHtml(batch.name)}&quot;</strong> (Ref: <span class="font-mono text-zinc-700 dark:text-zinc-200">${escapeHtml(batch.reference_number || batch.ref || batchId)}</span>). Choose an outcome and provide a reason.</p></div></div>
+            <div style="padding:10px 24px 0;"><label class="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-300 mb-1.5">Outcome</label><div class="flex flex-col gap-1.5">
+              <label class="flex items-start gap-2 p-2 rounded-lg border border-zinc-200 dark:border-zinc-700 cursor-pointer hover:bg-zinc-50 dark:hover:bg-zinc-800/50"><input type="radio" name="rejectType" value="correction" checked class="mt-0.5"><span class="text-[11px] text-zinc-700 dark:text-zinc-200"><strong class="block">Return for Correction</strong><span class="text-zinc-500 dark:text-zinc-400">Sends the batch back to the creator as an editable draft.</span></span></label>
+              <label class="flex items-start gap-2 p-2 rounded-lg border border-zinc-200 dark:border-zinc-700 cursor-pointer hover:bg-zinc-50 dark:hover:bg-zinc-800/50"><input type="radio" name="rejectType" value="final" class="mt-0.5"><span class="text-[11px] text-zinc-700 dark:text-zinc-200"><strong class="block">Fully Reject</strong><span class="text-zinc-500 dark:text-zinc-400">Permanently closes the batch. It cannot be edited or resubmitted.</span></span></label>
+            </div></div>
+            <div style="padding:12px 24px 0;"><label for="rejectReasonInput" class="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-300 mb-1.5">Reason (required)</label><textarea id="rejectReasonInput" rows="3" class="w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-2.5 py-2 text-[11px] text-zinc-800 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-orange-600/20" placeholder="Explain why this batch is being rejected…"></textarea><p id="rejectReasonErr" class="hidden mt-1 text-[10.5px] text-red-600 dark:text-red-400 font-medium"></p></div>
+            <div class="modal-footer"><button class="modal-btn modal-btn-secondary" id="rejectCancelBtn" type="button">Cancel</button><button class="modal-btn modal-btn-danger" id="rejectConfirmBtn" type="button">Reject Batch</button></div>
+          </div>`;
+        document.body.appendChild(overlay);
+        document.body.style.overflow = 'hidden';
+        const detachA11y = attachModalA11y(overlay, () => cancel());
 
-        try {
+        const reasonInput = overlay.querySelector('#rejectReasonInput');
+        const reasonErr = overlay.querySelector('#rejectReasonErr');
+        const confirmBtn = overlay.querySelector('#rejectConfirmBtn');
+        const cancelBtn = overlay.querySelector('#rejectCancelBtn');
+        const closeBtn = overlay.querySelector('#rejectCloseBtn');
+        function cleanup() { detachA11y(); if (overlay.parentNode) overlay.remove(); document.body.style.overflow = ''; }
+        const DOTS = `<span style="display:inline-flex;align-items:center;gap:3px;"><span class="modal-btn-dot"></span><span class="modal-btn-dot d2"></span><span class="modal-btn-dot d3"></span></span>`;
+        function setBtnLoading(loading) { confirmBtn.disabled = loading; confirmBtn.innerHTML = loading ? DOTS : 'Reject Batch'; }
+
+        confirmBtn.addEventListener('click', async () => {
+          const reason = reasonInput.value.trim();
+          const rejectionType = overlay.querySelector('input[name="rejectType"]:checked')?.value || 'correction';
+          if (!reason) { reasonErr.textContent = 'A rejection reason is required.'; reasonErr.classList.remove('hidden'); reasonInput.focus(); return; }
+          reasonErr.classList.add('hidden');
+          setBtnLoading(true);
+          try {
           const response = await fetchWithSessionGuard(`/vfmBatchProcessing/api/batches/${batchId}/reject/`, {
             method: 'POST',
             headers: {
               'X-CSRFToken': getCsrfToken(),
               'Accept': 'application/json',
+              'Content-Type': 'application/json',
             },
+            body: JSON.stringify({ reason, rejection_type: rejectionType }),
           });
           const payload = await response.json();
-          if (!response.ok || !payload.success) {
-            throw new Error(payload.error || 'Unable to reject batch.');
-          }
-
+          if (!response.ok || !payload.success) throw new Error(payload.error || 'Unable to reject batch.');
+          cleanup();
           showToast(payload.message || `Batch "${batch.name}" rejected.`, 'warning');
           if (payload.batch) replaceBatchRow(payload.batch);
           refreshAuthoriserBatches({ preservePage: true }).catch(() => { });
-        } catch (error) {
-          showToast(error.message || 'Rejection failed.', 'error');
-        }
+          } catch (error) { setBtnLoading(false); reasonErr.textContent = error.message || 'Rejection failed.'; reasonErr.classList.remove('hidden'); }
+        });
+        const cancel = () => cleanup();
+        cancelBtn.addEventListener('click', cancel);
+        closeBtn.addEventListener('click', cancel);
+        overlay.addEventListener('click', e => { if (e.target === overlay) cancel(); });
       }
 
       function replaceBatchRow(batchPayload) {

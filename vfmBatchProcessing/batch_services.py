@@ -368,6 +368,8 @@ def serialize_batch_list_item(batch: Batch, *, requesting_user=None) -> Dict[str
         'details_url': f'/vfmBatchProcessing/transactions/batch/{batch.id}/details/',
         'edit_url': f'/vfmBatchProcessing/transactions/batch/{batch.id}/edit/',
         'is_editable': is_editable,
+        'rejection_reason': batch.rejection_reason,
+        'rejection_type': batch.rejection_type,
     }
 
 
@@ -927,7 +929,7 @@ def get_batch_stats(user, *, is_approver: bool) -> Dict[str, Any]:
         'completed_amount': float(completed_amount),
         'completed_value': float(completed_amount),
         'completed_amount_display': f"MWK {completed_amount:,.0f}",
-        'rejected': qs.filter(status=Batch.Status.REJECTED).count(),
+        'rejected': qs.filter(status=Batch.Status.CANCELLED, rejection_type=Batch.RejectionType.FINAL).count(),
         'processing': qs.filter(status=Batch.Status.PROCESSING).count(),
         'total_value': float(total_value),
     }
