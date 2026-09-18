@@ -12,6 +12,7 @@ from .models import Batch, BatchApprover, BatchApprovalGroup, BatchApprovalMembe
 from . import batch_services
 from .notifications import notify_batch_approval_otp
 from .t24_integration import (
+    _candidate_result_filenames,
     _validate_unique_batch_name_for_t24,
     build_csv_payload,
     insert_t24_result_records,
@@ -20,6 +21,7 @@ from .t24_integration import (
 )
 from . import views as batch_views
 from .tasks import (
+    _result_file_is_complete_and_stable,
     calculate_t24_retry_delay,
     check_t24_reachability_and_retry_pending_batches,
     is_retryable_t24_error,
@@ -1115,6 +1117,81 @@ class T24CSVPayloadTests(TestCase):
         self.assertEqual(payload, 'DEBIT1,CREDIT1,250.00,REF-FALLBACK\n')
         self.assertEqual(len(payload.strip().split(',')), 4)
         self.assertNotIn('Ignored Name', payload)
+
+
+class T24ResultFileCompletionTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username='t24_result_file_completion_user',
+            email='result-file-completion@example.com',
+            password='pass12345',
+        )
+        self.batch = Batch.objects.create(
+            name='T24 Result File Completion Test',
+            reference_number='BATCH-T24-RESULT-FILE-COMPLETION',
+            created_by=self.user,
+            status=Batch.Status.PROCESSING,
+        )
+        self.submission = self.batch.t24_submissions.create(
+            csv_filename='BATCH-T24-RESULT-FILE-COMPLETION.csv',
+            csv_message='10001,20001,100.00,REF-001\n10002,20002,200.00,REF-002\n',
+            transaction_count=2,
+            status='uploaded',
+        )
+
+    def test_candidate_result_names_prefer_completed_text_file(self):
+        candidates = _candidate_result_filenames(self.submission.csv_filename)
+
+        self.assertEqual(
+            candidates[0],
+            'Results_for__BATCH-T24-RESULT-FILE-COMPLETION.csv.txt',
+        )
+
+    def test_partial_result_file_is_never_accepted(self):
+        partial_content = 'FT1//1,DEBIT.ACCT.NO:1:1=10001\n'
+
+        accepted = _result_file_is_complete_and_stable(
+            self.submission,
+            'Results_for__BATCH-T24-RESULT-FILE-COMPLETION.csv.txt',
+            partial_content,
+            expected_count=2,
+            received_count=1,
+        )
+
+        self.assertFalse(accepted)
+        self.submission.refresh_from_db()
+        self.assertEqual(self.submission.status, 'uploaded')
+        self.assertIn('expected 2 row(s), received 1', self.submission.error_message)
+        self.assertEqual(self.batch.t24_result_records.count(), 0)
+
+    def test_complete_file_requires_a_second_unchanged_observation(self):
+        result_file_name = 'Results_for__BATCH-T24-RESULT-FILE-COMPLETION.csv.txt'
+        full_content = (
+            'FT1//1,DEBIT.ACCT.NO:1:1=10001\n'
+            'FT2//1,DEBIT.ACCT.NO:1:1=10002\n'
+        )
+
+        first_check = _result_file_is_complete_and_stable(
+            self.submission,
+            result_file_name,
+            full_content,
+            expected_count=2,
+            received_count=2,
+        )
+        self.submission.refresh_from_db()
+        second_check = _result_file_is_complete_and_stable(
+            self.submission,
+            result_file_name,
+            full_content,
+            expected_count=2,
+            received_count=2,
+        )
+
+        self.assertFalse(first_check)
+        self.assertTrue(second_check)
+        self.submission.refresh_from_db()
+        self.assertEqual(self.submission.error_message, '')
+        self.assertEqual(self.batch.t24_result_records.count(), 0)
 
 
 class T24RetryWorkflowTests(TestCase):

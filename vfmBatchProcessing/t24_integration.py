@@ -550,9 +550,12 @@ def _candidate_result_filenames(csv_file_name: str) -> List[str]:
     for name in dict.fromkeys(names):
         for prefix in ('Results_for__', 'Results_for_', 'RESULTS_FOR__', 'RESULTS_FOR_'):
             base = f'{prefix}{name}'
-            candidates.append(base)
+            # T24 normally publishes the completed response as a .txt file.
+            # Prefer that artifact when both a bare/in-progress file and its
+            # completed .txt counterpart are present.
             candidates.append(f'{base}.txt')
             candidates.append(f'{base}.TXT')
+            candidates.append(base)
     return list(dict.fromkeys(candidates))
 
 

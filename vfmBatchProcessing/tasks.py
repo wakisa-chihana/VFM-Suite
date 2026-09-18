@@ -323,6 +323,61 @@ def _get_due_t24_retry_batch_ids():
     )
 
 
+def _result_file_is_complete_and_stable(
+    submission,
+    result_file_name: str,
+    results_content: str,
+    expected_count: int,
+    received_count: int,
+) -> bool:
+    """Record a T24 result-file observation and accept only a stable full file.
+
+    T24 can expose a results file before it has finished appending all rows.
+    The automatic sweep therefore observes a complete file once, then accepts
+    it only when the exact same bytes are returned by the following sweep.
+    No transaction or result record is changed while a file is incomplete or
+    still changing.
+    """
+    results_bytes = results_content.encode('utf-8')
+    results_sha256 = hashlib.sha256(results_bytes).hexdigest()
+    was_observed_unchanged = (
+        submission.results_filename == result_file_name
+        and submission.results_sha256 == results_sha256
+    )
+    is_complete = received_count == expected_count
+
+    submission.results_content = results_content
+    submission.results_file_data = results_bytes
+    submission.results_filename = result_file_name
+    submission.results_sha256 = results_sha256
+    submission.last_checked_at = timezone.now()
+
+    if not is_complete:
+        submission.error_message = (
+            f'Awaiting complete T24 results: expected {expected_count} row(s), '
+            f'received {received_count}. The file will be checked again.'
+        )
+    elif not was_observed_unchanged:
+        submission.error_message = (
+            f'T24 returned all {expected_count} result row(s); waiting for a '
+            'second unchanged file check before applying them.'
+        )
+    else:
+        submission.error_message = ''
+
+    # A non-final observation must remain eligible for the next result sweep.
+    if submission.status != BatchT24Submission.Status.RESULTS_APPLIED:
+        submission.status = BatchT24Submission.Status.UPLOADED
+
+    submission.save(update_fields=[
+        'results_content', 'results_file_data', 'results_filename',
+        'results_sha256', 'last_checked_at', 'status', 'error_message',
+        'updated_at',
+    ])
+
+    return is_complete and was_observed_unchanged
+
+
 @shared_task(bind=True)
 def retry_due_t24_submissions(self):
     """Requeue batches that are waiting for a T24 retry window."""
@@ -484,8 +539,30 @@ def process_approved_t24_batch_results(self):
                         )
 
                     result_file_name = result_path.rsplit('/', 1)[-1]
+                    expected_result_count = locked.transactions.filter(is_valid=True).count()
+                    if not _result_file_is_complete_and_stable(
+                        submission,
+                        result_file_name,
+                        results_content,
+                        expected_result_count,
+                        len(results),
+                    ):
+                        summary['pending'] += 1
+                        logger.info(
+                            'Batch %s: deferring T24 result application; expected %s row(s), '
+                            'received %s, and the complete file must be unchanged on the next check.',
+                            locked.reference_number,
+                            expected_result_count,
+                            len(results),
+                        )
+                        continue
+
                     existing_records_qs = BatchT24ResultRecord.objects.filter(batch=locked, result_file_name=result_file_name)
-                    if submission.status == BatchT24Submission.Status.RESULTS_APPLIED or existing_records_qs.exists():
+                    existing_record_count = existing_records_qs.count()
+                    if (
+                        submission.status == BatchT24Submission.Status.RESULTS_APPLIED
+                        and existing_record_count == expected_result_count
+                    ):
                         existing_results = [
                             {
                                 'success': record.success,
@@ -504,6 +581,18 @@ def process_approved_t24_batch_results(self):
                         summary['completed'] += 1
                         logger.info('Batch %s already had T24 result records; re-applied transaction statuses and marked COMPLETED.', locked.reference_number)
                         continue
+
+                    if existing_record_count:
+                        # A prior interrupted/legacy automatic attempt may have
+                        # retained only part of this file. The full, stable file
+                        # has now been confirmed, so replace that partial set.
+                        existing_records_qs.delete()
+                        logger.warning(
+                            'Batch %s: replaced %s pre-existing T24 result record(s) '
+                            'with the confirmed complete result file.',
+                            locked.reference_number,
+                            existing_record_count,
+                        )
 
                     inserted_count = insert_t24_result_records(locked, submission, results, result_file_name)
                     success_count, failure_count = apply_results_to_transactions(locked, results)
