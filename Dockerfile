@@ -38,6 +38,10 @@ RUN apt-get update && \
 
 # ==========================================================
 # PYTHON DEPENDENCIES
+#
+# requirements.txt must include: gunicorn, uvicorn[standard]
+# (in addition to whatever's already there, e.g. channels,
+# daphne can stay if you still want it available elsewhere)
 # ==========================================================
 COPY requirements.txt .
 
@@ -74,8 +78,19 @@ RUN addgroup --system --gid 999 appgroup && \
 USER appuser
 
 # ==========================================================
-# DAPHNE
+# GUNICORN + UVICORN WORKER (ASGI, supports websockets)
+#
+# Replaces the single daphne process. Multiple worker
+# processes = real concurrency for sync django views,
+# while uvicorn's worker class still handles ASGI/websocket
+# connections correctly.
 # ==========================================================
 EXPOSE 8000
 
-CMD ["daphne", "-b", "0.0.0.0", "-p", "8000", "vfmSuite.asgi:application"]
+CMD ["gunicorn", "vfmSuite.asgi:application", \
+     "-k", "uvicorn.workers.UvicornWorker", \
+     "-b", "0.0.0.0:8000", \
+     "--workers", "5", \
+     "--timeout", "120", \
+     "--access-logfile", "-", \
+     "--error-logfile", "-"]
