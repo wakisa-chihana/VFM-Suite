@@ -2091,21 +2091,11 @@ def api_batch_bulk_delete_drafts(request):
     except Exception as e:
         return JsonResponse({'success': False, 'error': str(e)}, status=400)
 
-
 @login_required
 def api_batch_audit_logs(request, batch_id):
     """Return recent audit events for the quick audit drawer."""
     is_approver = is_batch_approver(request.user)
     batch = get_object_or_404(batch_services.get_batch_list_queryset(request.user, is_approver=is_approver), id=batch_id)
-    meta = batch_services.get_client_meta(request)
-    BatchAuditLog.log_action(
-        batch=batch,
-        action=BatchAuditLog.Action.UPDATE,
-        performed_by=request.user,
-        ip_address=meta.get('ip_address'),
-        user_agent=meta.get('user_agent'),
-        details={'audit_view': 'quick_audit_drawer'},
-    )
     logs = batch.audit_logs.select_related('performed_by').order_by('-performed_at')[:25]
     return JsonResponse({
         'success': True,
@@ -2126,7 +2116,6 @@ def api_batch_audit_logs(request, batch_id):
             for log in logs
         ],
     })
-
 
 @login_required
 @require_http_methods(['POST'])
