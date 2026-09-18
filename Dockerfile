@@ -90,7 +90,11 @@ EXPOSE 8000
 CMD ["gunicorn", "vfmSuite.asgi:application", \
      "-k", "uvicorn.workers.UvicornWorker", \
      "-b", "0.0.0.0:8000", \
-     "--workers", "5", \
+     "--workers", "9", \
      "--timeout", "120", \
+     "--graceful-timeout", "30", \
+     "--keep-alive", "5", \
+     "--max-requests", "1000", \
+     "--max-requests-jitter", "100", \
      "--access-logfile", "-", \
      "--error-logfile", "-"]
