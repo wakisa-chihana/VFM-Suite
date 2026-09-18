@@ -48,7 +48,7 @@ x-logging: &default-logging
 services:
 
   # ============================================================
-  # DJANGO / DAPHNE WEB APPLICATION
+  # DJANGO / GUNICORN (UVICORN WORKERS) WEB APPLICATION
   # ============================================================
 
   web:
@@ -69,20 +69,30 @@ services:
       done;
       python manage.py migrate --noinput &&
       python manage.py collectstatic --noinput &&
-      daphne -b 0.0.0.0 -p 8000 vfmSuite.asgi:application
+      gunicorn vfmSuite.asgi:application
+      -k uvicorn.workers.UvicornWorker
+      -b 0.0.0.0:8000
+      --workers 9
+      --timeout 120
+      --graceful-timeout 30
+      --keep-alive 5
+      --max-requests 1000
+      --max-requests-jitter 100
+      --access-logfile -
+      --error-logfile -
       "
 
     # ----------------------------------------------------------
     # HEALTH CHECK
     #
-    # Checks that Daphne is listening on port 8000.
+    # Checks that the app is listening on port 8000.
     #
     # This intentionally does NOT make an HTTP request because
     # SECURE_SSL_REDIRECT=True causes direct HTTP requests to
     # Django on port 8000 to return HTTP 301 redirects.
     #
     # NGINX handles HTTPS externally, while this check verifies
-    # that the Django/Daphne application is actually running.
+    # that the Django/gunicorn application is actually running.
     # ----------------------------------------------------------
 
     healthcheck:
@@ -352,7 +362,7 @@ services:
 
 
     # --------------------------------------------------------
-    # NGINX STARTS ONLY AFTER DJANGO/DAPHNE IS HEALTHY
+    # NGINX STARTS ONLY AFTER DJANGO/GUNICORN IS HEALTHY
     # --------------------------------------------------------
 
     depends_on:
