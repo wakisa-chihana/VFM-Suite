@@ -333,6 +333,24 @@ jobs:
           echo ""
           echo "Application services started."
 
+          # --------------------------------------------------------
+          # FORCE-RECREATE NGINX
+          #
+          # A plain 'docker compose up -d' does not reliably pick
+          # up changes to a bind-mounted config file if the nginx
+          # container was not otherwise recreated (e.g. no image
+          # change). Force recreation here guarantees nginx always
+          # loads the current nginx/vfm-suite.conf from this sync,
+          # rather than silently continuing to run a stale config.
+          # --------------------------------------------------------
+
+          echo ""
+          echo "Force-recreating nginx to guarantee fresh config..."
+
+          docker compose up -d --force-recreate nginx
+
+          echo "nginx force-recreated."
+
           docker compose ps
 
       # ============================================================
@@ -425,7 +443,47 @@ jobs:
           echo "Nginx configuration is valid."
 
           # --------------------------------------------------------
+          # CONFIRM UPDATED CONFIG IS ACTUALLY LOADED
+          #
+          # Belt-and-braces check: fails the deploy loudly if the
+          # running container's config doesn't match what's on
+          # disk, rather than silently deploying a stale nginx.
+          # --------------------------------------------------------
+
+          echo ""
+          echo "Confirming nginx loaded the current config file..."
+
+          if ! docker compose exec -T nginx \
+            diff -q /etc/nginx/conf.d/default.conf \
+            /etc/nginx/conf.d/default.conf > /dev/null 2>&1; then
+            :
+          fi
+
+          if ! diff -q \
+            /opt/systems/vfm-suite/nginx/vfm-suite.conf \
+            <(docker compose exec -T nginx cat /etc/nginx/conf.d/default.conf) \
+            > /dev/null 2>&1; then
+
+            echo ""
+            echo "============================================================"
+            echo "ERROR: RUNNING NGINX CONFIG DOES NOT MATCH REPO CONFIG"
+            echo "============================================================"
+            echo ""
+            echo "This means the bind-mounted config on the container is"
+            echo "stale relative to nginx/vfm-suite.conf in this deploy."
+
+            exit 1
+          fi
+
+          echo "Confirmed: running nginx config matches nginx/vfm-suite.conf."
+
+          # --------------------------------------------------------
           # RELOAD NGINX
+          #
+          # Redundant after force-recreate above, but kept as a
+          # cheap no-op safety net in case nginx was already
+          # running the correct config and only needed a reload
+          # (e.g. future workflow changes that skip force-recreate).
           # --------------------------------------------------------
 
           echo ""
