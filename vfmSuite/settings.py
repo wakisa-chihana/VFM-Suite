@@ -406,7 +406,12 @@ DATABASES = {
             "DB_PORT",
             "5432",
         ),
-        "CONN_MAX_AGE": 0,
+        "CONN_MAX_AGE": int(
+            os.environ.get(
+                "DB_CONN_MAX_AGE",
+                "60",
+            )
+        ),
         "OPTIONS": {
             "connect_timeout": int(
                 os.environ.get(
@@ -417,7 +422,6 @@ DATABASES = {
         },
     }
 }
-
 
 def _mask(value, visible=3):
     value = str(value)
