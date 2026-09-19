@@ -302,7 +302,7 @@ jobs:
       # ============================================================
       # From here on, nginx serves the 503 maintenance page instead
       # of proxying to Django, since the containers below are about
-      # to be recreated and Daphne will briefly be unreachable.
+      # to be recreated and gunicorn will briefly be unreachable.
       # ============================================================
       - name: Enable maintenance mode
         working-directory: /opt/systems/vfm-suite
@@ -465,7 +465,7 @@ jobs:
             if [ "$status" = "healthy" ]; then
 
               echo ""
-              echo "Application (web/Daphne) is healthy."
+              echo "Application (web/gunicorn) is healthy."
 
               healthy=true
 
@@ -520,15 +520,22 @@ jobs:
       # ============================================================
       # DISABLE MAINTENANCE MODE
       # ============================================================
-      # Runs even if the health check above failed, so the site
-      # never gets stuck in permanent maintenance mode without
-      # anyone noticing. If the deploy genuinely broke something,
-      # the job has already failed loudly at the health-check step
-      # above — this just restores traffic flow so you can debug
-      # against the live (broken) container instead of a black box.
+      # Only runs if every prior step succeeded (if: success()) —
+      # in particular, only after the health check above confirms
+      # web is actually accepting traffic. If the deploy genuinely
+      # broke something, the job has already failed loudly at the
+      # health-check step, and maintenance mode stays ON so no user
+      # is exposed to a broken/starting backend. Combined with
+      # nginx's proxy_intercept_errors (catches 502/503/504 and
+      # shows the maintenance page instead), this closes the
+      # window where users could see a raw "502 Bad Gateway".
+      #
+      # To manually restore traffic after investigating a failed
+      # deploy, remove the flag by hand once the issue is fixed:
+      #   rm -f /opt/systems/vfm-suite/runtime/maintenance/maintenance.flag
       # ============================================================
       - name: Disable maintenance mode
-        if: always()
+        if: success()
         working-directory: /opt/systems/vfm-suite
         run: |
           set -euo pipefail
