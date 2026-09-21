@@ -75,7 +75,7 @@
     <!-- Schedule Table -->
     <div class="schedule-scroll overflow-y-auto schedules-table-wrap" style="max-height:420px;">
 
-        <table class="w-full text-xs" aria-label="Schedules table" id="schedulesTable">
+        <table class="w-full text-xs" aria-label="Schedules table" id="schedulesTable" aria-busy="true">
 
             <!-- Column sizing -->
             <colgroup>
@@ -143,32 +143,15 @@
             </thead>
 
 
-            <!-- Table Body -->
+            <!-- Table Body (starts as a loading skeleton; replaced when the schedules arrive) -->
             <tbody id="schedulesTableBody" class="divide-y divide-zinc-100 dark:divide-zinc-800/80">
-
-                <tr>
-
-                    <td colspan="7" class="px-4 py-12 text-center">
-
-                        <div class="inline-flex items-center gap-2 text-zinc-400 dark:text-zinc-500">
-
-                            <span
-                                class="inline-block h-3.5 w-3.5 rounded-full border-2 border-zinc-300 dark:border-zinc-600 border-t-orange-500 animate-spin">
-                            </span>
-
-                            <span class="text-xs font-medium">
-                                Loading schedules…
-                            </span>
-
-                        </div>
-
-                    </td>
-
-                </tr>
-
+<!--SKELETON_ROWS-->
             </tbody>
 
         </table>
+
+        <!-- Announces loading state to screen readers -->
+        <span id="scheduleTableStatus" class="sr-only" role="status" aria-live="polite">Loading schedules</span>
 
     </div>
 
@@ -189,7 +172,7 @@
                 </svg>
 
                 <span id="scheduleSummaryText">
-                    0 of 0 schedules
+                    Loading schedules…
                 </span>
 
             </span>
@@ -1075,6 +1058,110 @@
 
 
     /* =========================================================
+   LOADING SKELETON
+   ========================================================= */
+
+    @keyframes schedSkelShimmer {
+        0% {
+            background-position: -600px 0;
+        }
+
+        100% {
+            background-position: 600px 0;
+        }
+    }
+
+    #schedulesTableBody tr.schedule-skel-row {
+        pointer-events: none;
+        background: transparent !important;
+        box-shadow: none !important;
+    }
+
+    #schedulesTableBody tr.schedule-skel-row td {
+        overflow: hidden;
+    }
+
+    #schedulesTableBody .sk {
+        display: block;
+
+        border-radius: 6px;
+
+        background: linear-gradient(90deg, #f4f4f5 25%, #e4e4e7 37%, #f4f4f5 63%);
+        background-size: 1200px 100%;
+
+        animation: schedSkelShimmer 1.5s infinite linear;
+        animation-delay: calc(var(--skel-i, 0) * 90ms);
+    }
+
+    .dark #schedulesTableBody .sk {
+        background: linear-gradient(90deg, #27272a 25%, #3f3f46 37%, #27272a 63%);
+        background-size: 1200px 100%;
+    }
+
+    #schedulesTableBody .sk-line {
+        height: 11px;
+    }
+
+    #schedulesTableBody .sk-line--sm {
+        height: 8px;
+        margin-top: 7px;
+    }
+
+    #schedulesTableBody .sk-right {
+        margin-left: auto;
+    }
+
+    #schedulesTableBody .sk-person {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    #schedulesTableBody .sk-person__lines {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+
+    #schedulesTableBody .sk-avatar {
+        width: 1.65rem;
+        height: 1.65rem;
+        flex: 0 0 auto;
+        border-radius: 9999px;
+    }
+
+    #schedulesTableBody .sk-chip {
+        height: 24px;
+        border-radius: 7px;
+    }
+
+    #schedulesTableBody .sk-pill {
+        width: 64px;
+        max-width: 100%;
+        height: 22px;
+        border-radius: 9999px;
+    }
+
+    #schedulesTableBody .sk-actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 4px;
+    }
+
+    #schedulesTableBody .sk-btn {
+        width: 1.75rem;
+        height: 1.75rem;
+        flex: 0 0 auto;
+        border-radius: 7px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        #schedulesTableBody .sk {
+            animation: none;
+        }
+    }
+
+
+    /* =========================================================
    PAGINATION
    ========================================================= */
 
@@ -1261,6 +1348,76 @@
 
 <script>
   // ---------------------------------------------------------------------------
+  // Tailwind CDN loader — runs UNCONDITIONALLY on every insertion of this
+  // component, so this partial no longer depends on some other page having
+  // already wired up Tailwind. Guarded so it only ever injects the CDN
+  // <script> once, even if this partial is inserted multiple times or the
+  // host page already loads Tailwind itself.
+  // ---------------------------------------------------------------------------
+    (function () {
+        'use strict';
+        try {
+            if (window.__schedulesTableTailwindLoaded) return;
+            window.__schedulesTableTailwindLoaded = true;
+
+            // If a previous insertion of this partial (or the Play/CDN script
+            // itself) already set window.tailwind, just make sure dark mode is
+            // driven by the `.dark` class and stop.
+            if (window.tailwind) {
+                try { window.tailwind.config = Object.assign({}, window.tailwind.config, { darkMode: 'class' }); } catch (e) {}
+                return;
+            }
+            if (document.querySelector('script[data-schedules-tailwind-cdn]')) return;
+
+            // Feature-detect whether Tailwind's utility CSS is already active
+            // on the page, rather than trusting window.tailwind alone: a
+            // normal *compiled* Tailwind build (a <link> stylesheet dropped in
+            // <head> by the host page, as opposed to the Play/CDN script)
+            // never sets window.tailwind, so that check alone can't see it.
+            // Missing that meant this partial kept injecting a second, async
+            // copy of Tailwind on top of a page that already had one loaded
+            // synchronously — the two raced, and the CDN copy's JIT engine
+            // re-painting the whole DOM after first paint is exactly what
+            // caused the "renders other styles first" flash.
+            function tailwindLooksActive() {
+                var a = document.createElement('div');
+                a.className = 'hidden';
+                a.style.position = 'absolute';
+                a.setAttribute('aria-hidden', 'true');
+                document.body.appendChild(a);
+                var hiddenWorks = window.getComputedStyle(a).display === 'none';
+                a.remove();
+                if (!hiddenWorks) return false; // a bare CSS reset can do this too; confirm below
+
+                var b = document.createElement('div');
+                b.className = 'flex gap-4';
+                b.style.position = 'absolute';
+                b.style.visibility = 'hidden';
+                document.body.appendChild(b);
+                var cs = window.getComputedStyle(b);
+                var flexWorks = cs.display === 'flex' && parseFloat(cs.gap || cs.columnGap || '0') > 0;
+                b.remove();
+                return flexWorks;
+            }
+
+            if (tailwindLooksActive()) return;
+
+            // Configure dark mode via the `.dark` class BEFORE the CDN script
+            // runs, so it matches the dark: utility classes used throughout
+            // this file and the manual `.dark` selectors in the styles above.
+            window.tailwind = window.tailwind || {};
+            window.tailwind.config = { darkMode: 'class' };
+
+            var script = document.createElement('script');
+            script.src = 'https://cdn.tailwindcss.com';
+            script.setAttribute('data-schedules-tailwind-cdn', 'true');
+            document.head.appendChild(script);
+        } catch (e) {
+            console.warn('[SchedulesTable] Tailwind CDN load error', e);
+        }
+    })();
+
+  // ---------------------------------------------------------------------------
   // Style dedupe — runs UNCONDITIONALLY on every insertion of this component.
   // Placed BEFORE the component-ready guard below (which returns early on the
   // 2nd+ insertion). Without this, a re-inserted copy of the partial would
@@ -1326,6 +1483,61 @@
         var map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
         return map[char] || char;
       });
+    }
+
+    /* ─── Loading skeleton ──────────────────────────────────────────────── */
+    var SKELETON_ROWS = 6;
+    // varied widths so the placeholder rows look like real content
+    var SK_WIDTHS = {
+      name: [68, 54, 72, 60, 64, 50],
+      sub:  [44, 38, 50, 42, 36, 46],
+      cur:  [72, 60, 78, 66, 70, 58],
+      cur2: [48, 42, 52, 44, 50, 40],
+      nxt:  [64, 76, 58, 72, 62, 68],
+      nxt2: [44, 50, 40, 48, 42, 46],
+      chip: [74, 62, 80, 68, 72, 60],
+      dur:  [42, 36, 46, 40, 44, 34]
+    };
+
+    function skeletonPerson(w1, w2) {
+      return '<span class="sk-person"><span class="sk sk-avatar"></span><span class="sk-person__lines">' +
+        '<span class="sk sk-line" style="width:' + w1 + '%"></span>' +
+        '<span class="sk sk-line sk-line--sm" style="width:' + w2 + '%"></span>' +
+        '</span></span>';
+    }
+
+    function skeletonRowsHtml(count) {
+      var html = '';
+      for (var i = 0; i < count; i++) {
+        var k = i % 6;
+        html += '<tr class="schedule-skel-row" aria-hidden="true" style="--skel-i:' + i + '">' +
+          '<td><span class="sk sk-line" style="width:' + SK_WIDTHS.name[k] + '%"></span><span class="sk sk-line sk-line--sm" style="width:' + SK_WIDTHS.sub[k] + '%"></span></td>' +
+          '<td>' + skeletonPerson(SK_WIDTHS.cur[k], SK_WIDTHS.cur2[k]) + '</td>' +
+          '<td>' + skeletonPerson(SK_WIDTHS.nxt[k], SK_WIDTHS.nxt2[k]) + '</td>' +
+          '<td><span class="sk sk-chip" style="width:' + SK_WIDTHS.chip[k] + '%"></span></td>' +
+          '<td><span class="sk sk-line sk-right" style="width:' + SK_WIDTHS.dur[k] + '%"></span><span class="sk sk-line sk-line--sm sk-right" style="width:65%"></span></td>' +
+          '<td><span class="sk sk-pill"></span></td>' +
+          '<td><span class="sk-actions"><span class="sk sk-btn"></span><span class="sk sk-btn"></span><span class="sk sk-btn"></span></span></td>' +
+          '</tr>';
+      }
+      return html;
+    }
+
+    function setBusy(isBusy) {
+      var table = document.getElementById('schedulesTable');
+      var status = document.getElementById('scheduleTableStatus');
+      if (table) table.setAttribute('aria-busy', isBusy ? 'true' : 'false');
+      if (status) status.textContent = isBusy ? 'Loading schedules' : '';
+    }
+
+    function showLoadingSkeleton() {
+      var tbody = document.getElementById('schedulesTableBody');
+      var summary = document.getElementById('scheduleSummaryText');
+      var pagination = document.getElementById('schedulePaginationContainer');
+      if (tbody) tbody.innerHTML = skeletonRowsHtml(SKELETON_ROWS);
+      if (summary) summary.textContent = 'Loading schedules…';
+      if (pagination) pagination.innerHTML = '';
+      setBusy(true);
     }
 
     function initialsFromName(name) {
@@ -1437,7 +1649,6 @@
             var item = schedule || {};
             var current = item.current_member || {};
             var next = item.next_member || {};
-            // Determine status: completed -> ended, inactive/paused -> paused, else active
             var status = 'active';
             if (item.is_completed) status = 'ended';
             else if (item.is_active === false) status = 'paused';
@@ -1502,7 +1713,7 @@
       if (!tbody) return;
 
       if (!state.filtered.length) {
-        tbody.innerHTML = '<tr><td colspan="7" class="px-4 py-12 text-center"><div class="inline-flex items-center gap-2 text-zinc-400 dark:text-zinc-500"><span class="inline-block h-3.5 w-3.5 rounded-full border-2 border-zinc-300 dark:border-zinc-600 border-t-orange-500 animate-spin"></span><span class="text-xs font-medium">No schedules found</span></div></td></tr>';
+        tbody.innerHTML = '<tr><td colspan="7" class="px-4 py-12 text-center"><div class="inline-flex items-center gap-2 text-zinc-400 dark:text-zinc-500"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span class="text-xs font-medium">No schedules found</span></div></td></tr>';
         updateSummary();
         renderPagination();
         return;
@@ -1564,11 +1775,6 @@
       if (filterSelect) {
         filterSelect.addEventListener('change', function () {
           state.filter = filterSelect.value || 'active';
-          // FIX: re-fetch from the server with the new status instead of
-          // re-filtering the stale, already status-limited state.schedules array.
-          // This is what made the filter appear to "only work the first time"
-          // and made row styling (status pill / action buttons) look wrong on
-          // subsequent changes — it was rendering data from the previous filter.
           fetchSchedules();
         });
       }
@@ -1584,10 +1790,8 @@
     }
 
     function fetchSchedules() {
+      showLoadingSkeleton();
       var tbody = document.getElementById('schedulesTableBody');
-      if (tbody) {
-        tbody.innerHTML = '<tr><td colspan="7" class="px-4 py-12 text-center"><div class="inline-flex items-center gap-2 text-zinc-400 dark:text-zinc-500"><span class="inline-block h-3.5 w-3.5 rounded-full border-2 border-zinc-300 dark:border-zinc-600 border-t-orange-500 animate-spin"></span><span class="text-xs font-medium">Loading schedules…</span></div></td></tr>';
-      }
 
       var url = '/vfmDigitalSystem/api/schedules/';
       var params = [];
@@ -1605,11 +1809,15 @@
       }).then(function (data) {
         var entries = Array.isArray(data.schedules) ? data.schedules : [];
         state.schedules = entries;
+        setBusy(false);
         applyFiltersAndSort();
         window.__scheduleTableData = entries;
         return entries;
       }).catch(function (error) {
         console.error('[SchedulesTable] Failed to load schedules:', error);
+        setBusy(false);
+        var summary = document.getElementById('scheduleSummaryText');
+        if (summary) summary.textContent = 'Could not load schedules';
         if (tbody) {
           tbody.innerHTML = '<tr><td colspan="7" class="px-4 py-12 text-center"><div class="inline-flex items-center gap-2 text-red-500"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg><span class="text-xs font-medium">Unable to load schedules</span></div></td></tr>';
         }
@@ -1702,6 +1910,7 @@
 
     window.__scheduleTableRefresh = fetchSchedules;
     window.__scheduleTableState = state;
-    document.addEventListener('DOMContentLoaded', init);
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true });
+    else init();
   })();
 </script>

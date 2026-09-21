@@ -379,7 +379,7 @@ class ScheduleManager {
         }
 
         const statusFilter = document.getElementById('scheduleStatusFilter');
-        if (statusFilter) {
+        if (statusFilter && !window.__schedulesTableComponentReady) {
             statusFilter.addEventListener('change', () => {
                 const filter = statusFilter.value || 'active';
                 this.scheduleFilter = filter;
@@ -387,6 +387,11 @@ class ScheduleManager {
                 this.renderSchedulesTable();
             });
         }
+
+        document.addEventListener('schedule-table-edit', (event) => {
+            const scheduleId = event.detail && event.detail.scheduleId;
+            if (scheduleId) this.loadScheduleForEdit(scheduleId);
+        });
 
         document.addEventListener('schedule-filter-change', (event) => {
             const detail = event.detail || {};
@@ -503,6 +508,8 @@ class ScheduleManager {
      * Render schedules in the active schedules table
      */
     renderSchedulesTable() {
+        // schedules-table.html now owns #schedulesTableBody — don't race it.
+        if (window.__schedulesTableComponentReady) return;
         const tbody = document.getElementById('schedulesTableBody');
         if (!tbody) return;
 
