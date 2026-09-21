@@ -2076,16 +2076,20 @@ def api_batch_export(request):
 @login_required
 @require_http_methods(['POST'])
 def api_batch_bulk_delete_drafts(request):
-    """Delete multiple draft batches owned by the current user."""
+    """Delete multiple unapproved batches owned by the current user."""
     try:
         payload = json.loads(request.body or '{}')
         batch_ids = payload.get('batch_ids') or []
         if not isinstance(batch_ids, list) or not batch_ids:
-            return JsonResponse({'success': False, 'error': 'Select at least one draft batch.'}, status=400)
+            return JsonResponse({'success': False, 'error': 'Select at least one unapproved batch.'}, status=400)
         if len(batch_ids) > 100:
-            return JsonResponse({'success': False, 'error': 'You can delete up to 100 drafts at a time.'}, status=400)
+            return JsonResponse({'success': False, 'error': 'You can delete up to 100 batches at a time.'}, status=400)
 
-        qs = Batch.objects.filter(id__in=batch_ids, created_by=request.user, status=Batch.Status.DRAFT)
+        qs = Batch.objects.filter(
+            id__in=batch_ids,
+            created_by=request.user,
+            status__in=[Batch.Status.DRAFT, Batch.Status.PENDING_APPROVAL],
+        )
         found_ids = {str(batch.id) for batch in qs.only('id')}
         requested_ids = {str(batch_id) for batch_id in batch_ids}
         skipped_ids = sorted(requested_ids - found_ids)
@@ -2100,7 +2104,7 @@ def api_batch_bulk_delete_drafts(request):
                     ip_address=meta.get('ip_address'),
                     user_agent=meta.get('user_agent'),
                     details={
-                        'operation': 'bulk_delete_draft',
+                        'operation': 'bulk_delete_unapproved',
                         'reference_number': batch.reference_number,
                         'name': batch.name,
                     },
@@ -2115,13 +2119,13 @@ def api_batch_bulk_delete_drafts(request):
                 batch.delete()
 
         for deleted_id in deleted_ids:
-            broadcast_batch_update(deleted_id, 'Draft deleted', change='deleted')
+            broadcast_batch_update(deleted_id, 'Batch deleted', change='deleted')
         return JsonResponse({
             'success': True,
             'deleted_ids': deleted_ids,
             'deleted_count': len(deleted_ids),
             'skipped_ids': skipped_ids,
-            'message': f'{len(deleted_ids)} draft batch(es) deleted.',
+            'message': f'{len(deleted_ids)} unapproved batch(es) deleted.',
         })
     except json.JSONDecodeError:
         return JsonResponse({'success': False, 'error': 'Invalid JSON payload.'}, status=400)

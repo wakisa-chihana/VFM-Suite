@@ -357,6 +357,10 @@ def serialize_batch_list_item(batch: Batch, *, requesting_user=None) -> Dict[str
     created_by = batch.created_by
     is_owner = requesting_user is None or (created_by.pk == requesting_user.pk)
     is_editable = is_owner and batch.status == Batch.Status.DRAFT
+    is_deletable = is_owner and batch.status in (
+        Batch.Status.DRAFT,
+        Batch.Status.PENDING_APPROVAL,
+    )
     return {
         'id': str(batch.id),
         'name': batch.name,
@@ -382,6 +386,7 @@ def serialize_batch_list_item(batch: Batch, *, requesting_user=None) -> Dict[str
         'details_url': f'/vfmBatchProcessing/transactions/batch/{batch.id}/details/',
         'edit_url': f'/vfmBatchProcessing/transactions/batch/{batch.id}/edit/',
         'is_editable': is_editable,
+        'is_deletable': is_deletable,
         'rejection_reason': batch.rejection_reason,
         'rejection_type': batch.rejection_type,
     }

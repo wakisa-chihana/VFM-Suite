@@ -1441,7 +1441,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
       return `
         <tr class="border-b border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-800/50 transition-colors row-visible cursor-pointer focus:outline-none focus:ring-2 focus:ring-orange-600/30" style="animation-delay:${idx * 0.03}s" data-batch-id="${b.id}" data-href="${rowUrl}" role="link" tabindex="0" aria-label="Open batch ${escapeAttr(b.name || b.reference_number)}">
-          <td class="py-2.5 px-1 first:pl-0"><input type="checkbox" class="draft-select rounded border-zinc-300 text-orange-600 focus:ring-orange-600/20" data-batch-id="${b.id}" ${b.is_editable ? '' : 'disabled'} onclick="event.stopPropagation()" title="Select draft"></td>
+          <td class="py-2.5 px-1 first:pl-0"><input type="checkbox" class="draft-select rounded border-zinc-300 text-orange-600 focus:ring-orange-600/20" data-batch-id="${b.id}" ${b.is_deletable ? '' : 'disabled'} onclick="event.stopPropagation()" title="Select batch for deletion"></td>
           <td class="py-2.5 px-1 overflow-hidden max-w-0">
             <div class="flex items-center gap-2 min-w-0">
               <div class="batch-list-icon rounded-lg bg-gradient-to-br from-orange-400 to-orange-500 text-white flex items-center justify-center shadow-sm shrink-0" aria-hidden="true">
@@ -1497,6 +1497,8 @@ document.addEventListener('DOMContentLoaded', function () {
             <a href="${editUrl}" class="size-6 rounded-md text-zinc-400 hover:text-orange-600 hover:bg-orange-50 dark:hover:bg-orange-950/20 flex items-center justify-center transition-all" title="Edit" onclick="event.stopPropagation()">
               <svg class="size-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Z"/></svg>
             </a>
+            ` : ''}
+            ${b.is_deletable ? `
             <button type="button" class="size-6 rounded-md text-zinc-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/20 flex items-center justify-center transition-all" title="Delete draft" onclick="event.stopPropagation(); deleteDraftBatch('${b.id}')">
               <svg class="size-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 7h12M10 11v6m4-6v6M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m-7 0h8m-9 0 1 12h6l1-12"/></svg>
             </button>` : ''}
@@ -1576,7 +1578,8 @@ document.addEventListener('DOMContentLoaded', function () {
           </div>
           <div class="mt-2 pt-2 border-t border-zinc-100 dark:border-zinc-800 flex justify-end gap-2">
             <a href="${detailsUrl}" class="px-2 py-0.5 text-[9px] font-medium rounded text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/20 transition-colors" onclick="event.stopPropagation()">View</a>
-            ${b.is_editable ? `<a href="${editUrl}" class="px-2 py-0.5 text-[9px] font-medium rounded text-orange-600 hover:bg-orange-50 dark:hover:bg-orange-950/20 transition-colors" onclick="event.stopPropagation()">Edit</a><button type="button" class="px-2 py-0.5 text-[9px] font-medium rounded text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/20 transition-colors" onclick="event.stopPropagation(); deleteDraftBatch('${b.id}')">Delete</button>` : ''}
+            ${b.is_editable ? `<a href="${editUrl}" class="px-2 py-0.5 text-[9px] font-medium rounded text-orange-600 hover:bg-orange-50 dark:hover:bg-orange-950/20 transition-colors" onclick="event.stopPropagation()">Edit</a>` : ''}
+            ${b.is_deletable ? `<button type="button" class="px-2 py-0.5 text-[9px] font-medium rounded text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/20 transition-colors" onclick="event.stopPropagation(); deleteDraftBatch('${b.id}')">Delete</button>` : ''}
           </div>
         </div>`;
       } catch (error) {
@@ -2013,9 +2016,9 @@ document.addEventListener('DOMContentLoaded', function () {
     const ids = Array.from(selectedDraftIds);
     if (!ids.length) return;
     const confirmed = await showConfirmModal({
-      title: `Delete ${ids.length} draft batch${ids.length !== 1 ? 'es' : ''}?`,
-      message: 'Only your selected draft batches will be deleted. This cannot be undone.',
-      confirmText: 'Delete Drafts',
+      title: `Delete ${ids.length} unapproved batch${ids.length !== 1 ? 'es' : ''}?`,
+      message: 'Only your selected unapproved batches will be deleted. This cannot be undone.',
+      confirmText: 'Delete Batches',
       tone: 'danger',
     });
     if (!confirmed) return;
