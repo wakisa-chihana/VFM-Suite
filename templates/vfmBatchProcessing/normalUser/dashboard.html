@@ -1,6 +1,6 @@
 {% extends "vfmBatchProcessing/normalUser/includes/base.html" %}
 
-{% load humanize %}
+{% load static humanize %}
 
 
 
@@ -1730,7 +1730,7 @@
 
 {{ reconciliation_chart|json_script:"dash-reconciliation-chart" }}
 
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="{% static 'vendor/chartjs/chart.umd.min.js' %}"></script>
 
 <script>
 
@@ -3053,7 +3053,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
       document.getElementById('statRejected').textContent       = s.rejected ?? s.failed ?? '0';
 
-      renderApprovalQueue(payload.approval_queue || initialPendingBatches);
+      renderApprovalQueue(payload.pending_batches || []);
 
       updateCompletedChart(payload.chart_data);
 

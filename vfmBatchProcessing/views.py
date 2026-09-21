@@ -232,6 +232,7 @@ def get_dashboard_context(user=None):
         batches = Batch.objects.all().prefetch_related('approval_groups__members__user').distinct()
     else:
         batches = Batch.objects.filter(created_by=user).prefetch_related('approval_groups__members__user')
+    analytics_batches = Batch.objects.all()
     month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
     previous_month_start = (month_start - timedelta(days=1)).replace(day=1)
     current_month = batches.filter(created_at__gte=month_start)
@@ -335,9 +336,9 @@ def get_dashboard_context(user=None):
         month = (month_start - timedelta(days=offset * 31)).replace(day=1)
         next_month = (month + timedelta(days=32)).replace(day=1)
         month_labels.append(month.strftime('%b'))
-        month_batches = batches.filter(created_at__gte=month, created_at__lt=next_month)
-        submitted_month_batches = batches.filter(submitted_at__gte=month, submitted_at__lt=next_month)
-        approved_batches = batches.exclude(submitted_at__isnull=True).filter(approval_groups__approved_at__gte=month, approval_groups__approved_at__lt=next_month).annotate(latest_approval_at=Max('approval_groups__approved_at')).distinct()
+        month_batches = analytics_batches.filter(created_at__gte=month, created_at__lt=next_month)
+        submitted_month_batches = analytics_batches.filter(submitted_at__gte=month, submitted_at__lt=next_month)
+        approved_batches = analytics_batches.exclude(submitted_at__isnull=True).filter(approval_groups__approved_at__gte=month, approval_groups__approved_at__lt=next_month).annotate(latest_approval_at=Max('approval_groups__approved_at')).distinct()
         transaction_series.append(month_batches.aggregate(total=Sum('total_transactions'))['total'] or 0)
         month_value = month_batches.aggregate(total=Sum('total_amount'))['total'] or Decimal('0')
         value_series.append(float(month_value / Decimal('1000000')))
@@ -350,7 +351,7 @@ def get_dashboard_context(user=None):
         ]
         turnaround_series.append(round(sum(turnaround_hours) / len(turnaround_hours), 1) if turnaround_hours else 0)
 
-    type_rows = batches.exclude(payment_type='').values('payment_type').annotate(count=Count('id')).order_by('-count')[:4]
+    type_rows = analytics_batches.exclude(payment_type='').values('payment_type').annotate(count=Count('id')).order_by('-count')[:4]
     type_breakdown = [{'label': dict(Batch.PaymentType.choices).get(row['payment_type'], row['payment_type']), 'count': row['count']} for row in type_rows]
 
     completed_reconciliation = []
@@ -384,8 +385,8 @@ def get_dashboard_context(user=None):
             'processed_at': record.created_at,
         })
 
-    completed_amount_qs = batches.filter(status=Batch.Status.COMPLETED)
-    visible_batch_ids = batches.values('id')
+    completed_amount_qs = analytics_batches.filter(status=Batch.Status.COMPLETED)
+    visible_batch_ids = analytics_batches.values('id')
     all_result_records = BatchT24ResultRecord.objects.filter(batch_id__in=visible_batch_ids)
     result_success_count = all_result_records.filter(success=True).count()
     result_failed_count = all_result_records.filter(success=False).count()
@@ -936,6 +937,14 @@ def api_dashboard_payload(request):
             'completed_value_display': stats.get('total_value_display', 'MWK 0'),
         },
         'chart_data': context.get('chart_data', {}),
+        'pending_batches': context.get('pending_batches', []),
+        'type_breakdown': context.get('type_breakdown', []),
+        'duplicate_warnings': context.get('duplicate_warnings', []),
+        'completed_reconciliation': context.get('completed_reconciliation', []),
+        'processed_result_batch_refs': context.get('processed_result_batch_refs', []),
+        'result_analytics': context.get('result_analytics', {}),
+        'reconciliation_chart': context.get('reconciliation_chart', {}),
+        'amount_risk_bands': context.get('amount_risk_bands', []),
         'server_time': timezone.now().isoformat(),
     }, encoder=DjangoJSONEncoder)
 
