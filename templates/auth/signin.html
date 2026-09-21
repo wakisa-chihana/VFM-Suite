@@ -31,8 +31,9 @@
     }
 
     input:-webkit-autofill {
-      -webkit-box-shadow: 0 0 0 30px #f3f4f6 inset !important;
-      -webkit-text-fill-color: #374151 !important;
+      -webkit-box-shadow: 0 0 0 30px #ffffff inset !important;
+      -webkit-text-fill-color: #101828 !important;
+      caret-color: #ea580c;
     }
 
     /* ---- animations ---- */
@@ -997,39 +998,81 @@
       margin-top: 1.25rem;
     }
 
-    .field {
-      margin-bottom: 1.125rem;
+    /* ---- input fields ---- */
+    :root {
+      --fld-h: 2.75rem;
+      --fld-pt: .5rem;
+      --fld-radius: .625rem;
+      --fld-icon-w: 2.875rem;
+      --fld-border: #d0d5dd;
+      --fld-border-hover: #98a2b3;
+      --fld-accent: #ea580c;
+      --fld-error: #dc2626;
     }
 
+    .field {
+      position: relative;
+      margin-bottom: 1.25rem;
+      padding-top: var(--fld-pt);
+    }
+
+    /* outlined floating label: rests inside the field, lifts onto the top-left border (notching it) on focus or when filled */
     .field label {
+      position: absolute;
+      left: calc(var(--fld-icon-w) + 1.5px - .3rem);
+      top: calc(var(--fld-pt) + var(--fld-h) / 2);
+      transform: translateY(-50%);
+      z-index: 2;
       display: block;
-      font-size: .875rem;
-      font-weight: 700;
-      margin-bottom: .375rem;
-      color: #374151;
-      transition: color .2s ease;
+      padding: 0 .3rem;
+      background: #ffffff;
+      font-size: .9375rem;
+      font-weight: 500;
+      line-height: 1;
+      white-space: nowrap;
+      color: #667085;
+      pointer-events: none;
+      transition: top .18s cubic-bezier(.4, 0, .2, 1), left .18s cubic-bezier(.4, 0, .2, 1), font-size .18s cubic-bezier(.4, 0, .2, 1), color .15s ease-out;
+    }
+
+    .field:focus-within label,
+    .field:where(:has(.input-field:not(:placeholder-shown))) label {
+      top: calc(var(--fld-pt) + .75px);
+      left: .875rem;
+      font-size: .75rem;
+      color: #475467;
+    }
+
+    /* browser autofill does not always clear :placeholder-shown, so lift the label here too */
+    .field:where(:has(.input-field:-webkit-autofill)) label {
+      top: calc(var(--fld-pt) + .75px);
+      left: .875rem;
+      font-size: .75rem;
+      color: #475467;
     }
 
     .field:focus-within label {
-      color: #ea580c;
+      color: var(--fld-accent);
     }
 
     .input-wrap {
       display: flex;
       align-items: center;
-      background: #f3f4f6;
-      border-radius: .375rem;
-      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, .1), 0 2px 4px -2px rgba(0, 0, 0, .1);
-      transition: box-shadow .25s ease, transform .25s ease, background-color .25s ease;
+      height: var(--fld-h);
+      background: #ffffff;
+      border: 1.5px solid var(--fld-border);
+      border-radius: var(--fld-radius);
+      box-shadow: 0 1px 2px rgba(16, 24, 40, .05);
+      transition: border-color .15s ease-out, box-shadow .2s ease-out;
+    }
+
+    .input-wrap:hover {
+      border-color: var(--fld-border-hover);
     }
 
     .input-wrap:focus-within {
-      box-shadow: 0 4px 6px -1px rgba(249, 115, 22, .35), 0 2px 4px -2px rgba(249, 115, 22, .35);
-    }
-
-    .input-wrap:focus-within {
-      transform: translateY(-1px);
-      background-color: #ffffff;
+      border-color: var(--fld-accent);
+      box-shadow: 0 0 0 4px rgba(234, 88, 12, .12), 0 1px 2px rgba(16, 24, 40, .05);
     }
 
     /* leading icon inside the input wrapper */
@@ -1037,32 +1080,39 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      width: 2.75rem;
-      height: 2.6rem;
+      width: var(--fld-icon-w);
+      height: 100%;
       flex-shrink: 0;
-      color: #9ca3af;
+      color: #98a2b3;
       pointer-events: none;
-      transition: color .2s ease;
+      transition: color .15s ease-out;
+    }
+
+    .field:where(:has(.input-field:not(:placeholder-shown))) .input-icon {
+      color: #667085;
     }
 
     .input-wrap:focus-within .input-icon {
-      color: #ea580c;
-    }
-
-    .input-icon + .input-field {
-      padding-left: 0;
+      color: var(--fld-accent);
     }
 
     .input-field {
       flex: 1;
       min-width: 0;
-      padding: 0 1rem;
-      height: 2.6rem;
+      height: 100%;
+      padding: 0 1rem 0 0;
       background: transparent;
       border: none;
       outline: none;
-      color: #4b5563;
-      font-size: .875rem;
+      font-family: inherit;
+      font-size: .9375rem;
+      font-weight: 600;
+      color: #101828;
+      caret-color: var(--fld-accent);
+    }
+
+    .input-field::placeholder {
+      color: transparent;
     }
 
     .toggle-btn {
@@ -1070,21 +1120,41 @@
       align-items: center;
       justify-content: center;
       width: 3rem;
-      height: 2.6rem;
-      color: #6b7280;
+      height: 100%;
+      color: #98a2b3;
       background: transparent;
       border: none;
+      border-radius: 0 calc(var(--fld-radius) - 2px) calc(var(--fld-radius) - 2px) 0;
       cursor: pointer;
       flex-shrink: 0;
-      transition: color .2s ease, transform .15s ease;
+      transition: color .15s ease-out, transform .15s ease;
     }
 
     .toggle-btn:hover {
-      color: #ea580c;
+      color: var(--fld-accent);
     }
 
     .toggle-btn:active {
       transform: scale(.88);
+    }
+
+    .toggle-btn:focus-visible {
+      outline: 2px solid rgba(234, 88, 12, .55);
+      outline-offset: -3px;
+    }
+
+    /* error state: driven by the aria-invalid flag your js already sets */
+    .field:has(.input-field[aria-invalid="true"]) .input-wrap {
+      border-color: var(--fld-error);
+    }
+
+    .field:has(.input-field[aria-invalid="true"]) .input-wrap:focus-within {
+      box-shadow: 0 0 0 4px rgba(220, 38, 38, .12), 0 1px 2px rgba(16, 24, 40, .05);
+    }
+
+    .field:has(.input-field[aria-invalid="true"]) label,
+    .field:has(.input-field[aria-invalid="true"]) .input-icon {
+      color: var(--fld-error);
     }
 
     .field-error {
@@ -1382,7 +1452,7 @@
                   </svg>
                 </span>
                 <input id="username" name="username" type="text" inputmode="text" autocomplete="username"
-                  class="input-field" placeholder="Enter your username" value="{{ username|default:'' }}"
+                  class="input-field" placeholder=" " value="{{ username|default:'' }}"
                   aria-describedby="usernameError" aria-invalid="false" required>
               </div>
               <p id="usernameError" class="field-error" aria-live="polite"></p>
@@ -1399,7 +1469,7 @@
                   </svg>
                 </span>
                 <input id="password" name="password" type="password" inputmode="text" autocomplete="current-password"
-                  class="input-field" placeholder="••••••••••••"
+                  class="input-field" placeholder=" "
                   aria-describedby="passwordError capsLockWarning" aria-invalid="false" required>
                 <button id="togglePassword" type="button" class="toggle-btn" aria-label="Show password"
                   aria-pressed="false">
