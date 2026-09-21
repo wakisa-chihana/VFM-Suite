@@ -161,6 +161,20 @@ def get_editable_batch(batch_id, user, *, for_update: bool = False) -> Batch:
     return batch
 
 
+def get_deletable_batch(batch_id, user, *, for_update: bool = False) -> Batch:
+    qs = Batch.objects.filter(
+        id=batch_id,
+        created_by=user,
+        status__in=[Batch.Status.DRAFT, Batch.Status.PENDING_APPROVAL],
+    )
+    if for_update:
+        qs = qs.select_for_update()
+    batch = qs.first()
+    if batch is None:
+        raise Batch.DoesNotExist
+    return batch
+
+
 def get_batch_list_queryset(user, *, is_approver: bool):
     member_prefetch = Prefetch(
         'members',

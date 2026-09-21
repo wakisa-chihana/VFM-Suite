@@ -2392,6 +2392,8 @@ document.addEventListener('DOMContentLoaded', function () {
 
       reminderWaitHours: batch.reminder_wait_hours || 0,
 
+      deleteUrl: batch.delete_url || '',
+
     };
 
   }
@@ -2484,7 +2486,10 @@ document.addEventListener('DOMContentLoaded', function () {
 
         <td class="py-2 px-2">
 
-          ${batch.reminderDue && batch.reminderUrl ? `<button type="button" class="reminder-btn inline-flex items-center justify-center gap-1 px-2 h-6 text-[9px] font-medium rounded bg-amber-600 hover:bg-amber-700 text-white transition-colors duration-[3000ms] ease-[cubic-bezier(0.22,1,0.36,1)]" data-reminder-url="${escapeHtml(batch.reminderUrl)}" onclick="event.stopPropagation()">${trackerIcons.remind}<span>Remind</span></button>` : `<a class="inline-flex items-center justify-center gap-1 px-2 h-6 text-[9px] font-medium rounded bg-green-600 hover:bg-green-700 text-white transition-colors duration-[3000ms] ease-[cubic-bezier(0.22,1,0.36,1)]" href="${escapeHtml(batch.details_url)}" onclick="event.stopPropagation()">${trackerIcons.view}<span>View</span></a>`}
+          <div class="flex items-center gap-1">
+            ${batch.reminderDue && batch.reminderUrl ? `<button type="button" class="reminder-btn inline-flex items-center justify-center gap-1 px-2 h-6 text-[9px] font-medium rounded bg-amber-600 hover:bg-amber-700 text-white transition-colors duration-[3000ms] ease-[cubic-bezier(0.22,1,0.36,1)]" data-reminder-url="${escapeHtml(batch.reminderUrl)}" onclick="event.stopPropagation()">${trackerIcons.remind}<span>Remind</span></button>` : `<a class="inline-flex items-center justify-center gap-1 px-2 h-6 text-[9px] font-medium rounded bg-green-600 hover:bg-green-700 text-white transition-colors duration-[3000ms] ease-[cubic-bezier(0.22,1,0.36,1)]" href="${escapeHtml(batch.details_url)}" onclick="event.stopPropagation()">${trackerIcons.view}<span>View</span></a>`}
+            ${batch.deleteUrl ? `<button type="button" class="delete-batch-btn inline-flex items-center justify-center h-6 px-2 rounded bg-red-100 hover:bg-red-200 text-red-700 text-[9px] font-bold" data-delete-url="${escapeHtml(batch.deleteUrl)}" data-batch-name="${escapeHtml(batch.name)}" title="Delete batch" onclick="event.stopPropagation()">Delete</button>` : ''}
+          </div>
 
         </td>
 
@@ -3087,6 +3092,36 @@ document.addEventListener('DOMContentLoaded', function () {
 
 
   document.addEventListener('click', async (event) => {
+
+    const deleteButton = event.target.closest('.delete-batch-btn');
+
+    if (deleteButton) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (deleteButton.disabled || !window.confirm(`Delete batch "${deleteButton.dataset.batchName || 'this batch'}"?`)) return;
+
+      deleteButton.disabled = true;
+      deleteButton.textContent = 'Deleting...';
+      try {
+        const response = await fetch(deleteButton.dataset.deleteUrl, {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: {
+            Accept: 'application/json',
+            'X-CSRFToken': getCookie('csrftoken'),
+            'X-Requested-With': 'XMLHttpRequest',
+          },
+        });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok || !payload.success) throw new Error(payload.error || 'Batch could not be deleted.');
+        await refreshStats();
+      } catch (error) {
+        showToast(error.message || 'Batch could not be deleted.', 'error', 5000);
+        deleteButton.disabled = false;
+        deleteButton.textContent = 'Delete';
+      }
+      return;
+    }
 
     const button = event.target.closest('.reminder-btn');
 

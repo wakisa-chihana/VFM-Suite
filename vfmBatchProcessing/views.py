@@ -207,6 +207,7 @@ def _batch_card(batch):
         'days_old': max((timezone.now() - batch.created_at).days, 0),
         'edit_url': f'/vfmBatchProcessing/transactions/batch/{batch.id}/edit/',
         'details_url': f'/vfmBatchProcessing/transactions/batch/{batch.id}/details/',
+        'delete_url': reverse('vfmBatchProcessing:batch_delete_draft', args=[batch.id]),
         'has_csv': bool(batch.csv_content),
         'has_approval_groups': batch.approval_groups.exists(),
     }
@@ -1614,11 +1615,11 @@ class BatchSubmitView(View):
 
 @method_decorator(login_required, name='dispatch')
 class BatchDeleteDraftView(View):
-    """Delete a draft batch and all related records."""
+    """Delete an unapproved batch owned by the requesting user."""
 
     def post(self, request, batch_id):
         try:
-            batch = batch_services.get_editable_batch(batch_id, request.user)
+            batch = batch_services.get_deletable_batch(batch_id, request.user)
         except Batch.DoesNotExist:
             return JsonResponse({'success': False, 'error': 'Draft not found'}, status=404)
 
@@ -1643,8 +1644,8 @@ class BatchDeleteDraftView(View):
             new_state={'deleted': True},
         )
         batch.delete()
-        broadcast_batch_update(deleted_id, 'Draft deleted')
-        return JsonResponse({'success': True, 'message': 'Draft deleted'})
+        broadcast_batch_update(deleted_id, 'Batch deleted')
+        return JsonResponse({'success': True, 'message': 'Batch deleted'})
 
 
 @method_decorator(login_required, name='dispatch')
