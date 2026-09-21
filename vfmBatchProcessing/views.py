@@ -328,6 +328,7 @@ def get_dashboard_context(user=None):
     month_labels = []
     transaction_series = []
     value_series = []
+    value_series_mwk = []
     monthly_volume_series = []
     turnaround_series = []
     for offset in range(5, -1, -1):
@@ -338,7 +339,9 @@ def get_dashboard_context(user=None):
         submitted_month_batches = batches.filter(submitted_at__gte=month, submitted_at__lt=next_month)
         approved_batches = batches.exclude(submitted_at__isnull=True).filter(approval_groups__approved_at__gte=month, approval_groups__approved_at__lt=next_month).annotate(latest_approval_at=Max('approval_groups__approved_at')).distinct()
         transaction_series.append(month_batches.aggregate(total=Sum('total_transactions'))['total'] or 0)
-        value_series.append(float((month_batches.aggregate(total=Sum('total_amount'))['total'] or Decimal('0')) / Decimal('1000000')))
+        month_value = month_batches.aggregate(total=Sum('total_amount'))['total'] or Decimal('0')
+        value_series.append(float(month_value / Decimal('1000000')))
+        value_series_mwk.append(float(month_value))
         monthly_volume_series.append(submitted_month_batches.count())
         turnaround_hours = [
             max((batch.latest_approval_at - batch.submitted_at).total_seconds() / 3600, 0)
@@ -586,6 +589,7 @@ def get_dashboard_context(user=None):
             'month_labels': month_labels,
             'transaction_series': transaction_series,
             'value_series': value_series,
+            'value_series_mwk': value_series_mwk,
             'monthly_volume_series': monthly_volume_series,
             'turnaround_series': turnaround_series,
         },
@@ -913,6 +917,27 @@ def dashboard(request):
     if is_batch_approver(request.user):
         return render(request, 'vfmBatchProcessing/Authorisers/dashboard.html', get_dashboard_context(request.user))
     return render(request, 'vfmBatchProcessing/normalUser/dashboard.html', get_dashboard_context(request.user))
+
+
+@login_required
+def api_dashboard_payload(request):
+    """Return refreshed data for the current user's dashboard."""
+    context = get_dashboard_context(request.user)
+    stats = context.get('stats', {})
+    return JsonResponse({
+        'success': True,
+        'stats': {
+            'total': stats.get('total_batches', 0),
+            'pending': stats.get('pending', 0),
+            'drafts': stats.get('drafts', 0),
+            'approved': stats.get('approved', 0),
+            'completed': stats.get('processed', 0),
+            'failed': stats.get('failed', 0),
+            'completed_value_display': stats.get('total_value_display', 'MWK 0'),
+        },
+        'chart_data': context.get('chart_data', {}),
+        'server_time': timezone.now().isoformat(),
+    }, encoder=DjangoJSONEncoder)
 
 
 

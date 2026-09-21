@@ -6,6 +6,7 @@ app_name = 'vfmBatchProcessing'
 
 urlpatterns = [
     path('', views.dashboard, name='dashboard'),
+    path('api/dashboard/data/', views.api_dashboard_payload, name='dashboard_data'),
     path('settings/', views.settings_page, name='settings'),
     path('transactions/batch/', views.batch_transactions, name='batch_transactions'),
 

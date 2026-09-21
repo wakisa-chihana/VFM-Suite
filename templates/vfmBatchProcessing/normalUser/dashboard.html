@@ -12,7 +12,7 @@
 
 
 
-<div id="authoriserDashboard" class="px-2 sm:px-4 py-4 max-w-full mx-auto">
+<div id="authoriserDashboard" class="px-2 sm:px-4 py-4 max-w-full mx-auto" data-dashboard-data-url="{% url 'vfmBatchProcessing:dashboard_data' %}">
 
 <style>
 
@@ -1179,7 +1179,7 @@
 
         <div class="section-title">Batch value trend</div>
 
-        <span id="completedChartTotal" class="text-[10px] text-orange-600">MWK 0 Â· </span>
+        <span id="completedChartTotal" class="text-[10px] text-orange-600">MWK 0</span>
 
       </div>
 
@@ -2208,13 +2208,13 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const labels = chartData.month_labels || [];
 
-    const values = chartData.value_series || [];
+    const values = chartData.value_series_mwk || chartData.value_series || [];
 
     const total  = values.reduce((sum, v) => sum + Number(v || 0), 0);
 
     const totalEl = document.getElementById('completedChartTotal');
 
-    if (totalEl) totalEl.textContent = `MWK ${total.toLocaleString(undefined, { maximumFractionDigits: 1 })}M Â· 3D`;
+    if (totalEl) totalEl.textContent = `MWK ${total.toLocaleString(undefined, { maximumFractionDigits: 0 })}`;
 
     const ctx = document.getElementById('completedMonthlyChart');
 
@@ -2230,7 +2230,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         datasets: [{
 
-          label: 'Completed amount',
+          label: 'Batch value',
 
           data: values,
 
@@ -2258,7 +2258,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
           legend: { display: false },
 
-          tooltip: { backgroundColor: 'rgba(24,24,27,.94)', padding: 10, cornerRadius: 10, titleFont: { size: 11, weight: '800' }, bodyFont: { size: 11 }, callbacks: { label: ctx => `MWK ${Number(ctx.parsed.y || 0).toLocaleString()}M` } },
+          tooltip: { backgroundColor: 'rgba(24,24,27,.94)', padding: 10, cornerRadius: 10, titleFont: { size: 11, weight: '800' }, bodyFont: { size: 11 }, callbacks: { label: ctx => `MWK ${Number(ctx.parsed.y || 0).toLocaleString()}` } },
 
           chartShadow3d: { color: 'rgba(154,52,18,.25)', blur: 16, offsetY: 9 },
 
@@ -2268,7 +2268,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
           x: { border: { display: false }, grid: { display: false }, ticks: { color: '#a1a1aa', font: chartFont } },
 
-          y: { beginAtZero: true, border: { display: false }, grid: { color: 'rgba(120,113,108,.12)' }, ticks: { color: '#a1a1aa', font: chartFont, callback: value => `MWK ${value}M` } },
+          y: { beginAtZero: true, border: { display: false }, grid: { color: 'rgba(120,113,108,.12)' }, ticks: { color: '#a1a1aa', font: chartFont, callback: value => `MWK ${Number(value).toLocaleString()}` } },
 
         },
 
@@ -2980,7 +2980,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const labels = chartData.month_labels || [];
 
-    const values = chartData.value_series || [];
+    const values = chartData.value_series_mwk || chartData.value_series || [];
 
     completedMonthlyChart.data.labels = labels;
 
@@ -3012,7 +3012,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const totalEl = document.getElementById('completedChartTotal');
 
-    if (totalEl) totalEl.textContent = `MWK ${total.toLocaleString(undefined, { maximumFractionDigits: 1 })}M Â· 3D`;
+    if (totalEl) totalEl.textContent = `MWK ${total.toLocaleString(undefined, { maximumFractionDigits: 0 })}`;
 
   }
 
@@ -3041,9 +3041,9 @@ document.addEventListener('DOMContentLoaded', function () {
 
       document.getElementById('statTotal').textContent          = s.total          ?? '0';
 
-      document.getElementById('statAwaitingMe').textContent     = s.awaiting_me    ?? '0';
+      document.getElementById('statAwaitingMe').textContent     = s.pending        ?? '0';
 
-      document.getElementById('statPendingOther').textContent   = s.pending_other  ?? '0';
+      document.getElementById('statPendingOther').textContent   = s.drafts         ?? '0';
 
       document.getElementById('statApproved').textContent       = s.approved       ?? '0';
 
