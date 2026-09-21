@@ -456,6 +456,50 @@ services:
         condition: service_started
 
 
+  # ============================================================
+  # DOCKER CLEANUP
+  #
+  # Periodically prunes old Docker build cache on the host to
+  # prevent unbounded disk growth. Requires access to the host
+  # Docker socket since it prunes the host daemon, not itself.
+  # ============================================================
+
+  docker-cleanup:
+    image: docker:cli
+
+    container_name: vfm-suite-docker-cleanup
+
+    <<: *default-logging
+
+    restart: unless-stopped
+
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:rw
+      - ./logs/docker-cleanup:/var/log/docker-cleanup
+
+    entrypoint:
+      - /bin/sh
+      - -c
+
+    command:
+      - |
+        trap 'exit 0' TERM INT
+
+        while :; do
+          echo "$$(date): Running Docker build cache cleanup..." >> /var/log/docker-cleanup/cleanup.log
+
+          docker builder prune -f --filter "until=168h" >> /var/log/docker-cleanup/cleanup.log 2>&1
+          docker image prune -f >> /var/log/docker-cleanup/cleanup.log 2>&1
+
+          docker system df >> /var/log/docker-cleanup/cleanup.log 2>&1
+          echo "" >> /var/log/docker-cleanup/cleanup.log
+
+          sleep 7d &
+
+          wait $${!}
+        done
+
+
 # ============================================================
 # NAMED DOCKER VOLUMES
 # ============================================================
