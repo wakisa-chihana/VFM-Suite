@@ -1184,8 +1184,12 @@ class ScheduleManager {
             if (data.success) {
                 this.showSuccess(data.message || (isEditMode ? 'Schedule updated successfully' : 'Schedule created successfully'));
                 // Close modal
-                const modal = bootstrap.Modal.getInstance(document.getElementById('createScheduleModal'));
-                if (modal) modal.hide();
+                if (window.hideScheduleModal) {
+                    window.hideScheduleModal('createScheduleModal');
+                } else if (window.bootstrap) {
+                    const modal = bootstrap.Modal.getInstance(document.getElementById('createScheduleModal'));
+                    if (modal) modal.hide();
+                }
                 // Reload schedules
                 this.loadSchedules();
                 this.loadActivities();
@@ -1342,8 +1346,11 @@ class ScheduleManager {
         }
 
         this.pendingAction = onConfirm;
-        const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
-        modal.show();
+        if (window.showScheduleModal) {
+            window.showScheduleModal(modalEl.id);
+        } else if (window.bootstrap) {
+            bootstrap.Modal.getOrCreateInstance(modalEl).show();
+        }
     }
 
     /**
@@ -1682,8 +1689,11 @@ class ScheduleManager {
         this.populateMemberSelects();
         
         // Open modal
-        const modal = new bootstrap.Modal(document.getElementById('createScheduleModal'));
-        modal.show();
+        if (window.showScheduleModal) {
+            window.showScheduleModal('createScheduleModal');
+        } else if (window.bootstrap) {
+            new bootstrap.Modal(document.getElementById('createScheduleModal')).show();
+        }
     }
 
     /**
