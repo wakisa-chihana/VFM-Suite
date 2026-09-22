@@ -945,6 +945,47 @@ class BatchNameGenerationTests(TestCase):
             {self.user.id, second_approver.id},
         )
 
+    def test_opening_draft_reconciles_all_eligible_approvers(self):
+        active_approver = User.objects.create_user(
+            username='active-approver', email='active-approver@example.com', password='pass12345',
+        )
+        reviewer = User.objects.create_user(
+            username='draft-reviewer', email='draft-reviewer@example.com', password='pass12345',
+        )
+        BatchApprover.objects.create(user=active_approver, is_active=True)
+        BatchApprover.objects.create(user=reviewer, is_active=True, is_reviewer=True)
+        draft = Batch.objects.create(
+            name='Existing Draft', created_by=self.user, status=Batch.Status.DRAFT,
+        )
+
+        self.client.force_login(self.user)
+        first_open = self.client.get(
+            reverse('vfmBatchProcessing:edit_batch_transaction', kwargs={'batch_id': draft.id}),
+        )
+        self.assertEqual(first_open.status_code, 200)
+
+        group = draft.approval_groups.get()
+        self.assertSetEqual(
+            set(group.members.values_list('user_id', flat=True)), {active_approver.id},
+        )
+
+        second_approver = User.objects.create_user(
+            username='new-active-approver', email='new-active-approver@example.com', password='pass12345',
+        )
+        BatchApprover.objects.create(user=second_approver, is_active=True)
+        BatchApprovalMember.objects.create(approval_group=group, user=reviewer)
+
+        second_open = self.client.get(
+            reverse('vfmBatchProcessing:edit_batch_transaction', kwargs={'batch_id': draft.id}),
+        )
+        self.assertEqual(second_open.status_code, 200)
+        group.refresh_from_db()
+        self.assertSetEqual(
+            set(group.members.values_list('user_id', flat=True)),
+            {active_approver.id, second_approver.id},
+        )
+        self.assertEqual(group.required_approvals, 2)
+
     @patch('vfmBatchProcessing.batch_services.timezone.localdate')
     def test_empty_autosave_does_not_update_draft_shell(self, localdate_mock):
         localdate_mock.return_value = timezone.datetime(2026, 7, 3).date()

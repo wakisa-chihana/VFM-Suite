@@ -101,13 +101,45 @@ def _default_required_approvals(approver_count: int) -> int:
     return min(DEFAULT_REQUIRED_APPROVALS, approver_count)
 
 
+@transaction.atomic
 def attach_default_approvers(batch: Batch, user) -> None:
-    """Attach every eligible roster approver to a new or untouched draft."""
-    if batch.approval_groups.exists():
+    """Create or reconcile the automatic group with the eligible approver roster."""
+    approver_user_ids = _default_approver_user_ids()
+    eligible_user_ids = set(approver_user_ids)
+    approval_group = (
+        batch.approval_groups.select_for_update()
+        .filter(group_name=DEFAULT_APPROVER_GROUP_NAME)
+        .order_by('group_order')
+        .first()
+    )
+
+    if approval_group:
+        existing_user_ids = set(approval_group.members.values_list('user_id', flat=True))
+        stale_user_ids = existing_user_ids - eligible_user_ids
+        if stale_user_ids:
+            approval_group.members.filter(user_id__in=stale_user_ids).delete()
+
+        missing_user_ids = eligible_user_ids - existing_user_ids
+        if missing_user_ids:
+            BatchApprovalMember.objects.bulk_create([
+                BatchApprovalMember(approval_group=approval_group, user_id=user_id)
+                for user_id in approver_user_ids
+                if user_id in missing_user_ids
+            ])
+
+        if not eligible_user_ids:
+            approval_group.delete()
+            return
+
+        required_approvals = _default_required_approvals(len(approver_user_ids))
+        if approval_group.required_approvals != required_approvals:
+            approval_group.required_approvals = required_approvals
+            approval_group.save(update_fields=['required_approvals'])
         return
 
-    approver_user_ids = _default_approver_user_ids()
-    if not approver_user_ids:
+    # Keep legacy, manually configured groups intact. A draft with no group
+    # receives the automatic roster on its next open or save.
+    if batch.approval_groups.exists() or not approver_user_ids:
         return
 
     approval_group = BatchApprovalGroup.objects.create(
@@ -162,14 +194,7 @@ def is_empty_generated_draft(batch: Batch) -> bool:
     if len(groups) != 1:
         return False
 
-    group = groups[0]
-    default_user_ids = set(_default_approver_user_ids())
-    group_user_ids = {member.user_id for member in group.members.all()}
-    return (
-        group.group_name == DEFAULT_APPROVER_GROUP_NAME
-        and group.required_approvals == _default_required_approvals(len(default_user_ids))
-        and group_user_ids == default_user_ids
-    )
+    return groups[0].group_name == DEFAULT_APPROVER_GROUP_NAME
 
 
 def get_reusable_empty_draft(user) -> Optional[Batch]:

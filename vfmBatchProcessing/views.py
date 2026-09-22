@@ -1396,10 +1396,9 @@ class EditBatchFormView(View):
                 return redirect('vfmBatchProcessing:edit_batch_transaction', batch_id=batch.id)
             return redirect('vfmBatchProcessing:batch_transactions')
 
-        # Legacy untouched drafts did not have an automatic approver group.
-        # Populate it when they are opened so the form behaves like new drafts.
-        if batch_services.is_empty_generated_draft(batch):
-            batch_services.attach_default_approvers(batch, request.user)
+        # Reconcile the automatic group on every edit so older drafts and
+        # roster changes always include every eligible approver.
+        batch_services.attach_default_approvers(batch, request.user)
 
         context = {
             'payment_types': Batch.PaymentType.choices,

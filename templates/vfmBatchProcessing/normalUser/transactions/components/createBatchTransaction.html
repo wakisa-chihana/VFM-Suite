@@ -1609,6 +1609,7 @@ let uploadedDocs = [];
 let csvStatistics = null;
 let approversList = [];
 let approversLoaded = false;
+let approversLoadError = '';
 let draftTransactions = [];
 let groupCounter = 0;
 let isHydrating = false;
@@ -2554,6 +2555,7 @@ async function loadApproversFromDB() {
       return true;
     });
     approversLoaded = true;
+    approversLoadError = '';
 
     console.log(`Loaded ${approversList.length} eligible approvers`);
     return approversList;
@@ -2561,6 +2563,7 @@ async function loadApproversFromDB() {
     console.error('Error loading approvers:', error);
     approversList = [];
     approversLoaded = false;
+    approversLoadError = error?.message || 'Unable to load the approver roster.';
     return [];
   }
 }
@@ -2589,7 +2592,9 @@ function refreshGroupName(card) {
   if (!nameInput) return;
 
   if (!approversLoaded) {
-    loadApproversFromDB().then(() => refreshGroupName(card));
+    if (!approversLoadError) {
+      loadApproversFromDB().then(() => refreshGroupName(card));
+    }
     return;
   }
 
@@ -2934,6 +2939,16 @@ function validateTransactionsForSubmit() {
 function validateBatch() {
   const errors = validateTransactionsForSubmit();
 
+  if (!approversLoaded) {
+    errors.push(`The approver roster could not be loaded: ${approversLoadError || 'please refresh the page and try again.'}`);
+    return errors;
+  }
+
+  if (approversList.length === 0) {
+    errors.push('No active non-reviewer approvers are configured. Add eligible approvers before submitting this batch.');
+    return errors;
+  }
+
   const allGroups = document.querySelectorAll('.auth-group');
 
   if (allGroups.length === 0) {
@@ -2942,12 +2957,14 @@ function validateBatch() {
   }
 
   let totalRequiredApprovals = 0;
+  const selectedApproverIds = new Set();
 
   allGroups.forEach((group, idx) => {
     const groupName = group.querySelector('.group-name')?.value?.trim() || `Group ${idx + 1}`;
     const requiredCount = parseInt(group.querySelector('.required-count')?.value, 10) || 1;
     const memberSelects = Array.from(group.querySelectorAll('.member-select'));
     const selectedMembers = memberSelects.map(s => getSelectedApproverId(s)).filter(Boolean);
+    selectedMembers.forEach(memberId => selectedApproverIds.add(String(memberId)));
     const actualMembers = selectedMembers.length;
     const duplicateMembers = selectedMembers.filter((id, index) => selectedMembers.indexOf(id) !== index);
 
@@ -2970,6 +2987,14 @@ function validateBatch() {
 
   if (totalRequiredApprovals < 2) {
     errors.push('Approval workflow must require at least 2 total approvals across all approval groups.');
+  }
+
+  const missingApprovers = approversList.filter(approver => !selectedApproverIds.has(getApproverUserId(approver)));
+  if (missingApprovers.length) {
+    const missingRoles = missingApprovers
+      .map(approver => String(approver.role || approver.name || approver.full_name || approver.username || 'Unknown approver').trim())
+      .join(', ');
+    errors.push(`The automatic approval group is missing: ${missingRoles}. Refresh the page to reload all eligible approvers.`);
   }
 
   return errors;
