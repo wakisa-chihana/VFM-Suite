@@ -233,19 +233,30 @@ def get_dashboard_context(user=None):
         batches = Batch.objects.all().prefetch_related('approval_groups__members__user').distinct()
     else:
         batches = Batch.objects.filter(created_by=user).prefetch_related('approval_groups__members__user')
+    stats_batches = Batch.objects.all()
     analytics_batches = Batch.objects.all()
     month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
     previous_month_start = (month_start - timedelta(days=1)).replace(day=1)
     current_month = batches.filter(created_at__gte=month_start)
     previous_month = batches.filter(created_at__gte=previous_month_start, created_at__lt=month_start)
 
-    total_batches = batches.count()
-    total_value = batches.aggregate(total=Sum('total_amount'))['total'] or Decimal('0')
+    total_batches = stats_batches.count()
+    total_value = stats_batches.aggregate(total=Sum('total_amount'))['total'] or Decimal('0')
+    completed_batches = stats_batches.filter(status=Batch.Status.COMPLETED)
+    completed_value = sum(
+        (batch_services.get_successful_t24_result_amount(batch) for batch in completed_batches),
+        Decimal('0'),
+    )
     month_value = current_month.aggregate(total=Sum('total_amount'))['total'] or Decimal('0')
     previous_value = previous_month.aggregate(total=Sum('total_amount'))['total'] or Decimal('0')
     month_change = 0 if previous_value == 0 else round(((month_value - previous_value) / previous_value) * 100, 1)
 
-    status_counts = {row['status']: row['count'] for row in batches.values('status').annotate(count=Count('id'))}
+    status_counts = {row['status']: row['count'] for row in stats_batches.values('status').annotate(count=Count('id'))}
+    failed_count = sum(status_counts.get(status, 0) for status in (
+        Batch.Status.REJECTED,
+        Batch.Status.FAILED,
+    ))
+    deleted_count = status_counts.get(Batch.Status.CANCELLED, 0)
     draft_qs = batches.filter(status=Batch.Status.DRAFT).order_by('created_at')
     pending_qs = batches.filter(status=Batch.Status.PENDING_APPROVAL).order_by('submitted_at', 'created_at')
     rejected_qs = batches.filter(
@@ -550,7 +561,10 @@ def get_dashboard_context(user=None):
             'pending': status_counts.get(Batch.Status.PENDING_APPROVAL, 0),
             'approved': status_counts.get(Batch.Status.APPROVED, 0),
             'processed': status_counts.get(Batch.Status.PROCESSED, 0),
-            'failed': status_counts.get(Batch.Status.REJECTED, 0),
+            'completed': status_counts.get(Batch.Status.COMPLETED, 0),
+            'completed_value_display': f"MWK {completed_value:,.0f}" if completed_value else 'MWK 0',
+            'failed': failed_count,
+            'deleted': deleted_count,
             'drafts': status_counts.get(Batch.Status.DRAFT, 0),
             'transactions_this_month': current_month.aggregate(total=Sum('total_transactions'))['total'] or 0,
             'avg_batch_value_display': _money_short(month_value / current_month.count()) if current_month.count() else 'MWK 0.00',
@@ -933,9 +947,10 @@ def api_dashboard_payload(request):
             'pending': stats.get('pending', 0),
             'drafts': stats.get('drafts', 0),
             'approved': stats.get('approved', 0),
-            'completed': stats.get('processed', 0),
+            'completed': stats.get('completed', 0),
             'failed': stats.get('failed', 0),
-            'completed_value_display': stats.get('total_value_display', 'MWK 0'),
+            'deleted': stats.get('deleted', 0),
+            'completed_value_display': stats.get('completed_value_display', 'MWK 0'),
         },
         'chart_data': context.get('chart_data', {}),
         'pending_batches': context.get('pending_batches', []),

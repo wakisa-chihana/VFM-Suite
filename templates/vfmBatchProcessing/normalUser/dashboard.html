@@ -937,7 +937,7 @@
 
           </div>
 
-          <div><div class="text-[8px] uppercase tracking-wider text-zinc-500 dark:text-zinc-400 font-semibold">Total batches</div><div class="text-xs font-bold text-zinc-900 dark:text-white leading-tight transition-colors duration-[3000ms] ease-[cubic-bezier(0.22,1,0.36,1)]" id="statTotal">{{ stats.total_batches }}</div></div>
+          <div><div class="text-[8px] uppercase tracking-wider text-zinc-500 dark:text-zinc-400 font-semibold">Total batches</div><div class="text-xs font-bold text-zinc-900 dark:text-white leading-tight transition-colors duration-[3000ms] ease-[cubic-bezier(0.22,1,0.36,1)]" id="statTotal">{{ stats.total_batches|default:0 }}</div></div>
 
         </div>
 
@@ -951,7 +951,7 @@
 
           </div>
 
-          <div><div class="text-[8px] uppercase tracking-wider text-amber-600 dark:text-amber-400 font-semibold">Pending</div><div class="text-xs font-bold text-amber-700 dark:text-amber-300 leading-tight transition-colors duration-[3000ms] ease-[cubic-bezier(0.22,1,0.36,1)]" id="statAwaitingMe">{{ stats.pending }}</div></div>
+          <div><div class="text-[8px] uppercase tracking-wider text-amber-600 dark:text-amber-400 font-semibold">Pending</div><div class="text-xs font-bold text-amber-700 dark:text-amber-300 leading-tight transition-colors duration-[3000ms] ease-[cubic-bezier(0.22,1,0.36,1)]" id="statAwaitingMe">{{ stats.pending|default:0 }}</div></div>
 
         </div>
 
@@ -965,7 +965,7 @@
 
           </div>
 
-          <div><div class="text-[8px] uppercase tracking-wider text-blue-600 dark:text-blue-400 font-semibold">Drafts</div><div class="text-xs font-bold text-blue-700 dark:text-blue-300 leading-tight transition-colors duration-[3000ms] ease-[cubic-bezier(0.22,1,0.36,1)]" id="statPendingOther">{{ stats.drafts|default:0 }}</div></div>
+          <div><div class="text-[8px] uppercase tracking-wider text-blue-600 dark:text-blue-400 font-semibold">Drafts</div><div class="text-xs font-bold text-blue-700 dark:text-blue-300 leading-tight transition-colors duration-[3000ms] ease-[cubic-bezier(0.22,1,0.36,1)]" id="statDrafts">{{ stats.drafts|default:0 }}</div></div>
 
         </div>
 
@@ -979,7 +979,7 @@
 
           </div>
 
-          <div><div class="text-[8px] uppercase tracking-wider text-green-600 dark:text-green-400 font-semibold">Approved</div><div class="text-xs font-bold text-green-700 dark:text-green-300 leading-tight transition-colors duration-[3000ms] ease-[cubic-bezier(0.22,1,0.36,1)]" id="statApproved">{{ stats.approved }}</div></div>
+          <div><div class="text-[8px] uppercase tracking-wider text-green-600 dark:text-green-400 font-semibold">Approved</div><div class="text-xs font-bold text-green-700 dark:text-green-300 leading-tight transition-colors duration-[3000ms] ease-[cubic-bezier(0.22,1,0.36,1)]" id="statApproved">{{ stats.approved|default:0 }}</div></div>
 
         </div>
 
@@ -993,7 +993,7 @@
 
           </div>
 
-          <div><div class="text-[8px] uppercase tracking-wider text-orange-700 dark:text-orange-400 font-semibold">Completed</div><div class="text-xs font-black text-orange-700 dark:text-orange-300 leading-tight transition-colors duration-[3000ms] ease-[cubic-bezier(0.22,1,0.36,1)]" id="statCompleted">{{ stats.completed|default:stats.processed }}</div></div>
+          <div><div class="text-[8px] uppercase tracking-wider text-orange-700 dark:text-orange-400 font-semibold">Completed</div><div class="text-xs font-black text-orange-700 dark:text-orange-300 leading-tight transition-colors duration-[3000ms] ease-[cubic-bezier(0.22,1,0.36,1)]" id="statCompleted">{{ stats.completed|default:0 }}</div></div>
 
         </div>
 
@@ -1007,7 +1007,7 @@
 
           </div>
 
-          <div><div class="text-[8px] uppercase tracking-wider text-orange-700 dark:text-orange-400 font-semibold">Completed amount</div><div class="text-xs font-black text-orange-700 dark:text-orange-300 leading-tight transition-colors duration-[3000ms] ease-[cubic-bezier(0.22,1,0.36,1)]" id="statCompletedValue">{{ stats.completed_value_display|default:stats.total_value_display }}</div></div>
+          <div><div class="text-[8px] uppercase tracking-wider text-orange-700 dark:text-orange-400 font-semibold">Completed amount</div><div class="text-xs font-black text-orange-700 dark:text-orange-300 leading-tight transition-colors duration-[3000ms] ease-[cubic-bezier(0.22,1,0.36,1)]" id="statCompletedValue">{{ stats.completed_value_display|default:'MWK 0' }}</div></div>
 
         </div>
 
@@ -1021,7 +1021,7 @@
 
           </div>
 
-          <div><div class="text-[8px] uppercase tracking-wider text-red-600 dark:text-red-400 font-semibold">Rejected / failed</div><div class="text-xs font-bold text-red-700 dark:text-red-300 leading-tight transition-colors duration-[3000ms] ease-[cubic-bezier(0.22,1,0.36,1)]" id="statRejected">{{ stats.failed }}</div></div>
+          <div><div class="text-[8px] uppercase tracking-wider text-red-600 dark:text-red-400 font-semibold">Deleted</div><div class="text-xs font-bold text-red-700 dark:text-red-300 leading-tight transition-colors duration-[3000ms] ease-[cubic-bezier(0.22,1,0.36,1)]" id="statDeleted">{{ stats.deleted|default:0 }}</div></div>
 
         </div>
 
@@ -3048,7 +3048,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
       document.getElementById('statAwaitingMe').textContent     = s.pending        ?? '0';
 
-      document.getElementById('statPendingOther').textContent   = s.drafts         ?? '0';
+      document.getElementById('statDrafts').textContent          = s.drafts         ?? '0';
 
       document.getElementById('statApproved').textContent       = s.approved       ?? '0';
 
@@ -3056,7 +3056,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
       document.getElementById('statCompletedValue').textContent = s.completed_value_display ?? 'MWK 0';
 
-      document.getElementById('statRejected').textContent       = s.rejected ?? s.failed ?? '0';
+      document.getElementById('statDeleted').textContent        = s.deleted ?? '0';
 
       renderApprovalQueue(payload.pending_batches || []);
 
@@ -3263,7 +3263,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
   const realtime = {
 
-    socket: null, reconnectTimer: null, fallbackTimer: null,
+    socket: null, reconnectTimer: null, fallbackTimer: null, pollTimer: null,
 
     retryDelay: 1000, maxDelay: 10000, fallbackMs: 15000,
 
@@ -3274,6 +3274,7 @@ document.addEventListener('DOMContentLoaded', function () {
       if (!('WebSocket' in window)) { this.startFallback(); return; }
 
       this.connect();
+      this.pollTimer = setInterval(() => { if (!document.hidden && navigator.onLine) refreshStats(); }, this.fallbackMs);
 
       window.addEventListener('online',  () => this.connect());
 
@@ -3344,6 +3345,8 @@ document.addEventListener('DOMContentLoaded', function () {
       clearTimeout(this.reconnectTimer);
 
       this.stopFallback();
+      clearInterval(this.pollTimer);
+      this.pollTimer = null;
 
       if (this.socket) { this.socket.onclose = null; this.socket.close(); }
 

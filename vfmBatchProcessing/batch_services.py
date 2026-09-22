@@ -949,6 +949,7 @@ def get_batch_stats(user, *, is_approver: bool) -> Dict[str, Any]:
         'completed_value': float(completed_amount),
         'completed_amount_display': f"MWK {completed_amount:,.0f}",
         'rejected': qs.filter(status=Batch.Status.CANCELLED, rejection_type=Batch.RejectionType.FINAL).count(),
+        'deleted': qs.filter(status=Batch.Status.CANCELLED).count(),
         'processing': qs.filter(status=Batch.Status.PROCESSING).count(),
         'total_value': float(total_value),
     }
