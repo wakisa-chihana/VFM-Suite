@@ -1529,6 +1529,32 @@ class BatchUploadCSVView(View):
 
 
 @method_decorator(login_required, name='dispatch')
+class BatchRemoveCSVView(View):
+    """Remove an uploaded Excel template and its imported transactions."""
+
+    def post(self, request, batch_id):
+        try:
+            batch = batch_services.get_editable_batch(batch_id, request.user)
+        except Batch.DoesNotExist:
+            return JsonResponse({'success': False, 'error': 'Draft not found'}, status=404)
+
+        try:
+            result = batch_services.remove_csv_from_batch(batch)
+            meta = batch_services.get_client_meta(request)
+            BatchAuditLog.log_action(
+                batch=batch,
+                action=BatchAuditLog.Action.UPDATE,
+                performed_by=request.user,
+                ip_address=meta.get('ip_address'),
+                user_agent=meta.get('user_agent'),
+                details={'csv_removed': True, **result},
+            )
+            return JsonResponse({'success': True, **result})
+        except Exception as e:
+            return JsonResponse({'success': False, 'error': str(e)}, status=500)
+
+
+@method_decorator(login_required, name='dispatch')
 class BatchUploadDocumentView(View):
     """Upload a supporting document and link it to the batch."""
 

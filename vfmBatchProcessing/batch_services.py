@@ -813,6 +813,31 @@ def save_csv_to_batch(batch: Batch, t24_csv_text: str, filename: str, original_b
     batch.save(update_fields=['csv_content', 'original_upload_content', 'original_filename', 'file_size', 'file_hash', 'original_upload_hash', 'updated_at'])
 
 
+@transaction.atomic
+def remove_csv_from_batch(batch: Batch) -> Dict[str, Any]:
+    """Clear an uploaded template and the transactions that came with it."""
+    batch = Batch.objects.select_for_update().get(pk=batch.pk)
+    filename = batch.original_filename
+    removed_transactions = batch.transactions.count()
+    batch.transactions.all().delete()
+    batch.csv_content = None
+    batch.original_upload_content = None
+    batch.original_filename = ''
+    batch.file_size = 0
+    batch.file_hash = ''
+    batch.original_upload_hash = ''
+    batch.total_transactions = 0
+    batch.valid_transactions = 0
+    batch.invalid_transactions = 0
+    batch.total_amount = Decimal('0.00')
+    batch.save(update_fields=[
+        'csv_content', 'original_upload_content', 'original_filename', 'file_size',
+        'file_hash', 'original_upload_hash', 'total_transactions', 'valid_transactions',
+        'invalid_transactions', 'total_amount', 'updated_at',
+    ])
+    return {'filename': filename, 'removed_transactions': removed_transactions}
+
+
 def _excel_to_csv_text(raw_bytes: bytes) -> str:
     """Convert the supported Excel batch template to canonical CSV text.
 

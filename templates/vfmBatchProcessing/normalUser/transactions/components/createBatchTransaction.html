@@ -393,6 +393,16 @@
 .dark .cbp-dropzone p { color: #888884; }
 .cbp-dropzone p span { color: #4e90e8; font-weight: 600; }
 .cbp-dropzone small { font-size: 10px; color: #aaa; display: block; margin-top: 4px; }
+.cbp-csv-remove {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 20px; height: 20px; margin-left: 5px; padding: 0;
+  border: 0; border-radius: 50%; background: #fce8e4; color: #c84830;
+  vertical-align: middle; cursor: pointer; transition: all .15s ease;
+}
+.cbp-csv-remove:hover { background: #e87040; color: #fff; transform: scale(1.08); }
+.cbp-csv-remove:focus-visible { outline: 2px solid #e87040; outline-offset: 2px; }
+.dark .cbp-csv-remove { background: #3a1812; color: #f09070; }
+.dark .cbp-csv-remove:hover { background: #c85030; color: #fff; }
 
 /* ═══════════════════════════════════════════════════════════════════
    STATS
@@ -1596,6 +1606,7 @@ const DRAFT_DETAIL_URL = `/vfmBatchProcessing/api/v1/batches/${BATCH_ID}/draft/`
 const DRAFT_SAVE_URL = `/vfmBatchProcessing/api/v1/batches/${BATCH_ID}/draft/save/`;
 const DRAFT_NAME_PREVIEW_URL = `/vfmBatchProcessing/api/v1/batches/${BATCH_ID}/draft/name-preview/`;
 const UPLOAD_CSV_URL = `/vfmBatchProcessing/api/v1/batches/${BATCH_ID}/upload-csv/`;
+const REMOVE_CSV_URL = `/vfmBatchProcessing/api/v1/batches/${BATCH_ID}/remove-csv/`;
 const UPLOAD_DOC_URL = `/vfmBatchProcessing/api/v1/batches/${BATCH_ID}/upload-document/`;
 const REMOVE_DOC_URL = `/vfmBatchProcessing/api/v1/batches/${BATCH_ID}/remove-document/`;
 const SUBMIT_BATCH_URL = `/vfmBatchProcessing/api/v1/batches/${BATCH_ID}/submit/`;
@@ -2053,11 +2064,8 @@ async function loadDraftFromDatabase() {
     // Statistics
     if (data.statistics && data.statistics.total_transactions > 0) {
       updateStatisticsUI(data.statistics);
-      if (data.csv_filename) {
-        const lbl = document.getElementById('csvDropLabel');
-        if (lbl) lbl.innerHTML = `File loaded: <strong style="color:#1a1a18;">${escapeHtml(data.csv_filename)}</strong>`;
-      }
     }
+    if (data.csv_filename) renderCsvLabel(data.csv_filename);
 
     // Documents
     if (data.supporting_documents && Array.isArray(data.supporting_documents) && data.supporting_documents.length > 0) {
@@ -2403,6 +2411,69 @@ function renderDocFiles() {
 const csvDropZone = document.getElementById('csvDropZone');
 const csvInput = document.getElementById('csvInput');
 
+function renderCsvLabel(filename = '') {
+  const label = document.getElementById('csvDropLabel');
+  if (!label) return;
+
+  if (!filename) {
+    label.innerHTML = 'Drop Excel template here or <span>browse</span>';
+    return;
+  }
+
+  label.innerHTML = `File loaded: <strong style="color:#1a1a18;">${escapeHtml(filename)}</strong><button type="button" class="cbp-csv-remove" id="removeCsvBtn" aria-label="Remove uploaded Excel template" title="Remove uploaded Excel template"><svg width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m6 6 12 12M18 6 6 18"/></svg></button>`;
+  label.querySelector('#removeCsvBtn')?.addEventListener('click', (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    removeCsvTemplate();
+  });
+}
+
+function clearCsvUI() {
+  csvStatistics = null;
+  draftTransactions = [];
+  renderManualTransactions();
+  renderCsvLabel();
+  document.getElementById('uploadStats')?.classList.remove('visible');
+  document.getElementById('statRecords').textContent = '0';
+  document.getElementById('statAmount').textContent = 'MWK 0';
+  document.getElementById('statValid').textContent = '0';
+  const totalAmountInput = document.getElementById('totalAmount');
+  if (totalAmountInput) totalAmountInput.value = '0.00';
+}
+
+async function removeCsvTemplate() {
+  const confirmed = await showConfirmationModal({
+    title: 'Remove Excel Template',
+    description: 'Remove the uploaded Excel template from this draft?',
+    warningText: 'The imported transactions will also be removed. You can upload another template afterwards.',
+    confirmText: 'Remove Template',
+    cancelText: 'Keep Template',
+    iconType: 'danger',
+    confirmButtonClass: 'cbp-modal-btn-danger',
+  });
+  if (!confirmed) return;
+
+  try {
+    const response = await fetch(REMOVE_CSV_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': csrftoken,
+        'X-Requested-With': 'XMLHttpRequest',
+      },
+      body: '{}',
+    });
+    const data = await response.json();
+    if (!response.ok || !data.success) throw new Error(data.error || 'Could not remove the Excel template.');
+
+    clearCsvUI();
+    showToast('Excel template and imported transactions removed.');
+  } catch (error) {
+    console.error('Remove Excel template error:', error);
+    showToast(error.message || 'Could not remove the Excel template.', 'error');
+  }
+}
+
 if (csvDropZone && csvInput) {
   const importParams = new URLSearchParams(window.location.search);
   const importIntent = ['excel', 'csv'].includes(importParams.get('intent')) || ['#excel-upload', '#csv-upload'].includes(window.location.hash);
@@ -2503,10 +2574,7 @@ async function handleCSV(file) {
     if (data.success) {
       updateStatisticsUI(data.statistics);
 
-      const label = document.getElementById('csvDropLabel');
-      if (label) {
-        label.innerHTML = `File loaded: <strong style="color:#1a1a18;">${escapeHtml(file.name)}</strong>`;
-      }
+      renderCsvLabel(file.name);
 
       // Reload full draft to get transactions
       await loadDraftFromDatabase();

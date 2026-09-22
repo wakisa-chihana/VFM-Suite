@@ -20,6 +20,7 @@ urlpatterns = [
     path('api/v1/batches/<uuid:batch_id>/draft/name-preview/', views.BatchDraftNamePreviewView.as_view(), name='batch_draft_name_preview'),
     path('api/v1/batches/<uuid:batch_id>/draft/save/', views.BatchDraftSaveView.as_view(), name='batch_draft_save'),
     path('api/v1/batches/<uuid:batch_id>/upload-csv/', views.BatchUploadCSVView.as_view(), name='batch_upload_csv'),
+    path('api/v1/batches/<uuid:batch_id>/remove-csv/', views.BatchRemoveCSVView.as_view(), name='batch_remove_csv'),
     path('api/v1/batches/<uuid:batch_id>/upload-document/', views.BatchUploadDocumentView.as_view(), name='batch_upload_document'),
     path('api/v1/batches/<uuid:batch_id>/remove-document/', views.BatchRemoveDocumentView.as_view(), name='batch_remove_document'),
     path('documents/<uuid:doc_id>/download/', views.batch_document_download, name='batch_document_download'),
