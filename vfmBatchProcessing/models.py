@@ -31,6 +31,11 @@ class BatchApprover(models.Model):
         related_name='approver_profile'
     )
     is_active = models.BooleanField(default=True)
+    is_reviewer = models.BooleanField(
+        'Reviewer',
+        default=False,
+        help_text='Reviewers remain in the approver roster but are not attached to new batches by default.',
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,

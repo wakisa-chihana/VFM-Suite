@@ -1396,6 +1396,11 @@ class EditBatchFormView(View):
                 return redirect('vfmBatchProcessing:edit_batch_transaction', batch_id=batch.id)
             return redirect('vfmBatchProcessing:batch_transactions')
 
+        # Legacy untouched drafts did not have an automatic approver group.
+        # Populate it when they are opened so the form behaves like new drafts.
+        if batch_services.is_empty_generated_draft(batch):
+            batch_services.attach_default_approvers(batch, request.user)
+
         context = {
             'payment_types': Batch.PaymentType.choices,
             'batch': batch,
@@ -1710,6 +1715,7 @@ class GetApproversListView(View):
                 'email': approver.user.email,
                 'username': approver.user.username,
                 'role': active_role.role.name if active_role else '',
+                'is_reviewer': approver.is_reviewer,
             })
         return JsonResponse({'approvers': approver_list})
 
@@ -1904,6 +1910,7 @@ def api_approvers_list(request):
             'full_name': approver.user.get_full_name() or approver.user.username,
             'username': approver.user.username,
             'email': approver.user.email,
+            'is_reviewer': approver.is_reviewer,
         } for approver in approvers]
         return JsonResponse({'success': True, 'data': approver_data})
     except Exception as e:

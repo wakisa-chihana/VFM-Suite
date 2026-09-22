@@ -18,6 +18,7 @@ from .models import (
     Batch,
     BatchApprovalGroup,
     BatchApprovalMember,
+    BatchApprover,
     BatchAuditLog,
     BatchSupportingDocument,
     BatchT24ResultRecord,
@@ -38,6 +39,8 @@ BATCH_BASE_NAME_PATTERN = re.compile(r"^[A-Za-z][A-Za-z0-9 -]*$")
 GENERATED_BATCH_NAME_PATTERN = re.compile(r"^(?P<base>.+)_(?P<date>\d{8})_(?P<number>\d{4})$")
 GENERATED_UNTITLED_BATCH_PREFIX = 'Untitled_Batch_'
 T24_FILE_NAME_PATTERN = re.compile(r"^[A-Za-z0-9._-]+(?:\.csv)?$")
+DEFAULT_APPROVER_GROUP_NAME = 'All Active Approvers'
+DEFAULT_REQUIRED_APPROVALS = 2
 
 User = get_user_model()
 
@@ -85,6 +88,42 @@ def get_client_meta(request) -> Dict[str, Optional[str]]:
     }
 
 
+def _default_approver_user_ids() -> List[Any]:
+    """Return active roster members who should be attached to new batches."""
+    return list(
+        BatchApprover.objects.filter(is_active=True, is_reviewer=False)
+        .order_by('user__first_name', 'user__last_name', 'user__username')
+        .values_list('user_id', flat=True)
+    )
+
+
+def _default_required_approvals(approver_count: int) -> int:
+    return min(DEFAULT_REQUIRED_APPROVALS, approver_count)
+
+
+def attach_default_approvers(batch: Batch, user) -> None:
+    """Attach every eligible roster approver to a new or untouched draft."""
+    if batch.approval_groups.exists():
+        return
+
+    approver_user_ids = _default_approver_user_ids()
+    if not approver_user_ids:
+        return
+
+    approval_group = BatchApprovalGroup.objects.create(
+        batch=batch,
+        group_order=1,
+        group_name=DEFAULT_APPROVER_GROUP_NAME,
+        required_approvals=_default_required_approvals(len(approver_user_ids)),
+        created_by=user,
+    )
+    BatchApprovalMember.objects.bulk_create([
+        BatchApprovalMember(approval_group=approval_group, user_id=user_id)
+        for user_id in approver_user_ids
+    ])
+
+
+@transaction.atomic
 def create_draft_batch(user, *, request=None) -> Batch:
     batch_name = generate_unique_batch_name('Untitled Batch')
     batch = Batch.objects.create(
@@ -93,6 +132,7 @@ def create_draft_batch(user, *, request=None) -> Batch:
         created_by=user,
         status=Batch.Status.DRAFT,
     )
+    attach_default_approvers(batch, user)
     meta = get_client_meta(request)
     BatchAuditLog.log_action(
         batch=batch,
@@ -113,7 +153,23 @@ def is_empty_generated_draft(batch: Batch) -> bool:
         return False
     if not _is_generated_untitled_batch_name(batch.name or ''):
         return False
-    return not batch.transactions.exists() and not batch.supporting_documents.exists() and not batch.approval_groups.exists()
+    if batch.transactions.exists() or batch.supporting_documents.exists():
+        return False
+
+    groups = list(batch.approval_groups.prefetch_related('members'))
+    if not groups:
+        return True
+    if len(groups) != 1:
+        return False
+
+    group = groups[0]
+    default_user_ids = set(_default_approver_user_ids())
+    group_user_ids = {member.user_id for member in group.members.all()}
+    return (
+        group.group_name == DEFAULT_APPROVER_GROUP_NAME
+        and group.required_approvals == _default_required_approvals(len(default_user_ids))
+        and group_user_ids == default_user_ids
+    )
 
 
 def get_reusable_empty_draft(user) -> Optional[Batch]:
@@ -127,6 +183,7 @@ def get_reusable_empty_draft(user) -> Optional[Batch]:
 def get_or_create_reusable_draft_batch(user, *, request=None) -> Batch:
     reusable = get_reusable_empty_draft(user)
     if reusable:
+        attach_default_approvers(reusable, user)
         return reusable
     return create_draft_batch(user, request=request)
 
@@ -568,8 +625,9 @@ def save_batch_draft(batch: Batch, data: Dict[str, Any], user, *, request=None) 
     else:
         raise ValueError(f'Could not generate a unique batch name for "{batch_name}"')
 
-    if 'approval_groups' in data:
-        sync_approval_groups(batch, data.get('approval_groups') or [], user)
+    # Approval membership is managed by the Batch Approver roster.  Ignore
+    # client-supplied group changes so users cannot remove default approvers.
+    attach_default_approvers(batch, user)
 
     if 'document_labels' in data:
         sync_document_labels(batch, data.get('document_labels') or [])

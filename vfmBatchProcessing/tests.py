@@ -909,6 +909,43 @@ class BatchNameGenerationTests(TestCase):
         self.assertEqual(Batch.objects.filter(created_by=self.user, status=Batch.Status.DRAFT).count(), 1)
 
     @patch('vfmBatchProcessing.batch_services.timezone.localdate')
+    def test_new_draft_attaches_active_non_reviewer_approvers(self, localdate_mock):
+        localdate_mock.return_value = timezone.datetime(2026, 7, 3).date()
+        second_approver = User.objects.create_user(
+            username='default-approver', email='default-approver@example.com', password='pass12345',
+        )
+        reviewer = User.objects.create_user(
+            username='reviewer-approver', email='reviewer-approver@example.com', password='pass12345',
+        )
+        inactive_approver = User.objects.create_user(
+            username='inactive-approver', email='inactive-approver@example.com', password='pass12345',
+        )
+        BatchApprover.objects.create(user=self.user, is_active=True)
+        BatchApprover.objects.create(user=second_approver, is_active=True)
+        BatchApprover.objects.create(user=reviewer, is_active=True, is_reviewer=True)
+        BatchApprover.objects.create(user=inactive_approver, is_active=False)
+
+        draft = batch_services.create_draft_batch(self.user)
+        group = draft.approval_groups.get()
+
+        self.assertEqual(group.group_name, batch_services.DEFAULT_APPROVER_GROUP_NAME)
+        self.assertEqual(group.required_approvals, 2)
+        self.assertSetEqual(
+            set(group.members.values_list('user_id', flat=True)),
+            {self.user.id, second_approver.id},
+        )
+        self.assertTrue(batch_services.is_empty_generated_draft(draft))
+        self.assertEqual(
+            batch_services.get_or_create_reusable_draft_batch(self.user).id,
+            draft.id,
+        )
+        batch_services.save_batch_draft(draft, {'approval_groups': []}, self.user)
+        self.assertSetEqual(
+            set(draft.approval_groups.get().members.values_list('user_id', flat=True)),
+            {self.user.id, second_approver.id},
+        )
+
+    @patch('vfmBatchProcessing.batch_services.timezone.localdate')
     def test_empty_autosave_does_not_update_draft_shell(self, localdate_mock):
         localdate_mock.return_value = timezone.datetime(2026, 7, 3).date()
         draft = batch_services.create_draft_batch(self.user)

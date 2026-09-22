@@ -1271,8 +1271,8 @@ class BatchApproverAdmin(AllowBatchTestDeleteMixin, admin.ModelAdmin):
          system.
     """
 
-    list_display  = ["username_display", "full_name_display", "email_display", "status_display", "created_at"]
-    list_filter   = ["is_active", "created_at"]
+    list_display  = ["username_display", "full_name_display", "email_display", "status_display", "is_reviewer", "created_at"]
+    list_filter   = ["is_active", "is_reviewer", "created_at"]
     search_fields = [
         "user__username", "user__first_name",
         "user__last_name", "user__email",
@@ -1281,7 +1281,7 @@ class BatchApproverAdmin(AllowBatchTestDeleteMixin, admin.ModelAdmin):
     readonly_fields = ["created_at"]
     fieldsets = (
         ("Approver", {
-            "fields": ("user", "is_active"),
+            "fields": ("user", "is_active", "is_reviewer"),
         }),
         ("Audit", {
             "fields": ("created_by", "created_at"),

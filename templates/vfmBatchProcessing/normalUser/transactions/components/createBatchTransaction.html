@@ -1524,13 +1524,10 @@
           </div>
           <div>
             <div style="font-size:12px;font-weight:600;">Approval Settings</div>
-            <div style="font-size:10px;color:#888;margin-top:1px;">Who needs to approve this batch</div>
+            <div style="font-size:10px;color:#888;margin-top:1px;">Active approvers are added by default; reviewers are excluded</div>
           </div>
         </div>
-        <button type="button" id="addAuthGroup" class="cbp-btn cbp-btn-violet-dashed" style="height:28px;font-size:10px;">
-          <svg width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
-          Add Group
-        </button>
+        <span class="cbp-btn" aria-label="Approval settings are managed automatically" style="height:28px;font-size:10px;cursor:default;opacity:.72;">Managed automatically</span>
       </div>
 
       <div class="cbp-groups-wrap" id="groupsWrap">
@@ -1539,7 +1536,7 @@
       <div id="noGroupsMessage" class="cbp-no-groups">
         <svg width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75m-3-7.036A11.959 11.959 0 0 1 3.598 6 11.99 11.99 0 0 0 3 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285Z"/></svg>
         <p>No approval groups yet</p>
-        <p style="font-size:10px;margin-top:2px;color:#ccc;">Click "Add Group" to set up approvers</p>
+        <p style="font-size:10px;margin-top:2px;color:#ccc;">No active non-reviewer approvers are configured.</p>
       </div>
     </div>
 
@@ -1611,6 +1608,7 @@ let submitProgressToast = null;
 let uploadedDocs = [];
 let csvStatistics = null;
 let approversList = [];
+let approversLoaded = false;
 let draftTransactions = [];
 let groupCounter = 0;
 let isHydrating = false;
@@ -2523,6 +2521,15 @@ async function handleCSV(file) {
 }
 
 // ── Approvers ──
+function isReviewer(approver) {
+  const value = approver?.is_reviewer;
+  return value === true || value === 1 || String(value || '').trim().toLowerCase() === 'true';
+}
+
+function getApproverUserId(approver) {
+  return String(approver?.user_id || approver?.id || '').trim();
+}
+
 async function loadApproversFromDB() {
   try {
     const response = await fetch(APPROVERS_URL, {
@@ -2532,11 +2539,28 @@ async function loadApproversFromDB() {
       },
     });
     const data = await response.json();
-    approversList = data.approvers || data.data || [];
-    console.log(`Loaded ${approversList.length} approvers`);
+    if (!response.ok || data.success === false) {
+      throw new Error(data.error || 'Unable to load the approver roster.');
+    }
+
+    const seenUserIds = new Set();
+    const roster = Array.isArray(data.approvers) ? data.approvers
+      : (Array.isArray(data.data) ? data.data : []);
+
+    approversList = roster.filter(approver => {
+      const userId = getApproverUserId(approver);
+      if (!userId || isReviewer(approver) || seenUserIds.has(userId)) return false;
+      seenUserIds.add(userId);
+      return true;
+    });
+    approversLoaded = true;
+
+    console.log(`Loaded ${approversList.length} eligible approvers`);
     return approversList;
   } catch (error) {
     console.error('Error loading approvers:', error);
+    approversList = [];
+    approversLoaded = false;
     return [];
   }
 }
@@ -2552,9 +2576,11 @@ function updateNoGroupsMessage() {
 }
 
 function getApproverRole(userId) {
-  const approver = approversList.find(a => String(a.user_id || a.id) === String(userId));
-  if (approver && approver.role) return approver.role.trim();
-  if (approver && approver.name) return approver.name.trim();
+  const approver = approversList.find(a => getApproverUserId(a) === String(userId));
+  const role = String(approver?.role || '').trim();
+  if (role) return role;
+  const name = String(approver?.name || approver?.full_name || approver?.username || '').trim();
+  if (name) return name;
   return '';
 }
 
@@ -2562,7 +2588,7 @@ function refreshGroupName(card) {
   const nameInput = card?.querySelector('.group-name');
   if (!nameInput) return;
 
-  if (!approversList.length) {
+  if (!approversLoaded) {
     loadApproversFromDB().then(() => refreshGroupName(card));
     return;
   }
@@ -2610,6 +2636,8 @@ function createApproverSelect(selectedUserId = null) {
   const select = document.createElement('select');
   select.className = 'member-select cbp-member-select';
   select.name = 'approval_member';
+  select.disabled = true;
+  select.title = 'Approvers are managed automatically.';
 
   const emptyOption = document.createElement('option');
   emptyOption.value = '';
@@ -2619,7 +2647,7 @@ function createApproverSelect(selectedUserId = null) {
   const alreadySelected = getSelectedApproverIds();
   approversList.forEach(approver => {
     const option = document.createElement('option');
-    option.value = approver.user_id || approver.id;
+    option.value = getApproverUserId(approver);
     const name = approver.name || approver.full_name || approver.username || 'Unknown';
     const email = approver.email || '';
     option.textContent = `${name}${email ? ` (${email})` : ''}`;
@@ -2731,9 +2759,13 @@ function buildGroupEl(groupData, num) {
 
   const nameInput = document.createElement('input');
   nameInput.type = 'text';
-  nameInput.value = groupData.name || '';
-  nameInput.placeholder = 'Group name';
+  // The server-side default is "All Active Approvers". The visible title
+  // must instead describe the members by their assigned roles.
+  nameInput.value = '';
+  nameInput.placeholder = 'Approver roles';
   nameInput.className = 'group-name cbp-group-name-input';
+  nameInput.readOnly = true;
+  nameInput.tabIndex = -1;
   nameInput.addEventListener('change', () => debouncedAutoSave());
   nameInput.addEventListener('input', () => {
     nameInput.dataset.manuallyEdited = nameInput.value.trim() ? '1' : '0';
@@ -2743,6 +2775,8 @@ function buildGroupEl(groupData, num) {
   const removeGroupBtn = document.createElement('button');
   removeGroupBtn.type = 'button';
   removeGroupBtn.className = 'cbp-group-rm';
+  removeGroupBtn.hidden = true;
+  removeGroupBtn.disabled = true;
   removeGroupBtn.innerHTML = '<svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.34 9m-4.72 0-.34-9m9.96-3.2s-1-.38-2.67-.34a48.474 48.474 0 0 0-5.54 0C7.1 2.924 6.1 4 6.1 5.39v1.07l-1.19.03a.75.75 0 0 0-.01 1.5l1.01-.03 1.15 13.07c.105 1.196 1.002 2.131 2.207 2.131h6.01c1.205 0 2.102-.935 2.207-2.131l1.15-13.07 1.01.03a.75.75 0 1 0 .01-1.5l-1.19-.03V5.39c0-1.39-1.01-2.466-2.41-2.625ZM10.5 8.25h3v11.25h-3V8.25Z"/></svg>';
   removeGroupBtn.onclick = (e) => {
     e.stopPropagation();
@@ -2776,6 +2810,8 @@ function buildGroupEl(groupData, num) {
   reqInput.min = 1;
   reqInput.max = 10;
   reqInput.className = 'required-count cbp-req-input';
+  reqInput.readOnly = true;
+  reqInput.tabIndex = -1;
   reqInput.addEventListener('change', () => debouncedAutoSave());
   reqInput.addEventListener('input', () => debouncedAutoSave());
 
@@ -2796,6 +2832,8 @@ function buildGroupEl(groupData, num) {
   const addMemberBtn = document.createElement('button');
   addMemberBtn.type = 'button';
   addMemberBtn.className = 'cbp-add-member';
+  addMemberBtn.hidden = true;
+  addMemberBtn.disabled = true;
   addMemberBtn.innerHTML = '<svg width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg> Add approver';
   addMemberBtn.onclick = (e) => {
     e.stopPropagation();
@@ -2814,6 +2852,7 @@ function buildGroupEl(groupData, num) {
 
   card.appendChild(header);
   card.appendChild(body);
+  refreshGroupName(card);
 
   return card;
 }
