@@ -18,26 +18,32 @@ chmod 600 "${DEST}/privkey.pem"
 # Reload the running Nginx container so it immediately uses the
 # newly renewed certificate.
 #
-# FIX: previously this block silently did nothing if the `docker`
-# CLI wasn't available in this container (command not found inside
-# the `if` condition just evaluates false, so `set -e` doesn't
-# catch it) — the script would fall through to the final success
-# echo below even though nginx was never reloaded. It now fails
-# loudly instead, so a missing docker CLI shows up as a failed
-# renewal hook rather than a false "success" in the logs.
+# FIX 1: previously this block silently did nothing if the `docker`
+# CLI wasn't available in this container — it now fails loudly
+# instead (see the command -v check below).
+#
+# FIX 2: previously this used `docker compose -f
+# /opt/systems/vfm-suite/docker-compose.yml ps ...`, but that file
+# is NOT mounted into this container, so the command always failed
+# to find it, the running-check always evaluated false, and the
+# script fell through to a misleading "not running" warning even
+# though nginx was actually up. This now talks to the nginx
+# container directly by its fixed container_name via the Docker
+# socket, which needs no compose file at all.
 # ----------------------------------------------------------------
+
+NGINX_CONTAINER="vfm-suite-nginx"
 
 if ! command -v docker >/dev/null 2>&1; then
     echo "ERROR: docker CLI not available in this container — cannot reload nginx" >&2
     exit 1
 fi
 
-if docker compose -f /opt/systems/vfm-suite/docker-compose.yml ps --status running nginx >/dev/null 2>&1; then
-    cd /opt/systems/vfm-suite
-    docker compose exec -T nginx nginx -t
-    docker compose exec -T nginx nginx -s reload
+if docker inspect --format '{{.State.Running}}' "${NGINX_CONTAINER}" 2>/dev/null | grep -qx "true"; then
+    docker exec "${NGINX_CONTAINER}" nginx -t
+    docker exec "${NGINX_CONTAINER}" nginx -s reload
+    echo "$(date): Certificate renewed/copied and Nginx reloaded for ${DOMAIN}"
 else
-    echo "WARNING: nginx container is not running — certificate copied but not reloaded" >&2
+    echo "ERROR: ${NGINX_CONTAINER} is not running — certificate copied but NOT reloaded" >&2
+    exit 1
 fi
-
-echo "$(date): Certificate renewed/copied and Nginx reloaded for ${DOMAIN}"
