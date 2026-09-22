@@ -95,6 +95,55 @@ class BatchCSVParserHeaderTests(TestCase):
         self.assertEqual(t24_csv, '10049,8010889,1311550.5678,REF-DOROTHY-001\n')
 
 
+class BatchCSVRemovalTests(TestCase):
+    def test_owner_can_remove_uploaded_template_and_its_transactions(self):
+        user = User.objects.create_user(
+            username='csv-removal-user', email='csv-removal@example.com', password='pass12345',
+        )
+        batch = Batch.objects.create(
+            name='CSV Removal Draft',
+            created_by=user,
+            status=Batch.Status.DRAFT,
+            original_filename='BATCH.xlsx',
+            file_size=123,
+            file_hash='a' * 64,
+            original_upload_hash='b' * 64,
+            csv_content=b'10001,20002,10.00,REF-001\n',
+            original_upload_content=b'Excel source bytes',
+            total_transactions=1,
+            valid_transactions=1,
+            total_amount=Decimal('10.00'),
+        )
+        BatchTransaction.objects.create(
+            batch=batch,
+            source_account='10001',
+            credited_account='20002',
+            beneficiary_name='Test Beneficiary',
+            amount=Decimal('10.00'),
+            reference='REF-001',
+            row_number=1,
+        )
+
+        self.client.force_login(user)
+        response = self.client.post(
+            reverse('vfmBatchProcessing:batch_remove_csv', kwargs={'batch_id': batch.id}),
+            content_type='application/json',
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()['success'])
+        batch.refresh_from_db()
+        self.assertIsNone(batch.csv_content)
+        self.assertIsNone(batch.original_upload_content)
+        self.assertEqual(batch.original_filename, '')
+        self.assertEqual(batch.file_size, 0)
+        self.assertEqual(batch.total_transactions, 0)
+        self.assertEqual(batch.valid_transactions, 0)
+        self.assertEqual(batch.invalid_transactions, 0)
+        self.assertEqual(batch.total_amount, Decimal('0.00'))
+        self.assertFalse(batch.transactions.exists())
+
+
 class BatchAuditEndpointTests(TestCase):
     def test_audit_endpoint_uses_frontend_details_url_for_regular_user(self):
         user = User.objects.create_user(username='audit-user', email='audit-user@example.com', password='pass12345', first_name='Audit', last_name='User')
