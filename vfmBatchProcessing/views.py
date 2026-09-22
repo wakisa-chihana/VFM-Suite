@@ -234,7 +234,7 @@ def get_dashboard_context(user=None):
         batches = system_batches
     else:
         batches = Batch.objects.filter(created_by=user).prefetch_related('approval_groups__members__user')
-    stats_batches = system_batches
+    stats_batches = Batch.objects.all()
     analytics_batches = Batch.objects.all()
     month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
     previous_month_start = (month_start - timedelta(days=1)).replace(day=1)
