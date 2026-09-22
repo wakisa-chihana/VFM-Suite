@@ -229,11 +229,12 @@ def get_dashboard_context(user=None):
             'current_datetime': now.strftime('%A, %B %d, %Y'),
         }
 
+    system_batches = Batch.objects.all().prefetch_related('approval_groups__members__user').distinct()
     if is_batch_approver(user):
-        batches = Batch.objects.all().prefetch_related('approval_groups__members__user').distinct()
+        batches = system_batches
     else:
         batches = Batch.objects.filter(created_by=user).prefetch_related('approval_groups__members__user')
-    stats_batches = Batch.objects.all()
+    stats_batches = system_batches
     analytics_batches = Batch.objects.all()
     month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
     previous_month_start = (month_start - timedelta(days=1)).replace(day=1)
@@ -263,62 +264,82 @@ def get_dashboard_context(user=None):
         status=Batch.Status.CANCELLED,
         rejection_type=Batch.RejectionType.FINAL,
     ).order_by('-rejected_at', '-updated_at')
+    system_draft_qs = system_batches.filter(status=Batch.Status.DRAFT).order_by('created_at')
+    system_pending_qs = system_batches.filter(status=Batch.Status.PENDING_APPROVAL).order_by('submitted_at', 'created_at')
+    system_rejected_qs = system_batches.filter(
+        status=Batch.Status.CANCELLED,
+        rejection_type=Batch.RejectionType.FINAL,
+    ).order_by('-rejected_at', '-updated_at')
     processing_qs = batches.filter(status__in=[Batch.Status.PROCESSING, Batch.Status.APPROVED]).order_by('-updated_at')
     processed_week_qs = batches.filter(status=Batch.Status.PROCESSED, processed_at__gte=now - timedelta(days=7))
 
-    draft_cards = [_batch_card(batch) for batch in draft_qs[:5]]
-    for card in draft_cards:
-        issues = []
-        if not card['has_csv']:
-            issues.append('Missing CSV')
-        if not card['has_approval_groups']:
-            issues.append('Missing approvers')
-        if card['invalid_transactions']:
-            issues.append(f"{card['invalid_transactions']} invalid row(s)")
-        card['issues'] = issues or ['Ready to continue']
+    def build_draft_cards(queryset):
+        cards = []
+        for batch in queryset[:5]:
+            card = _batch_card(batch)
+            issues = []
+            if not card['has_csv']:
+                issues.append('Missing CSV')
+            if not card['has_approval_groups']:
+                issues.append('Missing approvers')
+            if card['invalid_transactions']:
+                issues.append(f"{card['invalid_transactions']} invalid row(s)")
+            card['issues'] = issues or ['Ready to continue']
+            card['can_edit'] = batch.created_by_id == user.id
+            cards.append(card)
+        return cards
 
-    pending_cards = []
-    bottleneck_counter = Counter()
-    bottleneck_days = defaultdict(list)
-    for batch in pending_qs[:8]:
-        groups = []
-        submitted_at = batch.submitted_at or batch.created_at
-        pending_days = max((now - submitted_at).days, 0)
-        for group in batch.approval_groups.all():
-            approvals = group.approvals_count
-            pending_members = [m.user.get_full_name() or m.user.username for m in group.members.all() if not m.has_approved]
-            if pending_members:
-                bottleneck_counter[group.group_name] += 1
-                bottleneck_days[group.group_name].append(pending_days)
-            groups.append({
-                'name': group.group_name,
-                'approvals': approvals,
-                'required': group.required_approvals,
-                'pending_members': pending_members,
-                'complete': approvals >= group.required_approvals,
+    def build_pending_cards(queryset):
+        cards = []
+        bottleneck_counter = Counter()
+        bottleneck_days = defaultdict(list)
+        for batch in queryset[:8]:
+            groups = []
+            submitted_at = batch.submitted_at or batch.created_at
+            pending_days = max((now - submitted_at).days, 0)
+            for group in batch.approval_groups.all():
+                approvals = group.approvals_count
+                pending_members = [m.user.get_full_name() or m.user.username for m in group.members.all() if not m.has_approved]
+                if pending_members:
+                    bottleneck_counter[group.group_name] += 1
+                    bottleneck_days[group.group_name].append(pending_days)
+                groups.append({
+                    'name': group.group_name,
+                    'approvals': approvals,
+                    'required': group.required_approvals,
+                    'pending_members': pending_members,
+                    'complete': approvals >= group.required_approvals,
+                })
+            reminder_anchor = batch.last_approval_reminder_sent_at or submitted_at
+            next_reminder_at = reminder_anchor + timedelta(days=1)
+            remaining = next_reminder_at - now
+            card = _batch_card(batch)
+            card.update({
+                'pending_days': pending_days,
+                'groups': groups,
+                'reminder_due': now >= next_reminder_at,
+                'next_reminder_at': next_reminder_at,
+                'reminder_wait_hours': max(0, int((remaining.total_seconds() + 3599) // 3600)),
+                'reminder_count': batch.approval_reminder_count,
             })
-        card = _batch_card(batch)
-        reminder_anchor = batch.last_approval_reminder_sent_at or submitted_at
-        next_reminder_at = reminder_anchor + timedelta(days=1)
-        reminder_due = now >= next_reminder_at
-        remaining = next_reminder_at - now
-        wait_hours = max(0, int((remaining.total_seconds() + 3599) // 3600))
-        card.update({
-            'pending_days': pending_days,
-            'groups': groups,
-            'reminder_due': reminder_due,
-            'next_reminder_at': next_reminder_at,
-            'reminder_wait_hours': wait_hours,
-            'reminder_count': batch.approval_reminder_count,
-        })
-        pending_cards.append(card)
+            cards.append(card)
+        return cards, bottleneck_counter, bottleneck_days
 
-    rejected_cards = []
-    for batch in rejected_qs[:5]:
-        card = _batch_card(batch)
-        card['rejected_by'] = batch.rejected_by.get_full_name() or batch.rejected_by.username if batch.rejected_by else 'Approver'
-        card['rejection_reason'] = batch.rejection_reason
-        rejected_cards.append(card)
+    def build_rejected_cards(queryset):
+        cards = []
+        for batch in queryset[:5]:
+            card = _batch_card(batch)
+            card['rejected_by'] = batch.rejected_by.get_full_name() or batch.rejected_by.username if batch.rejected_by else 'Approver'
+            card['rejection_reason'] = batch.rejection_reason
+            cards.append(card)
+        return cards
+
+    draft_cards = build_draft_cards(draft_qs)
+    system_draft_cards = build_draft_cards(system_draft_qs)
+    pending_cards, bottleneck_counter, bottleneck_days = build_pending_cards(pending_qs)
+    system_pending_cards, _, _ = build_pending_cards(system_pending_qs)
+    rejected_cards = build_rejected_cards(rejected_qs)
+    system_rejected_cards = build_rejected_cards(system_rejected_qs)
 
     validation_summary = batches.aggregate(
         invalid_rows=Sum('invalid_transactions'),
@@ -329,7 +350,7 @@ def get_dashboard_context(user=None):
     valid_percent = round(((total_rows - invalid_rows) / total_rows) * 100, 1) if total_rows else 100
 
     duplicate_warnings = []
-    for log in BatchAuditLog.objects.filter(batch__created_by=user, action=BatchAuditLog.Action.SUBMIT).select_related('batch').order_by('-performed_at')[:20]:
+    for log in BatchAuditLog.objects.filter(action=BatchAuditLog.Action.SUBMIT).select_related('batch').order_by('-performed_at')[:20]:
         matches = (log.details or {}).get('suspicious_duplicate_matches') or []
         if matches:
             duplicate_warnings.append({'batch': _batch_card(log.batch), 'matches': matches, 'performed_at': log.performed_at})
@@ -425,10 +446,10 @@ def get_dashboard_context(user=None):
         reconciliation_chart['successful_series'].append(float(successful_total / Decimal('1000000')))
 
     risk_band_definitions = [
-        ('Low', 'MWK 0 – 20M', Decimal('0'), Decimal('20000000'), False),
-        ('Medium', '> MWK 20M – 50M', Decimal('20000000'), Decimal('50000000'), True),
-        ('High', '> MWK 50M – 100M', Decimal('50000000'), Decimal('100000000'), True),
-        ('Critical', '> MWK 100M', Decimal('100000000'), None, True),
+        ('Low', 'MWK 0 – 100M', Decimal('0'), Decimal('100000000'), False),
+        ('Medium', '> MWK 100M – 200M', Decimal('100000000'), Decimal('200000000'), True),
+        ('High', '> MWK 200M – 500M', Decimal('200000000'), Decimal('500000000'), True),
+        ('Critical', '> MWK 500M', Decimal('500000000'), None, True),
     ]
     amount_risk_bands = []
     for label, range_label, minimum, maximum, strict_minimum in risk_band_definitions:
@@ -455,7 +476,7 @@ def get_dashboard_context(user=None):
         bottlenecks.append({'name': name, 'count': count, 'avg_days': round(sum(days) / len(days), 1) if days else 0})
 
     action_required = []
-    for card in draft_cards:
+    for card in system_draft_cards:
         priority = 'High' if any(issue != 'Ready to continue' for issue in card.get('issues', [])) else 'Medium'
         action_required.append({
             'type': 'Draft',
@@ -463,10 +484,10 @@ def get_dashboard_context(user=None):
             'issue': ', '.join(card.get('issues') or ['Continue draft']),
             'age': f"{card.get('days_old', 0)}d",
             'priority': priority,
-            'action_label': 'Continue',
-            'action_url': card.get('edit_url') or card.get('details_url'),
+            'action_label': 'Continue' if card['can_edit'] else 'View',
+            'action_url': card.get('edit_url') if card['can_edit'] else card.get('details_url'),
         })
-    for card in rejected_cards:
+    for card in system_rejected_cards:
         action_required.append({
             'type': 'Rejected',
             'batch': card,
@@ -489,7 +510,7 @@ def get_dashboard_context(user=None):
     action_required = action_required[:8]
 
     approval_reminders = []
-    for card in pending_cards:
+    for card in system_pending_cards:
         pending_names = []
         for group in card.get('groups', []):
             pending_names.extend(group.get('pending_members') or [])
@@ -504,7 +525,7 @@ def get_dashboard_context(user=None):
         })
 
     lifecycle_batches = []
-    for batch in batches.order_by('-updated_at')[:6]:
+    for batch in system_batches.order_by('-updated_at')[:6]:
         lifecycle_batches.append({
             'name': batch.name,
             'reference_number': batch.reference_number,
@@ -525,7 +546,7 @@ def get_dashboard_context(user=None):
 
     recent_accounts = []
     tx_rows = (
-        BatchTransaction.objects.filter(batch__in=batches)
+        BatchTransaction.objects.all()
         .exclude(credited_account='')
         .values('credited_account', 'beneficiary_name')
         .annotate(count=Count('id'), total=Sum('amount'), last_used=Max('created_at'))
@@ -951,6 +972,7 @@ def api_dashboard_payload(request):
             'failed': stats.get('failed', 0),
             'deleted': stats.get('deleted', 0),
             'completed_value_display': stats.get('completed_value_display', 'MWK 0'),
+            'total_value_display': stats.get('total_value_display', 'MWK 0'),
         },
         'chart_data': context.get('chart_data', {}),
         'pending_batches': context.get('pending_batches', []),
@@ -2603,4 +2625,3 @@ def api_batch_reject(request, batch_id):
     except Exception as e:
         logger.exception('Rejection error for batch %s: %s', batch_id, str(e))
         return JsonResponse({'success': False, 'error': str(e)}, status=500)
-    
