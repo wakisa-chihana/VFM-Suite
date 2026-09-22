@@ -378,6 +378,13 @@ services:
   # CERTBOT
   #
   # Handles automatic Let's Encrypt renewal.
+  #
+  # FIX: mounts the Docker socket and installs the Docker CLI
+  # at startup so deploy-hook.sh can actually call
+  # `docker compose exec nginx nginx -s reload` after a
+  # successful renewal. Without this, the hook's Docker calls
+  # silently failed (command not found) and nginx kept serving
+  # the old certificate until the next full deploy.
   # ============================================================
 
   certbot:
@@ -427,12 +434,34 @@ services:
       - ./certbot/deploy-hook.sh:/etc/letsencrypt/renewal-hooks/deploy/deploy-hook.sh:ro
 
 
+      # --------------------------------------------------------
+      # DOCKER SOCKET (NEW)
+      #
+      # Required so deploy-hook.sh can call `docker compose ...`
+      # to test and reload nginx after a certificate renewal.
+      # Same pattern as docker-cleanup below.
+      # --------------------------------------------------------
+
+      - /var/run/docker.sock:/var/run/docker.sock:rw
+
+
     entrypoint:
       - /bin/sh
       - -c
 
     command:
       - |
+        # ----------------------------------------------------
+        # Install the Docker CLI once at container startup.
+        # certbot/certbot is Alpine-based, so apk provides it.
+        # Without this, `docker` isn't present in this image
+        # and deploy-hook.sh's docker calls fail silently.
+        # ----------------------------------------------------
+        if ! command -v docker >/dev/null 2>&1; then
+          echo "Installing docker CLI for deploy hook..."
+          apk add --no-cache docker-cli docker-cli-compose
+        fi
+
         trap 'exit 0' TERM INT
 
         while :; do
