@@ -381,7 +381,7 @@ services:
   #
   # FIX: mounts the Docker socket and installs the Docker CLI
   # at startup so deploy-hook.sh can actually call
-  # `docker compose exec nginx nginx -s reload` after a
+  # `docker exec vfm-suite-nginx nginx -s reload` after a
   # successful renewal. Without this, the hook's Docker calls
   # silently failed (command not found) and nginx kept serving
   # the old certificate until the next full deploy.
@@ -435,10 +435,10 @@ services:
 
 
       # --------------------------------------------------------
-      # DOCKER SOCKET (NEW)
+      # DOCKER SOCKET
       #
-      # Required so deploy-hook.sh can call `docker compose ...`
-      # to test and reload nginx after a certificate renewal.
+      # Required so deploy-hook.sh can call `docker` to test and
+      # reload nginx after a certificate renewal.
       # Same pattern as docker-cleanup below.
       # --------------------------------------------------------
 
@@ -491,6 +491,15 @@ services:
   # Periodically prunes old Docker build cache on the host to
   # prevent unbounded disk growth. Requires access to the host
   # Docker socket since it prunes the host daemon, not itself.
+  #
+  # FIX: removed --filter "until=168h" from the builder prune
+  # command. That filter was matching nothing (confirmed: the
+  # filtered run reclaimed 0B against 12.56GB of eligible cache,
+  # while an unfiltered run on the same data reclaimed 12.95GB),
+  # so the weekly job was running every 7 days and doing
+  # nothing. Since this job already only runs once a week, an
+  # unfiltered prune is a simpler and equally safe policy —
+  # nothing in this stack builds continuously between deploys.
   # ============================================================
 
   docker-cleanup:
@@ -517,7 +526,7 @@ services:
         while :; do
           echo "$$(date): Running Docker build cache cleanup..." >> /var/log/docker-cleanup/cleanup.log
 
-          docker builder prune -f --filter "until=168h" >> /var/log/docker-cleanup/cleanup.log 2>&1
+          docker builder prune -f >> /var/log/docker-cleanup/cleanup.log 2>&1
           docker image prune -f >> /var/log/docker-cleanup/cleanup.log 2>&1
 
           docker system df >> /var/log/docker-cleanup/cleanup.log 2>&1
