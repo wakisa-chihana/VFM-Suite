@@ -1508,6 +1508,12 @@ class BatchUploadCSVView(View):
             return JsonResponse({'success': False, 'error': 'No file uploaded'}, status=400)
 
         try:
+            payment_type = request.POST.get('payment_type')
+            valid_payment_types = {value for value, _label in Batch.PaymentType.choices}
+            if payment_type in valid_payment_types and payment_type != batch.payment_type:
+                batch.payment_type = payment_type
+                batch.save(update_fields=['payment_type', 'updated_at'])
+
             validate_batch_upload_file(csv_file)
             meta = batch_services.get_client_meta(request)
             BatchAuditLog.log_action(
