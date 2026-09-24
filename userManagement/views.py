@@ -23,6 +23,16 @@ from .modelsComponents.Audit import LoginAttempt, MFAToken, MFAResendAttempt, Tr
 from .mfa import issue_mfa_token, send_mfa_email, verify_mfa_token, grant_trusted_device, is_device_trusted
 from .models import PasswordHistory, TemporaryPassword
 from .email_utils import build_password_reset_message
+from .session_security import (
+    PENDING_NEXT_KEY,
+    PENDING_REMEMBER_KEY,
+    PENDING_TRUST_DEVICE_KEY,
+    PENDING_USER_KEY,
+    clear_current_session,
+    clear_pending_session,
+    prepare_session_activation,
+    replace_active_session,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -90,6 +100,30 @@ def _safe_next_url(request):
         allowed_hosts={request.get_host()},
         require_https=request.is_secure(),
     ) else default_next_url
+
+
+def _activate_verified_session(request, user, next_url, remember_me):
+    """Log a verified user in and record the only session they may use."""
+    clear_pending_session(request)
+    login(request, user)
+    if not remember_me:
+        request.session.set_expiry(0)
+    if user.is_superuser:
+        request.session['admin_mfa_verified'] = True
+
+    # login() rotates the key, preventing session fixation.  Saving before we
+    # publish the tracking record ensures the key can be invalidated at once.
+    if not request.session.session_key:
+        request.session.save()
+    replace_active_session(user, request.session.session_key, request.session.get_expiry_date())
+
+
+def _prepare_or_activate_verified_session(request, user, next_url, remember_me):
+    """Return whether the user must confirm replacement of an older session."""
+    if prepare_session_activation(request, user, next_url, remember_me):
+        return 'session_conflict'
+    _activate_verified_session(request, user, next_url, remember_me)
+    return 'trusted'
 
 
 def _authenticate_signin_request(request):
@@ -199,12 +233,9 @@ def _authenticate_signin_request(request):
                 )
                 # Fall through to MFA below
             else:
-                login(request, user)
-                if not remember_me:
-                    request.session.set_expiry(0)
-                if user.is_superuser:
-                    request.session['admin_mfa_verified'] = True
-                return 'trusted', next_url, username
+                return _prepare_or_activate_verified_session(
+                    request, user, next_url, remember_me
+                ), next_url, username
         # Store pending user in session — MFA step will complete the login
         request.session['mfa_user_pk'] = str(user.pk)
         request.session['mfa_remember_me'] = remember_me
@@ -238,6 +269,8 @@ def signin(request):
         result, next_url, username = _authenticate_signin_request(request)
         if result == 'trusted':
             return redirect(next_url)
+        if result == 'session_conflict':
+            return redirect('session_takeover')
         if result == 'mfa':
             request.session['mfa_next_url'] = next_url
             return redirect('mfa_verify')
@@ -255,6 +288,40 @@ def signin(request):
             "username": escape(username),
         },
     )
+
+
+@ensure_csrf_cookie
+def session_takeover(request):
+    """Let a verified login explicitly replace the user's older session."""
+    user_pk = request.session.get(PENDING_USER_KEY)
+    if not user_pk:
+        return redirect('signin')
+
+    User = get_user_model()
+    try:
+        user = User.objects.get(pk=user_pk, is_active=True)
+    except User.DoesNotExist:
+        clear_pending_session(request)
+        return redirect('signin')
+
+    next_url = request.session.get(PENDING_NEXT_KEY) or reverse('vfmSuite_home')
+    remember_me = bool(request.session.get(PENDING_REMEMBER_KEY, False))
+
+    if request.method == 'POST':
+        if request.POST.get('action') == 'cancel':
+            request.session.flush()
+            return redirect('signin')
+
+        trust_device = bool(request.session.get(PENDING_TRUST_DEVICE_KEY, False))
+        _activate_verified_session(request, user, next_url, remember_me)
+        response = redirect(next_url)
+        if trust_device:
+            grant_trusted_device(response, request, user, trust_device=True)
+        return response
+
+    return render(request, 'auth/session_takeover.html', {
+        'next_url': next_url,
+    })
 
 
 @ensure_csrf_cookie
@@ -451,6 +518,12 @@ def signin_ajax(request):
     result, next_url, _ = _authenticate_signin_request(request)
     if result == 'trusted':
         return JsonResponse({'success': True, 'redirect_url': next_url})
+    if result == 'session_conflict':
+        return JsonResponse({
+            'success': True,
+            'session_conflict': True,
+            'redirect_url': reverse('session_takeover'),
+        })
     if result == 'mfa':
         request.session['mfa_next_url'] = next_url
         return JsonResponse({'success': True, 'mfa_required': True, 'redirect_url': reverse('mfa_verify')})
@@ -507,11 +580,11 @@ def mfa_verify(request):
             remember_me = request.session.get('mfa_remember_me', False)
             for key in ('mfa_user_pk', 'mfa_remember_me', 'mfa_next_url', 'mfa_attempts'):
                 request.session.pop(key, None)
-            login(request, user)
-            if not remember_me:
-                request.session.set_expiry(0)
-            if user.is_superuser:
-                request.session['admin_mfa_verified'] = True
+            if prepare_session_activation(
+                request, user, next_url, remember_me, trust_device=True
+            ):
+                return redirect('session_takeover')
+            _activate_verified_session(request, user, next_url, remember_me)
             response = redirect(next_url)
             grant_trusted_device(response, request, user, trust_device=True)
             return response
@@ -589,6 +662,9 @@ def mfa_resend(request):
 @login_required
 @require_POST
 def signout(request):
+    session_key = request.session.session_key
+    user = request.user
+    clear_current_session(user, session_key)
     logout(request)
     response = redirect('signin')
     return response

@@ -5,9 +5,12 @@ import threading
 from urllib.parse import quote
 
 from django.conf import settings
+from django.contrib.auth import logout
+from django.db import IntegrityError
 from django.http import HttpResponseForbidden, JsonResponse
 from django.shortcuts import redirect
 from django.urls import reverse
+from django.utils import timezone
 
 
 _thread_locals = threading.local()
@@ -84,6 +87,79 @@ class CurrentUserMiddleware:
             )
 
         return response
+
+
+class SingleActiveSessionMiddleware:
+    """Reject a session cookie once another session has replaced it."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        user = getattr(request, 'user', None)
+        if not getattr(user, 'is_authenticated', False):
+            return self.get_response(request)
+
+        # Delayed import keeps application models out of settings startup.
+        from userManagement.models import ActiveUserSession
+
+        session_key = request.session.session_key
+        now = timezone.now()
+        active = ActiveUserSession.objects.filter(
+            user=user,
+            session_key=session_key,
+            expires_at__gt=now,
+        ).first()
+        if active:
+            # Django's session expiry may be sliding, so keep this
+            # authorization record current rather than relying on login time.
+            ActiveUserSession.objects.filter(pk=active.pk).update(
+                expires_at=request.session.get_expiry_date(),
+                last_seen_at=now,
+            )
+            return self.get_response(request)
+
+        # Sessions created by Django-admin or another legitimate auth entry
+        # point are adopted on their first request. This keeps the policy
+        # system-wide while the unique user row ensures only one can win.
+        stale = ActiveUserSession.objects.filter(user=user, expires_at__lte=now)
+        stale.delete()
+        if not ActiveUserSession.objects.filter(user=user).exists():
+            try:
+                ActiveUserSession.objects.create(
+                    user=user,
+                    session_key=session_key,
+                    expires_at=request.session.get_expiry_date(),
+                    last_seen_at=now,
+                )
+                return self.get_response(request)
+            except IntegrityError:
+                # Another simultaneous request registered the user's session.
+                # Fall through and reject this now-stale cookie.
+                pass
+
+        # This flushes only the stale browser's cookie. It never removes the
+        # replacement session (or any other user's session) from the registry.
+        logout(request)
+        if self._is_json_request(request):
+            return JsonResponse(
+                {
+                    'success': False,
+                    'error': 'This session was ended because the account signed in elsewhere.',
+                    'redirect_url': f"{reverse('signin')}?session_ended=1",
+                },
+                status=401,
+            )
+        return redirect(f"{reverse('signin')}?session_ended=1")
+
+    @staticmethod
+    def _is_json_request(request):
+        return (
+            'application/json' in (request.headers.get('Accept') or '').lower()
+            or (request.headers.get('X-Requested-With') or '').lower() == 'xmlhttprequest'
+            or request.path.startswith('/vfmBatchProcessing/api/')
+            or request.path.startswith('/vfmDigitalSystem/api/')
+        )
 
 
 class SecurityHeadersMiddleware:

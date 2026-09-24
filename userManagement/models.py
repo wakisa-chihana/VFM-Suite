@@ -195,6 +195,30 @@ class User(AbstractBaseUser, PermissionsMixin):
 
 
 # =========================================================
+# ACTIVE SESSIONS
+# =========================================================
+
+class ActiveUserSession(models.Model):
+    """The one server-side session currently permitted for a user."""
+
+    user = models.OneToOneField(
+        User,
+        on_delete=models.CASCADE,
+        related_name='active_session',
+    )
+    session_key = models.CharField(max_length=64, unique=True)
+    expires_at = models.DateTimeField()
+    last_seen_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        app_label = 'userManagement'
+        indexes = [models.Index(fields=['expires_at'], name='userManage_expires_446b83_idx')]
+
+    def __str__(self):
+        return f'Active session for {self.user}'
+
+
+# =========================================================
 # PASSWORD HISTORY
 # =========================================================
 

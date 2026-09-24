@@ -4,6 +4,7 @@ from . import views
 urlpatterns = [
     path('', views.signin, name='signin'),
     path('ajax/', views.signin_ajax, name='signin_ajax'),
+    path('session-takeover/', views.session_takeover, name='session_takeover'),
     path('signout/', views.signout, name='signout'),
     path('change-password/', views.force_password_change, name='force_password_change'),
     path('forgot-password/', views.forgot_password, name='forgot_password'),
