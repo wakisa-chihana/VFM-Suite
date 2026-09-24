@@ -2949,6 +2949,7 @@ function validateTransactionsForSubmit() {
     return errors;
   }
 
+  const allowsDuplicateReferences = document.getElementById('paymentType')?.value === 'batch_payment_voucher';
   const referenceRows = new Map();
   const transactionRows = new Map();
   const accountPattern = /^[A-Za-z0-9]+$/;
@@ -2983,7 +2984,7 @@ function validateTransactionsForSubmit() {
     if (!reference) errors.push(`Row ${rowNumber}: Transaction Reference is required.`);
     else if (reference.length > 16) errors.push(`Row ${rowNumber}: Transaction Reference must not exceed 16 characters.`);
 
-    if (reference) {
+    if (reference && !allowsDuplicateReferences) {
       const firstReferenceRow = referenceRows.get(reference);
       if (firstReferenceRow) errors.push(`Row ${rowNumber}: Duplicate Transaction Reference "${reference}"; first used on row ${firstReferenceRow}.`);
       else referenceRows.set(reference, rowNumber);

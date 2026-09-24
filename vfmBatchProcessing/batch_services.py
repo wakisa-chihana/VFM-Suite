@@ -956,14 +956,21 @@ def _uploaded_batch_file_to_csv_text(raw_bytes: bytes, filename: str) -> str:
 
 def parse_and_store_csv(batch: Batch, raw_bytes: bytes, filename: str, user, *, request=None) -> Dict[str, Any]:
     csv_text = _uploaded_batch_file_to_csv_text(raw_bytes, filename)
+    allow_duplicate_references = batch.payment_type == Batch.PaymentType.BATCH_PAYMENT_VOUCHER
 
     string_io = io.StringIO(csv_text)
-    is_valid, error_message, preview_data = BatchCSVParser.validate_format(string_io)
+    is_valid, error_message, preview_data = BatchCSVParser.validate_format(
+        string_io,
+        allow_duplicate_references=allow_duplicate_references,
+    )
     if not is_valid:
         raise ValueError(error_message)
 
     string_io.seek(0)
-    transactions = BatchCSVParser.parse_csv(string_io)
+    transactions = BatchCSVParser.parse_csv(
+        string_io,
+        allow_duplicate_references=allow_duplicate_references,
+    )
 
     t24_csv_text = build_t24_csv_text_from_transactions(transactions)
 

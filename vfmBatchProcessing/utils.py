@@ -141,7 +141,12 @@ class BatchCSVParser:
         return raw_data
 
     @classmethod
-    def validate_format(cls, csv_file: Union[str, Path, io.IOBase]) -> Tuple[bool, str, List[List[str]]]:
+    def validate_format(
+        cls,
+        csv_file: Union[str, Path, io.IOBase],
+        *,
+        allow_duplicate_references: bool = False,
+    ) -> Tuple[bool, str, List[List[str]]]:
         """
         Validate CSV structure and headers.
         
@@ -186,14 +191,15 @@ class BatchCSVParser:
                         f"{', '.join(cls.label_for(field) for field in missing_fields)}"
                     ), preview_data
 
-                reference = row_data['reference']
-                first_seen_row = seen_references.get(reference)
-                if first_seen_row:
-                    return False, (
-                        f"Duplicate reference '{reference}' found on row {idx}; "
-                        f"reference must be unique and was first used on row {first_seen_row}."
-                    ), preview_data
-                seen_references[reference] = idx
+                if not allow_duplicate_references:
+                    reference = row_data['reference']
+                    first_seen_row = seen_references.get(reference)
+                    if first_seen_row:
+                        return False, (
+                            f"Duplicate reference '{reference}' found on row {idx}; "
+                            f"reference must be unique and was first used on row {first_seen_row}."
+                        ), preview_data
+                    seen_references[reference] = idx
 
             if data_rows == 0:
                 return False, "CSV file has headers but no transaction rows", []
@@ -206,7 +212,12 @@ class BatchCSVParser:
             return False, f"Batch template validation failed: {str(e)}", []
 
     @classmethod
-    def parse_csv(cls, csv_file: Union[str, Path, io.IOBase]) -> List[Dict[str, Any]]:
+    def parse_csv(
+        cls,
+        csv_file: Union[str, Path, io.IOBase],
+        *,
+        allow_duplicate_references: bool = False,
+    ) -> List[Dict[str, Any]]:
         """
         Parse CSV file into structured transaction records.
         
@@ -269,7 +280,7 @@ class BatchCSVParser:
                 errors.append("Transaction Reference is required")
             elif len(ref) > cls.MAX_REFERENCE_LENGTH:
                 errors.append(f"Transaction Reference must not exceed {cls.MAX_REFERENCE_LENGTH} characters (got {len(ref)})")
-            else:
+            elif not allow_duplicate_references:
                 first_seen_row = seen_references.get(ref)
                 if first_seen_row:
                     errors.append(f"Duplicate Transaction Reference detected; Transaction Reference must be unique and was first used on row {first_seen_row}")

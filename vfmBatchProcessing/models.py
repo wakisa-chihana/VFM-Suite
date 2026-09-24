@@ -65,6 +65,7 @@ class Batch(models.Model):
     RejectionType = RejectionType
 
     class PaymentType(models.TextChoices):
+        BATCH_PAYMENT_VOUCHER = 'batch_payment_voucher', 'Batch Payment Voucher'
         SALARY              = 'salary',              'Salary & Wages Payment'
         STAFF_LOAN          = 'staff_loan',          'Staff Loan Disbursement'
         LOAN_DISBURSEMENT   = 'loan_disbursement',   'Client Loan Disbursement'
