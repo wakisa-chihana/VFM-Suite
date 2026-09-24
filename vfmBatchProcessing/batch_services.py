@@ -101,17 +101,72 @@ def _default_required_approvals(approver_count: int) -> int:
     return min(DEFAULT_REQUIRED_APPROVALS, approver_count)
 
 
+def _default_approver_group_name(approver_user_ids: List[Any]) -> str:
+    """Build the automatic group's label from each approver's live role.
+
+    The old fixed label (``All Active Approvers``) described a roster, not the
+    actual approval authority.  A role-based label lets a creator immediately
+    see who is expected to approve, while the membership itself remains tied to
+    the roster records rather than a client-provided value.
+    """
+    if not approver_user_ids:
+        return 'No active approver roles'
+
+    from userManagement.modelsComponents.userRole import UserRole
+
+    active_assignments = (
+        UserRole.objects
+        .filter(user_id__in=approver_user_ids, role__is_active=True)
+        .filter(Q(expires_at__isnull=True) | Q(expires_at__gt=timezone.now()))
+        .select_related('role', 'user')
+        .order_by('user_id', '-assigned_at')
+    )
+    role_by_user_id = {}
+    for assignment in active_assignments:
+        # Match the roster API: when a user has more than one active role, use
+        # their most recently assigned active role.
+        role_by_user_id.setdefault(assignment.user_id, assignment.role.name)
+
+    user_names = dict(
+        User.objects.filter(pk__in=approver_user_ids).values_list(
+            'pk', 'username'
+        )
+    )
+    labels = []
+    for user_id in approver_user_ids:
+        role_name = role_by_user_id.get(user_id)
+        if role_name:
+            labels.append(role_name)
+        else:
+            # Never silently revert to the misleading catch-all label.  This
+            # also makes a role configuration gap visible to administrators.
+            labels.append(f"Unassigned role ({user_names.get(user_id, user_id)})")
+
+    return ' + '.join(dict.fromkeys(labels))
+
+
 @transaction.atomic
 def attach_default_approvers(batch: Batch, user) -> None:
     """Create or reconcile the automatic group with the eligible approver roster."""
     approver_user_ids = _default_approver_user_ids()
     eligible_user_ids = set(approver_user_ids)
+    group_name = _default_approver_group_name(approver_user_ids)
     approval_group = (
         batch.approval_groups.select_for_update()
-        .filter(group_name=DEFAULT_APPROVER_GROUP_NAME)
+        .filter(is_automatic_roster=True)
         .order_by('group_order')
         .first()
     )
+
+    # Mark existing automatic groups created before ``is_automatic_roster``
+    # was introduced, so their roster continues to be reconciled safely.
+    if approval_group is None:
+        approval_group = (
+            batch.approval_groups.select_for_update()
+            .filter(group_name=DEFAULT_APPROVER_GROUP_NAME)
+            .order_by('group_order')
+            .first()
+        )
 
     if approval_group:
         existing_user_ids = set(approval_group.members.values_list('user_id', flat=True))
@@ -132,9 +187,18 @@ def attach_default_approvers(batch: Batch, user) -> None:
             return
 
         required_approvals = _default_required_approvals(len(approver_user_ids))
+        update_fields = []
+        if approval_group.group_name != group_name:
+            approval_group.group_name = group_name
+            update_fields.append('group_name')
+        if not approval_group.is_automatic_roster:
+            approval_group.is_automatic_roster = True
+            update_fields.append('is_automatic_roster')
         if approval_group.required_approvals != required_approvals:
             approval_group.required_approvals = required_approvals
-            approval_group.save(update_fields=['required_approvals'])
+            update_fields.append('required_approvals')
+        if update_fields:
+            approval_group.save(update_fields=update_fields)
         return
 
     # Keep legacy, manually configured groups intact. A draft with no group
@@ -145,7 +209,8 @@ def attach_default_approvers(batch: Batch, user) -> None:
     approval_group = BatchApprovalGroup.objects.create(
         batch=batch,
         group_order=1,
-        group_name=DEFAULT_APPROVER_GROUP_NAME,
+        group_name=group_name,
+        is_automatic_roster=True,
         required_approvals=_default_required_approvals(len(approver_user_ids)),
         created_by=user,
     )
@@ -194,7 +259,7 @@ def is_empty_generated_draft(batch: Batch) -> bool:
     if len(groups) != 1:
         return False
 
-    return groups[0].group_name == DEFAULT_APPROVER_GROUP_NAME
+    return groups[0].is_automatic_roster or groups[0].group_name == DEFAULT_APPROVER_GROUP_NAME
 
 
 def get_reusable_empty_draft(user) -> Optional[Batch]:

@@ -1115,10 +1115,11 @@ document.addEventListener('DOMContentLoaded', function () {
     return `<span class="inline-block px-2 py-0.5 rounded-full text-[9px] font-medium capitalize transition-colors duration-[3000ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${cls}">${escapeHtml(safe)}</span>`;
   }
 
-  function actionBadge(action) {
-    const label = action === 'awaiting-me' ? 'Awaiting me' : action === 'approved' ? 'Approved' : 'Pending';
+  function actionBadge(action, batchStatus) {
+    const approvalComplete = action === 'pending-other' && ['approved', 'processing', 'processed', 'completed'].includes(batchStatus);
+    const label = approvalComplete ? 'Approval complete' : action === 'awaiting-me' ? 'Awaiting me' : action === 'approved' ? 'Approved' : 'Pending';
     const cls   = action === 'awaiting-me' ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300'
-                : action === 'approved'    ? 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300'
+                : (action === 'approved' || approvalComplete) ? 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300'
                 :                            'bg-zinc-100 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400';
     return `<span class="inline-block px-2 py-0.5 rounded-full text-[9px] font-bold transition-colors duration-[3000ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${cls}">${label}</span>`;
   }
@@ -1169,7 +1170,7 @@ document.addEventListener('DOMContentLoaded', function () {
             <span class="text-[10px] text-zinc-400 dark:text-zinc-500 font-medium">${escapeHtml(batch.authorizersCount || '')}</span>
           </div>
         </td>
-        <td class="py-2 px-2">${actionBadge(batch.myActionStatus)}</td>
+        <td class="py-2 px-2">${actionBadge(batch.myActionStatus, batch.batchStatus)}</td>
         <td class="py-2 px-2">${statusBadge(batch.batchStatus)}</td>
         <td class="py-2 px-2"><span class="text-[10px] text-zinc-500 dark:text-zinc-400">${escapeHtml(batch.creator)}</span></td>
         <td class="py-2 px-2">

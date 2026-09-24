@@ -651,6 +651,11 @@ class BatchApprovalGroup(models.Model):
     batch = models.ForeignKey(Batch, on_delete=models.CASCADE, related_name='approval_groups')
     group_order = models.PositiveIntegerField()
     group_name  = models.CharField(max_length=100)
+    is_automatic_roster = models.BooleanField(
+        default=False,
+        editable=False,
+        help_text='Identifies the approval group maintained from the active Batch Approver roster.',
+    )
     required_approvals = models.PositiveIntegerField(
         default=1, validators=[MinValueValidator(1), MaxValueValidator(10)]
     )

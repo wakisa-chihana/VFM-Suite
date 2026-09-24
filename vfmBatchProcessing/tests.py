@@ -10,6 +10,8 @@ from django.utils import timezone
 
 from .models import Batch, BatchApprover, BatchApprovalGroup, BatchApprovalMember, BatchT24ResultRecord, BatchTransaction, GroupNotificationEmail
 from . import batch_services
+from userManagement.modelsComponents.roles import Role
+from userManagement.modelsComponents.userRole import UserRole
 from .notifications import notify_batch_approval_otp
 from .t24_integration import (
     _candidate_result_filenames,
@@ -973,11 +975,19 @@ class BatchNameGenerationTests(TestCase):
         BatchApprover.objects.create(user=second_approver, is_active=True)
         BatchApprover.objects.create(user=reviewer, is_active=True, is_reviewer=True)
         BatchApprover.objects.create(user=inactive_approver, is_active=False)
+        people_culture_manager = Role.objects.create(name='People & Culture Manager')
+        chief_operations_officer = Role.objects.create(name='Chief Operations Officer')
+        UserRole.objects.create(user=self.user, role=people_culture_manager)
+        UserRole.objects.create(user=second_approver, role=chief_operations_officer)
 
         draft = batch_services.create_draft_batch(self.user)
         group = draft.approval_groups.get()
 
-        self.assertEqual(group.group_name, batch_services.DEFAULT_APPROVER_GROUP_NAME)
+        self.assertEqual(
+            group.group_name,
+            'People & Culture Manager + Chief Operations Officer',
+        )
+        self.assertTrue(group.is_automatic_roster)
         self.assertEqual(group.required_approvals, 2)
         self.assertSetEqual(
             set(group.members.values_list('user_id', flat=True)),
