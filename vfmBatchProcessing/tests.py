@@ -36,6 +36,25 @@ User = get_user_model()
 
 
 class BatchCSVParserHeaderTests(TestCase):
+    def test_batch_payment_voucher_allows_duplicate_transaction_references(self):
+        csv_content = (
+            'Debit Account,Credit Account,Credit Account Name,Transaction Amount,Transaction Reference\n'
+            '10001,20002,Jane Doe,1500.50,REF001\n'
+            '10001,20003,John Doe,750.25,REF001\n'
+        )
+
+        valid, message, _preview = batch_services.BatchCSVParser.validate_format(
+            io.BytesIO(csv_content.encode('utf-8')),
+            allow_duplicate_references=True,
+        )
+        self.assertTrue(valid, message)
+
+        transactions = batch_services.BatchCSVParser.parse_csv(
+            io.BytesIO(csv_content.encode('utf-8')),
+            allow_duplicate_references=True,
+        )
+        self.assertTrue(all(transaction['is_valid'] for transaction in transactions))
+
     def test_parser_accepts_new_display_headers_and_maps_to_backend_fields(self):
         csv_content = (
             'Debit Account,Credit Account,Credit Account Name,Transaction Amount,Transaction Reference\n'
