@@ -749,6 +749,8 @@ def replace_batch_transactions(batch: Batch, transactions: List[Dict], user) -> 
     batch.transactions.all().delete()
 
     seen_transaction_keys = {}
+    seen_references = {}
+    allow_duplicate_references = batch.payment_type == Batch.PaymentType.BATCH_PAYMENT_VOUCHER
 
     for index, trans_data in enumerate(transactions, start=1):
         source_account = (trans_data.get('source_account') or '').strip()
@@ -775,6 +777,14 @@ def replace_batch_transactions(batch: Batch, transactions: List[Dict], user) -> 
             validation_errors.append('Transaction Reference is required')
         elif len(reference) > 16:
             validation_errors.append('Transaction Reference must not exceed 16 characters')
+        elif not allow_duplicate_references:
+            first_seen_row = seen_references.get(reference)
+            if first_seen_row:
+                validation_errors.append(
+                    f'Duplicate Transaction Reference detected; reference was first used on row {first_seen_row}'
+                )
+            else:
+                seen_references[reference] = trans_data.get('row_number') or index
 
         raw_amount = trans_data.get('amount', '0')
         if raw_amount in (None, ''):

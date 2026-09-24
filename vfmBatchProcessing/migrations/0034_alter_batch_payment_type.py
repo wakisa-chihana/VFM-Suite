@@ -16,7 +16,7 @@ class Migration(migrations.Migration):
             field=models.CharField(
                 blank=True,
                 choices=[
-                    ("batch_payment_voucher", "Batch Payment Voucher"),
+                    ("batch_payment_voucher", "Payment Voucher"),
                     ("salary", "Salary & Wages Payment"),
                     ("staff_loan", "Staff Loan Disbursement"),
                     ("loan_disbursement", "Client Loan Disbursement"),

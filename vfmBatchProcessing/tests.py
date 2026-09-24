@@ -55,6 +55,40 @@ class BatchCSVParserHeaderTests(TestCase):
         )
         self.assertTrue(all(transaction['is_valid'] for transaction in transactions))
 
+    def test_non_voucher_batch_rejects_duplicate_references_when_saving_draft(self):
+        user = User.objects.create_user(
+            username='unique-reference-user',
+            email='unique-reference@example.com',
+            first_name='Unique',
+            last_name='Reference',
+            password='pass12345',
+        )
+        batch = Batch.objects.create(
+            name='Unique Reference Draft',
+            payment_type=Batch.PaymentType.SALARY,
+            created_by=user,
+        )
+
+        statistics = batch_services.replace_batch_transactions(batch, [
+            {
+                'source_account': '10001',
+                'credited_account': '20002',
+                'beneficiary_name': 'Jane Doe',
+                'amount': '1500.50',
+                'reference': 'REF001',
+            },
+            {
+                'source_account': '10001',
+                'credited_account': '20003',
+                'beneficiary_name': 'John Doe',
+                'amount': '750.25',
+                'reference': 'REF001',
+            },
+        ], user)
+
+        self.assertEqual(statistics['invalid_transactions'], 1)
+        self.assertEqual(batch.transactions.filter(is_valid=False).count(), 1)
+
     def test_parser_accepts_new_display_headers_and_maps_to_backend_fields(self):
         csv_content = (
             'Debit Account,Credit Account,Credit Account Name,Transaction Amount,Transaction Reference\n'
