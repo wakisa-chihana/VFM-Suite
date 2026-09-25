@@ -270,6 +270,12 @@ MIDDLEWARE = [
     "vfmSuite.middleware.ReconnaissanceBlockMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
 
+    # ADDED: must sit BEFORE SessionMiddleware so its try/except wraps
+    # SessionMiddleware.process_response(), where SessionInterrupted is
+    # actually raised. Without this line here, the exception was
+    # escaping uncaught and surfacing as a bare 400.
+    "vfmSuite.middleware.SessionRaceConditionMiddleware",
+
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -1146,3 +1152,4 @@ if SENTRY_DSN:
             "SENTRY_DSN is set but sentry-sdk is not installed; "
             "error tracking disabled."
         )
+    
