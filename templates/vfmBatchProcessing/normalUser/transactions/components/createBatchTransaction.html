@@ -1640,7 +1640,14 @@ function setSubmitButtonsDisabled(disabled) {
 function showSubmitProgress(triggerButton = null) {
   activeSubmitButton = triggerButton;
   setSubmitButtonsDisabled(true);
-  submitProgressToast = showToast('Submitting batch… please wait', 'loading', { persist: true });
+  submitProgressToast = showToast('Submitting batch… please wait, this may take longer for large batches', 'loading', { persist: true });
+
+  const overlay = document.createElement('div');
+  overlay.id = 'submitBlockOverlay';
+  overlay.style.cssText = 'position:fixed;inset:0;z-index:10050;background:rgba(255,255,255,0.5);cursor:wait;';
+  document.body.appendChild(overlay);
+
+  window.onbeforeunload = () => 'A batch submission is in progress. Are you sure you want to leave?';
 }
 
 function hideSubmitProgress() {
@@ -1648,6 +1655,8 @@ function hideSubmitProgress() {
   submitProgressToast = null;
   setSubmitButtonsDisabled(false);
   activeSubmitButton = null;
+  document.getElementById('submitBlockOverlay')?.remove();
+  window.onbeforeunload = null;
 }
 
 // ── Utility Functions ──
@@ -2140,6 +2149,9 @@ function updateStatisticsUI(stats) {
 }
 
 // ── Manual Transactions ──
+let currentTablePage = 1;
+const ROWS_PER_PAGE = 100;
+
 function renderManualTransactions() {
   const tbody = document.getElementById('manualTransactionsTable');
   const container = document.getElementById('manualTransactionsContainer');
@@ -2156,16 +2168,21 @@ function renderManualTransactions() {
 
   container.style.display = 'block';
 
-  tbody.innerHTML = draftTransactions.map((txn, i) => `
+  const totalPages = Math.max(1, Math.ceil(draftTransactions.length / ROWS_PER_PAGE));
+  currentTablePage = Math.min(currentTablePage, totalPages);
+  const pageStart = (currentTablePage - 1) * ROWS_PER_PAGE;
+  const pageRows = draftTransactions.slice(pageStart, pageStart + ROWS_PER_PAGE);
+
+  tbody.innerHTML = pageRows.map((txn, i) => `
     <tr class="new-row">
-      <td style="color:#888;font-size:10px;">${i + 1}</td>
+      <td style="color:#888;font-size:10px;">${pageStart + i + 1}</td>
       <td>${escapeHtml(txn.source_account)}</td>
       <td>${escapeHtml(txn.credited_account)}</td>
       <td>${escapeHtml(txn.credited_account_name || txn.beneficiary_name || '')}</td>
       <td>MWK ${parseFloat(txn.amount).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
       <td>${escapeHtml(txn.reference)}</td>
       <td class="${txn.is_valid ? 'cbp-badge-valid' : 'cbp-badge-invalid'}">${txn.is_valid ? 'Valid' : 'Invalid'}</td>
-      <td><button type="button" data-index="${i}" class="removeManualTransactionBtn">Remove</button></td>
+      <td><button type="button" data-index="${pageStart + i}" class="removeManualTransactionBtn">Remove</button></td>
     </tr>
   `).join('');
 
@@ -2181,6 +2198,26 @@ function renderManualTransactions() {
       }
     });
   });
+
+  renderTablePagination(totalPages, container);
+}
+
+function renderTablePagination(totalPages, container) {
+  let pager = document.getElementById('txnPager');
+  if (!pager) {
+    pager = document.createElement('div');
+    pager.id = 'txnPager';
+    pager.style.cssText = 'display:flex;align-items:center;justify-content:center;gap:10px;padding:10px 0;font-size:11px;color:#666;';
+    container.appendChild(pager);
+  }
+  if (totalPages <= 1) { pager.innerHTML = ''; return; }
+  pager.innerHTML = `
+    <button type="button" id="txnPrevPage" ${currentTablePage === 1 ? 'disabled' : ''} class="cbp-btn cbp-btn-ghost" style="height:24px;padding:0 8px;">Prev</button>
+    <span>Page ${currentTablePage} of ${totalPages} (${draftTransactions.length} rows)</span>
+    <button type="button" id="txnNextPage" ${currentTablePage === totalPages ? 'disabled' : ''} class="cbp-btn cbp-btn-ghost" style="height:24px;padding:0 8px;">Next</button>
+  `;
+  document.getElementById('txnPrevPage').onclick = () => { currentTablePage--; renderManualTransactions(); };
+  document.getElementById('txnNextPage').onclick = () => { currentTablePage++; renderManualTransactions(); };
 }
 
 function updateRefCounter(input) {
@@ -2560,7 +2597,11 @@ async function handleCSV(file) {
     showToast('Please upload the official Excel batch template.', 'error');
     return;
   }
-  showToast('Uploading Excel template…', 'info');
+  csvDropZone.style.pointerEvents = 'none';
+  csvDropZone.style.opacity = '0.6';
+  const originalCsvLabelHTML = document.getElementById('csvDropLabel').innerHTML;
+  document.getElementById('csvDropLabel').innerHTML =
+    '<svg class="cbp-spin" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10" opacity="0.25"/><path d="M12 2a10 10 0 0 1 10 10" stroke-linecap="round"/></svg> Processing transactions… this can take a moment for large files';
 
   const formData = new FormData();
   formData.append('csv_file', file);
@@ -2586,10 +2627,15 @@ async function handleCSV(file) {
       debouncedAutoSave();
     } else {
       showToast(data.error || 'Invalid Excel batch template', 'error');
+      document.getElementById('csvDropLabel').innerHTML = originalCsvLabelHTML;
     }
   } catch (error) {
     console.error('Excel upload error:', error);
     showToast('Error uploading Excel template', 'error');
+    document.getElementById('csvDropLabel').innerHTML = originalCsvLabelHTML;
+  } finally {
+    csvDropZone.style.pointerEvents = '';
+    csvDropZone.style.opacity = '';
   }
 }
 
