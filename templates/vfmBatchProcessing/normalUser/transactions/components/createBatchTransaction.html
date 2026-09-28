@@ -1256,6 +1256,32 @@
 
 .cbp-groups-wrap { position: relative; }
 
+/* Approval settings are managed automatically: read-only look and feel */
+.cbp-groups-wrap .cbp-group-name-input,
+.cbp-groups-wrap .cbp-member-select {
+  pointer-events: none;
+  cursor: default;
+  user-select: none;
+}
+.cbp-groups-wrap .cbp-member-select:disabled {
+  opacity: 1;
+  color: #1a1a18;
+  -webkit-text-fill-color: #1a1a18;
+  appearance: none;
+  -webkit-appearance: none;
+}
+.dark .cbp-groups-wrap .cbp-member-select:disabled {
+  color: #f0efec;
+  -webkit-text-fill-color: #f0efec;
+}
+.cbp-groups-wrap .cbp-req-input {
+  width: 56px;
+  cursor: text;
+}
+.cbp-groups-wrap .cbp-member-row:hover {
+  transform: none;
+}
+
 /* Remove btn style in txn table */
 .removeManualTransactionBtn {
   font-size: 10px; 
@@ -2959,7 +2985,7 @@ function addMemberElement(container, selectedUserId = null) {
 
   memberRow.appendChild(avatar);
   memberRow.appendChild(select);
-  memberRow.appendChild(removeBtn);
+  // Approvers are managed automatically: no remove button is attached.
   container.appendChild(memberRow);
   refreshApproverSelectOptions();
 
@@ -3034,13 +3060,24 @@ function buildGroupEl(groupData, num) {
   const reqInput = document.createElement('input');
   reqInput.type = 'number';
   reqInput.value = Math.max(1, groupData.required_approvals || 1);
-  reqInput.min = 1;
+  reqInput.min = 2;
   reqInput.max = 10;
+  reqInput.step = 1;
   reqInput.className = 'required-count cbp-req-input';
-  reqInput.readOnly = true;
-  reqInput.tabIndex = -1;
-  reqInput.addEventListener('change', () => debouncedAutoSave());
+
+  // Keep the value between 2 and the number of approvers in this group
+  const clampRequired = () => {
+    const memberCount = Array.from(card.querySelectorAll('.member-select'))
+      .filter(s => getSelectedApproverId(s)).length || approversList.length;
+    const upper = Math.max(1, Math.min(10, memberCount));
+    const lower = upper >= 2 ? 2 : 1;
+    let v = parseInt(reqInput.value, 10);
+    if (isNaN(v)) v = lower;
+    reqInput.value = Math.min(upper, Math.max(lower, v));
+  };
+  reqInput.addEventListener('change', () => { clampRequired(); debouncedAutoSave(); });
   reqInput.addEventListener('input', () => debouncedAutoSave());
+  reqInput.addEventListener('blur', clampRequired);
 
   reqRow.appendChild(reqInput);
 
