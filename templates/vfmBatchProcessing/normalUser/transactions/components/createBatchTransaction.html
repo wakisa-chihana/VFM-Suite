@@ -1243,7 +1243,6 @@
 /* ═══════════════════════════════════════════════════════════════════
    MISC
    ═══════════════════════════════════════════════════════════════════ */
-@keyframes spin { to { transform: rotate(360deg); } }
 .cbp-spin { animation: spin 0.7s linear infinite; }
 
 .cbp-badge-valid   { color: #1a7a4a; font-size: 11px; font-weight: 600; }
@@ -2603,12 +2602,10 @@ async function removeCsvTemplate() {
     if (!response.ok || !data.success) throw new Error(data.error || 'Could not remove the Excel template.');
 
     clearCsvUI();
-    hideSubmitProgress();
     showToast('Excel template and imported transactions removed.');
   } catch (error) {
     console.error('Remove Excel template error:', error);
     renderCsvLabel(currentFilename); // restore label + remove button
-    hideSubmitProgress();
     showToast(error.message || 'Could not remove the Excel template.', 'error');
   } finally {
     hideSubmitProgress();
@@ -3305,21 +3302,7 @@ async function initialize() {
 
 // ── Event Bindings ──
 
-// Add Group Button
-document.getElementById('addAuthGroup')?.addEventListener('click', (e) => {
-  e.preventDefault();
-  if (authContainer) {
-    const newGroup = createGroupElement();
-    authContainer.appendChild(newGroup);
-    updateNoGroupsMessage();
-    updateValidationDisplay();
-    debouncedAutoSave();
-    // Scroll to new group
-    setTimeout(() => {
-      authContainer.scrollTop = authContainer.scrollHeight;
-    }, 100);
-  }
-});
+
 
 // Enter in any other text field must not submit the batch
 document.getElementById('batchForm')?.addEventListener('keydown', (e) => {
@@ -3570,20 +3553,7 @@ initialize().then(() => {
   console.log('Batch form ready');
 });
 
-// ── Expose for debugging ──
-window.batchDebug = {
-  getState: () => ({
-    uploadedDocs,
-    csvStatistics,
-    approversList,
-    draftTransactions,
-    groupCounter,
-    isHydrating,
-  }),
-  collectPayload: collectDraftPayload,
-  saveNow: () => saveDraftToDatabase(false),
-  getApprovalGroups: collectApprovalGroups,
-};
+
 </script>
 
 {% endblock %}
