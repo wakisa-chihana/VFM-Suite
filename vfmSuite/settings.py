@@ -383,46 +383,18 @@ else:
     }
 
 
-# ==========================================================
-# DATABASE
-# ==========================================================
-
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.postgresql",
-        "NAME": os.environ.get(
-            "DB_NAME",
-            "vfmSuite",
-        ),
-        "USER": os.environ.get(
-            "DB_USER",
-            "postgres",
-        ),
-        "PASSWORD": _read_secret_from_env(
-            "DB_PASSWORD",
-            "",
-        ),
-        "HOST": os.environ.get(
-            "DB_HOST",
-            "localhost",
-        ),
-        "PORT": os.environ.get(
-            "DB_PORT",
-            "5432",
-        ),
-        "CONN_MAX_AGE": int(
-            os.environ.get(
-                "DB_CONN_MAX_AGE",
-                "60",
-            )
-        ),
+        "NAME": os.environ.get("DB_NAME", "vfmSuite"),
+        "USER": os.environ.get("DB_USER", "postgres"),
+        "PASSWORD": _read_secret_from_env("DB_PASSWORD", ""),
+        "HOST": os.environ.get("DB_HOST", "localhost"),
+        "PORT": os.environ.get("DB_PORT", "5432"),
+        "CONN_MAX_AGE": int(os.environ.get("DB_CONN_MAX_AGE", "0")),
+        "CONN_HEALTH_CHECKS": True,
         "OPTIONS": {
-            "connect_timeout": int(
-                os.environ.get(
-                    "DB_CONNECT_TIMEOUT",
-                    "5",
-                )
-            ),
+            "connect_timeout": int(os.environ.get("DB_CONNECT_TIMEOUT", "5")),
         },
     }
 }
