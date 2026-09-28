@@ -1630,6 +1630,7 @@ let pendingAutosave = false;
 let modalResolve = null;
 let isSubmitting = false;
 let isDeleting = false;
+let transactionsDirty = false;
 
 // Safe JSON parsing: proxies (502/503/504) return HTML, which breaks response.json()
 async function parseJsonResponse(response) {
@@ -1985,7 +1986,7 @@ function collectDraftPayload(autosave = true) {
     description: description,
     approval_groups: approvalGroups,
     document_labels: documentLabels,
-    transactions: transactions,
+    ...((autosave && !transactionsDirty) ? {} : { transactions: transactions }),
     autosave: autosave,
   };
 }
@@ -2012,11 +2013,16 @@ async function saveDraftToDatabase(autosave = true) {
   }
 
   if (autosaveInFlight) {
-    pendingAutosave = true;
-    return false;
+    if (autosave) {
+      pendingAutosave = true;
+      return false;
+    }
+    while (autosaveInFlight) await new Promise(resolve => setTimeout(resolve, 150));
   }
 
   autosaveInFlight = true;
+  const sendingTransactions = 'transactions' in payload;
+  if (sendingTransactions) transactionsDirty = false; // any edit during the request sets it true again
   setAutosaveStatus('saving', 'Saving…');
 
   try {
@@ -2038,6 +2044,7 @@ async function saveDraftToDatabase(autosave = true) {
       return true;
     } else {
       const errorMessage = data.error || 'Failed to save draft';
+      if (sendingTransactions) transactionsDirty = true;
       setAutosaveStatus('failed', autosave ? `Save failed: ${errorMessage}` : 'Save failed');
       showToast(errorMessage, 'error');
       console.error('Save error:', data.error);
@@ -2045,6 +2052,7 @@ async function saveDraftToDatabase(autosave = true) {
     }
   } catch (error) {
     console.error('Auto-save error:', error);
+    if (sendingTransactions) transactionsDirty = true;
     setAutosaveStatus('failed', 'Network error');
     showToast('Failed to save draft - network error', 'error');
     return false;
@@ -2131,6 +2139,8 @@ async function loadDraftFromDatabase() {
       }));
       renderManualTransactions();
     }
+
+    transactionsDirty = false;
 
     // Approval Groups - CRITICAL FIX
     if (data.approval_groups && Array.isArray(data.approval_groups) && data.approval_groups.length > 0) {
@@ -2224,6 +2234,7 @@ function renderManualTransactions() {
       const idx = parseInt(btn.dataset.index, 10);
       if (!isNaN(idx) && idx >= 0 && idx < draftTransactions.length) {
         draftTransactions.splice(idx, 1);
+        transactionsDirty = true;
         draftTransactions.forEach((t, n) => { t.row_number = n + 1; });
         recalcStatsFromTransactions();
         renderManualTransactions();
@@ -2334,6 +2345,7 @@ function addManualTransaction() {
   updateRefCounter(referenceInput);
 
   recalcStatsFromTransactions();
+  transactionsDirty = true;
   lastAddedIndex = draftTransactions.length - 1;
   currentTablePage = Math.max(1, Math.ceil(draftTransactions.length / ROWS_PER_PAGE));
 
@@ -2554,7 +2566,7 @@ async function removeCsvTemplate() {
   const confirmed = await showConfirmationModal({
     title: 'Remove Excel Template',
     description: 'Remove the uploaded Excel template from this draft?',
-    warningText: 'The imported transactions will also be removed. You can upload another template afterwards.',
+    warningText: 'All transactions in this draft, including any rows you added manually, will be removed. You can upload another template afterwards.',
     confirmText: 'Remove Template',
     cancelText: 'Keep Template',
     iconType: 'danger',
@@ -3245,7 +3257,7 @@ function trackFormChanges() {
   if (!form) return;
 
   // Track input changes
-  form.querySelectorAll('input:not([readonly]):not([type="file"]), select, textarea').forEach(input => {
+  form.querySelectorAll('input:not([readonly]):not([type="file"]):not([id^="manual"]), select, textarea').forEach(input => {
     input.addEventListener('change', () => debouncedAutoSave());
     if (input.tagName === 'INPUT' || input.tagName === 'TEXTAREA') {
       input.addEventListener('input', () => debouncedAutoSave());
@@ -3307,6 +3319,11 @@ document.getElementById('addAuthGroup')?.addEventListener('click', (e) => {
       authContainer.scrollTop = authContainer.scrollHeight;
     }, 100);
   }
+});
+
+// Enter in any other text field must not submit the batch
+document.getElementById('batchForm')?.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && e.target.tagName === 'INPUT') e.preventDefault();
 });
 
 // Add Manual Transaction Button
