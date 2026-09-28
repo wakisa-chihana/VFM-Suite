@@ -270,7 +270,10 @@ MIDDLEWARE = [
     "vfmSuite.middleware.ReconnaissanceBlockMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
 
-    "django.contrib.sessions.middleware.SessionMiddleware",
+    # Replaces the stock Django session middleware.
+    # Same behaviour, but a session deleted mid-request (e.g. concurrent
+    # sign-out) redirects to sign-in instead of returning a bare 400.
+    "vfmSuite.middleware.SafeSessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
@@ -1146,3 +1149,5 @@ if SENTRY_DSN:
             "SENTRY_DSN is set but sentry-sdk is not installed; "
             "error tracking disabled."
         )
+
+        
