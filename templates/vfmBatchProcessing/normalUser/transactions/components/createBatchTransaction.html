@@ -1152,7 +1152,7 @@
   position: fixed;
   bottom: 20px;
   right: 20px;
-  z-index: 10000;
+  z-index: 10100;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -1628,6 +1628,36 @@ let autosaveTimeout = null;
 let autosaveInFlight = false;
 let pendingAutosave = false;
 let modalResolve = null;
+let isSubmitting = false;
+let isDeleting = false;
+
+// Safe JSON parsing: proxies (502/503/504) return HTML, which breaks response.json()
+async function parseJsonResponse(response) {
+  const text = await response.text();
+  try {
+    return JSON.parse(text);
+  } catch (e) {
+    const gateway = [502, 503, 504].includes(response.status);
+    const err = new Error(gateway ? 'The server took too long to respond.' : `Unexpected server response (${response.status}).`);
+    err.nonJson = true;
+    err.httpStatus = response.status;
+    throw err;
+  }
+}
+
+// Keep totals correct after manual add/remove
+function recalcStatsFromTransactions() {
+  let total = 0, valid = 0;
+  for (const t of draftTransactions) {
+    total += parseFloat(t.amount) || 0;
+    if (t.is_valid !== false) valid++;
+  }
+  updateStatisticsUI({
+    total_transactions: draftTransactions.length,
+    total_amount: total,
+    valid_transactions: valid,
+  });
+}
 
 function setSubmitButtonsDisabled(disabled) {
   document.querySelectorAll('#submitBtn').forEach((btn) => {
@@ -1637,10 +1667,10 @@ function setSubmitButtonsDisabled(disabled) {
   });
 }
 
-function showSubmitProgress(triggerButton = null) {
+function showSubmitProgress(triggerButton = null, message = 'Submitting batch… please wait, this may take longer for large batches') {
   activeSubmitButton = triggerButton;
   setSubmitButtonsDisabled(true);
-  submitProgressToast = showToast('Submitting batch… please wait, this may take longer for large batches', 'loading', { persist: true });
+  submitProgressToast = showToast(message, 'loading', { persist: true });
 
   const overlay = document.createElement('div');
   overlay.id = 'submitBlockOverlay';
@@ -1973,7 +2003,7 @@ function draftPayloadHasMeaningfulContent(payload) {
 }
 
 async function saveDraftToDatabase(autosave = true) {
-  if (!BATCH_ID || isHydrating) return false;
+  if (!BATCH_ID || isHydrating || isSubmitting || isDeleting) return false;
   const payload = collectDraftPayload(autosave);
   if (autosave && !draftPayloadHasMeaningfulContent(payload)) {
     clearTimeout(autosaveTimeout);
@@ -1990,8 +2020,6 @@ async function saveDraftToDatabase(autosave = true) {
   setAutosaveStatus('saving', 'Saving…');
 
   try {
-    console.log('Saving draft payload:', JSON.stringify(payload, null, 2));
-
     const response = await fetch(DRAFT_SAVE_URL, {
       method: 'POST',
       headers: {
@@ -2030,7 +2058,7 @@ async function saveDraftToDatabase(autosave = true) {
 }
 
 function debouncedAutoSave() {
-  if (isHydrating) return;
+  if (isHydrating || isSubmitting || isDeleting) return;
   clearTimeout(autosaveTimeout);
   autosaveTimeout = setTimeout(() => saveDraftToDatabase(true), 1800);
 }
@@ -2058,7 +2086,7 @@ async function loadDraftFromDatabase() {
     }
 
     const data = result.data;
-    console.log('Draft data loaded:', data);
+
 
     // Populate basic fields
     if (data.batch_name) {
@@ -2193,6 +2221,7 @@ function renderManualTransactions() {
       const idx = parseInt(btn.dataset.index, 10);
       if (!isNaN(idx) && idx >= 0 && idx < draftTransactions.length) {
         draftTransactions.splice(idx, 1);
+        recalcStatsFromTransactions();
         renderManualTransactions();
         debouncedAutoSave();
       }
@@ -2285,7 +2314,6 @@ function addManualTransaction() {
     row_number: draftTransactions.length + 1,
     source_account: source,
     credited_account: beneficiary,
-    credited_account: beneficiary,
     credited_account_name: beneficiaryName,
     amount: amount.toFixed(2),
     reference: reference,
@@ -2299,6 +2327,8 @@ function addManualTransaction() {
   beneficiaryNameInput.value = '';
   amountInput.value = '';
   referenceInput.value = '';
+
+  recalcStatsFromTransactions();
 
   // Focus back on source
   sourceInput.focus();
@@ -3222,24 +3252,46 @@ document.getElementById('clearDraftBtn')?.addEventListener('click', async (e) =>
 
   if (!confirmed) return;
 
+  isDeleting = true;
+  clearTimeout(autosaveTimeout);
+  pendingAutosave = false;
+  showSubmitProgress(document.getElementById('clearDraftBtn'), 'Deleting draft… please wait, this can take a while for large batches');
+  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
   try {
     const response = await fetch(DELETE_DRAFT_URL, {
       method: 'POST',
-      headers: { 'X-CSRFToken': csrftoken },
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': csrftoken,
+        'X-Requested-With': 'XMLHttpRequest',
+      },
+      body: '{}',
     });
-    const data = await response.json();
+    const data = await parseJsonResponse(response);
 
-    if (data.success) {
+    if (response.ok && data.success) {
+      window.onbeforeunload = null;
+      if (submitProgressToast?.parentNode) submitProgressToast.remove();
       showToast('Draft deleted successfully');
-      setTimeout(() => {
-        window.location.href = BATCH_LIST_URL;
-      }, 1000);
+      setTimeout(() => { window.location.href = BATCH_LIST_URL; }, 600);
     } else {
+      isDeleting = false;
+      hideSubmitProgress();
       showToast(data.error || 'Failed to delete draft', 'error');
     }
   } catch (error) {
     console.error('Delete error:', error);
-    showToast('Failed to delete draft', 'error');
+    if (error.nonJson && [502, 503, 504].includes(error.httpStatus)) {
+      window.onbeforeunload = null;
+      if (submitProgressToast?.parentNode) submitProgressToast.remove();
+      showToast('Deletion is still running on the server. Redirecting to the batch list…', 'warning');
+      setTimeout(() => { window.location.href = BATCH_LIST_URL; }, 2000);
+      return;
+    }
+    isDeleting = false;
+    hideSubmitProgress();
+    showToast(error.nonJson ? error.message : 'Failed to delete draft', 'error');
   }
 });
 
@@ -3315,7 +3367,7 @@ document.getElementById('batchForm')?.addEventListener('submit', async function 
   // Show confirmation modal
   const confirmed = await showConfirmationModal({
     title: 'Submit Batch for Approval',
-    description: `You are about to submit "${escapeHtml(payload.batch_name)}" with ${csvStatistics.total_transactions} transaction(s) totalling MWK ${parseFloat(csvStatistics.total_amount).toLocaleString()}.`,
+    description: `You are about to submit "${payload.batch_name}" with ${csvStatistics.total_transactions} transaction(s) totalling MWK ${parseFloat(csvStatistics.total_amount).toLocaleString()}.`,
     warningText: 'Once submitted, the batch will be sent for approval and cannot be modified. Please ensure all details are correct before proceeding.',
     confirmText: 'Submit Batch',
     cancelText: 'Review Again',
@@ -3326,12 +3378,14 @@ document.getElementById('batchForm')?.addEventListener('submit', async function 
   if (!confirmed) return;
 
   const submitBtn = document.getElementById('submitBtn');
+  isSubmitting = true;
+  clearTimeout(autosaveTimeout);
+  pendingAutosave = false;
   showSubmitProgress(submitBtn);
+  while (autosaveInFlight) await new Promise(resolve => setTimeout(resolve, 200));
   await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
   try {
-    console.log('Submitting batch payload:', JSON.stringify(payload, null, 2));
-
     const response = await fetch(SUBMIT_BATCH_URL, {
       method: 'POST',
       headers: {
@@ -3342,22 +3396,32 @@ document.getElementById('batchForm')?.addEventListener('submit', async function 
       body: JSON.stringify(payload),
     });
 
-    const data = await response.json();
+    const data = await parseJsonResponse(response);
 
-    if (data.success) {
-      hideSubmitProgress();
+    if (response.ok && data.success) {
+      // Keep the overlay up until the redirect so the batch can't be submitted twice
+      window.onbeforeunload = null;
+      if (submitProgressToast?.parentNode) submitProgressToast.remove();
       showToast(`Batch ${data.reference_number || ''} submitted for approval!`);
-      setTimeout(() => {
-        window.location.href = BATCH_LIST_URL;
-      }, 1500);
+      setTimeout(() => { window.location.href = BATCH_LIST_URL; }, 800);
     } else {
-      showToast(data.error || 'Error submitting batch', 'error');
+      isSubmitting = false;
       hideSubmitProgress();
+      showToast(data.error || 'Error submitting batch', 'error');
     }
   } catch (error) {
     console.error('Submit error:', error);
-    showToast('Error submitting batch - network error', 'error');
+    if (error.nonJson && [502, 503, 504].includes(error.httpStatus)) {
+      // Proxy timed out but the server may still be processing: don't allow a resubmit
+      window.onbeforeunload = null;
+      if (submitProgressToast?.parentNode) submitProgressToast.remove();
+      showToast('The server is still processing this batch. Check its status in the batch list before resubmitting.', 'warning', { duration: 6000 });
+      setTimeout(() => { window.location.href = BATCH_LIST_URL; }, 3000);
+      return;
+    }
+    isSubmitting = false;
     hideSubmitProgress();
+    showToast(error.nonJson ? error.message : 'Error submitting batch - network error', 'error');
   }
 });
 
