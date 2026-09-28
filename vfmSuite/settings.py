@@ -1121,5 +1121,3 @@ if SENTRY_DSN:
             "SENTRY_DSN is set but sentry-sdk is not installed; "
             "error tracking disabled."
         )
-
-        
