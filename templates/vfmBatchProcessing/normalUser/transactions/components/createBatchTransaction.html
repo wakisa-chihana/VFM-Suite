@@ -1691,9 +1691,9 @@ function hideSubmitProgress() {
 
 // ── Utility Functions ──
 function escapeHtml(str) {
-  if (!str) return '';
+  if (str === null || str === undefined) return '';
   const map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
-  return str.replace(/[&<>"']/g, m => map[m]);
+  return String(str).replace(/[&<>"']/g, m => map[m]);
 }
 
 function formatFileSize(b) {
@@ -1942,7 +1942,7 @@ function updateGeneratedBatchNamePreview({ commitToInput = false } = {}) {
         headers: { 'X-Requested-With': 'XMLHttpRequest' },
         signal: batchNamePreviewController.signal,
       });
-      const data = await response.json();
+      const data = await parseJsonResponse(response);
       if (!response.ok || !data.success) throw new Error(data.error || 'Could not preview generated name');
       if (getBatchNameInputBaseValue() === baseName) {
         generatedBatchNameValue = data.generated_name;
@@ -2030,7 +2030,7 @@ async function saveDraftToDatabase(autosave = true) {
       body: JSON.stringify(payload),
     });
 
-    const data = await response.json();
+    const data = await parseJsonResponse(response);
 
     if (data.success) {
       setAutosaveStatus('saved', 'All changes saved');
@@ -2077,7 +2077,7 @@ async function loadDraftFromDatabase() {
       },
     });
 
-    const result = await response.json();
+    const result = await parseJsonResponse(response);
 
     if (!result.success) {
       console.warn('Failed to load draft:', result.error);
@@ -2178,6 +2178,7 @@ function updateStatisticsUI(stats) {
 
 // ── Manual Transactions ──
 let currentTablePage = 1;
+let lastAddedIndex = -1;
 const ROWS_PER_PAGE = 100;
 
 function renderManualTransactions() {
@@ -2202,7 +2203,7 @@ function renderManualTransactions() {
   const pageRows = draftTransactions.slice(pageStart, pageStart + ROWS_PER_PAGE);
 
   tbody.innerHTML = pageRows.map((txn, i) => `
-    <tr class="new-row">
+    <tr class="${(pageStart + i) === lastAddedIndex ? 'new-row' : ''}">
       <td style="color:#888;font-size:10px;">${pageStart + i + 1}</td>
       <td>${escapeHtml(txn.source_account)}</td>
       <td>${escapeHtml(txn.credited_account)}</td>
@@ -2214,6 +2215,8 @@ function renderManualTransactions() {
     </tr>
   `).join('');
 
+  lastAddedIndex = -1;
+
   // Wire remove buttons
   tbody.querySelectorAll('.removeManualTransactionBtn').forEach(btn => {
     btn.addEventListener('click', (e) => {
@@ -2221,6 +2224,7 @@ function renderManualTransactions() {
       const idx = parseInt(btn.dataset.index, 10);
       if (!isNaN(idx) && idx >= 0 && idx < draftTransactions.length) {
         draftTransactions.splice(idx, 1);
+        draftTransactions.forEach((t, n) => { t.row_number = n + 1; });
         recalcStatsFromTransactions();
         renderManualTransactions();
         debouncedAutoSave();
@@ -2327,8 +2331,11 @@ function addManualTransaction() {
   beneficiaryNameInput.value = '';
   amountInput.value = '';
   referenceInput.value = '';
+  updateRefCounter(referenceInput);
 
   recalcStatsFromTransactions();
+  lastAddedIndex = draftTransactions.length - 1;
+  currentTablePage = Math.max(1, Math.ceil(draftTransactions.length / ROWS_PER_PAGE));
 
   // Focus back on source
   sourceInput.focus();
@@ -2370,8 +2377,28 @@ if (docDropZone && docInput) {
   });
 }
 
+const SPINNER_SVG = '<svg class="cbp-spin" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:middle;"><circle cx="12" cy="12" r="10" opacity="0.25"/><path d="M12 2a10 10 0 0 1 10 10" stroke-linecap="round"/></svg>';
+
 async function handleDocFiles(files) {
+  const zone = document.getElementById('docDropZone');
+  const textEl = zone?.querySelector('.cbp-doc-drop-text p');
+  const originalText = textEl ? textEl.innerHTML : '';
+  if (zone) { zone.style.pointerEvents = 'none'; zone.style.opacity = '0.6'; }
+  if (textEl) textEl.innerHTML = SPINNER_SVG + ' Uploading…';
+  try {
+    await uploadDocFilesInternal(files);
+  } finally {
+    if (textEl) textEl.innerHTML = originalText;
+    if (zone) { zone.style.pointerEvents = ''; zone.style.opacity = ''; }
+  }
+}
+
+async function uploadDocFilesInternal(files) {
   for (const file of Array.from(files)) {
+    if (file.size > 30 * 1024 * 1024) {
+      showToast(`${file.name} is too large (max 30MB).`, 'error');
+      continue;
+    }
     const formData = new FormData();
     formData.append('file', file);
     const defaultLabel = file.name.replace(/\.[^/.]+$/, '').replace(/[_-]/g, ' ');
@@ -2384,7 +2411,7 @@ async function handleDocFiles(files) {
         headers: { 'X-CSRFToken': csrftoken },
       });
 
-      const data = await response.json();
+      const data = await parseJsonResponse(response);
 
       if (data.success) {
         uploadedDocs.push({
@@ -2407,6 +2434,13 @@ async function handleDocFiles(files) {
 }
 
 window.removeDoc = async function (docId) {
+  const rmBtn = Array.from(document.querySelectorAll('.cbp-doc-rm'))
+    .find(b => b.getAttribute('onclick') === `removeDoc('${docId}')`);
+  const itemEl = rmBtn?.closest('.cbp-doc-item');
+  const originalBtnHTML = rmBtn ? rmBtn.innerHTML : '';
+  if (itemEl) { itemEl.style.opacity = '0.5'; itemEl.style.pointerEvents = 'none'; }
+  if (rmBtn) rmBtn.innerHTML = SPINNER_SVG;
+
   try {
     const response = await fetch(REMOVE_DOC_URL, {
       method: 'POST',
@@ -2421,9 +2455,14 @@ window.removeDoc = async function (docId) {
       uploadedDocs = uploadedDocs.filter(d => d.id !== docId);
       renderDocFiles();
       debouncedAutoSave();
+    } else {
+      throw new Error('Failed to remove document');
     }
   } catch (error) {
     console.error('Remove doc error:', error);
+    if (itemEl) { itemEl.style.opacity = ''; itemEl.style.pointerEvents = ''; }
+    if (rmBtn) rmBtn.innerHTML = originalBtnHTML;
+    showToast('Failed to remove document', 'error');
   }
 };
 
@@ -2523,7 +2562,22 @@ async function removeCsvTemplate() {
   });
   if (!confirmed) return;
 
+  const label = document.getElementById('csvDropLabel');
+  const currentFilename = label?.querySelector('strong')?.textContent || '';
+
+  // Stop autosave from racing with the removal
+  clearTimeout(autosaveTimeout);
+  pendingAutosave = false;
+
+  // Loading UI: dim dropzone + spinner text + page-blocking overlay + persistent toast
+  csvDropZone.style.pointerEvents = 'none';
+  csvDropZone.style.opacity = '0.6';
+  if (label) label.innerHTML = SPINNER_SVG + ' Removing Excel template and transactions…';
+  showSubmitProgress(null, 'Removing Excel template… please wait, this may take longer for large batches');
+
   try {
+    while (autosaveInFlight) await new Promise(resolve => setTimeout(resolve, 200));
+
     const response = await fetch(REMOVE_CSV_URL, {
       method: 'POST',
       headers: {
@@ -2533,14 +2587,21 @@ async function removeCsvTemplate() {
       },
       body: '{}',
     });
-    const data = await response.json();
+    const data = await parseJsonResponse(response);
     if (!response.ok || !data.success) throw new Error(data.error || 'Could not remove the Excel template.');
 
     clearCsvUI();
+    hideSubmitProgress();
     showToast('Excel template and imported transactions removed.');
   } catch (error) {
     console.error('Remove Excel template error:', error);
+    renderCsvLabel(currentFilename); // restore label + remove button
+    hideSubmitProgress();
     showToast(error.message || 'Could not remove the Excel template.', 'error');
+  } finally {
+    hideSubmitProgress();
+    csvDropZone.style.pointerEvents = '';
+    csvDropZone.style.opacity = '';
   }
 }
 
@@ -2611,6 +2672,8 @@ if (csvDropZone && csvInput) {
     const file = e.dataTransfer.files[0];
     if (file && /\.(xlsx|xlsm|xltx|xltm)$/i.test(file.name)) {
       handleCSV(file);
+    } else if (file) {
+      showToast('Please drop the official Excel batch template (.xlsx).', 'error');
     }
   });
 
@@ -2625,6 +2688,10 @@ if (csvDropZone && csvInput) {
 async function handleCSV(file) {
   if (!/\.(xlsx|xlsm|xltx|xltm)$/i.test(file.name)) {
     showToast('Please upload the official Excel batch template.', 'error');
+    return;
+  }
+  if (file.size > 20 * 1024 * 1024) {
+    showToast('Excel template is too large (max 20MB).', 'error');
     return;
   }
   csvDropZone.style.pointerEvents = 'none';
@@ -2644,7 +2711,7 @@ async function handleCSV(file) {
       headers: { 'X-CSRFToken': csrftoken },
     });
 
-    const data = await response.json();
+    const data = await parseJsonResponse(response);
 
     if (data.success) {
       updateStatisticsUI(data.statistics);
@@ -2687,7 +2754,7 @@ async function loadApproversFromDB() {
         'X-Requested-With': 'XMLHttpRequest',
       },
     });
-    const data = await response.json();
+    const data = await parseJsonResponse(response);
     if (!response.ok || data.success === false) {
       throw new Error(data.error || 'Unable to load the approver roster.');
     }
@@ -3198,6 +3265,7 @@ function trackFormChanges() {
 // ── Initialization ──
 async function initialize() {
   console.log('Initializing batch form...');
+  const initToast = showToast('Loading batch…', 'loading', { persist: true });
 
   await loadApproversFromDB();
 
@@ -3209,6 +3277,17 @@ async function initialize() {
 
   await loadDraftFromDatabase();
 
+  // Fallback: if the draft came back with no groups, build the automatic one
+  if (authContainer && authContainer.children.length === 0 && approversList.length > 0) {
+    const autoGroup = createGroupElementWithData({
+      required_approvals: Math.min(2, approversList.length),
+      members: approversList.map(a => ({ user_id: getApproverUserId(a) })),
+    });
+    authContainer.appendChild(autoGroup);
+    updateNoGroupsMessage();
+  }
+
+  initToast?.remove();
   console.log('Initialization complete. Approval groups:', collectApprovalGroups());
 }
 
@@ -3235,6 +3314,17 @@ document.getElementById('addManualTransactionBtn')?.addEventListener('click', (e
   e.preventDefault();
   addManualTransaction();
 });
+
+// Enter inside a manual-entry field adds the row (and must never submit the batch)
+['manualSourceAccount', 'manualBeneficiaryAccount', 'manualBeneficiaryAccountName', 'manualAmount', 'manualReference']
+  .forEach(id => {
+    document.getElementById(id)?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        addManualTransaction();
+      }
+    });
+  });
 
 // Clear Draft Button - WITH CONFIRMATION MODAL
 document.getElementById('clearDraftBtn')?.addEventListener('click', async (e) => {
@@ -3352,7 +3442,7 @@ document.getElementById('batchForm')?.addEventListener('submit', async function 
   }
 
   if (!csvStatistics || csvStatistics.total_transactions === 0) {
-    showToast('Please upload an Excel batch template with transactions first', 'error');
+    showToast('Add at least one transaction (upload the Excel template or enter rows manually) first', 'error');
     return;
   }
 
