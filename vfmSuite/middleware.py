@@ -7,6 +7,7 @@ from urllib.parse import quote
 from django.conf import settings
 from django.contrib.auth import logout
 from django.contrib.sessions.exceptions import SessionInterrupted
+from django.contrib.sessions.middleware import SessionMiddleware
 from django.db import IntegrityError
 from django.http import HttpResponseForbidden, JsonResponse
 from django.shortcuts import redirect
@@ -59,33 +60,30 @@ class ReconnaissanceBlockMiddleware:
         return any(pattern.search(lowered) for pattern in BLOCKED_PATH_PATTERNS)
 
 
-class SessionRaceConditionMiddleware:
+class SafeSessionMiddleware(SessionMiddleware):
     """
-    Gracefully handle the case where a concurrent request deleted this
-    session (e.g. SingleActiveSessionMiddleware logged it out via
-    request.session.flush()) between when this request read the session
-    and when Django's SessionMiddleware tried to save it at the end of
-    the response cycle.
+    Drop-in replacement for django.contrib.sessions.middleware.SessionMiddleware.
 
-    Without this, Django raises SessionInterrupted (a SuspiciousOperation
-    subclass) from SessionMiddleware.process_response(), which is uncaught
-    and surfaces as a bare 500-logged 400 response with a scary traceback,
-    even though nothing is actually broken -- the user just got logged out
-    by a second concurrent request.
+    Behaves identically, except when the session row was deleted by a
+    concurrent request (e.g. the user signed out in another tab, or another
+    login replaced this session) between the moment this request loaded the
+    session and the moment the session is saved at the end of the response.
 
-    IMPORTANT: This middleware must sit ABOVE (earlier in MIDDLEWARE than)
-    'django.contrib.sessions.middleware.SessionMiddleware', since Django's
-    middleware calls get_response() in a chain and SessionInterrupted is
-    raised from *inside* SessionMiddleware.process_response(), which only
-    runs on the way back up through middleware listed before it.
+    Stock Django raises SessionInterrupted from process_response(); Django's
+    per-middleware exception wrapper then converts that into a bare HTTP 400
+    with a traceback in the logs. Nothing is actually broken -- the user was
+    simply signed out -- so here we turn it into a clean redirect to the
+    sign-in page (or a 401 JSON response for API/AJAX calls).
+
+    NOTE: this must REPLACE SessionMiddleware in settings.MIDDLEWARE, not sit
+    above it. Django wraps every middleware in convert_exception_to_response,
+    so an outer middleware never sees the exception; it has to be caught
+    inside process_response(), which is what this subclass does.
     """
 
-    def __init__(self, get_response):
-        self.get_response = get_response
-
-    def __call__(self, request):
+    def process_response(self, request, response):
         try:
-            return self.get_response(request)
+            return super().process_response(request, response)
         except SessionInterrupted:
             security_logger.info(
                 "session_race_condition path=%s method=%s ip=%s",
@@ -96,16 +94,27 @@ class SessionRaceConditionMiddleware:
                     request.META.get("REMOTE_ADDR", ""),
                 ).split(",")[0],
             )
+
             if self._is_json_request(request):
-                return JsonResponse(
+                new_response = JsonResponse(
                     {
-                        'success': False,
-                        'error': 'This session was ended because the account signed in elsewhere.',
-                        'redirect_url': f"{reverse('signin')}?session_ended=1",
+                        "success": False,
+                        "error": "Session ended. Please sign in again.",
+                        "redirect_url": reverse("signin"),
                     },
                     status=401,
                 )
-            return redirect(f"{reverse('signin')}?session_ended=1")
+            else:
+                new_response = redirect(reverse("signin"))
+
+            # The session row no longer exists, so drop the dead cookie too.
+            new_response.delete_cookie(
+                settings.SESSION_COOKIE_NAME,
+                path=settings.SESSION_COOKIE_PATH,
+                domain=settings.SESSION_COOKIE_DOMAIN,
+                samesite=settings.SESSION_COOKIE_SAMESITE,
+            )
+            return new_response
 
     @staticmethod
     def _is_json_request(request):

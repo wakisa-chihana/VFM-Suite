@@ -270,6 +270,7 @@ MIDDLEWARE = [
     "vfmSuite.middleware.ReconnaissanceBlockMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
 
+<<<<<<< HEAD
     # ADDED: must sit BEFORE SessionMiddleware so its try/except wraps
     # SessionMiddleware.process_response(), where SessionInterrupted is
     # actually raised. Without this line here, the exception was
@@ -277,6 +278,12 @@ MIDDLEWARE = [
     "vfmSuite.middleware.SessionRaceConditionMiddleware",
 
     "django.contrib.sessions.middleware.SessionMiddleware",
+=======
+    # Replaces the stock Django session middleware.
+    # Same behaviour, but a session deleted mid-request (e.g. concurrent
+    # sign-out) redirects to sign-in instead of returning a bare 400.
+    "vfmSuite.middleware.SafeSessionMiddleware",
+>>>>>>> dev
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
@@ -1152,4 +1159,9 @@ if SENTRY_DSN:
             "SENTRY_DSN is set but sentry-sdk is not installed; "
             "error tracking disabled."
         )
+<<<<<<< HEAD
     
+=======
+
+        
+>>>>>>> dev
