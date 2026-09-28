@@ -745,12 +745,22 @@ def save_batch_draft(batch: Batch, data: Dict[str, Any], user, *, request=None) 
 
 @transaction.atomic
 def replace_batch_transactions(batch: Batch, transactions: List[Dict], user) -> Dict[str, Any]:
+    """Replace all transactions on a batch.
+
+    Rows are validated exactly as before, but instead of calling
+    ``BatchTransaction.objects.create()`` once per row (N individual INSERTs —
+    the real bottleneck on large batches, since every autosave re-runs this),
+    validated rows are collected into a list and written in one
+    ``bulk_create()`` call, chunked at 1000 rows per statement.
+    """
     batch = Batch.objects.select_for_update().get(pk=batch.pk)
     batch.transactions.all().delete()
 
     seen_transaction_keys = {}
     seen_references = {}
     allow_duplicate_references = batch.payment_type == Batch.PaymentType.BATCH_PAYMENT_VOUCHER
+
+    transactions_to_create: List[BatchTransaction] = []
 
     for index, trans_data in enumerate(transactions, start=1):
         source_account = (trans_data.get('source_account') or '').strip()
@@ -813,7 +823,7 @@ def replace_batch_transactions(batch: Batch, transactions: List[Dict], user) -> 
             else:
                 seen_transaction_keys[transaction_key] = trans_data.get('row_number') or index
 
-        BatchTransaction.objects.create(
+        transactions_to_create.append(BatchTransaction(
             batch=batch,
             source_account=source_account[:50],
             credited_account=credited_account[:50],
@@ -823,7 +833,10 @@ def replace_batch_transactions(batch: Batch, transactions: List[Dict], user) -> 
             row_number=row_number,
             is_valid=trans_data.get('is_valid') is not False and len(validation_errors) == 0,
             validation_errors=validation_errors,
-        )
+        ))
+
+    if transactions_to_create:
+        BatchTransaction.objects.bulk_create(transactions_to_create, batch_size=1000)
 
     batch.update_statistics()
     return {
