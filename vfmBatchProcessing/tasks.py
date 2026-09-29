@@ -582,7 +582,7 @@ def process_approved_t24_batch_results(self):
                         )
                         continue
 
-                    existing_records_qs = BatchT24ResultRecord.objects.filter(batch=locked, result_file_name=result_file_name)
+                    existing_records_qs = BatchT24ResultRecord.objects.filter(batch=locked)
                     existing_record_count = existing_records_qs.count()
                     if (
                         submission.status == BatchT24Submission.Status.RESULTS_APPLIED

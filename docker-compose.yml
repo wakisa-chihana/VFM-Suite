@@ -5,6 +5,10 @@ x-app-base: &app-base
 
   restart: unless-stopped
 
+  # Shared 12 GB memory pool (defined in /etc/systemd/system/vfm.slice).
+  # web, worker and beat inherit this through the merge key.
+  cgroup_parent: vfm.slice
+
   env_file:
     - env/.env
 
@@ -55,6 +59,12 @@ services:
     <<: [*app-base, *default-logging]
 
     container_name: vfm-suite-web
+
+    # Per-container ceiling inside the shared 12 GB pool, so a
+    # runaway web cannot starve Redis or ClamAV.
+    mem_limit: 6g
+    memswap_limit: 6g      # same as mem_limit = no swap, fails fast instead of thrashing
+    cpus: 4.0              # adjust to your core count
 
     ports:
       - "127.0.0.1:8000:8000"
@@ -119,6 +129,11 @@ services:
 
     container_name: vfm-suite-worker
 
+    mem_limit: 3g
+    memswap_limit: 3g
+
+    # --concurrency and --max-tasks-per-child keep process count
+    # and slow memory growth bounded.
     command: >
       sh -c "
       until python manage.py shell -c
@@ -128,6 +143,8 @@ services:
         sleep 5;
       done;
       celery -A vfmSuite worker -l info
+      --concurrency=3
+      --max-tasks-per-child=200
       "
 
 
@@ -139,6 +156,8 @@ services:
     <<: [*app-base, *default-logging]
 
     container_name: vfm-suite-beat
+
+    mem_limit: 256m
 
     command: >
       sh -c "
@@ -159,6 +178,11 @@ services:
 
   # ============================================================
   # REDIS
+  #
+  # FIX: allkeys-lru could evict queued Celery tasks (Redis is
+  # also the broker). volatile-lru only evicts keys with a TTL
+  # (cache entries). No mem_limit: --maxmemory bounds it, and
+  # the shared pool covers the worst case.
   # ============================================================
 
   redis:
@@ -170,14 +194,16 @@ services:
 
     restart: unless-stopped
 
+    cgroup_parent: vfm.slice
+
     command:
       - redis-server
       - --appendonly
       - "yes"
       - --maxmemory
-      - "512mb"
+      - "768mb"
       - --maxmemory-policy
-      - "allkeys-lru"
+      - "volatile-lru"
 
     volumes:
       - redis-data:/data
@@ -207,6 +233,11 @@ services:
     <<: *default-logging
 
     restart: unless-stopped
+
+    cgroup_parent: vfm.slice
+
+    mem_limit: 2g          # needs headroom to reload signatures
+    memswap_limit: 2g
 
     volumes:
       - clamav-data:/var/lib/clamav
@@ -253,6 +284,8 @@ services:
     <<: *default-logging
 
     restart: unless-stopped
+
+    cgroup_parent: vfm.slice
 
     ports:
       # HTTP
@@ -397,6 +430,8 @@ services:
 
     restart: unless-stopped
 
+    cgroup_parent: vfm.slice
+
     volumes:
 
       # --------------------------------------------------------
@@ -511,6 +546,8 @@ services:
     <<: *default-logging
 
     restart: unless-stopped
+
+    cgroup_parent: vfm.slice
 
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:rw
