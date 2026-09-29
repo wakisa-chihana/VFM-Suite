@@ -13,7 +13,7 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 import logging
 import os
 from pathlib import Path
-
+from .logging_utils import LOGGING
 
 DATA_UPLOAD_MAX_MEMORY_SIZE = 100 * 1024 * 1024  # 100 MB
 
@@ -993,80 +993,7 @@ CELERY_BEAT_SCHEDULE = {
 }
 
 
-# ==========================================================
-# LOGGING
-# ==========================================================
 
-LOGGING = {
-    "version": 1,
-    "disable_existing_loggers": False,
-
-    "formatters": {
-        "structured": {
-            "format": (
-                "%(asctime)s %(levelname)s %(name)s "
-                "%(process)d %(thread)d %(message)s"
-            ),
-        },
-    },
-
-    "handlers": {
-        "console": {
-            "class": "logging.StreamHandler",
-            "formatter": "structured",
-        },
-    },
-
-    "loggers": {
-        "django.request": {
-            "handlers": ["console"],
-            "level": "WARNING",
-            "propagate": False,
-        },
-
-        "django.db.backends": {
-            "handlers": ["console"],
-            "level": os.environ.get(
-                "DB_LOG_LEVEL",
-                "WARNING",
-            ),
-            "propagate": False,
-        },
-
-        "vfmBatchProcessing": {
-            "handlers": ["console"],
-            "level": os.environ.get(
-                "APP_LOG_LEVEL",
-                "INFO",
-            ),
-            "propagate": False,
-        },
-
-        "vfmDigitalSystem": {
-            "handlers": ["console"],
-            "level": os.environ.get(
-                "APP_LOG_LEVEL",
-                "INFO",
-            ),
-            "propagate": False,
-        },
-
-        "userManagement": {
-            "handlers": ["console"],
-            "level": os.environ.get(
-                "APP_LOG_LEVEL",
-                "INFO",
-            ),
-            "propagate": False,
-        },
-
-        "security": {
-            "handlers": ["console"],
-            "level": "WARNING",
-            "propagate": False,
-        },
-    },
-}
 
 
 # ==========================================================

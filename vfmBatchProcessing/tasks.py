@@ -9,6 +9,8 @@ from django.db import models
 from django.db.models import Prefetch
 from django.utils import timezone
 
+from vfmSuite import logging_utils as ev
+
 from .models import Batch, BatchApprovalGroup, BatchApprovalMember, BatchT24ResultRecord, BatchT24Submission
 from .notifications import notify_assigned_approvers, notify_batch_completed_to_creator, notify_suspicious_duplicate_batch, notify_t24_result_in_app
 from .realtime import broadcast_authoriser_batch_update
@@ -23,6 +25,11 @@ from .t24_integration import (
 logger = logging.getLogger(__name__)
 
 T24_RETRY_INTERVAL_SECONDS = 120
+
+# In-memory (per worker process) count of consecutive "result file not
+# available yet" sweeps per batch. Only used to throttle log output via
+# ev.result_pending(); it has no effect on processing.
+_RESULT_PENDING_ATTEMPTS = {}
 
 
 def calculate_t24_retry_delay(retry_count: int) -> int:
@@ -233,7 +240,10 @@ def flush_email_outbox(self):
         except Exception:
             pass
 
-    logger.info('flush_email_outbox: flushed=%s failed=%s', flushed, failed)
+    # Only surface this line when something was actually sent or failed.
+    (logger.info if (flushed or failed) else logger.debug)(
+        'flush_email_outbox: flushed=%s failed=%s', flushed, failed
+    )
     return {'flushed': flushed, 'failed': failed}
 
 
@@ -288,8 +298,6 @@ def submit_approved_batch_to_t24(self, batch_id):
             broadcast_authoriser_batch_update(batch.id, 'Batch submitted to T24; awaiting results')
         return {'submitted': True, 'status': batch.status}
     except Exception as exc:
-        logger.exception('T24 submission failed for batch %s.', batch_id)
-
         error_message = (
             str(exc)
             or 'T24 submission failed. See worker logs for details.'
@@ -299,7 +307,19 @@ def submit_approved_batch_to_t24(self, batch_id):
         # T24 connectivity failures are handled by our own database-based
         # retry mechanism. The batch is placed into PENDING_RETRY and the
         # retry scheduler will try again approximately every 2 minutes.
-        mark_batch_pending_retry(batch_id, error_message)
+        retry_batch = mark_batch_pending_retry(batch_id, error_message)
+
+        # One red FAILED card + WARN retry line + ERROR line (with traceback
+        # in the log file) replaces the old logger.exception(...) call.
+        ev.failed(
+            retry_batch.reference_number,
+            error_message,
+            rows=retry_batch.transactions.filter(is_valid=True).count(),
+            attempt=retry_batch.t24_retry_count,
+            max_attempts='unlimited',
+            retry_in=max(0, int((retry_batch.t24_next_retry_at - timezone.now()).total_seconds())),
+            exc_info=True,
+        )
 
         # Do not raise the exception here. The retry has already been
         # scheduled through PENDING_RETRY, so the current Celery task
@@ -391,7 +411,8 @@ def retry_due_t24_submissions(self):
         queued_batch_ids.append(str(batch_id))
 
     summary = {'due': len(due_batches), 'queued': queued, 'batch_ids': queued_batch_ids}
-    logger.info(
+    # Runs every minute: stay quiet unless something was actually queued.
+    (logger.info if queued else logger.debug)(
         'T24 retry sweep complete: due_batches=%s queued_submissions=%s batch_ids=%s',
         summary['due'],
         summary['queued'],
@@ -404,7 +425,8 @@ def retry_due_t24_submissions(self):
 def check_t24_reachability_and_retry_pending_batches(self):
     """Quick health-check that triggers retries when T24 is reachable again."""
     due_before_check = _get_due_t24_retry_batch_ids()
-    logger.info(
+    # Runs every minute: stay quiet unless retries are actually waiting.
+    (logger.info if due_before_check else logger.debug)(
         'T24 health check starting: %s pending retry batch(es) due for submission. batch_ids=%s',
         len(due_before_check),
         [str(batch_id) for batch_id in due_before_check],
@@ -414,7 +436,7 @@ def check_t24_reachability_and_retry_pending_batches(self):
         client = _get_ssh_client()
         client.close()
         summary = retry_due_t24_submissions()
-        logger.info(
+        (logger.info if summary.get('queued', 0) else logger.debug)(
             'T24 health check reachable; queued %s of %s due pending retry batch(es). batch_ids=%s',
             summary.get('queued', 0),
             summary.get('due', 0),
@@ -422,7 +444,10 @@ def check_t24_reachability_and_retry_pending_batches(self):
         )
         return {'reachable': True, **summary}
     except Exception as exc:
-        logger.info('T24 health check failed; retries remain queued: %s', exc)
+        # Unreachable T24 is worth a WARN only when batches are waiting on it.
+        (logger.warning if due_before_check else logger.debug)(
+            'T24 health check failed; retries remain queued: %s', exc
+        )
         return {'reachable': False, 'error': str(exc)}
     finally:
         try:
@@ -454,7 +479,7 @@ def process_approved_t24_batch_results(self):
 
     summary = {'checked': 0, 'completed': 0, 'failed': 0, 'pending': 0, 'skipped': 0}
     if not candidate_ids:
-        logger.info('T24 result sweep: no APPROVED/PROCESSING batches found.')
+        logger.debug('T24 result sweep: no APPROVED/PROCESSING batches found.')
         return summary
 
     try:
@@ -476,7 +501,7 @@ def process_approved_t24_batch_results(self):
                         pass
                     else:
                         summary['skipped'] += 1
-                        logger.info(
+                        logger.debug(
                             'Batch %s skipped by T24 result sweep because status %s is not eligible.',
                             batch.reference_number,
                             batch.status,
@@ -496,12 +521,12 @@ def process_approved_t24_batch_results(self):
                 result_file = fetch_result_file_sftp(batch, filename, ssh)
                 if result_file is None:
                     summary['pending'] += 1
-                    logger.info(
-                        'Batch %s: T24 result file not available yet for %s.',
-                        batch.reference_number,
-                        filename,
-                    )
+                    # WARN on the 1st and every 10th miss, DEBUG in between.
+                    attempt = _RESULT_PENDING_ATTEMPTS.get(batch_id, 0) + 1
+                    _RESULT_PENDING_ATTEMPTS[batch_id] = attempt
+                    ev.result_pending(batch.reference_number, filename, attempt)
                     continue
+                _RESULT_PENDING_ATTEMPTS.pop(batch_id, None)
 
                 result_path, results_content = result_file
                 results = parse_results_file(results_content)
@@ -579,7 +604,7 @@ def process_approved_t24_batch_results(self):
                         locked.save(update_fields=['status', 'processing_workflow_state', 'processed_at', 'updated_at'])
                         transaction.on_commit(lambda batch_id=locked.id: broadcast_authoriser_batch_update(batch_id, 'Batch status changed to completed'))
                         summary['completed'] += 1
-                        logger.info('Batch %s already had T24 result records; re-applied transaction statuses and marked COMPLETED.', locked.reference_number)
+                        logger.debug('Batch %s already had T24 result records; re-applied transaction statuses and marked COMPLETED.', locked.reference_number)
                         continue
 
                     if existing_record_count:
@@ -621,7 +646,8 @@ def process_approved_t24_batch_results(self):
                     notify_t24_result_in_app(locked, success_count=success_count, failure_count=failure_count)
 
                 summary['completed'] += 1
-                logger.info(
+                # The COMPLETED card was already printed by apply_results_to_transactions.
+                logger.debug(
                     'Batch %s: T24 results processed from %s (%s records inserted, %s succeeded, %s failed).',
                     batch.reference_number,
                     result_path,
@@ -656,5 +682,8 @@ def process_approved_t24_batch_results(self):
         except Exception:
             pass
 
-    logger.info('T24 result sweep complete: %s', summary)
+    # Sweep runs every minute: only report when something happened.
+    (logger.info if (summary['completed'] or summary['failed']) else logger.debug)(
+        'T24 result sweep complete: %s', summary
+    )
     return summary
