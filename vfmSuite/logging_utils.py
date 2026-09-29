@@ -11,12 +11,20 @@ Console output is a professional, batch-grouped log with no emoji or pictographs
                                           Caused by TimeoutError
                                           at t24_integration.py:311 in _get_ssh_client
 
+Web requests are printed as aligned columns:
+
+         10:43:14          INFO   web     GET   200      1.74s  /vfmBatchProcessing/authoriser/...  127.0.0.1
+         10:42:43          WARN   ws      WS    reject          /ws/vfmBatchProcessing/...          127.0.0.1
+
 (The real output uses box-drawing lines instead of the ASCII shown above.)
 
 What this module provides
 -------------------------
 * Console handler: batch tree, elapsed time per batch, aligned columns,
   long lines shortened, Celery task ids removed, repeated messages collapsed.
+* Web request lines (HTTP and WebSocket) parsed into method, status, duration,
+  path and client columns, with status and duration coloring. Static files and
+  WebSocket handshakes are hidden on the console (the log file keeps them).
 * File logging: full untruncated messages and tracebacks in logs/vfm.log,
   plus a WARNING-and-above file, logs/vfm.error.log.
 * Redaction of passwords, tokens and secrets in every output.
@@ -31,11 +39,16 @@ What this module provides
 
 Environment variables (all optional)
 ------------------------------------
-VFM_LOG_LEVEL       root log level, default INFO (set DEBUG to see debug lines)
-VFM_LOG_MAX_CHARS   maximum characters per console line, default 240
-VFM_LOG_DIR         directory for log files, default <project>/logs
-VFM_LOG_COLOR       set to 0 to disable colors (NO_COLOR is also honored)
-VFM_LOG_REDACT      set to 0 to disable secret masking, default on
+VFM_LOG_LEVEL        root log level, default INFO (set DEBUG to see debug lines
+                     and WebSocket handshakes)
+VFM_LOG_MAX_CHARS    maximum characters per console line, default 240
+VFM_LOG_DIR          directory for log files, default <project>/logs
+VFM_LOG_COLOR        set to 0 to disable colors (NO_COLOR is also honored)
+VFM_LOG_REDACT       set to 0 to disable secret masking, default on
+VFM_LOG_QUIET_PATHS  comma-separated path prefixes hidden from the console
+                     unless the response is 4xx/5xx,
+                     default /static/,/media/,/favicon.ico
+VFM_LOG_PATH_WIDTH   maximum characters of a request path on the console, default 64
 """
 
 import logging
@@ -87,6 +100,14 @@ MAX_CONSOLE_CHARS = _env_int("VFM_LOG_MAX_CHARS", 240, minimum=80)
 USE_COLOR = _env_flag("VFM_LOG_COLOR", True) and "NO_COLOR" not in os.environ
 REDACT_SECRETS = _env_flag("VFM_LOG_REDACT", True)
 
+QUIET_PATHS = tuple(
+    p.strip()
+    for p in (os.environ.get("VFM_LOG_QUIET_PATHS") or "/static/,/media/,/favicon.ico").split(",")
+    if p.strip()
+)
+PATH_WIDTH = _env_int("VFM_LOG_PATH_WIDTH", 64, minimum=30)
+SHOW_HANDSHAKE = logging.getLevelName(LOG_LEVEL) <= logging.DEBUG
+
 LOG_DIR = Path(os.environ.get("VFM_LOG_DIR") or Path(__file__).resolve().parent.parent / "logs")
 LOG_DIR.mkdir(parents=True, exist_ok=True)
 LOG_FILE = LOG_DIR / "vfm.log"
@@ -133,6 +154,17 @@ _SECRET_RE = re.compile(
     r"(\s*[=:]\s*)(\"[^\"]*\"|'[^']*'|\S+)"
 )
 
+# "HTTP GET /path?x=1 200 [0.13, 127.0.0.1:50392]"  /  "WebSocket REJECT /ws/x/ [127.0.0.1:50399]"
+_WEB_RE = re.compile(
+    r"^(?P<proto>HTTP|WebSocket) (?P<verb>[A-Z]+) (?P<path>\S+)"
+    r"(?: (?P<status>\d{3}))?"
+    r" \[(?:(?P<secs>[\d.]+), )?(?P<client>[^\]]+)\]$"
+)
+_UUID_RE = re.compile(
+    r"\b([0-9a-fA-F]{8})-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b"
+)
+_WS_STYLE = {"CONNECT": "green", "REJECT": "yellow", "DISCONNECT": "dim", "HANDSHAKING": "dim"}
+
 
 # ------------------------------------------------------------------ text helpers
 def redact(text):
@@ -151,6 +183,28 @@ def _fmt_elapsed(seconds):
     if seconds < 60:
         return f"+{seconds:.1f}s"
     return f"+{int(seconds // 60)}m{int(seconds % 60):02d}s"
+
+
+def _status_style(code):
+    if code >= 500:
+        return "bold red"
+    if code >= 400:
+        return "yellow"
+    if code >= 300:
+        return "cyan"
+    return "green"
+
+
+def _fmt_duration(secs):
+    return f"{secs * 1000:.0f}ms" if secs < 1 else f"{secs:.2f}s"
+
+
+def _duration_style(secs):
+    if secs >= 3:
+        return "bold red"
+    if secs >= 1:
+        return "yellow"
+    return "dim"
 
 
 def _failure_site(tb):
@@ -309,6 +363,12 @@ class RichConsoleHandler(logging.Handler):
             text = _TASK_ID_RE.sub(r"Task \1", text)
         if REDACT_SECRETS:
             text = redact(text)
+        text = _UUID_RE.sub(r"\1...", text)  # console only: user=d984e7cc... instead of the full uuid
+
+        web = _WEB_RE.match(text)
+        if web:
+            self._render_web(record, web)
+            return
 
         match = _BATCH_RE.search(text)
         ref = match.group(0) if match else None
@@ -330,6 +390,53 @@ class RichConsoleHandler(logging.Handler):
                 self._print_batch_line(record, ref, text, body, tag, tag_style, stamp)
             else:
                 self._print_general_line(record, text, body, tag, tag_style, stamp)
+
+    # -- web lines ---------------------------------------------------------------
+    def _render_web(self, record, m):
+        proto, verb = m["proto"], m["verb"]
+        is_ws = proto == "WebSocket"
+        code = int(m["status"]) if m["status"] else None
+        secs = float(m["secs"]) if m["secs"] else None
+        path, _, query = m["path"].partition("?")
+
+        # skip noise (static files, ws handshakes) unless it's an error; the log file still gets everything
+        if is_ws and verb == "HANDSHAKING" and not SHOW_HANDSHAKE:
+            return
+        if any(path.startswith(p) for p in QUIET_PATHS) and not (code and code >= 400):
+            return
+
+        if code is not None:
+            level = "ERROR" if code >= 500 else "WARNING" if code >= 400 else "INFO"
+            label, label_style = str(code), _status_style(code)
+        else:
+            level = "WARNING" if verb == "REJECT" else "INFO"
+            label, label_style = verb.lower(), _WS_STYLE.get(verb, "dim")
+        tag, tag_style = _LEVELS[level]
+
+        body = Text()
+        body.append(f"{'WS' if is_ws else verb:<6}", style="bold")
+        body.append(f"{label:<11}", style=label_style)
+        if secs is not None:
+            body.append(f"{_fmt_duration(secs):>7}  ", style=_duration_style(secs))
+        else:
+            body.append(" " * 9)
+        body.append(path if len(path) <= PATH_WIDTH else path[:PATH_WIDTH - 3] + "...")
+        if query:
+            body.append("?" + (query if len(query) <= 24 else query[:21] + "..."), style="dim")
+        body.append("  " + m["client"].split(":")[0], style="dim")
+
+        stamp = time.strftime("%H:%M:%S", time.localtime(record.created))
+        with _state.lock:
+            self._report_repeats(_state.guard.flush())
+            if _state.gap:
+                console.print()
+                _state.gap = False
+            _state.ref = None
+            left = Text()
+            left.append(" " * _INDENT + stamp + " " * _ELAPSED_WIDTH, style="dim")
+            left.append(f"{tag:<5}  ", style=tag_style)
+            left.append(f"{'ws' if is_ws else 'web':<14}  ", style="bright_blue")
+            self._print_row(left, body)
 
     # -- batch lines -------------------------------------------------------------
     def _print_batch_line(self, record, ref, text, body, tag, tag_style, stamp):
@@ -440,6 +547,11 @@ def _build_logging_config():
         "loggers": {
             # SUMMARY lines go to the file only; the console already shows the card.
             "vfm.batch": {"handlers": ["file"], "level": "INFO", "propagate": False},
+            # Remove django/daphne's own console handlers so requests print once,
+            # through the rich handler (via root).
+            "django.server": {"handlers": [], "propagate": True},
+            "django.channels.server": {"handlers": [], "propagate": True},
+            "daphne": {"handlers": [], "propagate": True},
             "paramiko": {"level": "WARNING"},
             "py.warnings": {"level": "ERROR"},
             "celery.app.trace": {"level": "WARNING"},
