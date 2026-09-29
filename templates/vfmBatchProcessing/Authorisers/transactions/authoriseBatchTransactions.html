@@ -1338,7 +1338,7 @@
               <div class="text-[8px] uppercase tracking-wider text-orange-700 dark:text-orange-400 font-semibold">
                 Completed</div>
               <div class="text-xs font-black text-orange-700 dark:text-orange-300 leading-tight" id="statCompleted"
-                data-server-value="{{ stats.completed|default:'' }}">
+                data-server-value="{{ stats.completed|default_if_none:'' }}">
                 <span class="skel-line inline-block w-5 h-2.5 align-middle rounded"></span>
               </div>
             </div>
@@ -1746,7 +1746,7 @@
         toast.innerHTML = `
       <div class="toast-content">
         <div class="toast-icon">${iconSvg}</div>
-        <div class="toast-message">${message}</div>
+        <div class="toast-message">${escapeHtml(message)}</div>
         <button class="toast-close">×</button>
       </div>
       <div class="toast-progress"><div class="toast-progress-bar"></div></div>
@@ -2041,6 +2041,7 @@
       // of results — not the whole dataset. Treat these counts as
       // approximate/page-scoped, not global totals.
       function updateStats() {
+        if (window.__serverStatsLoaded) { scheduleStatsRefresh(); return; }
         console.warn('updateStats(): server did not return stats; showing page-scoped counts as a fallback.');
         const total = pagination.total || 0;
         const awaiting = filteredBatches.filter(b => b.myActionStatus === 'awaiting-me').length;
@@ -2147,7 +2148,7 @@
           const cls = approved
             ? 'bg-green-100 dark:bg-green-900/50 text-green-700 dark:text-green-400'
             : 'bg-zinc-200 dark:bg-zinc-700 text-zinc-500 dark:text-zinc-400';
-          const title = `${authorizer.name || 'Authorizer'}${approved ? ' approved' : ' pending'}`;
+          const title = escapeHtml(`${authorizer.name || 'Authorizer'}${approved ? ' approved' : ' pending'}`);
           return `<div title="${title}" class="w-5 h-5 rounded-full border-2 border-white dark:border-zinc-900 ${cls} flex items-center justify-center text-[8px] font-bold">${initials}</div>`;
         }).join('');
       }
@@ -2543,14 +2544,22 @@
         }
       }
 
+      let statsRefreshTimer;
+      function scheduleStatsRefresh() {
+        clearTimeout(statsRefreshTimer);
+        statsRefreshTimer = setTimeout(() => refreshAuthoriserBatches({ preservePage: true }), 1200);
+      }
+
       function updateStatsFromServer(stats) {
         if (!stats) return updateStats();
+        window.__serverStatsLoaded = true;
+        console.debug('stats from server:', stats);
         document.getElementById('statTotal').innerText = stats.total || 0;
         document.getElementById('statAwaitingMe').innerText = stats.awaiting_me || 0;
         document.getElementById('statPendingOther').innerText = stats.pending_other || 0;
         document.getElementById('statApproved').innerText = stats.approved || 0;
         const completedEl = document.getElementById('statCompleted');
-        if (completedEl) completedEl.innerText = stats.completed || 0;
+        if (completedEl) completedEl.innerText = stats.completed ?? stats.completed_count ?? stats.completed_total ?? 0;
         const completedValueEl = document.getElementById('statCompletedValue');
         if (completedValueEl) completedValueEl.innerText = stats.completed_value_display || 'MWK 0';
         const totalValueEl = document.getElementById('statTotalValue');
@@ -2773,7 +2782,7 @@
           <div class="flex items-center gap-1 flex-shrink-0 auth-trigger cursor-pointer hover:bg-orange-50 dark:hover:bg-orange-900/10 rounded p-0.5 transition-colors" data-batch-id="${batch.id}"><div class="flex -space-x-1">${renderAuthorizerInitials(batch)}</div><span class="text-[10px] text-zinc-400 dark:text-zinc-500 font-medium">${groupProgress}</span></div>
         </div>
         <div class="mt-2 flex gap-2 justify-end">
-          <button class="grid-audit-btn px-3 py-1.5 text-[10px] font-medium rounded bg-zinc-100 hover:bg-zinc-200 text-zinc-600 dark:bg-zinc-800 dark:hover:bg-zinc-700 dark:text-zinc-300 cursor-pointer" data-batch-id="${batch.id}">Audit</button>${batch.myActionStatus === 'awaiting-me' ? `<button class="grid-approve-btn row-action-btn row-action-approve px-2 py-1.5 text-[10px] rounded" data-batch-id="${batch.id}" aria-label="Approve batch"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>Approve</button><button class="grid-reject-btn row-action-btn row-action-reject px-2 py-1.5 text-[10px] rounded" data-batch-id="${batch.id}" aria-label="Reject batch"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>Reject</button>` : `<button class="px-3 py-1.5 text-[10px] rounded bg-zinc-200 text-zinc-500 dark:bg-zinc-700 dark:text-zinc-400 cursor-default">${getPassiveActionLabel(batch)}</button>`}}
+          <button class="grid-audit-btn px-3 py-1.5 text-[10px] font-medium rounded bg-zinc-100 hover:bg-zinc-200 text-zinc-600 dark:bg-zinc-800 dark:hover:bg-zinc-700 dark:text-zinc-300 cursor-pointer" data-batch-id="${batch.id}">Audit</button>${batch.myActionStatus === 'awaiting-me' ? `<button class="grid-approve-btn row-action-btn row-action-approve px-2 py-1.5 text-[10px] rounded" data-batch-id="${batch.id}" aria-label="Approve batch"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>Approve</button><button class="grid-reject-btn row-action-btn row-action-reject px-2 py-1.5 text-[10px] rounded" data-batch-id="${batch.id}" aria-label="Reject batch"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>Reject</button>` : `<button class="px-3 py-1.5 text-[10px] rounded bg-zinc-200 text-zinc-500 dark:bg-zinc-700 dark:text-zinc-400 cursor-default">${getPassiveActionLabel(batch)}</button>`}
         </div>
       `;
           container.appendChild(card);
@@ -3067,6 +3076,7 @@
       const pendingRealtimeTimers = new Map();
       function scheduleAuthoriserPatch(batchId, change) {
         if (!batchId) return refreshAuthoriserBatches({ preservePage: true });
+        if (pendingRealtimeTimers.size > 15) { pendingRealtimeTimers.forEach(t => clearTimeout(t)); pendingRealtimeTimers.clear(); scheduleStatsRefresh(); return; }
         clearTimeout(pendingRealtimeTimers.get(batchId));
         pendingRealtimeTimers.set(batchId, setTimeout(() => {
           pendingRealtimeTimers.delete(batchId);
@@ -3095,7 +3105,7 @@
             replaceVisibleBatch(batchId, normalized);
             if (!renderAffectedBatch(batchId, 'live-row-update')) renderCurrentView();
           } else {
-            insertVisibleBatch(normalized);
+            scheduleStatsRefresh(); return;
             renderCurrentView();
             document.querySelectorAll(`[data-batch-id="${batchId}"]`).forEach(el => el.classList.add('live-row-enter'));
           }
@@ -3140,7 +3150,7 @@
         <div class="overflow-auto" style="max-height: calc(100vh - 180px);"><table class="w-full text-left border-collapse whitespace-nowrap"><thead class="sticky top-0 z-10 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-sm"><tr class="border-b border-zinc-200 dark:border-zinc-800 text-[10px] font-medium text-zinc-800 dark:text-white"><th class="px-2 py-2 font-medium">Action</th><th class="px-2 py-2 font-medium">User</th><th class="px-2 py-2 font-medium">Date/Time</th></tr></thead><tbody class="divide-y divide-zinc-200 dark:divide-zinc-800 text-[11px]">${logs.map(log => `<tr class="hover:bg-zinc-50 dark:hover:bg-zinc-800/50 transition-colors"><td class="px-2 py-2 font-semibold text-zinc-900 dark:text-white">${escapeHtml(log.action)}</td><td class="px-2 py-2 text-zinc-600 dark:text-zinc-300">${escapeHtml(log.performed_by)}</td><td class="px-2 py-2 text-zinc-400">${escapeHtml(log.performed_at)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="text-zinc-400">No audit events recorded yet.</div>';
         } catch (error) {
           if (requestId !== auditDrawerRequestSeq) return;
-          if (body) body.innerHTML = `<div class="text-red-600">${error.message || 'Unable to load audit events.'}</div>`;
+          if (body) body.innerHTML = `<div class="text-red-600">${escapeHtml(error.message || 'Unable to load audit events.')}</div>`;
         }
       }
       window.openAuditDrawer = openAuditDrawer;
