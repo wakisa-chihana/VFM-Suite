@@ -253,7 +253,7 @@ tr:hover .bdp-copy-btn, tr:focus-within .bdp-copy-btn { opacity: 1; }
 <!-- ═══ TOP BAR ═══ -->
 <div class="animate-element-run [animation-delay:50ms] relative z-50 flex items-center justify-between mb-4 flex-wrap gap-3">
   <div class="flex items-center gap-3">
-    <a href="{% url 'vfmBatchProcessing:batch_transaction_details' batch.id %}" class="bdp-icon-btn">
+    <a href="{% url 'vfmBatchProcessing:authoriser_batch_transaction_details' batch.id %}" class="bdp-icon-btn">
       <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18"/></svg>
     </a>
     <div>
@@ -555,9 +555,7 @@ tr:hover .bdp-copy-btn, tr:focus-within .bdp-copy-btn { opacity: 1; }
   </div>
 </div>
 
-<script id="batchRecordsJson" type="application/json">[
-{% for record in t24_result_records %}{"row":"{{ record.row_number|escapejs }}","ft":"{{ record.ft_id|default:'—'|escapejs }}","beneficiary":"{{ record.cr_full_name|default:record.error_message|default:'—'|escapejs }}","account":"{{ record.credit_acct_no|default:'—'|escapejs }}","amount":"{% if record.debit_amount %}MWK {{ record.debit_amount|escapejs }}{% elif record.amount_credited %}{{ record.amount_credited|escapejs }}{% else %}—{% endif %}","status":"{% if record.success %}Success{% else %}Failed{% endif %}","datetime":"{{ record.created_at|date:'d M Y H:i'|escapejs }}"}{% if not forloop.last %},{% endif %}{% endfor %}
-]</script>
+<script id="batchRecordsEndpoint" type="application/json">{"url": "{% url 'vfmBatchProcessing:api_batch_result_records' batch.id %}"}</script>
 
 <script>
 let batchLogsSearchTerm = '';
@@ -1010,8 +1008,9 @@ function recordsToDelimited(records) {
     .map(row => row.map(escapeCell).join('\t')).join('\n');
 }
 
-function downloadTableAsExcel(type) {
-  const records = getBatchRecords().filter(record => type === 'successful' ? record.status === 'Success' : record.status === 'Failed');
+async function downloadTableAsExcel(type) {
+  const allRecords = await getBatchRecords();
+  const records = allRecords.filter(record => type === 'successful' ? record.status === 'Success' : record.status === 'Failed');
   if (!records.length) { showBatchToast(`No ${type === 'successful' ? 'successful' : 'failed'} records available to download.`, 'warning'); return; }
   triggerTextDownload(batchFileBaseName(`${type}_records.xls`), recordsToDelimited(records), 'application/vnd.ms-excel;charset=utf-8');
 }
@@ -1100,7 +1099,7 @@ function showBatchToast(message, type = 'success', timeout = 3500) {
   }, timeout);
 }
 
-function downloadTableAsExcel(type) {
+async function copyAllRecords() {
   const records = await getBatchRecords();
   const allData = [
     'BATCH PROCESSING LOGS - {{ batch.reference_number|escapejs }}',
