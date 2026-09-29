@@ -1204,25 +1204,26 @@ def get_authoriser_batch_payload(user, params=None):
         approval_groups__members__user=user,
         approval_groups__members__has_approved=False,
     ).distinct().count()
-    completed_value = BatchT24ResultRecord.objects.filter(
+    # Completed amount = sum of what T24 ACTUALLY processed successfully across
+    # the WHOLE completed-batch set (ignoring the current page/filter scope), so
+    # this stat is a true system-wide total. Batches marked completed but with
+    # zero successful result records contribute 0 (nothing was actually paid).
+    completed_batches_qs = stats_base_qs.filter(status=Batch.Status.COMPLETED)
+    completed_result_records = BatchT24ResultRecord.objects.filter(
         success=True,
-        batch__in=qs.filter(status=Batch.Status.COMPLETED),
-    ).annotate(
-        parsed_amount=Case(
-            When(credit_amount__gt='', then='credit_amount'),
-            When(amount_credited__gt='', then='amount_credited'),
-            When(loc_amt_credited__gt='', then='loc_amt_credited'),
-            When(debit_amount__gt='', then='debit_amount'),
-            default=Value('0'),
+        batch__in=completed_batches_qs,
+    )
+    completed_value_total = Decimal('0.00')
+    for record in completed_result_records.only(
+        'credit_amount', 'amount_credited', 'loc_amt_credited', 'debit_amount'
+    ):
+        completed_value_total += (
+            batch_services._parse_t24_amount(record.credit_amount)
+            or batch_services._parse_t24_amount(record.amount_credited)
+            or batch_services._parse_t24_amount(record.loc_amt_credited)
+            or batch_services._parse_t24_amount(record.debit_amount)
+            or Decimal('0.00')
         )
-    )
-    # T24 amounts are stored as strings and may contain separators, so keep the
-    # expensive parsing scoped to completed result records instead of hydrating
-    # every batch on the authoriser list.
-    completed_value_total = sum(
-        (batch_services._parse_t24_amount(record.parsed_amount) or Decimal('0.00'))
-        for record in completed_value.only('credit_amount', 'amount_credited', 'loc_amt_credited', 'debit_amount')
-    )
     stats = {
         'total': base_stats['total'] or 0,
         'awaiting_me': awaiting_me,

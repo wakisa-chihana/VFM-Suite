@@ -2566,7 +2566,31 @@
         const completedEl = document.getElementById('statCompleted');
         if (completedEl) completedEl.innerText = stats.completed ?? stats.completed_count ?? stats.completed_total ?? 0;
         const completedValueEl = document.getElementById('statCompletedValue');
-        if (completedValueEl) completedValueEl.innerText = stats.completed_value_display || 'MWK 0';
+        if (completedValueEl) {
+  const completedAmount =
+    stats.completed_value_display ??
+    stats.completed_value ??
+    stats.completed_amount ??
+    stats.completed_total_amount ??
+    stats.completed_success_amount;
+
+  if (completedAmount !== undefined && completedAmount !== null && completedAmount !== '') {
+    const amountText = String(completedAmount).replace(/MWK/gi, '').replace(/,/g, '').trim();
+    const amountNumber = Number(amountText);
+
+    if (Number.isFinite(amountNumber)) {
+      completedValueEl.innerText = `MWK ${amountNumber.toLocaleString('en-US', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      })}`;
+    } else {
+      completedValueEl.innerText = String(completedAmount);
+    }
+  } else {
+    completedValueEl.innerText = 'MWK 0.00';
+    console.warn('Completed amount is missing from server stats:', stats);
+  }
+}
         const totalValueEl = document.getElementById('statTotalValue');
         if (totalValueEl) totalValueEl.innerText = stats.total_value_display || 'MWK 0';
       }
