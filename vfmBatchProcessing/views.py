@@ -1876,29 +1876,82 @@ def batch_transaction_details(request, batch_id):
     )
 
 
-def _get_batch_result_logs_context(batch):
-    result_records = batch.t24_result_records.select_related('submission', 'source_transaction').order_by('row_number')
-    success_records = result_records.filter(success=True)
-    failed_records = result_records.filter(success=False)
-    latest_submission = batch.t24_submissions.order_by('-created_at').first()
+RESULT_LOGS_PAGE_SIZE = 100
+
+
+def _paginate(qs, page_number, per_page=RESULT_LOGS_PAGE_SIZE):
+    paginator = Paginator(qs, per_page)
+    try:
+        return paginator.page(page_number)
+    except (EmptyPage, PageNotAnInteger):
+        return paginator.page(1)
+
+
+def _get_batch_result_logs_context(batch, request=None):
+    per_page = RESULT_LOGS_PAGE_SIZE
+    if request is not None:
+        try:
+            per_page = min(500, max(25, int(request.GET.get('per_page', RESULT_LOGS_PAGE_SIZE))))
+        except (TypeError, ValueError):
+            per_page = RESULT_LOGS_PAGE_SIZE
+
+    # Only fetch columns the template needs — critical for large batches.
+    base_qs = (
+        batch.t24_result_records
+        .select_related('submission', 'source_transaction')
+        .only(
+            'id', 'batch_id', 'row_number', 'ft_id', 'cr_full_name', 'error_message',
+            'credit_acct_no', 'debit_acct_no', 'debit_amount', 'amount_credited',
+            'loc_amt_debited', 'success', 'status', 'created_at',
+            'submission_id', 'source_transaction_id',
+        )
+        .order_by('row_number')
+    )
+
+    # Cheap SQL-level aggregates — no Python list of all rows.
+    totals = base_qs.aggregate(
+        total=Count('id'),
+        successful=Count('id', filter=Q(success=True)),
+        failed=Count('id', filter=Q(success=False)),
+    )
+    result_total = totals['total'] or 0
+    result_successful = totals['successful'] or 0
+    result_failed = totals['failed'] or 0
+
+    # Memory-safe sum: stream values, don't cache the queryset.
     total_amount = Decimal('0.00')
-    for record in result_records:
-        raw_amount = record.debit_amount or record.loc_amt_debited or ''
+    for raw_debit, raw_loc in base_qs.values_list('debit_amount', 'loc_amt_debited').iterator(chunk_size=2000):
+        raw_amount = raw_debit or raw_loc or ''
         try:
             total_amount += Decimal(str(raw_amount).replace('MWK', '').replace(',', '').strip() or '0')
         except Exception:
             pass
 
+    latest_submission = (
+        batch.t24_submissions
+        .only('id', 'created_at', 'results_filename', 'results_content')
+        .order_by('-created_at')
+        .first()
+    )
+
+    page_all = _paginate(base_qs, request.GET.get('page_all', 1) if request else 1, per_page)
+    page_success = _paginate(base_qs.filter(success=True), request.GET.get('page_success', 1) if request else 1, per_page)
+    page_failed = _paginate(base_qs.filter(success=False), request.GET.get('page_failed', 1) if request else 1, per_page)
+
     return {
         'batch': batch,
         'latest_submission': latest_submission,
-        't24_result_records': result_records,
-        't24_success_records': success_records,
-        't24_failed_records': failed_records,
-        'result_total': result_records.count(),
-        'result_successful': success_records.count(),
-        'result_failed': failed_records.count(),
+        't24_result_page': page_all,
+        't24_success_page': page_success,
+        't24_failed_page': page_failed,
+        't24_result_records': page_all.object_list,
+        't24_success_records': page_success.object_list,
+        't24_failed_records': page_failed.object_list,
+        'result_total': result_total,
+        'result_successful': result_successful,
+        'result_failed': result_failed,
         'result_total_amount': total_amount,
+        'result_page_size': per_page,
     }
 
 
@@ -1911,7 +1964,7 @@ def authoriser_batch_transaction_details_logs(request, batch_id):
     return render(
         request,
         'vfmBatchProcessing/Authorisers/transactions/components/batchTransactionsDetailsLogs.html',
-        _get_batch_result_logs_context(batch),
+        _get_batch_result_logs_context(batch, request),
     )
 
 
@@ -1922,8 +1975,47 @@ def batch_transaction_details_logs(request, batch_id):
     return render(
         request,
         'vfmBatchProcessing/normalUser/transactions/components/batchTransactionsDetailsLogs.html',
-        _get_batch_result_logs_context(batch),
+        _get_batch_result_logs_context(batch, request),
     )
+
+
+@login_required
+def api_batch_result_records(request, batch_id):
+    """Stream all T24 result records for a batch as a JSON array."""
+    batch = get_object_or_404(Batch, id=batch_id)
+    if not is_batch_approver(request.user) and batch.created_by != request.user:
+        return JsonResponse({'success': False, 'error': 'Forbidden'}, status=403)
+
+    def stream():
+        qs = (
+            batch.t24_result_records
+            .only(
+                'row_number', 'ft_id', 'cr_full_name', 'error_message',
+                'credit_acct_no', 'debit_amount', 'amount_credited',
+                'success', 'created_at',
+            )
+            .order_by('row_number')
+        )
+        yield '['
+        first = True
+        for r in qs.iterator(chunk_size=1000):
+            if not first:
+                yield ','
+            first = False
+            amount = f"MWK {r.debit_amount}" if r.debit_amount else (r.amount_credited or '—')
+            dt = timezone.localtime(r.created_at).strftime('%d %b %Y %H:%M') if r.created_at else ''
+            yield json.dumps({
+                'row': r.row_number,
+                'ft': r.ft_id or '—',
+                'beneficiary': r.cr_full_name or r.error_message or '—',
+                'account': r.credit_acct_no or '—',
+                'amount': amount,
+                'status': 'Success' if r.success else 'Failed',
+                'datetime': dt,
+            })
+        yield ']'
+
+    return StreamingHttpResponse(stream(), content_type='application/json')
 
 
 @login_required

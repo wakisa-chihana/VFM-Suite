@@ -15,7 +15,7 @@ import os
 from pathlib import Path
 from .logging_utils import LOGGING
 
-DATA_UPLOAD_MAX_MEMORY_SIZE = 100 * 1024 * 1024  # 100 MB
+DATA_UPLOAD_MAX_MEMORY_SIZE = 2000 * 1024 * 1024  # 100 MB
 
 # ==========================================================
 # BUILD PATHS

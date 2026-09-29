@@ -84,7 +84,7 @@ EXPOSE 8000
 CMD ["gunicorn", "vfmSuite.asgi:application", \
      "-k", "uvicorn.workers.UvicornWorker", \
      "-b", "0.0.0.0:8000", \
-     "--workers", "9", \
+     "--workers", "4", \
      "--timeout", "120", \
      "--graceful-timeout", "30", \
      "--keep-alive", "5", \

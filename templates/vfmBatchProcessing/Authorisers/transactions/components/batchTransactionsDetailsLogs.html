@@ -409,6 +409,20 @@ tr:hover .bdp-copy-btn, tr:focus-within .bdp-copy-btn { opacity: 1; }
         </tbody>
       </table>
     </div>
+    {% if t24_result_page.paginator.num_pages > 1 %}
+    <div class="flex items-center justify-between px-4 py-2 border-t border-zinc-200 dark:border-zinc-800 text-[11px]">
+      <span style="color:#aaa9a4;">Showing {{ t24_result_page.start_index }}–{{ t24_result_page.end_index }} of {{ result_total }} records</span>
+      <div class="flex items-center gap-1">
+        {% if t24_result_page.has_previous %}
+        <a href="?page_all={{ t24_result_page.previous_page_number }}#all" class="bdp-btn bdp-btn-ghost bdp-btn-sm">← Prev</a>
+        {% endif %}
+        <span style="color:#888884;">Page {{ t24_result_page.number }} / {{ t24_result_page.paginator.num_pages }}</span>
+        {% if t24_result_page.has_next %}
+        <a href="?page_all={{ t24_result_page.next_page_number }}#all" class="bdp-btn bdp-btn-ghost bdp-btn-sm">Next →</a>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
   </div>
 
   <div id="content-successful" role="tabpanel" class="tab-content hidden">
@@ -450,6 +464,20 @@ tr:hover .bdp-copy-btn, tr:focus-within .bdp-copy-btn { opacity: 1; }
         </tbody>
       </table>
     </div>
+    {% if t24_success_page.paginator.num_pages > 1 %}
+    <div class="flex items-center justify-between px-4 py-2 border-t border-zinc-200 dark:border-zinc-800 text-[11px]">
+      <span style="color:#aaa9a4;">Showing {{ t24_success_page.start_index }}–{{ t24_success_page.end_index }} of {{ result_successful }} successful</span>
+      <div class="flex items-center gap-1">
+        {% if t24_success_page.has_previous %}
+        <a href="?page_success={{ t24_success_page.previous_page_number }}#successful" class="bdp-btn bdp-btn-ghost bdp-btn-sm">← Prev</a>
+        {% endif %}
+        <span style="color:#888884;">Page {{ t24_success_page.number }} / {{ t24_success_page.paginator.num_pages }}</span>
+        {% if t24_success_page.has_next %}
+        <a href="?page_success={{ t24_success_page.next_page_number }}#successful" class="bdp-btn bdp-btn-ghost bdp-btn-sm">Next →</a>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
   </div>
 
   <div id="content-errors" role="tabpanel" class="tab-content hidden">
@@ -491,12 +519,26 @@ tr:hover .bdp-copy-btn, tr:focus-within .bdp-copy-btn { opacity: 1; }
         </tbody>
       </table>
     </div>
+    {% if t24_failed_page.paginator.num_pages > 1 %}
+    <div class="flex items-center justify-between px-4 py-2 border-t border-zinc-200 dark:border-zinc-800 text-[11px]">
+      <span style="color:#aaa9a4;">Showing {{ t24_failed_page.start_index }}–{{ t24_failed_page.end_index }} of {{ result_failed }} failed</span>
+      <div class="flex items-center gap-1">
+        {% if t24_failed_page.has_previous %}
+        <a href="?page_failed={{ t24_failed_page.previous_page_number }}#errors" class="bdp-btn bdp-btn-ghost bdp-btn-sm">← Prev</a>
+        {% endif %}
+        <span style="color:#888884;">Page {{ t24_failed_page.number }} / {{ t24_failed_page.paginator.num_pages }}</span>
+        {% if t24_failed_page.has_next %}
+        <a href="?page_failed={{ t24_failed_page.next_page_number }}#errors" class="bdp-btn bdp-btn-ghost bdp-btn-sm">Next →</a>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
   </div>
 
   <div id="content-raw" role="tabpanel" aria-labelledby="tab-raw" class="tab-content hidden">
     <div class="bdp-scroll overflow-auto font-mono text-[11px] p-4" style="max-height: 700px; background:#141413; color:#c9c8c2;">
       {% if latest_submission and latest_submission.results_content %}
-        {% for line in latest_submission.results_content.splitlines %}
+        {% for line in latest_submission.results_content.splitlines|slice:":2000" %}
         <div class="flex px-1 py-0.5 -mx-1" style="transition:background 0.15s ease;" onmouseover="this.style.background='rgba(255,255,255,0.05)'" onmouseout="this.style.background='transparent'">
           <span class="select-none w-10 shrink-0" style="color:#54534d;">{{ forloop.counter|stringformat:'03d' }}</span>
           <span style="color:#a3a29c;">{{ line }}</span>
@@ -504,6 +546,9 @@ tr:hover .bdp-copy-btn, tr:focus-within .bdp-copy-btn { opacity: 1; }
         {% endfor %}
       {% else %}
         <div style="color:#78766f;">No raw results file content has been saved for this batch.</div>
+      {% endif %}
+      {% if latest_submission and latest_submission.results_content %}
+        <div style="color:#78766f;padding-top:12px;border-top:1px solid #2a2a27;margin-top:12px;">Showing first 2,000 lines only. Use “Download logs TXT” for the full raw output.</div>
       {% endif %}
     </div>
   </div>
@@ -923,9 +968,25 @@ function copyRow(button, text) {
   }).catch(err => console.error('Failed to copy: ', err));
 }
 
-function getBatchRecords() {
-  try { return JSON.parse(document.getElementById('batchRecordsJson')?.textContent || '[]'); }
-  catch (error) { console.error('Failed to read batch records JSON:', error); return []; }
+let __batchRecordsCache = null;
+
+async function getBatchRecords() {
+  if (__batchRecordsCache) return __batchRecordsCache;
+  const endpointEl = document.getElementById('batchRecordsEndpoint');
+  let url = '';
+  try { url = JSON.parse(endpointEl?.textContent || '{}').url || ''; } catch (_) {}
+  if (!url) return [];
+  try {
+    const res = await fetch(url, { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    __batchRecordsCache = Array.isArray(data) ? data : [];
+    return __batchRecordsCache;
+  } catch (error) {
+    console.error('Failed to load batch records:', error);
+    showBatchToast('Could not load records. Please try again.', 'error');
+    return [];
+  }
 }
 
 function batchFileBaseName(suffix) {
@@ -955,8 +1016,8 @@ function downloadTableAsExcel(type) {
   triggerTextDownload(batchFileBaseName(`${type}_records.xls`), recordsToDelimited(records), 'application/vnd.ms-excel;charset=utf-8');
 }
 
-function downloadLogsTxt() {
-  const records = getBatchRecords();
+async function downloadLogsTxt() {
+  const records = await getBatchRecords();
   const lines = [
     'BATCH PROCESSING LOGS - {{ batch.reference_number|escapejs }}',
     '{{ batch.name|escapejs }}',
@@ -1039,8 +1100,8 @@ function showBatchToast(message, type = 'success', timeout = 3500) {
   }, timeout);
 }
 
-function copyAllRecords() {
-  const records = getBatchRecords();
+function downloadTableAsExcel(type) {
+  const records = await getBatchRecords();
   const allData = [
     'BATCH PROCESSING LOGS - {{ batch.reference_number|escapejs }}',
     '{{ batch.name|escapejs }}',
