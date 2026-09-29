@@ -1,12 +1,29 @@
 {% load static %}
+<style>
+  nav a,
+  nav button,
+  nav [role="button"],
+  nav input[type="submit"] {
+    cursor: pointer;
+  }
+  nav button:disabled {
+    cursor: not-allowed;
+  }
+  nav a:focus-visible,
+  nav button:focus-visible,
+  nav [role="menuitem"]:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+</style>
 <!-- Top Navigation Bar -->
-<nav class="bg-white border-b border-gray-100 sticky top-0 z-50" style="box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);">
+<nav class="bg-white border-b border-gray-100 sticky top-0 z-50" style="box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);" aria-label="Main navigation">
   <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
     <div class="flex justify-between items-center h-16">
       
       <!-- Logo / Brand -->
       <div class="flex flex-col items-center">
-        <a href="/" class="inline-flex items-center justify-center no-underline">
+        <a href="/" class="inline-flex items-center justify-center no-underline cursor-pointer" aria-label="VFM Malawi home">
           <img src="{% static 'vfmDigitalSystem/assets/images/logo-icon.svg' %}" alt="VFM logo" width="145">
         </a>
         <p class="fw-bold" style="font-size: 0.7rem; color: var(--primary); margin-left: 90px;">
@@ -19,15 +36,15 @@
         
         <!-- Search Bar (Professional touch) -->
         <div class="hidden md:flex items-center rounded-lg px-3 py-1.5 border transition-all" style="background-color: #f8f9fa; border-color: #dee2e6;">
-          <i class="fas fa-search text-xs" style="color: #6c757d;"></i>
+          <i class="fas fa-search text-xs" style="color: #6c757d;" aria-hidden="true"></i>
           <input id="topbarPageSearchInput" type="text" placeholder="Search..." aria-label="Search" class="bg-transparent border-none outline-none text-sm placeholder-gray-400 ml-2 w-48 focus:w-64 transition-all duration-300" style="color: #495057;">
-          <button id="topbarClearSearch" aria-label="Clear search" class="ml-2 text-gray-500 hover:text-gray-700 hidden" style="background:transparent;border:0;padding:2px;line-height:1;">✕</button>
-          <span class="text-xs ml-2 px-1.5 py-0.5 rounded" style="color: #6c757d; background-color: #e9ecef;">⌘K</span>
+          <button type="button" id="topbarClearSearch" aria-label="Clear search" class="ml-2 text-gray-500 hover:text-gray-700 hidden cursor-pointer" style="background:transparent;border:0;padding:2px;line-height:1;">✕</button>
+          <span class="text-xs ml-2 px-1.5 py-0.5 rounded" style="color: #6c757d; background-color: #e9ecef;" aria-hidden="true">⌘K</span>
         </div>
         
         <!-- Notifications -->
-        <button class="relative p-2 rounded-lg transition-colors cursor-pointer" style="color: #6c757d;" onmouseover="this.style.backgroundColor='#f8f9fa'" onmouseout="this.style.backgroundColor='transparent'">
-          <i class="far fa-bell text-lg"></i>
+        <button type="button" aria-label="Notifications" class="relative p-2 rounded-lg transition-colors cursor-pointer" style="color: #6c757d;" onmouseover="this.style.backgroundColor='#f8f9fa'" onmouseout="this.style.backgroundColor='transparent'">
+          <i class="far fa-bell text-lg" aria-hidden="true"></i>
           <span class="absolute top-1.5 right-1.5 w-2 h-2 bg-red-500 rounded-full"></span>
         </button>
         
@@ -36,14 +53,14 @@
         
         <!-- Profile Section -->
         <div class="relative" id="profileDropdown">
-          <button class="flex items-center gap-2.5 py-1.5 px-2 rounded-lg transition-colors cursor-pointer" style="background-color: transparent;" id="profileButton">
+          <button type="button" class="flex items-center gap-2.5 py-1.5 px-2 rounded-lg transition-colors cursor-pointer" style="background-color: transparent;" id="profileButton" aria-haspopup="menu" aria-expanded="false" aria-controls="profileDropdownMenu">
             <!-- Avatar -->
             <div class="relative flex-shrink-0">
               {% if user.profile.avatar %}
-                <img src="{{ user.profile.avatar.url }}" alt="{{ user.first_name }}" class="w-8 h-8 rounded-full object-cover" style="border: 2px solid #e9ecef;">
+                <img src="{{ user.profile.avatar.url }}" alt="{{ user.get_full_name|default:user.username }}" class="w-8 h-8 rounded-full object-cover" style="border: 2px solid #e9ecef;">
               {% else %}
-                <div class="w-8 h-8 rounded-full text-white flex items-center justify-center" style="background-color: var(--primary); border: 2px solid #e9ecef;">
-                  <span class="text-xs font-semibold">{{ user.first_name|first|upper }}{{ user.last_name|first|upper }}</span>
+                <div class="w-8 h-8 rounded-full text-white flex items-center justify-center" style="background-color: var(--primary); border: 2px solid #e9ecef;" aria-hidden="true">
+                  <span class="text-xs font-semibold">{% if user.first_name or user.last_name %}{{ user.first_name|first|upper }}{{ user.last_name|first|upper }}{% else %}{{ user.username|first|upper }}{% endif %}</span>
                 </div>
               {% endif %}
             </div>
@@ -53,90 +70,116 @@
               <p class="text-sm font-medium" style="color: #212529;">{{ user.first_name|default:user.username }}</p>
             </div>
             
-            <i class="fas fa-chevron-down text-xs" style="color: #6c757d;"></i>
+            <i class="fas fa-chevron-down text-xs" style="color: #6c757d;" aria-hidden="true"></i>
           </button>
           
-          <!-- Dropdown Menu -->
-          <div class="absolute right-0 mt-2 w-56 bg-white rounded-lg shadow-lg border py-1 opacity-0 invisible transition-all duration-200 z-50" id="profileDropdownMenu" style="border-color: #dee2e6;">
-            <div class="px-4 py-3" style="border-bottom: 1px solid #dee2e6;">
-              <p class="text-sm font-medium" style="color: #212529;">{{ user.get_full_name|default:user.username }}</p>
-              <p class="text-xs mt-0.5" style="color: #6c757d;">{{ user.email|default:"user@example.com" }}</p>
-            </div>
-            <a href="#" class="flex items-center gap-3 px-4 py-2 text-sm transition-colors" style="color: #495057;">
-              <i class="far fa-user-circle w-4" style="color: #6c757d;"></i>
-              Profile Settings
-            </a>
-            {% if user.is_superuser %}
-<a href="{% url 'admin:index' %}" class="flex items-center gap-3 px-4 py-2 text-sm transition-colors" style="color: #495057;">
-  <i class="fas fa-shield-halved w-4" style="color: #6c757d;"></i>
-  Admin Dashboard
-</a>
-{% endif %}
-            <div class="mt-1 pt-1" style="border-top: 1px solid #dee2e6;">
-              <form method="post" action="{% url 'signout' %}" class="w-full">
-                {% csrf_token %}
-                <button type="submit" class="flex items-center gap-3 w-full px-4 py-2 text-sm transition-colors" style="color: #dc3545;">
-                  <i class="fas fa-sign-out-alt w-4"></i>
-                  Sign out
-                </button>
-              </form>
+          <!-- Dropdown Menu (outer wrapper uses padding, not margin, so there is no dead gap) -->
+          <div class="absolute right-0 top-full pt-2 w-56 opacity-0 invisible transition-all duration-200 z-50" id="profileDropdownMenu" role="menu" aria-labelledby="profileButton">
+            <div class="bg-white rounded-lg shadow-lg border py-1" style="border-color: #dee2e6;">
+              <div class="px-4 py-3" style="border-bottom: 1px solid #dee2e6;" role="none">
+                <p class="text-sm font-medium" style="color: #212529;">{{ user.get_full_name|default:user.username }}</p>
+                {% if user.email %}
+                  <p class="text-xs mt-0.5" style="color: #6c757d;">{{ user.email }}</p>
+                {% endif %}
+              </div>
+              <a href="#" role="menuitem" class="flex items-center gap-3 px-4 py-2 text-sm transition-colors cursor-pointer" style="color: #495057;">
+                <i class="far fa-user-circle w-4" style="color: #6c757d;" aria-hidden="true"></i>
+                Profile Settings
+              </a>
+              {% if user.is_superuser %}
+              <a href="{% url 'admin:index' %}" role="menuitem" class="flex items-center gap-3 px-4 py-2 text-sm transition-colors cursor-pointer" style="color: #495057;">
+                <i class="fas fa-shield-halved w-4" style="color: #6c757d;" aria-hidden="true"></i>
+                Admin Dashboard
+              </a>
+              {% endif %}
+              <div class="mt-1 pt-1" style="border-top: 1px solid #dee2e6;" role="none">
+                <form method="post" action="{% url 'signout' %}" class="w-full" role="none">
+                  {% csrf_token %}
+                  <button type="submit" role="menuitem" class="flex items-center gap-3 w-full px-4 py-2 text-sm transition-colors cursor-pointer" style="color: #dc3545; cursor: pointer;">
+                    <i class="fas fa-sign-out-alt w-4" aria-hidden="true"></i>
+                    Sign out
+                  </button>
+                </form>
+              </div>
             </div>
           </div>
         </div>
         
         <script>
-          (function(){
+          (function () {
+            // search clear button
             var input = document.getElementById('topbarPageSearchInput');
             var clearBtn = document.getElementById('topbarClearSearch');
-            function toggle(){
-              if(!input || !clearBtn) return;
+            function toggle() {
+              if (!input || !clearBtn) return;
               clearBtn.style.display = input.value && input.value.trim() ? 'inline-block' : 'none';
             }
-            if(input && clearBtn){
+            if (input && clearBtn) {
               input.addEventListener('input', toggle);
-              clearBtn.addEventListener('click', function(e){ e.preventDefault(); input.value=''; input.dispatchEvent(new Event('input')); input.focus(); toggle(); });
-              // init
+              clearBtn.addEventListener('click', function (e) {
+                e.preventDefault();
+                input.value = '';
+                input.dispatchEvent(new Event('input'));
+                input.focus();
+                toggle();
+              });
               toggle();
             }
-          })();
-          const profileDropdown = document.getElementById('profileDropdown');
-          const profileButton = document.getElementById('profileButton');
-          const profileDropdownMenu = document.getElementById('profileDropdownMenu');
-          
-          function openDropdown() {
-            profileDropdownMenu.classList.remove('opacity-0', 'invisible');
-            profileDropdownMenu.classList.add('opacity-100', 'visible');
-            profileButton.style.backgroundColor = '#f8f9fa';
-          }
-          
-          function closeDropdown() {
-            profileDropdownMenu.classList.add('opacity-0', 'invisible');
-            profileDropdownMenu.classList.remove('opacity-100', 'visible');
-            profileButton.style.backgroundColor = 'transparent';
-          }
-          
-          if (profileButton && profileDropdownMenu && profileDropdown) {
-            // Click toggle for better interaction
-            profileButton.addEventListener('click', (e) => {
+
+            // profile dropdown (hover to open, click to toggle)
+            var profileDropdown = document.getElementById('profileDropdown');
+            var profileButton = document.getElementById('profileButton');
+            var menu = document.getElementById('profileDropdownMenu');
+            if (!profileDropdown || !profileButton || !menu) return;
+
+            function isOpen() {
+              return profileButton.getAttribute('aria-expanded') === 'true';
+            }
+
+            function openDropdown() {
+              menu.classList.remove('opacity-0', 'invisible');
+              menu.classList.add('opacity-100', 'visible');
+              profileButton.setAttribute('aria-expanded', 'true');
+              profileButton.style.backgroundColor = '#f8f9fa';
+            }
+
+            function closeDropdown(returnFocus) {
+              menu.classList.add('opacity-0', 'invisible');
+              menu.classList.remove('opacity-100', 'visible');
+              profileButton.setAttribute('aria-expanded', 'false');
+              profileButton.style.backgroundColor = 'transparent';
+              if (returnFocus) profileButton.focus();
+            }
+
+            profileButton.addEventListener('click', function (e) {
               e.stopPropagation();
-              if (profileDropdownMenu.classList.contains('invisible')) {
-                openDropdown();
+              if (isOpen()) {
+                closeDropdown();
               } else {
-                closeDropdown();
+                openDropdown();
               }
             });
-            
-            // Hover support (for desktop)
+
+            // hover support (for desktop), same as before
             profileDropdown.addEventListener('mouseenter', openDropdown);
-            profileDropdown.addEventListener('mouseleave', closeDropdown);
-            
-            // Close dropdown when clicking outside
-            document.addEventListener('click', (e) => {
-              if (!profileDropdown.contains(e.target)) {
+            profileDropdown.addEventListener('mouseleave', function () {
+              closeDropdown();
+            });
+
+            // close when clicking outside
+            document.addEventListener('click', function (e) {
+              if (isOpen() && !profileDropdown.contains(e.target)) {
                 closeDropdown();
               }
             });
-          }
+
+            // close on Escape and return focus to the button
+            document.addEventListener('keydown', function (e) {
+              if (e.key === 'Escape' && isOpen()) {
+                closeDropdown(true);
+              }
+            });
+          })();
         </script>
       </div>
     </div>

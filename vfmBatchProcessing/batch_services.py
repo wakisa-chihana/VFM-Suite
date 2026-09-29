@@ -44,6 +44,9 @@ DEFAULT_REQUIRED_APPROVALS = 2
 
 User = get_user_model()
 
+import logging
+logger = logging.getLogger(__name__)
+
 
 def _parse_t24_amount(value) -> Decimal:
     cleaned = str(value or '').replace(',', '').strip()
@@ -746,8 +749,10 @@ def save_batch_draft(batch: Batch, data: Dict[str, Any], user, *, request=None) 
 @transaction.atomic
 def replace_batch_transactions(batch: Batch, transactions: List[Dict], user) -> Dict[str, Any]:
     batch = Batch.objects.select_for_update().get(pk=batch.pk)
-    batch.transactions.all().delete()
+    old_rows = BatchTransaction.objects.filter(batch=batch)
+    old_rows._raw_delete(old_rows.db)
 
+    rows_to_create = []
     seen_transaction_keys = {}
     seen_references = {}
     allow_duplicate_references = batch.payment_type == Batch.PaymentType.BATCH_PAYMENT_VOUCHER
@@ -813,7 +818,7 @@ def replace_batch_transactions(batch: Batch, transactions: List[Dict], user) -> 
             else:
                 seen_transaction_keys[transaction_key] = trans_data.get('row_number') or index
 
-        BatchTransaction.objects.create(
+        rows_to_create.append(BatchTransaction(
             batch=batch,
             source_account=source_account[:50],
             credited_account=credited_account[:50],
@@ -823,7 +828,9 @@ def replace_batch_transactions(batch: Batch, transactions: List[Dict], user) -> 
             row_number=row_number,
             is_valid=trans_data.get('is_valid') is not False and len(validation_errors) == 0,
             validation_errors=validation_errors,
-        )
+        ))
+
+    BatchTransaction.objects.bulk_create(rows_to_create, batch_size=1000)
 
     batch.update_statistics()
     return {

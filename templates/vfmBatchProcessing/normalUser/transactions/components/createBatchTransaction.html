@@ -1152,7 +1152,7 @@
   position: fixed;
   bottom: 20px;
   right: 20px;
-  z-index: 10000;
+  z-index: 10100;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -1243,7 +1243,6 @@
 /* ═══════════════════════════════════════════════════════════════════
    MISC
    ═══════════════════════════════════════════════════════════════════ */
-@keyframes spin { to { transform: rotate(360deg); } }
 .cbp-spin { animation: spin 0.7s linear infinite; }
 
 .cbp-badge-valid   { color: #1a7a4a; font-size: 11px; font-weight: 600; }
@@ -1256,6 +1255,32 @@
 }
 
 .cbp-groups-wrap { position: relative; }
+
+/* Approval settings are managed automatically: read-only look and feel */
+.cbp-groups-wrap .cbp-group-name-input,
+.cbp-groups-wrap .cbp-member-select {
+  pointer-events: none;
+  cursor: default;
+  user-select: none;
+}
+.cbp-groups-wrap .cbp-member-select:disabled {
+  opacity: 1;
+  color: #1a1a18;
+  -webkit-text-fill-color: #1a1a18;
+  appearance: none;
+  -webkit-appearance: none;
+}
+.dark .cbp-groups-wrap .cbp-member-select:disabled {
+  color: #f0efec;
+  -webkit-text-fill-color: #f0efec;
+}
+.cbp-groups-wrap .cbp-req-input {
+  width: 56px;
+  cursor: text;
+}
+.cbp-groups-wrap .cbp-member-row:hover {
+  transform: none;
+}
 
 /* Remove btn style in txn table */
 .removeManualTransactionBtn {
@@ -1628,6 +1653,37 @@ let autosaveTimeout = null;
 let autosaveInFlight = false;
 let pendingAutosave = false;
 let modalResolve = null;
+let isSubmitting = false;
+let isDeleting = false;
+let transactionsDirty = false;
+
+// Safe JSON parsing: proxies (502/503/504) return HTML, which breaks response.json()
+async function parseJsonResponse(response) {
+  const text = await response.text();
+  try {
+    return JSON.parse(text);
+  } catch (e) {
+    const gateway = [502, 503, 504].includes(response.status);
+    const err = new Error(gateway ? 'The server took too long to respond.' : `Unexpected server response (${response.status}).`);
+    err.nonJson = true;
+    err.httpStatus = response.status;
+    throw err;
+  }
+}
+
+// Keep totals correct after manual add/remove
+function recalcStatsFromTransactions() {
+  let total = 0, valid = 0;
+  for (const t of draftTransactions) {
+    total += parseFloat(t.amount) || 0;
+    if (t.is_valid !== false) valid++;
+  }
+  updateStatisticsUI({
+    total_transactions: draftTransactions.length,
+    total_amount: total,
+    valid_transactions: valid,
+  });
+}
 
 function setSubmitButtonsDisabled(disabled) {
   document.querySelectorAll('#submitBtn').forEach((btn) => {
@@ -1637,10 +1693,17 @@ function setSubmitButtonsDisabled(disabled) {
   });
 }
 
-function showSubmitProgress(triggerButton = null) {
+function showSubmitProgress(triggerButton = null, message = 'Submitting batch… please wait, this may take longer for large batches') {
   activeSubmitButton = triggerButton;
   setSubmitButtonsDisabled(true);
-  submitProgressToast = showToast('Submitting batch… please wait', 'loading', { persist: true });
+  submitProgressToast = showToast(message, 'loading', { persist: true });
+
+  const overlay = document.createElement('div');
+  overlay.id = 'submitBlockOverlay';
+  overlay.style.cssText = 'position:fixed;inset:0;z-index:10050;background:rgba(255,255,255,0.5);cursor:wait;';
+  document.body.appendChild(overlay);
+
+  window.onbeforeunload = () => 'A batch submission is in progress. Are you sure you want to leave?';
 }
 
 function hideSubmitProgress() {
@@ -1648,13 +1711,15 @@ function hideSubmitProgress() {
   submitProgressToast = null;
   setSubmitButtonsDisabled(false);
   activeSubmitButton = null;
+  document.getElementById('submitBlockOverlay')?.remove();
+  window.onbeforeunload = null;
 }
 
 // ── Utility Functions ──
 function escapeHtml(str) {
-  if (!str) return '';
+  if (str === null || str === undefined) return '';
   const map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
-  return str.replace(/[&<>"']/g, m => map[m]);
+  return String(str).replace(/[&<>"']/g, m => map[m]);
 }
 
 function formatFileSize(b) {
@@ -1903,7 +1968,7 @@ function updateGeneratedBatchNamePreview({ commitToInput = false } = {}) {
         headers: { 'X-Requested-With': 'XMLHttpRequest' },
         signal: batchNamePreviewController.signal,
       });
-      const data = await response.json();
+      const data = await parseJsonResponse(response);
       if (!response.ok || !data.success) throw new Error(data.error || 'Could not preview generated name');
       if (getBatchNameInputBaseValue() === baseName) {
         generatedBatchNameValue = data.generated_name;
@@ -1946,7 +2011,7 @@ function collectDraftPayload(autosave = true) {
     description: description,
     approval_groups: approvalGroups,
     document_labels: documentLabels,
-    transactions: transactions,
+    ...((autosave && !transactionsDirty) ? {} : { transactions: transactions }),
     autosave: autosave,
   };
 }
@@ -1964,7 +2029,7 @@ function draftPayloadHasMeaningfulContent(payload) {
 }
 
 async function saveDraftToDatabase(autosave = true) {
-  if (!BATCH_ID || isHydrating) return false;
+  if (!BATCH_ID || isHydrating || isSubmitting || isDeleting) return false;
   const payload = collectDraftPayload(autosave);
   if (autosave && !draftPayloadHasMeaningfulContent(payload)) {
     clearTimeout(autosaveTimeout);
@@ -1973,16 +2038,19 @@ async function saveDraftToDatabase(autosave = true) {
   }
 
   if (autosaveInFlight) {
-    pendingAutosave = true;
-    return false;
+    if (autosave) {
+      pendingAutosave = true;
+      return false;
+    }
+    while (autosaveInFlight) await new Promise(resolve => setTimeout(resolve, 150));
   }
 
   autosaveInFlight = true;
+  const sendingTransactions = 'transactions' in payload;
+  if (sendingTransactions) transactionsDirty = false; // any edit during the request sets it true again
   setAutosaveStatus('saving', 'Saving…');
 
   try {
-    console.log('Saving draft payload:', JSON.stringify(payload, null, 2));
-
     const response = await fetch(DRAFT_SAVE_URL, {
       method: 'POST',
       headers: {
@@ -1993,7 +2061,7 @@ async function saveDraftToDatabase(autosave = true) {
       body: JSON.stringify(payload),
     });
 
-    const data = await response.json();
+    const data = await parseJsonResponse(response);
 
     if (data.success) {
       setAutosaveStatus('saved', 'All changes saved');
@@ -2001,6 +2069,7 @@ async function saveDraftToDatabase(autosave = true) {
       return true;
     } else {
       const errorMessage = data.error || 'Failed to save draft';
+      if (sendingTransactions) transactionsDirty = true;
       setAutosaveStatus('failed', autosave ? `Save failed: ${errorMessage}` : 'Save failed');
       showToast(errorMessage, 'error');
       console.error('Save error:', data.error);
@@ -2008,6 +2077,7 @@ async function saveDraftToDatabase(autosave = true) {
     }
   } catch (error) {
     console.error('Auto-save error:', error);
+    if (sendingTransactions) transactionsDirty = true;
     setAutosaveStatus('failed', 'Network error');
     showToast('Failed to save draft - network error', 'error');
     return false;
@@ -2021,7 +2091,7 @@ async function saveDraftToDatabase(autosave = true) {
 }
 
 function debouncedAutoSave() {
-  if (isHydrating) return;
+  if (isHydrating || isSubmitting || isDeleting) return;
   clearTimeout(autosaveTimeout);
   autosaveTimeout = setTimeout(() => saveDraftToDatabase(true), 1800);
 }
@@ -2040,7 +2110,7 @@ async function loadDraftFromDatabase() {
       },
     });
 
-    const result = await response.json();
+    const result = await parseJsonResponse(response);
 
     if (!result.success) {
       console.warn('Failed to load draft:', result.error);
@@ -2049,7 +2119,7 @@ async function loadDraftFromDatabase() {
     }
 
     const data = result.data;
-    console.log('Draft data loaded:', data);
+
 
     // Populate basic fields
     if (data.batch_name) {
@@ -2094,6 +2164,8 @@ async function loadDraftFromDatabase() {
       }));
       renderManualTransactions();
     }
+
+    transactionsDirty = false;
 
     // Approval Groups - CRITICAL FIX
     if (data.approval_groups && Array.isArray(data.approval_groups) && data.approval_groups.length > 0) {
@@ -2140,6 +2212,10 @@ function updateStatisticsUI(stats) {
 }
 
 // ── Manual Transactions ──
+let currentTablePage = 1;
+let lastAddedIndex = -1;
+const ROWS_PER_PAGE = 1000;
+
 function renderManualTransactions() {
   const tbody = document.getElementById('manualTransactionsTable');
   const container = document.getElementById('manualTransactionsContainer');
@@ -2156,18 +2232,25 @@ function renderManualTransactions() {
 
   container.style.display = 'block';
 
-  tbody.innerHTML = draftTransactions.map((txn, i) => `
-    <tr class="new-row">
-      <td style="color:#888;font-size:10px;">${i + 1}</td>
+  const totalPages = Math.max(1, Math.ceil(draftTransactions.length / ROWS_PER_PAGE));
+  currentTablePage = Math.min(currentTablePage, totalPages);
+  const pageStart = (currentTablePage - 1) * ROWS_PER_PAGE;
+  const pageRows = draftTransactions.slice(pageStart, pageStart + ROWS_PER_PAGE);
+
+  tbody.innerHTML = pageRows.map((txn, i) => `
+    <tr class="${(pageStart + i) === lastAddedIndex ? 'new-row' : ''}">
+      <td style="color:#888;font-size:10px;">${pageStart + i + 1}</td>
       <td>${escapeHtml(txn.source_account)}</td>
       <td>${escapeHtml(txn.credited_account)}</td>
       <td>${escapeHtml(txn.credited_account_name || txn.beneficiary_name || '')}</td>
       <td>MWK ${parseFloat(txn.amount).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
       <td>${escapeHtml(txn.reference)}</td>
       <td class="${txn.is_valid ? 'cbp-badge-valid' : 'cbp-badge-invalid'}">${txn.is_valid ? 'Valid' : 'Invalid'}</td>
-      <td><button type="button" data-index="${i}" class="removeManualTransactionBtn">Remove</button></td>
+      <td><button type="button" data-index="${pageStart + i}" class="removeManualTransactionBtn">Remove</button></td>
     </tr>
   `).join('');
+
+  lastAddedIndex = -1;
 
   // Wire remove buttons
   tbody.querySelectorAll('.removeManualTransactionBtn').forEach(btn => {
@@ -2176,11 +2259,34 @@ function renderManualTransactions() {
       const idx = parseInt(btn.dataset.index, 10);
       if (!isNaN(idx) && idx >= 0 && idx < draftTransactions.length) {
         draftTransactions.splice(idx, 1);
+        transactionsDirty = true;
+        draftTransactions.forEach((t, n) => { t.row_number = n + 1; });
+        recalcStatsFromTransactions();
         renderManualTransactions();
         debouncedAutoSave();
       }
     });
   });
+
+  renderTablePagination(totalPages, container);
+}
+
+function renderTablePagination(totalPages, container) {
+  let pager = document.getElementById('txnPager');
+  if (!pager) {
+    pager = document.createElement('div');
+    pager.id = 'txnPager';
+    pager.style.cssText = 'display:flex;align-items:center;justify-content:center;gap:10px;padding:10px 0;font-size:11px;color:#666;';
+    container.appendChild(pager);
+  }
+  if (totalPages <= 1) { pager.innerHTML = ''; return; }
+  pager.innerHTML = `
+    <button type="button" id="txnPrevPage" ${currentTablePage === 1 ? 'disabled' : ''} class="cbp-btn cbp-btn-ghost" style="height:24px;padding:0 8px;">Prev</button>
+    <span>Page ${currentTablePage} of ${totalPages} (${draftTransactions.length} rows)</span>
+    <button type="button" id="txnNextPage" ${currentTablePage === totalPages ? 'disabled' : ''} class="cbp-btn cbp-btn-ghost" style="height:24px;padding:0 8px;">Next</button>
+  `;
+  document.getElementById('txnPrevPage').onclick = () => { currentTablePage--; renderManualTransactions(); };
+  document.getElementById('txnNextPage').onclick = () => { currentTablePage++; renderManualTransactions(); };
 }
 
 function updateRefCounter(input) {
@@ -2248,7 +2354,6 @@ function addManualTransaction() {
     row_number: draftTransactions.length + 1,
     source_account: source,
     credited_account: beneficiary,
-    credited_account: beneficiary,
     credited_account_name: beneficiaryName,
     amount: amount.toFixed(2),
     reference: reference,
@@ -2262,6 +2367,12 @@ function addManualTransaction() {
   beneficiaryNameInput.value = '';
   amountInput.value = '';
   referenceInput.value = '';
+  updateRefCounter(referenceInput);
+
+  recalcStatsFromTransactions();
+  transactionsDirty = true;
+  lastAddedIndex = draftTransactions.length - 1;
+  currentTablePage = Math.max(1, Math.ceil(draftTransactions.length / ROWS_PER_PAGE));
 
   // Focus back on source
   sourceInput.focus();
@@ -2303,8 +2414,28 @@ if (docDropZone && docInput) {
   });
 }
 
+const SPINNER_SVG = '<svg class="cbp-spin" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:middle;"><circle cx="12" cy="12" r="10" opacity="0.25"/><path d="M12 2a10 10 0 0 1 10 10" stroke-linecap="round"/></svg>';
+
 async function handleDocFiles(files) {
+  const zone = document.getElementById('docDropZone');
+  const textEl = zone?.querySelector('.cbp-doc-drop-text p');
+  const originalText = textEl ? textEl.innerHTML : '';
+  if (zone) { zone.style.pointerEvents = 'none'; zone.style.opacity = '0.6'; }
+  if (textEl) textEl.innerHTML = SPINNER_SVG + ' Uploading…';
+  try {
+    await uploadDocFilesInternal(files);
+  } finally {
+    if (textEl) textEl.innerHTML = originalText;
+    if (zone) { zone.style.pointerEvents = ''; zone.style.opacity = ''; }
+  }
+}
+
+async function uploadDocFilesInternal(files) {
   for (const file of Array.from(files)) {
+    if (file.size > 30 * 1024 * 1024) {
+      showToast(`${file.name} is too large (max 30MB).`, 'error');
+      continue;
+    }
     const formData = new FormData();
     formData.append('file', file);
     const defaultLabel = file.name.replace(/\.[^/.]+$/, '').replace(/[_-]/g, ' ');
@@ -2317,7 +2448,7 @@ async function handleDocFiles(files) {
         headers: { 'X-CSRFToken': csrftoken },
       });
 
-      const data = await response.json();
+      const data = await parseJsonResponse(response);
 
       if (data.success) {
         uploadedDocs.push({
@@ -2340,6 +2471,13 @@ async function handleDocFiles(files) {
 }
 
 window.removeDoc = async function (docId) {
+  const rmBtn = Array.from(document.querySelectorAll('.cbp-doc-rm'))
+    .find(b => b.getAttribute('onclick') === `removeDoc('${docId}')`);
+  const itemEl = rmBtn?.closest('.cbp-doc-item');
+  const originalBtnHTML = rmBtn ? rmBtn.innerHTML : '';
+  if (itemEl) { itemEl.style.opacity = '0.5'; itemEl.style.pointerEvents = 'none'; }
+  if (rmBtn) rmBtn.innerHTML = SPINNER_SVG;
+
   try {
     const response = await fetch(REMOVE_DOC_URL, {
       method: 'POST',
@@ -2354,9 +2492,14 @@ window.removeDoc = async function (docId) {
       uploadedDocs = uploadedDocs.filter(d => d.id !== docId);
       renderDocFiles();
       debouncedAutoSave();
+    } else {
+      throw new Error('Failed to remove document');
     }
   } catch (error) {
     console.error('Remove doc error:', error);
+    if (itemEl) { itemEl.style.opacity = ''; itemEl.style.pointerEvents = ''; }
+    if (rmBtn) rmBtn.innerHTML = originalBtnHTML;
+    showToast('Failed to remove document', 'error');
   }
 };
 
@@ -2448,7 +2591,7 @@ async function removeCsvTemplate() {
   const confirmed = await showConfirmationModal({
     title: 'Remove Excel Template',
     description: 'Remove the uploaded Excel template from this draft?',
-    warningText: 'The imported transactions will also be removed. You can upload another template afterwards.',
+    warningText: 'All transactions in this draft, including any rows you added manually, will be removed. You can upload another template afterwards.',
     confirmText: 'Remove Template',
     cancelText: 'Keep Template',
     iconType: 'danger',
@@ -2456,7 +2599,22 @@ async function removeCsvTemplate() {
   });
   if (!confirmed) return;
 
+  const label = document.getElementById('csvDropLabel');
+  const currentFilename = label?.querySelector('strong')?.textContent || '';
+
+  // Stop autosave from racing with the removal
+  clearTimeout(autosaveTimeout);
+  pendingAutosave = false;
+
+  // Loading UI: dim dropzone + spinner text + page-blocking overlay + persistent toast
+  csvDropZone.style.pointerEvents = 'none';
+  csvDropZone.style.opacity = '0.6';
+  if (label) label.innerHTML = SPINNER_SVG + ' Removing Excel template and transactions…';
+  showSubmitProgress(null, 'Removing Excel template… please wait, this may take longer for large batches');
+
   try {
+    while (autosaveInFlight) await new Promise(resolve => setTimeout(resolve, 200));
+
     const response = await fetch(REMOVE_CSV_URL, {
       method: 'POST',
       headers: {
@@ -2466,14 +2624,19 @@ async function removeCsvTemplate() {
       },
       body: '{}',
     });
-    const data = await response.json();
+    const data = await parseJsonResponse(response);
     if (!response.ok || !data.success) throw new Error(data.error || 'Could not remove the Excel template.');
 
     clearCsvUI();
     showToast('Excel template and imported transactions removed.');
   } catch (error) {
     console.error('Remove Excel template error:', error);
+    renderCsvLabel(currentFilename); // restore label + remove button
     showToast(error.message || 'Could not remove the Excel template.', 'error');
+  } finally {
+    hideSubmitProgress();
+    csvDropZone.style.pointerEvents = '';
+    csvDropZone.style.opacity = '';
   }
 }
 
@@ -2544,6 +2707,8 @@ if (csvDropZone && csvInput) {
     const file = e.dataTransfer.files[0];
     if (file && /\.(xlsx|xlsm|xltx|xltm)$/i.test(file.name)) {
       handleCSV(file);
+    } else if (file) {
+      showToast('Please drop the official Excel batch template (.xlsx).', 'error');
     }
   });
 
@@ -2560,7 +2725,15 @@ async function handleCSV(file) {
     showToast('Please upload the official Excel batch template.', 'error');
     return;
   }
-  showToast('Uploading Excel template…', 'info');
+  if (file.size > 20 * 1024 * 1024) {
+    showToast('Excel template is too large (max 20MB).', 'error');
+    return;
+  }
+  csvDropZone.style.pointerEvents = 'none';
+  csvDropZone.style.opacity = '0.6';
+  const originalCsvLabelHTML = document.getElementById('csvDropLabel').innerHTML;
+  document.getElementById('csvDropLabel').innerHTML =
+    '<svg class="cbp-spin" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10" opacity="0.25"/><path d="M12 2a10 10 0 0 1 10 10" stroke-linecap="round"/></svg> Processing transactions… this can take a moment for large files';
 
   const formData = new FormData();
   formData.append('csv_file', file);
@@ -2573,7 +2746,7 @@ async function handleCSV(file) {
       headers: { 'X-CSRFToken': csrftoken },
     });
 
-    const data = await response.json();
+    const data = await parseJsonResponse(response);
 
     if (data.success) {
       updateStatisticsUI(data.statistics);
@@ -2586,10 +2759,15 @@ async function handleCSV(file) {
       debouncedAutoSave();
     } else {
       showToast(data.error || 'Invalid Excel batch template', 'error');
+      document.getElementById('csvDropLabel').innerHTML = originalCsvLabelHTML;
     }
   } catch (error) {
     console.error('Excel upload error:', error);
     showToast('Error uploading Excel template', 'error');
+    document.getElementById('csvDropLabel').innerHTML = originalCsvLabelHTML;
+  } finally {
+    csvDropZone.style.pointerEvents = '';
+    csvDropZone.style.opacity = '';
   }
 }
 
@@ -2611,7 +2789,7 @@ async function loadApproversFromDB() {
         'X-Requested-With': 'XMLHttpRequest',
       },
     });
-    const data = await response.json();
+    const data = await parseJsonResponse(response);
     if (!response.ok || data.success === false) {
       throw new Error(data.error || 'Unable to load the approver roster.');
     }
@@ -2807,7 +2985,7 @@ function addMemberElement(container, selectedUserId = null) {
 
   memberRow.appendChild(avatar);
   memberRow.appendChild(select);
-  memberRow.appendChild(removeBtn);
+  // Approvers are managed automatically: no remove button is attached.
   container.appendChild(memberRow);
   refreshApproverSelectOptions();
 
@@ -2882,13 +3060,24 @@ function buildGroupEl(groupData, num) {
   const reqInput = document.createElement('input');
   reqInput.type = 'number';
   reqInput.value = Math.max(1, groupData.required_approvals || 1);
-  reqInput.min = 1;
+  reqInput.min = 2;
   reqInput.max = 10;
+  reqInput.step = 1;
   reqInput.className = 'required-count cbp-req-input';
-  reqInput.readOnly = true;
-  reqInput.tabIndex = -1;
-  reqInput.addEventListener('change', () => debouncedAutoSave());
+
+  // Keep the value between 2 and the number of approvers in this group
+  const clampRequired = () => {
+    const memberCount = Array.from(card.querySelectorAll('.member-select'))
+      .filter(s => getSelectedApproverId(s)).length || approversList.length;
+    const upper = Math.max(1, Math.min(10, memberCount));
+    const lower = upper >= 2 ? 2 : 1;
+    let v = parseInt(reqInput.value, 10);
+    if (isNaN(v)) v = lower;
+    reqInput.value = Math.min(upper, Math.max(lower, v));
+  };
+  reqInput.addEventListener('change', () => { clampRequired(); debouncedAutoSave(); });
   reqInput.addEventListener('input', () => debouncedAutoSave());
+  reqInput.addEventListener('blur', clampRequired);
 
   reqRow.appendChild(reqInput);
 
@@ -3102,7 +3291,7 @@ function trackFormChanges() {
   if (!form) return;
 
   // Track input changes
-  form.querySelectorAll('input:not([readonly]):not([type="file"]), select, textarea').forEach(input => {
+  form.querySelectorAll('input:not([readonly]):not([type="file"]):not([id^="manual"]), select, textarea').forEach(input => {
     input.addEventListener('change', () => debouncedAutoSave());
     if (input.tagName === 'INPUT' || input.tagName === 'TEXTAREA') {
       input.addEventListener('input', () => debouncedAutoSave());
@@ -3122,6 +3311,7 @@ function trackFormChanges() {
 // ── Initialization ──
 async function initialize() {
   console.log('Initializing batch form...');
+  const initToast = showToast('Loading batch…', 'loading', { persist: true });
 
   await loadApproversFromDB();
 
@@ -3133,25 +3323,27 @@ async function initialize() {
 
   await loadDraftFromDatabase();
 
+  // Fallback: if the draft came back with no groups, build the automatic one
+  if (authContainer && authContainer.children.length === 0 && approversList.length > 0) {
+    const autoGroup = createGroupElementWithData({
+      required_approvals: Math.min(2, approversList.length),
+      members: approversList.map(a => ({ user_id: getApproverUserId(a) })),
+    });
+    authContainer.appendChild(autoGroup);
+    updateNoGroupsMessage();
+  }
+
+  initToast?.remove();
   console.log('Initialization complete. Approval groups:', collectApprovalGroups());
 }
 
 // ── Event Bindings ──
 
-// Add Group Button
-document.getElementById('addAuthGroup')?.addEventListener('click', (e) => {
-  e.preventDefault();
-  if (authContainer) {
-    const newGroup = createGroupElement();
-    authContainer.appendChild(newGroup);
-    updateNoGroupsMessage();
-    updateValidationDisplay();
-    debouncedAutoSave();
-    // Scroll to new group
-    setTimeout(() => {
-      authContainer.scrollTop = authContainer.scrollHeight;
-    }, 100);
-  }
+
+
+// Enter in any other text field must not submit the batch
+document.getElementById('batchForm')?.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && e.target.tagName === 'INPUT') e.preventDefault();
 });
 
 // Add Manual Transaction Button
@@ -3159,6 +3351,17 @@ document.getElementById('addManualTransactionBtn')?.addEventListener('click', (e
   e.preventDefault();
   addManualTransaction();
 });
+
+// Enter inside a manual-entry field adds the row (and must never submit the batch)
+['manualSourceAccount', 'manualBeneficiaryAccount', 'manualBeneficiaryAccountName', 'manualAmount', 'manualReference']
+  .forEach(id => {
+    document.getElementById(id)?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        addManualTransaction();
+      }
+    });
+  });
 
 // Clear Draft Button - WITH CONFIRMATION MODAL
 document.getElementById('clearDraftBtn')?.addEventListener('click', async (e) => {
@@ -3176,24 +3379,46 @@ document.getElementById('clearDraftBtn')?.addEventListener('click', async (e) =>
 
   if (!confirmed) return;
 
+  isDeleting = true;
+  clearTimeout(autosaveTimeout);
+  pendingAutosave = false;
+  showSubmitProgress(document.getElementById('clearDraftBtn'), 'Deleting draft… please wait, this can take a while for large batches');
+  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
   try {
     const response = await fetch(DELETE_DRAFT_URL, {
       method: 'POST',
-      headers: { 'X-CSRFToken': csrftoken },
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': csrftoken,
+        'X-Requested-With': 'XMLHttpRequest',
+      },
+      body: '{}',
     });
-    const data = await response.json();
+    const data = await parseJsonResponse(response);
 
-    if (data.success) {
+    if (response.ok && data.success) {
+      window.onbeforeunload = null;
+      if (submitProgressToast?.parentNode) submitProgressToast.remove();
       showToast('Draft deleted successfully');
-      setTimeout(() => {
-        window.location.href = BATCH_LIST_URL;
-      }, 1000);
+      setTimeout(() => { window.location.href = BATCH_LIST_URL; }, 600);
     } else {
+      isDeleting = false;
+      hideSubmitProgress();
       showToast(data.error || 'Failed to delete draft', 'error');
     }
   } catch (error) {
     console.error('Delete error:', error);
-    showToast('Failed to delete draft', 'error');
+    if (error.nonJson && [502, 503, 504].includes(error.httpStatus)) {
+      window.onbeforeunload = null;
+      if (submitProgressToast?.parentNode) submitProgressToast.remove();
+      showToast('Deletion is still running on the server. Redirecting to the batch list…', 'warning');
+      setTimeout(() => { window.location.href = BATCH_LIST_URL; }, 2000);
+      return;
+    }
+    isDeleting = false;
+    hideSubmitProgress();
+    showToast(error.nonJson ? error.message : 'Failed to delete draft', 'error');
   }
 });
 
@@ -3254,7 +3479,7 @@ document.getElementById('batchForm')?.addEventListener('submit', async function 
   }
 
   if (!csvStatistics || csvStatistics.total_transactions === 0) {
-    showToast('Please upload an Excel batch template with transactions first', 'error');
+    showToast('Add at least one transaction (upload the Excel template or enter rows manually) first', 'error');
     return;
   }
 
@@ -3269,7 +3494,7 @@ document.getElementById('batchForm')?.addEventListener('submit', async function 
   // Show confirmation modal
   const confirmed = await showConfirmationModal({
     title: 'Submit Batch for Approval',
-    description: `You are about to submit "${escapeHtml(payload.batch_name)}" with ${csvStatistics.total_transactions} transaction(s) totalling MWK ${parseFloat(csvStatistics.total_amount).toLocaleString()}.`,
+    description: `You are about to submit "${payload.batch_name}" with ${csvStatistics.total_transactions} transaction(s) totalling MWK ${parseFloat(csvStatistics.total_amount).toLocaleString()}.`,
     warningText: 'Once submitted, the batch will be sent for approval and cannot be modified. Please ensure all details are correct before proceeding.',
     confirmText: 'Submit Batch',
     cancelText: 'Review Again',
@@ -3280,12 +3505,14 @@ document.getElementById('batchForm')?.addEventListener('submit', async function 
   if (!confirmed) return;
 
   const submitBtn = document.getElementById('submitBtn');
+  isSubmitting = true;
+  clearTimeout(autosaveTimeout);
+  pendingAutosave = false;
   showSubmitProgress(submitBtn);
+  while (autosaveInFlight) await new Promise(resolve => setTimeout(resolve, 200));
   await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
   try {
-    console.log('Submitting batch payload:', JSON.stringify(payload, null, 2));
-
     const response = await fetch(SUBMIT_BATCH_URL, {
       method: 'POST',
       headers: {
@@ -3296,22 +3523,32 @@ document.getElementById('batchForm')?.addEventListener('submit', async function 
       body: JSON.stringify(payload),
     });
 
-    const data = await response.json();
+    const data = await parseJsonResponse(response);
 
-    if (data.success) {
-      hideSubmitProgress();
+    if (response.ok && data.success) {
+      // Keep the overlay up until the redirect so the batch can't be submitted twice
+      window.onbeforeunload = null;
+      if (submitProgressToast?.parentNode) submitProgressToast.remove();
       showToast(`Batch ${data.reference_number || ''} submitted for approval!`);
-      setTimeout(() => {
-        window.location.href = BATCH_LIST_URL;
-      }, 1500);
+      setTimeout(() => { window.location.href = BATCH_LIST_URL; }, 800);
     } else {
-      showToast(data.error || 'Error submitting batch', 'error');
+      isSubmitting = false;
       hideSubmitProgress();
+      showToast(data.error || 'Error submitting batch', 'error');
     }
   } catch (error) {
     console.error('Submit error:', error);
-    showToast('Error submitting batch - network error', 'error');
+    if (error.nonJson && [502, 503, 504].includes(error.httpStatus)) {
+      // Proxy timed out but the server may still be processing: don't allow a resubmit
+      window.onbeforeunload = null;
+      if (submitProgressToast?.parentNode) submitProgressToast.remove();
+      showToast('The server is still processing this batch. Check its status in the batch list before resubmitting.', 'warning', { duration: 6000 });
+      setTimeout(() => { window.location.href = BATCH_LIST_URL; }, 3000);
+      return;
+    }
+    isSubmitting = false;
     hideSubmitProgress();
+    showToast(error.nonJson ? error.message : 'Error submitting batch - network error', 'error');
   }
 });
 
@@ -3353,20 +3590,7 @@ initialize().then(() => {
   console.log('Batch form ready');
 });
 
-// ── Expose for debugging ──
-window.batchDebug = {
-  getState: () => ({
-    uploadedDocs,
-    csvStatistics,
-    approversList,
-    draftTransactions,
-    groupCounter,
-    isHydrating,
-  }),
-  collectPayload: collectDraftPayload,
-  saveNow: () => saveDraftToDatabase(false),
-  getApprovalGroups: collectApprovalGroups,
-};
+
 </script>
 
 {% endblock %}

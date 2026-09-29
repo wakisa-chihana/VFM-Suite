@@ -1099,6 +1099,8 @@ def get_authoriser_batch_payload(user, params=None):
         .distinct()
     )
 
+    stats_base_qs = qs
+
     search = (params.get('search') or '').strip()
     if search:
         search_terms = [term for term in search.split() if term]
@@ -1179,6 +1181,8 @@ def get_authoriser_batch_payload(user, params=None):
             batch._successful_t24_result_amount = completed_amounts.get(batch.id, batch.total_amount or Decimal('0.00'))
         return batches
 
+    qs_for_list = qs
+    qs = stats_base_qs.distinct()
     base_stats = qs.aggregate(
         total=Count('id', distinct=True),
         rejected=Count('id', filter=Q(status__in=[Batch.Status.REJECTED, Batch.Status.FAILED]), distinct=True),
@@ -1230,6 +1234,7 @@ def get_authoriser_batch_payload(user, params=None):
         'total_value_display': f"MWK {(base_stats['total_value'] or Decimal('0.00')):,.0f}",
     }
 
+    qs = qs_for_list
     sort = (params.get('sort') or 'created_at').strip().lower()
     direction = (params.get('direction') or 'desc').strip().lower()
     sort_map = {

@@ -13,7 +13,9 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 import logging
 import os
 from pathlib import Path
+from .logging_utils import LOGGING
 
+DATA_UPLOAD_MAX_MEMORY_SIZE = 100 * 1024 * 1024  # 100 MB
 
 # ==========================================================
 # BUILD PATHS
@@ -270,7 +272,10 @@ MIDDLEWARE = [
     "vfmSuite.middleware.ReconnaissanceBlockMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
 
-    "django.contrib.sessions.middleware.SessionMiddleware",
+    # Replaces the stock Django session middleware.
+    # Same behaviour, but a session deleted mid-request (e.g. concurrent
+    # sign-out) redirects to sign-in instead of returning a bare 400.
+    "vfmSuite.middleware.SafeSessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
@@ -380,46 +385,18 @@ else:
     }
 
 
-# ==========================================================
-# DATABASE
-# ==========================================================
-
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.postgresql",
-        "NAME": os.environ.get(
-            "DB_NAME",
-            "vfmSuite",
-        ),
-        "USER": os.environ.get(
-            "DB_USER",
-            "postgres",
-        ),
-        "PASSWORD": _read_secret_from_env(
-            "DB_PASSWORD",
-            "",
-        ),
-        "HOST": os.environ.get(
-            "DB_HOST",
-            "localhost",
-        ),
-        "PORT": os.environ.get(
-            "DB_PORT",
-            "5432",
-        ),
-        "CONN_MAX_AGE": int(
-            os.environ.get(
-                "DB_CONN_MAX_AGE",
-                "60",
-            )
-        ),
+        "NAME": os.environ.get("DB_NAME", "vfmSuite"),
+        "USER": os.environ.get("DB_USER", "postgres"),
+        "PASSWORD": _read_secret_from_env("DB_PASSWORD", ""),
+        "HOST": os.environ.get("DB_HOST", "localhost"),
+        "PORT": os.environ.get("DB_PORT", "5432"),
+        "CONN_MAX_AGE": int(os.environ.get("DB_CONN_MAX_AGE", "0")),
+        "CONN_HEALTH_CHECKS": True,
         "OPTIONS": {
-            "connect_timeout": int(
-                os.environ.get(
-                    "DB_CONNECT_TIMEOUT",
-                    "5",
-                )
-            ),
+            "connect_timeout": int(os.environ.get("DB_CONNECT_TIMEOUT", "5")),
         },
     }
 }
@@ -1016,80 +993,7 @@ CELERY_BEAT_SCHEDULE = {
 }
 
 
-# ==========================================================
-# LOGGING
-# ==========================================================
 
-LOGGING = {
-    "version": 1,
-    "disable_existing_loggers": False,
-
-    "formatters": {
-        "structured": {
-            "format": (
-                "%(asctime)s %(levelname)s %(name)s "
-                "%(process)d %(thread)d %(message)s"
-            ),
-        },
-    },
-
-    "handlers": {
-        "console": {
-            "class": "logging.StreamHandler",
-            "formatter": "structured",
-        },
-    },
-
-    "loggers": {
-        "django.request": {
-            "handlers": ["console"],
-            "level": "WARNING",
-            "propagate": False,
-        },
-
-        "django.db.backends": {
-            "handlers": ["console"],
-            "level": os.environ.get(
-                "DB_LOG_LEVEL",
-                "WARNING",
-            ),
-            "propagate": False,
-        },
-
-        "vfmBatchProcessing": {
-            "handlers": ["console"],
-            "level": os.environ.get(
-                "APP_LOG_LEVEL",
-                "INFO",
-            ),
-            "propagate": False,
-        },
-
-        "vfmDigitalSystem": {
-            "handlers": ["console"],
-            "level": os.environ.get(
-                "APP_LOG_LEVEL",
-                "INFO",
-            ),
-            "propagate": False,
-        },
-
-        "userManagement": {
-            "handlers": ["console"],
-            "level": os.environ.get(
-                "APP_LOG_LEVEL",
-                "INFO",
-            ),
-            "propagate": False,
-        },
-
-        "security": {
-            "handlers": ["console"],
-            "level": "WARNING",
-            "propagate": False,
-        },
-    },
-}
 
 
 # ==========================================================
