@@ -1354,11 +1354,13 @@
                   d="M12 6v12m-3-2.818.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33" />
               </svg>
             </div>
-            <div>
-              <div class="text-[8px] uppercase tracking-wider text-orange-700 dark:text-orange-400 font-semibold">
+            <div class="min-w-0 flex-1">
+              <div class="text-[8px] uppercase tracking-wider text-orange-700 dark:text-orange-400 font-semibold truncate">
                 Completed Amount</div>
-              <div class="text-xs font-black text-orange-700 dark:text-orange-300 leading-tight" id="statCompletedValue"
-                data-server-value="{{ stats.completed_value_display|default:'' }}">
+              <div class="text-xs font-black text-orange-700 dark:text-orange-300 leading-tight truncate tabular-nums"
+                id="statCompletedValue"
+                data-server-value="{{ stats.completed_value_display|default:'' }}"
+                title="{{ stats.completed_value_display|default:'' }}">
                 <span class="skel-line inline-block w-14 h-2.5 align-middle rounded"></span>
               </div>
             </div>
@@ -1374,11 +1376,13 @@
                   d="M12 6v12m-3-2.818.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
               </svg>
             </div>
-            <div>
-              <div class="text-[8px] uppercase tracking-wider text-purple-600 dark:text-purple-400 font-semibold">Total
+            <div class="min-w-0 flex-1">
+              <div class="text-[8px] uppercase tracking-wider text-purple-600 dark:text-purple-400 font-semibold truncate">Total
                 Amount</div>
-              <div class="text-xs font-bold text-purple-700 dark:text-purple-300 leading-tight" id="statTotalValue"
-                data-server-value="{{ stats.total_value_display|default:'' }}">
+              <div class="text-xs font-bold text-purple-700 dark:text-purple-300 leading-tight truncate tabular-nums"
+                id="statTotalValue"
+                data-server-value="{{ stats.total_value_display|default:'' }}"
+                title="{{ stats.total_value_display|default:'' }}">
                 <span class="skel-line inline-block w-14 h-2.5 align-middle rounded"></span>
               </div>
             </div>
@@ -1877,13 +1881,50 @@
       // skipped and the skeleton keeps shimmering until the JS fetch below
       // populates it via updateStatsFromServer().
       // ========================
+      function formatMoneyShort(amount) {
+        if (amount === null || amount === undefined || amount === '') return 'MWK 0.00';
+        const n = typeof amount === 'number'
+          ? amount
+          : Number(String(amount).replace(/MWK/gi, '').replace(/,/g, '').trim());
+        if (!Number.isFinite(n)) return String(amount);
+        const abs = Math.abs(n);
+        const sign = n < 0 ? '-' : '';
+        const fmt = (v, suffix) => `${sign}MWK ${v.toFixed(2)}${suffix}`;
+        if (abs >= 1e12) return fmt(abs / 1e12, 'T');
+        if (abs >= 1e9)  return fmt(abs / 1e9, 'B');
+        if (abs >= 1e6)  return fmt(abs / 1e6, 'M');
+        if (abs >= 1e3)  return fmt(abs / 1e3, 'K');
+        return `MWK ${abs.toFixed(2)}`;
+      }
+
+      function formatMoneyFull(amount) {
+        if (amount === null || amount === undefined || amount === '') return 'MWK 0.00';
+        const n = typeof amount === 'number'
+          ? amount
+          : Number(String(amount).replace(/MWK/gi, '').replace(/,/g, '').trim());
+        if (!Number.isFinite(n)) return String(amount);
+        return `MWK ${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      }
+
       function hydrateStatsFromServer() {
-        ['statTotal', 'statAwaitingMe', 'statPendingOther', 'statApproved', 'statCompleted', 'statCompletedValue', 'statTotalValue'].forEach((id) => {
+        const countIds = ['statTotal', 'statAwaitingMe', 'statPendingOther', 'statApproved', 'statCompleted'];
+        const amountIds = ['statCompletedValue', 'statTotalValue'];
+        countIds.forEach((id) => {
           const el = document.getElementById(id);
           if (!el) return;
           const raw = (el.dataset.serverValue || '').trim();
           const looksUnrendered = !raw || raw.includes('{{') || raw.includes('}}') || raw.includes('{%');
           if (!looksUnrendered) el.textContent = raw;
+        });
+        amountIds.forEach((id) => {
+          const el = document.getElementById(id);
+          if (!el) return;
+          const raw = (el.dataset.serverValue || '').trim();
+          const looksUnrendered = !raw || raw.includes('{{') || raw.includes('}}') || raw.includes('{%');
+          if (!looksUnrendered) {
+            el.textContent = formatMoneyShort(raw);
+            el.title = formatMoneyFull(raw);
+          }
         });
       }
       hydrateStatsFromServer();
@@ -2567,32 +2608,21 @@
         if (completedEl) completedEl.innerText = stats.completed ?? stats.completed_count ?? stats.completed_total ?? 0;
         const completedValueEl = document.getElementById('statCompletedValue');
         if (completedValueEl) {
-  const completedAmount =
-    stats.completed_value_display ??
-    stats.completed_value ??
-    stats.completed_amount ??
-    stats.completed_total_amount ??
-    stats.completed_success_amount;
-
-  if (completedAmount !== undefined && completedAmount !== null && completedAmount !== '') {
-    const amountText = String(completedAmount).replace(/MWK/gi, '').replace(/,/g, '').trim();
-    const amountNumber = Number(amountText);
-
-    if (Number.isFinite(amountNumber)) {
-      completedValueEl.innerText = `MWK ${amountNumber.toLocaleString('en-US', {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2
-      })}`;
-    } else {
-      completedValueEl.innerText = String(completedAmount);
-    }
-  } else {
-    completedValueEl.innerText = 'MWK 0.00';
-    console.warn('Completed amount is missing from server stats:', stats);
-  }
-}
+          const completedAmount =
+            stats.completed_value_display ??
+            stats.completed_value ??
+            stats.completed_amount ??
+            stats.completed_total_amount ??
+            stats.completed_success_amount;
+          completedValueEl.innerText = formatMoneyShort(completedAmount);
+          completedValueEl.title = formatMoneyFull(completedAmount);
+        }
         const totalValueEl = document.getElementById('statTotalValue');
-        if (totalValueEl) totalValueEl.innerText = stats.total_value_display || 'MWK 0';
+        if (totalValueEl) {
+          const totalAmount = stats.total_value_display ?? stats.total_value ?? stats.total_amount;
+          totalValueEl.innerText = formatMoneyShort(totalAmount);
+          totalValueEl.title = formatMoneyFull(totalAmount);
+        }
       }
 
       function getAuthoriserHeaderSearchValue() {
