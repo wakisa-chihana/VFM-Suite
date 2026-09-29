@@ -773,42 +773,65 @@ def parse_results_file(content: str) -> List[Dict]:
 # ---------------------------------------------------------------------------
 # Write results back to BatchTransaction rows
 # ---------------------------------------------------------------------------
-
 def insert_t24_result_records(batch, submission, results: List[Dict], result_file_name: str) -> int:
     """Persist every parsed T24 result row while keeping transaction completion gated to success.
 
     Failed T24 replies are still stored for auditability, but they are not allowed
     to complete transactions or mark a record as successful.
+
+    T24 can return the same FT id on more than one failed line (for example
+    'FT26272P00Z2//-1/NO'). The (batch, ft_id) unique constraint would reject
+    the repeat, so every repeat after the first is stored as '<ft_id>#L<line>'.
+    The untouched original line is always kept in raw_line.
     """
     from .models import BatchT24ResultRecord
 
     transactions = list(batch.transactions.filter(is_valid=True).order_by('row_number'))
     records = []
+    seen_ft_ids = set()
+    failed_count = 0
+    renamed_ft_ids = []
+
     for idx, result in enumerate(results):
         success = _is_successful_result(result)
         status = str(result.get('status') or ('success' if success else 'failed')).strip().lower() or ('success' if success else 'failed')
-
         if not success:
-            logger.info(
-                "Batch %s: preserving failed T24 result row %s in result-record insertion.",
-                batch.reference_number,
-                result.get('ft_id') or result.get('raw', ''),
-            )
+            failed_count += 1
+
+        line_number = result.get('line_number') or idx + 1
+        ft_id = result.get('ft_id', '')
+        if ft_id in seen_ft_ids:
+            renamed_ft_ids.append(ft_id)
+            ft_id = f'{ft_id}#L{line_number}'
+        seen_ft_ids.add(ft_id)
 
         records.append(BatchT24ResultRecord(
             batch=batch,
             submission=submission,
             source_transaction=transactions[idx] if idx < len(transactions) else None,
             result_file_name=result_file_name,
-            row_number=result.get('line_number') or idx + 1,
+            row_number=line_number,
             raw_line=result.get('raw', ''),
-            ft_id=result.get('ft_id', ''),
+            ft_id=ft_id,
             status=status,
             success=success,
             error_message=result.get('error_message', ''),
             extra_fields=result.get('extra_fields', {}),
             **result.get('columns', {}),
         ))
+
+    if renamed_ft_ids:
+        logger.warning(
+            "Batch %s: T24 returned %d repeated FT id(s); stored with a line suffix: %s",
+            batch.reference_number, len(renamed_ft_ids), sorted(set(renamed_ft_ids)),
+        )
+    if failed_count:
+        # One summary line instead of one INFO line per failed row.
+        logger.info(
+            "Batch %s: preserving %d failed T24 result row(s) in result-record insertion.",
+            batch.reference_number, failed_count,
+        )
+
     if records:
         BatchT24ResultRecord.objects.bulk_create(records)
     return len(records)
