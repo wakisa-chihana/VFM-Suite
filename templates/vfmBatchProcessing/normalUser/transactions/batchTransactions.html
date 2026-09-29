@@ -542,6 +542,7 @@ function renderStatusBadge(batch) {
 }
 
 const FETCH_TIMEOUT_MS = 30000;
+const LIST_FETCH_TIMEOUT_MS = 15000;
 const LOGIN_URL = "{% url 'signin' %}";
 
 async function ensureSessionActive(response) {
@@ -1010,8 +1011,10 @@ document.addEventListener('DOMContentLoaded', function () {
   function renderPagination(pg, containerId) {
     const c = document.getElementById(containerId);
     if (!c || !pg) return;
-    const { page, pages, total, per_page: perPage = currentPerPage } = pg;
-    const totalPages = pages || 1;
+    const page = Number(pg.page) || 1;
+    const totalPages = Math.max(1, Number(pg.pages) || 1);
+    const total = Number(pg.total) || 0;
+    const perPage = Number(pg.per_page) || currentPerPage;
     const start = total ? ((page - 1) * perPage) + 1 : 0;
     const end = total ? Math.min(page * perPage, total) : 0;
     const pageItems = totalPages > 1 ? getPaginationRange(page, totalPages).map(item => {
@@ -1314,17 +1317,16 @@ document.addEventListener('DOMContentLoaded', function () {
     if (listAbortController) listAbortController.abort();
     listAbortController = new AbortController();
     try {
-      const r = await fetchWithTimeout(`${API_LIST_URL}?${buildQueryParams()}`, { headers: { 'Accept': 'application/json' }, signal: listAbortController.signal });
+      const r = await fetchWithTimeout(`${API_LIST_URL}?${buildQueryParams()}`, { headers: { 'Accept': 'application/json' }, signal: listAbortController.signal }, LIST_FETCH_TIMEOUT_MS);
       if (requestId !== listRequestSeq) return;
       const d = await r.json().catch(() => ({}));
       if (!r.ok || !d.success) throw new Error(d.error || 'Unable to load your batches right now.');
 
-      dataLoaded = true;
       const batches = d.data || [];
       window.currentBatchPage = batches;
       renderBatchSearchSuggestions(batches, getSearchInput()?.value || '');
 
-      if (!batches.length) { showTableState('empty'); return; }
+      if (!batches.length) { dataLoaded = true; showTableState('empty'); return; }
 
       batches.forEach(b => { window.batchDataCache[b.id] = b; });
 
@@ -1339,12 +1341,18 @@ document.addEventListener('DOMContentLoaded', function () {
       if (highlightBatchId) {
         document.querySelectorAll(`[data-batch-id="${highlightBatchId}"]`).forEach(el => el.classList.add('live-row-enter'));
       }
+      dataLoaded = true;
       showTableState('ready');
     } catch(e) {
-      if (e.name === 'AbortError') return;
-      console.error('List fetch error:', e);
-      showLoadError(e.message || 'We could not load batches. Check your connection and retry.');
-      if (!dataLoaded) showTableState('ready');
+      if (e.name === 'AbortError' && requestId !== listRequestSeq) return;
+      if (e.name === 'AbortError') {
+        console.error('List fetch aborted (timeout):', e);
+        showLoadError('The request took too long. Please retry.');
+      } else {
+        console.error('List fetch error:', e);
+        showLoadError(e.message || 'We could not load batches. Check your connection and retry.');
+      }
+      showTableState('ready');
     }
   }
 
@@ -1760,15 +1768,17 @@ document.addEventListener('DOMContentLoaded', function () {
       this.value = '';
     }
   });
-  connectBatchUpdatesSocket();
-  loadBatchStats();
-
-  document.getElementById('viewTableBtn')?.addEventListener('click', () => switchView('table'));
-  document.getElementById('viewGridBtn')?.addEventListener('click', () => switchView('grid'));
-
-  const skeleton = document.getElementById('skeletonLoader');
-  const initialView = 'table';
-  switchView(initialView);
+  try {
+    connectBatchUpdatesSocket();
+    loadBatchStats();
+    document.getElementById('viewTableBtn')?.addEventListener('click', () => switchView('table'));
+    document.getElementById('viewGridBtn')?.addEventListener('click', () => switchView('grid'));
+    switchView('table');
+  } catch (err) {
+    console.error('Batch page boot failed:', err);
+    showLoadError('Could not initialise the page. Please reload.');
+    showTableState('ready');
+  }
 
 });
 </script>
