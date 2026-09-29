@@ -831,13 +831,14 @@ function safeStatus(status) {
 }
 
 function formatAmount(amount) {
+  if (amount >= 999995000) return (amount / 1000000000).toFixed(2) + 'B';
   if (amount >= 1000000) return (amount / 1000000).toFixed(2) + 'M';
   if (amount >= 1000)    return (amount / 1000).toFixed(1) + 'K';
   return Number(amount).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 function formatValue(val) {
-  return val >= 1000000 ? (val/1000000).toFixed(1)+'M' : val >= 1000 ? (val/1000).toFixed(1)+'K' : Number(val).toFixed(0);
+  return val >= 999950000 ? (val/1000000000).toFixed(1)+'B' : val >= 1000000 ? (val/1000000).toFixed(1)+'M' : val >= 1000 ? (val/1000).toFixed(1)+'K' : Number(val).toFixed(0);
 }
 
 function formatDate(iso) {

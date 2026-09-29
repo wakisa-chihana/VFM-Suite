@@ -182,6 +182,8 @@ def _batch_initials(batch):
 
 def _money_short(value):
     value = Decimal(value or 0)
+    if value >= Decimal('999950000'):
+        return f'MWK {value / Decimal("1000000000"):.1f}B'
     if value >= Decimal('1000000'):
         return f'MWK {value / Decimal("1000000"):.1f}M'
     if value >= Decimal('1000'):
