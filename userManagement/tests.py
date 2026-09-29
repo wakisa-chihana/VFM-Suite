@@ -3,17 +3,18 @@ from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.hashers import make_password
+from django.core.cache import cache
 from django.core import mail
 from django.core.management import call_command, CommandError
 from django.http import HttpResponse
-from django.test import RequestFactory, TestCase, override_settings
+from django.test import Client, RequestFactory, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
 from .admin import UserAdmin, UserCreationForm
 from .mfa import grant_trusted_device, is_device_trusted, issue_mfa_token
 from .modelsComponents.Audit import LoginAttempt, TRUSTED_DEVICE_COOKIE_NAME, TrustedDevice, _trusted_device_expiry_hours
-from .models import TemporaryPassword
+from .models import ActiveUserSession, TemporaryPassword
 
 
 @override_settings(ALLOWED_HOSTS=['testserver', 'example.com'])
@@ -307,8 +308,15 @@ class TrustedDeviceExpiryTests(TestCase):
         self.assertTrue(is_device_trusted(verify_request, self.user))
 
 
+@override_settings(CACHES={
+    'default': {
+        'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+        'LOCATION': 'signin-security-tests',
+    },
+})
 class SigninSecurityTests2(TestCase):
     def setUp(self):
+        cache.clear()
         self.user = get_user_model().objects.create_user(
             username='security-user',
             email='security-user@example.com',
@@ -316,6 +324,17 @@ class SigninSecurityTests2(TestCase):
             last_name='User',
             password='correct-horse-battery-staple',
         )
+
+    def _create_active_session(self, client):
+        signin_response = client.post(reverse('signin'), {
+            'username': self.user.username,
+            'password': 'correct-horse-battery-staple',
+        })
+        self.assertRedirects(signin_response, reverse('mfa_verify'), fetch_redirect_response=False)
+        _, raw_code = issue_mfa_token(self.user)
+        response = client.post(reverse('mfa_verify'), {'mfa_code': raw_code})
+        self.assertEqual(response.status_code, 302)
+        return response
 
     def test_signin_rejects_external_next_url(self):
         response = self.client.post(reverse('signin'), {
@@ -464,6 +483,76 @@ class SigninSecurityTests2(TestCase):
 
         self.assertEqual(response.status_code, 302)
         self.assertNotEqual(response.url, reverse('mfa_verify'))
+
+    def test_trusted_login_replaces_another_clients_active_session(self):
+        old_client = Client()
+        trusted_response = self._create_active_session(old_client)
+        old_session_key = old_client.session.session_key
+
+        new_client = Client()
+        new_client.cookies[TRUSTED_DEVICE_COOKIE_NAME] = trusted_response.cookies[
+            TRUSTED_DEVICE_COOKIE_NAME
+        ].value
+        response = new_client.post(reverse('signin'), {
+            'username': self.user.username,
+            'password': 'correct-horse-battery-staple',
+        })
+
+        self.assertRedirects(response, reverse('vfmSuite_home'), fetch_redirect_response=False)
+        self.assertNotEqual(new_client.session.session_key, old_session_key)
+        self.assertEqual(
+            ActiveUserSession.objects.get(user=self.user).session_key,
+            new_client.session.session_key,
+        )
+        self.assertNotIn('_auth_user_id', old_client.session)
+
+    def test_ajax_trusted_login_replaces_another_clients_active_session(self):
+        old_client = Client()
+        trusted_response = self._create_active_session(old_client)
+        old_session_key = old_client.session.session_key
+
+        new_client = Client()
+        new_client.cookies[TRUSTED_DEVICE_COOKIE_NAME] = trusted_response.cookies[
+            TRUSTED_DEVICE_COOKIE_NAME
+        ].value
+        response = new_client.post(reverse('signin_ajax'), {
+            'username': self.user.username,
+            'password': 'correct-horse-battery-staple',
+        })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()['success'])
+        self.assertEqual(response.json()['redirect_url'], reverse('vfmSuite_home'))
+        self.assertNotIn('session_conflict', response.json())
+        self.assertNotEqual(new_client.session.session_key, old_session_key)
+        self.assertEqual(
+            ActiveUserSession.objects.get(user=self.user).session_key,
+            new_client.session.session_key,
+        )
+        self.assertNotIn('_auth_user_id', old_client.session)
+
+    def test_mfa_login_replaces_another_clients_active_session(self):
+        old_client = Client()
+        self._create_active_session(old_client)
+        old_session_key = old_client.session.session_key
+
+        new_client = Client()
+        signin_response = new_client.post(reverse('signin'), {
+            'username': self.user.username,
+            'password': 'correct-horse-battery-staple',
+        })
+        self.assertRedirects(signin_response, reverse('mfa_verify'), fetch_redirect_response=False)
+
+        _, raw_code = issue_mfa_token(self.user)
+        response = new_client.post(reverse('mfa_verify'), {'mfa_code': raw_code})
+
+        self.assertRedirects(response, reverse('vfmSuite_home'), fetch_redirect_response=False)
+        self.assertNotEqual(new_client.session.session_key, old_session_key)
+        self.assertEqual(
+            ActiveUserSession.objects.get(user=self.user).session_key,
+            new_client.session.session_key,
+        )
+        self.assertNotIn('_auth_user_id', old_client.session)
 
 
 @override_settings(VFM_SUITE_URL='https://vfm-suite.example.test')

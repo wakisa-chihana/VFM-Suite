@@ -21,24 +21,6 @@ def _delete_session(session_key):
         import_module(settings.SESSION_ENGINE).SessionStore(session_key=session_key).delete()
 
 
-def get_live_session(user):
-    """Return the user's current, unexpired session record, if any."""
-    active = ActiveUserSession.objects.filter(user=user).first()
-    if active and active.expires_at <= timezone.now():
-        active.delete()
-        return None
-    return active
-
-
-def prepare_session_activation(request, user, next_url, remember_me, *, trust_device=False):
-    """Store a verified login until a session takeover is confirmed."""
-    request.session[PENDING_USER_KEY] = str(user.pk)
-    request.session[PENDING_NEXT_KEY] = next_url
-    request.session[PENDING_REMEMBER_KEY] = bool(remember_me)
-    request.session[PENDING_TRUST_DEVICE_KEY] = bool(trust_device)
-    return get_live_session(user) is not None
-
-
 def clear_pending_session(request):
     for key in (
         PENDING_USER_KEY,

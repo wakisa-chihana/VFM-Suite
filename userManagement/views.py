@@ -30,7 +30,6 @@ from .session_security import (
     PENDING_USER_KEY,
     clear_current_session,
     clear_pending_session,
-    prepare_session_activation,
     replace_active_session,
 )
 
@@ -118,10 +117,7 @@ def _activate_verified_session(request, user, next_url, remember_me):
     replace_active_session(user, request.session.session_key, request.session.get_expiry_date())
 
 
-def _prepare_or_activate_verified_session(request, user, next_url, remember_me):
-    """Return whether the user must confirm replacement of an older session."""
-    if prepare_session_activation(request, user, next_url, remember_me):
-        return 'session_conflict'
+def _activate_trusted_verified_session(request, user, next_url, remember_me):
     _activate_verified_session(request, user, next_url, remember_me)
     return 'trusted'
 
@@ -233,7 +229,7 @@ def _authenticate_signin_request(request):
                 )
                 # Fall through to MFA below
             else:
-                return _prepare_or_activate_verified_session(
+                return _activate_trusted_verified_session(
                     request, user, next_url, remember_me
                 ), next_url, username
         # Store pending user in session — MFA step will complete the login
@@ -269,8 +265,6 @@ def signin(request):
         result, next_url, username = _authenticate_signin_request(request)
         if result == 'trusted':
             return redirect(next_url)
-        if result == 'session_conflict':
-            return redirect('session_takeover')
         if result == 'mfa':
             request.session['mfa_next_url'] = next_url
             return redirect('mfa_verify')
@@ -292,7 +286,7 @@ def signin(request):
 
 @ensure_csrf_cookie
 def session_takeover(request):
-    """Let a verified login explicitly replace the user's older session."""
+    """Complete a previously verified sign-in without a takeover prompt."""
     user_pk = request.session.get(PENDING_USER_KEY)
     if not user_pk:
         return redirect('signin')
@@ -307,21 +301,12 @@ def session_takeover(request):
     next_url = request.session.get(PENDING_NEXT_KEY) or reverse('vfmSuite_home')
     remember_me = bool(request.session.get(PENDING_REMEMBER_KEY, False))
 
-    if request.method == 'POST':
-        if request.POST.get('action') == 'cancel':
-            request.session.flush()
-            return redirect('signin')
-
-        trust_device = bool(request.session.get(PENDING_TRUST_DEVICE_KEY, False))
-        _activate_verified_session(request, user, next_url, remember_me)
-        response = redirect(next_url)
-        if trust_device:
-            grant_trusted_device(response, request, user, trust_device=True)
-        return response
-
-    return render(request, 'auth/session_takeover.html', {
-        'next_url': next_url,
-    })
+    trust_device = bool(request.session.get(PENDING_TRUST_DEVICE_KEY, False))
+    _activate_verified_session(request, user, next_url, remember_me)
+    response = redirect(next_url)
+    if trust_device:
+        grant_trusted_device(response, request, user, trust_device=True)
+    return response
 
 
 @ensure_csrf_cookie
@@ -518,12 +503,6 @@ def signin_ajax(request):
     result, next_url, _ = _authenticate_signin_request(request)
     if result == 'trusted':
         return JsonResponse({'success': True, 'redirect_url': next_url})
-    if result == 'session_conflict':
-        return JsonResponse({
-            'success': True,
-            'session_conflict': True,
-            'redirect_url': reverse('session_takeover'),
-        })
     if result == 'mfa':
         request.session['mfa_next_url'] = next_url
         return JsonResponse({'success': True, 'mfa_required': True, 'redirect_url': reverse('mfa_verify')})
@@ -580,10 +559,6 @@ def mfa_verify(request):
             remember_me = request.session.get('mfa_remember_me', False)
             for key in ('mfa_user_pk', 'mfa_remember_me', 'mfa_next_url', 'mfa_attempts'):
                 request.session.pop(key, None)
-            if prepare_session_activation(
-                request, user, next_url, remember_me, trust_device=True
-            ):
-                return redirect('session_takeover')
             _activate_verified_session(request, user, next_url, remember_me)
             response = redirect(next_url)
             grant_trusted_device(response, request, user, trust_device=True)
