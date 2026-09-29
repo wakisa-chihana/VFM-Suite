@@ -14,7 +14,8 @@ from functools import wraps
 from django.shortcuts import render, get_object_or_404, redirect
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
-from django.http import HttpResponse, JsonResponse, HttpResponseForbidden
+from django.http import HttpResponse, JsonResponse, HttpResponseForbidden, StreamingHttpResponse
+from django.core.cache import cache
 from django.contrib.auth.decorators import login_required
 from django.db.models import Count, Prefetch, Q, Sum, Max, Case, When, Value, BooleanField
 from django.db import transaction
@@ -393,7 +394,7 @@ def get_dashboard_context(user=None):
     processed_result_batches = []
     recent_result_records = []
     for batch in batches.filter(status=Batch.Status.COMPLETED, t24_result_records__isnull=False).distinct().order_by('-processed_at', '-updated_at')[:10]:
-        result_records = list(BatchT24ResultRecord.objects.filter(batch=batch).select_related('batch').order_by('row_number'))
+        result_records = list(BatchT24ResultRecord.objects.filter(batch=batch).select_related('batch').order_by('-success', 'row_number')[:25])
         processed_result_batches.append({
             'batch_name': batch.name,
             'reference_number': batch.reference_number,
@@ -650,7 +651,14 @@ def get_dashboard_context(user=None):
         'sample_csv_url': '',
     }
 
-
+def get_dashboard_context_cached(user, ttl=60):
+    key = f'vfm_dash_ctx:{user.pk}:{int(is_batch_approver(user))}'
+    ctx = cache.get(key)
+    if ctx is None:
+        ctx = get_dashboard_context(user)
+        ctx['activity_logs'] = list(ctx.get('activity_logs', []))
+        cache.set(key, ctx, ttl)
+    return ctx
 @login_required
 def settings_page(request):
     from .models import GroupNotificationEmail
@@ -894,14 +902,14 @@ def api_send_approval_reminder(request, batch_id):
 @login_required
 @require_approver
 def dashboardAuthorisers(request):
-    return render(request, 'vfmBatchProcessing/Authorisers/dashboard.html', get_dashboard_context(request.user))
+    return render(request, 'vfmBatchProcessing/Authorisers/dashboard.html', get_dashboard_context_cached(request.user))
 
 
 @login_required
 @require_approver
 def api_authoriser_dashboard_payload(request):
     """Return live authoriser dashboard data for websocket-triggered refreshes."""
-    context = get_dashboard_context(request.user)
+    context = get_dashboard_context_cached(request.user)
     stats_payload = get_authoriser_batch_payload(
         request.user,
         {'per_page': 1, 'page': 1},
@@ -954,14 +962,14 @@ def can_view_batch_as_authoriser(user, batch):
 def dashboard(request):
     """Render the correct dashboard based on approver status."""
     if is_batch_approver(request.user):
-        return render(request, 'vfmBatchProcessing/Authorisers/dashboard.html', get_dashboard_context(request.user))
-    return render(request, 'vfmBatchProcessing/normalUser/dashboard.html', get_dashboard_context(request.user))
+        return render(request, 'vfmBatchProcessing/Authorisers/dashboard.html', get_dashboard_context_cached(request.user))
+    return render(request, 'vfmBatchProcessing/normalUser/dashboard.html', get_dashboard_context_cached(request.user))
 
 
 @login_required
 def api_dashboard_payload(request):
     """Return refreshed data for the current user's dashboard."""
-    context = get_dashboard_context(request.user)
+    context = get_dashboard_context_cached(request.user)
     stats = context.get('stats', {})
     return JsonResponse({
         'success': True,
