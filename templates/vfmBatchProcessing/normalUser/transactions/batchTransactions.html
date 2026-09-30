@@ -1409,16 +1409,22 @@ document.addEventListener('DOMContentLoaded', function () {
       tableBtn.className = `view-toggle-btn ${inactiveClass}`;
     }
     currentPage = 1;
-    loadBatchList();
+    return loadBatchList();
   }
 
   // ── Filter wiring ───────────────────────────────────────────────────────
   let realtimeReloadTimer = null;
+  let statsReloadTimer = null;
   const pendingRealtimeTimers = new Map();
+  function scheduleStatsReload() {
+    clearTimeout(statsReloadTimer);
+    statsReloadTimer = setTimeout(loadBatchStats, 350);
+  }
+
   function scheduleRealtimeReload(highlightBatchId = null) {
     clearTimeout(realtimeReloadTimer);
     realtimeReloadTimer = setTimeout(() => {
-      loadBatchStats();
+      scheduleStatsReload();
       loadBatchList(highlightBatchId);
     }, 120);
   }
@@ -1454,7 +1460,7 @@ document.addEventListener('DOMContentLoaded', function () {
       if (currentView === 'table') renderTable(window.currentBatchPage);
       else renderGrid(window.currentBatchPage);
       document.querySelectorAll(`[data-batch-id="${batchId}"]`).forEach(el => el.classList.add(existing ? 'live-row-update' : 'live-row-enter'));
-      loadBatchStats();
+      scheduleStatsReload();
     } catch (error) {
       console.warn('Realtime batch patch failed; reloading list.', error);
       scheduleRealtimeReload(batchId);
@@ -1805,10 +1811,9 @@ document.addEventListener('DOMContentLoaded', function () {
   });
   try {
     connectBatchUpdatesSocket();
-    loadBatchStats();
     document.getElementById('viewTableBtn')?.addEventListener('click', () => switchView('table'));
     document.getElementById('viewGridBtn')?.addEventListener('click', () => switchView('grid'));
-    switchView('table');
+    switchView('table').finally(loadBatchStats);
   } catch (err) {
     console.error('Batch page boot failed:', err);
     showLoadError('Could not initialise the page. Please reload.');
