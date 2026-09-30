@@ -85,7 +85,6 @@ def get_successful_t24_result_amount(batch: Batch) -> Decimal:
         return total
 
     total = Decimal('0.00')
-<<<<<<< HEAD
     records = batch.t24_result_records.filter(success=True).only(
         'credit_amount', 'amount_credited', 'loc_amt_credited', 'debit_amount',
         'source_transaction_id', 'source_transaction__amount',
@@ -108,22 +107,6 @@ def get_total_successful_t24_result_amount() -> Decimal:
     ).select_related('source_transaction')
     for record in records.iterator(chunk_size=2000):
         total += _successful_t24_record_amount(record)
-=======
-    records = getattr(batch, '_successful_t24_result_records', None)
-    if records is None:
-        records = batch.t24_result_records.filter(success=True).only(
-            'batch_id', 'credit_amount', 'amount_credited', 'loc_amt_credited',
-            'debit_amount', 'source_transaction__amount',
-        ).select_related('source_transaction')
-    for record in records:
-        total += (
-            _parse_t24_amount(record.credit_amount)
-            or _parse_t24_amount(record.amount_credited)
-            or _parse_t24_amount(record.loc_amt_credited)
-            or _parse_t24_amount(record.debit_amount)
-            or (record.source_transaction.amount if record.source_transaction_id else Decimal('0.00'))
-        )
->>>>>>> 4caf87bde08a2557c24873ca85492662f6ce85ea
     return total
 
 
@@ -418,13 +401,6 @@ def get_batch_list_queryset(user, *, is_approver: bool):
     # prefetches below run only for the page of batches being returned.
     return qs.select_related('created_by').prefetch_related(
         approval_prefetch,
-<<<<<<< HEAD
-=======
-        successful_result_prefetch,
-    ).annotate(
-        transaction_count=Count('transactions', distinct=True),
-        approval_member_count=Count('approval_groups__members', distinct=True),
->>>>>>> 4caf87bde08a2557c24873ca85492662f6ce85ea
     )
 
 
