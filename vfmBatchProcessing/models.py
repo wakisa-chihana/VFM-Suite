@@ -196,7 +196,13 @@ class Batch(models.Model):
         db_table = 'batches'
         ordering = ['-created_at']
         indexes = [
+            # Supports the batch-list page's default newest-first page scan.
+            models.Index(fields=['-created_at'], name='batches_created_8c824_idx'),
             models.Index(fields=['status', '-created_at']),
+            # Supports its payment-type filter, and the combined status +
+            # payment-type filter, while preserving newest-first pagination.
+            models.Index(fields=['payment_type', '-created_at'], name='batches_payment_5831c_idx'),
+            models.Index(fields=['status', 'payment_type', '-created_at'], name='batches_status_pmt_8a16e_idx'),
             models.Index(fields=['created_by', 'status']),
             models.Index(fields=['approval_workflow_state', '-created_at']),
             models.Index(fields=['t24_next_retry_at']),
@@ -548,6 +554,7 @@ class BatchT24ResultRecord(models.Model):
         ]
         indexes = [
             models.Index(fields=['batch', 'row_number']),
+            models.Index(fields=['batch', 'success'], name='batch_t24_rec_suc_19fca_idx'),
             models.Index(fields=['result_file_name']),
             models.Index(fields=['credit_acct_no']),
             models.Index(fields=['debit_their_ref']),

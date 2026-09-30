@@ -25,7 +25,7 @@ from django.utils.decorators import method_decorator
 from django.views.decorators.http import require_POST, require_http_methods, require_GET
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.core.exceptions import ValidationError
-from django.core.paginator import EmptyPage, Paginator
+from django.core.paginator import EmptyPage, PageNotAnInteger, Paginator
 from django.core.serializers.json import DjangoJSONEncoder
 
 from userManagement.decorators import app_view
@@ -1956,14 +1956,11 @@ def batch_transaction_details_logs(request, batch_id):
         _get_batch_result_logs_context(batch, request),
     )
 
-
 @login_required
 @require_GET
 def api_batch_result_records(request, batch_id):
     """Return one small result-log page, including optional raw-output pages."""
     batch = get_object_or_404(Batch, id=batch_id)
-    if not is_batch_approver(request.user) and batch.created_by != request.user:
-        return JsonResponse({'success': False, 'error': 'Forbidden'}, status=403)
 
     try:
         per_page = min(

@@ -5,7 +5,7 @@ import hashlib
 import io
 import zlib
 import re
-from datetime import timedelta
+from datetime import datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from typing import Any, Dict, List, Optional
 
@@ -60,22 +60,53 @@ def _parse_t24_amount(value) -> Decimal:
         return Decimal('0.00')
 
 
+def _successful_t24_record_amount(record: BatchT24ResultRecord) -> Decimal:
+    """Return a result amount using the existing display/accounting priority."""
+    return (
+        _parse_t24_amount(record.credit_amount)
+        or _parse_t24_amount(record.amount_credited)
+        or _parse_t24_amount(record.loc_amt_credited)
+        or _parse_t24_amount(record.debit_amount)
+        or (record.source_transaction.amount if record.source_transaction_id else Decimal('0.00'))
+    )
+
+
 def get_successful_t24_result_amount(batch: Batch) -> Decimal:
     """Total the amounts from successful T24 result rows for completed batches."""
+    # List serialization exposes this amount in three compatible fields.  Keep
+    # the calculation identical, but never scan a completed batch's result
+    # rows more than once during the same request.
+    if hasattr(batch, '_successful_t24_result_amount'):
+        return batch._successful_t24_result_amount
+
     if batch.status != Batch.Status.COMPLETED:
-        return batch.total_amount or Decimal('0.00')
+        total = batch.total_amount or Decimal('0.00')
+        batch._successful_t24_result_amount = total
+        return total
 
     total = Decimal('0.00')
-    for record in batch.t24_result_records.filter(success=True).only(
-        'credit_amount', 'amount_credited', 'loc_amt_credited', 'debit_amount', 'source_transaction__amount'
-    ).select_related('source_transaction'):
-        total += (
-            _parse_t24_amount(record.credit_amount)
-            or _parse_t24_amount(record.amount_credited)
-            or _parse_t24_amount(record.loc_amt_credited)
-            or _parse_t24_amount(record.debit_amount)
-            or (record.source_transaction.amount if record.source_transaction_id else Decimal('0.00'))
-        )
+    records = batch.t24_result_records.filter(success=True).only(
+        'credit_amount', 'amount_credited', 'loc_amt_credited', 'debit_amount',
+        'source_transaction_id', 'source_transaction__amount',
+    ).select_related('source_transaction')
+    for record in records.iterator(chunk_size=2000):
+        total += _successful_t24_record_amount(record)
+    batch._successful_t24_result_amount = total
+    return total
+
+
+def get_total_successful_t24_result_amount() -> Decimal:
+    """Stream the completed-batch total in one query instead of one query per batch."""
+    total = Decimal('0.00')
+    records = BatchT24ResultRecord.objects.filter(
+        batch__status=Batch.Status.COMPLETED,
+        success=True,
+    ).only(
+        'credit_amount', 'amount_credited', 'loc_amt_credited', 'debit_amount',
+        'source_transaction_id', 'source_transaction__amount',
+    ).select_related('source_transaction')
+    for record in records.iterator(chunk_size=2000):
+        total += _successful_t24_record_amount(record)
     return total
 
 
@@ -326,9 +357,19 @@ def get_deletable_batch(batch_id, user, *, for_update: bool = False) -> Batch:
 
 
 def get_batch_list_queryset(user, *, is_approver: bool):
+    # Approval titles are shown in the list popover.  Prefetch the role grants
+    # with the page's members so serializing a page never performs one role
+    # query per authorizer.
+    from userManagement.modelsComponents.userRole import UserRole
+
+    member_roles_prefetch = Prefetch(
+        'user__user_roles',
+        queryset=UserRole.objects.select_related('role').order_by('user_id', 'role__name'),
+        to_attr='_batch_list_user_roles',
+    )
     member_prefetch = Prefetch(
         'members',
-        queryset=BatchApprovalMember.objects.select_related('user'),
+        queryset=BatchApprovalMember.objects.select_related('user').prefetch_related(member_roles_prefetch),
     )
     approval_prefetch = Prefetch(
         'approval_groups',
@@ -336,14 +377,22 @@ def get_batch_list_queryset(user, *, is_approver: bool):
     )
 
     # The batch transactions page should surface all batches, including ones created by other users.
-    qs = Batch.objects.all()
+    # Fetch only the columns that power the list.  In particular, do not pull
+    # uploaded CSV/document blobs into every paginated list response.
+    qs = Batch.objects.only(
+        'id', 'name', 'reference_number', 'payment_type', 'total_amount',
+        'total_transactions', 'valid_transactions', 'invalid_transactions',
+        'status', 'created_at', 'updated_at', 'processed_at', 'created_by',
+        'rejection_reason', 'rejection_type',
+        'created_by__id', 'created_by__username', 'created_by__first_name',
+        'created_by__last_name',
+    )
 
-    return qs.distinct().select_related('created_by').prefetch_related(
+    # The old annotations were not consumed by the serializer and forced joins
+    # across all transactions and approval members before pagination.  The
+    # prefetches below run only for the page of batches being returned.
+    return qs.select_related('created_by').prefetch_related(
         approval_prefetch,
-        't24_submissions',
-    ).annotate(
-        transaction_count=Count('transactions', distinct=True),
-        approval_member_count=Count('approval_groups__members', distinct=True),
     )
 
 
@@ -366,7 +415,13 @@ def apply_batch_list_filters(qs, params: Dict[str, str]):
 
     date_range = (params.get('date_range') or '').strip()
     if date_range == 'today':
-        qs = qs.filter(created_at__date=timezone.now().date())
+        # A date transform prevents use of the created-at index.  A half-open
+        # range has the same meaning and remains index-friendly.
+        today = timezone.localdate()
+        start_of_day = timezone.make_aware(
+            datetime.combine(today, datetime.min.time())
+        )
+        qs = qs.filter(created_at__gte=start_of_day, created_at__lt=start_of_day + timedelta(days=1))
     elif date_range == 'week':
         qs = qs.filter(created_at__gte=timezone.now() - timedelta(days=7))
     elif date_range == 'month':
@@ -384,11 +439,32 @@ def apply_batch_list_filters(qs, params: Dict[str, str]):
     return qs.order_by(f'{order_prefix}{sort_field}')
 
 
+def _batch_list_member_title(member: BatchApprovalMember) -> str:
+    """Use the list prefetch for member titles, retaining the model fallback."""
+    roles = getattr(member.user, '_batch_list_user_roles', None)
+    if roles is None:
+        return member.title or ''
+
+    now = timezone.now()
+    active_roles = [
+        role_assignment for role_assignment in roles
+        if role_assignment.expires_at is None or role_assignment.expires_at > now
+    ]
+    if active_roles:
+        latest = max(active_roles, key=lambda role_assignment: role_assignment.assigned_at)
+        return latest.role.name if latest.role else ''
+
+    # This is equivalent to the model property's ``user.roles.first()``
+    # fallback because the prefetch is ordered by role name.
+    return roles[0].role.name if roles and roles[0].role else ''
+
+
 def serialize_approval_groups(batch: Batch) -> List[Dict[str, Any]]:
     groups = []
-    for group in batch.approval_groups.all().order_by('group_order'):
+    for group in batch.approval_groups.all():
         members = []
-        for member in group.members.all():
+        group_members = list(group.members.all())
+        for member in group_members:
             name = member.user.get_full_name() or member.user.username
             parts = name.split()
             initials = ''.join(p[0] for p in parts if p)[:2].upper()
@@ -396,7 +472,7 @@ def serialize_approval_groups(batch: Batch) -> List[Dict[str, Any]]:
                 'user_id': member.user_id,
                 'name': name,
                 'email': member.user.email,
-                'title': member.title or '',
+                'title': _batch_list_member_title(member),
                 'initials': initials,
                 'has_approved': member.has_approved,
             })
@@ -406,7 +482,7 @@ def serialize_approval_groups(batch: Batch) -> List[Dict[str, Any]]:
             'name': group.group_name,
             'required_approvals': group.required_approvals,
             'members': members,
-            'approvals_count': group.approvals_count,
+            'approvals_count': sum(member.has_approved for member in group_members),
             'is_approved': group.is_approved,
         })
     return groups
@@ -480,14 +556,16 @@ def serialize_batch_list_item(batch: Batch, *, requesting_user=None) -> Dict[str
 
     for group in batch.approval_groups.all():
         members = []
-        for member in group.members.all():
+        group_members = list(group.members.all())
+        approvals_count = sum(member.has_approved for member in group_members)
+        for member in group_members:
             name = member.user.get_full_name() or member.user.username
             parts = name.split()
             initials = ''.join(p[0] for p in parts if p)[:2].upper()
             member_data = {
                 'initials': initials,
                 'name': name,
-                'title': member.title or '',
+                'title': _batch_list_member_title(member),
                 'has_approved': member.has_approved,
             }
             members.append(member_data)
@@ -499,7 +577,7 @@ def serialize_batch_list_item(batch: Batch, *, requesting_user=None) -> Dict[str
             'id': str(group.id),
             'group_name': group.group_name,
             'required_approvals': group.required_approvals,
-            'approvals_count': group.approvals_count,
+            'approvals_count': approvals_count,
             'is_approved': group.is_approved,
             'members': members,
         })
@@ -1128,25 +1206,36 @@ def submit_batch(batch: Batch, user, *, request=None) -> Batch:
 
 
 def get_batch_stats(user, *, is_approver: bool) -> Dict[str, Any]:
-    qs = get_batch_list_queryset(user, is_approver=is_approver)
-    total_value = qs.aggregate(total=Sum('total_amount'))['total'] or Decimal('0.00')
-    completed_batches = list(qs.filter(status=Batch.Status.COMPLETED))
-    completed_amount = sum(
-        (get_successful_t24_result_amount(batch) for batch in completed_batches),
-        Decimal('0.00'),
+    # The list is intentionally visible to all users, so stats share its same
+    # Batch.objects.all() scope.  Do not use the list queryset here: its
+    # prefetches are useful for cards but add joins and object work to counts.
+    qs = Batch.objects.all()
+    totals = qs.aggregate(
+        total=Count('id'),
+        draft=Count('id', filter=Q(status=Batch.Status.DRAFT)),
+        pending=Count('id', filter=Q(status=Batch.Status.PENDING_APPROVAL)),
+        approved=Count('id', filter=Q(status=Batch.Status.APPROVED)),
+        processed=Count('id', filter=Q(status=Batch.Status.PROCESSED)),
+        completed=Count('id', filter=Q(status=Batch.Status.COMPLETED)),
+        rejected=Count('id', filter=Q(status=Batch.Status.CANCELLED, rejection_type=Batch.RejectionType.FINAL)),
+        deleted=Count('id', filter=Q(status=Batch.Status.CANCELLED)),
+        processing=Count('id', filter=Q(status=Batch.Status.PROCESSING)),
+        total_value=Sum('total_amount'),
     )
+    total_value = totals['total_value'] or Decimal('0.00')
+    completed_amount = get_total_successful_t24_result_amount()
     return {
-        'total': qs.count(),
-        'draft': qs.filter(status=Batch.Status.DRAFT).count(),
-        'pending': qs.filter(status=Batch.Status.PENDING_APPROVAL).count(),
-        'approved': qs.filter(status=Batch.Status.APPROVED).count(),
-        'processed': qs.filter(status=Batch.Status.PROCESSED).count(),
-        'completed': len(completed_batches),
+        'total': totals['total'],
+        'draft': totals['draft'],
+        'pending': totals['pending'],
+        'approved': totals['approved'],
+        'processed': totals['processed'],
+        'completed': totals['completed'],
         'completed_amount': float(completed_amount),
         'completed_value': float(completed_amount),
         'completed_amount_display': f"MWK {completed_amount:,.0f}",
-        'rejected': qs.filter(status=Batch.Status.CANCELLED, rejection_type=Batch.RejectionType.FINAL).count(),
-        'deleted': qs.filter(status=Batch.Status.CANCELLED).count(),
-        'processing': qs.filter(status=Batch.Status.PROCESSING).count(),
+        'rejected': totals['rejected'],
+        'deleted': totals['deleted'],
+        'processing': totals['processing'],
         'total_value': float(total_value),
     }
