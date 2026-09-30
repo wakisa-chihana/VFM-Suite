@@ -1312,7 +1312,7 @@ def authoriseBatchTransaction(request):
     """Display batches for the approver to review and approve"""
     payload = get_authoriser_batch_payload(request.user, {'page': 1, 'per_page': 25})
     context = {
-        'batches_json': json.dumps(payload['batches'], cls=DjangoJSONEncoder),
+        'batches_json': payload['batches'],
         'pagination': payload['pagination'],
         'stats': payload['stats'],
         'payment_type_choices': Batch.PaymentType.choices,
