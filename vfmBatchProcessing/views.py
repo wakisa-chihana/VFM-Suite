@@ -1029,7 +1029,11 @@ def serialize_authoriser_batch(batch, user):
     else:
         my_action_status = 'pending-other'
 
-    approval_groups = batch.approval_groups.prefetch_related('members__user').order_by('group_order')
+    approval_groups = getattr(batch, '_prefetched_objects_cache', {}).get('approval_groups')
+    if approval_groups is None:
+        approval_groups = batch.approval_groups.prefetch_related('members__user').order_by('group_order')
+    else:
+        approval_groups = sorted(approval_groups, key=lambda group: group.group_order)
     authorizers = []
     total_approvers = 0
     approved_count = 0
@@ -1309,6 +1313,7 @@ def authoriseBatchTransaction(request):
     payload = get_authoriser_batch_payload(request.user, {'page': 1, 'per_page': 25})
     context = {
         'batches_json': json.dumps(payload['batches'], cls=DjangoJSONEncoder),
+        'pagination': payload['pagination'],
         'stats': payload['stats'],
         'payment_type_choices': Batch.PaymentType.choices,
         'has_batches': payload['has_batches'],

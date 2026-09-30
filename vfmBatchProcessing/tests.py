@@ -804,6 +804,50 @@ class BatchListVisibilityTests(TestCase):
         self.assertIn(str(other_batch.id), batch_ids)
 
 
+class AuthoriserBatchSerializationTests(TestCase):
+    def test_serialization_uses_prefetched_approval_groups_and_members(self):
+        approver = User.objects.create_user(
+            username='prefetched-approver',
+            email='prefetched-approver@example.com',
+            password='pass12345',
+        )
+        batches = []
+        for index in range(2):
+            batch = Batch.objects.create(
+                name=f'Pending batch {index}',
+                reference_number=f'BATCH-PREFETCH-{index}',
+                created_by=approver,
+                status=Batch.Status.PENDING_APPROVAL,
+            )
+            group = BatchApprovalGroup.objects.create(
+                batch=batch,
+                group_name='Approvers',
+                group_order=1,
+                required_approvals=1,
+                created_by=approver,
+            )
+            BatchApprovalMember.objects.create(approval_group=group, user=approver)
+            batches.append(batch)
+
+        with self.assertNumQueries(3):
+            loaded_batches = list(
+                Batch.objects.select_related('created_by')
+                .prefetch_related('approval_groups__members__user')
+                .filter(id__in=[batch.id for batch in batches])
+            )
+            payloads = []
+            for batch in loaded_batches:
+                batch._current_user_approval_members = [
+                    member
+                    for group in batch.approval_groups.all()
+                    for member in group.members.all()
+                ]
+                payloads.append(batch_views.serialize_authoriser_batch(batch, approver))
+
+        self.assertEqual(len(payloads), 2)
+        self.assertEqual(payloads[0]['approval_groups'][0]['members'][0]['name'], 'prefetched-approver')
+
+
 class BatchApprovalOtpNotificationTests(TestCase):
     def test_api_batch_request_otp_reports_failure_when_email_delivery_fails(self):
         creator = User.objects.create_user(

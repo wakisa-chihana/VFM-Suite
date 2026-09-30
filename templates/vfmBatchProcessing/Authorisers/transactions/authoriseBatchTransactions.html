@@ -1697,6 +1697,7 @@
   <div id="toast-container" role="status" aria-live="polite" aria-atomic="true"></div>
 
   {{ batches_json|json_script:"batches-data" }}
+  {{ pagination|json_script:"pagination-data" }}
 
   <!-- Confirmation Modal Template (hidden) -->
   <div id="confirmationModalTemplate" style="display: none;">
@@ -2005,6 +2006,8 @@
         const batchesScript = document.getElementById('batches-data');
         rawBatches = batchesScript ? JSON.parse(batchesScript.textContent || '[]') : [];
         if (!Array.isArray(rawBatches)) throw new Error('Initial batch payload was not an array.');
+        const paginationScript = document.getElementById('pagination-data');
+        if (paginationScript) pagination = JSON.parse(paginationScript.textContent || '{}');
       } catch (error) {
         console.error('Initial batch JSON parse failed:', error);
         rawBatches = [];
@@ -2074,8 +2077,8 @@
       // State Variables
       // ========================
       let currentView = 'table';
-      let currentPage = 1;
-      let rowsPerPage = 25;
+      let currentPage = pagination.page || 1;
+      let rowsPerPage = pagination.per_page || 25;
       let filteredBatches = [...allBatches];
       setBatchListUiState('loading');
 
@@ -3355,9 +3358,10 @@
       // ========================
       // Initial batch load
       // ========================
-      setBatchListUiState('loading');
-      refreshAuthoriserBatches({ preservePage: true });
+      window.__serverStatsLoaded = true;
+      setBatchListUiState('ready');
       switchView(window.matchMedia('(max-width: 767px)').matches ? 'grid' : 'table');
+      updateSortIndicators();
 
       // ========================
       // AUTH POPOVER
