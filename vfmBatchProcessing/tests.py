@@ -730,6 +730,42 @@ class GroupNotificationSettingsTests(TestCase):
 
 
 class BatchListVisibilityTests(TestCase):
+    def test_batch_list_prefetches_successful_result_amounts(self):
+        user = User.objects.create_user(
+            username='batch-list-results-user',
+            email='batch-list-results@example.com',
+            password='pass12345',
+        )
+        batches = [
+            Batch.objects.create(
+                name=f'Completed batch {index}',
+                reference_number=f'BATCH-COMPLETED-{index}',
+                created_by=user,
+                status=Batch.Status.COMPLETED,
+            )
+            for index in range(2)
+        ]
+        for index, batch in enumerate(batches):
+            BatchT24ResultRecord.objects.create(
+                batch=batch,
+                result_file_name='results.csv',
+                row_number=1,
+                raw_line='',
+                ft_id=f'FT-BATCH-LIST-{index}',
+                success=True,
+                credit_amount='125.50',
+            )
+
+        with self.assertNumQueries(3):
+            listed_batches = list(batch_services.get_batch_list_queryset(user, is_approver=False))
+            payloads = [
+                batch_services.serialize_batch_list_item(batch, requesting_user=user)
+                for batch in listed_batches
+            ]
+
+        amounts_by_id = {payload['id']: payload['total_amount'] for payload in payloads}
+        self.assertEqual(amounts_by_id, {str(batch.id): 125.5 for batch in batches})
+
     def test_non_approver_can_view_batches_created_by_other_users(self):
         creator = User.objects.create_user(
             username='creatoruser',
