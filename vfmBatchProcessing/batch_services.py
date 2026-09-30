@@ -66,9 +66,13 @@ def get_successful_t24_result_amount(batch: Batch) -> Decimal:
         return batch.total_amount or Decimal('0.00')
 
     total = Decimal('0.00')
-    for record in batch.t24_result_records.filter(success=True).only(
-        'credit_amount', 'amount_credited', 'loc_amt_credited', 'debit_amount', 'source_transaction__amount'
-    ).select_related('source_transaction'):
+    records = getattr(batch, '_successful_t24_result_records', None)
+    if records is None:
+        records = batch.t24_result_records.filter(success=True).only(
+            'batch_id', 'credit_amount', 'amount_credited', 'loc_amt_credited',
+            'debit_amount', 'source_transaction__amount',
+        ).select_related('source_transaction')
+    for record in records:
         total += (
             _parse_t24_amount(record.credit_amount)
             or _parse_t24_amount(record.amount_credited)
@@ -334,13 +338,21 @@ def get_batch_list_queryset(user, *, is_approver: bool):
         'approval_groups',
         queryset=BatchApprovalGroup.objects.prefetch_related(member_prefetch).order_by('group_order'),
     )
+    successful_result_prefetch = Prefetch(
+        't24_result_records',
+        queryset=BatchT24ResultRecord.objects.filter(success=True).only(
+            'batch_id', 'credit_amount', 'amount_credited', 'loc_amt_credited',
+            'debit_amount', 'source_transaction__amount',
+        ).select_related('source_transaction'),
+        to_attr='_successful_t24_result_records',
+    )
 
     # The batch transactions page should surface all batches, including ones created by other users.
     qs = Batch.objects.all()
 
     return qs.distinct().select_related('created_by').prefetch_related(
         approval_prefetch,
-        't24_submissions',
+        successful_result_prefetch,
     ).annotate(
         transaction_count=Count('transactions', distinct=True),
         approval_member_count=Count('approval_groups__members', distinct=True),
@@ -511,6 +523,7 @@ def serialize_batch_list_item(batch: Batch, *, requesting_user=None) -> Dict[str
         Batch.Status.DRAFT,
         Batch.Status.PENDING_APPROVAL,
     )
+    successful_amount = get_successful_t24_result_amount(batch)
     return {
         'id': str(batch.id),
         'name': batch.name,
@@ -520,10 +533,10 @@ def serialize_batch_list_item(batch: Batch, *, requesting_user=None) -> Dict[str
         'total_transactions': batch.total_transactions,
         'valid_transactions': batch.valid_transactions,
         'invalid_transactions': batch.invalid_transactions,
-        'total_amount': float(get_successful_t24_result_amount(batch)),
+        'total_amount': float(successful_amount),
         'batch_total_amount': float(batch.total_amount),
-        'completed_amount': float(get_successful_t24_result_amount(batch)),
-        'completed_success_amount': float(get_successful_t24_result_amount(batch)),
+        'completed_amount': float(successful_amount),
+        'completed_success_amount': float(successful_amount),
         'is_completed_batch': batch.status == Batch.Status.COMPLETED,
         'status': batch.status,
         'approval_groups': approval_groups,
