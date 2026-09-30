@@ -658,7 +658,7 @@ class BatchApprovalGroup(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     batch = models.ForeignKey(Batch, on_delete=models.CASCADE, related_name='approval_groups')
     group_order = models.PositiveIntegerField()
-    group_name  = models.CharField(max_length=100)
+    group_name = models.CharField(max_length=1000)
     is_automatic_roster = models.BooleanField(
         default=False,
         editable=False,

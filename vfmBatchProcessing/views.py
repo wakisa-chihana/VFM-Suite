@@ -1359,6 +1359,14 @@ def batch_transactions(request):
 # BATCH CREATION & DRAFT WORKFLOW (DATABASE-DRIVEN)
 # ============================================================
 
+def _fast_delete_batch(batch):
+    """Delete the large child tables with single SQL statements, then the batch."""
+    with transaction.atomic():
+        BatchT24ResultRecord.objects.filter(batch=batch)._raw_delete(BatchT24ResultRecord.objects.db)
+        BatchTransaction.objects.filter(batch=batch)._raw_delete(BatchTransaction.objects.db)
+        batch.delete()
+
+
 def _forbidden_for_approver(request):
     if is_batch_approver(request.user):
         return render(request, 'errors/403-error.html', status=403)
@@ -1737,7 +1745,7 @@ class BatchDeleteDraftView(View):
             },
             new_state={'deleted': True},
         )
-        batch.delete()
+        _fast_delete_batch(batch)
         broadcast_batch_update(deleted_id, 'Batch deleted')
         return JsonResponse({'success': True, 'message': 'Batch deleted'})
 
@@ -2331,7 +2339,7 @@ def api_batch_bulk_delete_drafts(request):
                     new_state={'deleted': True},
                 )
                 deleted_ids.append(str(batch.id))
-                batch.delete()
+                _fast_delete_batch(batch)
 
         for deleted_id in deleted_ids:
             broadcast_batch_update(deleted_id, 'Batch deleted', change='deleted')
