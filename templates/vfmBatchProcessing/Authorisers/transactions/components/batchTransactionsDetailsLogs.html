@@ -379,7 +379,7 @@ tr:hover .bdp-copy-btn, tr:focus-within .bdp-copy-btn { opacity: 1; }
             <th style="width:2.5rem;"></th>
           </tr>
         </thead>
-        <tbody>
+        <tbody data-results-body="all" aria-live="polite">
           {% for record in t24_result_records %}
           <tr data-result-row data-result-status="{% if record.success %}successful{% else %}failed{% endif %}"
               data-status="{% if record.success %}Successful{% else %}Failed{% endif %}" data-row="{{ record.row_number }}" data-ft="{{ record.ft_id|default:'—' }}"
@@ -434,7 +434,7 @@ tr:hover .bdp-copy-btn, tr:focus-within .bdp-copy-btn { opacity: 1; }
             <th class="text-right">Amount</th><th>Status</th><th>Date/Time</th><th style="width:2.5rem;"></th>
           </tr>
         </thead>
-        <tbody>
+        <tbody data-results-body="successful" aria-live="polite">
           {% for record in t24_success_records %}
           <tr data-result-row data-result-status="successful"
               data-status="Successful" data-row="{{ record.row_number }}" data-ft="{{ record.ft_id|default:'—' }}"
@@ -489,7 +489,7 @@ tr:hover .bdp-copy-btn, tr:focus-within .bdp-copy-btn { opacity: 1; }
             <th class="text-right">Amount</th><th>Status</th><th>Date/Time</th><th style="width:2.5rem;"></th>
           </tr>
         </thead>
-        <tbody>
+        <tbody data-results-body="errors" aria-live="polite">
           {% for record in t24_failed_records %}
           <tr data-result-row data-result-status="failed"
               data-status="Failed" data-row="{{ record.row_number }}" data-ft="{{ record.ft_id|default:'—' }}"
@@ -536,7 +536,7 @@ tr:hover .bdp-copy-btn, tr:focus-within .bdp-copy-btn { opacity: 1; }
   </div>
 
   <div id="content-raw" role="tabpanel" aria-labelledby="tab-raw" class="tab-content hidden">
-    <div class="bdp-scroll overflow-auto font-mono text-[11px] p-4" style="max-height: 700px; background:#141413; color:#c9c8c2;">
+    <div id="batchRawOutput" class="bdp-scroll overflow-auto font-mono text-[11px] p-4" style="max-height: 700px; background:#141413; color:#c9c8c2;">
       {% if latest_submission and latest_submission.results_content %}
         {% for line in latest_submission.results_content.splitlines|slice:":2000" %}
         <div class="flex px-1 py-0.5 -mx-1" style="transition:background 0.15s ease;" onmouseover="this.style.background='rgba(255,255,255,0.05)'" onmouseout="this.style.background='transparent'">
@@ -558,6 +558,125 @@ tr:hover .bdp-copy-btn, tr:focus-within .bdp-copy-btn { opacity: 1; }
 <script id="batchRecordsEndpoint" type="application/json">{"url": "{% url 'vfmBatchProcessing:api_batch_result_records' batch.id %}"}</script>
 
 <script>
+// Result records are deliberately fetched one page at a time.  Keeping only
+// the current tab/page in the DOM makes the view responsive for large batches.
+const batchResultPages = Object.create(null);
+const batchResultLoads = Object.create(null);
+
+function batchRecordsUrl(params = {}) {
+  const endpoint = document.getElementById('batchRecordsEndpoint');
+  let url = '';
+  try { url = JSON.parse(endpoint?.textContent || '{}').url || ''; } catch (_) {}
+  if (!url) return '';
+  const query = new URLSearchParams(params);
+  return `${url}?${query.toString()}`;
+}
+
+function renderResultRows(tab, records) {
+  const body = document.querySelector(`[data-results-body="${tab}"]`);
+  if (!body) return;
+  if (!records.length) {
+    const message = tab === 'successful' ? 'No successful T24 records found.' : tab === 'errors' ? 'No failed T24 records found.' : 'No T24 result records have been imported for this batch yet.';
+    body.innerHTML = `<tr><td colspan="8" class="py-10 text-center text-sm" style="color:#aaa9a4;">${message}</td></tr>`;
+    return;
+  }
+  body.innerHTML = records.map(record => {
+    const failed = !record.success;
+    const beneficiary = failed ? (record.error || record.beneficiary || '—') : (record.beneficiary || '—');
+    const searchable = [record.row, record.ft, beneficiary, record.account, record.amount, record.status, record.datetime].join(' ');
+    return `<tr data-result-row data-result-status="${failed ? 'failed' : 'successful'}" data-row="${escapeHtml(record.row)}" data-ft="${escapeHtml(record.ft)}" data-beneficiary="${escapeHtml(record.beneficiary)}" data-error="${escapeHtml(record.error)}" data-account="${escapeHtml(record.account)}" data-amount="${escapeHtml(record.amount)}" data-success="${record.success ? 'true' : 'false'}" data-datetime="${escapeHtml(record.datetime)}" data-result-search="${escapeHtml(searchable)}" class="animate-row" tabindex="0">
+      <td style="${failed ? 'color:#c02020;' : ''}font-family:ui-monospace,monospace;font-weight:600;">${escapeHtml(record.row)}</td>
+      <td><span style="font-family:ui-monospace,monospace;font-weight:600;${failed ? 'color:#c02020;' : ''}">${escapeHtml(record.ft)}</span></td>
+      <td><span style="${failed ? 'color:#c02020;font-style:italic;' : ''}">${escapeHtml(beneficiary)}</span></td>
+      <td><span style="font-family:ui-monospace,monospace;color:#888884;">${escapeHtml(record.account)}</span></td>
+      <td class="text-right" style="font-weight:700;color:#1a1a18;">${escapeHtml(record.amount)}</td>
+      <td><span class="bdp-pill ${failed ? 'bdp-pill-red' : 'bdp-pill-green'}">${failed ? '✕ Failed' : '✓ Success'}</span></td>
+      <td style="color:#aaa9a4;">${escapeHtml(record.datetime)}</td>
+      <td><button type="button" data-copy-record class="bdp-copy-btn" title="Copy row"><svg class="copy-icon" width="14" height="14" fill="none" stroke="#aaa9a4" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7h8M8 11h8M8 15h5"/></svg><svg class="check-icon hidden" width="14" height="14" fill="none" stroke="#1a7a4a" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg></button></td>
+    </tr>`;
+  }).join('');
+  applyBatchLogsSearch();
+}
+
+function renderResultPagination(tab, pagination) {
+  const panel = document.getElementById(`content-${tab}`);
+  if (!panel) return;
+  let target = panel.querySelector('[data-results-pagination]');
+  if (!target) {
+    target = document.createElement('div');
+    target.dataset.resultsPagination = tab;
+    target.className = 'flex items-center justify-between px-4 py-2 border-t border-zinc-200 dark:border-zinc-800 text-[11px]';
+    panel.appendChild(target);
+  }
+  if (pagination.pages <= 1) { target.innerHTML = ''; return; }
+  target.innerHTML = `<span style="color:#aaa9a4;">Showing ${pagination.start}–${pagination.end} of ${pagination.total} records</span><div class="flex items-center gap-1">${pagination.has_previous ? `<button type="button" data-result-page="${pagination.page - 1}" data-result-tab="${tab}" class="bdp-btn bdp-btn-ghost bdp-btn-sm">← Prev</button>` : ''}<span style="color:#888884;">Page ${pagination.page} / ${pagination.pages}</span>${pagination.has_next ? `<button type="button" data-result-page="${pagination.page + 1}" data-result-tab="${tab}" class="bdp-btn bdp-btn-ghost bdp-btn-sm">Next →</button>` : ''}</div>`;
+}
+
+async function loadResultPage(tab, page = 1) {
+  if (!['all', 'successful', 'errors'].includes(tab)) return;
+  batchResultLoads[tab]?.abort();
+  const controller = new AbortController();
+  batchResultLoads[tab] = controller;
+  const body = document.querySelector(`[data-results-body="${tab}"]`);
+  if (body) body.setAttribute('aria-busy', 'true');
+  try {
+    const status = tab === 'errors' ? 'failed' : tab;
+    const response = await fetch(batchRecordsUrl({ status, page, per_page: {{ result_page_size }} }), { headers: { Accept: 'application/json' }, credentials: 'same-origin', signal: controller.signal });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const payload = await response.json();
+    if (!payload.success) throw new Error(payload.error || 'Unable to load records');
+    batchResultPages[tab] = payload;
+    renderResultRows(tab, payload.records || []);
+    renderResultPagination(tab, payload.pagination);
+  } catch (error) {
+    if (error.name !== 'AbortError') {
+      if (body) body.innerHTML = '<tr><td colspan="8" class="py-10 text-center text-sm" style="color:#c02020;">Could not load records. Please try again.</td></tr>';
+      showBatchToast('Could not load records. Please try again.', 'error');
+    }
+  } finally {
+    if (body) body.removeAttribute('aria-busy');
+  }
+}
+
+async function loadRawPage(page = 1) {
+  const output = document.getElementById('batchRawOutput');
+  if (!output) return;
+  try {
+    const response = await fetch(batchRecordsUrl({ view: 'raw', page, per_page: 200 }), { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const payload = await response.json();
+    output.replaceChildren();
+    if (!payload.records?.length) {
+      output.textContent = 'No raw results file content has been saved for this batch.';
+    } else {
+      const fragment = document.createDocumentFragment();
+      payload.records.forEach(line => {
+        const row = document.createElement('div'); row.className = 'flex px-1 py-0.5 -mx-1';
+        const number = document.createElement('span'); number.className = 'select-none w-10 shrink-0'; number.style.color = '#54534d'; number.textContent = String(line.number).padStart(3, '0');
+        const text = document.createElement('span'); text.style.color = '#a3a29c'; text.textContent = line.text;
+        row.append(number, text); fragment.appendChild(row);
+      });
+      output.appendChild(fragment);
+    }
+    let pager = document.getElementById('batchRawPagination');
+    if (!pager) { pager = document.createElement('div'); pager.id = 'batchRawPagination'; pager.className = 'flex items-center justify-between px-4 py-2 text-[11px]'; output.insertAdjacentElement('afterend', pager); }
+    const p = payload.pagination;
+    pager.innerHTML = p.pages > 1 ? `<span style="color:#888884;">Lines ${p.start}–${p.end} of ${p.total}</span><div class="flex gap-1">${p.has_previous ? `<button type="button" data-raw-page="${p.page - 1}" class="bdp-btn bdp-btn-ghost bdp-btn-sm">← Prev</button>` : ''}<span style="color:#888884;">Page ${p.page} / ${p.pages}</span>${p.has_next ? `<button type="button" data-raw-page="${p.page + 1}" class="bdp-btn bdp-btn-ghost bdp-btn-sm">Next →</button>` : ''}</div>` : '';
+  } catch (_) { output.textContent = 'Could not load raw output. Please try again.'; }
+}
+
+document.addEventListener('click', event => {
+  const pageButton = event.target.closest('[data-result-page]');
+  if (pageButton) { loadResultPage(pageButton.dataset.resultTab, Number(pageButton.dataset.resultPage)); return; }
+  const rawButton = event.target.closest('[data-raw-page]');
+  if (rawButton) { loadRawPage(Number(rawButton.dataset.rawPage)); return; }
+  const copyButton = event.target.closest('[data-copy-record]');
+  if (copyButton) { event.stopPropagation(); const row = copyButton.closest('[data-result-row]'); copyRow(copyButton, [row.dataset.row, row.dataset.ft, row.dataset.beneficiary || row.dataset.error, row.dataset.account, row.dataset.amount, row.dataset.success === 'true' ? 'Success' : 'Failed'].join(' | ')); return; }
+  const row = event.target.closest('[data-result-row]');
+  if (row && !event.target.closest('button')) openRecordDetail(row);
+});
+document.addEventListener('keydown', event => { if (event.key === 'Enter' && event.target.matches('[data-result-row]')) openRecordDetail(event.target); });
+
 let batchLogsSearchTerm = '';
 let batchFilterTokens = [];
 let currentRecordDetail = null;
@@ -928,6 +1047,8 @@ document.addEventListener('keydown', function(e) {
 });
 
 function switchTab(tab) {
+  if (tab === 'raw') loadRawPage();
+  else if (!batchResultPages[tab]) loadResultPage(tab, 1);
   document.querySelectorAll('.tab-content').forEach(el => {
     el.style.opacity = '0';
     el.style.transform = 'translateY(8px)';
@@ -966,24 +1087,17 @@ function copyRow(button, text) {
   }).catch(err => console.error('Failed to copy: ', err));
 }
 
-let __batchRecordsCache = null;
-
 async function getBatchRecords() {
-  if (__batchRecordsCache) return __batchRecordsCache;
-  const endpointEl = document.getElementById('batchRecordsEndpoint');
-  let url = '';
-  try { url = JSON.parse(endpointEl?.textContent || '{}').url || ''; } catch (_) {}
-  if (!url) return [];
-  try {
-    const res = await fetch(url, { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' });
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    const data = await res.json();
-    __batchRecordsCache = Array.isArray(data) ? data : [];
-    return __batchRecordsCache;
-  } catch (error) {
-    console.error('Failed to load batch records:', error);
-    showBatchToast('Could not load records. Please try again.', 'error');
-    return [];
+  const records = [];
+  let page = 1;
+  while (true) {
+    const response = await fetch(batchRecordsUrl({ status: 'all', page, per_page: {{ result_page_size }} }), { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const payload = await response.json();
+    if (!payload.success) throw new Error(payload.error || 'Unable to load records');
+    records.push(...(payload.records || []));
+    if (!payload.pagination?.has_next) return records;
+    page += 1;
   }
 }
 
@@ -1009,14 +1123,18 @@ function recordsToDelimited(records) {
 }
 
 async function downloadTableAsExcel(type) {
-  const allRecords = await getBatchRecords();
+  let allRecords;
+  try { allRecords = await getBatchRecords(); }
+  catch (_) { showBatchToast('Could not load records for download.', 'error'); return; }
   const records = allRecords.filter(record => type === 'successful' ? record.status === 'Success' : record.status === 'Failed');
   if (!records.length) { showBatchToast(`No ${type === 'successful' ? 'successful' : 'failed'} records available to download.`, 'warning'); return; }
   triggerTextDownload(batchFileBaseName(`${type}_records.xls`), recordsToDelimited(records), 'application/vnd.ms-excel;charset=utf-8');
 }
 
 async function downloadLogsTxt() {
-  const records = await getBatchRecords();
+  let records;
+  try { records = await getBatchRecords(); }
+  catch (_) { showBatchToast('Could not load records for download.', 'error'); return; }
   const lines = [
     'BATCH PROCESSING LOGS - {{ batch.reference_number|escapejs }}',
     '{{ batch.name|escapejs }}',
@@ -1100,7 +1218,9 @@ function showBatchToast(message, type = 'success', timeout = 3500) {
 }
 
 async function copyAllRecords() {
-  const records = await getBatchRecords();
+  let records;
+  try { records = await getBatchRecords(); }
+  catch (_) { showBatchToast('Could not load records to copy.', 'error'); return; }
   const allData = [
     'BATCH PROCESSING LOGS - {{ batch.reference_number|escapejs }}',
     '{{ batch.name|escapejs }}',
@@ -1116,6 +1236,8 @@ async function copyAllRecords() {
 document.addEventListener('DOMContentLoaded', function() {
   const activeTab = document.getElementById('content-all');
   if (activeTab) { activeTab.style.opacity = '1'; activeTab.style.transform = 'translateY(0)'; }
+
+  loadResultPage('all', 1);
 
   const filterInput = document.getElementById('batchFilterInput');
   const suggestionsEl = document.getElementById('batchFilterSuggestions');

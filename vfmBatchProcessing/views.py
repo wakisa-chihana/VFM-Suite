@@ -14,7 +14,7 @@ from functools import wraps
 from django.shortcuts import render, get_object_or_404, redirect
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
-from django.http import HttpResponse, JsonResponse, HttpResponseForbidden, StreamingHttpResponse
+from django.http import HttpResponse, JsonResponse, HttpResponseForbidden
 from django.core.cache import cache
 from django.contrib.auth.decorators import login_required
 from django.db.models import Count, Prefetch, Q, Sum, Max, Case, When, Value, BooleanField
@@ -1877,6 +1877,7 @@ def batch_transaction_details(request, batch_id):
 
 
 RESULT_LOGS_PAGE_SIZE = 100
+RESULT_LOGS_MAX_PAGE_SIZE = 250
 
 
 def _paginate(qs, page_number, per_page=RESULT_LOGS_PAGE_SIZE):
@@ -1888,24 +1889,14 @@ def _paginate(qs, page_number, per_page=RESULT_LOGS_PAGE_SIZE):
 
 
 def _get_batch_result_logs_context(batch, request=None):
-    per_page = RESULT_LOGS_PAGE_SIZE
-    if request is not None:
-        try:
-            per_page = min(500, max(25, int(request.GET.get('per_page', RESULT_LOGS_PAGE_SIZE))))
-        except (TypeError, ValueError):
-            per_page = RESULT_LOGS_PAGE_SIZE
-
-    # Only fetch columns the template needs — critical for large batches.
+    # This context deliberately contains aggregates only.  Record pages are
+    # requested by the browser on demand, so a batch with thousands of rows
+    # does not generate three large tables (all/successful/failed) on load.
     base_qs = (
         batch.t24_result_records
-        .select_related('submission', 'source_transaction')
         .only(
-            'id', 'batch_id', 'row_number', 'ft_id', 'cr_full_name', 'error_message',
-            'credit_acct_no', 'debit_acct_no', 'debit_amount', 'amount_credited',
-            'loc_amt_debited', 'success', 'status', 'created_at',
-            'submission_id', 'source_transaction_id',
+            'id', 'debit_amount', 'loc_amt_debited', 'success',
         )
-        .order_by('row_number')
     )
 
     # Cheap SQL-level aggregates — no Python list of all rows.
@@ -1927,31 +1918,18 @@ def _get_batch_result_logs_context(batch, request=None):
         except Exception:
             pass
 
-    latest_submission = (
-        batch.t24_submissions
-        .only('id', 'created_at', 'results_filename', 'results_content')
-        .order_by('-created_at')
-        .first()
-    )
-
-    page_all = _paginate(base_qs, request.GET.get('page_all', 1) if request else 1, per_page)
-    page_success = _paginate(base_qs.filter(success=True), request.GET.get('page_success', 1) if request else 1, per_page)
-    page_failed = _paginate(base_qs.filter(success=False), request.GET.get('page_failed', 1) if request else 1, per_page)
-
     return {
         'batch': batch,
-        'latest_submission': latest_submission,
-        't24_result_page': page_all,
-        't24_success_page': page_success,
-        't24_failed_page': page_failed,
-        't24_result_records': page_all.object_list,
-        't24_success_records': page_success.object_list,
-        't24_failed_records': page_failed.object_list,
+        # Kept as empty values for backwards-compatible template fallbacks.
+        # The AJAX endpoint below is the single source of record pages.
+        't24_result_records': (),
+        't24_success_records': (),
+        't24_failed_records': (),
         'result_total': result_total,
         'result_successful': result_successful,
         'result_failed': result_failed,
         'result_total_amount': total_amount,
-        'result_page_size': per_page,
+        'result_page_size': RESULT_LOGS_PAGE_SIZE,
     }
 
 
@@ -1980,42 +1958,94 @@ def batch_transaction_details_logs(request, batch_id):
 
 
 @login_required
+@require_GET
 def api_batch_result_records(request, batch_id):
-    """Stream all T24 result records for a batch as a JSON array."""
+    """Return one small result-log page, including optional raw-output pages."""
     batch = get_object_or_404(Batch, id=batch_id)
     if not is_batch_approver(request.user) and batch.created_by != request.user:
         return JsonResponse({'success': False, 'error': 'Forbidden'}, status=403)
 
-    def stream():
-        qs = (
-            batch.t24_result_records
-            .only(
-                'row_number', 'ft_id', 'cr_full_name', 'error_message',
-                'credit_acct_no', 'debit_amount', 'amount_credited',
-                'success', 'created_at',
-            )
-            .order_by('row_number')
+    try:
+        per_page = min(
+            RESULT_LOGS_MAX_PAGE_SIZE,
+            max(25, int(request.GET.get('per_page', RESULT_LOGS_PAGE_SIZE))),
         )
-        yield '['
-        first = True
-        for r in qs.iterator(chunk_size=1000):
-            if not first:
-                yield ','
-            first = False
-            amount = f"MWK {r.debit_amount}" if r.debit_amount else (r.amount_credited or '—')
-            dt = timezone.localtime(r.created_at).strftime('%d %b %Y %H:%M') if r.created_at else ''
-            yield json.dumps({
-                'row': r.row_number,
-                'ft': r.ft_id or '—',
-                'beneficiary': r.cr_full_name or r.error_message or '—',
-                'account': r.credit_acct_no or '—',
-                'amount': amount,
-                'status': 'Success' if r.success else 'Failed',
-                'datetime': dt,
-            })
-        yield ']'
+    except (TypeError, ValueError):
+        per_page = RESULT_LOGS_PAGE_SIZE
 
-    return StreamingHttpResponse(stream(), content_type='application/json')
+    try:
+        requested_page = max(1, int(request.GET.get('page', 1)))
+    except (TypeError, ValueError):
+        requested_page = 1
+
+    if request.GET.get('view') == 'raw':
+        # Raw file text is intentionally loaded only after its tab is opened;
+        # this prevents a very large result file from becoming thousands of DOM
+        # nodes during the main page render.
+        raw_content = (
+            batch.t24_submissions.order_by('-created_at')
+            .values_list('results_content', flat=True)
+            .first()
+            or ''
+        )
+        line_count = raw_content.count('\n') + (1 if raw_content else 0)
+        page_count = max(1, (line_count + per_page - 1) // per_page)
+        page = min(requested_page, page_count)
+        start = (page - 1) * per_page
+        lines = []
+        for line_number, line in enumerate(io.StringIO(raw_content), start=1):
+            if line_number <= start:
+                continue
+            if len(lines) >= per_page:
+                break
+            lines.append({'number': line_number, 'text': line.rstrip('\r\n')})
+        return JsonResponse({'success': True, 'records': lines, 'pagination': {
+            'page': page, 'pages': page_count, 'total': line_count,
+            'start': start + 1 if lines else 0,
+            'end': start + len(lines), 'has_previous': page > 1,
+            'has_next': page < page_count, 'per_page': per_page,
+        }})
+
+    status = request.GET.get('status', 'all').lower()
+    if status not in {'all', 'successful', 'failed'}:
+        return JsonResponse({'success': False, 'error': 'Invalid status filter.'}, status=400)
+
+    records_qs = batch.t24_result_records.only(
+        'row_number', 'ft_id', 'cr_full_name', 'error_message',
+        'credit_acct_no', 'debit_amount', 'amount_credited',
+        'success', 'status', 'created_at',
+    ).order_by('row_number')
+    if status == 'successful':
+        records_qs = records_qs.filter(success=True)
+    elif status == 'failed':
+        records_qs = records_qs.filter(success=False)
+
+    result_page = _paginate(records_qs, requested_page, per_page)
+    records = []
+    for record in result_page.object_list:
+        amount = f"MWK {record.debit_amount}" if record.debit_amount else (record.amount_credited or '—')
+        records.append({
+            'row': record.row_number,
+            'ft': record.ft_id or '—',
+            'beneficiary': record.cr_full_name or record.error_message or '—',
+            'error': record.error_message or '',
+            'account': record.credit_acct_no or '—',
+            'amount': amount,
+            'success': record.success,
+            'status': 'Success' if record.success else 'Failed',
+            'datetime': timezone.localtime(record.created_at).strftime('%d %b %Y %H:%M') if record.created_at else '',
+        })
+
+    return JsonResponse({'success': True, 'records': records, 'pagination': {
+        'page': result_page.number,
+        'pages': result_page.paginator.num_pages,
+        'total': result_page.paginator.count,
+        'start': result_page.start_index() if result_page.paginator.count else 0,
+        'end': result_page.end_index() if result_page.paginator.count else 0,
+        'has_previous': result_page.has_previous(),
+        'has_next': result_page.has_next(),
+        'per_page': per_page,
+    }})
 
 
 @login_required

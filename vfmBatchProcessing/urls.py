@@ -59,6 +59,7 @@ urlpatterns = [
     path('api/batches/<uuid:batch_id>/reject/', views.api_batch_reject, name='api_batch_reject'),
     path('api/batches/<uuid:batch_id>/request-otp/', views.api_batch_request_otp, name='api_batch_request_otp'),
     path('api/batches/<uuid:batch_id>/verify-otp/', views.api_batch_verify_otp, name='api_batch_verify_otp'),
+    path('api/batches/<uuid:batch_id>/result-records/', views.api_batch_result_records, name='api_batch_result_records'),
     path('api/approvers/', views.api_approvers_list, name='api_approvers_list'),
 
     # Legacy detail routes (mock views)

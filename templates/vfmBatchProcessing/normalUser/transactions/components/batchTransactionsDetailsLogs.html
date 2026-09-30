@@ -1,5 +1,5 @@
 {% extends "vfmBatchProcessing/normalUser/includes/base.html" %}
-{% load humanize %}
+{% load humanize l10n %}
 
 {% block title %}Batch Processing Results - {{ batch.reference_number }}{% endblock %}
 
@@ -96,7 +96,7 @@
 .bdp-btn-red { background: linear-gradient(to bottom, #ef4444, #dc2626); color: #fff; border: 1px solid #b91c1c; box-shadow: 0 2px 4px rgba(220,38,38,0.25), inset 0 1px 0 rgba(255,255,255,0.2); }
 .bdp-btn-red:hover { filter: brightness(1.08); transform: translateY(-1px); }
 
-.bdp-icon-btn { display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; flex-shrink: 0; border: 1px solid #e2e1dc; border-radius: 7px; background: linear-gradient(to bottom, #ffffff, #faf9f7); color: #6b6b67; transition: all 0.15s cubic-bezier(0.16, 1, 0.3, 1); text-decoration: none; }
+.bdp-icon-btn { display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; flex-shrink: 0; border: 1px solid #e2e1dc; border-radius: 7px; background: linear-gradient(to bottom, #ffffff, #faf9f7); color: #6b6b67; transition: all 0.15s cubic-bezier(0.16, 1, 0.3, 1); text-decoration: none; cursor: pointer; }
 .bdp-icon-btn svg { width: 13px; height: 13px; }
 .dark .bdp-icon-btn { background: linear-gradient(to bottom, #1e1e1c, #181817); border-color: #333330; color: #999994; }
 .bdp-icon-btn:hover { background: linear-gradient(to bottom, #f0ede8, #e8e5df); color: #1a1a18; border-color: #ccc; transform: translateY(-1px); box-shadow: 0 2px 6px rgba(0,0,0,0.08); }
@@ -111,7 +111,7 @@
 .dark .bdp-ref { background: #1e1e1c; color: #999994; }
 
 /* ── Dropdown ── */
-.bdp-dropdown { background: #ffffff; border: 1px solid #e2e1dc; border-radius: 10px; box-shadow: 0 12px 32px rgba(0,0,0,0.12), 0 1px 0 rgba(0,0,0,0.02); overflow: hidden; }
+.bdp-dropdown { background: #ffffff; border: 1px solid #e2e1dc; border-radius: 10px; box-shadow: 0 12px 32px rgba(0,0,0,0.12), 0 1px 0 rgba(0,0,0,0.02); overflow: hidden; z-index: 9999; }
 .dark .bdp-dropdown { background: #1a1a18; border-color: #333330; box-shadow: 0 12px 32px rgba(0,0,0,0.4); }
 .bdp-dropdown-item { display: flex; align-items: center; gap: 8px; padding: 9px 14px; font-size: 11.5px; color: #333330; transition: background 0.12s ease; text-decoration: none; width: 100%; text-align: left; background: none; border: none; cursor: pointer; font-family: inherit; }
 .dark .bdp-dropdown-item { color: #d4d4d0; }
@@ -147,6 +147,7 @@
 .dark .bdp-tbl tbody tr[data-result-status="failed"] td { border-top-color: #3b1111; }
 .bdp-tbl tbody tr[data-result-status="successful"] td { border-top-color: #cdf0dd; }
 .dark .bdp-tbl tbody tr[data-result-status="successful"] td { border-top-color: #0c3323; }
+.bdp-tbl tbody tr.bdp-static-row { cursor: default; }
 
 .bdp-copy-btn { opacity: 0; transition: all 0.15s cubic-bezier(0.16,1,0.3,1); display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 7px; background: none; border: none; cursor: pointer; }
 tr:hover .bdp-copy-btn, tr:focus-within .bdp-copy-btn { opacity: 1; }
@@ -199,7 +200,6 @@ tr:hover .bdp-copy-btn, tr:focus-within .bdp-copy-btn { opacity: 1; }
 .bdp-skeleton-row { display: flex; align-items: center; gap: 18px; padding: 12px 0; border-top: 1px solid #f5f4f1; }
 .dark .bdp-skeleton-row { border-color: #1e1e1c; }
 .bdp-skeleton-row:first-child { border-top: none; }
-.bdp-skeleton-bar { height: 11px; }
 .bdp-fade-swap { transition: opacity 160ms ease, transform 160ms ease; }
 .bdp-fade-swap.is-swapping { opacity: 0; transform: translateY(4px); }
 
@@ -217,6 +217,10 @@ tr:hover .bdp-copy-btn, tr:focus-within .bdp-copy-btn { opacity: 1; }
 /* Focus-trap visibility inside modal */
 .bdp-modal :focus-visible { outline: 2px solid #ea580c; outline-offset: 2px; border-radius: 4px; }
 
+/* Pagination bar */
+.bdp-pager { display: flex; align-items: center; justify-content: space-between; padding: 8px 16px; border-top: 1px solid #e8e7e2; font-size: 11px; }
+.dark .bdp-pager { border-color: #2a2a27; }
+
 @media print {
   body { background: white; }
   .no-print, .animate-panel-run, .animate-element-run { animation: none !important; }
@@ -227,13 +231,13 @@ tr:hover .bdp-copy-btn, tr:focus-within .bdp-copy-btn { opacity: 1; }
 }
 </style>
 
-<!-- ═══ LIVE REGION TOAST (persistent for reliable screen-reader announcements) ═══ -->
+<!-- ═══ LIVE REGION TOAST ═══ -->
 <div id="batchToastLive" class="bdp-toast" style="display:none;" role="status" aria-live="polite" aria-atomic="true"></div>
 
 <!-- ═══ TOP BAR ═══ -->
 <div class="animate-element-run [animation-delay:50ms] relative z-50 flex items-center justify-between mb-4 flex-wrap gap-3">
   <div class="flex items-center gap-3">
-    <a href="{% url 'vfmBatchProcessing:batch_transaction_details' batch.id %}" class="bdp-icon-btn">
+    <a href="{% url 'vfmBatchProcessing:batch_transaction_details' batch.id %}" class="bdp-icon-btn" aria-label="Back to batch details" title="Back">
       <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18"/></svg>
     </a>
     <div>
@@ -247,10 +251,10 @@ tr:hover .bdp-copy-btn, tr:focus-within .bdp-copy-btn { opacity: 1; }
       <span>Actions</span>
       <svg id="batchActionsChevron" class="transition-transform duration-150" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5"/></svg>
     </button>
-    <div id="batchActionsMenu" class="hidden fixed z-9999 w-56 bdp-dropdown py-1">
+    <div id="batchActionsMenu" class="hidden fixed w-56 bdp-dropdown py-1" style="z-index:9999;">
       <button type="button" onclick="copyAllRecords(); closeActionsDropdown();" class="bdp-dropdown-item">Copy all records</button>
-      <button type="button" onclick="downloadTableAsExcel('successful'); closeActionsDropdown();" class="bdp-dropdown-item green">Download successful Excel</button>
-      <button type="button" onclick="downloadTableAsExcel('failed'); closeActionsDropdown();" class="bdp-dropdown-item red">Download failed Excel</button>
+      <button type="button" onclick="downloadTableAsExcel('successful'); closeActionsDropdown();" class="bdp-dropdown-item green">Download successful Excel (CSV)</button>
+      <button type="button" onclick="downloadTableAsExcel('failed'); closeActionsDropdown();" class="bdp-dropdown-item red">Download failed Excel (CSV)</button>
       <button type="button" onclick="downloadLogsTxt(); closeActionsDropdown();" class="bdp-dropdown-item">Download logs TXT</button>
     </div>
   </div>
@@ -294,32 +298,32 @@ tr:hover .bdp-copy-btn, tr:focus-within .bdp-copy-btn { opacity: 1; }
         <svg id="recordDetailIconSvg" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg>
       </div>
       <div class="flex-1 min-w-0">
-        <div class="text-[12px] font-bold" style="color:#1a1a18;" id="recordDetailTitle">Record #—</div>
+        <div class="text-[12px] font-bold bdp-value" id="recordDetailTitle">Record #—</div>
         <div class="text-[10px] mt-0.5" style="color:#aaa9a4;" id="recordDetailSubtitle">FT Reference —</div>
       </div>
       <div class="flex items-center gap-1">
-        <button onclick="navigateRecordDetail(-1)" id="recordDetailPrevBtn" class="bdp-modal-nav-btn" title="Previous record (Up arrow)" aria-label="Previous record">
+        <button type="button" onclick="navigateRecordDetail(-1)" id="recordDetailPrevBtn" class="bdp-modal-nav-btn" title="Previous record (Up arrow)" aria-label="Previous record">
           <svg fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 15.75 7.5-7.5 7.5 7.5"/></svg>
         </button>
-        <button onclick="navigateRecordDetail(1)" id="recordDetailNextBtn" class="bdp-modal-nav-btn" title="Next record (Down arrow)" aria-label="Next record">
+        <button type="button" onclick="navigateRecordDetail(1)" id="recordDetailNextBtn" class="bdp-modal-nav-btn" title="Next record (Down arrow)" aria-label="Next record">
           <svg fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5"/></svg>
         </button>
-        <button onclick="closeRecordDetail()" id="recordDetailCloseBtn" class="bdp-icon-btn" style="width:26px;height:26px;margin-left:4px;" aria-label="Close">
+        <button type="button" onclick="closeRecordDetail()" id="recordDetailCloseBtn" class="bdp-icon-btn" style="width:26px;height:26px;margin-left:4px;" aria-label="Close">
           <svg width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
         </button>
       </div>
     </div>
     <div class="bdp-modal-body bdp-scroll bdp-fade-swap" id="recordDetailBody">
-      <!-- populated by openRecordDetail() -->
+      <!-- populated by renderRecordDetail() -->
     </div>
     <div class="bdp-modal-footer">
       <span class="bdp-modal-hint"><span class="bdp-kbd">↑</span><span class="bdp-kbd">↓</span> to browse records</span>
       <div class="flex items-center gap-2">
-        <button onclick="copyRecordDetail()" class="bdp-btn bdp-btn-ghost">
+        <button type="button" onclick="copyRecordDetail()" class="bdp-btn bdp-btn-ghost">
           <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7h8M8 11h8M8 15h5"/></svg>
           Copy Details
         </button>
-        <button onclick="closeRecordDetail()" class="bdp-btn bdp-btn-orange">Close</button>
+        <button type="button" onclick="closeRecordDetail()" class="bdp-btn bdp-btn-orange">Close</button>
       </div>
     </div>
   </div>
@@ -329,227 +333,243 @@ tr:hover .bdp-copy-btn, tr:focus-within .bdp-copy-btn { opacity: 1; }
 <div class="animate-panel-run bdp-card" style="border:none;box-shadow:none;position:relative;">
   <div id="resultsSkeletonOverlay" class="bdp-skeleton-wrap" style="border-radius:12px;">
     <div class="bdp-skeleton" style="height:38px;width:100%;margin-bottom:10px;border-radius:8px;"></div>
-    <div class="bdp-skeleton-row"><div class="bdp-skeleton" style="height:11px;width:6%;"></div><div class="bdp-skeleton" style="height:11px;width:14%;"></div><div class="bdp-skeleton" style="height:11px;width:22%;"></div><div class="bdp-skeleton" style="height:11px;width:16%;"></div><div class="bdp-skeleton" style="height:11px;width:12%;margin-left:auto;"></div></div>
-    {% for _ in "12345678" %}
+    {% for i in "123456789" %}
     <div class="bdp-skeleton-row"><div class="bdp-skeleton" style="height:11px;width:6%;"></div><div class="bdp-skeleton" style="height:11px;width:16%;"></div><div class="bdp-skeleton" style="height:11px;width:26%;"></div><div class="bdp-skeleton" style="height:11px;width:14%;"></div><div class="bdp-skeleton" style="height:11px;width:10%;margin-left:auto;"></div></div>
     {% endfor %}
   </div>
+
   <div id="resultsRealContent" style="opacity:0;transition:opacity 280ms ease-out;">
-  <div class="bdp-tabs-bar" role="tablist" aria-label="Batch result tabs">
-    <div class="flex items-center px-3">
-      <button onclick="switchTab('all')" id="tab-all" role="tab" aria-selected="true" aria-controls="content-all" class="bdp-tab-btn active">All Records <span class="bdp-pill bdp-pill-zinc tab-count">{{ result_total|default:0 }}</span></button>
-      <button onclick="switchTab('successful')" id="tab-successful" role="tab" aria-selected="false" aria-controls="content-successful" class="bdp-tab-btn">Successful <span class="bdp-pill bdp-pill-green tab-count">{{ result_successful|default:0 }}</span></button>
-      <button onclick="switchTab('errors')" id="tab-errors" role="tab" aria-selected="false" aria-controls="content-errors" class="bdp-tab-btn">Failed <span class="bdp-pill bdp-pill-red tab-count">{{ result_failed|default:0 }}</span></button>
-      <button onclick="switchTab('raw')" id="tab-raw" role="tab" aria-selected="false" aria-controls="content-raw" class="bdp-tab-btn">Raw Output <span class="bdp-pill bdp-pill-zinc tab-count">{{ result_total|default:0 }}</span></button>
-    </div>
-  </div>
-
-  <div id="content-all" role="tabpanel" class="tab-content">
-    <div class="bdp-scroll overflow-auto" style="max-height: 700px;">
-      <table class="bdp-tbl">
-        <thead>
-          <tr>
-            <th style="width:2.5rem;">#</th>
-            <th>FT Reference</th>
-            <th>Beneficiary</th>
-            <th>Account No</th>
-            <th class="text-right">Amount</th>
-            <th>Status</th>
-            <th>Date/Time</th>
-            <th style="width:2.5rem;"></th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for record in t24_result_records %}
-          <tr data-result-row data-result-status="{% if record.success %}successful{% else %}failed{% endif %}"
-              data-row="{{ record.row_number }}" data-ft="{{ record.ft_id|default:'—' }}"
-              data-beneficiary="{{ record.cr_full_name|default:'' }}" data-error="{{ record.error_message|default:'' }}"
-              data-account="{{ record.credit_acct_no|default:'—' }}"
-              data-amount="{% if record.debit_amount %}MWK {{ record.debit_amount }}{% elif record.amount_credited %}{{ record.amount_credited }}{% else %}—{% endif %}"
-              data-success="{{ record.success|yesno:'true,false' }}" data-datetime="{{ record.created_at|date:'d M Y H:i' }}"
-              data-result-search="{{ record.row_number|escape }} {{ record.ft_id|default:''|escape }} {{ record.cr_full_name|default:''|escape }} {{ record.error_message|default:''|escape }} {{ record.credit_acct_no|default:''|escape }} {{ record.debit_amount|default:''|escape }} {{ record.amount_credited|default:''|escape }} {{ record.status|default:''|escape }} {{ record.created_at|date:'d M Y H:i'|escape }}"
-              class="animate-row" tabindex="0" onclick="openRecordDetail(this)" onkeydown="if(event.key==='Enter'){openRecordDetail(this)}">
-            <td style="{% if not record.success %}color:#c02020;{% endif %}font-family:ui-monospace,monospace;font-weight:600;">{{ record.row_number }}</td>
-            <td><span style="font-family:ui-monospace,monospace;font-weight:600;{% if not record.success %}color:#c02020;{% endif %}">{{ record.ft_id|default:'—' }}</span></td>
-            <td><span style="{% if not record.success %}color:#c02020;font-style:italic;{% endif %}">{{ record.cr_full_name|default:record.error_message|default:'—'|truncatechars:60 }}</span></td>
-            <td><span style="font-family:ui-monospace,monospace;color:#888884;">{{ record.credit_acct_no|default:'—' }}</span></td>
-            <td class="text-right" style="font-weight:700;color:#1a1a18;">{% if record.debit_amount %}MWK {{ record.debit_amount }}{% elif record.amount_credited %}{{ record.amount_credited }}{% else %}—{% endif %}</td>
-            <td>{% if record.success %}<span class="bdp-pill bdp-pill-green">✓ Success</span>{% else %}<span class="bdp-pill bdp-pill-red">✕ Failed</span>{% endif %}</td>
-            <td style="color:#aaa9a4;">{{ record.created_at|date:'d M Y H:i' }}</td>
-            <td>
-              <button onclick="event.stopPropagation(); copyRow(this, '{{ record.row_number }} | {{ record.ft_id|escapejs }} | {{ record.cr_full_name|default:record.error_message|escapejs }} | {{ record.credit_acct_no|escapejs }} | {{ record.debit_amount|escapejs }} | {{ record.status|escapejs }}')" class="bdp-copy-btn" title="Copy row">
-                <svg class="copy-icon" width="14" height="14" fill="none" stroke="#aaa9a4" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7h8M8 11h8M8 15h5"/></svg>
-                <svg class="check-icon hidden" width="14" height="14" fill="none" stroke="#1a7a4a" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg>
-              </button>
-            </td>
-          </tr>
-          {% empty %}
-          <tr><td colspan="8" class="py-10 text-center text-sm" style="color:#aaa9a4;">No T24 result records have been imported for this batch yet.</td></tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-    {% if t24_result_page.paginator.num_pages > 1 %}
-    <div class="flex items-center justify-between px-4 py-2 border-t border-zinc-200 dark:border-zinc-800 text-[11px]">
-      <span style="color:#aaa9a4;">Showing {{ t24_result_page.start_index }}–{{ t24_result_page.end_index }} of {{ result_total }} records</span>
-      <div class="flex items-center gap-1">
-        {% if t24_result_page.has_previous %}
-        <a href="?page_all={{ t24_result_page.previous_page_number }}#all" class="bdp-btn bdp-btn-ghost bdp-btn-sm">← Prev</a>
-        {% endif %}
-        <span style="color:#888884;">Page {{ t24_result_page.number }} / {{ t24_result_page.paginator.num_pages }}</span>
-        {% if t24_result_page.has_next %}
-        <a href="?page_all={{ t24_result_page.next_page_number }}#all" class="bdp-btn bdp-btn-ghost bdp-btn-sm">Next →</a>
-        {% endif %}
+    <div class="bdp-tabs-bar" role="tablist" aria-label="Batch result tabs">
+      <div class="flex items-center px-3 overflow-x-auto">
+        <button type="button" onclick="switchTab('all')" id="tab-all" role="tab" aria-selected="true" aria-controls="content-all" class="bdp-tab-btn active">All Records <span class="bdp-pill bdp-pill-zinc tab-count">{{ result_total|default:0 }}</span></button>
+        <button type="button" onclick="switchTab('successful')" id="tab-successful" role="tab" aria-selected="false" aria-controls="content-successful" class="bdp-tab-btn">Successful <span class="bdp-pill bdp-pill-green tab-count">{{ result_successful|default:0 }}</span></button>
+        <button type="button" onclick="switchTab('errors')" id="tab-errors" role="tab" aria-selected="false" aria-controls="content-errors" class="bdp-tab-btn">Failed <span class="bdp-pill bdp-pill-red tab-count">{{ result_failed|default:0 }}</span></button>
+        <button type="button" onclick="switchTab('raw')" id="tab-raw" role="tab" aria-selected="false" aria-controls="content-raw" class="bdp-tab-btn">Raw Output <span class="bdp-pill bdp-pill-zinc tab-count">{{ result_total|default:0 }}</span></button>
       </div>
     </div>
-    {% endif %}
-  </div>
 
-  <div id="content-successful" role="tabpanel" class="tab-content hidden">
-    <div class="bdp-scroll overflow-auto" style="max-height: 700px;">
-      <table class="bdp-tbl">
-        <thead>
-          <tr>
-            <th style="width:2.5rem;">#</th><th>FT Reference</th><th>Beneficiary</th><th>Account No</th>
-            <th class="text-right">Amount</th><th>Status</th><th>Date/Time</th><th style="width:2.5rem;"></th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for record in t24_success_records %}
-          <tr data-result-row data-result-status="successful"
-              data-row="{{ record.row_number }}" data-ft="{{ record.ft_id|default:'—' }}"
-              data-beneficiary="{{ record.cr_full_name|default:'' }}" data-error="{{ record.error_message|default:'' }}"
-              data-account="{{ record.credit_acct_no|default:'—' }}"
-              data-amount="{% if record.debit_amount %}MWK {{ record.debit_amount }}{% elif record.amount_credited %}{{ record.amount_credited }}{% else %}—{% endif %}"
-              data-success="true" data-datetime="{{ record.created_at|date:'d M Y H:i' }}"
-              data-result-search="{{ record.row_number|escape }} {{ record.ft_id|default:''|escape }} {{ record.cr_full_name|default:''|escape }} {{ record.credit_acct_no|default:''|escape }} {{ record.debit_amount|default:''|escape }} {{ record.amount_credited|default:''|escape }} {{ record.created_at|date:'d M Y H:i'|escape }}"
-              class="animate-row" tabindex="0" onclick="openRecordDetail(this)" onkeydown="if(event.key==='Enter'){openRecordDetail(this)}">
-            <td style="font-family:ui-monospace,monospace;font-weight:600;">{{ record.row_number }}</td>
-            <td><span style="font-family:ui-monospace,monospace;font-weight:600;color:#666661;">{{ record.ft_id|default:'—' }}</span></td>
-            <td>{{ record.cr_full_name|default:'—'|truncatechars:60 }}</td>
-            <td><span style="font-family:ui-monospace,monospace;color:#888884;">{{ record.credit_acct_no|default:'—' }}</span></td>
-            <td class="text-right" style="font-weight:700;color:#1a1a18;">{% if record.debit_amount %}MWK {{ record.debit_amount }}{% elif record.amount_credited %}{{ record.amount_credited }}{% else %}—{% endif %}</td>
-            <td><span class="bdp-pill bdp-pill-green">✓ Success</span></td>
-            <td style="color:#aaa9a4;">{{ record.created_at|date:'d M Y H:i' }}</td>
-            <td>
-              <button onclick="event.stopPropagation(); copyRow(this, '{{ record.row_number }} | {{ record.ft_id|escapejs }} | {{ record.cr_full_name|escapejs }} | {{ record.credit_acct_no|escapejs }} | {{ record.debit_amount|escapejs }} | Success')" class="bdp-copy-btn" title="Copy row">
-                <svg class="copy-icon" width="14" height="14" fill="none" stroke="#aaa9a4" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7h8M8 11h8M8 15h5"/></svg>
-                <svg class="check-icon hidden" width="14" height="14" fill="none" stroke="#1a7a4a" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg>
-              </button>
-            </td>
-          </tr>
-          {% empty %}
-          <tr><td colspan="8" class="py-10 text-center text-sm" style="color:#aaa9a4;">No successful T24 records found.</td></tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-    {% if t24_success_page.paginator.num_pages > 1 %}
-    <div class="flex items-center justify-between px-4 py-2 border-t border-zinc-200 dark:border-zinc-800 text-[11px]">
-      <span style="color:#aaa9a4;">Showing {{ t24_success_page.start_index }}–{{ t24_success_page.end_index }} of {{ result_successful }} successful</span>
-      <div class="flex items-center gap-1">
-        {% if t24_success_page.has_previous %}
-        <a href="?page_success={{ t24_success_page.previous_page_number }}#successful" class="bdp-btn bdp-btn-ghost bdp-btn-sm">← Prev</a>
-        {% endif %}
-        <span style="color:#888884;">Page {{ t24_success_page.number }} / {{ t24_success_page.paginator.num_pages }}</span>
-        {% if t24_success_page.has_next %}
-        <a href="?page_success={{ t24_success_page.next_page_number }}#successful" class="bdp-btn bdp-btn-ghost bdp-btn-sm">Next →</a>
-        {% endif %}
+    <!-- ALL -->
+    <div id="content-all" role="tabpanel" aria-labelledby="tab-all" class="tab-content">
+      <div class="bdp-scroll overflow-auto" style="max-height: 700px;">
+        <table class="bdp-tbl">
+          <thead>
+            <tr>
+              <th style="width:2.5rem;">#</th><th>FT Reference</th><th>Beneficiary</th><th>Account No</th>
+              <th class="text-right">Amount</th><th>Status</th><th>Date/Time</th><th style="width:2.5rem;"></th>
+            </tr>
+          </thead>
+          <tbody data-results-body="all" aria-live="polite">
+            <tr class="bdp-static-row"><td colspan="8" class="py-10 text-center text-sm" style="color:#aaa9a4;">Loading records…</td></tr>
+          </tbody>
+        </table>
       </div>
+      <div data-results-pagination="all"></div>
     </div>
-    {% endif %}
-  </div>
 
-  <div id="content-errors" role="tabpanel" class="tab-content hidden">
-    <div class="bdp-scroll overflow-auto" style="max-height: 700px;">
-      <table class="bdp-tbl">
-        <thead>
-          <tr>
-            <th style="width:2.5rem;">#</th><th>FT Reference</th><th>Error / Beneficiary</th><th>Account No</th>
-            <th class="text-right">Amount</th><th>Status</th><th>Date/Time</th><th style="width:2.5rem;"></th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for record in t24_failed_records %}
-          <tr data-result-row data-result-status="failed"
-              data-row="{{ record.row_number }}" data-ft="{{ record.ft_id|default:'—' }}"
-              data-beneficiary="{{ record.cr_full_name|default:'' }}" data-error="{{ record.error_message|default:'' }}"
-              data-account="{{ record.credit_acct_no|default:'—' }}"
-              data-amount="{% if record.debit_amount %}MWK {{ record.debit_amount }}{% elif record.amount_credited %}{{ record.amount_credited }}{% else %}—{% endif %}"
-              data-success="false" data-datetime="{{ record.created_at|date:'d M Y H:i' }}"
-              data-result-search="{{ record.row_number|escape }} {{ record.ft_id|default:''|escape }} {{ record.error_message|default:''|escape }} {{ record.credit_acct_no|default:''|escape }} {{ record.debit_amount|default:''|escape }} {{ record.created_at|date:'d M Y H:i'|escape }}"
-              class="animate-row" tabindex="0" onclick="openRecordDetail(this)" onkeydown="if(event.key==='Enter'){openRecordDetail(this)}">
-            <td style="color:#c02020;font-family:ui-monospace,monospace;font-weight:600;">{{ record.row_number }}</td>
-            <td><span style="font-family:ui-monospace,monospace;font-weight:600;color:#c02020;">{{ record.ft_id|default:'—' }}</span></td>
-            <td><span style="color:#c02020;font-style:italic;">{{ record.error_message|default:record.cr_full_name|default:'—'|truncatechars:60 }}</span></td>
-            <td><span style="font-family:ui-monospace,monospace;color:#c02020;">{{ record.credit_acct_no|default:'—' }}</span></td>
-            <td class="text-right" style="font-weight:700;color:#1a1a18;">{% if record.debit_amount %}MWK {{ record.debit_amount }}{% elif record.amount_credited %}{{ record.amount_credited }}{% else %}—{% endif %}</td>
-            <td><span class="bdp-pill bdp-pill-red">✕ Failed</span></td>
-            <td style="color:#aaa9a4;">{{ record.created_at|date:'d M Y H:i' }}</td>
-            <td>
-              <button onclick="event.stopPropagation(); copyRow(this, '{{ record.row_number }} | {{ record.ft_id|escapejs }} | {{ record.error_message|default:record.cr_full_name|escapejs }} | {{ record.credit_acct_no|escapejs }} | {{ record.debit_amount|escapejs }} | Failed')" class="bdp-copy-btn" title="Copy row">
-                <svg class="copy-icon" width="14" height="14" fill="none" stroke="#aaa9a4" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7h8M8 11h8M8 15h5"/></svg>
-                <svg class="check-icon hidden" width="14" height="14" fill="none" stroke="#1a7a4a" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg>
-              </button>
-            </td>
-          </tr>
-          {% empty %}
-          <tr><td colspan="8" class="py-10 text-center text-sm" style="color:#aaa9a4;">No failed T24 records found.</td></tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-    {% if t24_failed_page.paginator.num_pages > 1 %}
-    <div class="flex items-center justify-between px-4 py-2 border-t border-zinc-200 dark:border-zinc-800 text-[11px]">
-      <span style="color:#aaa9a4;">Showing {{ t24_failed_page.start_index }}–{{ t24_failed_page.end_index }} of {{ result_failed }} failed</span>
-      <div class="flex items-center gap-1">
-        {% if t24_failed_page.has_previous %}
-        <a href="?page_failed={{ t24_failed_page.previous_page_number }}#errors" class="bdp-btn bdp-btn-ghost bdp-btn-sm">← Prev</a>
-        {% endif %}
-        <span style="color:#888884;">Page {{ t24_failed_page.number }} / {{ t24_failed_page.paginator.num_pages }}</span>
-        {% if t24_failed_page.has_next %}
-        <a href="?page_failed={{ t24_failed_page.next_page_number }}#errors" class="bdp-btn bdp-btn-ghost bdp-btn-sm">Next →</a>
-        {% endif %}
+    <!-- SUCCESSFUL -->
+    <div id="content-successful" role="tabpanel" aria-labelledby="tab-successful" class="tab-content hidden">
+      <div class="bdp-scroll overflow-auto" style="max-height: 700px;">
+        <table class="bdp-tbl">
+          <thead>
+            <tr>
+              <th style="width:2.5rem;">#</th><th>FT Reference</th><th>Beneficiary</th><th>Account No</th>
+              <th class="text-right">Amount</th><th>Status</th><th>Date/Time</th><th style="width:2.5rem;"></th>
+            </tr>
+          </thead>
+          <tbody data-results-body="successful" aria-live="polite">
+            <tr class="bdp-static-row"><td colspan="8" class="py-10 text-center text-sm" style="color:#aaa9a4;">Loading records…</td></tr>
+          </tbody>
+        </table>
       </div>
+      <div data-results-pagination="successful"></div>
     </div>
-    {% endif %}
-  </div>
 
-  <div id="content-raw" role="tabpanel" aria-labelledby="tab-raw" class="tab-content hidden">
-    <div class="bdp-scroll overflow-auto font-mono text-[11px] p-4" style="max-height: 700px; background:#141413; color:#c9c8c2;">
-      {% if latest_submission and latest_submission.results_content %}
-        {% for line in latest_submission.results_content.splitlines %}
-        <div class="flex px-1 py-0.5 -mx-1" style="transition:background 0.15s ease;" onmouseover="this.style.background='rgba(255,255,255,0.05)'" onmouseout="this.style.background='transparent'">
-          <span class="select-none w-10 shrink-0" style="color:#54534d;">{{ forloop.counter|stringformat:'03d' }}</span>
-          <span style="color:#a3a29c;">{{ line }}</span>
-        </div>
-        {% endfor %}
-      {% else %}
-        <div style="color:#78766f;">No raw results file content has been saved for this batch.</div>
-      {% endif %}
+    <!-- FAILED -->
+    <div id="content-errors" role="tabpanel" aria-labelledby="tab-errors" class="tab-content hidden">
+      <div class="bdp-scroll overflow-auto" style="max-height: 700px;">
+        <table class="bdp-tbl">
+          <thead>
+            <tr>
+              <th style="width:2.5rem;">#</th><th>FT Reference</th><th>Error / Beneficiary</th><th>Account No</th>
+              <th class="text-right">Amount</th><th>Status</th><th>Date/Time</th><th style="width:2.5rem;"></th>
+            </tr>
+          </thead>
+          <tbody data-results-body="errors" aria-live="polite">
+            <tr class="bdp-static-row"><td colspan="8" class="py-10 text-center text-sm" style="color:#aaa9a4;">Loading records…</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div data-results-pagination="errors"></div>
     </div>
-  </div>
+
+    <!-- RAW -->
+    <div id="content-raw" role="tabpanel" aria-labelledby="tab-raw" class="tab-content hidden">
+      <div id="batchRawOutput" class="bdp-scroll overflow-auto font-mono text-[11px] p-4" style="max-height: 700px; background:#141413; color:#c9c8c2;">
+        <div style="color:#78766f;">Loading raw output…</div>
+      </div>
+      <div id="batchRawPagination"></div>
+    </div>
   </div>
 </div>
 
-<script id="batchRecordsJson" type="application/json">[
-{% for record in t24_result_records %}{"row":"{{ record.row_number|escapejs }}","ft":"{{ record.ft_id|default:'—'|escapejs }}","beneficiary":"{{ record.cr_full_name|default:record.error_message|default:'—'|escapejs }}","account":"{{ record.credit_acct_no|default:'—'|escapejs }}","amount":"{% if record.debit_amount %}MWK {{ record.debit_amount|escapejs }}{% elif record.amount_credited %}{{ record.amount_credited|escapejs }}{% else %}—{% endif %}","status":"{% if record.success %}Success{% else %}Failed{% endif %}","datetime":"{{ record.created_at|date:'d M Y H:i'|escapejs }}"}{% if not forloop.last %},{% endif %}{% endfor %}
-]</script>
+<div id="batchConfig" hidden data-page-size="{{ result_page_size|default:50|unlocalize }}" data-reference="{{ batch.reference_number|default:batch.id }}" data-name="{{ batch.name }}" data-total="{{ result_total|default:0|unlocalize }}" data-successful="{{ result_successful|default:0|unlocalize }}" data-failed="{{ result_failed|default:0|unlocalize }}" data-total-amount="{{ result_total_amount|floatformat:2|intcomma }}"></div>\n<script id="batchRecordsEndpoint" type="application/json">{"url": "{% url 'vfmBatchProcessing:api_batch_result_records' batch.id %}"}</script>
 
 <script>
+const BATCH_CONFIG = document.getElementById('batchConfig').dataset;
+const RESULT_PAGE_SIZE = parseInt(BATCH_CONFIG.pageSize, 10) || 50;
+const BATCH_REFERENCE = BATCH_CONFIG.reference || '';
+const BATCH_NAME = BATCH_CONFIG.name || '';
+const BATCH_SUMMARY_LINE = 'Total Records: ' + BATCH_CONFIG.total + ' | Successful: ' + BATCH_CONFIG.successful + ' | Failed: ' + BATCH_CONFIG.failed + ' | Total Value: MWK ' + BATCH_CONFIG.totalAmount;
+
+// Result records are fetched one page at a time so large batches stay responsive.
+const batchResultPages = Object.create(null);
+const batchResultLoads = Object.create(null);
+
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>'"]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[char]));
+}
+
+function statusLabel(record) { return record.success ? 'Success' : 'Failed'; }
+
+function batchRecordsUrl(params = {}) {
+  const endpoint = document.getElementById('batchRecordsEndpoint');
+  let url = '';
+  try { url = JSON.parse(endpoint?.textContent || '{}').url || ''; } catch (_) {}
+  if (!url) return '';
+  return `${url}?${new URLSearchParams(params).toString()}`;
+}
+
+function renderResultRows(tab, records) {
+  const body = document.querySelector(`[data-results-body="${tab}"]`);
+  if (!body) return;
+  if (!records.length) {
+    const message = tab === 'successful' ? 'No successful T24 records found.' : tab === 'errors' ? 'No failed T24 records found.' : 'No T24 result records have been imported for this batch yet.';
+    body.innerHTML = `<tr class="bdp-static-row"><td colspan="8" class="py-10 text-center text-sm" style="color:#aaa9a4;">${message}</td></tr>`;
+    applyBatchLogsSearch();
+    return;
+  }
+  body.innerHTML = records.map(record => {
+    const failed = !record.success;
+    const beneficiary = failed ? (record.error || record.beneficiary || '—') : (record.beneficiary || '—');
+    const searchable = [record.row, record.ft, beneficiary, record.account, record.amount, statusLabel(record), record.datetime].join(' ');
+    return `<tr data-result-row data-result-status="${failed ? 'failed' : 'successful'}" data-row="${escapeHtml(record.row)}" data-ft="${escapeHtml(record.ft)}" data-beneficiary="${escapeHtml(record.beneficiary)}" data-error="${escapeHtml(record.error)}" data-account="${escapeHtml(record.account)}" data-amount="${escapeHtml(record.amount)}" data-success="${record.success ? 'true' : 'false'}" data-datetime="${escapeHtml(record.datetime)}" data-result-search="${escapeHtml(searchable)}" class="animate-row" tabindex="0">
+      <td style="${failed ? 'color:#c02020;' : ''}font-family:ui-monospace,monospace;font-weight:600;">${escapeHtml(record.row)}</td>
+      <td><span style="font-family:ui-monospace,monospace;font-weight:600;${failed ? 'color:#c02020;' : ''}">${escapeHtml(record.ft)}</span></td>
+      <td><span style="${failed ? 'color:#c02020;font-style:italic;' : ''}">${escapeHtml(beneficiary)}</span></td>
+      <td><span style="font-family:ui-monospace,monospace;color:#888884;">${escapeHtml(record.account)}</span></td>
+      <td class="text-right" style="font-weight:700;">${escapeHtml(record.amount)}</td>
+      <td><span class="bdp-pill ${failed ? 'bdp-pill-red' : 'bdp-pill-green'}">${failed ? '✕ Failed' : '✓ Success'}</span></td>
+      <td style="color:#aaa9a4;">${escapeHtml(record.datetime)}</td>
+      <td><button type="button" data-copy-record class="bdp-copy-btn" title="Copy row" aria-label="Copy row"><svg class="copy-icon" width="14" height="14" fill="none" stroke="#aaa9a4" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7h8M8 11h8M8 15h5"/></svg><svg class="check-icon hidden" width="14" height="14" fill="none" stroke="#1a7a4a" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg></button></td>
+    </tr>`;
+  }).join('');
+  applyBatchLogsSearch();
+}
+
+function renderResultPagination(tab, pagination) {
+  const target = document.querySelector(`[data-results-pagination="${tab}"]`);
+  if (!target) return;
+  if (!pagination || pagination.pages <= 1) { target.className = ''; target.innerHTML = ''; return; }
+  target.className = 'bdp-pager';
+  target.innerHTML = `<span style="color:#aaa9a4;">Showing ${pagination.start}–${pagination.end} of ${pagination.total} records</span><div class="flex items-center gap-1">${pagination.has_previous ? `<button type="button" data-result-page="${pagination.page - 1}" data-result-tab="${tab}" class="bdp-btn bdp-btn-ghost bdp-btn-sm">← Prev</button>` : ''}<span style="color:#888884;">Page ${pagination.page} / ${pagination.pages}</span>${pagination.has_next ? `<button type="button" data-result-page="${pagination.page + 1}" data-result-tab="${tab}" class="bdp-btn bdp-btn-ghost bdp-btn-sm">Next →</button>` : ''}</div>`;
+}
+
+async function loadResultPage(tab, page = 1) {
+  if (!['all', 'successful', 'errors'].includes(tab)) return;
+  batchResultLoads[tab]?.abort();
+  const controller = new AbortController();
+  batchResultLoads[tab] = controller;
+  const body = document.querySelector(`[data-results-body="${tab}"]`);
+  if (body) body.setAttribute('aria-busy', 'true');
+  try {
+    const status = tab === 'errors' ? 'failed' : tab;
+    const response = await fetch(batchRecordsUrl({ status, page, per_page: RESULT_PAGE_SIZE }), { headers: { Accept: 'application/json' }, credentials: 'same-origin', signal: controller.signal });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const payload = await response.json();
+    if (!payload.success) throw new Error(payload.error || 'Unable to load records');
+    batchResultPages[tab] = payload;
+    renderResultRows(tab, payload.records || []);
+    renderResultPagination(tab, payload.pagination);
+    if (body) body.removeAttribute('aria-busy');
+  } catch (error) {
+    if (error.name === 'AbortError') return;
+    if (body) {
+      body.innerHTML = '<tr class="bdp-static-row"><td colspan="8" class="py-10 text-center text-sm" style="color:#c02020;">Could not load records. Please try again.</td></tr>';
+      body.removeAttribute('aria-busy');
+    }
+    showBatchToast('Could not load records. Please try again.', 'error');
+  }
+}
+
+async function loadRawPage(page = 1) {
+  const output = document.getElementById('batchRawOutput');
+  if (!output) return;
+  try {
+    const response = await fetch(batchRecordsUrl({ view: 'raw', page, per_page: 200 }), { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const payload = await response.json();
+    output.replaceChildren();
+    if (!payload.records?.length) {
+      output.textContent = 'No raw results file content has been saved for this batch.';
+      output.style.color = '#78766f';
+    } else {
+      const fragment = document.createDocumentFragment();
+      payload.records.forEach(line => {
+        const row = document.createElement('div'); row.className = 'flex px-1 py-0.5 -mx-1 hover:bg-white/5';
+        const number = document.createElement('span'); number.className = 'select-none w-10 shrink-0'; number.style.color = '#54534d'; number.textContent = String(line.number).padStart(3, '0');
+        const text = document.createElement('span'); text.style.color = '#a3a29c'; text.textContent = line.text;
+        row.append(number, text); fragment.appendChild(row);
+      });
+      output.appendChild(fragment);
+    }
+    const pager = document.getElementById('batchRawPagination');
+    const p = payload.pagination;
+    if (pager) {
+      pager.className = p && p.pages > 1 ? 'bdp-pager' : '';
+      pager.innerHTML = p && p.pages > 1 ? `<span style="color:#888884;">Lines ${p.start}–${p.end} of ${p.total}</span><div class="flex gap-1 items-center">${p.has_previous ? `<button type="button" data-raw-page="${p.page - 1}" class="bdp-btn bdp-btn-ghost bdp-btn-sm">← Prev</button>` : ''}<span style="color:#888884;">Page ${p.page} / ${p.pages}</span>${p.has_next ? `<button type="button" data-raw-page="${p.page + 1}" class="bdp-btn bdp-btn-ghost bdp-btn-sm">Next →</button>` : ''}</div>` : '';
+    }
+  } catch (_) { output.textContent = 'Could not load raw output. Please try again.'; }
+}
+
+// Single delegated click handler (pagination, copy, row -> modal)
+document.addEventListener('click', event => {
+  const pageButton = event.target.closest('[data-result-page]');
+  if (pageButton) { loadResultPage(pageButton.dataset.resultTab, Number(pageButton.dataset.resultPage)); return; }
+  const rawButton = event.target.closest('[data-raw-page]');
+  if (rawButton) { loadRawPage(Number(rawButton.dataset.rawPage)); return; }
+  const copyButton = event.target.closest('[data-copy-record]');
+  if (copyButton) {
+    event.stopPropagation();
+    const row = copyButton.closest('[data-result-row]');
+    if (row) copyRow(copyButton, [row.dataset.row, row.dataset.ft, row.dataset.beneficiary || row.dataset.error, row.dataset.account, row.dataset.amount, row.dataset.success === 'true' ? 'Success' : 'Failed'].join(' | '));
+    return;
+  }
+  const row = event.target.closest('[data-result-row]');
+  if (row && !event.target.closest('button')) openRecordDetail(row);
+});
+
+// Single delegated Enter handler for rows
+document.addEventListener('keydown', event => {
+  if (event.key === 'Enter' && event.target.matches && event.target.matches('[data-result-row]')) openRecordDetail(event.target);
+});
+
 let batchLogsSearchTerm = '';
 let currentRecordDetail = null;
 
 function applyBatchLogsSearch() {
   const query = batchLogsSearchTerm.trim().toLowerCase();
-  let visibleCount = 0;
   document.querySelectorAll('[data-result-row]').forEach(row => {
     const visible = !query || (row.dataset.resultSearch || row.textContent || '').toLowerCase().includes(query);
     row.classList.toggle('hidden', !visible);
-    if (visible) visibleCount += 1;
   });
+  const panel = document.querySelector('.tab-content:not(.hidden)');
+  let visibleCount = 0;
+  if (panel && panel.id !== 'content-raw') {
+    visibleCount = panel.querySelectorAll('[data-result-row]:not(.hidden)').length;
+  }
+  const showEmpty = !!query && panel && panel.id !== 'content-raw' && visibleCount === 0;
   const noResultsEl = document.getElementById('batchLogsNoResults');
-  if (noResultsEl) noResultsEl.style.display = visibleCount > 0 ? 'none' : 'block';
+  if (noResultsEl) noResultsEl.style.display = showEmpty ? 'block' : 'none';
 }
 
 function setBatchLogsSearch(value) {
@@ -560,11 +580,7 @@ function setBatchLogsSearch(value) {
 // ═══ RECORD DETAIL MODAL ═══
 let currentRecordRow = null;
 let lastFocusedBeforeModal = null;
-const SKELETON_ROWS_HTML = Array.from({ length: 4 }).map((_, i) => `
-  <div class="bdp-skeleton-row">
-    <div class="bdp-skeleton bdp-skeleton-bar" style="width:${i % 2 ? '38%' : '46%'};"></div>
-    <div class="bdp-skeleton bdp-skeleton-bar" style="width:${i % 2 ? '30%' : '24%'};margin-left:auto;"></div>
-  </div>`).join('');
+let detailRenderToken = 0;
 
 function getVisibleRowGroup(row) {
   const tbody = row.closest('tbody');
@@ -572,9 +588,10 @@ function getVisibleRowGroup(row) {
   return Array.from(tbody.querySelectorAll('[data-result-row]')).filter(r => !r.classList.contains('hidden'));
 }
 
-function renderRecordDetail(row, { skipSkeleton = false } = {}) {
+function renderRecordDetail(row, { animate = false } = {}) {
   const d = row.dataset;
   currentRecordRow = row;
+  currentRecordDetail = d;
   const success = d.success === 'true';
 
   document.getElementById('recordDetailTitle').textContent = `Record #${d.row || '—'}`;
@@ -595,14 +612,15 @@ function renderRecordDetail(row, { skipSkeleton = false } = {}) {
     </div>`;
   }
 
+  // [label, value, isHtml, isMono, spanFull]
   const rows = [
     ['Status', success ? '<span class="bdp-pill bdp-pill-green">✓ Success</span>' : '<span class="bdp-pill bdp-pill-red">✕ Failed</span>', true, false, true],
     ['Beneficiary', d.beneficiary || '—', false, false, true],
-    ['FT Reference', d.ft || '—', false, true],
-    ['Account No', d.account || '—', false, true],
-    ['Amount', d.amount || '—', false],
-    ['Date / Time', d.datetime || '—', false],
-    ['Batch Reference', '{{ batch.reference_number|escapejs }}', false, true, true],
+    ['FT Reference', d.ft || '—', false, true, false],
+    ['Account No', d.account || '—', false, true, false],
+    ['Amount', d.amount || '—', false, false, false],
+    ['Date / Time', d.datetime || '—', false, false, false],
+    ['Batch Reference', BATCH_REFERENCE, false, true, true],
   ];
   bodyHtml += '<div class="bdp-detail-grid">';
   rows.forEach(([key, val, isHtml, isMono, spanFull]) => {
@@ -613,45 +631,32 @@ function renderRecordDetail(row, { skipSkeleton = false } = {}) {
   });
   bodyHtml += '</div>';
 
-  const bodyEl = document.getElementById('recordDetailBody');
   const group = getVisibleRowGroup(row);
   const idx = group.indexOf(row);
   document.getElementById('recordDetailPrevBtn').disabled = idx <= 0;
   document.getElementById('recordDetailNextBtn').disabled = idx === -1 || idx >= group.length - 1;
 
-  if (skipSkeleton) {
+  const bodyEl = document.getElementById('recordDetailBody');
+  const token = ++detailRenderToken;
+  if (!animate) {
+    bodyEl.classList.remove('is-swapping');
     bodyEl.innerHTML = bodyHtml;
     return;
   }
-
-  // Brief skeleton flash for a snappier, modern feel when swapping records
   bodyEl.classList.add('is-swapping');
   setTimeout(() => {
-    bodyEl.innerHTML = SKELETON_ROWS_HTML;
-    requestAnimationFrame(() => { bodyEl.classList.remove('is-swapping'); });
-    setTimeout(() => {
-      bodyEl.classList.add('is-swapping');
-      setTimeout(() => {
-        bodyEl.innerHTML = bodyHtml;
-        requestAnimationFrame(() => { bodyEl.classList.remove('is-swapping'); });
-      }, 120);
-    }, 130);
-  }, 120);
+    if (token !== detailRenderToken) return; // a newer render superseded this one
+    bodyEl.innerHTML = bodyHtml;
+    bodyEl.classList.remove('is-swapping');
+  }, 150);
 }
 
 function openRecordDetail(row) {
   lastFocusedBeforeModal = document.activeElement;
-  currentRecordDetail = row.dataset;
-  renderRecordDetail(row, { skipSkeleton: true });
-
-  const modal = document.getElementById('recordDetailModal');
-  modal.classList.add('is-visible');
+  renderRecordDetail(row);
+  document.getElementById('recordDetailModal').classList.add('is-visible');
   document.addEventListener('keydown', trapModalFocus, true);
-
-  // Autofocus into the modal for immediate keyboard interaction
-  requestAnimationFrame(() => {
-    document.getElementById('recordDetailCloseBtn')?.focus();
-  });
+  requestAnimationFrame(() => document.getElementById('recordDetailCloseBtn')?.focus());
 }
 
 function navigateRecordDetail(direction) {
@@ -662,8 +667,7 @@ function navigateRecordDetail(direction) {
   const nextIdx = idx + direction;
   if (nextIdx < 0 || nextIdx >= group.length) return;
   const nextRow = group[nextIdx];
-  currentRecordDetail = nextRow.dataset;
-  renderRecordDetail(nextRow);
+  renderRecordDetail(nextRow, { animate: true });
   nextRow.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 
@@ -675,7 +679,7 @@ function trapModalFocus(e) {
   if (e.key === 'ArrowUp') { e.preventDefault(); navigateRecordDetail(-1); return; }
 
   if (e.key !== 'Tab') return;
-  const focusables = modal.querySelectorAll('.bdp-modal button, .bdp-modal a, .bdp-modal [tabindex]:not([tabindex="-1"])');
+  const focusables = modal.querySelectorAll('.bdp-modal button:not(:disabled), .bdp-modal a[href], .bdp-modal [tabindex]:not([tabindex="-1"])');
   if (!focusables.length) return;
   const first = focusables[0];
   const last = focusables[focusables.length - 1];
@@ -685,10 +689,13 @@ function trapModalFocus(e) {
 
 function closeRecordDetail(e) {
   if (e && e.target !== e.currentTarget) return;
-  document.getElementById('recordDetailModal').classList.remove('is-visible');
+  const modal = document.getElementById('recordDetailModal');
+  if (!modal.classList.contains('is-visible')) return;
+  modal.classList.remove('is-visible');
   document.removeEventListener('keydown', trapModalFocus, true);
-  // Return focus to the row that opened the modal (or the page element that had focus)
-  (currentRecordRow || lastFocusedBeforeModal)?.focus?.();
+  detailRenderToken++;
+  const returnTo = currentRecordRow && document.contains(currentRecordRow) ? currentRecordRow : lastFocusedBeforeModal;
+  returnTo?.focus?.();
   currentRecordRow = null;
 }
 
@@ -705,55 +712,46 @@ function copyRecordDetail() {
     `Date/Time: ${d.datetime || '—'}`,
   ];
   if (d.success !== 'true' && d.error) lines.push(`Error: ${d.error}`);
-  lines.push(`Batch Reference: {{ batch.reference_number|escapejs }}`);
+  lines.push(`Batch Reference: ${BATCH_REFERENCE}`);
   navigator.clipboard.writeText(lines.join('\n')).then(() => {
     showBatchToast('Record details copied to clipboard.', 'success');
   }).catch(() => showBatchToast('Unable to copy record details.', 'error'));
 }
 
-function escapeHtml(value) {
-  return String(value ?? '').replace(/[&<>'"]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[char]));
-}
-
-// Keyboard shortcuts
+// ═══ KEYBOARD SHORTCUTS ═══
 document.addEventListener('keydown', function(e) {
-  if (e.key === 'Escape') { closeRecordDetail(); }
-  if (e.ctrlKey && e.shiftKey && e.key === 'C') { e.preventDefault(); copyAllRecords(); }
-  if (e.ctrlKey && !e.shiftKey) {
-    switch(e.key) {
-      case '1': e.preventDefault(); switchTab('all'); break;
-      case '2': e.preventDefault(); switchTab('successful'); break;
-      case '3': e.preventDefault(); switchTab('errors'); break;
-      case '4': e.preventDefault(); switchTab('raw'); break;
-    }
+  if (e.key === 'Escape') {
+    closeRecordDetail();
+    closeActionsDropdown();
+    return;
   }
-  if (e.altKey) {
+  if (e.altKey && e.shiftKey && (e.key === 'C' || e.key === 'c')) { e.preventDefault(); copyAllRecords(); return; }
+  if (e.altKey && !e.shiftKey && !e.ctrlKey) {
+    const map = { '1': 'all', '2': 'successful', '3': 'errors', '4': 'raw' };
+    if (map[e.key]) { e.preventDefault(); switchTab(map[e.key]); return; }
+  }
+  if (e.altKey && e.shiftKey && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
     const tabs = ['all', 'successful', 'errors', 'raw'];
     const currentTab = document.querySelector('.bdp-tab-btn.active');
-    if (currentTab) {
-      const currentIndex = tabs.indexOf(currentTab.id.replace('tab-', ''));
-      if (e.key === 'ArrowRight' && currentIndex < tabs.length - 1) { e.preventDefault(); switchTab(tabs[currentIndex + 1]); }
-      else if (e.key === 'ArrowLeft' && currentIndex > 0) { e.preventDefault(); switchTab(tabs[currentIndex - 1]); }
-    }
+    if (!currentTab) return;
+    const i = tabs.indexOf(currentTab.id.replace('tab-', ''));
+    const next = e.key === 'ArrowRight' ? i + 1 : i - 1;
+    if (next >= 0 && next < tabs.length) { e.preventDefault(); switchTab(tabs[next]); }
   }
 });
 
 function switchTab(tab) {
-  document.querySelectorAll('.tab-content').forEach(el => {
-    el.style.opacity = '0';
-    el.style.transform = 'translateY(8px)';
-    setTimeout(() => el.classList.add('hidden'), 220);
-  });
-  setTimeout(() => {
-    const selectedTab = document.getElementById('content-' + tab);
-    selectedTab.classList.remove('hidden');
-    selectedTab.style.opacity = '0';
-    selectedTab.style.transform = 'translateY(8px)';
-    selectedTab.offsetHeight;
-    selectedTab.style.transition = 'opacity 250ms ease-out, transform 250ms ease-out';
-    selectedTab.style.opacity = '1';
-    selectedTab.style.transform = 'translateY(0)';
-  }, 240);
+  const selected = document.getElementById('content-' + tab);
+  if (!selected) return;
+
+  if (tab === 'raw') loadRawPage();
+  else if (!batchResultPages[tab]) loadResultPage(tab, 1);
+
+  document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+  selected.classList.remove('hidden');
+  selected.style.animation = 'none';
+  void selected.offsetHeight;
+  selected.style.animation = 'complexElementReveal 250ms ease-out both';
 
   document.querySelectorAll('.bdp-tab-btn').forEach(btn => {
     btn.classList.remove('active');
@@ -762,29 +760,41 @@ function switchTab(tab) {
   const activeBtn = document.getElementById('tab-' + tab);
   activeBtn.classList.add('active');
   activeBtn.setAttribute('aria-selected', 'true');
+
+  applyBatchLogsSearch();
 }
 
 function copyRow(button, text) {
   navigator.clipboard.writeText(text).then(() => {
     const copyIcon = button.querySelector('.copy-icon');
     const checkIcon = button.querySelector('.check-icon');
+    if (!copyIcon || !checkIcon) return;
     copyIcon.classList.add('hidden');
     checkIcon.classList.remove('hidden');
     checkIcon.style.animation = 'none';
-    checkIcon.offsetHeight;
+    void checkIcon.offsetHeight;
     checkIcon.style.animation = 'copySuccessPulse 0.6s ease-out';
     setTimeout(() => { checkIcon.classList.add('hidden'); copyIcon.classList.remove('hidden'); }, 1500);
-  }).catch(err => console.error('Failed to copy: ', err));
+  }).catch(() => showBatchToast('Unable to copy row.', 'error'));
 }
 
-function getBatchRecords() {
-  try { return JSON.parse(document.getElementById('batchRecordsJson')?.textContent || '[]'); }
-  catch (error) { console.error('Failed to read batch records JSON:', error); return []; }
+async function getBatchRecords() {
+  const records = [];
+  let page = 1;
+  while (true) {
+    const response = await fetch(batchRecordsUrl({ status: 'all', page, per_page: RESULT_PAGE_SIZE }), { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const payload = await response.json();
+    if (!payload.success) throw new Error(payload.error || 'Unable to load records');
+    records.push(...(payload.records || []));
+    if (!payload.pagination?.has_next) return records;
+    page += 1;
+  }
 }
 
-function batchFileBaseName(suffix) {
-  const reference = '{{ batch.reference_number|default:batch.id|escapejs }}'.replace(/[^a-z0-9_-]+/gi, '_');
-  return `${reference}_${suffix}`;
+function batchFileName(suffix, ext) {
+  const reference = String(BATCH_REFERENCE).replace(/[^a-z0-9_-]+/gi, '_');
+  return `${reference}_${suffix}.${ext}`;
 }
 
 function triggerTextDownload(filename, content, mimeType) {
@@ -793,38 +803,54 @@ function triggerTextDownload(filename, content, mimeType) {
   const link = document.createElement('a');
   link.href = url; link.download = filename;
   document.body.appendChild(link); link.click(); link.remove();
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function recordsToDelimited(records) {
+function recordsToCsv(records) {
   const headers = ['Row', 'FT Reference', 'Beneficiary', 'Account No', 'Amount', 'Status', 'Date/Time'];
-  const escapeCell = (value) => `"${String(value ?? '').replace(/"/g, '""')}"`;
-  return [headers, ...records.map(record => [record.row, record.ft, record.beneficiary, record.account, record.amount, record.status, record.datetime])]
-    .map(row => row.map(escapeCell).join('\t')).join('\n');
+  // Quote every cell, escape quotes, and neutralise spreadsheet formula injection.
+  const cell = value => {
+    let s = String(value ?? '');
+    if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+    return `"${s.replace(/"/g, '""')}"`;
+  };
+  const rows = records.map(r => [r.row, r.ft, r.beneficiary || r.error || '', r.account, r.amount, statusLabel(r), r.datetime]);
+  return '\ufeff' + [headers, ...rows].map(row => row.map(cell).join(',')).join('\r\n');
 }
 
-function downloadTableAsExcel(type) {
-  const records = getBatchRecords().filter(record => type === 'successful' ? record.status === 'Success' : record.status === 'Failed');
+async function downloadTableAsExcel(type) {
+  let records;
+  try {
+    records = (await getBatchRecords()).filter(record => type === 'successful' ? record.success : !record.success);
+  } catch (_) { showBatchToast('Could not load records for download.', 'error'); return; }
   if (!records.length) { showBatchToast(`No ${type === 'successful' ? 'successful' : 'failed'} records available to download.`, 'warning'); return; }
-  triggerTextDownload(batchFileBaseName(`${type}_records.xls`), recordsToDelimited(records), 'application/vnd.ms-excel;charset=utf-8');
+  triggerTextDownload(batchFileName(`${type}_records`, 'csv'), recordsToCsv(records), 'text/csv;charset=utf-8');
 }
 
-function downloadLogsTxt() {
-  const records = getBatchRecords();
+function recordsToLogLines(records) {
+  return records.map(r => `${r.row} | ${r.ft} | ${r.beneficiary || r.error || '—'} | ${r.account} | ${r.amount} | ${statusLabel(r)} | ${r.datetime}`);
+}
+
+async function downloadLogsTxt() {
+  let records;
+  try { records = await getBatchRecords(); }
+  catch (_) { showBatchToast('Could not load records for download.', 'error'); return; }
   const lines = [
-    'BATCH PROCESSING LOGS - {{ batch.reference_number|escapejs }}',
-    '{{ batch.name|escapejs }}',
-    'Total Records: {{ result_total|default:0 }} | Successful: {{ result_successful|default:0 }} | Failed: {{ result_failed|default:0 }} | Total Value: MWK {{ result_total_amount|floatformat:2|intcomma }}',
+    `BATCH PROCESSING LOGS - ${BATCH_REFERENCE}`,
+    BATCH_NAME,
+    BATCH_SUMMARY_LINE,
     '', '--- RECORDS ---',
-    ...records.map(record => `${record.row} | ${record.ft} | ${record.beneficiary} | ${record.account} | ${record.amount} | ${record.status} | ${record.datetime}`)
+    ...recordsToLogLines(records)
   ];
-  triggerTextDownload(batchFileBaseName('logs.txt'), lines.join('\n'), 'text/plain;charset=utf-8');
+  triggerTextDownload(batchFileName('logs', 'txt'), lines.join('\n'), 'text/plain;charset=utf-8');
 }
 
+// ═══ ACTIONS DROPDOWN ═══
 function positionActionsDropdown() {
   const menu = document.getElementById('batchActionsMenu');
   const button = document.getElementById('batchActionsBtn');
   if (!menu || !button || menu.classList.contains('hidden')) return;
+  // Move to <body> so the animated (transformed) ancestor doesn't break position:fixed
   if (menu.parentElement !== document.body) document.body.appendChild(menu);
   const buttonRect = button.getBoundingClientRect();
   const menuWidth = menu.offsetWidth || 224;
@@ -863,20 +889,23 @@ document.addEventListener('click', function(e) {
 window.addEventListener('resize', positionActionsDropdown);
 window.addEventListener('scroll', positionActionsDropdown, true);
 
+// ═══ TOAST ═══
 let batchToastTimeout = null;
+let batchToastHideTimeout = null;
 function showBatchToast(message, type = 'success', timeout = 3500) {
   const toast = document.getElementById('batchToastLive');
   if (!toast) return;
   clearTimeout(batchToastTimeout);
+  clearTimeout(batchToastHideTimeout);
 
   const typeClass = { success: '', error: 'toast-error', warning: 'toast-warning', info: 'toast-info' }[type] || '';
   toast.className = `bdp-toast ${typeClass}`;
   toast.setAttribute('aria-live', type === 'error' ? 'assertive' : 'polite');
 
-  // Clear then re-set text on the next tick so screen readers reliably
-  // re-announce even if the new message matches the previous one.
+  // Clear then re-set text so screen readers re-announce repeated messages.
   toast.textContent = '';
   toast.style.display = 'none';
+  toast.style.transition = 'none';
   toast.style.opacity = '1';
   toast.style.transform = 'none';
   requestAnimationFrame(() => {
@@ -889,36 +918,35 @@ function showBatchToast(message, type = 'success', timeout = 3500) {
     toast.style.transition = 'all 0.2s ease';
     toast.style.opacity = '0';
     toast.style.transform = 'translateY(8px)';
-    setTimeout(() => { toast.style.display = 'none'; }, 220);
+    batchToastHideTimeout = setTimeout(() => { toast.style.display = 'none'; }, 220);
   }, timeout);
 }
 
-function copyAllRecords() {
-  const records = getBatchRecords();
+async function copyAllRecords() {
+  let records;
+  try { records = await getBatchRecords(); }
+  catch (_) { showBatchToast('Could not load records to copy.', 'error'); return; }
   const allData = [
-    'BATCH PROCESSING LOGS - {{ batch.reference_number|escapejs }}',
-    '{{ batch.name|escapejs }}',
-    'Total Records: {{ result_total|default:0 }} | Successful: {{ result_successful|default:0 }} | Failed: {{ result_failed|default:0 }} | Total Value: MWK {{ result_total_amount|floatformat:2|intcomma }}',
+    `BATCH PROCESSING LOGS - ${BATCH_REFERENCE}`,
+    BATCH_NAME,
+    BATCH_SUMMARY_LINE,
     '', '--- ALL RECORDS ---',
-    ...records.map(record => `${record.row} | ${record.ft} | ${record.beneficiary} | ${record.account} | ${record.amount} | ${record.status} | ${record.datetime}`)
+    ...recordsToLogLines(records)
   ].join('\n');
   navigator.clipboard.writeText(allData).then(() => {
     showBatchToast('Batch records copied to clipboard.', 'success');
-  }).catch(err => { console.error('Failed to copy all records: ', err); showBatchToast('Unable to copy records. Please try again.', 'error'); });
+  }).catch(() => showBatchToast('Unable to copy records. Please try again.', 'error'));
 }
 
 document.addEventListener('DOMContentLoaded', function() {
-  const activeTab = document.getElementById('content-all');
-  if (activeTab) { activeTab.style.opacity = '1'; activeTab.style.transform = 'translateY(0)'; }
+  loadResultPage('all', 1);
 
   document.querySelectorAll('[data-topnav-search]').forEach(input => {
-    input.addEventListener('input', function(e) { setBatchLogsSearch(e.target.value); });
+    input.addEventListener('input', e => setBatchLogsSearch(e.target.value));
+    if (input.value) setBatchLogsSearch(input.value);
   });
 
-  applyBatchLogsSearch();
-
-  // Modern skeleton-loading entrance: show shimmering placeholders briefly,
-  // then crossfade into the real table for a snappier perceived load.
+  // Skeleton crossfade into real content
   const skeleton = document.getElementById('resultsSkeletonOverlay');
   const realContent = document.getElementById('resultsRealContent');
   if (skeleton && realContent) {
