@@ -2678,7 +2678,7 @@
         getPaginationRange(currentPage, totalPages).forEach(item => {
           if (item === '…') {
             const span = document.createElement('span');
-            span.className = 'inline-flex h-7 min-w-7 items-center justify-center px-1 text-[10px] font-semibold text-zinc-400 dark:text-zinc-500';
+            span.className = 'inline-flex h-6 min-w-6 items-center justify-center px-0.5 text-[9px] font-semibold text-zinc-400 dark:text-zinc-500';
             span.textContent = '…';
             container.appendChild(span);
             return;
@@ -2688,7 +2688,7 @@
           btn.textContent = item;
           btn.setAttribute('aria-label', `Go to page ${item}`);
           if (item === currentPage) btn.setAttribute('aria-current', 'page');
-          btn.className = `inline-flex h-7 min-w-7 items-center justify-center rounded-md border px-2 text-[10px] font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500/50 ${item === currentPage ? 'border-orange-600 bg-orange-600 text-white shadow-sm cursor-default' : 'border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50 cursor-pointer dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800'}`;
+          btn.className = `inline-flex h-6 min-w-6 items-center justify-center rounded-md border px-1.5 text-[9px] font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500/50 ${item === currentPage ? 'border-orange-600 bg-orange-600 text-white shadow-sm cursor-default' : 'border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50 cursor-pointer dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800'}`;
           btn.onclick = () => { if (item !== currentPage) { currentPage = item; refreshAuthoriserBatches({ preservePage: true }); } };
           container.appendChild(btn);
         });
@@ -2707,11 +2707,11 @@
         input.max = String(totalPages);
         input.value = String(currentPage);
         input.setAttribute('aria-label', 'Go to page');
-        input.className = 'h-7 w-12 rounded-md border border-zinc-200 bg-white px-1.5 text-[10px] text-zinc-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300';
+        input.className = 'h-6 w-10 rounded-md border border-zinc-200 bg-white px-1 text-[9px] text-zinc-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300';
         const goButton = document.createElement('button');
         goButton.type = 'button';
         goButton.textContent = 'Go';
-        goButton.className = 'inline-flex h-7 items-center justify-center rounded-md border border-zinc-200 bg-white px-2 text-[10px] font-semibold text-zinc-600 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800';
+        goButton.className = 'inline-flex h-6 items-center justify-center rounded-md border border-zinc-200 bg-white px-1.5 text-[9px] font-semibold text-zinc-600 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800';
         const jumpToPage = () => {
           const requestedPage = Number.parseInt(input.value, 10);
           if (!Number.isFinite(requestedPage)) return;
@@ -2728,6 +2728,17 @@
         });
         jumpControl.append(label, input, goButton);
         container.appendChild(jumpControl);
+      }
+
+      function wirePageNavigationButton(buttonId, targetPage, isDisabled) {
+        const button = document.getElementById(buttonId);
+        if (!button) return;
+        button.disabled = isDisabled;
+        button.onclick = () => {
+          if (button.disabled || targetPage === currentPage) return;
+          currentPage = targetPage;
+          refreshAuthoriserBatches({ preservePage: true });
+        };
       }
 
       function wirePageSizeSelectors() {
@@ -2811,20 +2822,10 @@
         paginationDiv.innerHTML = '';
         buildPaginationButtons(paginationDiv, totalPages);
 
-        const prevBtn = document.getElementById('prevPageBtn');
-        const nextBtn = document.getElementById('nextPageBtn');
-        if (prevBtn) {
-          prevBtn.disabled = currentPage <= 1;
-          prevBtn.classList.toggle('opacity-40', currentPage <= 1);
-          prevBtn.classList.toggle('cursor-not-allowed', currentPage <= 1);
-          prevBtn.onclick = () => { if (currentPage > 1) { currentPage--; refreshAuthoriserBatches({ preservePage: true }); } };
-        }
-        if (nextBtn) {
-          nextBtn.disabled = currentPage >= totalPages;
-          nextBtn.classList.toggle('opacity-40', currentPage >= totalPages);
-          nextBtn.classList.toggle('cursor-not-allowed', currentPage >= totalPages);
-          nextBtn.onclick = () => { if (currentPage < totalPages) { currentPage++; refreshAuthoriserBatches({ preservePage: true }); } };
-        }
+        wirePageNavigationButton('firstPageBtn', 1, currentPage <= 1);
+        wirePageNavigationButton('prevPageBtn', currentPage - 1, currentPage <= 1);
+        wirePageNavigationButton('nextPageBtn', currentPage + 1, currentPage >= totalPages);
+        wirePageNavigationButton('lastPageBtn', totalPages, currentPage >= totalPages);
 
         // Delegated row/actions events keep rendering cheap on every page change.
         tbody.onclick = (event) => {
@@ -2899,20 +2900,10 @@
         paginationDiv.innerHTML = '';
         buildPaginationButtons(paginationDiv, totalPages);
 
-        const prevBtn = document.getElementById('gridPrevPageBtn');
-        const nextBtn = document.getElementById('gridNextPageBtn');
-        if (prevBtn) {
-          prevBtn.disabled = currentPage <= 1;
-          prevBtn.classList.toggle('opacity-40', currentPage <= 1);
-          prevBtn.classList.toggle('cursor-not-allowed', currentPage <= 1);
-          prevBtn.onclick = () => { if (currentPage > 1) { currentPage--; refreshAuthoriserBatches({ preservePage: true }); } };
-        }
-        if (nextBtn) {
-          nextBtn.disabled = currentPage >= totalPages;
-          nextBtn.classList.toggle('opacity-40', currentPage >= totalPages);
-          nextBtn.classList.toggle('cursor-not-allowed', currentPage >= totalPages);
-          nextBtn.onclick = () => { if (currentPage < totalPages) { currentPage++; refreshAuthoriserBatches({ preservePage: true }); } };
-        }
+        wirePageNavigationButton('gridFirstPageBtn', 1, currentPage <= 1);
+        wirePageNavigationButton('gridPrevPageBtn', currentPage - 1, currentPage <= 1);
+        wirePageNavigationButton('gridNextPageBtn', currentPage + 1, currentPage >= totalPages);
+        wirePageNavigationButton('gridLastPageBtn', totalPages, currentPage >= totalPages);
 
         // Delegated card/actions events keep rendering cheap on every page change.
         container.onclick = (event) => {
