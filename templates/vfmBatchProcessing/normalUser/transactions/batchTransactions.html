@@ -130,6 +130,11 @@
     border-color: rgba(226, 232, 240, .92);
     box-shadow: none;
   }
+  #tableViewContainer, #gridViewContainer { transition: opacity 180ms ease; }
+  #tableViewContainer.batch-list-refreshing, #gridViewContainer.batch-list-refreshing { opacity: .58; }
+  @media (prefers-reduced-motion: reduce) {
+    #tableViewContainer, #gridViewContainer { transition: none; }
+  }
   .dark .batch-header-panel {
     background-color: rgb(24, 24, 27) !important;
     border-color: rgba(39, 39, 42, .9);
@@ -447,7 +452,7 @@
 </div>
 
 <!-- ═══════════════════════════ TABLE VIEW ═══════════════════════════ -->
-<div id="tableViewContainer" class="hidden">
+<div id="tableViewContainer" class="hidden relative">
   <div class="overflow-x-auto overflow-y-auto w-full" style="height:520px; max-height:520px; -webkit-overflow-scrolling: touch;" id="tableScroll">
     <table class="batch-table w-full text-left border-collapse whitespace-nowrap">
       <thead class="sticky top-0 z-10 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-sm">
@@ -474,7 +479,7 @@
 </div>
 
 <!-- ═══════════════════════════ GRID VIEW ═══════════════════════════ -->
-<div id="gridViewContainer" class="hidden">
+<div id="gridViewContainer" class="hidden relative">
   <div class="grid-scroll-area" style="height:520px; max-height:520px; overflow-y:auto;">
     <div id="gridCardsContainer" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
   </div>
@@ -763,7 +768,7 @@ async function deleteDraftBatch(batchId) {
     }
 
     dismissToast(window.__deleteToast);
-    showToast(payload.message || 'Draft deleted successfully.', 'success');
+    showToast(payload.message || `Batch ${batch.reference_number} deleted successfully.`, 'success');
     if (window.removeCachedBatch) window.removeCachedBatch(batchId);
     else delete window.batchDataCache?.[batchId];
     if (window.currentBatchPage) {
@@ -1084,6 +1089,14 @@ document.addEventListener('DOMContentLoaded', function () {
       else                         { tb?.classList.add('hidden');    gv?.classList.remove('hidden'); }
       em?.classList.add('hidden');
     }
+  }
+
+  function setBatchListRefreshing(isRefreshing) {
+    const activeContainer = currentView === 'table'
+      ? document.getElementById('tableViewContainer')
+      : document.getElementById('gridViewContainer');
+    activeContainer?.setAttribute('aria-busy', String(isRefreshing));
+    activeContainer?.classList.toggle('batch-list-refreshing', isRefreshing);
   }
 
   // ── Stats ───────────────────────────────────────────────────────────────
@@ -1424,7 +1437,9 @@ document.addEventListener('DOMContentLoaded', function () {
 
   // ── Main list loader ────────────────────────────────────────────────────
   async function loadBatchList(highlightBatchId = null) {
-    showTableState('loading');
+    const refreshingExistingList = dataLoaded;
+    if (refreshingExistingList) setBatchListRefreshing(true);
+    else showTableState('loading');
     hideLoadError();
     const requestId = ++listRequestSeq;
     if (listAbortController) listAbortController.abort();
@@ -1475,6 +1490,8 @@ document.addEventListener('DOMContentLoaded', function () {
         showLoadError(e.message || 'We could not load batches. Check your connection and retry.');
       }
       showTableState('ready');
+    } finally {
+      if (requestId === listRequestSeq) setBatchListRefreshing(false);
     }
   }
 

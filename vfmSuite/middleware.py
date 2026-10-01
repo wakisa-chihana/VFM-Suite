@@ -2,7 +2,7 @@ import json
 import logging
 import re
 import threading
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 from django.conf import settings
 from django.contrib.auth import logout
@@ -13,6 +13,7 @@ from django.http import HttpResponseForbidden, JsonResponse
 from django.shortcuts import redirect
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 
 
 _thread_locals = threading.local()
@@ -391,10 +392,28 @@ class ApiSecurityMiddleware:
 
         login_url = reverse("signin")
 
-        next_path = quote(
-            request.get_full_path(),
-            safe="/?:=&",
-        )
+        next_target = request.get_full_path()
+        referer = request.headers.get("Referer", "")
+        if referer and url_has_allowed_host_and_scheme(
+            referer,
+            allowed_hosts={request.get_host()},
+            require_https=request.is_secure(),
+        ):
+            referer_parts = urlsplit(referer)
+            referer_path = referer_parts.path or "/"
+            api_prefixes = (
+                "/api",
+                "/vfmBatchProcessing/api",
+                "/vfmDigitalSystem/api",
+                "/vfmBatchProcessing/authoriser/dashboard/data",
+                "/vfmBatchProcessing/authoriser/transactions/batch/data",
+            )
+            if not any(referer_path == prefix or referer_path.startswith(f"{prefix}/") for prefix in api_prefixes):
+                next_target = referer_path
+                if referer_parts.query:
+                    next_target = f"{next_target}?{referer_parts.query}"
+
+        next_path = quote(next_target, safe="/?:=&")
 
         redirect_url = (
             f"{login_url}?next={next_path}"
@@ -425,6 +444,12 @@ class ApiSecurityMiddleware:
             )
             or request.path.startswith(
                 "/vfmDigitalSystem/api/"
+            )
+            or request.path.startswith(
+                "/vfmBatchProcessing/authoriser/dashboard/data/"
+            )
+            or request.path.startswith(
+                "/vfmBatchProcessing/authoriser/transactions/batch/data/"
             )
             or "application/json" in content_type
         )

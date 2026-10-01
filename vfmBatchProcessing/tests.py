@@ -1149,6 +1149,19 @@ class SessionExpiryAjaxHandlingTests(TestCase):
         self.assertFalse(payload['success'])
         self.assertIn('redirect_url', payload)
 
+    def test_expired_api_session_redirect_uses_frontend_referrer(self):
+        response = self.client.get(
+            reverse('vfmBatchProcessing:api_batch_list'),
+            HTTP_ACCEPT='application/json',
+            HTTP_REFERER=f'http://testserver{reverse("vfmBatchProcessing:batch_transactions")}',
+        )
+
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(
+            response.json()['redirect_url'],
+            f'{reverse("signin")}?next={reverse("vfmBatchProcessing:batch_transactions")}',
+        )
+
     def test_anonymous_authoriser_batch_data_returns_401_json_redirect_payload(self):
         response = self.client.get(
             reverse('vfmBatchProcessing:authoriser_batch_transactions_data'),
