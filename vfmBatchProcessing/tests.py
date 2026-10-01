@@ -848,6 +848,97 @@ class AuthoriserBatchSerializationTests(TestCase):
         self.assertEqual(payloads[0]['approval_groups'][0]['members'][0]['name'], 'prefetched-approver')
 
 
+class AuthoriserDashboardStatsTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username='authoriser-dashboard-user',
+            email='authoriser-dashboard@example.com',
+            first_name='Dashboard',
+            last_name='Approver',
+            password='pass12345',
+        )
+        self.client.force_login(self.user)
+
+    def test_dashboard_renders_personal_counters_without_waiting_for_refresh(self):
+        with patch.object(batch_views, 'is_batch_approver', return_value=True), patch.object(
+            batch_views,
+            'get_dashboard_context_cached',
+            return_value={'stats': {
+                'pending': 99,
+                'approved': 99,
+                'total_batches': 0,
+                'pending_other': 0,
+                'completed': 0,
+                'processed': 0,
+                'completed_value_display': 'MWK 0',
+                'total_value_display': 'MWK 0',
+                'failed': 0,
+            }},
+        ), patch.object(
+            batch_views,
+            'get_authoriser_batch_payload',
+            return_value={'stats': {'awaiting_me': 2, 'approved': 4}},
+        ):
+            response = self.client.get(reverse('vfmBatchProcessing:authoriser_dashboard'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'id="statAwaitingMe">2</div>')
+        self.assertContains(response, 'id="statApproved">4</div>')
+
+    def test_dashboard_refresh_builds_one_payload_without_result_scan(self):
+        context = {'stats': {'completed_value_display': 'MWK 1,234'}}
+        payload = {
+            'stats': {'awaiting_me': 3, 'approved': 5},
+            'batches': [],
+        }
+        with patch.object(batch_views, 'is_batch_approver', return_value=True), patch.object(
+            batch_views,
+            'get_dashboard_context_cached',
+            return_value=context,
+        ), patch.object(
+            batch_views,
+            'get_authoriser_batch_payload',
+            return_value=payload,
+        ) as build_payload:
+            response = self.client.get(reverse('vfmBatchProcessing:authoriser_dashboard_data'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['stats']['awaiting_me'], 3)
+        self.assertEqual(response.json()['stats']['approved'], 5)
+        self.assertEqual(response.json()['stats']['completed_value_display'], 'MWK 1,234')
+        build_payload.assert_called_once()
+        self.assertFalse(build_payload.call_args.kwargs['include_completed_value'])
+
+    def test_authoriser_transaction_page_renders_counter_values_server_side(self):
+        stats = {
+            'total': 10,
+            'awaiting_me': 2,
+            'pending_other': 3,
+            'approved': 4,
+            'completed': 1,
+            'completed_value_display': 'MWK 1,000',
+            'total_value_display': 'MWK 2,000',
+            'rejected': 0,
+        }
+        payload = {
+            'stats': stats,
+            'batches': [],
+            'pagination': {'page': 1, 'per_page': 25, 'total': 0, 'pages': 0},
+            'has_batches': False,
+        }
+        with patch.object(batch_views, 'is_batch_approver', return_value=True), patch.object(
+            batch_views,
+            'get_authoriser_batch_payload',
+            return_value=payload,
+        ):
+            response = self.client.get(reverse('vfmBatchProcessing:authoriser_batch_transactions'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'id="statAwaitingMe"')
+        self.assertContains(response, 'data-server-value="2">\n                2')
+        self.assertContains(response, 'data-server-value="4">\n                4')
+
+
 class BatchApprovalOtpNotificationTests(TestCase):
     def test_api_batch_request_otp_reports_failure_when_email_delivery_fails(self):
         creator = User.objects.create_user(

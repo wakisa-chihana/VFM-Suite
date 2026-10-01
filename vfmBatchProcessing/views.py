@@ -989,7 +989,18 @@ def api_send_approval_reminder(request, batch_id):
 @login_required
 @require_approver
 def dashboardAuthorisers(request):
-    return render(request, 'vfmBatchProcessing/Authorisers/dashboard.html', get_dashboard_context_cached(request.user))
+    context = dict(get_dashboard_context_cached(request.user))
+    authoriser_data = get_authoriser_batch_payload(
+        request.user,
+        {'auth_status': 'awaiting-me', 'per_page': 1, 'page': 1},
+        include_completed_value=False,
+    )
+    context['stats'] = {
+        **context.get('stats', {}),
+        'pending': authoriser_data['stats']['awaiting_me'],
+        'approved': authoriser_data['stats']['approved'],
+    }
+    return render(request, 'vfmBatchProcessing/Authorisers/dashboard.html', context)
 
 
 @login_required
@@ -997,18 +1008,19 @@ def dashboardAuthorisers(request):
 def api_authoriser_dashboard_payload(request):
     """Return live authoriser dashboard data for websocket-triggered refreshes."""
     context = get_dashboard_context_cached(request.user)
-    stats_payload = get_authoriser_batch_payload(
-        request.user,
-        {'per_page': 1, 'page': 1},
-    )
-    queue_payload = get_authoriser_batch_payload(
+    dashboard_payload = get_authoriser_batch_payload(
         request.user,
         {'auth_status': 'awaiting-me', 'per_page': 50, 'page': 1},
+        include_completed_value=False,
     )
+    stats = {
+        **dashboard_payload['stats'],
+        'completed_value_display': context.get('stats', {}).get('completed_value_display', 'MWK 0'),
+    }
     return JsonResponse({
         'success': True,
-        'stats': stats_payload['stats'],
-        'approval_queue': queue_payload['batches'],
+        'stats': stats,
+        'approval_queue': dashboard_payload['batches'],
         'chart_data': context.get('chart_data', {}),
         'status_distribution': context.get('status_distribution', []),
         'type_breakdown': context.get('type_breakdown', []),
@@ -1178,7 +1190,7 @@ def serialize_authoriser_batch(batch, user):
     }
 
 
-def get_authoriser_batch_payload(user, params=None):
+def get_authoriser_batch_payload(user, params=None, *, include_completed_value=True):
     """Build the authoriser batch list payload with server-side filtering/sorting/pagination."""
     params = params or {}
     current_member_prefetch = Prefetch(
@@ -1313,16 +1325,21 @@ def get_authoriser_batch_payload(user, params=None):
         batch__in=completed_batches_qs,
     )
     completed_value_total = Decimal('0.00')
-    for record in completed_result_records.only(
-        'credit_amount', 'amount_credited', 'loc_amt_credited', 'debit_amount'
-    ):
-        completed_value_total += (
-            batch_services._parse_t24_amount(record.credit_amount)
-            or batch_services._parse_t24_amount(record.amount_credited)
-            or batch_services._parse_t24_amount(record.loc_amt_credited)
-            or batch_services._parse_t24_amount(record.debit_amount)
-            or Decimal('0.00')
-        )
+    if include_completed_value:
+        completed_value_cache_key = 'vfm_batch:authoriser_completed_result_value'
+        completed_value_total = cache.get(completed_value_cache_key)
+        if completed_value_total is None:
+            completed_value_total = Decimal('0.00')
+            for record in completed_result_records.only(
+                'credit_amount', 'amount_credited', 'loc_amt_credited', 'debit_amount'
+            ).iterator(chunk_size=2000):
+                completed_value_total += (
+                    batch_services._parse_t24_amount(record.credit_amount)
+                    or batch_services._parse_t24_amount(record.amount_credited)
+                    or batch_services._parse_t24_amount(record.loc_amt_credited)
+                    or Decimal('0.00')
+                )
+            cache.set(completed_value_cache_key, completed_value_total, 30)
     stats = {
         'total': base_stats['total'] or 0,
         'awaiting_me': awaiting_me,
