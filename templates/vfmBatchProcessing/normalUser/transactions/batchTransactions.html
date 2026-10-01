@@ -1146,13 +1146,13 @@ document.addEventListener('DOMContentLoaded', function () {
     const pageItems = totalPages > 1 ? getPaginationRange(page, totalPages).map(item => {
       if (item === '…') return '<span class="inline-flex h-7 min-w-7 items-center justify-center px-1 text-[10px] font-semibold text-zinc-400 dark:text-zinc-500">…</span>';
       const active = item === page;
-      return `<button type="button" data-page="${item}" aria-label="Go to page ${item}" ${active ? 'aria-current="page"' : ''} class="pagination-btn inline-flex h-7 min-w-7 items-center justify-center rounded-md border px-2 text-[10px] font-semibold transition-colors duration-150 ${active ? 'border-orange-600 bg-orange-600 text-white shadow-sm' : 'border-zinc-200 text-zinc-600 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800'}">${item}</button>`;
+      return `<button type="button" data-page="${item}" aria-label="Go to page ${item}" ${active ? 'aria-current="page"' : ''} class="pagination-btn inline-flex h-7 min-w-7 items-center justify-center rounded-md border px-2 text-[10px] font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500/50 ${active ? 'border-orange-600 bg-orange-600 text-white shadow-sm cursor-default' : 'border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50 cursor-pointer dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800'}">${item}</button>`;
     }).join('') : '';
     c.innerHTML = `
       <div class="flex items-center gap-2">
         <span class="text-[10px] text-zinc-500">Showing ${start}-${end} of ${total} batch${total !== 1 ? 'es' : ''}</span>
         <label class="text-[10px] text-zinc-400" for="${containerId}-page-size">Rows</label>
-        <select id="${containerId}-page-size" data-page-size-select class="h-6 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-1.5 text-[10px] font-medium text-zinc-600 dark:text-zinc-300 focus:outline-none focus:ring-2 focus:ring-orange-600/20">
+        <select id="${containerId}-page-size" data-page-size-select class="h-6 cursor-pointer rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-1.5 text-[10px] font-medium text-zinc-600 dark:text-zinc-300 focus:outline-none focus:ring-2 focus:ring-orange-600/20">
           <option value="10" ${perPage === 10 ? 'selected' : ''}>10</option>
           <option value="25" ${perPage === 25 ? 'selected' : ''}>25</option>
           <option value="50" ${perPage === 50 ? 'selected' : ''}>50</option>
@@ -1160,9 +1160,9 @@ document.addEventListener('DOMContentLoaded', function () {
         </select>
       </div>
       <nav class="flex items-center gap-1" aria-label="Pagination">
-        <button type="button" data-page="${page - 1}" aria-label="Previous page" class="pagination-btn inline-flex h-7 min-w-7 items-center justify-center rounded-md border border-zinc-200 px-2 text-[10px] font-semibold text-zinc-500 transition-colors duration-150 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800 ${page <= 1 ? 'opacity-40 cursor-not-allowed' : ''}" ${page <= 1 ? 'disabled' : ''}>‹</button>
+        <button type="button" data-page="${page - 1}" aria-label="Previous page" class="pagination-btn inline-flex h-7 min-w-7 items-center justify-center rounded-md border border-zinc-200 bg-white px-2 text-[10px] font-semibold text-zinc-500 transition-colors duration-150 cursor-pointer hover:bg-zinc-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500/50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800 ${page <= 1 ? 'opacity-40 cursor-not-allowed' : ''}" ${page <= 1 ? 'disabled' : ''}>‹</button>
         ${pageItems}
-        <button type="button" data-page="${page + 1}" aria-label="Next page" class="pagination-btn inline-flex h-7 min-w-7 items-center justify-center rounded-md border border-zinc-200 px-2 text-[10px] font-semibold text-zinc-500 transition-colors duration-150 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800 ${page >= totalPages ? 'opacity-40 cursor-not-allowed' : ''}" ${page >= totalPages ? 'disabled' : ''}>›</button>
+        <button type="button" data-page="${page + 1}" aria-label="Next page" class="pagination-btn inline-flex h-7 min-w-7 items-center justify-center rounded-md border border-zinc-200 bg-white px-2 text-[10px] font-semibold text-zinc-500 transition-colors duration-150 cursor-pointer hover:bg-zinc-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500/50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800 ${page >= totalPages ? 'opacity-40 cursor-not-allowed' : ''}" ${page >= totalPages ? 'disabled' : ''}>›</button>
       </nav>`;
     c.querySelectorAll('.pagination-btn').forEach(b => b.addEventListener('click', () => {
       const np = parseInt(b.dataset.page, 10);
