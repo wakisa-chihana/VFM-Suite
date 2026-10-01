@@ -8,7 +8,7 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from .models import Batch, BatchApprover, BatchApprovalGroup, BatchApprovalMember, BatchT24ResultRecord, BatchTransaction, GroupNotificationEmail
+from .models import Batch, BatchApprover, BatchApprovalGroup, BatchApprovalMember, BatchAuditLog, BatchT24ResultRecord, BatchTransaction, GroupNotificationEmail
 from . import batch_services
 from userManagement.modelsComponents.roles import Role
 from userManagement.modelsComponents.userRole import UserRole
@@ -1015,6 +1015,82 @@ class SessionExpiryAjaxHandlingTests(TestCase):
         payload = response.json()
         self.assertFalse(payload['success'])
         self.assertIn('redirect_url', payload)
+
+
+class BatchDashboardDataTests(TestCase):
+    def test_dashboard_uses_consecutive_months_and_shows_global_recent_data(self):
+        user = User.objects.create_user(
+            username='dashboard-data-user',
+            email='dashboard-data@example.com',
+            first_name='Dashboard',
+            last_name='User',
+            password='pass12345',
+        )
+        viewer = User.objects.create_user(
+            username='dashboard-viewer',
+            email='dashboard-viewer@example.com',
+            first_name='Dashboard',
+            last_name='Viewer',
+            password='pass12345',
+        )
+        submitted_at = timezone.now().replace(day=10, hour=12, minute=0, second=0, microsecond=0)
+        approved_at = submitted_at + timedelta(hours=2)
+        batch = Batch.objects.create(
+            name='Dashboard completed batch',
+            reference_number='BATCH-DASHBOARD-RECENT-001',
+            created_by=user,
+            status=Batch.Status.COMPLETED,
+            total_amount=Decimal('1234567.89'),
+            total_transactions=2,
+            submitted_at=submitted_at,
+            processed_at=approved_at,
+        )
+        Batch.objects.filter(pk=batch.pk).update(created_at=submitted_at)
+        BatchApprovalGroup.objects.create(
+            batch=batch,
+            group_order=1,
+            group_name='Finance',
+            required_approvals=1,
+            is_approved=True,
+            approved_at=approved_at,
+            created_by=user,
+        )
+        BatchT24ResultRecord.objects.create(
+            batch=batch,
+            result_file_name='dashboard-results.csv',
+            row_number=1,
+            raw_line='',
+            ft_id='FT-DASHBOARD-001',
+            success=True,
+            credit_amount='1234567.89',
+        )
+        BatchAuditLog.objects.create(
+            batch=batch,
+            action=BatchAuditLog.Action.SUBMIT,
+            performed_by=user,
+            details={'suspicious_duplicate_matches': [{'reference_number': 'BATCH-EXISTING'}]},
+        )
+
+        context = batch_views.get_dashboard_context(viewer)
+        expected_months = []
+        month_cursor = timezone.localtime(timezone.now()).replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        for _ in range(6):
+            expected_months.insert(0, month_cursor.strftime('%b'))
+            month_cursor = (month_cursor - timedelta(days=1)).replace(day=1)
+
+        submitted_month_index = context['chart_data']['month_labels'].index(submitted_at.strftime('%b'))
+        approved_month_index = context['chart_data']['month_labels'].index(approved_at.strftime('%b'))
+        self.assertEqual(context['chart_data']['month_labels'], expected_months)
+        self.assertEqual(context['chart_data']['monthly_volume_series'][submitted_month_index], 1)
+        self.assertEqual(context['chart_data']['value_series_mwk'][submitted_month_index], 1234567.89)
+        self.assertEqual(context['chart_data']['turnaround_series'][approved_month_index], 2.0)
+        self.assertEqual(context['reconciliation_chart']['labels'], expected_months)
+        self.assertEqual(context['reconciliation_chart']['expected_series'][approved_month_index], 1.23456789)
+        self.assertEqual(context['reconciliation_chart']['successful_series'][approved_month_index], 1.23456789)
+        self.assertEqual(context['processed_result_batch_refs'][0]['reference_number'], batch.reference_number)
+        self.assertEqual(context['completed_reconciliation'][0]['ft_id'], 'FT-DASHBOARD-001')
+        self.assertEqual(context['processing_results_summary']['recent_batch']['reference_number'], batch.reference_number)
+        self.assertEqual(len(context['duplicate_warnings']), 1)
 
 
 class BatchNameGenerationTests(TestCase):

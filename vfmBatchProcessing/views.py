@@ -17,7 +17,8 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.http import HttpResponse, JsonResponse, HttpResponseForbidden
 from django.core.cache import cache
 from django.contrib.auth.decorators import login_required
-from django.db.models import Count, Prefetch, Q, Sum, Max, Case, When, Value, BooleanField
+from django.db.models import Count, F, Prefetch, Q, Sum, Max, Case, When, Value, BooleanField, Window
+from django.db.models.functions import RowNumber, TruncMonth
 from django.db import transaction
 from django.views import View
 from django.utils import timezone
@@ -239,18 +240,14 @@ def get_dashboard_context(user=None):
         batches = Batch.objects.filter(created_by=user).prefetch_related('approval_groups__members__user')
     stats_batches = Batch.objects.all()
     analytics_batches = Batch.objects.all()
-    month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    month_start = timezone.localtime(now).replace(day=1, hour=0, minute=0, second=0, microsecond=0)
     previous_month_start = (month_start - timedelta(days=1)).replace(day=1)
     current_month = batches.filter(created_at__gte=month_start)
     previous_month = batches.filter(created_at__gte=previous_month_start, created_at__lt=month_start)
 
     total_batches = stats_batches.count()
     total_value = stats_batches.aggregate(total=Sum('total_amount'))['total'] or Decimal('0')
-    completed_batches = stats_batches.filter(status=Batch.Status.COMPLETED)
-    completed_value = sum(
-        (batch_services.get_successful_t24_result_amount(batch) for batch in completed_batches),
-        Decimal('0'),
-    )
+    completed_value = batch_services.get_total_successful_t24_result_amount()
     month_value = current_month.aggregate(total=Sum('total_amount'))['total'] or Decimal('0')
     previous_value = previous_month.aggregate(total=Sum('total_amount'))['total'] or Decimal('0')
     month_change = 0 if previous_value == 0 else round(((month_value - previous_value) / previous_value) * 100, 1)
@@ -362,29 +359,70 @@ def get_dashboard_context(user=None):
 
     activity = BatchAuditLog.objects.filter(batch__created_by=user).select_related('batch', 'performed_by').order_by('-performed_at')[:6]
 
+    month_windows = []
+    for offset in range(5, -1, -1):
+        month_index = month_start.year * 12 + month_start.month - 1 - offset
+        month = month_start.replace(
+            year=month_index // 12,
+            month=month_index % 12 + 1,
+            day=1,
+        )
+        next_month_index = month_index + 1
+        next_month = month_start.replace(
+            year=next_month_index // 12,
+            month=next_month_index % 12 + 1,
+            day=1,
+        )
+        month_windows.append((month, next_month))
+
+    period_start = month_windows[0][0]
+    period_end = month_windows[-1][1]
     month_labels = []
     transaction_series = []
     value_series = []
     value_series_mwk = []
     monthly_volume_series = []
     turnaround_series = []
-    for offset in range(5, -1, -1):
-        month = (month_start - timedelta(days=offset * 31)).replace(day=1)
-        next_month = (month + timedelta(days=32)).replace(day=1)
+    monthly_batch_rows = analytics_batches.filter(
+        created_at__gte=period_start,
+        created_at__lt=period_end,
+    ).annotate(month=TruncMonth('created_at')).values('month').annotate(
+        transactions=Sum('total_transactions'),
+        amount=Sum('total_amount'),
+    )
+    monthly_batches = {
+        (row['month'].year, row['month'].month): row
+        for row in monthly_batch_rows
+    }
+    monthly_submissions = {
+        (row['month'].year, row['month'].month): row['count']
+        for row in analytics_batches.filter(
+            submitted_at__gte=period_start,
+            submitted_at__lt=period_end,
+        ).annotate(month=TruncMonth('submitted_at')).values('month').annotate(count=Count('id'))
+    }
+    turnaround_by_month = defaultdict(list)
+    approved_rows = analytics_batches.exclude(submitted_at__isnull=True).filter(
+        approval_groups__approved_at__gte=period_start,
+        approval_groups__approved_at__lt=period_end,
+    ).annotate(approval_month=TruncMonth('approval_groups__approved_at')).values(
+        'approval_month', 'id', 'submitted_at',
+    ).annotate(latest_approval_at=Max('approval_groups__approved_at'))
+    for row in approved_rows:
+        if row['latest_approval_at'] and row['submitted_at']:
+            hours = max((row['latest_approval_at'] - row['submitted_at']).total_seconds() / 3600, 0)
+            turnaround_by_month[(row['approval_month'].year, row['approval_month'].month)].append(hours)
+
+    for month, _next_month in month_windows:
         month_labels.append(month.strftime('%b'))
-        month_batches = analytics_batches.filter(created_at__gte=month, created_at__lt=next_month)
-        submitted_month_batches = analytics_batches.filter(submitted_at__gte=month, submitted_at__lt=next_month)
-        approved_batches = analytics_batches.exclude(submitted_at__isnull=True).filter(approval_groups__approved_at__gte=month, approval_groups__approved_at__lt=next_month).annotate(latest_approval_at=Max('approval_groups__approved_at')).distinct()
-        transaction_series.append(month_batches.aggregate(total=Sum('total_transactions'))['total'] or 0)
-        month_value = month_batches.aggregate(total=Sum('total_amount'))['total'] or Decimal('0')
+        month_key = (month.year, month.month)
+        month_batch = monthly_batches.get(month_key, {})
+        transaction_series.append(month_batch.get('transactions') or 0)
+        month_value = month_batch.get('amount') or Decimal('0')
         value_series.append(float(month_value / Decimal('1000000')))
         value_series_mwk.append(float(month_value))
-        monthly_volume_series.append(submitted_month_batches.count())
-        turnaround_hours = [
-            max((batch.latest_approval_at - batch.submitted_at).total_seconds() / 3600, 0)
-            for batch in approved_batches
-            if batch.latest_approval_at and batch.submitted_at
-        ]
+        monthly_volume_series.append(monthly_submissions.get(month_key, 0))
+        turnaround_hours = turnaround_by_month.get(month_key, [])
         turnaround_series.append(round(sum(turnaround_hours) / len(turnaround_hours), 1) if turnaround_hours else 0)
 
     type_rows = analytics_batches.exclude(payment_type='').values('payment_type').annotate(count=Count('id')).order_by('-count')[:4]
@@ -393,39 +431,64 @@ def get_dashboard_context(user=None):
     completed_reconciliation = []
     processed_result_batches = []
     recent_result_records = []
-    for batch in batches.filter(status=Batch.Status.COMPLETED, t24_result_records__isnull=False).distinct().order_by('-processed_at', '-updated_at')[:10]:
-        result_records = list(BatchT24ResultRecord.objects.filter(batch=batch).select_related('batch').order_by('-success', 'row_number')[:25])
+    recent_result_batches = list(
+        analytics_batches.filter(status=Batch.Status.COMPLETED, t24_result_records__isnull=False)
+        .distinct()
+        .order_by('-processed_at', '-updated_at')[:10]
+    )
+    for batch in recent_result_batches:
         processed_result_batches.append({
             'batch_name': batch.name,
             'reference_number': batch.reference_number,
         })
-        recent_result_records.extend(result_records)
-    for record in recent_result_records:
-        amount = (
-            batch_services._parse_t24_amount(record.credit_amount)
-            or batch_services._parse_t24_amount(record.amount_credited)
-            or batch_services._parse_t24_amount(record.loc_amt_credited)
-            or batch_services._parse_t24_amount(record.debit_amount)
-            or Decimal('0')
-        )
-        completed_reconciliation.append({
-            'batch_name': record.batch.name,
-            'reference_number': record.batch.reference_number,
-            'details_url': f'/vfmBatchProcessing/transactions/batch/{record.batch_id}/details/',
-            'ft_id': record.ft_id or '—',
-            'account': record.credit_acct_no or record.debit_acct_no or '—',
-            'amount_display': _money_short(amount),
-            'status': 'Success' if record.success else 'Failed',
-            'success': record.success,
-            'message': record.error_message or record.status or 'Processed',
-            'processed_at': record.created_at,
-        })
+    recent_result_batch_ids = [batch.id for batch in recent_result_batches]
+    if recent_result_batch_ids:
+        recent_result_records = BatchT24ResultRecord.objects.filter(
+            batch_id__in=recent_result_batch_ids,
+        ).annotate(
+            result_position=Window(
+                expression=RowNumber(),
+                partition_by=[F('batch_id')],
+                order_by=[F('success').desc(), F('row_number').asc()],
+            ),
+        ).filter(
+            result_position__lte=25,
+        ).select_related('batch').only(
+            'batch_id', 'batch__name', 'batch__reference_number',
+            'ft_id', 'success', 'error_message', 'status', 'row_number',
+            'credit_amount', 'amount_credited', 'loc_amt_credited', 'debit_amount',
+            'credit_acct_no', 'debit_acct_no', 'created_at',
+        ).order_by('batch_id', 'result_position')
+        for record in recent_result_records.iterator(chunk_size=250):
+            amount = (
+                batch_services._parse_t24_amount(record.credit_amount)
+                or batch_services._parse_t24_amount(record.amount_credited)
+                or batch_services._parse_t24_amount(record.loc_amt_credited)
+                or batch_services._parse_t24_amount(record.debit_amount)
+                or Decimal('0')
+            )
+            completed_reconciliation.append({
+                'batch_name': record.batch.name,
+                'reference_number': record.batch.reference_number,
+                'details_url': f'/vfmBatchProcessing/transactions/batch/{record.batch_id}/details/',
+                'ft_id': record.ft_id or '—',
+                'account': record.credit_acct_no or record.debit_acct_no or '—',
+                'amount_display': _money_short(amount),
+                'status': 'Success' if record.success else 'Failed',
+                'success': record.success,
+                'message': record.error_message or record.status or 'Processed',
+                'processed_at': record.created_at,
+            })
 
     completed_amount_qs = analytics_batches.filter(status=Batch.Status.COMPLETED)
     visible_batch_ids = analytics_batches.values('id')
     all_result_records = BatchT24ResultRecord.objects.filter(batch_id__in=visible_batch_ids)
-    result_success_count = all_result_records.filter(success=True).count()
-    result_failed_count = all_result_records.filter(success=False).count()
+    result_counts = all_result_records.aggregate(
+        successful=Count('id', filter=Q(success=True)),
+        failed=Count('id', filter=Q(success=False)),
+    )
+    result_success_count = result_counts['successful'] or 0
+    result_failed_count = result_counts['failed'] or 0
     result_analytics = {
         'labels': ['Successful', 'Failed'],
         'series': [result_success_count, result_failed_count],
@@ -435,15 +498,39 @@ def get_dashboard_context(user=None):
         'expected_series': [],
         'successful_series': [],
     }
-    for offset in range(5, -1, -1):
-        month = (month_start - timedelta(days=offset * 31)).replace(day=1)
-        next_month = (month + timedelta(days=32)).replace(day=1)
-        month_completed_batches = completed_amount_qs.filter(processed_at__gte=month, processed_at__lt=next_month).distinct()
-        expected_total = month_completed_batches.aggregate(total=Sum('total_amount'))['total'] or Decimal('0')
-        successful_total = sum(
-            (batch_services.get_successful_t24_result_amount(batch) for batch in month_completed_batches.filter(t24_result_records__isnull=False).distinct()),
-            Decimal('0')
+    reconciliation_expected = completed_amount_qs.filter(
+        processed_at__gte=period_start,
+        processed_at__lt=period_end,
+    ).annotate(month=TruncMonth('processed_at')).values('month').annotate(total=Sum('total_amount'))
+    expected_by_month = {
+        (row['month'].year, row['month'].month): row['total'] or Decimal('0')
+        for row in reconciliation_expected
+    }
+    successful_by_month = defaultdict(lambda: Decimal('0'))
+    successful_records = BatchT24ResultRecord.objects.filter(
+        batch__status=Batch.Status.COMPLETED,
+        batch__processed_at__gte=period_start,
+        batch__processed_at__lt=period_end,
+        success=True,
+    ).only(
+        'batch__processed_at', 'credit_amount', 'amount_credited',
+        'loc_amt_credited', 'debit_amount',
+    ).select_related('batch')
+    for record in successful_records.iterator(chunk_size=2000):
+        amount = (
+            batch_services._parse_t24_amount(record.credit_amount)
+            or batch_services._parse_t24_amount(record.amount_credited)
+            or batch_services._parse_t24_amount(record.loc_amt_credited)
+            or batch_services._parse_t24_amount(record.debit_amount)
+            or Decimal('0')
         )
+        processed_month = timezone.localtime(record.batch.processed_at)
+        successful_by_month[(processed_month.year, processed_month.month)] += amount
+
+    for month, _next_month in month_windows:
+        month_key = (month.year, month.month)
+        expected_total = expected_by_month.get(month_key, Decimal('0'))
+        successful_total = successful_by_month.get(month_key, Decimal('0'))
         reconciliation_chart['labels'].append(month.strftime('%b'))
         reconciliation_chart['expected_series'].append(float(expected_total / Decimal('1000000')))
         reconciliation_chart['successful_series'].append(float(successful_total / Decimal('1000000')))
