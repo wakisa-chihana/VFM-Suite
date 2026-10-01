@@ -1183,6 +1183,57 @@ class BatchDashboardDataTests(TestCase):
         self.assertEqual(context['processing_results_summary']['recent_batch']['reference_number'], batch.reference_number)
         self.assertEqual(len(context['duplicate_warnings']), 1)
 
+    def test_dashboard_draft_health_aggregates_without_losing_age_counts(self):
+        user = User.objects.create_user(
+            username='dashboard-draft-health-user',
+            email='dashboard-draft-health@example.com',
+            first_name='Dashboard',
+            last_name='Drafts',
+            password='pass12345',
+        )
+        now = timezone.now()
+        drafts = [
+            Batch.objects.create(
+                name='Old draft without approvers',
+                reference_number='BATCH-DASH-DRAFT-OLD',
+                created_by=user,
+                status=Batch.Status.DRAFT,
+                invalid_transactions=1,
+            ),
+            Batch.objects.create(
+                name='Mid-age draft',
+                reference_number='BATCH-DASH-DRAFT-MID',
+                created_by=user,
+                status=Batch.Status.DRAFT,
+            ),
+            Batch.objects.create(
+                name='Recent draft',
+                reference_number='BATCH-DASH-DRAFT-NEW',
+                created_by=user,
+                status=Batch.Status.DRAFT,
+            ),
+        ]
+        created_ats = [now - timedelta(days=40), now - timedelta(days=20), now - timedelta(days=2)]
+        for batch, created_at in zip(drafts, created_ats):
+            Batch.objects.filter(pk=batch.pk).update(created_at=created_at)
+        for index, batch in enumerate(drafts[1:], start=1):
+            BatchApprovalGroup.objects.create(
+                batch=batch,
+                group_order=1,
+                group_name=f'Approver group {index}',
+                required_approvals=1,
+                created_by=user,
+            )
+
+        context = batch_views.get_dashboard_context(user)
+        self.assertEqual(context['draft_health']['total'], 3)
+        self.assertEqual(context['draft_health']['missing_approvers'], 1)
+        self.assertEqual(context['draft_health']['with_invalid_rows'], 1)
+        self.assertEqual(context['draft_health']['older_7'], 2)
+        self.assertEqual(context['draft_health']['older_14'], 2)
+        self.assertEqual(context['draft_health']['older_30'], 1)
+        self.assertGreaterEqual(context['draft_health']['oldest_days'], 40)
+
 
 class BatchNameGenerationTests(TestCase):
     def setUp(self):

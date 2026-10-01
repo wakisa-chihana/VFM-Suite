@@ -17,7 +17,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.http import HttpResponse, JsonResponse, HttpResponseForbidden
 from django.core.cache import cache
 from django.contrib.auth.decorators import login_required
-from django.db.models import Count, F, Prefetch, Q, Sum, Max, Case, When, Value, BooleanField, Window
+from django.db.models import Count, Exists, F, Min, OuterRef, Prefetch, Q, Sum, Max, Case, When, Value, BooleanField, Window
 from django.db.models.functions import RowNumber, TruncMonth
 from django.db import transaction
 from django.views import View
@@ -194,6 +194,8 @@ def _money_short(value):
 
 
 def _batch_card(batch):
+    prefetched_groups = getattr(batch, '_prefetched_objects_cache', {}).get('approval_groups')
+    has_approval_groups = bool(prefetched_groups) if prefetched_groups is not None else batch.approval_groups.exists()
     return {
         'id': batch.id,
         'name': batch.name,
@@ -213,7 +215,7 @@ def _batch_card(batch):
         'details_url': f'/vfmBatchProcessing/transactions/batch/{batch.id}/details/',
         'delete_url': reverse('vfmBatchProcessing:batch_delete_draft', args=[batch.id]),
         'has_csv': bool(batch.csv_content),
-        'has_approval_groups': batch.approval_groups.exists(),
+        'has_approval_groups': has_approval_groups,
     }
 
 
@@ -233,8 +235,9 @@ def get_dashboard_context(user=None):
             'current_datetime': now.strftime('%A, %B %d, %Y'),
         }
 
+    is_approver = is_batch_approver(user)
     system_batches = Batch.objects.all().prefetch_related('approval_groups__members__user').distinct()
-    if is_batch_approver(user):
+    if is_approver:
         batches = system_batches
     else:
         batches = Batch.objects.filter(created_by=user).prefetch_related('approval_groups__members__user')
@@ -247,7 +250,11 @@ def get_dashboard_context(user=None):
 
     total_batches = stats_batches.count()
     total_value = stats_batches.aggregate(total=Sum('total_amount'))['total'] or Decimal('0')
-    completed_value = batch_services.get_total_successful_t24_result_amount()
+    completed_value_cache_key = 'vfm_dash:system_completed_value'
+    completed_value = cache.get(completed_value_cache_key)
+    if completed_value is None:
+        completed_value = batch_services.get_total_successful_t24_result_amount()
+        cache.set(completed_value_cache_key, completed_value, 60)
     month_value = current_month.aggregate(total=Sum('total_amount'))['total'] or Decimal('0')
     previous_value = previous_month.aggregate(total=Sum('total_amount'))['total'] or Decimal('0')
     month_change = 0 if previous_value == 0 else round(((month_value - previous_value) / previous_value) * 100, 1)
@@ -298,8 +305,9 @@ def get_dashboard_context(user=None):
             submitted_at = batch.submitted_at or batch.created_at
             pending_days = max((now - submitted_at).days, 0)
             for group in batch.approval_groups.all():
-                approvals = group.approvals_count
-                pending_members = [m.user.get_full_name() or m.user.username for m in group.members.all() if not m.has_approved]
+                members = list(group.members.all())
+                approvals = sum(member.has_approved for member in members)
+                pending_members = [member.user.get_full_name() or member.user.username for member in members if not member.has_approved]
                 if pending_members:
                     bottleneck_counter[group.group_name] += 1
                     bottleneck_days[group.group_name].append(pending_days)
@@ -335,11 +343,16 @@ def get_dashboard_context(user=None):
         return cards
 
     draft_cards = build_draft_cards(draft_qs)
-    system_draft_cards = build_draft_cards(system_draft_qs)
     pending_cards, bottleneck_counter, bottleneck_days = build_pending_cards(pending_qs)
-    system_pending_cards, _, _ = build_pending_cards(system_pending_qs)
     rejected_cards = build_rejected_cards(rejected_qs)
-    system_rejected_cards = build_rejected_cards(system_rejected_qs)
+    if is_approver:
+        system_draft_cards = draft_cards
+        system_pending_cards = pending_cards
+        system_rejected_cards = rejected_cards
+    else:
+        system_draft_cards = build_draft_cards(system_draft_qs)
+        system_pending_cards, _, _ = build_pending_cards(system_pending_qs)
+        system_rejected_cards = build_rejected_cards(system_rejected_qs)
 
     validation_summary = batches.aggregate(
         invalid_rows=Sum('invalid_transactions'),
@@ -634,22 +647,26 @@ def get_dashboard_context(user=None):
             }.get(batch.status, 1),
         })
 
-    recent_accounts = []
-    tx_rows = (
-        BatchTransaction.objects.all()
-        .exclude(credited_account='')
-        .values('credited_account', 'beneficiary_name')
-        .annotate(count=Count('id'), total=Sum('amount'), last_used=Max('created_at'))
-        .order_by('-last_used')[:8]
-    )
-    for row in tx_rows:
-        recent_accounts.append({
-            'account': row['credited_account'],
-            'beneficiary_name': row['beneficiary_name'] or 'Unnamed beneficiary',
-            'count': row['count'],
-            'total_display': _money_short(row['total'] or Decimal('0')),
-            'last_used': row['last_used'],
-        })
+    recent_accounts_cache_key = 'vfm_dash:system_recent_accounts'
+    recent_accounts = cache.get(recent_accounts_cache_key)
+    if recent_accounts is None:
+        recent_accounts = []
+        tx_rows = (
+            BatchTransaction.objects.all()
+            .exclude(credited_account='')
+            .values('credited_account', 'beneficiary_name')
+            .annotate(count=Count('id'), total=Sum('amount'), last_used=Max('created_at'))
+            .order_by('-last_used')[:8]
+        )
+        for row in tx_rows:
+            recent_accounts.append({
+                'account': row['credited_account'],
+                'beneficiary_name': row['beneficiary_name'] or 'Unnamed beneficiary',
+                'count': row['count'],
+                'total_display': _money_short(row['total'] or Decimal('0')),
+                'last_used': row['last_used'],
+            })
+        cache.set(recent_accounts_cache_key, recent_accounts, 60)
 
     processing_results_summary = {
         'successful_count': result_success_count,
@@ -657,6 +674,29 @@ def get_dashboard_context(user=None):
         'total_records': result_success_count + result_failed_count,
         'recent_batch': processed_result_batches[0] if processed_result_batches else None,
         'failed_rows': [row for row in completed_reconciliation if not row.get('success')][:5],
+    }
+    draft_summary = draft_qs.annotate(
+        has_approval_group=Exists(BatchApprovalGroup.objects.filter(batch_id=OuterRef('pk'))),
+    ).aggregate(
+        total=Count('id'),
+        missing_csv=Count('id', filter=Q(csv_content__isnull=True)),
+        missing_approvers=Count('id', filter=Q(has_approval_group=False)),
+        with_invalid_rows=Count('id', filter=Q(invalid_transactions__gt=0)),
+        older_7=Count('id', filter=Q(created_at__lt=now - timedelta(days=7))),
+        older_14=Count('id', filter=Q(created_at__lt=now - timedelta(days=14))),
+        older_30=Count('id', filter=Q(created_at__lt=now - timedelta(days=30))),
+        oldest_created_at=Min('created_at'),
+    )
+    oldest_created_at = draft_summary['oldest_created_at']
+    draft_health = {
+        'total': draft_summary['total'] or 0,
+        'missing_csv': draft_summary['missing_csv'] or 0,
+        'missing_approvers': draft_summary['missing_approvers'] or 0,
+        'with_invalid_rows': draft_summary['with_invalid_rows'] or 0,
+        'older_7': draft_summary['older_7'] or 0,
+        'older_14': draft_summary['older_14'] or 0,
+        'older_30': draft_summary['older_30'] or 0,
+        'oldest_days': max((now - oldest_created_at).days, 0) if oldest_created_at else 0,
     }
 
     return {
@@ -680,16 +720,7 @@ def get_dashboard_context(user=None):
             'transactions_this_month': current_month.aggregate(total=Sum('total_transactions'))['total'] or 0,
             'avg_batch_value_display': _money_short(month_value / current_month.count()) if current_month.count() else 'MWK 0.00',
         },
-        'draft_health': {
-            'total': draft_qs.count(),
-            'missing_csv': draft_qs.filter(csv_content__isnull=True).count(),
-            'missing_approvers': sum(1 for batch in draft_qs if not batch.approval_groups.exists()),
-            'with_invalid_rows': draft_qs.filter(invalid_transactions__gt=0).count(),
-            'older_7': draft_qs.filter(created_at__lt=now - timedelta(days=7)).count(),
-            'older_14': draft_qs.filter(created_at__lt=now - timedelta(days=14)).count(),
-            'older_30': draft_qs.filter(created_at__lt=now - timedelta(days=30)).count(),
-            'oldest_days': max([max((now - batch.created_at).days, 0) for batch in draft_qs], default=0),
-        },
+        'draft_health': draft_health,
         'action_required': action_required,
         'approval_reminders': approval_reminders,
         'lifecycle_batches': lifecycle_batches,
@@ -728,7 +759,7 @@ def get_dashboard_context(user=None):
         'amount_risk_bands': amount_risk_bands,
         'status_distribution': status_distribution,
         'aging_alerts': {
-            'old_drafts': draft_qs.filter(created_at__lt=now - timedelta(days=7)).count(),
+            'old_drafts': draft_health['older_7'],
             'old_pending': pending_qs.filter(submitted_at__lt=now - timedelta(days=2)).count(),
             'processing_delays': batches.filter(status=Batch.Status.PROCESSING, updated_at__lt=now - timedelta(hours=2)).count(),
             'uncorrected_rejections': rejected_qs.count(),
