@@ -1671,6 +1671,12 @@ async function parseJsonResponse(response) {
   }
 }
 
+function getRequestErrorMessage(error, fallback) {
+  const message = error?.message;
+  if (message && message !== 'Failed to fetch') return message;
+  return fallback;
+}
+
 // Keep totals correct after manual add/remove
 function recalcStatsFromTransactions() {
   let total = 0, valid = 0;
@@ -2078,8 +2084,9 @@ async function saveDraftToDatabase(autosave = true) {
   } catch (error) {
     console.error('Auto-save error:', error);
     if (sendingTransactions) transactionsDirty = true;
-    setAutosaveStatus('failed', 'Network error');
-    showToast('Failed to save draft - network error', 'error');
+    const errorMessage = getRequestErrorMessage(error, 'Network error while saving draft. Please try again.');
+    setAutosaveStatus('failed', `Save failed: ${errorMessage}`);
+    showToast(errorMessage, 'error');
     return false;
   } finally {
     autosaveInFlight = false;
@@ -2186,7 +2193,7 @@ async function loadDraftFromDatabase() {
 
   } catch (error) {
     console.error('Error loading draft:', error);
-    showToast('Failed to load draft from server', 'error');
+    showToast(getRequestErrorMessage(error, 'Failed to load draft from server. Please try again.'), 'error');
   } finally {
     isHydrating = false;
   }
@@ -2465,7 +2472,7 @@ async function uploadDocFilesInternal(files) {
       }
     } catch (error) {
       console.error('Upload error:', error);
-      showToast('Failed to upload document', 'error');
+      showToast(getRequestErrorMessage(error, `Failed to upload ${file.name}. Please try again.`), 'error');
     }
   }
 }
@@ -2488,18 +2495,19 @@ window.removeDoc = async function (docId) {
       body: JSON.stringify({ doc_id: docId }),
     });
 
-    if (response.ok) {
+    const data = await parseJsonResponse(response);
+    if (response.ok && data.success) {
       uploadedDocs = uploadedDocs.filter(d => d.id !== docId);
       renderDocFiles();
       debouncedAutoSave();
     } else {
-      throw new Error('Failed to remove document');
+      throw new Error(data.error || 'Failed to remove document. Please try again.');
     }
   } catch (error) {
     console.error('Remove doc error:', error);
     if (itemEl) { itemEl.style.opacity = ''; itemEl.style.pointerEvents = ''; }
     if (rmBtn) rmBtn.innerHTML = originalBtnHTML;
-    showToast('Failed to remove document', 'error');
+    showToast(getRequestErrorMessage(error, 'Failed to remove document. Please try again.'), 'error');
   }
 };
 
@@ -2763,7 +2771,7 @@ async function handleCSV(file) {
     }
   } catch (error) {
     console.error('Excel upload error:', error);
-    showToast('Error uploading Excel template', 'error');
+    showToast(getRequestErrorMessage(error, 'Error uploading Excel template. Please try again.'), 'error');
     document.getElementById('csvDropLabel').innerHTML = originalCsvLabelHTML;
   } finally {
     csvDropZone.style.pointerEvents = '';
@@ -3418,7 +3426,7 @@ document.getElementById('clearDraftBtn')?.addEventListener('click', async (e) =>
     }
     isDeleting = false;
     hideSubmitProgress();
-    showToast(error.nonJson ? error.message : 'Failed to delete draft', 'error');
+    showToast(getRequestErrorMessage(error, 'Failed to delete draft. Please try again.'), 'error');
   }
 });
 
@@ -3548,7 +3556,7 @@ document.getElementById('batchForm')?.addEventListener('submit', async function 
     }
     isSubmitting = false;
     hideSubmitProgress();
-    showToast(error.nonJson ? error.message : 'Error submitting batch - network error', 'error');
+    showToast(getRequestErrorMessage(error, 'Error submitting batch. Please try again.'), 'error');
   }
 });
 
