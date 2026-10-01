@@ -475,7 +475,7 @@
       <tbody class="divide-y divide-zinc-200 dark:divide-zinc-800" id="batchTableBody"></tbody>
     </table>
   </div>
-  <div class="flex items-center justify-between py-2.5 border-t border-zinc-200 dark:border-zinc-800 mt-2" id="paginationContainer"></div>
+  <div class="flex flex-wrap items-center justify-between gap-2 py-2.5 border-t border-zinc-200 dark:border-zinc-800 mt-2" id="paginationContainer"></div>
 </div>
 
 <!-- ═══════════════════════════ GRID VIEW ═══════════════════════════ -->
@@ -483,7 +483,7 @@
   <div class="grid-scroll-area" style="height:520px; max-height:520px; overflow-y:auto;">
     <div id="gridCardsContainer" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
   </div>
-  <div class="flex items-center justify-between py-2.5 border-t border-zinc-200 dark:border-zinc-800 mt-2" id="gridPaginationContainer"></div>
+  <div class="flex flex-wrap items-center justify-between gap-2 py-2.5 border-t border-zinc-200 dark:border-zinc-800 mt-2" id="gridPaginationContainer"></div>
 </div>
 
 </div><!-- end .w-full -->
@@ -1127,10 +1127,18 @@ document.addEventListener('DOMContentLoaded', function () {
 
   // ── Pagination ──────────────────────────────────────────────────────────
   function getPaginationRange(page, totalPages) {
-    if (totalPages <= 7) return Array.from({ length: totalPages }, (_, i) => i + 1);
-    if (page <= 4) return [1, 2, 3, 4, 5, '…', totalPages];
-    if (page >= totalPages - 3) return [1, '…', totalPages - 4, totalPages - 3, totalPages - 2, totalPages - 1, totalPages];
-    return [1, '…', page - 1, page, page + 1, '…', totalPages];
+    const visiblePages = new Set([1, totalPages]);
+    for (let visiblePage = Math.max(1, page - 1); visiblePage <= Math.min(totalPages, page + 1); visiblePage += 1) {
+      visiblePages.add(visiblePage);
+    }
+    const items = [];
+    let previousPage = 0;
+    [...visiblePages].sort((left, right) => left - right).forEach(visiblePage => {
+      if (visiblePage - previousPage > 1) items.push('…');
+      items.push(visiblePage);
+      previousPage = visiblePage;
+    });
+    return items;
   }
 
   function renderPagination(pg, containerId) {
@@ -1144,9 +1152,9 @@ document.addEventListener('DOMContentLoaded', function () {
     const start = total ? ((page - 1) * perPage) + 1 : 0;
     const end = total ? Math.min(page * perPage, total) : 0;
     const pageItems = totalPages > 1 ? getPaginationRange(page, totalPages).map(item => {
-      if (item === '…') return '<span class="inline-flex h-7 min-w-7 items-center justify-center px-1 text-[10px] font-semibold text-zinc-400 dark:text-zinc-500">…</span>';
+      if (item === '…') return '<span class="inline-flex h-6 min-w-6 items-center justify-center px-0.5 text-[9px] font-semibold text-zinc-400 dark:text-zinc-500">…</span>';
       const active = item === page;
-      return `<button type="button" data-page="${item}" aria-label="Go to page ${item}" ${active ? 'aria-current="page"' : ''} class="pagination-btn inline-flex h-7 min-w-7 items-center justify-center rounded-md border px-2 text-[10px] font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500/50 ${active ? 'border-orange-600 bg-orange-600 text-white shadow-sm cursor-default' : 'border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50 cursor-pointer dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800'}">${item}</button>`;
+      return `<button type="button" data-page="${item}" aria-label="Go to page ${item}" ${active ? 'aria-current="page"' : ''} class="pagination-btn inline-flex h-6 min-w-6 items-center justify-center rounded-md border px-1.5 text-[9px] font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500/50 ${active ? 'border-orange-600 bg-orange-600 text-white shadow-sm cursor-default' : 'border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50 cursor-pointer dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800'}">${item}</button>`;
     }).join('') : '';
     c.innerHTML = `
       <div class="flex items-center gap-2">
@@ -1159,10 +1167,15 @@ document.addEventListener('DOMContentLoaded', function () {
           <option value="100" ${perPage === 100 ? 'selected' : ''}>100</option>
         </select>
       </div>
-      <nav class="flex items-center gap-1" aria-label="Pagination">
-        <button type="button" data-page="${page - 1}" aria-label="Previous page" class="pagination-btn inline-flex h-7 min-w-7 items-center justify-center rounded-md border border-zinc-200 bg-white px-2 text-[10px] font-semibold text-zinc-500 transition-colors duration-150 cursor-pointer hover:bg-zinc-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500/50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800 ${page <= 1 ? 'opacity-40 cursor-not-allowed' : ''}" ${page <= 1 ? 'disabled' : ''}>‹</button>
+      <nav class="flex flex-wrap items-center justify-end gap-1" aria-label="Pagination">
+        ${page > 1 ? `<button type="button" data-page="1" aria-label="First page" class="pagination-btn inline-flex h-6 items-center justify-center rounded-md border border-zinc-200 bg-white px-1.5 text-[9px] font-semibold text-zinc-600 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800">First</button><button type="button" data-page="${page - 1}" aria-label="Previous page" class="pagination-btn inline-flex h-6 items-center justify-center rounded-md border border-zinc-200 bg-white px-1.5 text-[9px] font-semibold text-zinc-600 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800">Prev</button>` : ''}
         ${pageItems}
-        <button type="button" data-page="${page + 1}" aria-label="Next page" class="pagination-btn inline-flex h-7 min-w-7 items-center justify-center rounded-md border border-zinc-200 bg-white px-2 text-[10px] font-semibold text-zinc-500 transition-colors duration-150 cursor-pointer hover:bg-zinc-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500/50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800 ${page >= totalPages ? 'opacity-40 cursor-not-allowed' : ''}" ${page >= totalPages ? 'disabled' : ''}>›</button>
+        ${page < totalPages ? `<button type="button" data-page="${page + 1}" aria-label="Next page" class="pagination-btn inline-flex h-6 items-center justify-center rounded-md border border-zinc-200 bg-white px-1.5 text-[9px] font-semibold text-zinc-600 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800">Next</button><button type="button" data-page="${totalPages}" aria-label="Last page" class="pagination-btn inline-flex h-6 items-center justify-center rounded-md border border-zinc-200 bg-white px-1.5 text-[9px] font-semibold text-zinc-600 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800">Last</button>` : ''}
+        <span class="inline-flex items-center gap-1 ml-1">
+          <label class="sr-only" for="${containerId}-page-jump">Go to page</label>
+          <input id="${containerId}-page-jump" type="number" min="1" max="${totalPages}" value="${page}" data-page-jump-input class="h-6 w-10 rounded-md border border-zinc-200 bg-white px-1 text-[9px] text-zinc-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300" aria-label="Go to page">
+          <button type="button" data-page-jump-go class="inline-flex h-6 items-center justify-center rounded-md border border-zinc-200 bg-white px-1.5 text-[9px] font-semibold text-zinc-600 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800">Go</button>
+        </span>
       </nav>`;
     c.querySelectorAll('.pagination-btn').forEach(b => b.addEventListener('click', () => {
       const np = parseInt(b.dataset.page, 10);
@@ -1172,6 +1185,21 @@ document.addEventListener('DOMContentLoaded', function () {
       currentPerPage = Math.min(100, Math.max(1, parseInt(event.target.value, 10) || 25));
       currentPage = 1;
       loadBatchList();
+    });
+    const pageJumpInput = c.querySelector('[data-page-jump-input]');
+    const jumpToPage = () => {
+      const requestedPage = Number.parseInt(pageJumpInput?.value || '', 10);
+      if (!Number.isFinite(requestedPage)) return;
+      const nextPage = Math.min(totalPages, Math.max(1, requestedPage));
+      if (pageJumpInput) pageJumpInput.value = String(nextPage);
+      if (nextPage !== currentPage) {
+        currentPage = nextPage;
+        loadBatchList();
+      }
+    };
+    c.querySelector('[data-page-jump-go]')?.addEventListener('click', jumpToPage);
+    pageJumpInput?.addEventListener('keydown', event => {
+      if (event.key === 'Enter') jumpToPage();
     });
   }
 
