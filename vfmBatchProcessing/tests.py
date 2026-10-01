@@ -222,6 +222,49 @@ class BatchAuditEndpointTests(TestCase):
         self.assertEqual(response.json()['batch']['details_url'], reverse('vfmBatchProcessing:authoriser_batch_transaction_details', args=[batch.id]))
 
 
+class BatchResultRecordSearchTests(TestCase):
+    def test_result_search_finds_records_beyond_first_page_before_paginating(self):
+        user = User.objects.create_user(
+            username='result-search-user',
+            email='result-search@example.com',
+            first_name='Result',
+            last_name='Search',
+            password='pass12345',
+        )
+        batch = Batch.objects.create(
+            name='Result search batch',
+            reference_number='BATCH-RESULT-SEARCH',
+            created_by=user,
+            status=Batch.Status.COMPLETED,
+        )
+        BatchT24ResultRecord.objects.bulk_create([
+            BatchT24ResultRecord(
+                batch=batch,
+                result_file_name='search-results.csv',
+                row_number=row_number,
+                raw_line='',
+                ft_id='FT-SEARCH-TARGET' if row_number == 30 else f'FT-SEARCH-{row_number}',
+                cr_full_name='Unique Search Beneficiary' if row_number == 30 else f'Beneficiary {row_number}',
+                success=True,
+            )
+            for row_number in range(1, 31)
+        ])
+        self.client.force_login(user)
+
+        response = self.client.get(
+            reverse('vfmBatchProcessing:api_batch_result_records', args=[batch.id]),
+            {'status': 'all', 'page': 1, 'per_page': 25, 'search': 'unique search beneficiary'},
+            HTTP_ACCEPT='application/json',
+        )
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload['pagination']['total'], 1)
+        self.assertEqual(payload['pagination']['page'], 1)
+        self.assertEqual(len(payload['records']), 1)
+        self.assertEqual(payload['records'][0]['ft'], 'FT-SEARCH-TARGET')
+
+
 class T24ResultParserTests(TestCase):
     def test_parse_result_fields_preserves_commas_inside_values(self):
         line = (
@@ -908,6 +951,16 @@ class AuthoriserDashboardStatsTests(TestCase):
         self.assertEqual(response.json()['stats']['completed_value_display'], 'MWK 1,234')
         build_payload.assert_called_once()
         self.assertFalse(build_payload.call_args.kwargs['include_completed_value'])
+
+    def test_dashboard_data_url_redirects_browser_navigation_to_dashboard(self):
+        with patch.object(batch_views, 'is_batch_approver', return_value=True):
+            response = self.client.get(
+                reverse('vfmBatchProcessing:authoriser_dashboard_data'),
+                HTTP_ACCEPT='text/html,application/xhtml+xml',
+            )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response['Location'], reverse('vfmBatchProcessing:authoriser_dashboard'))
 
     def test_authoriser_transaction_page_renders_counter_values_server_side(self):
         stats = {

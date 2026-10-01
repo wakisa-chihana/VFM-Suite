@@ -83,6 +83,14 @@ def _safe_next_url(request):
     }:
         return default_next_url
 
+    api_page_redirects = (
+        ('/vfmBatchProcessing/authoriser/dashboard/data', reverse('vfmBatchProcessing:authoriser_dashboard')),
+        ('/vfmBatchProcessing/authoriser/transactions/batch/data', reverse('vfmBatchProcessing:authoriser_batch_transactions')),
+    )
+    for api_path, frontend_path in api_page_redirects:
+        if path == api_path or path.startswith(f'{api_path}/'):
+            return frontend_path
+
     api_prefixes = (
         '/api',
         '/vfmBatchProcessing/api',

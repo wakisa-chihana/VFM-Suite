@@ -414,6 +414,23 @@ class SigninSecurityTests2(TestCase):
         self.assertRedirects(response, reverse('mfa_verify'), fetch_redirect_response=False)
         self.assertEqual(self.client.session['mfa_next_url'], reverse('vfmSuite_home'))
 
+    def test_signin_maps_authoriser_api_next_urls_to_frontend_pages(self):
+        next_page_by_api = {
+            '/vfmBatchProcessing/authoriser/dashboard/data/': reverse('vfmBatchProcessing:authoriser_dashboard'),
+            '/vfmBatchProcessing/authoriser/transactions/batch/data/': reverse('vfmBatchProcessing:authoriser_batch_transactions'),
+            '/vfmBatchProcessing/authoriser/transactions/batch/data/9f6e52c7-24c1-4ce9-a05d-1807769da1b5/': reverse('vfmBatchProcessing:authoriser_batch_transactions'),
+        }
+        for api_url, frontend_url in next_page_by_api.items():
+            with self.subTest(api_url=api_url):
+                response = self.client.post(reverse('signin'), {
+                    'username': 'security-user',
+                    'password': 'correct-horse-battery-staple',
+                    'next': api_url,
+                })
+
+                self.assertRedirects(response, reverse('mfa_verify'), fetch_redirect_response=False)
+                self.assertEqual(self.client.session['mfa_next_url'], frontend_url)
+
     def test_signout_requires_post(self):
         self.client.force_login(self.user)
 

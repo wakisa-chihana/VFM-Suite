@@ -17,8 +17,8 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.http import HttpResponse, JsonResponse, HttpResponseForbidden
 from django.core.cache import cache
 from django.contrib.auth.decorators import login_required
-from django.db.models import Count, Exists, F, Min, OuterRef, Prefetch, Q, Sum, Max, Case, When, Value, BooleanField, Window
-from django.db.models.functions import RowNumber, TruncMonth
+from django.db.models import BooleanField, Case, CharField, Count, Exists, F, Max, Min, OuterRef, Prefetch, Q, Sum, Value, When, Window
+from django.db.models.functions import Cast, RowNumber, TruncMonth
 from django.db import transaction
 from django.views import View
 from django.utils import timezone
@@ -1038,6 +1038,10 @@ def dashboardAuthorisers(request):
 @require_approver
 def api_authoriser_dashboard_payload(request):
     """Return live authoriser dashboard data for websocket-triggered refreshes."""
+    accept = request.headers.get('Accept', '')
+    if 'text/html' in accept and 'application/json' not in accept:
+        return redirect('vfmBatchProcessing:authoriser_dashboard')
+
     context = get_dashboard_context_cached(request.user)
     dashboard_payload = get_authoriser_batch_payload(
         request.user,
@@ -2164,6 +2168,24 @@ def api_batch_result_records(request, batch_id):
         records_qs = records_qs.filter(success=True)
     elif status == 'failed':
         records_qs = records_qs.filter(success=False)
+
+    search = (request.GET.get('search') or '').strip()[:120]
+    if search:
+        records_qs = records_qs.annotate(
+            search_row_number=Cast('row_number', output_field=CharField()),
+            search_created_at=Cast('created_at', output_field=CharField()),
+        ).filter(
+            Q(search_row_number__icontains=search)
+            | Q(ft_id__icontains=search)
+            | Q(cr_full_name__icontains=search)
+            | Q(error_message__icontains=search)
+            | Q(credit_acct_no__icontains=search)
+            | Q(debit_acct_no__icontains=search)
+            | Q(debit_amount__icontains=search)
+            | Q(amount_credited__icontains=search)
+            | Q(status__icontains=search)
+            | Q(search_created_at__icontains=search)
+        )
 
     result_page = _paginate(records_qs, requested_page, per_page)
     records = []
