@@ -203,7 +203,12 @@
       input.setAttribute('aria-expanded','true');
       panel.querySelectorAll('[data-search-index]').forEach(function(btn){
         btn.addEventListener('mousedown',function(e){e.preventDefault();});
-        btn.addEventListener('click',function(){scrollToMatch(Number(btn.dataset.searchIndex)||0);});
+        btn.addEventListener('click',function(){
+          var selectedMatch=matches[Number(btn.dataset.searchIndex)||0];
+          if(!selectedMatch) return;
+          input.value=(selectedMatch.dataset.searchText||selectedMatch.textContent||'').replace(/\s+/g,' ').trim();
+          runSearch(input);
+        });
       });
     }
     function runSearch(input){
