@@ -154,7 +154,7 @@ tr:hover .bdp-copy-btn, tr:focus-within .bdp-copy-btn { opacity: 1; }
 .bdp-copy-btn:hover { background: #f0efe8; transform: scale(1.1); } .dark .bdp-copy-btn:hover { background: #222220; }
 .bdp-copy-btn:active { transform: scale(0.94); }
 
-/* ── Scrollbars ── */
+.tab-content .bdp-scroll { transition: opacity 150ms ease; } .tab-content.is-loading .bdp-scroll { opacity: .4; pointer-events: none; } .tab-content.is-loading [data-results-pagination] { opacity: .6; pointer-events: none; } /* ── Scrollbars ── */
 .bdp-scroll { scrollbar-width: thin; scrollbar-color: #d8d7d1 transparent; }
 .dark .bdp-scroll { scrollbar-color: #3a3a37 transparent; }
 .bdp-scroll::-webkit-scrollbar { width: 5px; height: 5px; }
@@ -511,7 +511,7 @@ async function loadResultPage(tab, page = 1) {
   const requestSequence = (batchResultRequestSequence[tab] || 0) + 1;
   batchResultRequestSequence[tab] = requestSequence;
   const search = batchLogsSearchTerm.trim();
-  if (body) body.setAttribute('aria-busy', 'true');
+  if (body) body.setAttribute('aria-busy', 'true'); document.getElementById(`content-${tab}`)?.classList.add('is-loading');
   setBatchRecordsLoading(true);
   try {
     const status = tab === 'errors' ? 'failed' : tab;
@@ -521,7 +521,7 @@ async function loadResultPage(tab, page = 1) {
     if (!payload.success) throw new Error(payload.error || 'Unable to load records');
     batchResultPages[tab] = payload;
     batchResultPageSearch[tab] = search;
-    renderResultRows(tab, payload.records || []);
+    renderResultRows(tab, payload.records || []); document.querySelector(`#content-${tab} .bdp-scroll`)?.scrollTo({ top: 0 });
     renderResultPagination(tab, payload.pagination);
   } catch (error) {
     if (error.name === 'AbortError') return;
@@ -531,7 +531,7 @@ async function loadResultPage(tab, page = 1) {
     showBatchToast('Could not load records. Please try again.', 'error');
   } finally {
     if (batchResultRequestSequence[tab] === requestSequence) {
-      if (body) body.removeAttribute('aria-busy');
+      if (body) body.removeAttribute('aria-busy'); document.getElementById(`content-${tab}`)?.classList.remove('is-loading');
       batchResultLoads[tab] = null;
       setBatchRecordsLoading(Object.values(batchResultLoads).some(load => load && !load.signal.aborted));
     }
