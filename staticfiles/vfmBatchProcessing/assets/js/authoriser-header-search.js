@@ -1,6 +1,6 @@
 (() => {
   const wrapper = document.getElementById('topbarPageSearchWrapper');
-  const input = document.getElementById('topbarPageSearchInput');
+  const input = document.querySelector('[data-search-completion-input="header"]') || document.getElementById('topbarPageSearchInput');
   const panel = document.getElementById('topbarPageSearchResults');
   const main = document.getElementById('authoriserMainContent');
   if (!wrapper || !input || !panel || !main) return;
@@ -193,7 +193,7 @@
       <div class="mt-2 border-t border-zinc-100 pt-1 dark:border-zinc-700">
         ${suggestions.map((element, index) => {
           const text = String(element.innerText || '').replace(/\s+/g, ' ').trim();
-          return `<button type="button" data-header-search-suggestion="${index}" class="block w-full rounded px-2 py-1.5 text-left text-[10px] text-zinc-600 hover:bg-orange-50 hover:text-orange-700 dark:text-zinc-300 dark:hover:bg-orange-950/20 dark:hover:text-orange-300">${escapeHtml(text.length > 100 ? `${text.slice(0, 97)}...` : text)}</button>`;
+          return `<button type="button" data-header-search-suggestion="${index}" data-search-value="${escapeHtml(text)}" class="block w-full cursor-pointer rounded px-2 py-1.5 text-left text-[10px] text-zinc-600 hover:bg-orange-50 hover:text-orange-700 dark:text-zinc-300 dark:hover:bg-orange-950/20 dark:hover:text-orange-300">${escapeHtml(text.length > 100 ? `${text.slice(0, 97)}...` : text)}</button>`;
         }).join('')}
       </div>` : '';
 
@@ -222,11 +222,14 @@
     panel.querySelector('[data-next-match]')?.addEventListener('click', (event) => { event.preventDefault(); event.stopPropagation(); focusMark(markIndex + 1, { scroll: true }); });
     panel.querySelector('[data-clear-search]')?.addEventListener('click', () => resetSearch());
     panel.querySelectorAll('[data-header-search-suggestion]').forEach((button) => {
-      button.addEventListener('mousedown', (event) => event.preventDefault());
+      button.addEventListener('mousedown', (event) => {
+        event.preventDefault();
+        input.value = button.dataset.searchValue || '';
+      });
       button.addEventListener('click', () => {
         const suggestion = suggestions[Number(button.dataset.headerSearchSuggestion)];
         if (!suggestion) return;
-        input.value = String(suggestion.innerText || '').replace(/\s+/g, ' ').trim();
+        input.value = button.dataset.searchValue || String(suggestion.innerText || '').replace(/\s+/g, ' ').trim();
         runSearch(input.value.trim());
       });
     });
