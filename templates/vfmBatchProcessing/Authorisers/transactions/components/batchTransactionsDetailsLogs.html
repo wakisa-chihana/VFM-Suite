@@ -167,6 +167,8 @@
 .dark .bdp-tbl tbody tr[data-result-status="failed"] td { border-top-color: #3b1111; }
 .bdp-tbl tbody tr[data-result-status="successful"] td { border-top-color: #cdf0dd; }
 .dark .bdp-tbl tbody tr[data-result-status="successful"] td { border-top-color: #0c3323; }
+.bdp-result-failed-text { color: #c02020; }
+.bdp-result-failed-emphasis { color: #c02020; font-style: italic; }
 
 .bdp-copy-btn { opacity: 0; transition: all 0.15s cubic-bezier(0.16,1,0.3,1); display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 7px; background: none; border: none; cursor: pointer; }
 tr:hover .bdp-copy-btn, tr:focus-within .bdp-copy-btn { opacity: 1; }
@@ -390,9 +392,9 @@ tr:hover .bdp-copy-btn, tr:focus-within .bdp-copy-btn { opacity: 1; }
               data-success="{{ record.success|yesno:'true,false' }}" data-datetime="{{ record.created_at|date:'d M Y H:i' }}"
               data-result-search="{{ record.row_number|escape }} {{ record.ft_id|default:''|escape }} {{ record.cr_full_name|default:''|escape }} {{ record.error_message|default:''|escape }} {{ record.credit_acct_no|default:''|escape }} {{ record.debit_amount|default:''|escape }} {{ record.amount_credited|default:''|escape }} {{ record.status|default:''|escape }} {{ record.created_at|date:'d M Y H:i'|escape }}"
               class="animate-row" tabindex="0" onclick="openRecordDetail(this)" onkeydown="if(event.key==='Enter'){openRecordDetail(this)}">
-            <td style="{% if not record.success %}color:#c02020;{% endif %}font-family:ui-monospace,monospace;font-weight:600;">{{ record.row_number }}</td>
-            <td><span style="font-family:ui-monospace,monospace;font-weight:600;{% if not record.success %}color:#c02020;{% endif %}">{{ record.ft_id|default:'—' }}</span></td>
-            <td><span style="{% if not record.success %}color:#c02020;font-style:italic;{% endif %}">{{ record.cr_full_name|default:record.error_message|default:'—'|truncatechars:60 }}</span></td>
+            <td class="{% if not record.success %}bdp-result-failed-text{% endif %}" style="font-family:ui-monospace,monospace;font-weight:600;">{{ record.row_number }}</td>
+            <td><span class="{% if not record.success %}bdp-result-failed-text{% endif %}" style="font-family:ui-monospace,monospace;font-weight:600;">{{ record.ft_id|default:'—' }}</span></td>
+            <td><span class="{% if not record.success %}bdp-result-failed-emphasis{% endif %}">{{ record.cr_full_name|default:record.error_message|default:'—'|truncatechars:60 }}</span></td>
             <td><span style="font-family:ui-monospace,monospace;color:#888884;">{{ record.credit_acct_no|default:'—' }}</span></td>
             <td class="text-right" style="font-weight:700;color:#1a1a18;">{% if record.debit_amount %}MWK {{ record.debit_amount }}{% elif record.amount_credited %}{{ record.amount_credited }}{% else %}—{% endif %}</td>
             <td>{% if record.success %}<span class="bdp-pill bdp-pill-green">✓ Success</span>{% else %}<span class="bdp-pill bdp-pill-red">✕ Failed</span>{% endif %}</td>
@@ -411,7 +413,7 @@ tr:hover .bdp-copy-btn, tr:focus-within .bdp-copy-btn { opacity: 1; }
       </table>
     </div>
     {% if t24_result_page.paginator.num_pages > 1 %}
-    <div class="flex items-center justify-between px-4 py-2 border-t border-zinc-200 dark:border-zinc-800 text-[11px]">
+    <div data-results-pagination="all" class="flex items-center justify-between px-4 py-2 border-t border-zinc-200 dark:border-zinc-800 text-[11px]">
       <span style="color:#aaa9a4;">Showing {{ t24_result_page.start_index }}–{{ t24_result_page.end_index }} of {{ result_total }} records</span>
       <div class="flex items-center gap-1">
         {% if t24_result_page.has_previous %}
@@ -466,7 +468,7 @@ tr:hover .bdp-copy-btn, tr:focus-within .bdp-copy-btn { opacity: 1; }
       </table>
     </div>
     {% if t24_success_page.paginator.num_pages > 1 %}
-    <div class="flex items-center justify-between px-4 py-2 border-t border-zinc-200 dark:border-zinc-800 text-[11px]">
+    <div data-results-pagination="successful" class="flex items-center justify-between px-4 py-2 border-t border-zinc-200 dark:border-zinc-800 text-[11px]">
       <span style="color:#aaa9a4;">Showing {{ t24_success_page.start_index }}–{{ t24_success_page.end_index }} of {{ result_successful }} successful</span>
       <div class="flex items-center gap-1">
         {% if t24_success_page.has_previous %}
@@ -521,7 +523,7 @@ tr:hover .bdp-copy-btn, tr:focus-within .bdp-copy-btn { opacity: 1; }
       </table>
     </div>
     {% if t24_failed_page.paginator.num_pages > 1 %}
-    <div class="flex items-center justify-between px-4 py-2 border-t border-zinc-200 dark:border-zinc-800 text-[11px]">
+    <div data-results-pagination="errors" class="flex items-center justify-between px-4 py-2 border-t border-zinc-200 dark:border-zinc-800 text-[11px]">
       <span style="color:#aaa9a4;">Showing {{ t24_failed_page.start_index }}–{{ t24_failed_page.end_index }} of {{ result_failed }} failed</span>
       <div class="flex items-center gap-1">
         {% if t24_failed_page.has_previous %}
@@ -556,7 +558,7 @@ tr:hover .bdp-copy-btn, tr:focus-within .bdp-copy-btn { opacity: 1; }
   </div>
 </div>
 
-<script id="batchRecordsEndpoint" type="application/json">{"url": "{% url 'vfmBatchProcessing:api_batch_result_records' batch.id %}"}</script>
+<script id="batchRecordsEndpoint" type="application/json" data-page-size="{{ result_page_size|default:50 }}">{"url": "{% url 'vfmBatchProcessing:api_batch_result_records' batch.id %}"}</script>
 
 <script>
 // Result records are deliberately fetched one page at a time.  Keeping only
@@ -565,6 +567,7 @@ const batchResultPages = Object.create(null);
 const batchResultLoads = Object.create(null);
 const batchResultPageSearch = Object.create(null);
 const batchResultRequestSequence = Object.create(null);
+const batchResultPageSize = Number(document.getElementById('batchRecordsEndpoint')?.dataset.pageSize) || 50;
 let batchLogsSearchDebounce = null;
 
 function batchRecordsUrl(params = {}) {
@@ -620,7 +623,7 @@ function getPaginationItems(currentPage, totalPages, tab) {
   let previousPage = 0;
   [...visiblePages].sort((left, right) => left - right).forEach(page => {
     if (page - previousPage > 1) items.push('<span class="px-1 text-zinc-400" aria-hidden="true">...</span>');
-    items.push(`<button type="button" data-result-page="${page}" data-result-tab="${tab}" ${page === pagination.page ? 'aria-current="page" disabled' : ''} class="bdp-btn bdp-btn-ghost bdp-btn-sm ${page === pagination.page ? 'font-bold text-orange-700' : ''}" aria-label="Page ${page}">${page}</button>`);
+    items.push(`<button type="button" data-result-page="${page}" data-result-tab="${tab}" ${page === currentPage ? 'aria-current="page" disabled' : ''} class="bdp-btn bdp-btn-ghost bdp-btn-sm ${page === currentPage ? 'font-bold text-orange-700' : ''}" aria-label="Page ${page}">${page}</button>`);
     previousPage = page;
   });
   return items.join('');
@@ -653,7 +656,7 @@ async function loadResultPage(tab, page = 1) {
   setBatchRecordsLoading(true);
   try {
     const status = tab === 'errors' ? 'failed' : tab;
-    const response = await fetch(batchRecordsUrl({ status, page, per_page: {{ result_page_size }}, search }), { headers: { Accept: 'application/json' }, credentials: 'same-origin', signal: controller.signal });
+    const response = await fetch(batchRecordsUrl({ status, page, per_page: batchResultPageSize, search }), { headers: { Accept: 'application/json' }, credentials: 'same-origin', signal: controller.signal });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const payload = await response.json();
     if (!payload.success) throw new Error(payload.error || 'Unable to load records');
@@ -663,6 +666,7 @@ async function loadResultPage(tab, page = 1) {
     renderResultPagination(tab, payload.pagination);
   } catch (error) {
     if (error.name !== 'AbortError') {
+      console.error('loadResultPage failed:', tab, page, error);
       if (body) body.innerHTML = '<tr><td colspan="8" class="py-10 text-center text-sm" style="color:#c02020;">Could not load records. Please try again.</td></tr>';
       showBatchToast('Could not load records. Please try again.', 'error');
     }
@@ -1147,7 +1151,7 @@ async function getBatchRecords() {
   const records = [];
   let page = 1;
   while (true) {
-    const response = await fetch(batchRecordsUrl({ status: 'all', page, per_page: {{ result_page_size }} }), { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+    const response = await fetch(batchRecordsUrl({ status: 'all', page, per_page: batchResultPageSize }), { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const payload = await response.json();
     if (!payload.success) throw new Error(payload.error || 'Unable to load records');
