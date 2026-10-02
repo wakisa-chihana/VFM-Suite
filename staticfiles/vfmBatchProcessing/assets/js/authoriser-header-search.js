@@ -182,10 +182,20 @@
   function renderPanel(query, stats, markCount) {
     const filteredMode = stats.mode !== 'text' && stats.total > 0;
     const title = filteredMode ? 'Page filtered' : 'Page searched';
+    const suggestions = getCandidates().elements
+      .filter((element) => normalize(element.innerText).includes(normalize(query)))
+      .slice(0, 5);
     const summary = filteredMode
       ? `${stats.visible} of ${stats.total} ${stats.mode === 'table' ? 'row' : 'item'}(s) visible`
       : `${markCount} text match(es) highlighted`;
     const emptyHint = filteredMode && stats.visible === 0 ? '<div class="mt-2 rounded-md bg-red-50 dark:bg-red-950/20 px-2 py-1.5 text-[9px] text-red-600 dark:text-red-300">No visible results on this page. Clear the search to restore all records.</div>' : '';
+    const suggestionList = suggestions.length ? `
+      <div class="mt-2 border-t border-zinc-100 pt-1 dark:border-zinc-700">
+        ${suggestions.map((element, index) => {
+          const text = String(element.innerText || '').replace(/\s+/g, ' ').trim();
+          return `<button type="button" data-header-search-suggestion="${index}" class="block w-full rounded px-2 py-1.5 text-left text-[10px] text-zinc-600 hover:bg-orange-50 hover:text-orange-700 dark:text-zinc-300 dark:hover:bg-orange-950/20 dark:hover:text-orange-300">${escapeHtml(text.length > 100 ? `${text.slice(0, 97)}...` : text)}</button>`;
+        }).join('')}
+      </div>` : '';
 
     panel.innerHTML = `
       <div class="p-2.5 bg-white dark:bg-zinc-800">
@@ -199,6 +209,7 @@
             <div class="text-[9px] text-zinc-500 dark:text-zinc-400 mt-0.5 flex items-center justify-between gap-2"><span>${escapeHtml(summary)}</span>${markCount ? `<span data-match-counter class="font-mono text-[8px] text-orange-600 dark:text-orange-300">0/${markCount}</span>` : ''}</div>
             <div class="text-[9px] text-zinc-400 dark:text-zinc-500 mt-1 truncate">Search: <span class="font-mono">${escapeHtml(query)}</span></div>
             ${emptyHint}
+            ${suggestionList}
           </div>
         </div>
         <div class="flex items-center justify-end gap-1.5 mt-2">
@@ -210,6 +221,15 @@
     panel.querySelector('[data-prev-match]')?.addEventListener('click', (event) => { event.preventDefault(); event.stopPropagation(); focusMark(markIndex - 1, { scroll: true }); });
     panel.querySelector('[data-next-match]')?.addEventListener('click', (event) => { event.preventDefault(); event.stopPropagation(); focusMark(markIndex + 1, { scroll: true }); });
     panel.querySelector('[data-clear-search]')?.addEventListener('click', () => resetSearch());
+    panel.querySelectorAll('[data-header-search-suggestion]').forEach((button) => {
+      button.addEventListener('mousedown', (event) => event.preventDefault());
+      button.addEventListener('click', () => {
+        const suggestion = suggestions[Number(button.dataset.headerSearchSuggestion)];
+        if (!suggestion) return;
+        input.value = String(suggestion.innerText || '').replace(/\s+/g, ' ').trim();
+        runSearch(input.value.trim());
+      });
+    });
     showPanel();
   }
 
