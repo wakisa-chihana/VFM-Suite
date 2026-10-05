@@ -365,7 +365,7 @@ class UserAdmin(DjangoUserAdmin):
     set_password_button.short_description = 'Set Password'
 
     def save_model(self, request, obj, form, change):
-        is_new_user = not change and obj.pk is None
+        is_new_user = not change and obj._state.adding
         plain_password = None
         if is_new_user and isinstance(form, UserCreationForm):
             plain_password = form.cleaned_data.get('password1')

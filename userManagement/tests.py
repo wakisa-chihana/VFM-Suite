@@ -77,7 +77,7 @@ class AdminUserCreationEmailTests(TestCase):
         self.assertTrue(form.is_valid(), form.errors)
         user = form.save(commit=False)
         request = RequestFactory().post('/admin.vfmsuite/userManagement/user/add/')
-        UserAdmin(User, admin.site).save_model(
+        UserAdmin(get_user_model(), admin.site).save_model(
             request,
             user,
             form,
