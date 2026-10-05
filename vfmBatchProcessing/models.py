@@ -151,6 +151,13 @@ class Batch(models.Model):
     t24_next_retry_at = models.DateTimeField(null=True, blank=True)
     t24_submission_queued_at = models.DateTimeField(null=True, blank=True)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='batches')
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name='updated_batches',
+        null=True,
+        blank=True,
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     submitted_at = models.DateTimeField(null=True, blank=True)
@@ -217,6 +224,20 @@ class Batch(models.Model):
         return f"{self.reference_number} - {self.name}"
 
     def save(self, *args, **kwargs):
+        from vfmSuite.middleware import get_current_user
+
+        current_user = get_current_user()
+        if current_user is not None and current_user.is_authenticated:
+            self.updated_by = current_user
+        elif self._state.adding and not self.updated_by_id and self.created_by_id:
+            self.updated_by_id = self.created_by_id
+
+        update_fields = kwargs.get('update_fields')
+        if update_fields is not None:
+            update_fields = set(update_fields)
+            if update_fields:
+                kwargs['update_fields'] = update_fields | {'updated_by'}
+
         if not self.reference_number:
             import random
             import string

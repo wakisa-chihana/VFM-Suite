@@ -773,10 +773,48 @@ class GroupNotificationSettingsTests(TestCase):
 
 
 class BatchListVisibilityTests(TestCase):
+    def test_batch_last_modifier_tracks_authenticated_saver_and_is_serialized(self):
+        creator = User.objects.create_user(
+            username='batch-creator',
+            email='batch-creator@example.com',
+            first_name='Batch',
+            last_name='Creator',
+            password='pass12345',
+        )
+        editor = User.objects.create_user(
+            username='batch-editor',
+            email='batch-editor@example.com',
+            first_name='Batch',
+            last_name='Editor',
+            password='pass12345',
+        )
+        batch = Batch.objects.create(
+            name='Attribution batch',
+            reference_number='BATCH-ATTRIBUTION-001',
+            created_by=creator,
+            status=Batch.Status.DRAFT,
+        )
+        self.assertEqual(batch.updated_by_id, creator.id)
+
+        batch.name = 'Edited attribution batch'
+        with patch('vfmSuite.middleware.get_current_user', return_value=editor):
+            batch.save(update_fields=['name'])
+
+        batch.refresh_from_db()
+        self.assertEqual(batch.updated_by_id, editor.id)
+        payload = batch_services.serialize_batch_list_item(
+            batch_services.get_batch_list_queryset(creator, is_approver=False).get(pk=batch.pk),
+            requesting_user=creator,
+        )
+        self.assertEqual(payload['created_by_name'], 'Batch Creator')
+        self.assertEqual(payload['updated_by_name'], 'Batch Editor')
+
     def test_batch_list_prefetches_successful_result_amounts(self):
         user = User.objects.create_user(
             username='batch-list-results-user',
             email='batch-list-results@example.com',
+            first_name='Batch',
+            last_name='List',
             password='pass12345',
         )
         batches = [
@@ -852,6 +890,8 @@ class AuthoriserBatchSerializationTests(TestCase):
         approver = User.objects.create_user(
             username='prefetched-approver',
             email='prefetched-approver@example.com',
+            first_name='',
+            last_name='',
             password='pass12345',
         )
         batches = []
@@ -874,7 +914,7 @@ class AuthoriserBatchSerializationTests(TestCase):
 
         with self.assertNumQueries(3):
             loaded_batches = list(
-                Batch.objects.select_related('created_by')
+                Batch.objects.select_related('created_by', 'updated_by')
                 .prefetch_related('approval_groups__members__user')
                 .filter(id__in=[batch.id for batch in batches])
             )
@@ -889,6 +929,7 @@ class AuthoriserBatchSerializationTests(TestCase):
 
         self.assertEqual(len(payloads), 2)
         self.assertEqual(payloads[0]['approval_groups'][0]['members'][0]['name'], 'prefetched-approver')
+        self.assertEqual(payloads[0]['updated_by_name'], 'prefetched-approver')
 
 
 class AuthoriserDashboardStatsTests(TestCase):

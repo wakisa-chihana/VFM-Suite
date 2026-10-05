@@ -1199,6 +1199,7 @@ def serialize_authoriser_batch(batch, user):
         })
 
     payment_type_label = batch.get_payment_type_display() if batch.payment_type else 'Other'
+    updated_by = batch.updated_by or batch.created_by
     return {
         'id': str(batch.id),
         'ref': batch.reference_number,
@@ -1215,7 +1216,7 @@ def serialize_authoriser_batch(batch, user):
         'typeLabel': payment_type_label,
         'date': batch.created_at.strftime('%b %d, %Y %I:%M %p'),
         'created_at': batch.created_at.isoformat(),
-        'updated_by_name': batch.created_by.get_full_name() or batch.created_by.username,
+        'updated_by_name': updated_by.get_full_name() or updated_by.username,
         'myActionStatus': my_action_status,
         'batchStatus': batch.status,
         'batchStatusLabel': batch.get_status_display(),
@@ -1235,7 +1236,7 @@ def get_authoriser_batch_payload(user, params=None, *, include_completed_value=T
     )
     qs = (
         Batch.objects.all()
-        .select_related('created_by')
+        .select_related('created_by', 'updated_by')
         .prefetch_related(
             Prefetch(
                 'approval_groups',
@@ -1476,7 +1477,7 @@ def api_authoriser_batch_payload(request):
 def api_authoriser_batch_item(request, batch_id):
     """Return one fresh authoriser batch row for partial WebSocket updates."""
     batch = get_object_or_404(
-        Batch.objects.select_related('created_by').prefetch_related('approval_groups__members__user'),
+        Batch.objects.select_related('created_by', 'updated_by').prefetch_related('approval_groups__members__user'),
         id=batch_id,
     )
     return JsonResponse({'success': True, 'batch': serialize_authoriser_batch(batch, request.user)})

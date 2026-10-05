@@ -396,15 +396,18 @@ def get_batch_list_queryset(user, *, is_approver: bool):
         'id', 'name', 'reference_number', 'payment_type', 'total_amount',
         'total_transactions', 'valid_transactions', 'invalid_transactions',
         'status', 'created_at', 'updated_at', 'processed_at', 'created_by',
+        'updated_by',
         'rejection_reason', 'rejection_type',
         'created_by__id', 'created_by__username', 'created_by__first_name',
         'created_by__last_name',
+        'updated_by__id', 'updated_by__username', 'updated_by__first_name',
+        'updated_by__last_name',
     )
 
     # The old annotations were not consumed by the serializer and forced joins
     # across all transactions and approval members before pagination.  The
     # prefetches below run only for the page of batches being returned.
-    return qs.select_related('created_by').prefetch_related(
+    return qs.select_related('created_by', 'updated_by').prefetch_related(
         approval_prefetch,
         successful_result_prefetch,
     )
@@ -597,6 +600,7 @@ def serialize_batch_list_item(batch: Batch, *, requesting_user=None) -> Dict[str
         })
 
     created_by = batch.created_by
+    updated_by = batch.updated_by or created_by
     is_owner = requesting_user is None or (created_by.pk == requesting_user.pk)
     is_editable = is_owner and batch.status == Batch.Status.DRAFT
     is_deletable = is_owner and batch.status in (
@@ -625,7 +629,7 @@ def serialize_batch_list_item(batch: Batch, *, requesting_user=None) -> Dict[str
         'updated_at': batch.updated_at.isoformat(),
         'processed_at': batch.processed_at.isoformat() if batch.processed_at else None,
         'created_by_name': created_by.get_full_name() or created_by.username,
-        'updated_by_name': created_by.get_full_name() or created_by.username,
+        'updated_by_name': updated_by.get_full_name() or updated_by.username,
         'details_url': f'/vfmBatchProcessing/transactions/batch/{batch.id}/details/',
         'edit_url': f'/vfmBatchProcessing/transactions/batch/{batch.id}/edit/',
         'is_editable': is_editable,
