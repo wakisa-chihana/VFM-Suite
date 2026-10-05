@@ -642,35 +642,6 @@ class _RepeatGuard:
         return pending
 
 
-class _SharedInt:
-    """Integer shared between forked worker processes when possible."""
-
-    def __init__(self):
-        self._local = 0
-        try:
-            import multiprocessing
-            self._v = multiprocessing.Value("q", 0)
-        except Exception:
-            self._v = None
-
-    def get(self):
-        return self._v.value if self._v is not None else self._local
-
-    def set(self, n):
-        if self._v is not None:
-            self._v.value = n
-        else:
-            self._local = n
-
-    def incr(self):
-        if self._v is not None:
-            with self._v.get_lock():
-                self._v.value += 1
-                return self._v.value
-        self._local += 1
-        return self._local
-
-
 class _ConsoleState:
     """Which batch group / web table is open, when each batch was first seen, and repeat tracking."""
 
@@ -680,29 +651,14 @@ class _ConsoleState:
         self.gap = False
         self.first_seen = {}
         self.guard = _RepeatGuard()
-        # web ledger state is shared by all gunicorn workers: one table, one running number
-        self._web_open = _SharedInt()
-        self._web_rows = _SharedInt()
-        self._web_total = _SharedInt()
-
-    @property
-    def web(self):
-        return bool(self._web_open.get())
-
-    @web.setter
-    def web(self, value):
-        self._web_open.set(1 if value else 0)
-
-    @property
-    def web_rows(self):
-        return self._web_rows.get()
-
-    @web_rows.setter
-    def web_rows(self, value):
-        self._web_rows.set(value)
+        # Each Gunicorn worker maintains its own active client table.
+        self.web = False
+        self.web_rows = 0
+        self.web_client = None
 
     def next_number(self):
-        return self._web_total.incr()
+        self.web_rows += 1
+        return self.web_rows
 
     def close_group(self):
         self.ref = None
@@ -824,19 +780,22 @@ class RichConsoleHandler(logging.Handler):
         full_stamp, show_host, show_source, show_client, path_width = _web_layout()
         method = "WS" if is_ws else verb
         stamp = time.strftime(STAMP_FMT if full_stamp else TIME_FMT, time.localtime(record.created))
+        client_name, client_ip = _clients.parts(m["client"])
+        client_label = f"{client_name}/{client_ip}" if client_name else client_ip
+        client_key = client_ip.strip("[]")
 
         with _state.lock:
             self._report_repeats(_state.guard.flush())
-            if not _state.web:  # first row of a table: blank line, title rule, column header
+            if not _state.web or _state.web_client != client_key:
                 console.print()
                 _state.gap = False
                 _state.web, _state.web_rows = True, 0
+                _state.web_client = client_key
                 if WEB_HEADER:
-                    self._print_web_header(title=True)
+                    self._print_web_header(title=True, client_label=client_label)
             elif WEB_HEADER and _state.web_rows and _state.web_rows % WEB_HEADER_EVERY == 0:
                 console.print()
                 self._print_web_header(title=False)
-            _state.web_rows += 1
             number = _state.next_number()
             _state.ref = None
 
@@ -860,7 +819,6 @@ class RichConsoleHandler(logging.Handler):
             line.append("  ")
             line.append_text(_path_text(path, query, path_width))
             if show_client:
-                client_name, client_ip = _clients.parts(m["client"])
                 user = (m.get("user") or "")[:12]
                 name_room = W_CLIENT - len(client_ip) - 1 - (len(user) + 1 if user else 0)
                 if client_name and len(client_name) > name_room:
@@ -881,12 +839,12 @@ class RichConsoleHandler(logging.Handler):
             self._print_line(line, row_style)
 
     @staticmethod
-    def _print_web_header(title):
+    def _print_web_header(title, client_label=None):
         full_stamp, show_host, show_source, show_client, path_width = _web_layout()
         if title:
             heading = Text("web requests", style="bold bright_blue")
-            if not show_host:  # hidden on narrow terminals: keep the host and date in the title
-                heading.append(f"  {HOST_TAG}", style="dim magenta")
+            if client_label:
+                heading.append(f"  {client_label}", style="dim magenta")
             if not full_stamp:
                 heading.append(f"  {time.strftime('%Y-%m-%d')}", style="dim")
             console.print(Rule(heading, align="left", style="dim"))
