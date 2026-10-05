@@ -24,49 +24,6 @@ DATA_UPLOAD_MAX_MEMORY_SIZE = 2000 * 1024 * 1024  # 100 MB
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
-# ==========================================================
-# ENVIRONMENT LOADING
-# ==========================================================
-
-def load_env_file(env_path: Path) -> None:
-    """
-    Load environment variables from a local .env file.
-
-    Existing environment variables are never overwritten.
-    """
-    resolved = env_path.resolve()
-
-    if (
-        not resolved.is_file()
-        or not str(resolved).startswith(str(BASE_DIR.resolve()))
-    ):
-        return
-
-    for raw_line in resolved.read_text().splitlines():
-        line = raw_line.strip()
-
-        if not line or line.startswith("#") or "=" not in line:
-            continue
-
-        key, value = line.split("=", 1)
-
-        key = key.strip()
-        value = value.strip()
-
-        if key.startswith("EMAIL_") and value.lower() in {
-            "smtp.company.com",
-            "your_password",
-            "noreply@company.com",
-        }:
-            continue
-
-        os.environ.setdefault(key, value)
-
-
-load_env_file(BASE_DIR / ".env")
-load_env_file(BASE_DIR / ".ENV")
-
-
 def _read_secret_from_env(
     key: str,
     default: str | None = None,
@@ -95,8 +52,13 @@ def _read_secret_from_env(
 
 SECRET_KEY = _read_secret_from_env(
     "SECRET_KEY",
-    "django-insecure-mcy!=kcqn+ac*5*x7q8@3xs$0&c5p-wngx!#qd-jm@1j98klm)",
 )
+
+if not SECRET_KEY:
+    raise RuntimeError(
+        "SECRET_KEY must be supplied through the process environment "
+        "or SECRET_KEY_FILE."
+    )
 
 
 # ==========================================================
@@ -115,10 +77,13 @@ ENVIRONMENT = os.environ.get(
     "development" if DEBUG else "production",
 )
 
-if not DEBUG and SECRET_KEY.startswith("django-insecure-"):
+if not DEBUG and (
+    SECRET_KEY.startswith("django-insecure-")
+    or len(SECRET_KEY) < 50
+):
     raise RuntimeError(
-        "INSECURE SECRET_KEY in production. "
-        "Set SECRET_KEY to a strong secret."
+        "Production SECRET_KEY must be a non-default secret "
+        "of at least 50 characters."
     )
 
 
