@@ -33,7 +33,7 @@ from userManagement.decorators import app_view
 from vfmSuite.rate_limit import rate_limit
 LAYOUT_SESSION_KEY = 'vfm_batch_layout_choice'
 ALLOWED_LAYOUT_CHOICES = {'sidebar', 'top-fluid'}
-REVERSAL_TOUR_FEATURE_KEY = 'batch_reversal_v2'
+REVERSAL_TOUR_FEATURE_KEY = 'batch_reversal_v3'
 
 
 def normalize_layout_choice(choice):

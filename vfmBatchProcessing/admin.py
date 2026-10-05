@@ -1544,6 +1544,33 @@ class BatchNotificationAdmin(BatchLinkMixin, AllowBatchTestDeleteMixin, admin.Mo
         return obj.is_read
 
 
+@admin.register(models.UserFeatureSeen)
+class UserFeatureSeenAdmin(admin.ModelAdmin):
+    list_display = ["user", "feature_key", "seen_at"]
+    list_filter = ["feature_key", "seen_at"]
+    search_fields = [
+        "user__username", "user__email", "user__first_name", "user__last_name",
+        "feature_key",
+    ]
+    list_select_related = ["user"]
+    readonly_fields = ["user", "feature_key", "seen_at"]
+    actions = ["reset_selected_feature_tours"]
+
+    @admin.action(
+        description="Reset selected feature tours (show again on next visit)",
+        permissions=["delete"],
+    )
+    def reset_selected_feature_tours(self, request, queryset):
+        count = queryset.count()
+        queryset.delete()
+        self.message_user(
+            request,
+            f"Reset {count} feature tour record(s). The selected users will see "
+            "those tours again on their next visit.",
+            messages.SUCCESS,
+        )
+
+
 @admin.register(models.EmailOutbox)
 class EmailOutboxAdmin(admin.ModelAdmin):
     """

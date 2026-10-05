@@ -1453,6 +1453,10 @@ class BatchNameGenerationTests(TestCase):
         self.assertContains(form_response, 'data-auto-start="true"')
 
     def test_reversal_tour_is_auto_shown_once_per_user_and_can_be_replayed(self):
+        UserFeatureSeen.objects.create(
+            user=self.user,
+            feature_key='batch_reversal_v2',
+        )
         draft = Batch.objects.create(
             name='Existing draft',
             created_by=self.user,
@@ -1468,24 +1472,32 @@ class BatchNameGenerationTests(TestCase):
 
         self.assertEqual(first_response.status_code, 200)
         self.assertContains(first_response, 'data-auto-start="true"')
-        self.assertEqual(UserFeatureSeen.objects.filter(user=self.user).count(), 0)
+        self.assertContains(first_response, 'id="chooseReversalSourceBtn"')
+        self.assertContains(first_response, 'id="reversalTourConfig"')
+        self.assertNotContains(first_response, 'Show me how')
+        self.assertFalse(
+            UserFeatureSeen.objects.filter(
+                user=self.user,
+                feature_key='batch_reversal_v3',
+            ).exists()
+        )
 
         record_response = self.client.post(
             reverse('vfmBatchProcessing:reversal_tour_seen'),
-            {'feature_key': 'batch_reversal_v2'},
+            {'feature_key': 'batch_reversal_v3'},
         )
 
         self.assertEqual(record_response.status_code, 200)
         repeated_record_response = self.client.post(
             reverse('vfmBatchProcessing:reversal_tour_seen'),
-            {'feature_key': 'batch_reversal_v2'},
+            {'feature_key': 'batch_reversal_v3'},
         )
 
         self.assertEqual(repeated_record_response.status_code, 200)
         self.assertEqual(
             UserFeatureSeen.objects.filter(
                 user=self.user,
-                feature_key='batch_reversal_v2',
+                feature_key='batch_reversal_v3',
             ).count(),
             1,
         )
@@ -1494,7 +1506,7 @@ class BatchNameGenerationTests(TestCase):
 
         self.assertEqual(second_response.status_code, 200)
         self.assertContains(second_response, 'data-auto-start="false"')
-        self.assertContains(second_response, 'Show me how')
+        self.assertNotContains(second_response, 'Show me how')
 
     def test_reversal_tour_seen_endpoint_rejects_unknown_features(self):
         self.client.force_login(self.user)
@@ -1506,6 +1518,30 @@ class BatchNameGenerationTests(TestCase):
 
         self.assertEqual(response.status_code, 400)
         self.assertFalse(UserFeatureSeen.objects.filter(user=self.user).exists())
+
+    def test_admin_can_reset_a_user_feature_tour(self):
+        admin_user = User.objects.create_superuser(
+            username='feature_tour_admin',
+            email='feature-tour-admin@example.com',
+            password='pass12345',
+        )
+        feature_seen = UserFeatureSeen.objects.create(
+            user=self.user,
+            feature_key='batch_reversal_v3',
+        )
+        self.client.force_login(admin_user)
+
+        response = self.client.post(
+            reverse('admin:vfmbatchprocessing_userfeatureseen_changelist'),
+            {
+                'action': 'reset_selected_feature_tours',
+                '_selected_action': [str(feature_seen.pk)],
+                'index': '0',
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(UserFeatureSeen.objects.filter(pk=feature_seen.pk).exists())
 
     @patch('vfmBatchProcessing.batch_services.timezone.localdate')
     def test_same_base_name_same_day_increments_sequence(self, localdate_mock):
