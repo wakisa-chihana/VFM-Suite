@@ -272,6 +272,12 @@ _WEB_RE = re.compile(
     r"(?: (?P<status>\d{3}))?"
     r" \[(?:(?P<secs>[\d.]+), )?(?P<client>.+)\]$"
 )
+# Uvicorn access logger format:
+# 172.18.0.8:34970 - "GET /path?x=1 HTTP/1.1" 200
+_UVICORN_WEB_RE = re.compile(
+    r'^(?P<client>\S+) - "(?P<verb>[A-Z]+) (?P<path>\S+) '
+    r'HTTP/(?P<http_version>[^"]+)" (?P<status>\d{3})$'
+)
 _UUID_RE = re.compile(
     r"\b([0-9a-fA-F]{8})-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b"
 )
@@ -690,7 +696,19 @@ class RichConsoleHandler(logging.Handler):
 
         web = _WEB_RE.match(text)
         if web:
-            self._render_web(record, web)
+            self._render_web(record, web.groupdict())
+            return
+
+        uvicorn_web = _UVICORN_WEB_RE.match(text)
+        if uvicorn_web:
+            self._render_web(
+                record,
+                {
+                    **uvicorn_web.groupdict(),
+                    "proto": "HTTP",
+                    "secs": None,
+                },
+            )
             return
 
         match = _BATCH_RE.search(text)
@@ -955,6 +973,9 @@ def _build_logging_config():
             "django.server": {"handlers": [], "propagate": True},
             "django.channels.server": {"handlers": [], "propagate": True},
             "daphne": {"handlers": [], "propagate": True},
+            # Route Uvicorn access rows through the Rich handler so its access
+            # format is normalized into the same request ledger as Daphne.
+            "uvicorn.access": {"handlers": [], "level": "INFO", "propagate": True},
             "paramiko": {"level": "WARNING"},
             "py.warnings": {"level": "ERROR"},
             "celery.app.trace": {"level": "WARNING"},
