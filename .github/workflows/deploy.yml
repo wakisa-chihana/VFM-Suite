@@ -72,6 +72,12 @@ jobs:
         run: |
           set -euo pipefail
 
+          production_blocklist="/opt/systems/vfm-suite/nginx/blocked-ips.map"
+          if [ ! -f "$production_blocklist" ]; then
+            mkdir -p /opt/systems/vfm-suite/nginx
+            cp "$GITHUB_WORKSPACE/nginx/blocked-ips.map" "$production_blocklist"
+          fi
+
           rsync -a --delete \
             --exclude 'env/' \
             --exclude 'media/' \
@@ -81,9 +87,7 @@ jobs:
             --exclude '.git/' \
             "$GITHUB_WORKSPACE"/ /opt/systems/vfm-suite/
 
-          if [ ! -f nginx/blocked-ips.map ]; then
-            cp nginx/blocked-ips.map.example nginx/blocked-ips.map
-          fi
+          test -f "$production_blocklist"
 
           echo "Repository synchronized into /opt/systems/vfm-suite"
 
