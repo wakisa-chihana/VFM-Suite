@@ -1,35 +1,77 @@
 """VFM Suite logging.
 
-Console output is a professional, batch-grouped log with no emoji or pictographs:
+Console output is a professional, batch-grouped log with no emoji or pictographs.
+Every line carries the full date and time, the PC name and its IP address:
 
     ----- BATCH-20260929-485102 ------------------------------------------
-      |- 10:23:12 +0.0s    INFO   moved to PROCESSING for T24 submission
-      |- 10:23:19 +7.1s    WARN   result file not available yet ... attempt=1
-      '- 10:24:52 +100.4s  INFO   COMPLETED ok=119 failed=0
+      |- 2026-10-05 10:23:12 +0.0s    PC01/10.0.0.5  INFO   moved to PROCESSING for T24 submission
+      |- 2026-10-05 10:23:19 +7.1s    PC01/10.0.0.5  WARN   result file not available yet ... attempt=1
+      '- 2026-10-05 10:24:52 +100.4s  PC01/10.0.0.5  INFO   COMPLETED ok=119 failed=0
 
-         10:24:41          ERROR  tasks   cannot connect to T24 server
-                                          Caused by TimeoutError
-                                          at t24_integration.py:311 in _get_ssh_client
+         2026-10-05 10:24:41          PC01/10.0.0.5  ERROR  tasks   cannot connect to T24 server
+                                                            Caused by TimeoutError
+                                                            at t24_integration.py:311 in _get_ssh_client
 
-Web requests are printed as aligned columns:
+Web requests are shown as a zebra-striped ledger: a blue header bar, a running request
+number, a level badge, the source (web or ws), a colored method, a status code with a readable phrase, a
+right-aligned duration, a path with the app name, ids, last segment and query string
+styled apart, and the client as NAME/IP (reverse DNS, cached). Warning rows get an amber tint and error rows a
+red tint so problems stand out:
 
-         10:43:14          INFO   web     GET   200      1.74s  /vfmBatchProcessing/authoriser/...  127.0.0.1
-         10:42:43          WARN   ws      WS    reject          /ws/vfmBatchProcessing/...          127.0.0.1
+    ----- web requests -----------------------------------------------------------------------------------
+        #  DATE / TIME          HOST           LEVEL   SOURCE  METHOD  STATUS             TIME   PATH                      CLIENT
+        1  2026-10-05 10:43:14  PC01/10.0.0.5   INFO   web     GET     200 OK             74ms   /vfmBatchProcessing/      PC01/127.0.0.1
+        2  2026-10-05 10:43:15  PC01/10.0.0.5   INFO   web     POST    302 Found         212ms   /login/                   PC07/10.0.0.21
+        3  2026-10-05 10:43:19  PC01/10.0.0.5   WARN   web     GET     404 Not Found      11ms   /vfm/batch/2026092948/    PC07/10.0.0.21
+        4  2026-10-05 10:43:21  PC01/10.0.0.5   ERROR  web     POST    500 Server Error   3.42s  /vfm/submit/              PC07/10.0.0.21
+        5  2026-10-05 10:43:30  PC01/10.0.0.5   INFO   ws      WS      connected                 /ws/vfm/batch/            PC07/10.0.0.21
 
-(The real output uses box-drawing lines instead of the ASCII shown above.)
+On narrower terminals the table drops the SOURCE column first, then the HOST column, then
+the date (keeping the time), then the CLIENT column, and the path column shrinks, so rows
+stay on one line. When the HOST column or the date is dropped, it is shown once in the
+table title instead.
+
+Celery worker and beat get their own start-up blocks and summaries:
+
+    ----- VFM Suite worker -------------------------------------------------
+      Host          PC01
+      IP address    10.0.0.5
+      Process       pid 4120
+      Node          celery@PC01
+      Broker        amqp://vfm:****@localhost:5672//
+      Pool          prefork (concurrency 4)
+      Queues        celery, t24
+      Tasks         6 registered: submit_batch, poll_results, ...
+
+    ----- VFM Suite beat ---------------------------------------------------
+      Scheduler     PersistentScheduler
+      SCHEDULED TASK       TASK              RUNS
+      poll-t24-results     poll_results      every 30.00 seconds
+
+    2026-10-05 10:30:00       PC01/10.0.0.5  INFO   beat   due task poll-t24-results -> poll_results
+
+(The real output uses box-drawing lines and colors instead of the plain text shown above.)
 
 What this module provides
 -------------------------
 * Console handler: batch tree, elapsed time per batch, aligned columns,
   long lines shortened, Celery task ids removed, repeated messages collapsed.
-* Web request lines (HTTP and WebSocket) parsed into method, status, duration,
-  path and client columns, with status and duration coloring. Static files and
-  WebSocket handshakes are hidden on the console (the log file keeps them).
+* Date, time, host name and IP on every console line and every file line.
+* Web request lines (HTTP and WebSocket) parsed into a zebra ledger with row number,
+  level badge, source, method, status, duration, path and client columns, with status and
+  duration coloring. Static files and WebSocket handshakes are hidden on the console
+  (the log file keeps them).
 * File logging: full untruncated messages and tracebacks in logs/vfm.log,
-  plus a WARNING-and-above file, logs/vfm.error.log.
-* Redaction of passwords, tokens and secrets in every output.
+  plus a WARNING-and-above file, logs/vfm.error.log. Each file line has
+  date, time, level, host, IP, pid, client IP, batch ref and logger name.
+* Redaction of passwords, tokens and secrets in every output, and removal of the terminal
+  color codes Daphne adds to request lines.
 * Batch cards (bordered summary panels) for PROCESSING, COMPLETED and FAILED.
-* Worker start-up banner and a session summary when the worker stops.
+* Celery worker start-up banner (node, broker, pool, queues, tasks), Celery beat start-up
+  banner with the schedule table, readable beat dispatch lines, slow task and retry
+  warnings, and a session summary when the worker or beat stops.
+* Session counters are shared between Celery pool processes, so the summary is correct
+  with the prefork pool as well.
 * Event helpers used by the batch code:
 
       from vfmSuite import logging_utils as ev
@@ -49,8 +91,25 @@ VFM_LOG_QUIET_PATHS  comma-separated path prefixes hidden from the console
                      unless the response is 4xx/5xx,
                      default /static/,/media/,/favicon.ico
 VFM_LOG_PATH_WIDTH   maximum characters of a request path on the console, default 64
+                     (it shrinks automatically to fit a narrow terminal)
+VFM_LOG_WEB_HEADER   set to 0 to hide the column header above web request tables
+VFM_LOG_ZEBRA        set to 0 to turn off the alternating row shading, default on
+VFM_LOG_RESOLVE_CLIENTS
+                     set to 0 to show only the client IP instead of NAME/IP, default on
+VFM_LOG_RESOLVE_TIMEOUT_MS
+                     longest wait in milliseconds for a first-time client name lookup,
+                     default 400 (answers are cached, so later requests never wait)
+VFM_LOG_SHOW_HOST    set to 0 to hide the host/IP column on the console
+                     (the log files always keep it), default on
+VFM_LOG_TASKS        set to 1 to log every finished Celery task, default off
+                     (failures and retries are always shown)
+VFM_LOG_SLOW_TASK    seconds after which a finished task is reported as slow, default 30
+VFM_LOG_IP           force the IP address shown in the logs (useful when the
+                     server has several network cards)
+VFM_LOG_HOST         force the PC name shown in the logs
 """
 
+import atexit
 import logging
 import logging.config
 import os
@@ -61,6 +120,7 @@ import threading
 import time
 import traceback
 import warnings
+from http import HTTPStatus
 from pathlib import Path
 
 from rich import box
@@ -106,7 +166,36 @@ QUIET_PATHS = tuple(
     if p.strip()
 )
 PATH_WIDTH = _env_int("VFM_LOG_PATH_WIDTH", 64, minimum=30)
+WEB_HEADER = _env_flag("VFM_LOG_WEB_HEADER", True)
+ZEBRA = _env_flag("VFM_LOG_ZEBRA", True)
+RESOLVE_CLIENTS = _env_flag("VFM_LOG_RESOLVE_CLIENTS", True)
+RESOLVE_TIMEOUT = _env_int("VFM_LOG_RESOLVE_TIMEOUT_MS", 400, minimum=50) / 1000.0
+LOG_TASKS = _env_flag("VFM_LOG_TASKS", False)
+SLOW_TASK_SECONDS = _env_int("VFM_LOG_SLOW_TASK", 30, minimum=1)
 SHOW_HANDSHAKE = logging.getLevelName(LOG_LEVEL) <= logging.DEBUG
+
+
+def _local_ip():
+    """Outbound IP of this machine (no packet is actually sent)."""
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(("10.255.255.255", 1))
+            return s.getsockname()[0]
+    except OSError:
+        try:
+            return socket.gethostbyname(socket.gethostname())
+        except OSError:
+            return "127.0.0.1"
+
+
+HOSTNAME = os.environ.get("VFM_LOG_HOST") or socket.gethostname()
+LOCAL_IP = os.environ.get("VFM_LOG_IP") or _local_ip()
+HOST_TAG = f"{HOSTNAME}/{LOCAL_IP}"
+SHOW_HOST = _env_flag("VFM_LOG_SHOW_HOST", True)
+STAMP_FMT = "%Y-%m-%d %H:%M:%S"
+STAMP_WIDTH = 19  # len("2026-10-05 10:23:12")
+TIME_FMT = "%H:%M:%S"
+TIME_WIDTH = 8    # len("10:23:12")
 
 LOG_DIR = Path(os.environ.get("VFM_LOG_DIR") or Path(__file__).resolve().parent.parent / "logs")
 LOG_DIR.mkdir(parents=True, exist_ok=True)
@@ -133,43 +222,93 @@ _LEVELS = {
 }
 _BODY_STYLE = {"DEBUG": "dim", "INFO": "", "WARNING": "yellow", "ERROR": "red", "CRITICAL": "bold red"}
 
+# Web table: level badge, header bar, zebra stripe and problem-row tints.
+_PILL = {
+    "DEBUG": "black on grey50",
+    "INFO": "black on green",
+    "WARNING": "black on yellow",
+    "ERROR": "bold white on red",
+    "CRITICAL": "bold white on red",
+}
+_HEADER_STYLE = "bold white on #1f4e8c"
+_ZEBRA_STYLE = "on grey11"
+_ROW_TINT = {"WARNING": "on #2f2710", "ERROR": "on #3a1015", "CRITICAL": "on #3a1015"}
+
+# colors for the logger-name column of general lines
+_ORIGIN_STYLE = {"beat": "bold magenta", "worker": "bold cyan"}
+_ROLE_STYLE = {"worker": "cyan", "beat": "magenta"}
+
 # Applied in order; later patterns win where they overlap.
 HIGHLIGHTS = [
     (re.compile(r"\b\d[\d,.:]*\b"), "bright_cyan"),
     (re.compile(r"\b\w+(?==)"), "blue"),
     (re.compile(r"\b[\w\-]+\.(?:csv|txt)\b", re.I), "cyan"),
+    (re.compile(r"->"), "dim"),
+    (re.compile(r"\bdue task\b"), "bold magenta"),
     (re.compile(r"\b(?:APPROVED|COMPLETED|SUCCESS(?:FUL)?|submitted|uploaded|reachable|sent)\b", re.I),
      "bold green"),
-    (re.compile(r"\b(?:PROCESSING|PENDING|retry|not available yet|waiting)\b", re.I), "bold yellow"),
-    (re.compile(r"\b(?:FAILED|ERROR|timeout|unreachable|DoesNotExist|expired)\b", re.I), "bold red"),
+    (re.compile(r"\b(?:PROCESSING|PENDING|retry|not available yet|waiting|slow)\b", re.I), "bold yellow"),
+    (re.compile(r"\b(?:FAILED|FAILURE|ERROR|timeout|unreachable|DoesNotExist|expired)\b", re.I), "bold red"),
     (re.compile(r"\bFT\d+\w*"), "green"),
     (re.compile(r"BATCH-\d{8}-\d+"), "bold magenta"),
 ]
 
 _BATCH_RE = re.compile(r"BATCH-\d{8}-\d+")
+# Daphne / Django wrap request lines in terminal color codes; strip them before parsing.
+_ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]")
 # "Task vfmBatchProcessing.tasks.foo[0ab6889c-...]" -> "Task foo"
 _TASK_ID_RE = re.compile(r"Task (?:[\w.]+\.)?(\w+)\[[0-9a-fA-F-]{36}\]")
+# "Scheduler: Sending due task poll-results (vfm.tasks.poll_results)"
+_BEAT_SENT_RE = re.compile(r"^Scheduler: Sending due task (?P<name>.+?) \((?P<task>[^()]+)\)$")
 _SECRET_RE = re.compile(
     r"(?i)\b([\w.-]*(?:password|passwd|pwd|secret|token|api[_-]?key|authorization))"
     r"(\s*[=:]\s*)(\"[^\"]*\"|'[^']*'|\S+)"
 )
 
 # "HTTP GET /path?x=1 200 [0.13, 127.0.0.1:50392]"  /  "WebSocket REJECT /ws/x/ [127.0.0.1:50399]"
+# The client may be IPv6 too: "HTTP GET /x 200 [0.1, [::1]:50399]".
 _WEB_RE = re.compile(
     r"^(?P<proto>HTTP|WebSocket) (?P<verb>[A-Z]+) (?P<path>\S+)"
     r"(?: (?P<status>\d{3}))?"
-    r" \[(?:(?P<secs>[\d.]+), )?(?P<client>[^\]]+)\]$"
+    r" \[(?:(?P<secs>[\d.]+), )?(?P<client>.+)\]$"
 )
 _UUID_RE = re.compile(
     r"\b([0-9a-fA-F]{8})-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b"
 )
 _WS_STYLE = {"CONNECT": "green", "REJECT": "yellow", "DISCONNECT": "dim", "HANDSHAKING": "dim"}
+_WS_LABEL = {"CONNECT": "connected", "REJECT": "rejected", "DISCONNECT": "closed", "HANDSHAKING": "handshake"}
+_METHOD_STYLE = {
+    "GET": "bold cyan", "POST": "bold yellow", "PUT": "bold magenta", "PATCH": "bold magenta",
+    "DELETE": "bold red", "HEAD": "dim", "OPTIONS": "dim", "WS": "bold bright_blue",
+}
+# shorter phrases than http.HTTPStatus so the status column stays narrow
+_STATUS_SHORT = {
+    401: "Unauthorized", 405: "Not Allowed", 413: "Too Large", 422: "Unprocessable",
+    429: "Too Many Req.", 500: "Server Error", 502: "Bad Gateway", 503: "Unavailable",
+    504: "Timeout", 301: "Moved", 307: "Temp Redirect", 308: "Perm Redirect",
+}
+
+# Web table column widths.
+W_NUM = 4              # running request number
+W_LEVEL = 7            # " INFO  " badge
+W_SOURCE = 8           # "web" / "ws"
+W_METHOD = 8
+W_STATUS = 17
+W_DURATION = 7
+W_CLIENT = 30           # "VMWI-HO-MRK003/10.165.252.49"
+_WEB_INDENT = 1
+WEB_HEADER_EVERY = 40  # repeat the column header after this many rows
 
 
 # ------------------------------------------------------------------ text helpers
 def redact(text):
     """Mask values that follow password/secret/token style keys."""
     return _SECRET_RE.sub(r"\1\2********", text)
+
+
+def _redact_url(url):
+    """Hide the password inside a broker URL: amqp://user:pass@host -> amqp://user:****@host."""
+    return re.sub(r"(://[^:/@\s]+:)[^@/\s]+@", r"\1****@", str(url))
 
 
 def _shorten(text, limit):
@@ -234,49 +373,218 @@ def _exception_detail(record, text):
     return detail
 
 
+def _host_text():
+    """Host/IP column for console lines (empty when VFM_LOG_SHOW_HOST=0)."""
+    return Text(f"{HOST_TAG}  ", style="dim magenta") if SHOW_HOST else Text("")
+
+
+# ---- web request helpers
+def _client_ip(client):
+    """'127.0.0.1:50392' -> '127.0.0.1', '[::1]:5000' -> '[::1]' (the port is dropped)."""
+    host, sep, port = client.rpartition(":")
+    return host if sep and port.isdigit() else client
+
+
+class _ClientResolver:
+    """Turns a client address into NAME/IP (for example VMWI-HO-MRK003/10.165.252.49).
+
+    Reverse DNS runs in a short-lived background thread and every answer is cached, so a
+    slow or missing DNS record can delay only the first request from a new address (by at
+    most VFM_LOG_RESOLVE_TIMEOUT_MS) and never blocks the server afterwards. Addresses
+    that cannot be resolved are shown as the plain IP and retried after a few minutes.
+    """
+
+    OK_TTL = 3600
+    MISS_TTL = 300
+
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._cache = {}    # ip -> (name, expires_at)
+        self._pending = {}  # ip -> lookup thread
+
+    def parts(self, client):
+        """Return (name, ip); name is '' when it is unknown or lookups are turned off."""
+        ip = _client_ip(client)
+        return (self._name(ip.strip("[]")) if RESOLVE_CLIENTS else ""), ip
+
+    def label(self, client):
+        name, ip = self.parts(client)
+        return f"{name}/{ip}" if name else ip
+
+    def _name(self, ip):
+        if ip in ("127.0.0.1", "::1", "localhost") or ip == LOCAL_IP:
+            return HOSTNAME
+        now = time.time()
+        with self._lock:
+            hit = self._cache.get(ip)
+            if hit and hit[1] > now:
+                return hit[0]
+            thread = self._pending.get(ip)
+            if thread is None:
+                thread = threading.Thread(target=self._lookup, args=(ip,), daemon=True)
+                self._pending[ip] = thread
+                thread.start()
+        thread.join(RESOLVE_TIMEOUT)
+        with self._lock:
+            hit = self._cache.get(ip)
+        return hit[0] if hit else ""
+
+    def _lookup(self, ip):
+        name = ""
+        try:
+            host = socket.gethostbyaddr(ip)[0]
+            if host and not re.fullmatch(r"[\d.:]+", host):
+                name = host.split(".")[0].upper()[:20]
+        except (OSError, UnicodeError):
+            pass
+        with self._lock:
+            ttl = self.OK_TTL if name else self.MISS_TTL
+            self._cache[ip] = (name, time.time() + ttl)
+            self._pending.pop(ip, None)
+            if len(self._cache) > 2000:
+                self._cache.pop(next(iter(self._cache)))
+
+
+_clients = _ClientResolver()
+
+
+def _status_text(code):
+    """'200 OK' with the code in the status color and the phrase dimmed, padded to W_STATUS."""
+    style = _status_style(code)
+    try:
+        phrase = _STATUS_SHORT.get(code) or HTTPStatus(code).phrase
+    except ValueError:
+        phrase = ""
+    cell = Text(str(code), style=style)
+    if phrase:
+        cell.append(" " + phrase, style="dim " + style.replace("bold ", ""))
+    cell.truncate(W_STATUS, overflow="ellipsis", pad=True)
+    return cell
+
+
+_PATH_DIM_RE = re.compile(
+    r"\b[0-9a-f]{8}\.\.\.|\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}|\b\d{4,}\b")
+
+
+def _path_text(path, query, width):
+    """Request path with app name, ids, last segment and query string styled apart, padded to width."""
+    shown = path + ("?" + query if query else "")
+    if len(shown) > width:
+        head = (width - 3) * 2 // 3
+        shown = shown[:head] + "..." + shown[len(shown) - (width - 3 - head):]
+    text = Text(shown)
+    cut = shown.find("?")
+    base = shown if cut == -1 else shown[:cut]
+    app = re.match(r"/[^/]+", base)
+    if app and app.end() < len(base):
+        text.stylize("cyan", 0, app.end())  # /vfmBatchProcessing
+    text.highlight_regex(_PATH_DIM_RE, "dim")  # ids
+    if cut != -1:
+        text.stylize("dim", cut, len(shown))  # ?query=string
+    last = re.search(r"([^/]+)/?$", base)
+    if last:
+        text.stylize("bold", last.start(1), last.end(1))
+    text.truncate(width, pad=True)
+    return text
+
+
+def _web_layout():
+    """Pick the widest web table layout that fits the terminal.
+
+    Returns (full_stamp, show_host, show_source, show_client, path_width):
+      1. full     - date and time, host, source and client columns
+      2. medium   - no source column
+      3. narrow   - also no host column
+      4. compact  - time only (no date)
+      5. tight    - also no client column
+    The path column takes whatever room is left (at most VFM_LOG_PATH_WIDTH).
+    """
+    fixed = _WEB_INDENT + W_NUM + 2 + W_LEVEL + 1 + W_METHOD + W_STATUS + W_DURATION + 2
+    options = (
+        (True, SHOW_HOST, True, True),
+        (True, SHOW_HOST, False, True),
+        (True, False, False, True),
+        (False, False, False, True),
+        (False, False, False, False),
+    )
+    for index, (full, host, source, client) in enumerate(options):
+        used = (fixed + (STAMP_WIDTH if full else TIME_WIDTH) + 2
+                + (_HOST_COL if host else 0) + (W_SOURCE if source else 0)
+                + ((2 + W_CLIENT) if client else 0))
+        room = console.width - used
+        if room >= 20 or index == len(options) - 1:
+            return full, host, source, client, max(16, min(PATH_WIDTH, room))
+
+
 # ------------------------------------------------------------------ filters
 class RedactFilter(logging.Filter):
-    """Masks secrets in file output (the console handler redacts on its own)."""
+    """Strips color codes and masks secrets in file output (the console handler does its own)."""
 
     def filter(self, record):
-        if REDACT_SECRETS:
-            try:
-                record.msg = redact(record.getMessage())
-                record.args = ()
-            except Exception:
-                pass
+        try:
+            text = _ANSI_RE.sub("", record.getMessage())
+            if REDACT_SECRETS:
+                text = redact(text)
+            record.msg = text
+            record.args = ()
+        except Exception:
+            pass
         return True
 
 
 class ContextFilter(logging.Filter):
-    """Adds %(batch)s (the BATCH-... reference in the message, or '-') for the file format."""
+    """Adds batch, hostname, ip, pid-friendly client fields to every file record."""
 
     def filter(self, record):
         try:
-            match = _BATCH_RE.search(record.getMessage())
+            msg = _ANSI_RE.sub("", record.getMessage())
         except Exception:
-            match = None
+            msg = ""
+        match = _BATCH_RE.search(msg)
         record.batch = match.group(0) if match else "-"
+        record.hostname = HOSTNAME
+        record.ip = LOCAL_IP
+        web = _WEB_RE.match(msg)
+        record.client = _clients.label(web["client"]) if web else "-"
         return True
 
 
 # ------------------------------------------------------------------ session statistics
 class _Stats:
-    """Counters for the current process, reported when the worker stops."""
+    """Counters for the current process tree, reported when the worker or beat stops.
+
+    The counters live in shared memory when possible, so increments made inside
+    Celery pool processes (prefork) are visible to the parent that prints the summary.
+    """
+
+    NAMES = ("submitted", "completed", "failed_submissions", "rows_ok", "rows_failed",
+             "tasks_run", "tasks_failed", "tasks_retried", "beat_sent")
 
     def __init__(self):
         self._lock = threading.Lock()
         self.started_at = time.time()
-        self._counts = {"submitted": 0, "completed": 0, "failed_submissions": 0,
-                        "rows_ok": 0, "rows_failed": 0}
+        self._local = dict.fromkeys(self.NAMES, 0)
+        try:
+            import multiprocessing
+            self._shared = {name: multiprocessing.Value("q", 0) for name in self.NAMES}
+        except Exception:
+            self._shared = None
 
     def bump(self, name, amount=1):
+        if self._shared is not None and name in self._shared:
+            counter = self._shared[name]
+            with counter.get_lock():
+                counter.value += amount
+            return
         with self._lock:
-            self._counts[name] = self._counts.get(name, 0) + amount
+            self._local[name] = self._local.get(name, 0) + amount
 
     def snapshot(self):
-        with self._lock:
-            data = dict(self._counts)
+        if self._shared is not None:
+            data = {name: counter.value for name, counter in self._shared.items()}
+        else:
+            with self._lock:
+                data = dict(self._local)
         data["uptime_s"] = int(time.time() - self.started_at)
         return data
 
@@ -285,7 +593,8 @@ _stats = _Stats()
 
 
 def stats():
-    """Counters for this process: submitted, completed, failed_submissions, rows_ok, rows_failed, uptime_s."""
+    """Counters for this process: submitted, completed, failed_submissions, rows_ok, rows_failed,
+    tasks_run, tasks_failed, tasks_retried, beat_sent, uptime_s."""
     return _stats.snapshot()
 
 
@@ -317,7 +626,7 @@ class _RepeatGuard:
 
 
 class _ConsoleState:
-    """Which batch group is open, when each batch was first seen, and repeat tracking."""
+    """Which batch group / web table is open, when each batch was first seen, and repeat tracking."""
 
     def __init__(self):
         self.lock = threading.RLock()
@@ -325,10 +634,14 @@ class _ConsoleState:
         self.gap = False
         self.first_seen = {}
         self.guard = _RepeatGuard()
+        self.web = False      # a web request table is open on the console
+        self.web_rows = 0     # rows printed in the open table
+        self.web_total = 0    # running request number shown in the "#" column
 
     def close_group(self):
         self.ref = None
         self.gap = False
+        self.web = False
 
     def elapsed(self, ref, created):
         start = self.first_seen.setdefault(ref, created)
@@ -343,9 +656,10 @@ class _ConsoleState:
 _state = _ConsoleState()
 
 # Column layout shared by batch lines and general lines so timestamps line up.
-_INDENT = 5          # width of "  |- " before the timestamp
-_ELAPSED_WIDTH = 9   # timestamp column is followed by this much room for "+12.3s"
-_MESSAGE_INDENT = _INDENT + 8 + 1 + _ELAPSED_WIDTH - 1 + 7
+_INDENT = 5           # width of "  |- " before the timestamp
+_ELAPSED_WIDTH = 9    # the timestamp is followed by this much room for "+12.3s"
+_HOST_COL = (len(HOST_TAG) + 2) if SHOW_HOST else 0
+_MESSAGE_INDENT = _INDENT + STAMP_WIDTH + _ELAPSED_WIDTH + _HOST_COL + 7
 
 
 class RichConsoleHandler(logging.Handler):
@@ -358,12 +672,21 @@ class RichConsoleHandler(logging.Handler):
             self.handleError(record)
 
     def _render(self, record):
-        text = record.getMessage()
+        text = _ANSI_RE.sub("", record.getMessage())
         if record.name == "celery.app.trace":
             text = _TASK_ID_RE.sub(r"Task \1", text)
         if REDACT_SECRETS:
             text = redact(text)
         text = _UUID_RE.sub(r"\1...", text)  # console only: user=d984e7cc... instead of the full uuid
+
+        # beat dispatch lines are always shown (never collapsed) and counted for the summary
+        collapse = True
+        if record.name == "celery.beat":
+            sent = _BEAT_SENT_RE.match(text)
+            if sent:
+                _stats.bump("beat_sent")
+                text = f"due task {sent['name']} -> {sent['task'].rsplit('.', 1)[-1]}"
+                collapse = False
 
         web = _WEB_RE.match(text)
         if web:
@@ -384,12 +707,12 @@ class RichConsoleHandler(logging.Handler):
         if detail:
             body.append_text(detail)
 
-        stamp = time.strftime("%H:%M:%S", time.localtime(record.created))
+        stamp = time.strftime(STAMP_FMT, time.localtime(record.created))
         with _state.lock:
             if ref:
                 self._print_batch_line(record, ref, text, body, tag, tag_style, stamp)
             else:
-                self._print_general_line(record, text, body, tag, tag_style, stamp)
+                self._print_general_line(record, text, body, tag, tag_style, stamp, collapse)
 
     # -- web lines ---------------------------------------------------------------
     def _render_web(self, record, m):
@@ -407,40 +730,100 @@ class RichConsoleHandler(logging.Handler):
 
         if code is not None:
             level = "ERROR" if code >= 500 else "WARNING" if code >= 400 else "INFO"
-            label, label_style = str(code), _status_style(code)
+            status_cell = _status_text(code)
         else:
             level = "WARNING" if verb == "REJECT" else "INFO"
-            label, label_style = verb.lower(), _WS_STYLE.get(verb, "dim")
-        tag, tag_style = _LEVELS[level]
+            status_cell = Text(_WS_LABEL.get(verb, verb.lower()), style=_WS_STYLE.get(verb, "dim"))
+            status_cell.truncate(W_STATUS, overflow="ellipsis", pad=True)
+        tag = _LEVELS[level][0]
 
-        body = Text()
-        body.append(f"{'WS' if is_ws else verb:<6}", style="bold")
-        body.append(f"{label:<11}", style=label_style)
-        if secs is not None:
-            body.append(f"{_fmt_duration(secs):>7}  ", style=_duration_style(secs))
-        else:
-            body.append(" " * 9)
-        body.append(path if len(path) <= PATH_WIDTH else path[:PATH_WIDTH - 3] + "...")
-        if query:
-            body.append("?" + (query if len(query) <= 24 else query[:21] + "..."), style="dim")
-        body.append("  " + m["client"].split(":")[0], style="dim")
+        full_stamp, show_host, show_source, show_client, path_width = _web_layout()
+        method = "WS" if is_ws else verb
+        stamp = time.strftime(STAMP_FMT if full_stamp else TIME_FMT, time.localtime(record.created))
 
-        stamp = time.strftime("%H:%M:%S", time.localtime(record.created))
         with _state.lock:
             self._report_repeats(_state.guard.flush())
-            if _state.gap:
+            if not _state.web:  # first row of a table: blank line, title rule, column header
                 console.print()
                 _state.gap = False
+                _state.web, _state.web_rows = True, 0
+                if WEB_HEADER:
+                    self._print_web_header(title=True)
+            elif WEB_HEADER and _state.web_rows and _state.web_rows % WEB_HEADER_EVERY == 0:
+                console.print()
+                self._print_web_header(title=False)
+            _state.web_rows += 1
+            _state.web_total += 1
             _state.ref = None
-            left = Text()
-            left.append(" " * _INDENT + stamp + " " * _ELAPSED_WIDTH, style="dim")
-            left.append(f"{tag:<5}  ", style=tag_style)
-            left.append(f"{'ws' if is_ws else 'web':<14}  ", style="bright_blue")
-            self._print_row(left, body)
+            number = _state.web_total
+
+            line = Text()
+            line.append(" " * _WEB_INDENT)
+            line.append(str(number)[-W_NUM:].rjust(W_NUM), style="dim")
+            line.append("  ")
+            line.append(stamp + "  ", style="dim")
+            if show_host:
+                line.append_text(_host_text())
+            line.append(f" {tag:<5} ", style=_PILL[level])
+            line.append(" ")
+            if show_source:
+                line.append(f"{'ws' if is_ws else 'web':<{W_SOURCE}}", style="bright_blue")
+            line.append(f"{method:<{W_METHOD}}", style=_METHOD_STYLE.get(method, "bold"))
+            line.append_text(status_cell)
+            if secs is not None:
+                line.append(f"{_fmt_duration(secs):>{W_DURATION}}", style=_duration_style(secs))
+            else:
+                line.append(" " * W_DURATION)
+            line.append("  ")
+            line.append_text(_path_text(path, query, path_width))
+            if show_client:
+                client_name, client_ip = _clients.parts(m["client"])
+                name_room = W_CLIENT - len(client_ip) - 1
+                if client_name and len(client_name) > name_room:
+                    client_name = client_name[:name_room - 1] + "~" if name_room >= 4 else ""
+                line.append("  ")
+                if client_name:
+                    line.append(client_name + "/", style="magenta")
+                line.append(client_ip, style="dim")
+
+            row_style = _ROW_TINT.get(level)
+            if row_style is None and ZEBRA and number % 2 == 0:
+                row_style = _ZEBRA_STYLE
+            self._print_line(line, row_style)
+
+    @staticmethod
+    def _print_web_header(title):
+        full_stamp, show_host, show_source, show_client, path_width = _web_layout()
+        if title:
+            heading = Text("web requests", style="bold bright_blue")
+            if not show_host:  # hidden on narrow terminals: keep the host and date in the title
+                heading.append(f"  {HOST_TAG}", style="dim magenta")
+            if not full_stamp:
+                heading.append(f"  {time.strftime('%Y-%m-%d')}", style="dim")
+            console.print(Rule(heading, align="left", style="dim"))
+        head = Text()
+        head.append(" " * _WEB_INDENT)
+        head.append("#".rjust(W_NUM))
+        head.append("  ")
+        head.append(("DATE / TIME" if full_stamp else "TIME").ljust((STAMP_WIDTH if full_stamp else TIME_WIDTH) + 2))
+        if show_host:
+            head.append("HOST".ljust(_HOST_COL))
+        head.append("LEVEL".ljust(W_LEVEL + 1))
+        if show_source:
+            head.append("SOURCE".ljust(W_SOURCE))
+        head.append("METHOD".ljust(W_METHOD))
+        head.append("STATUS".ljust(W_STATUS))
+        head.append("TIME".rjust(W_DURATION))
+        head.append("  ")
+        head.append("PATH".ljust(path_width))
+        if show_client:
+            head.append("  CLIENT")
+        RichConsoleHandler._print_line(head, _HEADER_STYLE)
 
     # -- batch lines -------------------------------------------------------------
     def _print_batch_line(self, record, ref, text, body, tag, tag_style, stamp):
         self._report_repeats(_state.guard.flush())
+        _state.web = False
         if _state.ref != ref:
             console.print()
             console.print(Rule(Text(ref, style="bold magenta"), align="left", style="dim"))
@@ -462,6 +845,7 @@ class RichConsoleHandler(logging.Handler):
         left.append("  " + ("\u2514\u2500" if closing else "\u251c\u2500") + " ", style=connector)
         left.append(stamp + " ", style="dim")
         left.append(f"{elapsed:<{_ELAPSED_WIDTH - 1}}", style="dim cyan")
+        left.append_text(_host_text())
         left.append(f"{tag:<5}  ", style=tag_style)
         self._print_row(left, body)
 
@@ -471,11 +855,15 @@ class RichConsoleHandler(logging.Handler):
             _state.forget(ref)
 
     # -- general lines -------------------------------------------------------------
-    def _print_general_line(self, record, text, body, tag, tag_style, stamp):
-        show, pending = _state.guard.seen((record.levelno, record.name, text))
-        self._report_repeats(pending)
-        if not show:
-            return
+    def _print_general_line(self, record, text, body, tag, tag_style, stamp, collapse=True):
+        if collapse:
+            show, pending = _state.guard.seen((record.levelno, record.name, text))
+            self._report_repeats(pending)
+            if not show:
+                return
+        else:
+            self._report_repeats(_state.guard.flush())
+        _state.web = False
         if _state.gap:
             console.print()
             _state.gap = False
@@ -484,8 +872,9 @@ class RichConsoleHandler(logging.Handler):
         origin = record.name.split(".")[-1][:14]
         left = Text()
         left.append(" " * _INDENT + stamp + " " * _ELAPSED_WIDTH, style="dim")
+        left.append_text(_host_text())
         left.append(f"{tag:<5}  ", style=tag_style)
-        left.append(f"{origin:<14}  ", style="bright_blue")
+        left.append(f"{origin:<14}  ", style=_ORIGIN_STYLE.get(origin, "bright_blue"))
         self._print_row(left, body)
 
     # -- shared -------------------------------------------------------------------
@@ -495,6 +884,14 @@ class RichConsoleHandler(logging.Handler):
         row.add_column(no_wrap=True)
         row.add_column(ratio=1, overflow="fold")
         row.add_row(left, body)
+        console.print(row)
+
+    @staticmethod
+    def _print_line(text, style=None):
+        """One full-width line; the style (header bar, zebra stripe, tint) fills the whole row."""
+        row = Table.grid(padding=0, expand=True)
+        row.add_column(no_wrap=True, overflow="crop")
+        row.add_row(text, style=style)
         console.print(row)
 
     @staticmethod
@@ -516,7 +913,9 @@ def _build_logging_config():
         },
         "formatters": {
             "plain": {
-                "format": "%(asctime)s | %(levelname)-8s | %(batch)-21s | %(name)s | %(message)s",
+                "format": ("%(asctime)s | %(levelname)-8s | %(hostname)s | %(ip)s | pid=%(process)d | "
+                           "client=%(client)s | %(batch)-21s | %(name)s | %(message)s"),
+                "datefmt": "%Y-%m-%d %H:%M:%S",
             },
         },
         "handlers": {
@@ -549,6 +948,10 @@ def _build_logging_config():
             "vfm.batch": {"handlers": ["file"], "level": "INFO", "propagate": False},
             # Remove django/daphne's own console handlers so requests print once,
             # through the rich handler (via root).
+            # Django's own "django" logger has a bare console handler that would print every
+            # request a second time, raw and without a timestamp. (This also drops Django's
+            # mail_admins handler; errors still reach the console and both log files.)
+            "django": {"handlers": [], "level": "INFO", "propagate": True},
             "django.server": {"handlers": [], "propagate": True},
             "django.channels.server": {"handlers": [], "propagate": True},
             "daphne": {"handlers": [], "propagate": True},
@@ -568,9 +971,9 @@ LOGGING = _build_logging_config()
 
 
 # ------------------------------------------------------------------ banner and summary
-def _section(title):
+def _section(title, style="cyan"):
     console.print()
-    console.print(Rule(Text(title, style="bold cyan"), align="left", style="cyan"))
+    console.print(Rule(Text(title, style=f"bold {style}"), align="left", style=style))
 
 
 def _key_values(pairs):
@@ -582,57 +985,215 @@ def _key_values(pairs):
     console.print(Padding(grid, (0, 0, 0, 2)))
 
 
-def print_banner(role="worker"):
-    """Start-up block showing where this process logs."""
+def print_banner(role="worker", facts=None):
+    """Start-up block showing where this process logs. facts are extra (label, value) pairs."""
+    style = _ROLE_STYLE.get(role, "cyan")
+    pairs = [("Host", HOSTNAME), ("IP address", LOCAL_IP), ("Process", f"pid {os.getpid()}")]
+    pairs.extend(facts or [])
+    pairs.extend([
+        ("Log level", LOG_LEVEL),
+        ("Log file", LOG_FILE),
+        ("Error log", ERROR_LOG_FILE),
+        ("Started", time.strftime(STAMP_FMT)),
+    ])
     with _state.lock:
         _state.close_group()
-        _section(f"VFM Suite {role}")
-        _key_values([
-            ("Host", socket.gethostname()),
-            ("Process", f"pid {os.getpid()}"),
-            ("Log level", LOG_LEVEL),
-            ("Log file", LOG_FILE),
-            ("Error log", ERROR_LOG_FILE),
-            ("Started", time.strftime("%Y-%m-%d %H:%M:%S")),
-        ])
-        console.print(Rule(style="cyan"))
+        _section(f"VFM Suite {role}", style)
+        _key_values(pairs)
+        console.print(Rule(style=style))
 
 
-def print_session_summary():
-    """Totals for this process, printed when the worker shuts down."""
+def print_schedule(entries, limit=30):
+    """Beat schedule table. entries is a list of (name, task, schedule description)."""
+    if not entries:
+        return
+    table = Table(box=box.SIMPLE_HEAD, show_edge=False, pad_edge=False,
+                  header_style="bold dim", padding=(0, 2))
+    table.add_column("SCHEDULED TASK", style="magenta", overflow="fold")
+    table.add_column("TASK", style="cyan", overflow="fold")
+    table.add_column("RUNS", style="yellow", overflow="fold")
+    for name, task, when in entries[:limit]:
+        table.add_row(name, task, when)
+    with _state.lock:
+        _state.close_group()
+        console.print(Padding(table, (0, 0, 0, 2)))
+        if len(entries) > limit:
+            console.print(Text(f"  ... and {len(entries) - limit} more scheduled tasks", style="dim"))
+        console.print(Rule(style="magenta"))
+
+
+_summary_done = False
+
+
+def print_session_summary(role="worker"):
+    """Totals for this process, printed once when the worker or beat shuts down."""
+    global _summary_done
+    if _summary_done:
+        return
+    _summary_done = True
+
     data = stats()
     hours, rest = divmod(data["uptime_s"], 3600)
     minutes, seconds = divmod(rest, 60)
+    style = _ROLE_STYLE.get(role, "cyan")
+    pairs = [
+        ("Host", HOSTNAME),
+        ("IP address", LOCAL_IP),
+        ("Ended", time.strftime(STAMP_FMT)),
+        ("Uptime", f"{hours:d}h {minutes:02d}m {seconds:02d}s"),
+        ("Batches submitted", data["submitted"]),
+        ("Batches completed", data["completed"]),
+        ("Submission failures", data["failed_submissions"]),
+        ("Rows succeeded", f"{data['rows_ok']:,}"),
+        ("Rows failed", f"{data['rows_failed']:,}"),
+        ("Tasks run", data["tasks_run"]),
+        ("Tasks failed", data["tasks_failed"]),
+        ("Tasks retried", data["tasks_retried"]),
+    ]
+    if role == "beat" or data["beat_sent"]:
+        pairs.append(("Beat dispatches", data["beat_sent"]))
     with _state.lock:
         _state.close_group()
-        _section("Session summary")
-        _key_values([
-            ("Uptime", f"{hours:d}h {minutes:02d}m {seconds:02d}s"),
-            ("Batches submitted", data["submitted"]),
-            ("Batches completed", data["completed"]),
-            ("Submission failures", data["failed_submissions"]),
-            ("Rows succeeded", f"{data['rows_ok']:,}"),
-            ("Rows failed", f"{data['rows_failed']:,}"),
-        ])
-        console.print(Rule(style="cyan"))
+        _section(f"Session summary ({role})", style)
+        _key_values(pairs)
+        console.print(Rule(style=style))
 
 
 # ------------------------------------------------------------------ celery integration
-# Make the Celery worker use this configuration instead of its own log format.
+def _task_label(task):
+    """Short task name: 'vfmBatchProcessing.tasks.poll_results' -> 'poll_results'."""
+    return str(getattr(task, "name", None) or "task").rsplit(".", 1)[-1]
+
+
+def _describe_schedule(sched):
+    """Readable text for a Celery schedule (interval or crontab)."""
+    if sched is None:
+        return "-"
+    human = getattr(sched, "human_seconds", None)
+    if isinstance(human, str):
+        return f"every {human}"
+    return re.sub(r"^<|>$", "", repr(sched))
+
+
+def _worker_facts(consumer):
+    """(label, value) pairs describing a running Celery worker. Anything unavailable is skipped."""
+    facts = []
+    app = getattr(consumer, "app", None)
+
+    def add(label, getter):
+        try:
+            value = getter()
+        except Exception:
+            return
+        if value not in (None, "", []):
+            facts.append((label, value))
+
+    def pool_text():
+        name = type(consumer.pool).__module__.rsplit(".", 1)[-1]
+        size = getattr(consumer.pool, "limit", None) or getattr(consumer.pool, "num_processes", None)
+        return f"{name} (concurrency {size})" if size else name
+
+    def tasks_text():
+        names = sorted(n.rsplit(".", 1)[-1] for n in app.tasks if not n.startswith("celery."))
+        shown = ", ".join(names[:6]) + (", ..." if len(names) > 6 else "")
+        return f"{len(names)} registered: {shown}" if names else None
+
+    add("Node", lambda: consumer.hostname)
+    add("App", lambda: app.main)
+    add("Broker", lambda: _redact_url(app.conf.broker_url))
+    add("Pool", pool_text)
+    add("Queues", lambda: ", ".join(sorted(q.name for q in consumer.task_consumer.queues)))
+    add("Tasks", tasks_text)
+    return facts
+
+
+def _beat_facts(service):
+    """(label, value) pairs describing a running Celery beat service."""
+    facts = []
+
+    def add(label, getter):
+        try:
+            value = getter()
+        except Exception:
+            return
+        if value not in (None, "", []):
+            facts.append((label, value))
+
+    add("Scheduler", lambda: type(service.scheduler).__name__)
+    add("Broker", lambda: _redact_url(service.app.conf.broker_url))
+    add("Max interval", lambda: f"{int(service.max_interval)}s")
+    return facts
+
+
+def _beat_entries(service):
+    """(name, task, schedule text) for every entry in the beat schedule."""
+    try:
+        schedule = service.scheduler.schedule
+        items = sorted(schedule.items())
+    except Exception:
+        return []
+    return [
+        (str(name), str(getattr(entry, "task", "") or "").rsplit(".", 1)[-1],
+         _describe_schedule(getattr(entry, "schedule", None)))
+        for name, entry in items
+    ]
+
+
+# Make the Celery worker and beat use this configuration instead of their own log format.
 try:
-    from celery.signals import setup_logging, worker_ready, worker_shutdown
+    from celery.signals import (
+        beat_init, setup_logging, task_failure, task_postrun, task_prerun,
+        task_retry, worker_ready, worker_shutdown,
+    )
+
+    _worker_log = logging.getLogger("vfm.worker")
+    _task_started = {}
 
     @setup_logging.connect
     def _celery_use_django_logging(*args, **kwargs):
         logging.config.dictConfig(LOGGING)
 
     @worker_ready.connect
-    def _celery_banner(*args, **kwargs):
-        print_banner("worker")
+    def _celery_banner(sender=None, **kwargs):
+        print_banner("worker", _worker_facts(sender))
 
     @worker_shutdown.connect
     def _celery_summary(*args, **kwargs):
-        print_session_summary()
+        print_session_summary("worker")
+
+    @beat_init.connect
+    def _celery_beat_banner(sender=None, **kwargs):
+        print_banner("beat", _beat_facts(sender))
+        print_schedule(_beat_entries(sender))
+        atexit.register(print_session_summary, "beat")  # beat has no shutdown signal
+
+    @task_prerun.connect
+    def _celery_task_started(task_id=None, **kwargs):
+        if len(_task_started) > 1000:
+            _task_started.pop(next(iter(_task_started)), None)
+        _task_started[task_id] = time.monotonic()
+
+    @task_postrun.connect
+    def _celery_task_finished(task_id=None, task=None, state=None, **kwargs):
+        started = _task_started.pop(task_id, None)
+        elapsed = None if started is None else time.monotonic() - started
+        _stats.bump("tasks_run")
+        if elapsed is not None and elapsed >= SLOW_TASK_SECONDS:
+            _worker_log.warning("Task %s slow: %s state=%s", _task_label(task), _fmt_duration(elapsed), state)
+        elif LOG_TASKS:
+            took = "" if elapsed is None else f" in {_fmt_duration(elapsed)}"
+            _worker_log.info("Task %s finished%s state=%s", _task_label(task), took, state)
+
+    @task_failure.connect
+    def _celery_task_failed(*args, **kwargs):
+        _stats.bump("tasks_failed")  # the traceback itself is logged by celery.app.trace
+
+    @task_retry.connect
+    def _celery_task_retry(sender=None, request=None, reason=None, **kwargs):
+        _stats.bump("tasks_retried")
+        attempt = (getattr(request, "retries", 0) or 0) + 1
+        _worker_log.warning("Task %s retry #%d scheduled: %s", _task_label(sender), attempt,
+                            str(reason)[:200])
 except ImportError:
     pass
 
@@ -663,16 +1224,20 @@ def print_batch_card(batch_ref, csv_name, rows, status, size_bytes=None,
         grid.add_row("Failed", Text(f"{failed:,}", style="bold red" if failed else "green"))
     if ok is not None and (ok + (failed or 0)) > 0:
         grid.add_row("Success rate", f"{ok / (ok + (failed or 0)) * 100:.1f}%")
+    grid.add_row("Host", f"{HOSTNAME} ({LOCAL_IP})")
     if note:
         grid.add_row("Note", Text(note, style="yellow"))
 
+    subtitle = Text(f"{time.strftime(STAMP_FMT)}  {HOST_TAG}", style="dim")
+    width = max(console.measure(grid).maximum + 6, len(subtitle.plain) + 6, len(batch_ref) + 8)
     panel = Panel(
         grid,
         title=Text(batch_ref, style="bold magenta"),
-        subtitle=Text(time.strftime("%H:%M:%S"), style="dim"),
+        subtitle=subtitle,
         box=box.SQUARE,
         border_style=tone,
-        expand=False,
+        expand=True,
+        width=width,
         padding=(0, 2),
     )
     with _state.lock:
