@@ -89,8 +89,8 @@ VFM_LOG_LEVEL        root log level, default INFO (set DEBUG to see debug lines
                      and WebSocket handshakes)
 VFM_LOG_MAX_CHARS    maximum characters per console line, default 240
 VFM_LOG_CONSOLE_WIDTH
-                     width used for console formatting, default 140 (minimum 120).
-                     Keeps the full date and client column in the request ledger.
+                     width used for console formatting, default 120 (minimum 120).
+                     Keeps the full date and client column while shortening paths.
 VFM_LOG_FORCE_COLOR set to 1 to emit ANSI colors when stdout is not a TTY
 VFM_LOG_DIR          directory for log files, default <project>/logs
 VFM_LOG_COLOR        set to 0 to disable colors (NO_COLOR is also honored)
@@ -166,7 +166,7 @@ def _env_level(name, default="INFO"):
 
 LOG_LEVEL = _env_level("VFM_LOG_LEVEL")
 MAX_CONSOLE_CHARS = _env_int("VFM_LOG_MAX_CHARS", 240, minimum=80)
-CONSOLE_WIDTH = _env_int("VFM_LOG_CONSOLE_WIDTH", 140, minimum=120)
+CONSOLE_WIDTH = _env_int("VFM_LOG_CONSOLE_WIDTH", 120, minimum=120)
 USE_COLOR = _env_flag("VFM_LOG_COLOR", True) and "NO_COLOR" not in os.environ
 FORCE_COLOR = _env_flag("VFM_LOG_FORCE_COLOR", False)
 REDACT_SECRETS = _env_flag("VFM_LOG_REDACT", True)
