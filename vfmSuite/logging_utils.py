@@ -84,6 +84,9 @@ Environment variables (all optional)
 VFM_LOG_LEVEL        root log level, default INFO (set DEBUG to see debug lines
                      and WebSocket handshakes)
 VFM_LOG_MAX_CHARS    maximum characters per console line, default 240
+VFM_LOG_CONSOLE_WIDTH
+                     width used for console formatting, default 180
+VFM_LOG_FORCE_COLOR set to 1 to emit ANSI colors when stdout is not a TTY
 VFM_LOG_DIR          directory for log files, default <project>/logs
 VFM_LOG_COLOR        set to 0 to disable colors (NO_COLOR is also honored)
 VFM_LOG_REDACT       set to 0 to disable secret masking, default on
@@ -157,7 +160,9 @@ def _env_level(name, default="INFO"):
 
 LOG_LEVEL = _env_level("VFM_LOG_LEVEL")
 MAX_CONSOLE_CHARS = _env_int("VFM_LOG_MAX_CHARS", 240, minimum=80)
+CONSOLE_WIDTH = _env_int("VFM_LOG_CONSOLE_WIDTH", 180, minimum=120)
 USE_COLOR = _env_flag("VFM_LOG_COLOR", True) and "NO_COLOR" not in os.environ
+FORCE_COLOR = _env_flag("VFM_LOG_FORCE_COLOR", False)
 REDACT_SECRETS = _env_flag("VFM_LOG_REDACT", True)
 
 QUIET_PATHS = tuple(
@@ -208,7 +213,12 @@ for _stream in (sys.stdout, sys.stderr):  # Windows: allow box-drawing character
     except Exception:
         pass
 
-console = Console(highlight=False, no_color=not USE_COLOR)
+console = Console(
+    width=CONSOLE_WIDTH,
+    force_terminal=True if FORCE_COLOR and USE_COLOR else None,
+    highlight=False,
+    no_color=not USE_COLOR,
+)
 
 
 # ------------------------------------------------------------------ styling
@@ -272,11 +282,15 @@ _WEB_RE = re.compile(
     r"(?: (?P<status>\d{3}))?"
     r" \[(?:(?P<secs>[\d.]+), )?(?P<client>.+)\]$"
 )
-# Uvicorn access logger format:
+# Uvicorn default and configured access logger formats:
 # 172.18.0.8:34970 - "GET /path?x=1 HTTP/1.1" 200
+# [05/Oct/2026:10:08:00 +0000] 172.18.0.8:34970 "GET /path HTTP/1.1" 200 1234us 512b
 _UVICORN_WEB_RE = re.compile(
-    r'^(?P<client>\S+) - "(?P<verb>[A-Z]+) (?P<path>\S+) '
-    r'HTTP/(?P<http_version>[^"]+)" (?P<status>\d{3})$'
+    r'^(?:\[[^]]+\]\s+)?(?P<client>\S+)(?:\s+-)?\s+'
+    r'"(?P<verb>[A-Z]+) (?P<path>\S+) HTTP/(?P<http_version>[^"]+)" '
+    r'(?P<status>\d{3})'
+    r'(?:\s+(?P<duration>\d+(?:\.\d+)?)(?P<duration_unit>us|ms|s))?'
+    r'(?:\s+\d+b)?$'
 )
 _UUID_RE = re.compile(
     r"\b([0-9a-fA-F]{8})-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b"
@@ -495,31 +509,16 @@ def _path_text(path, query, width):
 
 
 def _web_layout():
-    """Pick the widest web table layout that fits the terminal.
+    """Keep the full date and client visible; let the path use remaining width.
 
-    Returns (full_stamp, show_host, show_source, show_client, path_width):
-      1. full     - date and time, host, source and client columns
-      2. medium   - no source column
-      3. narrow   - also no host column
-      4. compact  - time only (no date)
-      5. tight    - also no client column
-    The path column takes whatever room is left (at most VFM_LOG_PATH_WIDTH).
+    The host remains in the table heading, matching the request-table format used
+    by the application outside Docker. The configured console width reserves enough
+    space for the date, client, and a useful path column when stdout is not a TTY.
     """
     fixed = _WEB_INDENT + W_NUM + 2 + W_LEVEL + 1 + W_METHOD + W_STATUS + W_DURATION + 2
-    options = (
-        (True, SHOW_HOST, True, True),
-        (True, SHOW_HOST, False, True),
-        (True, False, False, True),
-        (False, False, False, True),
-        (False, False, False, False),
-    )
-    for index, (full, host, source, client) in enumerate(options):
-        used = (fixed + (STAMP_WIDTH if full else TIME_WIDTH) + 2
-                + (_HOST_COL if host else 0) + (W_SOURCE if source else 0)
-                + ((2 + W_CLIENT) if client else 0))
-        room = console.width - used
-        if room >= 20 or index == len(options) - 1:
-            return full, host, source, client, max(16, min(PATH_WIDTH, room))
+    used = fixed + STAMP_WIDTH + 2 + 2 + W_CLIENT
+    room = console.width - used
+    return True, False, False, True, max(16, min(PATH_WIDTH, room))
 
 
 # ------------------------------------------------------------------ filters
@@ -701,12 +700,18 @@ class RichConsoleHandler(logging.Handler):
 
         uvicorn_web = _UVICORN_WEB_RE.match(text)
         if uvicorn_web:
+            duration = uvicorn_web["duration"]
+            duration_unit = uvicorn_web["duration_unit"]
+            seconds_per_unit = {"us": 0.000001, "ms": 0.001, "s": 1.0}
             self._render_web(
                 record,
                 {
                     **uvicorn_web.groupdict(),
                     "proto": "HTTP",
-                    "secs": None,
+                    "secs": (
+                        str(float(duration) * seconds_per_unit[duration_unit])
+                        if duration and duration_unit else None
+                    ),
                 },
             )
             return
