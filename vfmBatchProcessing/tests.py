@@ -153,7 +153,11 @@ class BatchCSVParserHeaderTests(TestCase):
 class BatchCSVRemovalTests(TestCase):
     def test_owner_can_remove_uploaded_template_and_its_transactions(self):
         user = User.objects.create_user(
-            username='csv-removal-user', email='csv-removal@example.com', password='pass12345',
+            username='csv-removal-user',
+            email='csv-removal@example.com',
+            first_name='CSV',
+            last_name='Removal',
+            password='pass12345',
         )
         batch = Batch.objects.create(
             name='CSV Removal Draft',
@@ -807,6 +811,8 @@ class GroupNotificationSettingsTests(TestCase):
             last_name='Admin',
             password='pass12345',
         )
+        user.must_change_password = False
+        user.save(update_fields=['must_change_password'])
         self.client.force_login(user)
 
         response = self.client.post(
@@ -1498,13 +1504,25 @@ class BatchNameGenerationTests(TestCase):
     def test_new_draft_attaches_active_non_reviewer_approvers(self, localdate_mock):
         localdate_mock.return_value = timezone.datetime(2026, 7, 3).date()
         second_approver = User.objects.create_user(
-            username='default-approver', email='default-approver@example.com', password='pass12345',
+            username='default-approver',
+            email='default-approver@example.com',
+            first_name='Default',
+            last_name='Approver',
+            password='pass12345',
         )
         reviewer = User.objects.create_user(
-            username='reviewer-approver', email='reviewer-approver@example.com', password='pass12345',
+            username='reviewer-approver',
+            email='reviewer-approver@example.com',
+            first_name='Reviewer',
+            last_name='Approver',
+            password='pass12345',
         )
         inactive_approver = User.objects.create_user(
-            username='inactive-approver', email='inactive-approver@example.com', password='pass12345',
+            username='inactive-approver',
+            email='inactive-approver@example.com',
+            first_name='Inactive',
+            last_name='Approver',
+            password='pass12345',
         )
         BatchApprover.objects.create(user=self.user, is_active=True)
         BatchApprover.objects.create(user=second_approver, is_active=True)
@@ -1541,10 +1559,18 @@ class BatchNameGenerationTests(TestCase):
 
     def test_opening_draft_reconciles_all_eligible_approvers(self):
         active_approver = User.objects.create_user(
-            username='active-approver', email='active-approver@example.com', password='pass12345',
+            username='active-approver',
+            email='active-approver@example.com',
+            first_name='Active',
+            last_name='Approver',
+            password='pass12345',
         )
         reviewer = User.objects.create_user(
-            username='draft-reviewer', email='draft-reviewer@example.com', password='pass12345',
+            username='draft-reviewer',
+            email='draft-reviewer@example.com',
+            first_name='Draft',
+            last_name='Reviewer',
+            password='pass12345',
         )
         BatchApprover.objects.create(user=active_approver, is_active=True)
         BatchApprover.objects.create(user=reviewer, is_active=True, is_reviewer=True)
@@ -1564,7 +1590,11 @@ class BatchNameGenerationTests(TestCase):
         )
 
         second_approver = User.objects.create_user(
-            username='new-active-approver', email='new-active-approver@example.com', password='pass12345',
+            username='new-active-approver',
+            email='new-active@example.com',
+            first_name='New',
+            last_name='Approver',
+            password='pass12345',
         )
         BatchApprover.objects.create(user=second_approver, is_active=True)
         BatchApprovalMember.objects.create(approval_group=group, user=reviewer)
@@ -1887,10 +1917,10 @@ class T24RetryWorkflowTests(TestCase):
         defaults.update(kwargs)
         return Batch.objects.create(**defaults)
 
-    def test_retry_delay_grows_with_attempts(self):
+    def test_retry_delay_uses_two_minute_base_interval(self):
         with patch('vfmBatchProcessing.tasks.random.randint', return_value=0):
-            self.assertEqual(calculate_t24_retry_delay(1), 60)
-            self.assertEqual(calculate_t24_retry_delay(2), 300)
+            self.assertEqual(calculate_t24_retry_delay(1), 120)
+            self.assertEqual(calculate_t24_retry_delay(2), 120)
 
     def test_retryable_t24_error_detection(self):
         self.assertTrue(is_retryable_t24_error(RuntimeError('Cannot connect to T24 server: timed out')))
@@ -1901,6 +1931,8 @@ class T24RetryWorkflowTests(TestCase):
 
         def fake_send(batch_obj, wait_for_results=False):
             self.assertEqual(batch_obj.t24_csv_filename, '')
+            batch_obj.t24_csv_filename = 'uploaded-batch.csv'
+            batch_obj.save(update_fields=['t24_csv_filename', 'updated_at'])
             batch_obj.status = Batch.Status.PROCESSING
             batch_obj.save(update_fields=['status', 'updated_at'])
             return (1, 0)
@@ -1946,10 +1978,11 @@ class T24RetryWorkflowTests(TestCase):
             'vfmBatchProcessing.t24_integration.send_batch_to_t24',
             side_effect=RuntimeError('Cannot connect to T24 server: connection timed out'),
         ), patch('vfmBatchProcessing.tasks.broadcast_authoriser_batch_update'):
-            with self.assertRaises(RuntimeError):
-                submit_approved_batch_to_t24(str(batch.id))
+            result = submit_approved_batch_to_t24(str(batch.id))
 
         batch.refresh_from_db()
+        self.assertFalse(result['submitted'])
+        self.assertTrue(result['retry_scheduled'])
         self.assertEqual(batch.status, Batch.Status.PENDING_RETRY)
         self.assertEqual(batch.t24_retry_count, 1)
         self.assertIsNotNone(batch.t24_next_retry_at)
