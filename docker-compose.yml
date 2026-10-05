@@ -317,6 +317,7 @@ services:
       # --------------------------------------------------------
 
       - ./nginx/vfm-suite.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./nginx:/etc/nginx/managed:ro
 
 
       # --------------------------------------------------------
@@ -422,6 +423,40 @@ services:
     depends_on:
       web:
         condition: service_healthy
+
+
+  # ============================================================
+  # NGINX BLOCKLIST WATCHER
+  #
+  # Counts requests logged by Nginx's scanner-path rules and
+  # adds repeat offenders to ./nginx/blocked-ips.map. It shares
+  # only Nginx's PID namespace to reload the proxy on file edits.
+  # ============================================================
+
+  nginx-blocklist:
+    image: python:3.11-alpine
+
+    container_name: vfm-suite-nginx-blocklist
+
+    <<: *default-logging
+
+    restart: unless-stopped
+
+    cgroup_parent: vfm.slice
+
+    pid: "service:nginx"
+
+    depends_on:
+      nginx:
+        condition: service_started
+
+    volumes:
+      - ./nginx:/etc/nginx/managed
+      - ./nginx/vfm-suite.conf:/etc/nginx/managed/vfm-suite.conf:ro
+      - ./nginx/blocklist_watcher.py:/etc/nginx/managed/blocklist_watcher.py:ro
+      - ./logs/nginx:/var/log/nginx:ro
+
+    command: ["python", "-u", "/etc/nginx/managed/blocklist_watcher.py"]
 
 
   # ============================================================

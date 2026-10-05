@@ -14,6 +14,8 @@ urlpatterns = [
     path('transactions/batch/create/', views.CreateNewBatchView.as_view(), name='create_batch_transaction'),
     path('transactions/batch/<uuid:batch_id>/edit/', views.EditBatchFormView.as_view(), name='edit_batch_transaction'),
 
+    path('api/v1/batches/reversal-sources/', views.BatchReversalSourceListView.as_view(), name='batch_reversal_sources'),
+    path('api/v1/batches/<uuid:batch_id>/reversal-source/', views.BatchReversalSourceDetailView.as_view(), name='batch_reversal_source_detail'),
 
     # Batch draft API (scoped to batch UUID)
     path('api/v1/batches/<uuid:batch_id>/draft/', views.BatchDraftDetailView.as_view(), name='batch_draft_detail'),

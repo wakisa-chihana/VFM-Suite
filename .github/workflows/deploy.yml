@@ -56,6 +56,7 @@ jobs:
       # runtime/   = runtime information (incl. the maintenance flag —
       #              see runtime/maintenance/, never tracked in git)
       # logs/      = application/service logs
+      # nginx/blocked-ips.map = Nginx-managed persistent IP deny list
       # .git/      = repository metadata
       #
       # NOTE: templates/errors/503-error.html and
@@ -76,8 +77,13 @@ jobs:
             --exclude 'media/' \
             --exclude 'runtime/' \
             --exclude 'logs/' \
+            --exclude 'nginx/blocked-ips.map' \
             --exclude '.git/' \
             "$GITHUB_WORKSPACE"/ /opt/systems/vfm-suite/
+
+          if [ ! -f nginx/blocked-ips.map ]; then
+            cp nginx/blocked-ips.map.example nginx/blocked-ips.map
+          fi
 
           echo "Repository synchronized into /opt/systems/vfm-suite"
 
@@ -87,6 +93,7 @@ jobs:
           echo "  media/"
           echo "  runtime/"
           echo "  logs/"
+          echo "  nginx/blocked-ips.map"
           echo "  .git/"
 
       # ============================================================
@@ -330,6 +337,7 @@ jobs:
             clamav \
             nginx \
             certbot \
+            nginx-blocklist \
             docker-cleanup
 
           echo ""
@@ -349,7 +357,7 @@ jobs:
           echo ""
           echo "Force-recreating nginx to guarantee fresh config..."
 
-          docker compose up -d --force-recreate nginx
+          docker compose up -d --force-recreate nginx nginx-blocklist
 
           echo "nginx force-recreated."
 

@@ -15,6 +15,8 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 
+from .client_ip import get_client_ip
+
 
 _thread_locals = threading.local()
 
@@ -47,10 +49,7 @@ class ReconnaissanceBlockMiddleware:
                 "blocked_probe path=%s method=%s ip=%s",
                 path,
                 request.method,
-                request.META.get(
-                    "HTTP_X_FORWARDED_FOR",
-                    request.META.get("REMOTE_ADDR", ""),
-                ).split(",")[0],
+                get_client_ip(request),
             )
             return HttpResponseForbidden("Forbidden")
         return self.get_response(request)

@@ -265,6 +265,83 @@ class BatchResultRecordSearchTests(TestCase):
         self.assertEqual(payload['records'][0]['ft'], 'FT-SEARCH-TARGET')
 
 
+class BatchReversalSourceTests(TestCase):
+    def test_lookup_returns_completed_batch_and_only_successful_transactions(self):
+        user = User.objects.create_user(
+            username='reversal-user',
+            email='reversal-user@example.com',
+            first_name='Reverse',
+            last_name='User',
+            password='pass12345',
+        )
+        batch = Batch.objects.create(
+            name='Completed salary batch',
+            reference_number='BATCH-REVERSE-001',
+            payment_type=Batch.PaymentType.SALARY,
+            description='Original batch notes',
+            created_by=user,
+            status=Batch.Status.COMPLETED,
+        )
+        successful = BatchTransaction.objects.create(
+            batch=batch,
+            source_account='10001',
+            credited_account='20002',
+            beneficiary_name='Credit Beneficiary',
+            amount=Decimal('125.50'),
+            reference='SALARY-001',
+            row_number=1,
+            is_valid=True,
+        )
+        failed = BatchTransaction.objects.create(
+            batch=batch,
+            source_account='10003',
+            credited_account='20004',
+            beneficiary_name='Failed Beneficiary',
+            amount=Decimal('75.00'),
+            reference='SALARY-002',
+            row_number=2,
+            is_valid=True,
+        )
+        BatchT24ResultRecord.objects.create(
+            batch=batch,
+            source_transaction=successful,
+            result_file_name='salary-results.csv',
+            row_number=1,
+            raw_line='',
+            ft_id='FT-SUCCESS-001',
+            success=True,
+            dr_full_name='Debit Account Holder',
+        )
+        BatchT24ResultRecord.objects.create(
+            batch=batch,
+            source_transaction=failed,
+            result_file_name='salary-results.csv',
+            row_number=2,
+            raw_line='',
+            ft_id='FT-FAILED-002',
+            success=False,
+        )
+        self.client.force_login(user)
+
+        lookup = self.client.get(
+            reverse('vfmBatchProcessing:batch_reversal_sources'),
+            {'q': 'salary'},
+        )
+        self.assertEqual(lookup.status_code, 200)
+        self.assertEqual(len(lookup.json()['results']), 1)
+        self.assertEqual(lookup.json()['results'][0]['transaction_count'], 1)
+
+        detail = self.client.get(
+            reverse('vfmBatchProcessing:batch_reversal_source_detail', args=[batch.id]),
+        )
+        self.assertEqual(detail.status_code, 200)
+        self.assertEqual(detail.json()['batch']['reference_number'], 'BATCH-REVERSE-001')
+        self.assertEqual(len(detail.json()['transactions']), 1)
+        self.assertEqual(detail.json()['transactions'][0]['source_account'], '10001')
+        self.assertEqual(detail.json()['transactions'][0]['credited_account'], '20002')
+        self.assertEqual(detail.json()['transactions'][0]['debit_account_name'], 'Debit Account Holder')
+
+
 class T24ResultParserTests(TestCase):
     def test_parse_result_fields_preserves_commas_inside_values(self):
         line = (

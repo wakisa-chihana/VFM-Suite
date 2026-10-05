@@ -1598,6 +1598,104 @@ class BatchDraftDetailView(View):
 
 
 @method_decorator(login_required, name='dispatch')
+class BatchReversalSourceListView(View):
+    """Find completed batches that have successful transactions to reverse."""
+
+    def get(self, request):
+        search = (request.GET.get('q') or '').strip()
+        if len(search) > 100:
+            return JsonResponse({'success': False, 'error': 'Search text is too long.'}, status=400)
+
+        batches = (
+            Batch.objects.filter(
+                status__in=[Batch.Status.COMPLETED, Batch.Status.PROCESSED],
+                t24_result_records__success=True,
+                t24_result_records__source_transaction__isnull=False,
+            )
+            .annotate(
+                successful_transaction_count=Count(
+                    't24_result_records__source_transaction_id',
+                    distinct=True,
+                )
+            )
+            .filter(successful_transaction_count__gt=0)
+            .distinct()
+        )
+        if search:
+            batches = batches.filter(
+                Q(name__icontains=search) | Q(reference_number__icontains=search)
+            )
+
+        results = [
+            {
+                'id': str(batch.id),
+                'name': batch.name,
+                'reference_number': batch.reference_number,
+                'completed_at': (batch.processed_at or batch.updated_at).isoformat(),
+                'transaction_count': batch.successful_transaction_count,
+                'total_amount': str(batch.total_amount),
+            }
+            for batch in batches.order_by('-processed_at', '-updated_at')[:15]
+        ]
+        return JsonResponse({'success': True, 'results': results})
+
+
+@method_decorator(login_required, name='dispatch')
+class BatchReversalSourceDetailView(View):
+    """Return successful source transactions for a batch selected for reversal."""
+
+    def get(self, request, batch_id):
+        batch = get_object_or_404(
+            Batch.objects.filter(
+                id=batch_id,
+                status__in=[Batch.Status.COMPLETED, Batch.Status.PROCESSED],
+                t24_result_records__success=True,
+                t24_result_records__source_transaction__isnull=False,
+            ).distinct()
+        )
+        result_records = (
+            BatchT24ResultRecord.objects.filter(
+                batch=batch,
+                success=True,
+                source_transaction__isnull=False,
+            )
+            .select_related('source_transaction')
+            .order_by('source_transaction__row_number', 'row_number')
+        )
+
+        transactions = []
+        seen_source_ids = set()
+        for result_record in result_records:
+            source = result_record.source_transaction
+            if source.id in seen_source_ids:
+                continue
+            seen_source_ids.add(source.id)
+            transactions.append({
+                'row_number': len(transactions) + 1,
+                'source_account': source.source_account,
+                'credited_account': source.credited_account,
+                'credited_account_name': source.beneficiary_name,
+                'debit_account_name': result_record.dr_full_name,
+                'amount': str(source.amount),
+                'reference': source.reference,
+                'is_valid': source.is_valid,
+                'validation_errors': source.validation_errors,
+            })
+
+        return JsonResponse({
+            'success': True,
+            'batch': {
+                'id': str(batch.id),
+                'name': batch.name,
+                'reference_number': batch.reference_number,
+                'payment_type': batch.payment_type,
+                'description': batch.description,
+            },
+            'transactions': transactions,
+        })
+
+
+@method_decorator(login_required, name='dispatch')
 class BatchDraftNamePreviewView(View):
     """Preview the next generated batch/T24 filename for a user-entered base name."""
 

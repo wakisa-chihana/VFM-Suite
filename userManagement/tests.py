@@ -42,6 +42,25 @@ class ReconnaissanceProbeBlockTests(TestCase):
             self.assertEqual(response.status_code, 403, path)
 
 
+class ClientIPResolutionTests(TestCase):
+    def test_forwarded_client_ip_is_canonicalized_and_invalid_value_falls_back(self):
+        from vfmSuite.client_ip import get_client_ip
+
+        request = RequestFactory().get(
+            '/',
+            HTTP_X_FORWARDED_FOR='2001:0db8::1, 10.0.0.1',
+            REMOTE_ADDR='127.0.0.1',
+        )
+        self.assertEqual(get_client_ip(request), '2001:db8::1')
+
+        request = RequestFactory().get(
+            '/',
+            HTTP_X_FORWARDED_FOR='not-an-ip',
+            REMOTE_ADDR='127.0.0.1',
+        )
+        self.assertEqual(get_client_ip(request), '127.0.0.1')
+
+
 class AdminUserCreationEmailTests(TestCase):
     def test_admin_create_user_sends_credentials_email(self):
         form = UserCreationForm(data={

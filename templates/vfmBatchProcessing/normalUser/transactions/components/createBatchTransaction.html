@@ -243,6 +243,11 @@
   border-bottom: 1px solid #e8e7e2;
   padding: 1.5rem 2rem;
 }
+#uploadTransactionsSection { padding-top: 1rem; padding-bottom: 1rem; }
+#uploadTransactionsSection .cbp-section-head { gap: 8px; margin-bottom: 0.75rem; }
+#uploadTransactionsSection .cbp-section-icon { width: 27px; height: 27px; border-radius: 7px; }
+#uploadTransactionsSection .cbp-section-title { font-size: 12px; }
+#uploadTransactionsSection .cbp-section-sub { font-size: 10px; }
 .dark .cbp-section { border-color: #2a2a27; }
 .cbp-section:last-child { border-bottom: none; flex: 1; }
 
@@ -270,6 +275,16 @@
 .cbp-section-title { font-size: 13px; font-weight: 600; letter-spacing: -0.01em; }
 .cbp-section-sub   { font-size: 11px; color: #888884; margin-top: 1px; }
 .dark .cbp-section-sub { color: #666661; }
+.batch-name-loading-dots { display: none; position: absolute; right: 10px; top: 50%; transform: translateY(-50%); align-items: center; gap: 3px; pointer-events: none; }
+.batch-name-loading-dots.is-visible { display: inline-flex; }
+.batch-name-loading-dot { width: 5px; height: 5px; border-radius: 999px; background: #71717a; display: inline-block; animation: batchNameDotBounce 1.2s infinite ease-in-out; }
+.batch-name-loading-dot:nth-child(2) { animation-delay: .2s; }
+.batch-name-loading-dot:nth-child(3) { animation-delay: .4s; }
+@keyframes batchNameDotBounce {
+  0%, 80%, 100% { transform: scale(.4) translateY(0); opacity: .3; }
+  40% { transform: scale(1) translateY(-4px); opacity: 1; }
+}
+.dark .batch-name-loading-dot { background: rgba(255,255,255,.9); }
 
 /* ═══════════════════════════════════════════════════════════════════
    FORM FIELDS
@@ -1394,8 +1409,12 @@
       <div class="cbp-field-grid">
         <div class="cbp-field col-4">
           <label>Batch Name <span class="req">*</span></label>
-          <input type="text" id="batchName" required maxlength="200" placeholder="e.g., Loans" class="cbp-input">
-          <div class="cbp-hint">Enter a batch name. The unique T24 file name is generated when you leave this field: <span id="generatedBatchNamePreview">BatchName_YYYYMMDD_0001</span></div>
+          <div style="position:relative;">
+            <input type="text" id="batchName" required maxlength="200" placeholder="e.g., Loans (type @ to reverse a batch)" class="cbp-input" style="padding-right:48px;" autocomplete="off" aria-autocomplete="list" aria-controls="reversalBatchSuggestions">
+            <span id="batchNameLoadingDots" class="batch-name-loading-dots" aria-hidden="true"><span class="batch-name-loading-dot"></span><span class="batch-name-loading-dot"></span><span class="batch-name-loading-dot"></span></span>
+            <div id="reversalBatchSuggestions" role="listbox" class="hidden" style="position:absolute;top:calc(100% + 4px);left:0;right:0;z-index:100;background:#fff;border:1px solid #d4d4d8;border-radius:8px;box-shadow:0 12px 28px rgba(24,24,27,.16);max-height:160px;overflow:auto;"></div>
+          </div>
+          <div class="cbp-hint">Type @ in the name to choose a completed batch to reverse. The unique T24 file name is generated when you leave this field: <span id="generatedBatchNamePreview">BatchName_YYYYMMDD_0001</span></div>
         </div>
         <div class="cbp-field col-2">
           <label>Reference Number</label>
@@ -1429,7 +1448,7 @@
     </div>
 
     <!-- Upload Transactions Section -->
-    <div class="cbp-section animate-element-run [animation-delay:350ms]">
+    <div id="uploadTransactionsSection" class="cbp-section animate-element-run [animation-delay:350ms]">
       <div class="cbp-section-head">
         <div class="cbp-section-icon icon-blue">
           <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 16.5V9.75m0 0 3 3m-3-3-3 3M6.75 19.5a4.5 4.5 0 0 1-1.41-8.775 5.25 5.25 0 0 1 10.233-2.33 3 3 0 0 1 3.758 3.848A3.752 3.752 0 0 1 18 19.5H6.75Z"/></svg>
@@ -1476,7 +1495,10 @@
             <h3>Batch Transactions</h3>
             <p>Add transactions manually or review uploaded transaction records</p>
           </div>
-          <span id="manualTxnCount" style="font-size:11px;color:#888;">0 transactions</span>
+          <div style="display:flex;align-items:center;gap:10px;">
+            <span id="manualTxnCount" style="font-size:11px;color:#888;">0 transactions</span>
+            <button type="button" id="chooseReversalSourceBtn" class="cbp-btn cbp-btn-ghost" style="height:28px;padding:0 9px;font-size:10px;">Choose / change reversal batch</button>
+          </div>
         </div>
         <div class="cbp-manual-body">
           <div class="cbp-manual-inputs">
@@ -1637,6 +1659,7 @@ const REMOVE_DOC_URL = `/vfmBatchProcessing/api/v1/batches/${BATCH_ID}/remove-do
 const SUBMIT_BATCH_URL = `/vfmBatchProcessing/api/v1/batches/${BATCH_ID}/submit/`;
 const DELETE_DRAFT_URL = `/vfmBatchProcessing/api/v1/batches/${BATCH_ID}/delete/`;
 const APPROVERS_URL = "{% url 'vfmBatchProcessing:get_approvers_list' %}";
+const REVERSAL_SOURCE_LIST_URL = "{% url 'vfmBatchProcessing:batch_reversal_sources' %}";
 
 // ── Application State ──
 let activeSubmitButton = null;
@@ -1656,6 +1679,19 @@ let modalResolve = null;
 let isSubmitting = false;
 let isDeleting = false;
 let transactionsDirty = false;
+let hasUploadedCsv = false;
+let reversalSearchTimeout = null;
+let reversalSearchController = null;
+let reversalLookupActive = false;
+let reversalSelectionLoading = false;
+let reversalSearchInFlight = false;
+
+function setBatchNameLoading(loading) {
+  document.getElementById('batchNameLoadingDots')?.classList.toggle(
+    'is-visible',
+    loading || reversalSelectionLoading || reversalSearchInFlight,
+  );
+}
 
 // Safe JSON parsing: proxies (502/503/504) return HTML, which breaks response.json()
 async function parseJsonResponse(response) {
@@ -1947,6 +1983,218 @@ function getBatchNameInputBaseValue() {
   return getBatchBaseNameFromGenerated(inputValue);
 }
 
+function renderReversalBatchSuggestions(results, message = '') {
+  const container = document.getElementById('reversalBatchSuggestions');
+  if (!container) return;
+  container.replaceChildren();
+  container.classList.remove('hidden');
+
+  if (message) {
+    const status = document.createElement('div');
+    status.style.cssText = 'display:flex;align-items:center;gap:8px;padding:10px 12px;color:#71717a;font-size:11px;';
+    if (/searching|loading/i.test(message)) {
+      const spinner = document.createElement('span');
+      spinner.className = 'cbp-spin';
+      spinner.setAttribute('aria-hidden', 'true');
+      spinner.style.cssText = 'display:inline-block;width:13px;height:13px;flex:none;border:2px solid #d4d4d8;border-top-color:#2563eb;border-radius:50%;';
+      status.appendChild(spinner);
+    }
+    const label = document.createElement('span');
+    label.textContent = message;
+    status.appendChild(label);
+    container.appendChild(status);
+    return;
+  }
+  if (!results.length) {
+    renderReversalBatchSuggestions([], 'No completed batches with successful transactions found.');
+    return;
+  }
+
+  results.forEach(batch => {
+    const option = document.createElement('button');
+    option.type = 'button';
+    option.setAttribute('role', 'option');
+    option.style.cssText = 'display:block;width:100%;padding:9px 12px;text-align:left;border:0;border-bottom:1px solid #f4f4f5;background:#fff;cursor:pointer;';
+
+    const title = document.createElement('span');
+    title.textContent = batch.name || batch.reference_number;
+    title.style.cssText = 'display:block;color:#18181b;font-size:12px;font-weight:600;';
+    const detail = document.createElement('span');
+    detail.textContent = `${batch.reference_number} · ${batch.transaction_count} successful transaction${batch.transaction_count === 1 ? '' : 's'} · MWK ${Number(batch.total_amount || 0).toLocaleString()}`;
+    detail.style.cssText = 'display:block;margin-top:3px;color:#71717a;font-size:10px;';
+    option.append(title, detail);
+    option.addEventListener('mouseenter', () => { option.style.background = '#f4f4f5'; });
+    option.addEventListener('mouseleave', () => { option.style.background = '#fff'; });
+    option.addEventListener('mousedown', event => event.preventDefault());
+    option.addEventListener('click', () => loadBatchForReversal(batch));
+    container.appendChild(option);
+  });
+}
+
+async function searchReversalBatches(query = '') {
+  if (reversalSearchController) reversalSearchController.abort();
+  const controller = new AbortController();
+  reversalSearchController = controller;
+  reversalSearchInFlight = true;
+  setBatchNameLoading(true);
+  renderReversalBatchSuggestions([], 'Searching completed batches…');
+  const url = new URL(REVERSAL_SOURCE_LIST_URL, window.location.origin);
+  if (query) url.searchParams.set('q', query);
+
+  try {
+    const response = await fetch(url.toString(), {
+      headers: { 'X-Requested-With': 'XMLHttpRequest' },
+      signal: controller.signal,
+    });
+    const data = await parseJsonResponse(response);
+    if (!response.ok || !data.success) throw new Error(data.error || 'Could not search completed batches.');
+    renderReversalBatchSuggestions(data.results || []);
+  } catch (error) {
+    if (error.name === 'AbortError') return;
+    console.error('Reversal batch search error:', error);
+    renderReversalBatchSuggestions([], error.message || 'Could not search completed batches.');
+  } finally {
+    if (reversalSearchController === controller) {
+      reversalSearchInFlight = false;
+      setBatchNameLoading(false);
+    }
+  }
+}
+
+function openReversalBatchPicker() {
+  const input = document.getElementById('batchName');
+  if (!input) return;
+  const currentValue = input.value.trimEnd();
+  input.value = `${currentValue.slice(0, 198)}@`;
+  input.focus();
+  input.setSelectionRange(input.value.length, input.value.length);
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+async function loadBatchForReversal(sourceBatch) {
+  const hasExistingContent = draftTransactions.length > 0 || uploadedDocs.length > 0 || hasUploadedCsv;
+  if (hasExistingContent) {
+    const confirmed = await showConfirmationModal({
+      title: 'Load reversal transactions?',
+      description: `Load successful transactions from "${sourceBatch.name || sourceBatch.reference_number}" as reversals?`,
+      warningText: 'Existing transactions in this draft will be replaced. Supporting documents will remain attached.',
+      confirmText: 'Load Reversal',
+      cancelText: 'Keep Current Draft',
+      iconType: 'warning',
+      confirmButtonClass: 'cbp-modal-btn-danger',
+    });
+    if (!confirmed) return;
+  }
+
+  const suggestions = document.getElementById('reversalBatchSuggestions');
+  const chooseButton = document.getElementById('chooseReversalSourceBtn');
+  const batchNameInput = document.getElementById('batchName');
+  const originalButtonText = chooseButton?.textContent || '';
+  const originalNameDisabled = batchNameInput?.disabled || false;
+  const loadingToast = showToast('Loading reversal transactions…', 'loading', { persist: true });
+  if (batchNameInput) {
+    batchNameInput.disabled = true;
+    batchNameInput.setAttribute('aria-busy', 'true');
+  }
+  if (chooseButton) {
+    chooseButton.disabled = true;
+    chooseButton.textContent = 'Loading reversal…';
+  }
+  reversalSelectionLoading = true;
+  setBatchNameLoading(true);
+  suggestions?.classList.add('hidden');
+  reversalLookupActive = false;
+  clearTimeout(reversalSearchTimeout);
+
+  try {
+    clearTimeout(autosaveTimeout);
+    pendingAutosave = false;
+    while (autosaveInFlight) await new Promise(resolve => setTimeout(resolve, 150));
+    const response = await fetch(
+      `/vfmBatchProcessing/api/v1/batches/${encodeURIComponent(sourceBatch.id)}/reversal-source/`,
+      { headers: { 'X-Requested-With': 'XMLHttpRequest' } }
+    );
+    const data = await parseJsonResponse(response);
+    if (!response.ok || !data.success) throw new Error(data.error || 'Could not load the selected batch.');
+    if (!Array.isArray(data.transactions) || data.transactions.length === 0) {
+      throw new Error('The selected batch has no successful transactions available to reverse.');
+    }
+
+    if (hasUploadedCsv) {
+      clearTimeout(autosaveTimeout);
+      pendingAutosave = false;
+      while (autosaveInFlight) await new Promise(resolve => setTimeout(resolve, 150));
+      const removeResponse = await fetch(REMOVE_CSV_URL, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': csrftoken,
+          'X-Requested-With': 'XMLHttpRequest',
+        },
+        body: '{}',
+      });
+      const removeData = await parseJsonResponse(removeResponse);
+      if (!removeResponse.ok || !removeData.success) {
+        throw new Error(removeData.error || 'Could not replace the uploaded template with reversal transactions.');
+      }
+      hasUploadedCsv = false;
+      clearCsvUI();
+    }
+
+    const source = data.batch;
+    draftTransactions = data.transactions.map((txn, index) => ({
+      row_number: index + 1,
+      source_account: txn.credited_account || '',
+      credited_account: txn.source_account || '',
+      credited_account_name: txn.debit_account_name || txn.credited_account_name || '',
+      beneficiary_name: txn.debit_account_name || txn.credited_account_name || '',
+      amount: txn.amount || '0.00',
+      reference: txn.reference || '',
+      is_valid: txn.is_valid !== false,
+      validation_errors: txn.validation_errors || [],
+    }));
+
+    const sourceLabel = (source.name || source.reference_number || 'Batch')
+      .replace(/[^A-Za-z0-9 -]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const reversalName = `Reversal ${sourceLabel || 'Batch'}`.slice(0, 200).trim();
+    document.getElementById('batchName').value = reversalName;
+    userEnteredBatchBaseName = reversalName;
+    generatedBatchNameValue = '';
+    document.getElementById('paymentType').value = source.payment_type || '';
+    document.getElementById('description').value = `Reversal of ${source.name} (${source.reference_number})`;
+    updateGeneratedBatchNamePreview();
+    transactionsDirty = true;
+    currentTablePage = 1;
+    recalcStatsFromTransactions();
+    renderManualTransactions();
+
+    const saved = await saveDraftToDatabase(false);
+    if (!saved) throw new Error('The reversal was loaded, but could not be saved. Retry saving before submitting.');
+    if (draftTransactions.some(txn => !txn.credited_account_name)) {
+      showToast('Reversal loaded. Review credit account names before submitting.', 'warning');
+    } else {
+      showToast(`${draftTransactions.length} successful transaction(s) loaded as reversals.`);
+    }
+  } catch (error) {
+    console.error('Load reversal batch error:', error);
+    showToast(error.message || 'Could not load this batch for reversal.', 'error');
+  } finally {
+    reversalSelectionLoading = false;
+    setBatchNameLoading(false);
+    if (batchNameInput) {
+      batchNameInput.disabled = originalNameDisabled;
+      batchNameInput.removeAttribute('aria-busy');
+    }
+    loadingToast?.remove();
+    if (chooseButton) {
+      chooseButton.disabled = false;
+      chooseButton.textContent = originalButtonText;
+    }
+  }
+}
+
 function updateGeneratedBatchNamePreview({ commitToInput = false } = {}) {
   const input = document.getElementById('batchName');
   const preview = document.getElementById('generatedBatchNamePreview');
@@ -2098,7 +2346,7 @@ async function saveDraftToDatabase(autosave = true) {
 }
 
 function debouncedAutoSave() {
-  if (isHydrating || isSubmitting || isDeleting) return;
+  if (isHydrating || isSubmitting || isDeleting || reversalLookupActive) return;
   clearTimeout(autosaveTimeout);
   autosaveTimeout = setTimeout(() => saveDraftToDatabase(true), 1800);
 }
@@ -2134,6 +2382,7 @@ async function loadDraftFromDatabase() {
       generatedBatchNameValue = data.batch_name;
       document.getElementById('batchName').value = data.batch_name;
     }
+    hasUploadedCsv = Boolean(data.has_csv);
     if (data.reference_number) document.getElementById('referenceNumber').value = data.reference_number;
     if (data.payment_type) document.getElementById('paymentType').value = data.payment_type;
     if (data.description) document.getElementById('description').value = data.description;
@@ -2581,6 +2830,7 @@ function renderCsvLabel(filename = '') {
 
 function clearCsvUI() {
   csvStatistics = null;
+  hasUploadedCsv = false;
   draftTransactions = [];
   renderManualTransactions();
   renderCsvLabel();
@@ -3359,6 +3609,7 @@ document.getElementById('addManualTransactionBtn')?.addEventListener('click', (e
   e.preventDefault();
   addManualTransaction();
 });
+document.getElementById('chooseReversalSourceBtn')?.addEventListener('click', openReversalBatchPicker);
 
 // Enter inside a manual-entry field adds the row (and must never submit the batch)
 ['manualSourceAccount', 'manualBeneficiaryAccount', 'manualBeneficiaryAccountName', 'manualAmount', 'manualReference']
@@ -3584,6 +3835,16 @@ initialize().then(() => {
     }
   });
   batchNameInput?.addEventListener('input', () => {
+    const atIndex = batchNameInput.value.lastIndexOf('@');
+    if (atIndex !== -1) {
+      reversalLookupActive = true;
+      const searchText = batchNameInput.value.slice(atIndex + 1).trim();
+      clearTimeout(reversalSearchTimeout);
+      reversalSearchTimeout = setTimeout(() => searchReversalBatches(searchText), 220);
+      return;
+    }
+    reversalLookupActive = false;
+    document.getElementById('reversalBatchSuggestions')?.classList.add('hidden');
     userEnteredBatchBaseName = getBatchBaseNameFromGenerated(batchNameInput.value.trim());
     generatedBatchNameValue = '';
     clearTimeout(batchNamePreviewTimeout);
@@ -3593,7 +3854,24 @@ initialize().then(() => {
       preview.title = '';
     }
   });
-  batchNameInput?.addEventListener('blur', () => updateGeneratedBatchNamePreview({ commitToInput: true }));
+  batchNameInput?.addEventListener('blur', () => {
+    setTimeout(() => {
+      if (!document.getElementById('reversalBatchSuggestions')?.matches(':hover')) {
+        const atIndex = batchNameInput.value.lastIndexOf('@');
+        if (atIndex !== -1) {
+          batchNameInput.value = batchNameInput.value.slice(0, atIndex).trim();
+          userEnteredBatchBaseName = getBatchNameInputBaseValue();
+        }
+        reversalSearchController?.abort();
+        clearTimeout(reversalSearchTimeout);
+        reversalSearchInFlight = false;
+        setBatchNameLoading(false);
+        reversalLookupActive = false;
+        document.getElementById('reversalBatchSuggestions')?.classList.add('hidden');
+        updateGeneratedBatchNamePreview({ commitToInput: true });
+      }
+    }, 120);
+  });
   trackFormChanges();
   console.log('Batch form ready');
 });
