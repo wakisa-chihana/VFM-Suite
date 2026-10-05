@@ -115,7 +115,7 @@ ALLOWED_HOSTS = sorted(
         normalised
         for raw_host in os.environ.get(
             "ALLOWED_HOSTS",
-            "localhost" if DEBUG else "",
+            "localhost,127.0.0.1,[::1]" if DEBUG else "",
         ).split(",")
         for normalised in [_normalise_allowed_host(raw_host)]
         if normalised

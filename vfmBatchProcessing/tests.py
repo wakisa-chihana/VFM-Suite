@@ -8,7 +8,7 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from .models import Batch, BatchApprover, BatchApprovalGroup, BatchApprovalMember, BatchAuditLog, BatchT24ResultRecord, BatchTransaction, GroupNotificationEmail
+from .models import Batch, BatchApprover, BatchApprovalGroup, BatchApprovalMember, BatchAuditLog, BatchT24ResultRecord, BatchTransaction, GroupNotificationEmail, UserFeatureSeen
 from . import batch_services
 from userManagement.modelsComponents.roles import Role
 from userManagement.modelsComponents.userRole import UserRole
@@ -1434,6 +1434,78 @@ class BatchNameGenerationTests(TestCase):
             last_name='Tester',
             password='pass12345',
         )
+
+    def test_new_batch_route_marks_redirected_draft_for_reversal_tour(self):
+        self.client.force_login(self.user)
+
+        response = self.client.get(
+            reverse('vfmBatchProcessing:create_batch_transaction'),
+            {'intent': 'csv', 'fragment': 'csv-upload'},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertIn('new_batch=1', response.url)
+        self.assertIn('#csv-upload', response.url)
+
+        form_response = self.client.get(response.url)
+
+        self.assertEqual(form_response.status_code, 200)
+        self.assertContains(form_response, 'data-auto-start="true"')
+
+    def test_reversal_tour_is_auto_shown_once_per_user_and_can_be_replayed(self):
+        draft = Batch.objects.create(
+            name='Existing draft',
+            created_by=self.user,
+            status=Batch.Status.DRAFT,
+        )
+        self.client.force_login(self.user)
+        edit_url = reverse(
+            'vfmBatchProcessing:edit_batch_transaction',
+            kwargs={'batch_id': draft.id},
+        )
+
+        first_response = self.client.get(edit_url)
+
+        self.assertEqual(first_response.status_code, 200)
+        self.assertContains(first_response, 'data-auto-start="true"')
+        self.assertEqual(UserFeatureSeen.objects.filter(user=self.user).count(), 0)
+
+        record_response = self.client.post(
+            reverse('vfmBatchProcessing:reversal_tour_seen'),
+            {'feature_key': 'batch_reversal_v2'},
+        )
+
+        self.assertEqual(record_response.status_code, 200)
+        repeated_record_response = self.client.post(
+            reverse('vfmBatchProcessing:reversal_tour_seen'),
+            {'feature_key': 'batch_reversal_v2'},
+        )
+
+        self.assertEqual(repeated_record_response.status_code, 200)
+        self.assertEqual(
+            UserFeatureSeen.objects.filter(
+                user=self.user,
+                feature_key='batch_reversal_v2',
+            ).count(),
+            1,
+        )
+
+        second_response = self.client.get(edit_url)
+
+        self.assertEqual(second_response.status_code, 200)
+        self.assertContains(second_response, 'data-auto-start="false"')
+        self.assertContains(second_response, 'Show me how')
+
+    def test_reversal_tour_seen_endpoint_rejects_unknown_features(self):
+        self.client.force_login(self.user)
+
+        response = self.client.post(
+            reverse('vfmBatchProcessing:reversal_tour_seen'),
+            {'feature_key': 'not-a-supported-feature'},
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(UserFeatureSeen.objects.filter(user=self.user).exists())
 
     @patch('vfmBatchProcessing.batch_services.timezone.localdate')
     def test_same_base_name_same_day_increments_sequence(self, localdate_mock):

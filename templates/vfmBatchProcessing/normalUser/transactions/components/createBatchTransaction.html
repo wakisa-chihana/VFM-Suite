@@ -3,6 +3,10 @@
 
 {% block title %}{% if is_edit_mode %}Edit Batch{% else %}Create New Batch{% endif %}{% endblock %}
 
+{% block extra_head %}
+{% include "vfmBatchProcessing/guides/normalUser/reversal_tour.html" %}
+{% endblock %}
+
 {% block content %}
 <div class="cbp-root">
 
@@ -1353,6 +1357,23 @@
     </div>
   </div>
 </div>
+
+<section class="reversal-feature-callout animate-panel-run" aria-labelledby="reversalFeatureTitle">
+  <div class="reversal-feature-icon" aria-hidden="true">
+    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 7.5h10.75a4.25 4.25 0 0 1 0 8.5H8m0 0 3.25-3.25M8 16l3.25 3.25M19.5 16.5H18" />
+    </svg>
+  </div>
+  <div class="reversal-feature-copy">
+    <div class="reversal-feature-eyebrow"><span>NEW FEATURE</span><span class="reversal-feature-duration">About 30 seconds</span></div>
+    <h2 id="reversalFeatureTitle">Need to reverse a completed batch?</h2>
+    <p>Start from a completed batch. We’ll create a draft with its successful transactions and switch the debit and credit accounts. Review the details before submitting it for approval.</p>
+  </div>
+  <button type="button" id="reversalTourButton" class="reversal-feature-tour-button" data-auto-start="{% if not reversal_tour_seen %}true{% else %}false{% endif %}" data-seen-url="{% url 'vfmBatchProcessing:reversal_tour_seen' %}" data-feature-key="batch_reversal_v2" title="Take a quick, step-by-step tour of batch reversal" aria-label="Take the batch reversal tour" disabled>
+    <span>Show me how</span>
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6 6 6-6 6" /></svg>
+  </button>
+</section>
 
 {% if is_edit_mode and batch.status == 'draft' and batch.rejection_type == 'correction' %}
 <div class="animate-panel-run" style="margin:0 0 14px;padding:14px 16px;border:1px solid #fecaca;border-radius:12px;background:#fff7f7;">
@@ -3874,6 +3895,8 @@ initialize().then(() => {
   });
   trackFormChanges();
   console.log('Batch form ready');
+  window.vfmBatchFormReady = true;
+  window.dispatchEvent(new Event('vfm:batch-form-ready'));
 });
 
 

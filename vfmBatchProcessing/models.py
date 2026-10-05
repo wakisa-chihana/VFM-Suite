@@ -1032,6 +1032,30 @@ class BatchNotification(models.Model):
         return f'{self.title} - {self.user}'
 
 
+class UserFeatureSeen(models.Model):
+    """Record that a user has viewed a versioned feature introduction."""
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='seen_features',
+    )
+    feature_key = models.CharField(max_length=100)
+    seen_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'batch_user_feature_seen'
+        constraints = [
+            models.UniqueConstraint(
+                fields=['user', 'feature_key'],
+                name='batch_user_feature_seen_unique',
+            ),
+        ]
+
+    def __str__(self):
+        return f'{self.user} saw {self.feature_key}'
+
+
 class GroupNotificationEmail(models.Model):
     """Global group email addresses that receive notifications for all batches."""
 

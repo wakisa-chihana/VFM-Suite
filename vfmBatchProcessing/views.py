@@ -33,6 +33,7 @@ from userManagement.decorators import app_view
 from vfmSuite.rate_limit import rate_limit
 LAYOUT_SESSION_KEY = 'vfm_batch_layout_choice'
 ALLOWED_LAYOUT_CHOICES = {'sidebar', 'top-fluid'}
+REVERSAL_TOUR_FEATURE_KEY = 'batch_reversal_v2'
 
 
 def normalize_layout_choice(choice):
@@ -65,7 +66,7 @@ def resolve_batch_layout(request):
 from .models import (
     Batch, BatchApprovalMember, BatchApprovalGroup,
     BatchSupportingDocument, BatchAuditLog, BatchApprover, BatchNotification,
-    BatchT24ResultRecord, BatchTransaction,
+    BatchT24ResultRecord, BatchTransaction, UserFeatureSeen,
 )
 from . import batch_services
 from .notifications import notify_batch_approval_otp
@@ -1538,9 +1539,9 @@ class CreateNewBatchView(View):
         if denied:
             return denied
         redirect_url = reverse('vfmBatchProcessing:edit_batch_transaction', kwargs={'batch_id': batch.id})
-        query = request.META.get('QUERY_STRING', '')
-        if query:
-            redirect_url = f'{redirect_url}?{query}'
+        query_params = request.GET.copy()
+        query_params['new_batch'] = '1'
+        redirect_url = f'{redirect_url}?{query_params.urlencode()}'
         fragment = request.GET.get('fragment')
         if fragment:
             redirect_url = f'{redirect_url}#{fragment.lstrip("#")}'
@@ -1574,12 +1575,36 @@ class EditBatchFormView(View):
             'batch': batch,
             'batch_id': str(batch.id),
             'is_edit_mode': True,
+            'is_new_batch': request.GET.get('new_batch') == '1',
+            'reversal_tour_seen': UserFeatureSeen.objects.filter(
+                user=request.user,
+                feature_key=REVERSAL_TOUR_FEATURE_KEY,
+            ).exists(),
         }
         return render(
             request,
             'vfmBatchProcessing/normalUser/transactions/components/createBatchTransaction.html',
             context,
         )
+
+
+@method_decorator(login_required, name='dispatch')
+@method_decorator(require_POST, name='dispatch')
+class RecordReversalTourSeenView(View):
+    """Persist that the signed-in user started the reversal feature tour."""
+
+    def post(self, request):
+        if request.POST.get('feature_key') != REVERSAL_TOUR_FEATURE_KEY:
+            return JsonResponse(
+                {'success': False, 'error': 'Unknown feature tour.'},
+                status=400,
+            )
+
+        UserFeatureSeen.objects.get_or_create(
+            user=request.user,
+            feature_key=REVERSAL_TOUR_FEATURE_KEY,
+        )
+        return JsonResponse({'success': True})
 
 
 @method_decorator(login_required, name='dispatch')

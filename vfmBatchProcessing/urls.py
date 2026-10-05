@@ -13,6 +13,7 @@ urlpatterns = [
     # Batch creation workflow (database-driven drafts)
     path('transactions/batch/create/', views.CreateNewBatchView.as_view(), name='create_batch_transaction'),
     path('transactions/batch/<uuid:batch_id>/edit/', views.EditBatchFormView.as_view(), name='edit_batch_transaction'),
+    path('api/v1/feature-tours/reversal/seen/', views.RecordReversalTourSeenView.as_view(), name='reversal_tour_seen'),
 
     path('api/v1/batches/reversal-sources/', views.BatchReversalSourceListView.as_view(), name='batch_reversal_sources'),
     path('api/v1/batches/<uuid:batch_id>/reversal-source/', views.BatchReversalSourceDetailView.as_view(), name='batch_reversal_source_detail'),
