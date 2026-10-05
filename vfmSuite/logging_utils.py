@@ -13,23 +13,21 @@ Every line carries the full date and time, the PC name and its IP address:
                                                             at t24_integration.py:311 in _get_ssh_client
 
 Web requests are shown as a zebra-striped ledger: a blue header bar, a running request
-number, a level badge, the source (web or ws), a colored method, a status code with a readable phrase, a
+number, a level badge, a colored method, a status code with a readable phrase, a
 right-aligned duration, a path with the app name, ids, last segment and query string
 styled apart, and the client as NAME/IP (reverse DNS, cached). Warning rows get an amber tint and error rows a
-red tint so problems stand out:
+red tint so problems stand out. By default the host and date are shown once in the table
+title and each row carries the time only, so the table is exactly 120 columns wide:
 
-    ----- web requests -----------------------------------------------------------------------------------
-        #  DATE / TIME          HOST           LEVEL   SOURCE  METHOD  STATUS             TIME   PATH                      CLIENT
-        1  2026-10-05 10:43:14  PC01/10.0.0.5   INFO   web     GET     200 OK             74ms   /vfmBatchProcessing/      PC01/127.0.0.1
-        2  2026-10-05 10:43:15  PC01/10.0.0.5   INFO   web     POST    302 Found         212ms   /login/                   PC07/10.0.0.21
-        3  2026-10-05 10:43:19  PC01/10.0.0.5   WARN   web     GET     404 Not Found      11ms   /vfm/batch/2026092948/    PC07/10.0.0.21
-        4  2026-10-05 10:43:21  PC01/10.0.0.5   ERROR  web     POST    500 Server Error   3.42s  /vfm/submit/              PC07/10.0.0.21
-        5  2026-10-05 10:43:30  PC01/10.0.0.5   INFO   ws      WS      connected                 /ws/vfm/batch/            PC07/10.0.0.21
+    ----- web requests  PC01/10.0.0.5  2026-10-05 ---------------------------------------------------
+        #  TIME      LEVEL   METHOD  STATUS              TIME  PATH                           CLIENT
+        2  10:25:11   INFO   POST    200 OK             1.41s  /ajax/                         PC01/127.0.0.1
+        3  10:25:12   INFO   GET     200 OK             230ms  /vfmBatchProcessi...ns/batch/  PC01/127.0.0.1
+        4  10:25:12   INFO   WS      connected                 /ws/vfmBatchProce.../batches/  PC07/10.0.0.21
 
-On narrower terminals the table drops the SOURCE column first, then the HOST column, then
-the date (keeping the time), then the CLIENT column, and the path column shrinks, so rows
-stay on one line. When the HOST column or the date is dropped, it is shown once in the
-table title instead.
+On narrower consoles the table drops the CLIENT column and the path column shrinks, so
+rows stay on one line. Set VFM_LOG_WEB_DATE=1 to show the full date in every row when the
+console is wide enough.
 
 Celery worker and beat get their own start-up blocks and summaries:
 
@@ -58,9 +56,15 @@ What this module provides
   long lines shortened, Celery task ids removed, repeated messages collapsed.
 * Date, time, host name and IP on every console line and every file line.
 * Web request lines (HTTP and WebSocket) parsed into a zebra ledger with row number,
-  level badge, source, method, status, duration, path and client columns, with status and
+  level badge, method, status, duration, path and client columns, with status and
   duration coloring. Static files and WebSocket handshakes are hidden on the console
-  (the log file keeps them).
+  (the log file keeps them). The running request number and the open-table state are
+  shared by all gunicorn workers.
+* AccessLogMiddleware (bottom of this file): ASGI middleware that times every HTTP
+  request and logs WebSocket connect/disconnect, so the ledger works under
+  gunicorn + uvicorn exactly as it did under Daphne.
+* gunicorn settings (bottom of this file): start gunicorn with
+  `-c python:vfmSuite.logging_utils` to use them.
 * File logging: full untruncated messages and tracebacks in logs/vfm.log,
   plus a WARNING-and-above file, logs/vfm.error.log. Each file line has
   date, time, level, host, IP, pid, client IP, batch ref and logger name.
@@ -85,7 +89,8 @@ VFM_LOG_LEVEL        root log level, default INFO (set DEBUG to see debug lines
                      and WebSocket handshakes)
 VFM_LOG_MAX_CHARS    maximum characters per console line, default 240
 VFM_LOG_CONSOLE_WIDTH
-                     width used for console formatting, default 180
+                     width used for console formatting, default 180 (minimum 90).
+                     120 gives the compact web ledger exactly one line per request.
 VFM_LOG_FORCE_COLOR set to 1 to emit ANSI colors when stdout is not a TTY
 VFM_LOG_DIR          directory for log files, default <project>/logs
 VFM_LOG_COLOR        set to 0 to disable colors (NO_COLOR is also honored)
@@ -94,8 +99,10 @@ VFM_LOG_QUIET_PATHS  comma-separated path prefixes hidden from the console
                      unless the response is 4xx/5xx,
                      default /static/,/media/,/favicon.ico
 VFM_LOG_PATH_WIDTH   maximum characters of a request path on the console, default 64
-                     (it shrinks automatically to fit a narrow terminal)
+                     (it shrinks automatically to fit the console width)
 VFM_LOG_WEB_HEADER   set to 0 to hide the column header above web request tables
+VFM_LOG_WEB_DATE     set to 1 to show the full date in every web row instead of
+                     once in the table title, default off
 VFM_LOG_ZEBRA        set to 0 to turn off the alternating row shading, default on
 VFM_LOG_RESOLVE_CLIENTS
                      set to 0 to show only the client IP instead of NAME/IP, default on
@@ -108,10 +115,11 @@ VFM_LOG_TASKS        set to 1 to log every finished Celery task, default off
                      (failures and retries are always shown)
 VFM_LOG_SLOW_TASK    seconds after which a finished task is reported as slow, default 30
 VFM_LOG_IP           force the IP address shown in the logs (useful when the
-                     server has several network cards)
-VFM_LOG_HOST         force the PC name shown in the logs
+                     server has several network cards, or inside Docker)
+VFM_LOG_HOST         force the PC name shown in the logs (useful inside Docker)
 """
 
+import asyncio
 import atexit
 import logging
 import logging.config
@@ -160,7 +168,7 @@ def _env_level(name, default="INFO"):
 
 LOG_LEVEL = _env_level("VFM_LOG_LEVEL")
 MAX_CONSOLE_CHARS = _env_int("VFM_LOG_MAX_CHARS", 240, minimum=80)
-CONSOLE_WIDTH = _env_int("VFM_LOG_CONSOLE_WIDTH", 180, minimum=120)
+CONSOLE_WIDTH = _env_int("VFM_LOG_CONSOLE_WIDTH", 180, minimum=90)
 USE_COLOR = _env_flag("VFM_LOG_COLOR", True) and "NO_COLOR" not in os.environ
 FORCE_COLOR = _env_flag("VFM_LOG_FORCE_COLOR", False)
 REDACT_SECRETS = _env_flag("VFM_LOG_REDACT", True)
@@ -173,6 +181,7 @@ QUIET_PATHS = tuple(
 PATH_WIDTH = _env_int("VFM_LOG_PATH_WIDTH", 64, minimum=30)
 WEB_HEADER = _env_flag("VFM_LOG_WEB_HEADER", True)
 ZEBRA = _env_flag("VFM_LOG_ZEBRA", True)
+WEB_FULL_DATE = _env_flag("VFM_LOG_WEB_DATE", False)  # 1 = date in every row instead of once in the title
 RESOLVE_CLIENTS = _env_flag("VFM_LOG_RESOLVE_CLIENTS", True)
 RESOLVE_TIMEOUT = _env_int("VFM_LOG_RESOLVE_TIMEOUT_MS", 400, minimum=50) / 1000.0
 LOG_TASKS = _env_flag("VFM_LOG_TASKS", False)
@@ -246,6 +255,7 @@ _ROW_TINT = {"WARNING": "on #2f2710", "ERROR": "on #3a1015", "CRITICAL": "on #3a
 
 # colors for the logger-name column of general lines
 _ORIGIN_STYLE = {"beat": "bold magenta", "worker": "bold cyan"}
+_ORIGIN_NAMES = {"gunicorn.error": "gunicorn", "uvicorn.error": "uvicorn"}
 _ROLE_STYLE = {"worker": "cyan", "beat": "magenta"}
 
 # Applied in order; later patterns win where they overlap.
@@ -316,6 +326,7 @@ W_METHOD = 8
 W_STATUS = 17
 W_DURATION = 7
 W_CLIENT = 30           # "VMWI-HO-MRK003/10.165.252.49"
+W_PATH_MIN = 16
 _WEB_INDENT = 1
 WEB_HEADER_EVERY = 40  # repeat the column header after this many rows
 
@@ -509,16 +520,24 @@ def _path_text(path, query, width):
 
 
 def _web_layout():
-    """Keep the full date and client visible; let the path use remaining width.
+    """Return (full_stamp, show_host, show_source, show_client, path_width).
 
-    The host remains in the table heading, matching the request-table format used
-    by the application outside Docker. The configured console width reserves enough
-    space for the date, client, and a useful path column when stdout is not a TTY.
+    Default is the compact ledger: time only, host and date once in the table title.
+    At console width 120 the row is exactly 120 wide:
+        1+4+2 + 10 + 8 + 8+17+7 + 2 + 29 + 2+30 = 120
     """
-    fixed = _WEB_INDENT + W_NUM + 2 + W_LEVEL + 1 + W_METHOD + W_STATUS + W_DURATION + 2
-    used = fixed + STAMP_WIDTH + 2 + 2 + W_CLIENT
-    room = console.width - used
-    return True, False, False, True, max(16, min(PATH_WIDTH, room))
+    base = _WEB_INDENT + W_NUM + 2 + W_LEVEL + 1 + W_METHOD + W_STATUS + W_DURATION + 2
+    client = 2 + W_CLIENT
+    full_stamp = WEB_FULL_DATE
+    stamp = (STAMP_WIDTH if full_stamp else TIME_WIDTH) + 2
+    room = console.width - base - stamp - client
+    if room < W_PATH_MIN and full_stamp:        # no room for the date
+        full_stamp, stamp = False, TIME_WIDTH + 2
+        room = console.width - base - stamp - client
+    show_client = room >= W_PATH_MIN
+    if not show_client:                         # very narrow: drop the client column
+        room = console.width - base - stamp
+    return full_stamp, False, False, show_client, max(W_PATH_MIN, min(PATH_WIDTH, room))
 
 
 # ------------------------------------------------------------------ filters
@@ -630,6 +649,35 @@ class _RepeatGuard:
         return pending
 
 
+class _SharedInt:
+    """Integer shared between forked worker processes when possible."""
+
+    def __init__(self):
+        self._local = 0
+        try:
+            import multiprocessing
+            self._v = multiprocessing.Value("q", 0)
+        except Exception:
+            self._v = None
+
+    def get(self):
+        return self._v.value if self._v is not None else self._local
+
+    def set(self, n):
+        if self._v is not None:
+            self._v.value = n
+        else:
+            self._local = n
+
+    def incr(self):
+        if self._v is not None:
+            with self._v.get_lock():
+                self._v.value += 1
+                return self._v.value
+        self._local += 1
+        return self._local
+
+
 class _ConsoleState:
     """Which batch group / web table is open, when each batch was first seen, and repeat tracking."""
 
@@ -639,9 +687,29 @@ class _ConsoleState:
         self.gap = False
         self.first_seen = {}
         self.guard = _RepeatGuard()
-        self.web = False      # a web request table is open on the console
-        self.web_rows = 0     # rows printed in the open table
-        self.web_total = 0    # running request number shown in the "#" column
+        # web ledger state is shared by all gunicorn workers: one table, one running number
+        self._web_open = _SharedInt()
+        self._web_rows = _SharedInt()
+        self._web_total = _SharedInt()
+
+    @property
+    def web(self):
+        return bool(self._web_open.get())
+
+    @web.setter
+    def web(self, value):
+        self._web_open.set(1 if value else 0)
+
+    @property
+    def web_rows(self):
+        return self._web_rows.get()
+
+    @web_rows.setter
+    def web_rows(self, value):
+        self._web_rows.set(value)
+
+    def next_number(self):
+        return self._web_total.incr()
 
     def close_group(self):
         self.ref = None
@@ -776,9 +844,8 @@ class RichConsoleHandler(logging.Handler):
                 console.print()
                 self._print_web_header(title=False)
             _state.web_rows += 1
-            _state.web_total += 1
+            number = _state.next_number()
             _state.ref = None
-            number = _state.web_total
 
             line = Text()
             line.append(" " * _WEB_INDENT)
@@ -892,7 +959,7 @@ class RichConsoleHandler(logging.Handler):
             _state.gap = False
         _state.ref = None
 
-        origin = record.name.split(".")[-1][:14]
+        origin = _ORIGIN_NAMES.get(record.name) or record.name.split(".")[-1][:14]
         left = Text()
         left.append(" " * _INDENT + stamp + " " * _ELAPSED_WIDTH, style="dim")
         left.append_text(_host_text())
@@ -969,6 +1036,9 @@ def _build_logging_config():
         "loggers": {
             # SUMMARY lines go to the file only; the console already shows the card.
             "vfm.batch": {"handlers": ["file"], "level": "INFO", "propagate": False},
+            # Request lines from AccessLogMiddleware: no handler of their own, they
+            # reach the rich handler and the log files through root.
+            "vfm.access": {"handlers": [], "level": "INFO", "propagate": True},
             # Remove django/daphne's own console handlers so requests print once,
             # through the rich handler (via root).
             # Django's own "django" logger has a bare console handler that would print every
@@ -978,9 +1048,18 @@ def _build_logging_config():
             "django.server": {"handlers": [], "propagate": True},
             "django.channels.server": {"handlers": [], "propagate": True},
             "daphne": {"handlers": [], "propagate": True},
-            # Route Uvicorn access rows through the Rich handler so its access
-            # format is normalized into the same request ledger as Daphne.
-            "uvicorn.access": {"handlers": [], "level": "INFO", "propagate": True},
+
+            # gunicorn: startup/worker lines go through the rich handler
+            "gunicorn": {"handlers": [], "propagate": True},
+            "gunicorn.error": {"handlers": [], "level": "INFO", "propagate": True},
+            "gunicorn.access": {"handlers": [], "level": "WARNING", "propagate": False},
+            # uvicorn.error carries "connection open/closed" and "[accepted]" noise:
+            # warnings and errors only. the ws rows come from AccessLogMiddleware.
+            "uvicorn": {"handlers": [], "propagate": True},
+            "uvicorn.error": {"handlers": [], "level": "WARNING", "propagate": True},
+            "uvicorn.access": {"handlers": [], "level": "WARNING", "propagate": False},
+            "websockets": {"handlers": [], "level": "WARNING", "propagate": True},
+
             "paramiko": {"level": "WARNING"},
             "py.warnings": {"level": "ERROR"},
             "celery.app.trace": {"level": "WARNING"},
@@ -1338,3 +1417,77 @@ def failed(ref, reason, rows=None, attempt=None, max_attempts=None,
     _stats.bump("failed_submissions")
     note = f"Retry scheduled in {retry_in}s" if retry_in is not None else reason
     print_batch_card(ref, "-", rows=rows or 0, status="FAILED", note=note[:300])
+
+
+# ------------------------------------------------------------------ asgi access log
+_access = logging.getLogger("vfm.access")
+
+
+def _asgi_client(scope):
+    client = scope.get("client")
+    if not client:
+        return "-:0"
+    host, port = client[0], client[1]
+    return f"[{host}]:{port}" if ":" in host else f"{host}:{port}"
+
+
+class AccessLogMiddleware:
+    """ASGI middleware that logs the same lines Daphne printed locally,
+    so the ledger gets durations and ws rows under gunicorn/uvicorn too."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        kind = scope["type"]
+        if kind not in ("http", "websocket"):
+            return await self.app(scope, receive, send)
+
+        qs = scope.get("query_string", b"").decode("latin-1")
+        target = scope.get("path", "/") + (f"?{qs}" if qs else "")
+        who = _asgi_client(scope)
+
+        if kind == "http":
+            started = time.perf_counter()
+            status = 500
+
+            async def send_http(message):
+                nonlocal status
+                if message["type"] == "http.response.start":
+                    status = message["status"]
+                await send(message)
+
+            try:
+                await self.app(scope, receive, send_http)
+            except asyncio.CancelledError:
+                status = 499 if status == 500 else status
+                raise
+            finally:
+                _access.info("HTTP %s %s %d [%.3f, %s]", scope["method"], target,
+                             status, time.perf_counter() - started, who)
+            return
+
+        accepted = False
+
+        async def send_ws(message):
+            nonlocal accepted
+            if message["type"] == "websocket.accept":
+                accepted = True
+                _access.info("WebSocket CONNECT %s [%s]", target, who)
+            elif message["type"] == "websocket.close" and not accepted:
+                _access.info("WebSocket REJECT %s [%s]", target, who)
+            await send(message)
+
+        try:
+            await self.app(scope, receive, send_ws)
+        finally:
+            if accepted:
+                _access.info("WebSocket DISCONNECT %s [%s]", target, who)
+
+
+# ------------------------------------------------------------------ gunicorn settings
+# gunicorn reads these module-level names when started with:  -c python:vfmSuite.logging_utils
+# (this replaces a separate gunicorn.conf.py; unknown names in this module are ignored)
+logconfig_dict = LOGGING        # master and workers log through the rich handler
+forwarded_allow_ips = "*"       # only nginx can reach port 8000, so trust X-Forwarded-For
+accesslog = None                # access lines come from AccessLogMiddleware

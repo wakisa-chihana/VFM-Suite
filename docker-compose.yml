@@ -17,8 +17,18 @@ x-app-base: &app-base
 
   environment:
     CSP_ALLOW_UNSAFE_INLINE: "True"
-    VFM_LOG_CONSOLE_WIDTH: "180"
+
+    # --- logging: same console output as running locally ---
+    # 120 = exactly one line per request in the web ledger
+    VFM_LOG_CONSOLE_WIDTH: "120"
     VFM_LOG_FORCE_COLOR: "1"
+    TERM: "xterm-256color"
+    COLORTERM: "truecolor"
+    PYTHONPATH: "/app"
+    PYTHONIOENCODING: "utf-8"
+    # show the server instead of the container id in the logs
+    VFM_LOG_HOST: "VFM-SUITE-LIVE"
+    # VFM_LOG_IP: "10.x.x.x"   # uncomment and set the server's real ip
 
     CELERY_BROKER_URL: redis://redis:6379/0
     CELERY_RESULT_BACKEND: redis://redis:6379/0
@@ -71,6 +81,10 @@ services:
     ports:
       - "127.0.0.1:8000:8000"
 
+    # gunicorn settings (logging config, forwarded ips, no gunicorn access log)
+    # come from vfmSuite/logging_utils.py via -c python:vfmSuite.logging_utils.
+    # request lines are logged by AccessLogMiddleware (see vfmSuite/asgi.py),
+    # so --access-logfile / --access-logformat are intentionally gone.
     command: >
       sh -c "
       until python manage.py shell -c
@@ -81,7 +95,8 @@ services:
       done;
       python manage.py migrate --noinput &&
       python manage.py collectstatic --noinput &&
-      gunicorn vfmSuite.asgi:application
+      exec gunicorn vfmSuite.asgi:application
+      -c python:vfmSuite.logging_utils
       -k uvicorn.workers.UvicornWorker
       -b 0.0.0.0:8000
       --workers 4
@@ -90,8 +105,6 @@ services:
       --keep-alive 5
       --max-requests 1000
       --max-requests-jitter 100
-      --access-logfile -
-      --access-logformat '%(t)s %(h)s \"%(r)s\" %(s)s %(D)sus %(b)sb'
       --error-logfile -
       "
 
