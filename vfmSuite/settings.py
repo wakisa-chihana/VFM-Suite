@@ -279,7 +279,6 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
-        'vfmSuite.logging_utils.UserLogMiddleware',
     "vfmSuite.middleware.SingleActiveSessionMiddleware",
 
     "vfmSuite.middleware.CurrentUserMiddleware",
