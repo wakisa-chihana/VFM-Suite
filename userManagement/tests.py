@@ -174,6 +174,7 @@ class ForcePasswordChangeAjaxTests(TestCase):
         self.client.force_login(self.user)
 
     def test_ajax_password_change_redirects_after_success(self):
+        previous_session_key = self.client.session.session_key
         response = self.client.post(
             reverse('force_password_change'),
             {
@@ -193,6 +194,14 @@ class ForcePasswordChangeAjaxTests(TestCase):
         self.user.refresh_from_db()
         self.assertTrue(self.user.check_password('NewStrongPass123!'))
         self.assertFalse(self.user.must_change_password)
+        active_session = ActiveUserSession.objects.get(user=self.user)
+        self.assertNotEqual(active_session.session_key, previous_session_key)
+        self.assertEqual(active_session.session_key, self.client.session.session_key)
+
+        home_response = self.client.get(reverse('vfmSuite_home'))
+        self.assertEqual(home_response.status_code, 200)
+        self.assertEqual(ActiveUserSession.objects.get(user=self.user).session_key,
+                         self.client.session.session_key)
 
     def test_ajax_password_change_returns_validation_errors(self):
         response = self.client.post(

@@ -31,6 +31,7 @@ from .session_security import (
     clear_current_session,
     clear_pending_session,
     replace_active_session,
+    rotate_active_session,
 )
 
 logger = logging.getLogger(__name__)
@@ -679,7 +680,24 @@ def force_password_change(request):
             user.must_change_password = False
             user.save(update_fields=["must_change_password"])
             TemporaryPassword.objects.filter(user=user).delete()
+            previous_session_key = request.session.session_key
             update_session_auth_hash(request, user)
+            if not rotate_active_session(
+                user,
+                previous_session_key,
+                request.session.session_key,
+                request.session.get_expiry_date(),
+            ):
+                logout(request)
+                error = "Your session ended because this account signed in elsewhere. Please sign in again."
+                if is_ajax:
+                    return JsonResponse({
+                        'success': False,
+                        'error': error,
+                        'redirect_url': reverse('signin'),
+                    }, status=401)
+                messages.error(request, error)
+                return redirect("signin")
             # Revoke all trusted devices when the user changes their own password
             TrustedDevice.revoke_all_for_user(user, reason='user self-service password change')
             TrustAuditLog.objects.create(

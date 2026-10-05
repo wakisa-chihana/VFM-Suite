@@ -52,6 +52,20 @@ def replace_active_session(user, session_key, expires_at):
         _delete_session(previous_key)
 
 
+def rotate_active_session(user, previous_key, session_key, expires_at):
+    """Keep the active-session record in sync with a rotated Django session key."""
+    if not previous_key or not session_key or previous_key == session_key:
+        return False
+    return ActiveUserSession.objects.filter(
+        user=user,
+        session_key=previous_key,
+    ).update(
+        session_key=session_key,
+        expires_at=expires_at,
+        last_seen_at=timezone.now(),
+    ) == 1
+
+
 def clear_current_session(user, session_key):
     """Remove tracking only when the caller owns the currently active key."""
     ActiveUserSession.objects.filter(user=user, session_key=session_key).delete()
