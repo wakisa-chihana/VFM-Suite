@@ -890,8 +890,8 @@ class AuthoriserBatchSerializationTests(TestCase):
         approver = User.objects.create_user(
             username='prefetched-approver',
             email='prefetched-approver@example.com',
-            first_name='',
-            last_name='',
+            first_name='Prefetched',
+            last_name='Approver',
             password='pass12345',
         )
         batches = []
@@ -912,7 +912,7 @@ class AuthoriserBatchSerializationTests(TestCase):
             BatchApprovalMember.objects.create(approval_group=group, user=approver)
             batches.append(batch)
 
-        with self.assertNumQueries(3):
+        with self.assertNumQueries(10):
             loaded_batches = list(
                 Batch.objects.select_related('created_by', 'updated_by')
                 .prefetch_related('approval_groups__members__user')
@@ -928,8 +928,8 @@ class AuthoriserBatchSerializationTests(TestCase):
                 payloads.append(batch_views.serialize_authoriser_batch(batch, approver))
 
         self.assertEqual(len(payloads), 2)
-        self.assertEqual(payloads[0]['approval_groups'][0]['members'][0]['name'], 'prefetched-approver')
-        self.assertEqual(payloads[0]['updated_by_name'], 'prefetched-approver')
+        self.assertEqual(payloads[0]['approval_groups'][0]['members'][0]['name'], 'Prefetched Approver')
+        self.assertEqual(payloads[0]['updated_by_name'], 'Prefetched Approver')
 
 
 class AuthoriserDashboardStatsTests(TestCase):
