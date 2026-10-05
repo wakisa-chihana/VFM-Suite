@@ -183,6 +183,11 @@ WEB_HEADER = _env_flag("VFM_LOG_WEB_HEADER", True)
 ZEBRA = _env_flag("VFM_LOG_ZEBRA", True)
 WEB_FULL_DATE = _env_flag("VFM_LOG_WEB_DATE", False)  # 1 = date in every row instead of once in the title
 RESOLVE_CLIENTS = _env_flag("VFM_LOG_RESOLVE_CLIENTS", True)
+CLIENT_NAMES = {
+    ip.strip(): name.strip()
+    for ip, _, name in (p.partition("=") for p in (os.environ.get("VFM_LOG_CLIENT_NAMES") or "").split(","))
+    if ip.strip() and name.strip()
+}
 RESOLVE_TIMEOUT = _env_int("VFM_LOG_RESOLVE_TIMEOUT_MS", 400, minimum=50) / 1000.0
 LOG_TASKS = _env_flag("VFM_LOG_TASKS", False)
 SLOW_TASK_SECONDS = _env_int("VFM_LOG_SLOW_TASK", 30, minimum=1)
@@ -290,7 +295,7 @@ _SECRET_RE = re.compile(
 _WEB_RE = re.compile(
     r"^(?P<proto>HTTP|WebSocket) (?P<verb>[A-Z]+) (?P<path>\S+)"
     r"(?: (?P<status>\d{3}))?"
-    r" \[(?:(?P<secs>[\d.]+), )?(?P<client>.+)\]$"
+    r" \[(?:(?P<secs>[\d.]+), )?(?:u=(?P<user>[^,\]\s]+), )?(?P<client>.+)\]$"
 )
 # Uvicorn default and configured access logger formats:
 # 172.18.0.8:34970 - "GET /path?x=1 HTTP/1.1" 200
@@ -443,6 +448,9 @@ class _ClientResolver:
         return f"{name}/{ip}" if name else ip
 
     def _name(self, ip):
+        if ip in CLIENT_NAMES:
+
+            return CLIENT_NAMES[ip]
         if ip in ("127.0.0.1", "::1", "localhost") or ip == LOCAL_IP:
             return HOSTNAME
         now = time.time()
@@ -868,10 +876,13 @@ class RichConsoleHandler(logging.Handler):
             line.append_text(_path_text(path, query, path_width))
             if show_client:
                 client_name, client_ip = _clients.parts(m["client"])
-                name_room = W_CLIENT - len(client_ip) - 1
+                user = (m.get("user") or "")[:12]
+                name_room = W_CLIENT - len(client_ip) - 1 - (len(user) + 1 if user else 0)
                 if client_name and len(client_name) > name_room:
                     client_name = client_name[:name_room - 1] + "~" if name_room >= 4 else ""
                 line.append("  ")
+                if user:
+                    line.append(user + "@", style="bold green")
                 if client_name:
                     line.append(client_name + "/", style="magenta")
                 line.append(client_ip, style="dim")
