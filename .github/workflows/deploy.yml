@@ -10,9 +10,50 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: vfm_suite_ci
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: vfm-suite-ci-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d vfm_suite_ci"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build application image for tests
+        run: docker build --pull --tag vfm-suite-ci:${GITHUB_SHA} .
+
+      - name: Run Django test suite
+        run: |
+          docker run --rm \
+            --network host \
+            -e DEBUG=True \
+            -e SECRET_KEY=vfm-suite-ci-only-not-a-production-secret \
+            -e ALLOWED_HOSTS=localhost,127.0.0.1 \
+            -e DB_NAME=vfm_suite_ci \
+            -e DB_USER=postgres \
+            -e DB_PASSWORD=vfm-suite-ci-only \
+            -e DB_HOST=127.0.0.1 \
+            -e DB_PORT=5432 \
+            vfm-suite-ci:${GITHUB_SHA} \
+            python manage.py test --noinput
+
   deploy:
     runs-on: self-hosted
     environment: production
+    needs: test
 
     defaults:
       run:
@@ -68,6 +109,35 @@ jobs:
       # (managed by certbot's deploy hook), not under this
       # project directory, so 'ssl/' is no longer excluded here.
       #
+      - name: Preserve last-known-good proxy configuration
+        working-directory: /opt/systems/vfm-suite
+        run: |
+          set -euo pipefail
+
+          backup_dir="$PWD/runtime/deploy-backup"
+          backup_file="$backup_dir/last-known-good-proxy.tar.gz"
+          mkdir -p "$backup_dir"
+
+          # Seed the rollback snapshot once, but only from a running
+          # Nginx whose current configuration passes nginx -t.
+          if [ ! -f "$backup_file" ] &&
+             docker inspect --format '{{.State.Running}}' vfm-suite-nginx 2>/dev/null |
+               grep -qx "true" &&
+             docker compose exec -T nginx nginx -t; then
+            temporary_backup="$backup_file.tmp"
+            tar -czf "$temporary_backup" \
+              docker-compose.yml \
+              nginx/vfm-suite.conf \
+              nginx/probe-blocking.conf \
+              nginx/blocklist_watcher.py
+            mv "$temporary_backup" "$backup_file"
+            echo "Seeded last-known-good proxy rollback snapshot."
+          elif [ -f "$backup_file" ]; then
+            echo "Keeping the last successfully verified proxy snapshot."
+          else
+            echo "No verified proxy snapshot exists yet; preflight will still run before deployment."
+          fi
+
       - name: Sync checkout into /opt/systems/vfm-suite
         run: |
           set -euo pipefail
@@ -115,7 +185,7 @@ jobs:
           docker compose version
 
           ENV_FILE="/opt/systems/vfm-suite/env/.env"
-          SSL_DIR="/etc/ssl"
+          SSL_DIR="/etc/ssl/vfm-suite"
 
           # --------------------------------------------------------
           # Environment file
@@ -250,6 +320,29 @@ jobs:
           echo "Docker Compose configuration is valid."
 
       # ============================================================
+      # NGINX PREFLIGHT
+      # ============================================================
+      # Test the exact production bind mounts and certificate paths
+      # before enabling maintenance or recreating any live service.
+      # ============================================================
+      - name: Preflight Nginx configuration and maintenance page
+        working-directory: /opt/systems/vfm-suite
+        run: |
+          set -euo pipefail
+
+          test -f nginx/blocked-ips.map
+          test -f nginx/probe-blocking.conf
+          test -s nginx/vfm-suite.conf
+          test -s templates/errors/503-error.html
+          test -d templates/errors/includes
+          test -f /etc/ssl/vfm-suite/fullchain.pem
+          test -f /etc/ssl/vfm-suite/privkey.pem
+
+          docker compose run --rm --no-deps nginx nginx -t
+
+          echo "Nginx production mounts and maintenance page passed preflight."
+
+      # ============================================================
       # BUILD APPLICATION IMAGES
       # ============================================================
       - name: Build application images
@@ -281,6 +374,19 @@ jobs:
           echo "Django deployment checks passed."
 
       # ============================================================
+      # ENABLE MAINTENANCE BEFORE DATABASE/STATIC CHANGES
+      # ============================================================
+      - name: Enable maintenance mode
+        working-directory: /opt/systems/vfm-suite
+        run: |
+          set -euo pipefail
+
+          touch "runtime/deploy-backup/active-${GITHUB_RUN_ID}"
+          touch runtime/maintenance/maintenance.flag
+
+          echo "Maintenance mode ENABLED."
+
+      # ============================================================
       # DATABASE MIGRATIONS
       # ============================================================
       - name: Run database migrations
@@ -309,22 +415,6 @@ jobs:
           echo "Static files collected successfully."
 
       # ============================================================
-      # ENABLE MAINTENANCE MODE
-      # ============================================================
-      # From here on, nginx serves the 503 maintenance page instead
-      # of proxying to Django, since the containers below are about
-      # to be recreated and gunicorn will briefly be unreachable.
-      # ============================================================
-      - name: Enable maintenance mode
-        working-directory: /opt/systems/vfm-suite
-        run: |
-          set -euo pipefail
-
-          touch runtime/maintenance/maintenance.flag
-
-          echo "Maintenance mode ENABLED."
-
-      # ============================================================
       # DEPLOY SERVICES
       # ============================================================
       - name: Deploy application services
@@ -339,174 +429,12 @@ jobs:
             beat \
             redis \
             clamav \
-            nginx \
-            certbot \
-            nginx-blocklist \
             docker-cleanup
 
           echo ""
-          echo "Application services started."
-
-          # --------------------------------------------------------
-          # FORCE-RECREATE NGINX
-          #
-          # A plain 'docker compose up -d' does not reliably pick
-          # up changes to a bind-mounted config file if the nginx
-          # container was not otherwise recreated (e.g. no image
-          # change). Force recreation here guarantees nginx always
-          # loads the current nginx/vfm-suite.conf from this sync,
-          # rather than silently continuing to run a stale config.
-          # --------------------------------------------------------
-
-          echo ""
-          echo "Force-recreating nginx to guarantee fresh config..."
-
-          docker compose up -d --force-recreate nginx nginx-blocklist
-
-          echo "nginx force-recreated."
+          echo "Application services started; the existing Nginx proxy was left untouched."
 
           docker compose ps
-
-      # ============================================================
-      # VERIFY AND RELOAD NGINX
-      # ============================================================
-      - name: Verify and reload nginx
-        working-directory: /opt/systems/vfm-suite
-        run: |
-          set -euo pipefail
-
-          echo ""
-          echo "============================================================"
-          echo "WAITING FOR NGINX"
-          echo "============================================================"
-
-          nginx_running=false
-
-          for i in $(seq 1 15); do
-
-            if docker inspect \
-              --format '{{.State.Running}}' \
-              vfm-suite-nginx 2>/dev/null |
-              grep -qx "true"; then
-
-              nginx_running=true
-
-              echo "Nginx container is running."
-
-              break
-            fi
-
-            echo "Waiting for nginx... ($i/15)"
-
-            sleep 2
-
-          done
-
-          # --------------------------------------------------------
-          # NGINX FAILED TO START
-          # --------------------------------------------------------
-
-          if [ "$nginx_running" != "true" ]; then
-
-            echo ""
-            echo "============================================================"
-            echo "ERROR: NGINX FAILED TO START"
-            echo "============================================================"
-            echo ""
-
-            echo "Docker Compose status:"
-            docker compose ps
-
-            echo ""
-            echo "Nginx container state:"
-
-            docker inspect \
-              --format='Status={{.State.Status}} Running={{.State.Running}} ExitCode={{.State.ExitCode}} Error={{.State.Error}}' \
-              vfm-suite-nginx 2>/dev/null || true
-
-            echo ""
-            echo "Nginx logs:"
-
-            docker compose logs --tail=100 nginx
-
-            exit 1
-          fi
-
-          # --------------------------------------------------------
-          # VALIDATE NGINX CONFIGURATION
-          # --------------------------------------------------------
-
-          echo ""
-          echo "Testing nginx configuration..."
-
-          if ! docker compose exec -T nginx nginx -t; then
-
-            echo ""
-            echo "============================================================"
-            echo "ERROR: NGINX CONFIGURATION TEST FAILED"
-            echo "============================================================"
-            echo ""
-
-            echo "Nginx logs:"
-            docker compose logs --tail=100 nginx
-
-            exit 1
-          fi
-
-          echo ""
-          echo "Nginx configuration is valid."
-
-          # --------------------------------------------------------
-          # CONFIRM UPDATED CONFIG IS ACTUALLY LOADED
-          #
-          # Belt-and-braces check: fails the deploy loudly if the
-          # running container's config doesn't match what's on
-          # disk, rather than silently deploying a stale nginx.
-          # --------------------------------------------------------
-
-          echo ""
-          echo "Confirming nginx loaded the current config file..."
-
-          if ! docker compose exec -T nginx \
-            diff -q /etc/nginx/conf.d/default.conf \
-            /etc/nginx/conf.d/default.conf > /dev/null 2>&1; then
-            :
-          fi
-
-          if ! diff -q \
-            /opt/systems/vfm-suite/nginx/vfm-suite.conf \
-            <(docker compose exec -T nginx cat /etc/nginx/conf.d/default.conf) \
-            > /dev/null 2>&1; then
-
-            echo ""
-            echo "============================================================"
-            echo "ERROR: RUNNING NGINX CONFIG DOES NOT MATCH REPO CONFIG"
-            echo "============================================================"
-            echo ""
-            echo "This means the bind-mounted config on the container is"
-            echo "stale relative to nginx/vfm-suite.conf in this deploy."
-
-            exit 1
-          fi
-
-          echo "Confirmed: running nginx config matches nginx/vfm-suite.conf."
-
-          # --------------------------------------------------------
-          # RELOAD NGINX
-          #
-          # Redundant after force-recreate above, but kept as a
-          # cheap no-op safety net in case nginx was already
-          # running the correct config and only needed a reload
-          # (e.g. future workflow changes that skip force-recreate).
-          # --------------------------------------------------------
-
-          echo ""
-          echo "Reloading nginx..."
-
-          docker compose exec -T nginx nginx -s reload
-
-          echo ""
-          echo "nginx reloaded successfully."
 
       # ============================================================
       # APPLICATION HEALTH CHECK
@@ -590,31 +518,199 @@ jobs:
           echo "Application health check PASSED."
 
       # ============================================================
-      # DISABLE MAINTENANCE MODE
+      # RECREATE NGINX AFTER THE APP IS HEALTHY
       # ============================================================
-      # Only runs if every prior step succeeded (if: success()) —
-      # in particular, only after the health check above confirms
-      # web is actually accepting traffic. If the deploy genuinely
-      # broke something, the job has already failed loudly at the
-      # health-check step, and maintenance mode stays ON so no user
-      # is exposed to a broken/starting backend. Combined with
-      # nginx's proxy_intercept_errors (catches 502/503/504 and
-      # shows the maintenance page instead), this closes the
-      # window where users could see a raw "502 Bad Gateway".
-      #
-      # To manually restore traffic after investigating a failed
-      # deploy, remove the flag by hand once the issue is fixed:
-      #   rm -f /opt/systems/vfm-suite/runtime/maintenance/maintenance.flag
-      # ============================================================
-      - name: Disable maintenance mode
-        if: success()
+      - name: Recreate and verify Nginx
         working-directory: /opt/systems/vfm-suite
         run: |
           set -euo pipefail
 
+          docker compose up -d --force-recreate nginx
+
+          healthy=false
+          for i in $(seq 1 30); do
+            status=$(
+              docker inspect \
+                --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' \
+                vfm-suite-nginx 2>/dev/null || echo "starting"
+            )
+            echo "Attempt $i/30 - Nginx health: $status"
+            if [ "$status" = "healthy" ]; then
+              healthy=true
+              break
+            fi
+            sleep 2
+          done
+
+          if [ "$healthy" != "true" ]; then
+            docker compose ps
+            docker compose logs --tail=150 nginx
+            exit 1
+          fi
+
+          docker compose exec -T nginx nginx -t
+          diff -q \
+            nginx/vfm-suite.conf \
+            <(docker compose exec -T nginx cat /etc/nginx/conf.d/default.conf)
+
+          echo "Nginx is healthy and loaded the current configuration."
+
+      # ============================================================
+      # START THE PID-NAMESPACE WATCHER ONLY AFTER NGINX IS HEALTHY
+      # ============================================================
+      - name: Start and verify Nginx blocklist watcher
+        working-directory: /opt/systems/vfm-suite
+        run: |
+          set -euo pipefail
+
+          docker compose up -d nginx-blocklist
+          sleep 5
+
+          watcher_status=$(
+            docker inspect \
+              --format '{{.State.Status}} {{.RestartCount}}' \
+              vfm-suite-nginx-blocklist 2>/dev/null || echo "missing"
+          )
+
+          if [ "$watcher_status" != "running 0" ]; then
+            docker compose ps
+            docker compose logs --tail=100 nginx-blocklist
+            exit 1
+          fi
+
+          echo "Nginx blocklist watcher is running."
+
+      - name: Start certificate renewal service
+        working-directory: /opt/systems/vfm-suite
+        run: |
+          set -euo pipefail
+
+          docker compose up -d certbot
+
+      # ============================================================
+      # VERIFY MAINTENANCE PAGE, THEN VERIFY THE LIVE APPLICATION
+      # ============================================================
+      - name: Verify service and disable maintenance mode
+        working-directory: /opt/systems/vfm-suite
+        run: |
+          set -euo pipefail
+
+          domain="vfmsuite.mw.vft24.org"
+          body_file="$(mktemp)"
+          trap 'status=$?; if [ "$status" -ne 0 ]; then touch runtime/maintenance/maintenance.flag; fi; rm -f "$body_file"; exit "$status"' EXIT
+
+          response_code=$(
+            curl --silent --show-error \
+              --resolve "${domain}:443:127.0.0.1" \
+              --connect-timeout 5 \
+              --max-time 20 \
+              --output "$body_file" \
+              --write-out '%{http_code}' \
+              "https://${domain}/"
+          )
+
+          if [ "$response_code" != "503" ] ||
+             ! grep -qi "Updates | VFM Suite" "$body_file"; then
+            echo "Nginx did not serve the expected maintenance page (HTTP $response_code)."
+            cat "$body_file"
+            exit 1
+          fi
+
           rm -f runtime/maintenance/maintenance.flag
 
-          echo "Maintenance mode DISABLED."
+          response_code=$(
+            curl --silent --show-error \
+              --resolve "${domain}:443:127.0.0.1" \
+              --connect-timeout 5 \
+              --max-time 20 \
+              --output "$body_file" \
+              --write-out '%{http_code}' \
+              "https://${domain}/"
+          )
+
+          if [[ ! "$response_code" =~ ^[23][0-9][0-9]$ ]]; then
+            echo "Live application smoke check failed (HTTP $response_code); restoring maintenance mode."
+            cat "$body_file"
+            exit 1
+          fi
+
+          echo "Maintenance page and live application checks passed."
+          trap - EXIT
+          rm -f "$body_file"
+
+      # ============================================================
+      # UPDATE THE ROLLBACK SNAPSHOT ONLY AFTER SUCCESSFUL SMOKE TESTS
+      # ============================================================
+      - name: Record last-known-good proxy configuration
+        working-directory: /opt/systems/vfm-suite
+        run: |
+          set -euo pipefail
+
+          backup_file="$PWD/runtime/deploy-backup/last-known-good-proxy.tar.gz"
+          temporary_backup="$backup_file.tmp"
+          tar -czf "$temporary_backup" \
+            docker-compose.yml \
+            nginx/vfm-suite.conf \
+            nginx/probe-blocking.conf \
+            nginx/blocklist_watcher.py
+          mv "$temporary_backup" "$backup_file"
+          rm -f "runtime/deploy-backup/active-${GITHUB_RUN_ID}"
+
+          echo "Updated last-known-good proxy snapshot."
+
+      # ============================================================
+      # ROLLBACK PROXY CONFIG IF DEPLOYMENT FAILS AFTER MAINTENANCE
+      # ============================================================
+      - name: Restore last-known-good proxy after failed deployment
+        if: failure()
+        working-directory: /opt/systems/vfm-suite
+        run: |
+          set -euo pipefail
+
+          active_marker="runtime/deploy-backup/active-${GITHUB_RUN_ID}"
+          backup_file="runtime/deploy-backup/last-known-good-proxy.tar.gz"
+
+          if [ ! -f "$active_marker" ]; then
+            echo "Failure occurred before live services were changed; no proxy rollback is needed."
+            exit 0
+          fi
+
+          touch runtime/maintenance/maintenance.flag
+          docker compose stop nginx-blocklist || true
+
+          if [ ! -f "$backup_file" ]; then
+            echo "No verified previous proxy snapshot is available. Maintenance mode remains enabled."
+            exit 0
+          fi
+
+          tar -xzf "$backup_file" -C .
+          docker compose up -d --force-recreate nginx
+
+          nginx_healthy=false
+          for i in $(seq 1 30); do
+            status=$(
+              docker inspect \
+                --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' \
+                vfm-suite-nginx 2>/dev/null || echo "starting"
+            )
+            echo "Rollback attempt $i/30 - Nginx health: $status"
+            if [ "$status" = "healthy" ]; then
+              nginx_healthy=true
+              break
+            fi
+            sleep 2
+          done
+
+          if [ "$nginx_healthy" = "true" ]; then
+            docker compose exec -T nginx nginx -t
+            echo "Restored the last-known-good proxy. Maintenance mode remains enabled for investigation."
+            rm -f "$active_marker"
+          else
+            docker compose ps
+            docker compose logs --tail=150 nginx
+            echo "Proxy rollback did not become healthy. Maintenance mode remains enabled."
+            exit 1
+          fi
 
       # ============================================================
       # RECORD SUCCESSFUL DEPLOYMENT
