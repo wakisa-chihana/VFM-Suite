@@ -65,7 +65,7 @@ if not SECRET_KEY:
 # DEBUG / ENVIRONMENT
 # ==========================================================
 
-DEBUG = os.environ.get("DEBUG", "True").lower() in {
+DEBUG = os.environ.get("DEBUG", "False").lower() in {
     "1",
     "true",
     "yes",
@@ -115,12 +115,19 @@ ALLOWED_HOSTS = sorted(
         normalised
         for raw_host in os.environ.get(
             "ALLOWED_HOSTS",
-            "*",
+            "localhost" if DEBUG else "",
         ).split(",")
         for normalised in [_normalise_allowed_host(raw_host)]
         if normalised
     }
 )
+
+if not DEBUG and (
+    not ALLOWED_HOSTS or "*" in ALLOWED_HOSTS
+):
+    raise RuntimeError(
+        "ALLOWED_HOSTS must list explicit hosts when DEBUG=False."
+    )
 
 if DEBUG:
     for dev_host in (
