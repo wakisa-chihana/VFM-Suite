@@ -1,6 +1,7 @@
 import os
 from unittest import mock
 
+from django.contrib import admin
 from django.contrib.auth import get_user_model
 from django.contrib.auth.hashers import make_password
 from django.core.cache import cache
@@ -74,7 +75,14 @@ class AdminUserCreationEmailTests(TestCase):
         })
 
         self.assertTrue(form.is_valid(), form.errors)
-        user = form.save()
+        user = form.save(commit=False)
+        request = RequestFactory().post('/admin.vfmsuite/userManagement/user/add/')
+        UserAdmin(User, admin.site).save_model(
+            request,
+            user,
+            form,
+            change=False,
+        )
 
         self.assertEqual(len(mail.outbox), 1)
         email = mail.outbox[0]

@@ -1826,6 +1826,8 @@ class T24ResultFileCompletionTests(TestCase):
         self.user = User.objects.create_user(
             username='t24_result_file_completion_user',
             email='result-file-completion@example.com',
+            first_name='T24',
+            last_name='Result User',
             password='pass12345',
         )
         self.batch = Batch.objects.create(
