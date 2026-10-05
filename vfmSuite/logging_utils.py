@@ -89,8 +89,8 @@ VFM_LOG_LEVEL        root log level, default INFO (set DEBUG to see debug lines
                      and WebSocket handshakes)
 VFM_LOG_MAX_CHARS    maximum characters per console line, default 240
 VFM_LOG_CONSOLE_WIDTH
-                     width used for console formatting, default 180 (minimum 90).
-                     120 gives the compact web ledger exactly one line per request.
+                     width used for console formatting, default 140 (minimum 120).
+                     Keeps the full date and client column in the request ledger.
 VFM_LOG_FORCE_COLOR set to 1 to emit ANSI colors when stdout is not a TTY
 VFM_LOG_DIR          directory for log files, default <project>/logs
 VFM_LOG_COLOR        set to 0 to disable colors (NO_COLOR is also honored)
@@ -101,8 +101,6 @@ VFM_LOG_QUIET_PATHS  comma-separated path prefixes hidden from the console
 VFM_LOG_PATH_WIDTH   maximum characters of a request path on the console, default 64
                      (it shrinks automatically to fit the console width)
 VFM_LOG_WEB_HEADER   set to 0 to hide the column header above web request tables
-VFM_LOG_WEB_DATE     set to 1 to show the full date in every web row instead of
-                     once in the table title, default off
 VFM_LOG_ZEBRA        set to 0 to turn off the alternating row shading, default on
 VFM_LOG_RESOLVE_CLIENTS
                      set to 0 to show only the client IP instead of NAME/IP, default on
@@ -168,7 +166,7 @@ def _env_level(name, default="INFO"):
 
 LOG_LEVEL = _env_level("VFM_LOG_LEVEL")
 MAX_CONSOLE_CHARS = _env_int("VFM_LOG_MAX_CHARS", 240, minimum=80)
-CONSOLE_WIDTH = _env_int("VFM_LOG_CONSOLE_WIDTH", 180, minimum=90)
+CONSOLE_WIDTH = _env_int("VFM_LOG_CONSOLE_WIDTH", 140, minimum=120)
 USE_COLOR = _env_flag("VFM_LOG_COLOR", True) and "NO_COLOR" not in os.environ
 FORCE_COLOR = _env_flag("VFM_LOG_FORCE_COLOR", False)
 REDACT_SECRETS = _env_flag("VFM_LOG_REDACT", True)
@@ -181,7 +179,6 @@ QUIET_PATHS = tuple(
 PATH_WIDTH = _env_int("VFM_LOG_PATH_WIDTH", 64, minimum=30)
 WEB_HEADER = _env_flag("VFM_LOG_WEB_HEADER", True)
 ZEBRA = _env_flag("VFM_LOG_ZEBRA", True)
-WEB_FULL_DATE = _env_flag("VFM_LOG_WEB_DATE", False)  # 1 = date in every row instead of once in the title
 RESOLVE_CLIENTS = _env_flag("VFM_LOG_RESOLVE_CLIENTS", True)
 CLIENT_NAMES = {
     ip.strip(): name.strip()
@@ -528,24 +525,12 @@ def _path_text(path, query, width):
 
 
 def _web_layout():
-    """Return (full_stamp, show_host, show_source, show_client, path_width).
-
-    Default is the compact ledger: time only, host and date once in the table title.
-    At console width 120 the row is exactly 120 wide:
-        1+4+2 + 10 + 8 + 8+17+7 + 2 + 29 + 2+30 = 120
-    """
+    """Keep full date and client columns visible, shrinking only the path."""
     base = _WEB_INDENT + W_NUM + 2 + W_LEVEL + 1 + W_METHOD + W_STATUS + W_DURATION + 2
+    stamp = STAMP_WIDTH + 2
     client = 2 + W_CLIENT
-    full_stamp = WEB_FULL_DATE
-    stamp = (STAMP_WIDTH if full_stamp else TIME_WIDTH) + 2
     room = console.width - base - stamp - client
-    if room < W_PATH_MIN and full_stamp:        # no room for the date
-        full_stamp, stamp = False, TIME_WIDTH + 2
-        room = console.width - base - stamp - client
-    show_client = room >= W_PATH_MIN
-    if not show_client:                         # very narrow: drop the client column
-        room = console.width - base - stamp
-    return full_stamp, False, False, show_client, max(W_PATH_MIN, min(PATH_WIDTH, room))
+    return True, False, False, True, max(W_PATH_MIN, min(PATH_WIDTH, room))
 
 
 # ------------------------------------------------------------------ filters
@@ -880,12 +865,15 @@ class RichConsoleHandler(logging.Handler):
                 name_room = W_CLIENT - len(client_ip) - 1 - (len(user) + 1 if user else 0)
                 if client_name and len(client_name) > name_room:
                     client_name = client_name[:name_room - 1] + "~" if name_room >= 4 else ""
-                line.append("  ")
+                client_cell = Text()
                 if user:
-                    line.append(user + "@", style="bold green")
+                    client_cell.append(user + "@", style="bold green")
                 if client_name:
-                    line.append(client_name + "/", style="magenta")
-                line.append(client_ip, style="dim")
+                    client_cell.append(client_name + "/", style="magenta")
+                client_cell.append(client_ip, style="dim")
+                client_cell.truncate(W_CLIENT, overflow="ellipsis", pad=True)
+                line.append("  ")
+                line.append_text(client_cell)
 
             row_style = _ROW_TINT.get(level)
             if row_style is None and ZEBRA and number % 2 == 0:
@@ -918,7 +906,7 @@ class RichConsoleHandler(logging.Handler):
         head.append("  ")
         head.append("PATH".ljust(path_width))
         if show_client:
-            head.append("  CLIENT")
+            head.append("  " + "CLIENT".ljust(W_CLIENT))
         RichConsoleHandler._print_line(head, _HEADER_STYLE)
 
     # -- batch lines -------------------------------------------------------------
