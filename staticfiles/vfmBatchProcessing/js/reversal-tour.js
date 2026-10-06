@@ -55,10 +55,16 @@
       },
       steps: [
         {
-          element: '#batchName',
           popover: {
             title: 'New feature added: Batch reversal',
-            description: 'Create a reversal here. Type @ in the batch name to find a completed batch. The app prepares opposite payments in a new batch; your original batch will not change.',
+            description: 'A reversal creates a new batch of opposite payments to cancel the effect of a completed batch. Your original batch stays unchanged. Here is how to create and review a reversal.',
+          },
+        },
+        {
+          element: '#batchName',
+          popover: {
+            title: 'Choose the completed batch',
+            description: 'Type @ in the batch name to find and select the completed batch you want to reverse.',
             side: 'bottom',
             align: 'start',
           },
