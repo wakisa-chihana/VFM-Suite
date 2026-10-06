@@ -70,12 +70,12 @@
           },
         },
         {
-          element: '#transactionEntryPanel',
+          element: '#manualTransactionsContainer',
           popover: {
             title: 'Review the payments',
-            description: 'The system has prepared the reversing payments for you. Check each account, amount, and reference carefully. Correct any details that need attention before you continue.',
+            description: 'After you choose a completed batch, its reversal payments appear in this table. Check the accounts, amounts, and references before continuing.',
             side: 'top',
-            align: 'center',
+            align: 'start',
           },
         },
         {

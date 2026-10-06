@@ -1512,7 +1512,7 @@
             <button type="button" id="chooseReversalSourceBtn" class="cbp-btn cbp-btn-ghost hidden" style="height:28px;padding:0 9px;font-size:10px;">Choose / change reversal batch</button>
           </div>
         </div>
-        <div class="cbp-manual-body">
+        <div class="cbp-manual-body" id="transactionReviewBody">
           <div class="cbp-manual-inputs">
             <input id="manualSourceAccount" type="text" maxlength="50" pattern="[A-Za-z0-9]+" inputmode="text" autocomplete="off" placeholder="Debit Account" title="Letters and numbers are allowed" class="cbp-input">
             <input id="manualBeneficiaryAccount" type="text" maxlength="50" pattern="[A-Za-z0-9]+" inputmode="text" autocomplete="off" placeholder="Credit Account" title="Letters and numbers are allowed" class="cbp-input">
@@ -1525,8 +1525,11 @@
             <button type="button" id="addManualTransactionBtn" class="cbp-btn cbp-btn-orange">Add Row</button>
           </div>
           <div id="manualTransactionErrors" style="display:none;font-size:11px;color:#c02020;margin-bottom:8px;padding:6px 10px;background:#fff5f5;border:1px solid #fca5a5;border-radius:6px;"></div>
-          <div id="manualTransactionsContainer" style="display:none;">
-            <div class="cbp-manual-tbl-wrap cbp-scroll">
+          <div id="manualTransactionsContainer">
+            <div id="transactionReviewEmptyState" class="vfm-reversal-review-empty">
+              After you choose a completed batch, its reversal payments will appear here for review.
+            </div>
+            <div id="transactionReviewTableWrap" class="cbp-manual-tbl-wrap cbp-scroll hidden">
               <table class="cbp-manual-tbl">
                 <thead>
                   <tr>
@@ -2494,18 +2497,24 @@ const ROWS_PER_PAGE = 1000;
 function renderManualTransactions() {
   const tbody = document.getElementById('manualTransactionsTable');
   const container = document.getElementById('manualTransactionsContainer');
+  const emptyState = document.getElementById('transactionReviewEmptyState');
+  const tableWrap = document.getElementById('transactionReviewTableWrap');
   const count = document.getElementById('manualTxnCount');
 
-  if (!tbody || !container || !count) return;
+  if (!tbody || !container || !emptyState || !tableWrap || !count) return;
 
   count.textContent = `${draftTransactions.length} transaction${draftTransactions.length !== 1 ? 's' : ''}`;
 
   if (draftTransactions.length === 0) {
-    container.style.display = 'none';
+    emptyState.classList.remove('hidden');
+    tableWrap.classList.add('hidden');
+    tbody.innerHTML = '';
+    document.getElementById('txnPager')?.remove();
     return;
   }
 
-  container.style.display = 'block';
+  emptyState.classList.add('hidden');
+  tableWrap.classList.remove('hidden');
 
   const totalPages = Math.max(1, Math.ceil(draftTransactions.length / ROWS_PER_PAGE));
   currentTablePage = Math.min(currentTablePage, totalPages);
