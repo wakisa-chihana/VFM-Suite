@@ -39,7 +39,7 @@
       allowClose: true,
       overlayClickBehavior: 'close',
       overlayColor: '#09090b',
-      overlayOpacity: 0.48,
+      overlayOpacity: 0.34,
       smoothScroll: true,
       disableActiveInteraction: true,
       showProgress: true,
