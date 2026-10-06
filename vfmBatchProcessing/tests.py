@@ -1538,8 +1538,16 @@ class BatchNameGenerationTests(TestCase):
 
         self.assertContains(reversal_response, 'data-auto-start="true"')
         self.assertContains(reversal_response, 'data-is-reversal-edit="true"')
+        self.assertContains(
+            reversal_response,
+            'id="chooseReversalSourceBtn" class="cbp-btn cbp-btn-ghost"',
+        )
         self.assertContains(regular_response, 'data-auto-start="false"')
         self.assertContains(regular_response, 'data-is-reversal-edit="false"')
+        self.assertContains(
+            regular_response,
+            'id="chooseReversalSourceBtn" class="cbp-btn cbp-btn-ghost hidden"',
+        )
 
     def test_admin_global_tour_dismissal_suppresses_tour_for_unseen_users(self):
         FeatureTour.objects.create(

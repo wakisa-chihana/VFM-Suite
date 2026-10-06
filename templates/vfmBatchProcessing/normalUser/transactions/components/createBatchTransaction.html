@@ -795,6 +795,7 @@
   text-decoration: none;
   line-height: 1;
 }
+#chooseReversalSourceBtn.hidden { display: none; }
 
 /* Ghost — secondary actions */
 .cbp-btn-ghost {
@@ -1510,7 +1511,7 @@
           </div>
           <div style="display:flex;align-items:center;gap:10px;">
             <span id="manualTxnCount" style="font-size:11px;color:#888;">0 transactions</span>
-            <button type="button" id="chooseReversalSourceBtn" class="cbp-btn cbp-btn-ghost hidden" style="height:28px;padding:0 9px;font-size:10px;">Choose / change reversal batch</button>
+            <button type="button" id="chooseReversalSourceBtn" class="cbp-btn cbp-btn-ghost{% if not is_reversal_batch %} hidden{% endif %}" style="height:28px;padding:0 9px;font-size:10px;">Choose / change reversal batch</button>
           </div>
         </div>
         <div class="cbp-manual-body" id="transactionReviewBody">
@@ -1701,6 +1702,7 @@ let reversalSearchController = null;
 let reversalLookupActive = false;
 let reversalSelectionLoading = false;
 let reversalSearchInFlight = false;
+let reversalBatchSelected = document.getElementById('reversalTourConfig')?.dataset.isReversalEdit === 'true';
 
 function setBatchNameLoading(loading) {
   document.getElementById('batchNameLoadingDots')?.classList.toggle(
@@ -1710,9 +1712,8 @@ function setBatchNameLoading(loading) {
 }
 
 function updateReversalPickerVisibility() {
-  const batchName = document.getElementById('batchName')?.value || '';
   const chooseButton = document.getElementById('chooseReversalSourceBtn');
-  chooseButton?.classList.toggle('hidden', !batchName.includes('@'));
+  chooseButton?.classList.toggle('hidden', !reversalBatchSelected);
 }
 
 // Safe JSON parsing: proxies (502/503/504) return HTML, which breaks response.json()
@@ -2187,6 +2188,8 @@ async function loadBatchForReversal(sourceBatch) {
     generatedBatchNameValue = '';
     document.getElementById('paymentType').value = source.payment_type || '';
     document.getElementById('description').value = `Reversal of ${source.name} (${source.reference_number})`;
+    reversalBatchSelected = true;
+    updateReversalPickerVisibility();
     updateGeneratedBatchNamePreview();
     transactionsDirty = true;
     currentTablePage = 1;
