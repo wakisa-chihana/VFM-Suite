@@ -1452,7 +1452,7 @@ class BatchNameGenerationTests(TestCase):
         self.assertEqual(form_response.status_code, 200)
         self.assertContains(form_response, 'data-auto-start="true"')
 
-    def test_reversal_tour_is_auto_shown_once_per_user_and_can_be_replayed(self):
+    def test_reversal_tour_is_auto_shown_once_per_user(self):
         UserFeatureSeen.objects.create(
             user=self.user,
             feature_key='batch_reversal_v2',
@@ -1471,7 +1471,7 @@ class BatchNameGenerationTests(TestCase):
         first_response = self.client.get(edit_url)
 
         self.assertEqual(first_response.status_code, 200)
-        self.assertContains(first_response, 'data-auto-start="true"')
+        self.assertContains(first_response, 'data-auto-start="false"')
         self.assertContains(first_response, 'id="chooseReversalSourceBtn"')
         self.assertContains(first_response, 'id="reversalTourConfig"')
         self.assertNotContains(first_response, 'Show me how')
@@ -1507,6 +1507,39 @@ class BatchNameGenerationTests(TestCase):
         self.assertEqual(second_response.status_code, 200)
         self.assertContains(second_response, 'data-auto-start="false"')
         self.assertNotContains(second_response, 'Show me how')
+
+    def test_reversal_tour_auto_starts_for_existing_reversal_draft_only(self):
+        reversal_draft = Batch.objects.create(
+            name='Reversal Completed Batch',
+            description='Reversal of Completed Batch (REF001)',
+            created_by=self.user,
+            status=Batch.Status.DRAFT,
+        )
+        regular_draft = Batch.objects.create(
+            name='Regular draft',
+            description='Standard batch description',
+            created_by=self.user,
+            status=Batch.Status.DRAFT,
+        )
+        self.client.force_login(self.user)
+
+        reversal_response = self.client.get(
+            reverse(
+                'vfmBatchProcessing:edit_batch_transaction',
+                kwargs={'batch_id': reversal_draft.id},
+            ),
+        )
+        regular_response = self.client.get(
+            reverse(
+                'vfmBatchProcessing:edit_batch_transaction',
+                kwargs={'batch_id': regular_draft.id},
+            ),
+        )
+
+        self.assertContains(reversal_response, 'data-auto-start="true"')
+        self.assertContains(reversal_response, 'data-is-reversal-edit="true"')
+        self.assertContains(regular_response, 'data-auto-start="false"')
+        self.assertContains(regular_response, 'data-is-reversal-edit="false"')
 
     def test_reversal_tour_seen_endpoint_rejects_unknown_features(self):
         self.client.force_login(self.user)

@@ -1570,16 +1570,22 @@ class EditBatchFormView(View):
         # roster changes always include every eligible approver.
         batch_services.attach_default_approvers(batch, request.user)
 
+        reversal_tour_seen = UserFeatureSeen.objects.filter(
+            user=request.user,
+            feature_key=REVERSAL_TOUR_FEATURE_KEY,
+        ).exists()
+        is_reversal_batch = (batch.description or '').strip().lower().startswith('reversal of ')
         context = {
             'payment_types': Batch.PaymentType.choices,
             'batch': batch,
             'batch_id': str(batch.id),
             'is_edit_mode': True,
             'is_new_batch': request.GET.get('new_batch') == '1',
-            'reversal_tour_seen': UserFeatureSeen.objects.filter(
-                user=request.user,
-                feature_key=REVERSAL_TOUR_FEATURE_KEY,
-            ).exists(),
+            'is_reversal_batch': is_reversal_batch,
+            'reversal_tour_auto_start': (
+                not reversal_tour_seen
+                and (request.GET.get('new_batch') == '1' or is_reversal_batch)
+            ),
         }
         return render(
             request,

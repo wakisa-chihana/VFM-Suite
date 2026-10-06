@@ -34,6 +34,7 @@
   };
 
   const startTour = () => {
+    const isReversalEdit = configElement.dataset.isReversalEdit === 'true';
     const guide = tour({
       animate: true,
       allowClose: true,
@@ -63,8 +64,10 @@
         {
           element: '#batchName',
           popover: {
-            title: 'Choose the completed batch',
-            description: 'Type @ in the batch name to find and select the completed batch you want to reverse.',
+            title: isReversalEdit ? 'Reversal batch selected' : 'Choose the completed batch',
+            description: isReversalEdit
+              ? 'This draft was created from a completed batch. Review the reversal payments below and confirm the batch details before submitting.'
+              : 'Type @ in the batch name to find and select the completed batch you want to reverse.',
             side: 'bottom',
             align: 'start',
           },
@@ -73,9 +76,9 @@
           element: '#manualTransactionsContainer',
           popover: {
             title: 'Review the payments',
-            description: 'After you choose a completed batch, its reversal payments appear in this table. Check the accounts, amounts, and references before continuing.',
+            description: 'The reversal payments appear in this Batch Transactions section. Check the accounts, amounts, and references before continuing.',
             side: 'top',
-            align: 'start',
+            align: 'center',
           },
         },
         {
