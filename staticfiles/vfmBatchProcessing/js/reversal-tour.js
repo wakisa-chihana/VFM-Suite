@@ -49,11 +49,6 @@
       popoverClass: 'vfm-reversal-tour',
       nextBtnText: 'Next',
       prevBtnText: 'Back',
-      doneBtnText: 'Finish',
-      onDoneClick: (_element, _step, options) => {
-        markCompleted();
-        options.driver.destroy();
-      },
       steps: [
         {
           popover: {
@@ -88,6 +83,11 @@
             description: 'Choose “Save as Draft” to finish later. When you have checked everything, select the orange button to send the batch for approval.',
             side: 'top',
             align: 'end',
+            nextBtnText: 'Finish',
+            onNextClick: (_element, _step, options) => {
+              markCompleted();
+              options.driver.destroy();
+            },
           },
         },
       ],
