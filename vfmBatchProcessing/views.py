@@ -66,7 +66,7 @@ def resolve_batch_layout(request):
 from .models import (
     Batch, BatchApprovalMember, BatchApprovalGroup,
     BatchSupportingDocument, BatchAuditLog, BatchApprover, BatchNotification,
-    BatchT24ResultRecord, BatchTransaction, UserFeatureSeen,
+    BatchT24ResultRecord, BatchTransaction, FeatureTour,
 )
 from . import batch_services
 from .notifications import notify_batch_approval_otp
@@ -1570,8 +1570,12 @@ class EditBatchFormView(View):
         # roster changes always include every eligible approver.
         batch_services.attach_default_approvers(batch, request.user)
 
-        reversal_tour_seen = UserFeatureSeen.objects.filter(
+        reversal_tour_seen = FeatureTour.objects.filter(
             user=request.user,
+            feature_key=REVERSAL_TOUR_FEATURE_KEY,
+        ).exists()
+        reversal_tour_dismissed = FeatureTour.objects.filter(
+            user__isnull=True,
             feature_key=REVERSAL_TOUR_FEATURE_KEY,
         ).exists()
         is_reversal_batch = (batch.description or '').strip().lower().startswith('reversal of ')
@@ -1584,6 +1588,7 @@ class EditBatchFormView(View):
             'is_reversal_batch': is_reversal_batch,
             'reversal_tour_auto_start': (
                 not reversal_tour_seen
+                and not reversal_tour_dismissed
                 and (request.GET.get('new_batch') == '1' or is_reversal_batch)
             ),
         }
@@ -1606,7 +1611,7 @@ class RecordReversalTourSeenView(View):
                 status=400,
             )
 
-        UserFeatureSeen.objects.get_or_create(
+        FeatureTour.objects.get_or_create(
             user=request.user,
             feature_key=REVERSAL_TOUR_FEATURE_KEY,
         )

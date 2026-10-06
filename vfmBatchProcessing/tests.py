@@ -8,7 +8,7 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from .models import Batch, BatchApprover, BatchApprovalGroup, BatchApprovalMember, BatchAuditLog, BatchT24ResultRecord, BatchTransaction, GroupNotificationEmail, UserFeatureSeen
+from .models import Batch, BatchApprover, BatchApprovalGroup, BatchApprovalMember, BatchAuditLog, BatchT24ResultRecord, BatchTransaction, FeatureTour, GroupNotificationEmail
 from . import batch_services
 from userManagement.modelsComponents.roles import Role
 from userManagement.modelsComponents.userRole import UserRole
@@ -1453,7 +1453,7 @@ class BatchNameGenerationTests(TestCase):
         self.assertContains(form_response, 'data-auto-start="true"')
 
     def test_reversal_tour_is_auto_shown_once_per_user(self):
-        UserFeatureSeen.objects.create(
+        FeatureTour.objects.create(
             user=self.user,
             feature_key='batch_reversal_v2',
         )
@@ -1476,7 +1476,7 @@ class BatchNameGenerationTests(TestCase):
         self.assertContains(first_response, 'id="reversalTourConfig"')
         self.assertNotContains(first_response, 'Show me how')
         self.assertFalse(
-            UserFeatureSeen.objects.filter(
+            FeatureTour.objects.filter(
                 user=self.user,
                 feature_key='batch_reversal_v3',
             ).exists()
@@ -1495,7 +1495,7 @@ class BatchNameGenerationTests(TestCase):
 
         self.assertEqual(repeated_record_response.status_code, 200)
         self.assertEqual(
-            UserFeatureSeen.objects.filter(
+            FeatureTour.objects.filter(
                 user=self.user,
                 feature_key='batch_reversal_v3',
             ).count(),
@@ -1541,6 +1541,34 @@ class BatchNameGenerationTests(TestCase):
         self.assertContains(regular_response, 'data-auto-start="false"')
         self.assertContains(regular_response, 'data-is-reversal-edit="false"')
 
+    def test_admin_global_tour_dismissal_suppresses_tour_for_unseen_users(self):
+        FeatureTour.objects.create(
+            user=None,
+            feature_key='batch_reversal_v3',
+        )
+        draft = Batch.objects.create(
+            name='Reversal Completed Batch',
+            description='Reversal of Completed Batch (REF001)',
+            created_by=self.user,
+            status=Batch.Status.DRAFT,
+        )
+        self.client.force_login(self.user)
+
+        response = self.client.get(
+            reverse(
+                'vfmBatchProcessing:edit_batch_transaction',
+                kwargs={'batch_id': draft.id},
+            ),
+        )
+
+        self.assertContains(response, 'data-auto-start="false"')
+        self.assertFalse(
+            FeatureTour.objects.filter(
+                user=self.user,
+                feature_key='batch_reversal_v3',
+            ).exists()
+        )
+
     def test_reversal_tour_seen_endpoint_rejects_unknown_features(self):
         self.client.force_login(self.user)
 
@@ -1550,27 +1578,27 @@ class BatchNameGenerationTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 400)
-        self.assertFalse(UserFeatureSeen.objects.filter(user=self.user).exists())
+        self.assertFalse(FeatureTour.objects.filter(user=self.user).exists())
 
     def test_admin_can_reset_a_user_feature_tour(self):
         from django.contrib import admin
         from django.test import RequestFactory
 
-        feature_seen = UserFeatureSeen.objects.create(
+        feature_seen = FeatureTour.objects.create(
             user=self.user,
             feature_key='batch_reversal_v3',
         )
-        model_admin = admin.site._registry[UserFeatureSeen]
+        model_admin = admin.site._registry[FeatureTour]
         request = RequestFactory().post('/')
         with patch.object(model_admin, 'message_user') as message_user:
             model_admin.reset_selected_feature_tours(
                 request,
-                UserFeatureSeen.objects.filter(pk=feature_seen.pk),
+                FeatureTour.objects.filter(pk=feature_seen.pk),
             )
 
         message_user.assert_called_once()
-        self.assertFalse(UserFeatureSeen.objects.filter(pk=feature_seen.pk).exists())
-        self.assertEqual(UserFeatureSeen._meta.verbose_name_plural, 'New feature tour views')
+        self.assertFalse(FeatureTour.objects.filter(pk=feature_seen.pk).exists())
+        self.assertEqual(FeatureTour._meta.verbose_name_plural, 'Feature tours')
 
     @patch('vfmBatchProcessing.batch_services.timezone.localdate')
     def test_same_base_name_same_day_increments_sequence(self, localdate_mock):

@@ -1544,17 +1544,26 @@ class BatchNotificationAdmin(BatchLinkMixin, AllowBatchTestDeleteMixin, admin.Mo
         return obj.is_read
 
 
-@admin.register(models.UserFeatureSeen)
-class UserFeatureSeenAdmin(admin.ModelAdmin):
-    list_display = ["user", "feature_key", "seen_at"]
+@admin.register(models.FeatureTour)
+class FeatureTourAdmin(admin.ModelAdmin):
+    list_display = ["user_scope", "feature_key", "seen_at"]
     list_filter = ["feature_key", "seen_at"]
     search_fields = [
         "user__username", "user__email", "user__first_name", "user__last_name",
         "feature_key",
     ]
     list_select_related = ["user"]
-    readonly_fields = ["user", "feature_key", "seen_at"]
+    readonly_fields = ["seen_at"]
     actions = ["reset_selected_feature_tours"]
+
+    def get_readonly_fields(self, request, obj=None):
+        if obj is not None:
+            return ["user", "feature_key", "seen_at"]
+        return super().get_readonly_fields(request, obj)
+
+    @admin.display(description="User / scope", ordering="user__username")
+    def user_scope(self, obj):
+        return obj.user.username if obj.user_id else "All users (global dismissal)"
 
     @admin.action(
         description="Reset selected feature tours (show again on next visit)",
@@ -1565,8 +1574,8 @@ class UserFeatureSeenAdmin(admin.ModelAdmin):
         queryset.delete()
         self.message_user(
             request,
-            f"Reset {count} feature tour record(s). The selected users will see "
-            "those tours again on their next visit.",
+            f"Reset {count} feature tour record(s). Those tours will be shown "
+            "again on the next eligible visit.",
             messages.SUCCESS,
         )
 

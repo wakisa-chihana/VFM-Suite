@@ -1032,29 +1032,44 @@ class BatchNotification(models.Model):
         return f'{self.title} - {self.user}'
 
 
-class UserFeatureSeen(models.Model):
-    """Record that a user has viewed a versioned feature introduction."""
+class FeatureTour(models.Model):
+    """Record a user's tour completion or a global tour dismissal."""
+
+    FEATURE_CHOICES = [
+        ('batch_reversal_v3', 'Batch reversal'),
+    ]
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
         related_name='seen_features',
+        null=True,
+        blank=True,
+        help_text='Leave blank to dismiss this tour for every user.',
     )
-    feature_key = models.CharField(max_length=100)
+    feature_key = models.CharField(max_length=100, choices=FEATURE_CHOICES)
     seen_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         db_table = 'batch_user_feature_seen'
-        verbose_name = 'New feature tour view'
-        verbose_name_plural = 'New feature tour views'
+        verbose_name = 'Feature tour'
+        verbose_name_plural = 'Feature tours'
         constraints = [
             models.UniqueConstraint(
                 fields=['user', 'feature_key'],
+                condition=models.Q(user__isnull=False),
                 name='batch_user_feature_seen_unique',
+            ),
+            models.UniqueConstraint(
+                fields=['feature_key'],
+                condition=models.Q(user__isnull=True),
+                name='batch_user_feature_seen_global_unique',
             ),
         ]
 
     def __str__(self):
+        if self.user_id is None:
+            return f'{self.get_feature_key_display()} dismissed for all users'
         return f'{self.user} saw {self.feature_key}'
 
 
