@@ -35,15 +35,53 @@
 
   const startTour = () => {
     const isReversalEdit = configElement.dataset.isReversalEdit === 'true';
+    const blurLayer = document.createElement('div');
+    blurLayer.className = 'vfm-reversal-tour-blur';
+    document.body.appendChild(blurLayer);
+
+    let highlightedElement = null;
+    const updateBlurCutout = () => {
+      const width = window.innerWidth;
+      const height = window.innerHeight;
+      const padding = 14;
+      const rect = highlightedElement?.getBoundingClientRect();
+      const x = rect ? Math.max(0, rect.left - padding) : 0;
+      const y = rect ? Math.max(0, rect.top - padding) : 0;
+      const right = rect ? Math.min(width, rect.right + padding) : width;
+      const bottom = rect ? Math.min(height, rect.bottom + padding) : height;
+      const cutout = rect
+        ? `<rect x="${x}" y="${y}" width="${right - x}" height="${bottom - y}" rx="8" fill="black"/>`
+        : '';
+      const mask = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><mask id="m" mask-type="luminance"><rect width="100%" height="100%" fill="white"/>${cutout}</mask><rect width="100%" height="100%" fill="white" mask="url(#m)"/></svg>`;
+      const maskUrl = `url("data:image/svg+xml,${encodeURIComponent(mask)}")`;
+      blurLayer.style.maskImage = maskUrl;
+      blurLayer.style.webkitMaskImage = maskUrl;
+    };
+    const setHighlightedElement = (element) => {
+      highlightedElement = element || null;
+      updateBlurCutout();
+    };
+    const handleViewportChange = () => updateBlurCutout();
+    window.addEventListener('resize', handleViewportChange);
+    window.addEventListener('scroll', handleViewportChange, true);
+
     const guide = tour({
       animate: true,
       allowClose: true,
       overlayClickBehavior: 'close',
-      overlayColor: '#09090b',
-      overlayOpacity: 0.6,
+      overlayColor: 'transparent',
+      overlayOpacity: 0,
       stagePadding: 12,
       smoothScroll: true,
-      disableActiveInteraction: true,
+      disableActiveInteraction: false,
+      onHighlightStarted: setHighlightedElement,
+      onHighlighted: setHighlightedElement,
+      onDestroyed: () => {
+        markCompleted();
+        window.removeEventListener('resize', handleViewportChange);
+        window.removeEventListener('scroll', handleViewportChange, true);
+        blurLayer.remove();
+      },
       showProgress: true,
       progressText: 'Step {{current}} of {{total}}',
       popoverClass: 'vfm-reversal-tour',
@@ -85,7 +123,6 @@
             align: 'end',
             nextBtnText: 'Finish',
             onNextClick: (_element, _step, options) => {
-              markCompleted();
               options.driver.destroy();
             },
           },
