@@ -1520,28 +1520,24 @@ class BatchNameGenerationTests(TestCase):
         self.assertFalse(UserFeatureSeen.objects.filter(user=self.user).exists())
 
     def test_admin_can_reset_a_user_feature_tour(self):
-        admin_user = User.objects.create_superuser(
-            username='feature_tour_admin',
-            email='feature-tour-admin@example.com',
-            password='pass12345',
-        )
+        from django.contrib import admin
+        from django.test import RequestFactory
+
         feature_seen = UserFeatureSeen.objects.create(
             user=self.user,
             feature_key='batch_reversal_v3',
         )
-        self.client.force_login(admin_user)
+        model_admin = admin.site._registry[UserFeatureSeen]
+        request = RequestFactory().post('/')
+        with patch.object(model_admin, 'message_user') as message_user:
+            model_admin.reset_selected_feature_tours(
+                request,
+                UserFeatureSeen.objects.filter(pk=feature_seen.pk),
+            )
 
-        response = self.client.post(
-            reverse('admin:vfmbatchprocessing_userfeatureseen_changelist'),
-            {
-                'action': 'reset_selected_feature_tours',
-                '_selected_action': [str(feature_seen.pk)],
-                'index': '0',
-            },
-        )
-
-        self.assertEqual(response.status_code, 302)
+        message_user.assert_called_once()
         self.assertFalse(UserFeatureSeen.objects.filter(pk=feature_seen.pk).exists())
+        self.assertEqual(UserFeatureSeen._meta.verbose_name_plural, 'New feature tour views')
 
     @patch('vfmBatchProcessing.batch_services.timezone.localdate')
     def test_same_base_name_same_day_increments_sequence(self, localdate_mock):

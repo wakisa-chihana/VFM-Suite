@@ -1045,6 +1045,8 @@ class UserFeatureSeen(models.Model):
 
     class Meta:
         db_table = 'batch_user_feature_seen'
+        verbose_name = 'New feature tour view'
+        verbose_name_plural = 'New feature tour views'
         constraints = [
             models.UniqueConstraint(
                 fields=['user', 'feature_key'],

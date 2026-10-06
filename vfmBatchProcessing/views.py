@@ -1591,7 +1591,7 @@ class EditBatchFormView(View):
 @method_decorator(login_required, name='dispatch')
 @method_decorator(require_POST, name='dispatch')
 class RecordReversalTourSeenView(View):
-    """Persist that the signed-in user started the reversal feature tour."""
+    """Persist that the signed-in user completed the reversal feature tour."""
 
     def post(self, request):
         if request.POST.get('feature_key') != REVERSAL_TOUR_FEATURE_KEY:
