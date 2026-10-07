@@ -46,10 +46,6 @@
   from { width: 100%; }
   to { width: 0%; }
 }
-@keyframes cbpProgressIndeterminate {
-  0% { transform: translateX(-120%); }
-  100% { transform: translateX(320%); }
-}
 @keyframes approveRingPulse {
   0% { transform: scale(0.82); opacity: .85; }
   70% { transform: scale(1.28); opacity: 0; }
@@ -1831,11 +1827,7 @@ function setSubmitButtonsDisabled(disabled) {
 function showSubmitProgress(triggerButton = null, message = 'Submitting batch… please wait, this may take longer for large batches') {
   activeSubmitButton = triggerButton;
   setSubmitButtonsDisabled(true);
-  submitProgressToast = showToast(message, 'loading', { persist: true, className: 'toast-operation-progress' });
-  const progressBar = submitProgressToast?.querySelector('.toast-progress-bar');
-  if (progressBar) {
-    progressBar.style.cssText = 'width:35%;animation:cbpProgressIndeterminate 1.3s ease-in-out infinite;background:#2563eb;';
-  }
+  submitProgressToast = showOperationProgress(message);
 
   const overlay = document.createElement('div');
   overlay.id = 'submitBlockOverlay';
@@ -1845,8 +1837,14 @@ function showSubmitProgress(triggerButton = null, message = 'Submitting batch…
   window.onbeforeunload = () => 'A batch submission is in progress. Are you sure you want to leave?';
 }
 
-function hideSubmitProgress() {
-  if (submitProgressToast?.parentNode) submitProgressToast.remove();
+function hideSubmitProgress(completed = false) {
+  const progressToast = submitProgressToast;
+  if (completed) {
+    completeOperationProgress(progressToast);
+    setTimeout(() => removeOperationProgress(progressToast), 600);
+  } else {
+    removeOperationProgress(progressToast);
+  }
   submitProgressToast = null;
   setSubmitButtonsDisabled(false);
   activeSubmitButton = null;
@@ -1918,26 +1916,74 @@ function showToast(message, type = 'success', options = {}) {
 
 function showOperationProgress(message) {
   const toast = showToast(message, 'loading', { persist: true, className: 'toast-operation-progress' });
-  const progressBar = toast?.querySelector('.toast-progress-bar');
-  if (progressBar) {
-    progressBar.style.cssText = 'width:35%;animation:cbpProgressIndeterminate 1.3s ease-in-out infinite;background:#2563eb;';
-  }
+  setOperationProgress(toast, 0);
+  startEstimatedProgress(toast, 0);
   return toast;
+}
+
+const operationProgressTimers = new WeakMap();
+
+function setOperationProgress(toast, percent) {
+  const progressBar = toast?.querySelector('.toast-progress-bar');
+  if (!progressBar) return;
+  const safePercent = Math.max(0, Math.min(100, percent));
+  progressBar.style.animation = 'none';
+  progressBar.style.transition = 'width 180ms linear';
+  progressBar.style.width = `${safePercent}%`;
+}
+
+function startEstimatedProgress(toast, startingPercent) {
+  if (!toast?.isConnected) return;
+  const startPercent = Math.max(0, Math.min(99, startingPercent));
+  let currentPercent = startPercent;
+  const timer = setInterval(() => {
+    if (!toast.isConnected) {
+      clearInterval(timer);
+      operationProgressTimers.delete(toast);
+      return;
+    }
+    currentPercent = Math.min(99, currentPercent + 1);
+    setOperationProgress(toast, currentPercent);
+    if (currentPercent === 99) {
+      clearInterval(timer);
+      operationProgressTimers.delete(toast);
+    }
+  }, 200);
+  operationProgressTimers.set(toast, timer);
 }
 
 function updateOperationProgress(toast, message, percent = null) {
   if (!toast?.isConnected) return;
   const messageEl = toast.querySelector('.toast-message');
-  const progressBar = toast.querySelector('.toast-progress-bar');
   if (messageEl) messageEl.textContent = message;
-  if (!progressBar) return;
   if (Number.isFinite(percent)) {
-    progressBar.style.animation = 'none';
-    progressBar.style.transition = 'width 150ms linear';
-    progressBar.style.width = `${Math.max(0, Math.min(100, percent))}%`;
-  } else {
-    progressBar.style.cssText = 'width:35%;animation:cbpProgressIndeterminate 1.3s ease-in-out infinite;background:#2563eb;';
+    setOperationProgress(toast, percent);
   }
+}
+
+function continueOperationProgress(toast, message) {
+  if (!toast?.isConnected) return;
+  const currentPercent = parseFloat(toast.querySelector('.toast-progress-bar')?.style.width) || 0;
+  const existingTimer = operationProgressTimers.get(toast);
+  if (existingTimer) clearInterval(existingTimer);
+  updateOperationProgress(toast, message);
+  startEstimatedProgress(toast, Math.max(90, currentPercent));
+}
+
+function completeOperationProgress(toast) {
+  if (!toast) return;
+  const timer = operationProgressTimers.get(toast);
+  if (timer) clearInterval(timer);
+  operationProgressTimers.delete(toast);
+  setOperationProgress(toast, 100);
+}
+
+function removeOperationProgress(toast) {
+  if (!toast) return;
+  const timer = operationProgressTimers.get(toast);
+  if (timer) clearInterval(timer);
+  operationProgressTimers.delete(toast);
+  toast.remove();
 }
 
 // ── Confirmation Modal ──
@@ -2212,7 +2258,8 @@ async function loadBatchForReversal(sourceBatch) {
   const batchNameInput = document.getElementById('batchName');
   const originalButtonText = chooseButton?.textContent || '';
   const originalNameDisabled = batchNameInput?.disabled || false;
-  const loadingToast = showToast('Loading reversal transactions…', 'loading', { persist: true });
+  const loadingToast = showOperationProgress('Loading reversal transactions…');
+  let reversalLoaded = false;
   if (batchNameInput) {
     batchNameInput.disabled = true;
     batchNameInput.setAttribute('aria-busy', 'true');
@@ -2301,6 +2348,7 @@ async function loadBatchForReversal(sourceBatch) {
     } else {
       showToast(`${draftTransactions.length} successful transaction(s) loaded as reversals.`);
     }
+    reversalLoaded = true;
   } catch (error) {
     console.error('Load reversal batch error:', error);
     showToast(error.message || 'Could not load this batch for reversal.', 'error');
@@ -2311,7 +2359,12 @@ async function loadBatchForReversal(sourceBatch) {
       batchNameInput.disabled = originalNameDisabled;
       batchNameInput.removeAttribute('aria-busy');
     }
-    loadingToast?.remove();
+    if (reversalLoaded) {
+      completeOperationProgress(loadingToast);
+      setTimeout(() => removeOperationProgress(loadingToast), 500);
+    } else {
+      removeOperationProgress(loadingToast);
+    }
     if (chooseButton) {
       chooseButton.disabled = false;
       chooseButton.textContent = originalButtonText;
@@ -2835,10 +2888,10 @@ async function uploadDocFilesInternal(files) {
         { 'X-CSRFToken': csrftoken },
         (loaded, total, complete) => {
           if (complete) {
-            updateOperationProgress(progressToast, `${file.name} uploaded; processing…`, 100);
+            continueOperationProgress(progressToast, `${file.name} uploaded; processing…`);
           } else {
-            const percent = Math.round((loaded / total) * 100);
-            updateOperationProgress(progressToast, `Uploading ${file.name}… ${percent}%`, percent);
+            const uploadPercent = Math.round((loaded / total) * 100);
+            updateOperationProgress(progressToast, `Uploading ${file.name}… ${uploadPercent}%`, uploadPercent * 0.9);
           }
         }
       );
@@ -2855,6 +2908,7 @@ async function uploadDocFilesInternal(files) {
         });
         renderDocFiles();
         debouncedAutoSave();
+        completeOperationProgress(progressToast);
       } else {
         showToast(data.error || 'Failed to upload document', 'error');
       }
@@ -2862,7 +2916,11 @@ async function uploadDocFilesInternal(files) {
       console.error('Upload error:', error);
       showToast(getRequestErrorMessage(error, `Failed to upload ${file.name}. Please try again.`), 'error');
     } finally {
-      progressToast?.remove();
+      if (progressToast?.isConnected && progressToast.querySelector('.toast-progress-bar')?.style.width === '100%') {
+        setTimeout(() => removeOperationProgress(progressToast), 500);
+      } else {
+        removeOperationProgress(progressToast);
+      }
     }
   }
 }
@@ -2891,6 +2949,7 @@ window.removeDoc = async function (docId) {
       uploadedDocs = uploadedDocs.filter(d => d.id !== docId);
       renderDocFiles();
       debouncedAutoSave();
+      completeOperationProgress(progressToast);
     } else {
       throw new Error(data.error || 'Failed to remove document. Please try again.');
     }
@@ -2900,7 +2959,11 @@ window.removeDoc = async function (docId) {
     if (rmBtn) rmBtn.innerHTML = originalBtnHTML;
     showToast(getRequestErrorMessage(error, 'Failed to remove document. Please try again.'), 'error');
   } finally {
-    progressToast?.remove();
+    if (progressToast?.isConnected && progressToast.querySelector('.toast-progress-bar')?.style.width === '100%') {
+      setTimeout(() => removeOperationProgress(progressToast), 500);
+    } else {
+      removeOperationProgress(progressToast);
+    }
   }
 };
 
@@ -3014,6 +3077,7 @@ async function removeCsvTemplate() {
   if (label) label.innerHTML = SPINNER_SVG + ' Removing Excel template and transactions…';
   showSubmitProgress(null, 'Removing Excel template… please wait, this may take longer for large batches');
 
+  let removalSucceeded = false;
   try {
     while (autosaveInFlight) await new Promise(resolve => setTimeout(resolve, 200));
 
@@ -3030,13 +3094,14 @@ async function removeCsvTemplate() {
     if (!response.ok || !data.success) throw new Error(data.error || 'Could not remove the Excel template.');
 
     clearCsvUI();
+    removalSucceeded = true;
     showToast('Excel template and imported transactions removed.');
   } catch (error) {
     console.error('Remove Excel template error:', error);
     renderCsvLabel(currentFilename); // restore label + remove button
     showToast(error.message || 'Could not remove the Excel template.', 'error');
   } finally {
-    hideSubmitProgress();
+    hideSubmitProgress(removalSucceeded);
     csvDropZone.style.pointerEvents = '';
     csvDropZone.style.opacity = '';
   }
@@ -3149,10 +3214,10 @@ async function handleCSV(file) {
       { 'X-CSRFToken': csrftoken },
       (loaded, total, complete) => {
         if (complete) {
-          updateOperationProgress(progressToast, 'Upload complete; validating transactions…', 100);
+          continueOperationProgress(progressToast, 'Upload complete; validating transactions…');
         } else {
-          const percent = Math.round((loaded / total) * 100);
-          updateOperationProgress(progressToast, `Uploading ${file.name}… ${percent}%`, percent);
+          const uploadPercent = Math.round((loaded / total) * 100);
+          updateOperationProgress(progressToast, `Uploading ${file.name}… ${uploadPercent}%`, uploadPercent * 0.9);
         }
       }
     );
@@ -3166,6 +3231,7 @@ async function handleCSV(file) {
 
       // Reload full draft to get transactions
       await loadDraftFromDatabase();
+      completeOperationProgress(progressToast);
       showToast('Excel template uploaded successfully');
       debouncedAutoSave();
     } else {
@@ -3177,7 +3243,11 @@ async function handleCSV(file) {
     showToast(getRequestErrorMessage(error, 'Error uploading Excel template. Please try again.'), 'error');
     document.getElementById('csvDropLabel').innerHTML = originalCsvLabelHTML;
   } finally {
-    progressToast?.remove();
+    if (progressToast?.isConnected && progressToast.querySelector('.toast-progress-bar')?.style.width === '100%') {
+      setTimeout(() => removeOperationProgress(progressToast), 500);
+    } else {
+      removeOperationProgress(progressToast);
+    }
     csvDropZone.style.pointerEvents = '';
     csvDropZone.style.opacity = '';
   }
@@ -3745,7 +3815,8 @@ async function initialize() {
     updateNoGroupsMessage();
   }
 
-  initToast?.remove();
+  completeOperationProgress(initToast);
+  setTimeout(() => removeOperationProgress(initToast), 400);
   console.log('Initialization complete. Approval groups:', collectApprovalGroups());
 }
 
@@ -3812,7 +3883,7 @@ document.getElementById('clearDraftBtn')?.addEventListener('click', async (e) =>
 
     if (response.ok && data.success) {
       window.onbeforeunload = null;
-      if (submitProgressToast?.parentNode) submitProgressToast.remove();
+      completeOperationProgress(submitProgressToast);
       showToast('Draft deleted successfully');
       setTimeout(() => { window.location.href = BATCH_LIST_URL; }, 600);
     } else {
@@ -3824,7 +3895,8 @@ document.getElementById('clearDraftBtn')?.addEventListener('click', async (e) =>
     console.error('Delete error:', error);
     if (error.nonJson && [502, 503, 504].includes(error.httpStatus)) {
       window.onbeforeunload = null;
-      if (submitProgressToast?.parentNode) submitProgressToast.remove();
+      removeOperationProgress(submitProgressToast);
+      submitProgressToast = null;
       showToast('Deletion is still running on the server. Redirecting to the batch list…', 'warning');
       setTimeout(() => { window.location.href = BATCH_LIST_URL; }, 2000);
       return;
@@ -3846,7 +3918,12 @@ document.getElementById('draftBtn')?.addEventListener('click', async function (e
   try {
     saved = await saveDraftToDatabase(false);
   } finally {
-    progressToast?.remove();
+    if (saved) {
+      completeOperationProgress(progressToast);
+      setTimeout(() => removeOperationProgress(progressToast), 1000);
+    } else {
+      removeOperationProgress(progressToast);
+    }
     this.disabled = false;
     this.innerHTML = originalHTML;
   }
@@ -3945,7 +4022,7 @@ document.getElementById('batchForm')?.addEventListener('submit', async function 
     if (response.ok && data.success) {
       // Keep the overlay up until the redirect so the batch can't be submitted twice
       window.onbeforeunload = null;
-      if (submitProgressToast?.parentNode) submitProgressToast.remove();
+      completeOperationProgress(submitProgressToast);
       showToast(`Batch ${data.reference_number || ''} submitted for approval!`);
       setTimeout(() => { window.location.href = BATCH_LIST_URL; }, 800);
     } else {
@@ -3958,7 +4035,8 @@ document.getElementById('batchForm')?.addEventListener('submit', async function 
     if (error.nonJson && [502, 503, 504].includes(error.httpStatus)) {
       // Proxy timed out but the server may still be processing: don't allow a resubmit
       window.onbeforeunload = null;
-      if (submitProgressToast?.parentNode) submitProgressToast.remove();
+      removeOperationProgress(submitProgressToast);
+      submitProgressToast = null;
       showToast('The server is still processing this batch. Check its status in the batch list before resubmitting.', 'warning', { duration: 6000 });
       setTimeout(() => { window.location.href = BATCH_LIST_URL; }, 3000);
       return;
@@ -3976,8 +4054,15 @@ document.addEventListener('keydown', (e) => {
 
   e.preventDefault();
   e.stopPropagation();
+  const progressToast = showOperationProgress('Saving draft…');
   saveDraftToDatabase(false).then(saved => {
-    if (saved) showToast('Draft saved (Ctrl+S)');
+    if (saved) {
+      completeOperationProgress(progressToast);
+      setTimeout(() => removeOperationProgress(progressToast), 700);
+      showToast('Draft saved (Ctrl+S)');
+    } else {
+      removeOperationProgress(progressToast);
+    }
   });
 });
 
