@@ -37,6 +37,23 @@
   .animate-slide-right { animation: slideInFromRight 1600ms cubic-bezier(0.16, 1, 0.3, 1) both; }
   .animate-fadeIn { animation: fadeIn 0.2s ease-out forwards; }
 
+  #batchProgressPanel {
+    width: min(360px, calc(100vw - 32px));
+    box-shadow: 0 8px 28px rgba(24, 24, 27, 0.16), 0 2px 6px rgba(24, 24, 27, 0.08);
+  }
+  #batchProgressBar {
+    width: 0;
+    transition: width 220ms ease-out;
+  }
+  #batchProgressSpinner {
+    animation: batchProgressSpin 0.8s linear infinite;
+  }
+  @keyframes batchProgressSpin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) {
+    #batchProgressBar { transition: none; }
+    #batchProgressSpinner { animation-duration: 2s; }
+  }
+
   /* ── Supporting Documents Scrollbar ── */
   #docFilesScroll::-webkit-scrollbar { width: 5px; }
   #docFilesScroll::-webkit-scrollbar-track { 
@@ -300,7 +317,10 @@
           <div class="hidden mt-4 space-y-3" id="docFileList">
             <div class="flex items-center justify-between text-[10px] font-semibold text-zinc-400 uppercase tracking-wider px-1">
               <span>Attached Files</span>
-              <span class="text-zinc-300" id="docFileCount">0 files</span>
+              <div class="flex items-center gap-3">
+                <span class="text-zinc-300" id="docFileCount">0 files</span>
+                <button type="button" id="clearDocsBtn" class="text-[10px] font-semibold text-zinc-500 hover:text-red-600 dark:text-zinc-400 dark:hover:text-red-400">Clear all</button>
+              </div>
             </div>
             <!-- Scrollable container with custom scrollbar -->
             <div class="overflow-y-auto pr-1" style="max-height: 320px;" id="docFilesScroll">
@@ -341,6 +361,13 @@
             <p class="text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-0.5">Drop your CSV file here or <span class="text-blue-500 font-semibold">browse</span></p>
             <p class="text-[10px] text-zinc-400 dark:text-zinc-500">CSV files up to 10MB</p>
             <input type="file" accept=".csv,.xlsx,.xlsm,.xltx,.xltm,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="hidden" id="csvInput">
+          </div>
+
+          <div class="hidden mt-2 text-right" id="clearCsvAction">
+            <button type="button" id="clearCsvBtn" class="inline-flex items-center gap-1 rounded-sm px-2 py-1 text-[11px] font-medium text-zinc-500 hover:bg-zinc-100 hover:text-red-600 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-red-400">
+              <svg class="size-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M10 11v6M14 11v6M5 7l1 14h12l1-14M9 7V4h6v3"/></svg>
+              Clear transaction file
+            </button>
           </div>
 
           <div class="hidden mt-4 border border-zinc-100 dark:border-zinc-800/80 rounded-xl p-3 bg-zinc-50/20 dark:bg-zinc-950/20 divide-y divide-zinc-100 dark:divide-zinc-800/60" id="uploadStats">
@@ -387,8 +414,99 @@
   </form>
 </div>
 
+<div id="batchProgressPanel" class="hidden fixed bottom-4 right-4 z-[10000] rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-4" role="status" aria-live="polite" aria-atomic="true">
+  <div class="flex items-start gap-3">
+    <svg id="batchProgressSpinner" class="mt-0.5 size-4 shrink-0 text-orange-500" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-hidden="true">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v3m0 12v3m9-9h-3M6 12H3m15.364-6.364-2.121 2.121M7.757 16.243l-2.121 2.121m12.728 0-2.121-2.121M7.757 7.757 5.636 5.636"/>
+    </svg>
+    <svg id="batchProgressCompleteIcon" class="mt-0.5 hidden size-4 shrink-0 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-hidden="true">
+      <path stroke-linecap="round" stroke-linejoin="round" d="m5 12.5 4.5 4.5L19 7"/>
+    </svg>
+    <div class="min-w-0 flex-1">
+      <div id="batchProgressTitle" class="truncate text-xs font-semibold text-zinc-900 dark:text-white">Loading batch form</div>
+      <div id="batchProgressDetail" class="mt-0.5 truncate text-[11px] text-zinc-500 dark:text-zinc-400">Preparing form controls…</div>
+      <div class="mt-2 h-1.5 overflow-hidden rounded-sm bg-zinc-100 dark:bg-zinc-800" role="progressbar" aria-label="Task progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div id="batchProgressBar" class="h-full rounded-sm bg-orange-500"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script>
 document.addEventListener('DOMContentLoaded', function() {
+  const progressPanel = document.getElementById('batchProgressPanel');
+  const progressTitle = document.getElementById('batchProgressTitle');
+  const progressDetail = document.getElementById('batchProgressDetail');
+  const progressBar = document.getElementById('batchProgressBar');
+  const progressBarTrack = progressBar?.parentElement;
+  const progressSpinner = document.getElementById('batchProgressSpinner');
+  const progressCompleteIcon = document.getElementById('batchProgressCompleteIcon');
+  let progressHideTimer;
+  let progressInitTimer;
+  let progressOperationActive = false;
+
+  function setProgressTask(title, detail, percent = 0) {
+    clearTimeout(progressHideTimer);
+    clearTimeout(progressInitTimer);
+    if (!progressPanel || !progressBar || !progressBarTrack) return;
+    progressTitle.textContent = title;
+    progressDetail.textContent = detail;
+    progressBar.style.width = `${Math.min(100, Math.max(0, percent))}%`;
+    progressBarTrack.setAttribute('aria-valuenow', String(Math.min(100, Math.max(0, percent))));
+    progressBar.classList.remove('bg-emerald-500');
+    progressBar.classList.add('bg-orange-500');
+    progressSpinner?.classList.remove('hidden');
+    progressCompleteIcon?.classList.add('hidden');
+    progressPanel.classList.remove('hidden');
+  }
+
+  function updateProgress(percent, detail) {
+    if (!progressBar || !progressBarTrack) return;
+    const boundedPercent = Math.min(100, Math.max(0, percent));
+    progressBar.style.width = `${boundedPercent}%`;
+    progressBarTrack.setAttribute('aria-valuenow', String(boundedPercent));
+    if (detail && progressDetail) progressDetail.textContent = detail;
+  }
+
+  function finishProgress(detail) {
+    if (!progressBar || !progressBarTrack) return;
+    updateProgress(100, detail);
+    progressBar.classList.remove('bg-orange-500');
+    progressBar.classList.add('bg-emerald-500');
+    progressSpinner?.classList.add('hidden');
+    progressCompleteIcon?.classList.remove('hidden');
+    progressHideTimer = setTimeout(() => progressPanel?.classList.add('hidden'), 1400);
+  }
+
+  function failProgress(detail) {
+    if (!progressDetail || !progressBar) return;
+    progressDetail.textContent = detail;
+    progressBar.classList.remove('bg-orange-500', 'bg-emerald-500');
+    progressBar.classList.add('bg-red-500');
+    progressSpinner?.classList.add('hidden');
+    progressCompleteIcon?.classList.add('hidden');
+    progressHideTimer = setTimeout(() => progressPanel?.classList.add('hidden'), 5000);
+  }
+
+  async function runProgressOperation(title, detail, work, completionDetail) {
+    if (progressOperationActive) return false;
+    progressOperationActive = true;
+    setProgressTask(title, detail, 12);
+    try {
+      await new Promise(resolve => requestAnimationFrame(resolve));
+      await work((percent, stageDetail) => updateProgress(percent, stageDetail));
+      finishProgress(completionDetail);
+      return true;
+    } catch (error) {
+      console.error(`${title} failed:`, error);
+      failProgress(error.message || `${title} failed. Please try again.`);
+      return false;
+    } finally {
+      progressOperationActive = false;
+    }
+  }
+
+  setProgressTask('Loading batch form', 'Preparing form controls…', 15);
 
   // ═══════════════════════════════════════════════
   //  SUPPORTING DOCUMENTS UPLOAD WITH LABELS
@@ -450,19 +568,30 @@ document.addEventListener('DOMContentLoaded', function() {
     return (bytes / 1048576).toFixed(1) + ' MB';
   }
 
-  function handleDocFiles(files) {
-    Array.from(files).forEach(file => {
-      const ext = file.name.split('.').pop().toLowerCase();
-      const defaultLabel = file.name.replace(/\.[^/.]+$/, '').replace(/[_-]/g, ' ').replace(/\s+/g, ' ').trim();
-      uploadedDocs.push({ 
-        name: file.name, 
-        size: file.size, 
-        ext: ext, 
-        label: defaultLabel,
-        id: Date.now() + Math.random().toString(36).substr(2, 9)
-      });
-    });
-    renderDocFiles();
+  async function handleDocFiles(files) {
+    const selectedFiles = Array.from(files);
+    if (!selectedFiles.length) return;
+    await runProgressOperation(
+      'Preparing supporting documents',
+      `Adding ${selectedFiles.length} selected file${selectedFiles.length === 1 ? '' : 's'}…`,
+      async update => {
+        for (const [index, file] of selectedFiles.entries()) {
+          const ext = file.name.split('.').pop().toLowerCase();
+          const defaultLabel = file.name.replace(/\.[^/.]+$/, '').replace(/[_-]/g, ' ').replace(/\s+/g, ' ').trim();
+          uploadedDocs.push({
+            name: file.name,
+            size: file.size,
+            ext: ext,
+            label: defaultLabel,
+            id: Date.now() + Math.random().toString(36).substr(2, 9)
+          });
+          update((index + 1) / selectedFiles.length * 100, `Preparing file ${index + 1} of ${selectedFiles.length}: ${file.name}`);
+          await new Promise(resolve => requestAnimationFrame(resolve));
+        }
+        renderDocFiles();
+      },
+      'Selected documents are ready in this form only; they have not been uploaded.'
+    );
   }
 
   window.updateDocLabel = function(docId, newLabel) {
@@ -473,9 +602,32 @@ document.addEventListener('DOMContentLoaded', function() {
   };
 
   window.removeDoc = function(docId) {
-    uploadedDocs = uploadedDocs.filter(d => d.id !== docId);
-    renderDocFiles();
+    runProgressOperation(
+      'Removing supporting document',
+      'Removing the selected file from this form…',
+      async update => {
+        update(55, 'Removing the selected file from this form…');
+        await new Promise(resolve => setTimeout(resolve, 180));
+        uploadedDocs = uploadedDocs.filter(d => d.id !== docId);
+        renderDocFiles();
+      },
+      'Document removed from this form; no server file was deleted.'
+    );
   };
+
+  document.getElementById('clearDocsBtn').addEventListener('click', () => {
+    runProgressOperation(
+      'Clearing supporting documents',
+      'Removing attached files from this form…',
+      async update => {
+        update(45, `Removing ${uploadedDocs.length} attached file${uploadedDocs.length === 1 ? '' : 's'}…`);
+        await new Promise(resolve => setTimeout(resolve, 180));
+        uploadedDocs = [];
+        renderDocFiles();
+      },
+      'Supporting documents cleared from this form; no server files were deleted.'
+    );
+  });
 
   function renderDocFiles() {
     if (uploadedDocs.length === 0) {
@@ -526,6 +678,7 @@ document.addEventListener('DOMContentLoaded', function() {
   const dropZone = document.getElementById('csvDropZone');
   const csvInput = document.getElementById('csvInput');
   const uploadStats = document.getElementById('uploadStats');
+  const clearCsvAction = document.getElementById('clearCsvAction');
 
   dropZone.addEventListener('click', () => csvInput.click());
   dropZone.addEventListener('dragover', (e) => {
@@ -545,12 +698,65 @@ document.addEventListener('DOMContentLoaded', function() {
   });
 
   function handleCSV(file) {
-    uploadStats.classList.remove('hidden');
-    document.getElementById('statRecords').textContent = '47';
-    document.getElementById('statAmount').textContent = 'MWK 4,850,000';
-    document.getElementById('statValid').innerHTML = '<svg class="size-3.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg><span>47</span>';
-    dropZone.querySelector('p').innerHTML = 'File loaded: <span class="font-bold text-zinc-900 dark:text-white">' + file.name + '</span>';
+    if (progressOperationActive) return;
+    progressOperationActive = true;
+    clearCsvAction.classList.add('hidden');
+    uploadStats.classList.add('hidden');
+    setProgressTask('Loading transaction batch', `Reading ${file.name} in this browser…`, 0);
+    const reader = new FileReader();
+    reader.addEventListener('progress', event => {
+      if (event.lengthComputable) {
+        updateProgress(event.loaded / event.total * 100, `Reading ${file.name}: ${Math.round(event.loaded / event.total * 100)}%`);
+      }
+    });
+    reader.addEventListener('load', () => {
+      progressOperationActive = false;
+      clearCsvAction.classList.remove('hidden');
+      const fileLabel = document.createElement('span');
+      fileLabel.className = 'font-bold text-zinc-900 dark:text-white';
+      fileLabel.textContent = file.name;
+      const message = document.createDocumentFragment();
+      message.append('File loaded: ', fileLabel);
+      const fileMessage = dropZone.querySelector('p');
+      fileMessage.replaceChildren(message);
+      finishProgress(`${file.name} was read locally; it was not uploaded or processed.`);
+    });
+    reader.addEventListener('error', () => {
+      progressOperationActive = false;
+      console.error('Could not read transaction file:', reader.error);
+      failProgress(`Could not read ${file.name}. Please choose the file again.`);
+    });
+    reader.addEventListener('abort', () => {
+      progressOperationActive = false;
+      failProgress(`Reading ${file.name} was cancelled.`);
+    });
+    reader.readAsArrayBuffer(file);
   }
+
+  document.getElementById('clearCsvBtn').addEventListener('click', async () => {
+    if (progressOperationActive) return;
+    const cleared = await runProgressOperation(
+      'Clearing transaction batch',
+      'Removing the selected transaction file from this form…',
+      async update => {
+        update(45, 'Clearing the selected transaction file…');
+        await new Promise(resolve => setTimeout(resolve, 180));
+        csvInput.value = '';
+        uploadStats.classList.add('hidden');
+        clearCsvAction.classList.add('hidden');
+        const message = document.createDocumentFragment();
+        message.append('Drop your CSV file here or ');
+        const browseLabel = document.createElement('span');
+        browseLabel.className = 'text-blue-500 font-semibold';
+        browseLabel.textContent = 'browse';
+        message.append(browseLabel);
+        dropZone.querySelector('p').replaceChildren(message);
+        update(100, 'Transaction file cleared from this form.');
+      },
+      'Transaction file cleared from this form; no server data was deleted.'
+    );
+    if (cleared) showDemoNotice('Transaction file cleared');
+  });
 
   // Approval Groups
   const authContainer = document.getElementById('authGroupsContainer');
@@ -567,10 +773,30 @@ document.addEventListener('DOMContentLoaded', function() {
     bindGroupEvents(g);
   });
 
+  function runRemovalProgress(title, detail, removeElement, completionDetail) {
+    return runProgressOperation(
+      title,
+      detail,
+      async update => {
+        update(55, detail);
+        await new Promise(resolve => setTimeout(resolve, 180));
+        removeElement();
+      },
+      completionDetail
+    );
+  }
+
   function bindGroupEvents(group) {
-    group.querySelector('.remove-group')?.addEventListener('click', () => {
-      group.classList.add('opacity-0', 'scale-95');
-      setTimeout(() => group.remove(), 200);
+    group.querySelector('.remove-group')?.addEventListener('click', async () => {
+      await runRemovalProgress(
+        'Deleting approval group',
+        'Removing this group from the form…',
+        () => {
+          group.classList.add('opacity-0', 'scale-95');
+          group.remove();
+        },
+        'Approval group removed from this form; no server data was deleted.'
+      );
     });
     group.querySelector('.add-member')?.addEventListener('click', () => {
       const mc = group.querySelector('[data-members]');
@@ -586,24 +812,93 @@ document.addEventListener('DOMContentLoaded', function() {
         if (this.value) { av.textContent = this.value; av.className = 'size-6 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 flex items-center justify-center text-[10px] font-semibold shrink-0'; }
         else { av.textContent = '??'; av.className = 'size-6 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 flex items-center justify-center text-[10px] font-bold shrink-0'; }
       });
-      m.querySelector('.remove-member').addEventListener('click', () => { m.classList.add('opacity-0', 'translate-x-2'); setTimeout(() => m.remove(), 200); });
+      m.querySelector('.remove-member').addEventListener('click', async () => {
+        await runRemovalProgress(
+          'Deleting approver',
+          'Removing this approver from the form…',
+          () => {
+            m.classList.add('opacity-0', 'translate-x-2');
+            m.remove();
+          },
+          'Approver removed from this form; no server data was deleted.'
+        );
+      });
     });
     group.querySelectorAll('.remove-member').forEach(b => {
-      b.addEventListener('click', () => { const mem = b.closest('[data-member]'); mem.classList.add('opacity-0', 'translate-x-2'); setTimeout(() => mem.remove(), 200); });
+      b.addEventListener('click', async () => {
+        const member = b.closest('[data-member]');
+        if (!member) return;
+        await runRemovalProgress(
+          'Deleting approver',
+          'Removing this approver from the form…',
+          () => {
+            member.classList.add('opacity-0', 'translate-x-2');
+            member.remove();
+          },
+          'Approver removed from this form; no server data was deleted.'
+        );
+      });
     });
   }
   document.querySelectorAll('.auth-group').forEach(g => bindGroupEvents(g));
 
   // Toast
-  document.getElementById('batchForm').addEventListener('submit', function(e) {
-    e.preventDefault();
+  async function runFormProgress(title) {
+    return runProgressOperation(
+      title,
+      'Checking details and preparing the selected files…',
+      async update => {
+        const steps = [
+          ['Checking batch details', 'Reviewing the entered information…'],
+          ['Preparing selected files', 'Preparing the selected transaction and supporting files…'],
+          ['Finishing the form', 'Completing the visual progress demo…'],
+        ];
+        for (let index = 0; index < steps.length; index++) {
+          update((index + 1) / steps.length * 100, steps[index][1]);
+          await new Promise(resolve => setTimeout(resolve, 450));
+        }
+      },
+      'Demo complete. No batch was saved or uploaded.'
+    );
+  }
+
+  function showDemoNotice(title) {
     const toast = document.createElement('div');
     toast.className = 'fixed bottom-5 right-5 bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 rounded-xl shadow-xl p-4 z-50 flex items-center gap-3 border border-zinc-800 dark:border-zinc-200';
     toast.style.animation = 'toastUp 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards';
-    toast.innerHTML = '<div class="size-6 rounded-full bg-emerald-500/20 text-emerald-400 dark:text-emerald-600 flex items-center justify-center shrink-0"><svg class="size-4" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg></div><div><div class="text-xs font-semibold tracking-tight">Batch created successfully!</div><div class="text-[11px] opacity-70">Redirecting to batch list...</div></div>';
+    const noticeIcon = document.createElement('span');
+    noticeIcon.className = 'size-6 rounded-full bg-amber-500/20 text-amber-500 flex items-center justify-center shrink-0';
+    noticeIcon.innerHTML = '<svg class="size-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4m0 4h.01M10.3 3.86 2.8 17a2 2 0 0 0 1.74 3h14.92a2 2 0 0 0 1.74-3l-7.46-13.14a2 2 0 0 0-3.44 0Z"/></svg>';
+    const noticeTitle = document.createElement('div');
+    noticeTitle.className = 'text-xs font-semibold tracking-tight';
+    noticeTitle.textContent = title;
+    const noticeDetail = document.createElement('div');
+    noticeDetail.className = 'text-[11px] opacity-70';
+    noticeDetail.textContent = 'Demo only — no server data was changed.';
+    const noticeText = document.createElement('div');
+    noticeText.append(noticeTitle, noticeDetail);
+    toast.append(noticeIcon, noticeText);
     document.body.appendChild(toast);
-    setTimeout(() => { toast.className += ' opacity-0 translate-y-2 transition-all duration-300'; setTimeout(() => toast.remove(), 300); }, 3000);
+    setTimeout(() => { toast.className += ' opacity-0 translate-y-2 transition-all duration-300'; setTimeout(() => toast.remove(), 300); }, 4000);
+  }
+
+  document.getElementById('batchForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    const submitButton = this.querySelector('button[type="submit"]');
+    if (progressOperationActive) return;
+    if (submitButton) submitButton.disabled = true;
+    if (await runFormProgress('Creating batch')) showDemoNotice('Batch progress demo complete');
+    if (submitButton) submitButton.disabled = false;
   });
+  document.getElementById('draftBtn').addEventListener('click', async function() {
+    if (progressOperationActive) return;
+    this.disabled = true;
+    if (await runFormProgress('Saving draft')) showDemoNotice('Draft progress demo complete');
+    this.disabled = false;
+  });
+
+  updateProgress(85, 'Finishing form setup…');
+  progressInitTimer = setTimeout(() => finishProgress('Batch form is ready.'), 180);
 
 });
 </script>

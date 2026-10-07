@@ -36,6 +36,57 @@
   .animate-glaze-run { animation: ambientBlurGlaze 300ms cubic-bezier(0.16, 1, 0.3, 1) both; }
   .row-visible { animation: rowIn 0.35s ease-out both; }
   .grid-card-visible { animation: gridCardReveal 0.3s ease-out both; }
+  .batch-table tr.batch-context-selected {
+    background-color: rgba(249, 115, 22, 0.14) !important;
+    box-shadow: inset 3px 0 #f97316;
+  }
+  .grid-card.batch-context-selected {
+    border-color: #f97316 !important;
+    background-color: rgba(249, 115, 22, 0.1) !important;
+    box-shadow: 0 0 0 2px rgba(249, 115, 22, 0.25);
+  }
+  .dark .batch-table tr.batch-context-selected { background-color: rgba(249, 115, 22, 0.2) !important; }
+  .dark .grid-card.batch-context-selected { background-color: rgba(249, 115, 22, 0.16) !important; }
+  .batch-context-menu {
+    width: 248px;
+    max-width: calc(100vw - 16px);
+    max-height: calc(100vh - 16px);
+    overflow-y: auto;
+    border-radius: 3px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18), 0 1px 3px rgba(0, 0, 0, 0.12);
+  }
+  .batch-context-menu-item {
+    display: flex;
+    width: 100%;
+    min-height: 32px;
+    align-items: center;
+    gap: 9px;
+    padding: 6px 10px;
+    color: #202020;
+    text-align: left;
+    font-size: 12px;
+    font-weight: 400;
+    transition: background-color 100ms ease, color 100ms ease;
+  }
+  .batch-context-menu-item:hover,
+  .batch-context-menu-item:focus-visible {
+    background: #f0f0f0;
+    color: #111;
+    outline: none;
+  }
+  .batch-context-menu-item svg { width: 15px; height: 15px; flex: 0 0 15px; color: #555; }
+  .dark .batch-context-menu-item { color: #e6e6e6; }
+  .dark .batch-context-menu-item:hover,
+  .dark .batch-context-menu-item:focus-visible { background: #333; color: #fff; }
+  .dark .batch-context-menu-item svg { color: #c2c2c2; }
+  .batch-context-menu-item-danger,
+  .batch-context-menu-item-danger svg { color: #c42b1c; }
+  .batch-context-menu-item-danger:hover,
+  .batch-context-menu-item-danger:focus-visible { background: #f0f0f0; color: #a4262c; }
+  .dark .batch-context-menu-item-danger,
+  .dark .batch-context-menu-item-danger svg { color: #ff9990; }
+  .dark .batch-context-menu-item-danger:hover,
+  .dark .batch-context-menu-item-danger:focus-visible { background: #333; color: #ffb4ab; }
   .live-row-update { animation: liveUpdateGlow 1.8s ease-out both; }
   .live-row-enter { animation: liveEnter 420ms cubic-bezier(.2,.8,.2,1) both; }
   .live-row-exit { animation: liveExit 260ms ease-in both; }
@@ -442,6 +493,10 @@
   <div class="border-t border-zinc-200 dark:border-zinc-800 px-4 py-3">
 
   </div>
+</div>
+
+<div id="batchContextMenu" class="batch-context-menu hidden fixed z-[10000] border border-zinc-200/90 dark:border-zinc-700/90 bg-white/95 dark:bg-zinc-900/95 py-1.5" role="menu" aria-label="Batch actions">
+  <div id="batchContextMenuItems"></div>
 </div>
 
 <div id="tableError" class="hidden my-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-200">
@@ -954,6 +1009,100 @@ document.addEventListener('DOMContentLoaded', function () {
 
   const API_STATS_URL = "{% url 'vfmBatchProcessing:api_batch_stats' %}";
   const API_LIST_URL  = "{% url 'vfmBatchProcessing:api_batch_list' %}";
+  const BATCH_LOGS_URL_TEMPLATE = "{% url 'vfmBatchProcessing:batch_logs' '00000000-0000-0000-0000-000000000000' %}";
+  const BATCH_LOGS_URL_PLACEHOLDER = '00000000-0000-0000-0000-000000000000';
+
+  const batchContextMenu = document.getElementById('batchContextMenu');
+  const batchContextMenuItems = document.getElementById('batchContextMenuItems');
+  let selectedContextBatchId = null;
+
+  function syncBatchContextSelection(container = document) {
+    container.querySelectorAll('tr[data-batch-id], .grid-card[data-batch-id]').forEach(element => {
+      element.classList.toggle('batch-context-selected', String(element.dataset.batchId) === selectedContextBatchId);
+    });
+  }
+
+  function clearBatchContextSelection() {
+    selectedContextBatchId = null;
+    document.querySelectorAll('.batch-context-selected').forEach(element => element.classList.remove('batch-context-selected'));
+  }
+
+  function closeBatchContextMenu() {
+    batchContextMenu?.classList.add('hidden');
+    batchContextMenu?.setAttribute('aria-hidden', 'true');
+  }
+
+  function openBatchContextMenu(event, batchElement) {
+    const batchId = String(batchElement.dataset.batchId || '');
+    const batch = (window.currentBatchPage || []).find(item => String(item.id) === batchId)
+      || window.batchDataCache?.[batchId];
+    if (!batch || !batchContextMenu || !batchContextMenuItems) return;
+
+    event.preventDefault();
+    selectedContextBatchId = batchId;
+    syncBatchContextSelection();
+    const itemClass = 'batch-context-menu-item';
+    const icon = path => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
+    const logsUrl = BATCH_LOGS_URL_TEMPLATE.replace(BATCH_LOGS_URL_PLACEHOLDER, encodeURIComponent(batchId));
+    const openUrl = batch.is_editable ? batch.edit_url : batch.details_url;
+    const batchName = batch.name || 'Batch';
+    batchContextMenuItems.innerHTML = `
+      <div class="border-b border-zinc-100 dark:border-zinc-800 px-3 py-2.5">
+        <div class="flex min-w-0 items-center gap-2.5">
+          <span class="flex size-8 shrink-0 items-center justify-center rounded-sm bg-orange-100 text-orange-600 dark:bg-orange-950/50 dark:text-orange-300">${icon('<path d="M7 3.75h6l5 5V20a1.25 1.25 0 0 1-1.25 1.25h-9.5A1.25 1.25 0 0 1 6 20V5a1.25 1.25 0 0 1 1-1.25Z"/><path d="M13 4v5h5M9 14h6M9 17h6"/>')}</span>
+          <div class="min-w-0 flex-1">
+            <div class="truncate text-[11px] font-semibold text-zinc-900 dark:text-white" title="${escapeAttr(batchName)}">${escapeHtml(batchName)}</div>
+            <div class="truncate text-[10px] text-zinc-500 dark:text-zinc-400" title="${escapeAttr(batch.reference_number || '')}">${escapeHtml(batch.reference_number || 'No reference')}</div>
+          </div>
+        </div>
+      </div>
+      <div class="px-1.5 pt-1">
+        <a href="${escapeAttr(openUrl || '')}" class="${itemClass}" role="menuitem">${icon('<path d="M14 4h6v6M20 4l-9 9"/><path d="M18 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5"/>')}<span>Open Batch</span></a>
+        <a href="${escapeAttr(logsUrl)}" class="${itemClass}" role="menuitem">${icon('<path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/>')}<span>View Results</span></a>
+        <button type="button" class="${itemClass}" role="menuitem" data-action="audit" data-batch-id="${escapeAttr(batchId)}">${icon('<path d="M8 4h8M9 3h6v3H9z"/><path d="M7 5H5v16h14V5h-2M8 11h8M8 15h5"/>')}<span>Quick Audit</span></button>
+        ${batch.is_editable ? `<a href="${escapeAttr(batch.edit_url || '')}" class="${itemClass}" role="menuitem">${icon('<path d="m15 5 4 4M4 20l4.5-1 10-10a2.12 2.12 0 0 0-3-3l-10 10L4 20Z"/>')}<span>Edit Draft</span></a>` : ''}
+        ${batch.is_deletable ? `<button type="button" class="${itemClass} batch-context-menu-item-danger" role="menuitem" data-action="delete" data-batch-id="${escapeAttr(batchId)}">${icon('<path d="M4 7h16M10 11v6M14 11v6M5 7l1 14h12l1-14M9 7V4h6v3"/>')}<span>Delete Draft</span></button>` : ''}
+      </div>
+    `;
+    batchContextMenu.classList.remove('hidden');
+    batchContextMenu.setAttribute('aria-hidden', 'false');
+    const left = Math.min(event.clientX, window.innerWidth - batchContextMenu.offsetWidth - 8);
+    const top = Math.min(event.clientY, window.innerHeight - batchContextMenu.offsetHeight - 8);
+    batchContextMenu.style.left = `${Math.max(8, left)}px`;
+    batchContextMenu.style.top = `${Math.max(8, top)}px`;
+    batchContextMenuItems.querySelector('[role="menuitem"]')?.focus();
+  }
+
+  document.addEventListener('contextmenu', event => {
+    const target = event.target instanceof Element ? event.target : null;
+    const batchElement = target?.closest('tr[data-batch-id], .grid-card[data-batch-id]');
+    if (!batchElement || !batchElement.closest('#batchTableBody, #gridCardsContainer')) {
+      closeBatchContextMenu();
+      clearBatchContextSelection();
+      return;
+    }
+    openBatchContextMenu(event, batchElement);
+  });
+  batchContextMenu?.addEventListener('click', event => {
+    const target = event.target instanceof Element ? event.target : null;
+    const actionItem = target?.closest('[data-action]');
+    if (!actionItem) return;
+    const { action, batchId } = actionItem.dataset;
+    closeBatchContextMenu();
+    if (action === 'audit') openAuditDrawer(batchId);
+    else if (action === 'delete') deleteDraftBatch(batchId);
+  });
+  document.addEventListener('click', event => {
+    const target = event.target instanceof Element ? event.target : null;
+    if (batchContextMenu?.contains(event.target)) return;
+    closeBatchContextMenu();
+    if (!target?.closest('.batch-context-selected')) clearBatchContextSelection();
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape') closeBatchContextMenu();
+  });
+  window.addEventListener('scroll', closeBatchContextMenu, { passive: true });
+  window.addEventListener('resize', closeBatchContextMenu);
 
   let currentPage  = 1;
   let currentPerPage = 10;
@@ -1316,6 +1465,7 @@ document.addEventListener('DOMContentLoaded', function () {
       }
     }).join('');
 
+    syncBatchContextSelection(tbody);
     tbody.querySelectorAll('tr[data-href]').forEach(row => {
       row.addEventListener('click', e => {
         if (e.target.closest('a, button') || e.target.closest('.auth-trigger')) return;
@@ -1394,6 +1544,7 @@ document.addEventListener('DOMContentLoaded', function () {
       }
     }).join('');
 
+    syncBatchContextSelection(container);
     container.querySelectorAll('.grid-card[data-href]').forEach(card => {
       card.addEventListener('click', e => {
         if (e.target.closest('a, button') || e.target.closest('.auth-trigger')) return;
