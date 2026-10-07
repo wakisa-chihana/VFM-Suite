@@ -539,7 +539,7 @@
 <!-- TOP BAR -->
 <div class="animate-element-run [animation-delay:50ms] bdp-rail mb-3" style="position:relative;z-index:30;">
   <div class="flex items-center gap-3">
-    <a href="{% url 'vfmBatchProcessing:authoriser_batch_transactions' %}" class="bdp-icon-btn">
+    <a href="{{ back_url }}" class="bdp-icon-btn" data-vfm-back aria-label="Go back" title="Back">
       <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18"/></svg>
     </a>
     <div>
@@ -1269,11 +1269,7 @@ function toggleFullscreen() {
 function refreshPage() { showLoading(true); setTimeout(() => location.reload(), 500); }
 function copyPageLink() { copyToClipboard(window.location.href, 'Page link copied'); }
 function goBackToPreviousPage() {
-  if (window.history.length > 1) {
-    window.history.back();
-    return;
-  }
-  window.location.href = BATCH_LIST_URL;
+  window.vfmNavigateBack(BATCH_LIST_URL);
 }
 
 document.getElementById('shareBatchBtn')?.addEventListener('click', () => {

@@ -2117,6 +2117,11 @@ def _get_safe_back_url(request, fallback_url):
 
 def _render_batch_transaction_details(request, batch_id, template_name):
     batch = get_object_or_404(Batch, id=batch_id)
+    fallback_url = reverse(
+        'vfmBatchProcessing:authoriser_batch_transactions'
+        if template_name.startswith('vfmBatchProcessing/Authorisers/')
+        else 'vfmBatchProcessing:batch_transactions'
+    )
 
     transactions = batch.transactions.order_by('row_number').all()
     approval_groups = batch.approval_groups.all().prefetch_related('members__user')
@@ -2134,7 +2139,7 @@ def _render_batch_transaction_details(request, batch_id, template_name):
     )
 
     return render(request, template_name, {
-        'back_url': _get_safe_back_url(request, reverse('vfmBatchProcessing:batch_transactions')),
+        'back_url': _get_safe_back_url(request, fallback_url),
         'batch': batch,
         'transactions': transactions,
         'approval_groups': approval_groups,
@@ -2175,7 +2180,7 @@ def _paginate(qs, page_number, per_page=RESULT_LOGS_PAGE_SIZE):
         return paginator.page(1)
 
 
-def _get_batch_result_logs_context(batch, request=None):
+def _get_batch_result_logs_context(batch, request=None, fallback_url=None):
     # This context deliberately contains aggregates only.  Record pages are
     # requested by the browser on demand, so a batch with thousands of rows
     # does not generate three large tables (all/successful/failed) on load.
@@ -2205,7 +2210,7 @@ def _get_batch_result_logs_context(batch, request=None):
         except Exception:
             pass
 
-    return {
+    context = {
         'batch': batch,
         # Kept as empty values for backwards-compatible template fallbacks.
         # The AJAX endpoint below is the single source of record pages.
@@ -2218,6 +2223,9 @@ def _get_batch_result_logs_context(batch, request=None):
         'result_total_amount': total_amount,
         'result_page_size': RESULT_LOGS_PAGE_SIZE,
     }
+    if request is not None and fallback_url:
+        context['back_url'] = _get_safe_back_url(request, fallback_url)
+    return context
 
 
 @login_required
@@ -2229,7 +2237,11 @@ def authoriser_batch_transaction_details_logs(request, batch_id):
     return render(
         request,
         'vfmBatchProcessing/Authorisers/transactions/components/batchTransactionsDetailsLogs.html',
-        _get_batch_result_logs_context(batch, request),
+        _get_batch_result_logs_context(
+            batch,
+            request,
+            reverse('vfmBatchProcessing:authoriser_batch_transaction_details', args=[batch.id]),
+        ),
     )
 
 
@@ -2240,7 +2252,11 @@ def batch_transaction_details_logs(request, batch_id):
     return render(
         request,
         'vfmBatchProcessing/normalUser/transactions/components/batchTransactionsDetailsLogs.html',
-        _get_batch_result_logs_context(batch, request),
+        _get_batch_result_logs_context(
+            batch,
+            request,
+            reverse('vfmBatchProcessing:batch_transaction_details', args=[batch.id]),
+        ),
     )
 
 @login_required

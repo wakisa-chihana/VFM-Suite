@@ -340,6 +340,22 @@
     window.setVfmDarkMode(!document.documentElement.classList.contains('dark'));
   };
 
+  if ('scrollRestoration' in window.history) window.history.scrollRestoration = 'auto';
+  window.vfmNavigateBack = function vfmNavigateBack(fallbackUrl) {
+    if (window.history.length > 1) {
+      window.history.back();
+      return;
+    }
+    if (fallbackUrl) window.location.assign(fallbackUrl);
+  };
+  document.addEventListener('click', function(event) {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const backLink = event.target.closest('a[data-vfm-back]');
+    if (!backLink || backLink.target || backLink.hasAttribute('download')) return;
+    event.preventDefault();
+    window.vfmNavigateBack(backLink.href);
+  });
+
   (function applyMobileTopbarMode() {
     const mediaQuery = window.matchMedia('(max-width: 767px)');
     const apply = function () {
