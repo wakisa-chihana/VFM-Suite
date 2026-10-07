@@ -1,0 +1,906 @@
+{% extends "vfmBatchProcessing/normalUser/includes/base.html" %}
+
+{% block title %}Create New Batch{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-zinc-50/50 dark:bg-zinc-950 px-2 py-4 sm:px-4 md:px-8 max-w-full mx-auto transition-colors duration-200">
+
+<style>
+  @keyframes highEndPanelEntrance {
+    0% { opacity: 0; transform: translateY(24px) scale(0.985); filter: blur(6px); }
+    100% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+  }
+  @keyframes complexElementReveal {
+    0% { opacity: 0; transform: translateY(10px); }
+    100% { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes ambientBlurGlaze {
+    0% { opacity: 0; transform: scale(0.8) rotate(-5deg); }
+    100% { opacity: 1; transform: scale(1) rotate(0deg); }
+  }
+  @keyframes slideInFromRight {
+    0% { opacity: 0; transform: translateX(30px); }
+    100% { opacity: 1; transform: translateX(0); }
+  }
+  @keyframes toastUp { 
+    from { opacity: 0; transform: translateY(12px) scale(0.96); } 
+    to { opacity: 1; transform: translateY(0) scale(1); } 
+  }
+  @keyframes fadeIn { 
+    from { opacity: 0; transform: translateY(-4px); } 
+    to { opacity: 1; transform: translateY(0); } 
+  }
+  
+  .animate-panel-run { animation: highEndPanelEntrance 2000ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+  .animate-element-run { animation: complexElementReveal 1400ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+  .animate-glaze-run { animation: ambientBlurGlaze 2000ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+  .animate-slide-right { animation: slideInFromRight 1600ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+  .animate-fadeIn { animation: fadeIn 0.2s ease-out forwards; }
+
+  #batchProgressPanel {
+    width: min(360px, calc(100vw - 32px));
+    box-shadow: 0 8px 28px rgba(24, 24, 27, 0.16), 0 2px 6px rgba(24, 24, 27, 0.08);
+  }
+  #batchProgressBar {
+    width: 0;
+    transition: width 220ms ease-out;
+  }
+  #batchProgressSpinner {
+    animation: batchProgressSpin 0.8s linear infinite;
+  }
+  @keyframes batchProgressSpin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) {
+    #batchProgressBar { transition: none; }
+    #batchProgressSpinner { animation-duration: 2s; }
+  }
+
+  /* ── Supporting Documents Scrollbar ── */
+  #docFilesScroll::-webkit-scrollbar { width: 5px; }
+  #docFilesScroll::-webkit-scrollbar-track { 
+    background: transparent; 
+    margin: 4px 0;
+  }
+  #docFilesScroll::-webkit-scrollbar-thumb { 
+    background: #d4d4d8; 
+    border-radius: 99px;
+  }
+  #docFilesScroll::-webkit-scrollbar-thumb:hover { 
+    background: #a1a1aa; 
+  }
+  .dark #docFilesScroll::-webkit-scrollbar-thumb { 
+    background: #52525b; 
+  }
+  .dark #docFilesScroll::-webkit-scrollbar-thumb:hover { 
+    background: #71717a; 
+  }
+</style>
+  
+  <!-- Animated Header with Back Arrow -->
+  <div class="animate-panel-run relative overflow-hidden rounded-md p-4 mb-6 ">
+    
+    <div class="animate-glaze-run [animation-delay:150ms] absolute -top-12 -right-12 w-32 h-32 bg-gradient-to-br from-orange-400/15 to-amber-400/0 dark:from-orange-600/5 rounded-full blur-3xl pointer-events-none"></div>
+    <div class="animate-glaze-run [animation-delay:300ms] absolute -bottom-10 -left-10 w-28 h-28 bg-gradient-to-tr from-teal-400/15 to-emerald-400/0 dark:from-teal-600/5 rounded-full blur-3xl pointer-events-none"></div>
+    
+    <div class="animate-glaze-run [animation-delay:200ms] absolute top-0 right-0 w-28 h-28 opacity-[0.14] dark:opacity-[0.05] text-zinc-900 dark:text-white pointer-events-none">
+      <svg width="112" height="112" viewBox="0 0 112 112" fill="none" stroke="currentColor" stroke-width="1.2">
+        <path d="M112 0 L0 112 M112 20 L20 112 M112 40 L40 112 M112 60 L60 112 M112 80 L80 112 M112 100 L100 112" stroke-dasharray="3 4"/>
+        <circle cx="112" cy="0" r="48" stroke-dasharray="1 5" />
+        <circle cx="112" cy="0" r="80" stroke-dasharray="1 6" />
+      </svg>
+    </div>
+    <div class="animate-glaze-run [animation-delay:350ms] absolute bottom-0 left-0 w-28 h-28 opacity-[0.14] dark:opacity-[0.05] text-zinc-900 dark:text-white pointer-events-none">
+      <svg width="112" height="112" viewBox="0 0 112 112" fill="none" stroke="currentColor" stroke-width="1.2">
+        <path d="M0 112 L112 0 M0 92 L92 0 M0 72 L72 0 M0 52 L52 0 M0 32 L32 0 M0 12 L12 0" stroke-dasharray="3 4"/>
+        <circle cx="0" cy="112" r="48" stroke-dasharray="1 5" />
+        <circle cx="0" cy="112" r="80" stroke-dasharray="1 6" />
+      </svg>
+    </div>
+
+    <div class="relative z-10 flex items-center gap-3">
+      <a href="" class="animate-element-run [animation-delay:200ms] size-8 rounded-lg bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 flex items-center justify-center transition-all duration-200 shadow-xs hover:shadow-sm group border border-zinc-200/80 dark:border-zinc-700/80">
+        <svg class="size-4 text-zinc-500 dark:text-zinc-400 group-hover:text-zinc-700 dark:group-hover:text-zinc-300 transition-colors" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18"/></svg>
+      </a>
+      <div class="animate-element-run [animation-delay:300ms]">
+        <div class="flex items-center gap-2 text-zinc-500 dark:text-zinc-400 text-xs mb-0.5">
+          <span></span>
+          <span class="text-zinc-900 dark:text-white font-medium"></span>
+        </div>
+        <h1 class="text-lg font-bold text-zinc-900 dark:text-white tracking-tight">Create a New Batch</h1>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Layout: Left (Batch Details + Approval) | Right (Supporting Docs + Upload Transactions) -->
+  <form id="batchForm" method="post" action=".">
+    <input type="hidden" name="status" id="batchStatus" value="draft">
+    <!-- Top Section: Two Columns -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      
+      <!-- Left Column: Batch Details + Approval Settings -->
+      <div class="lg:col-span-2 space-y-6">
+        
+        <!-- Batch Details Card -->
+        <div class="animate-element-run [animation-delay:400ms] bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl shadow-xs p-5 transition-all">
+          <div class="flex items-center gap-3 border-b border-zinc-100 dark:border-zinc-800/60 pb-4 mb-4">
+            <div class="size-7 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0 shadow-[inset_0_1px_1px_rgba(0,0,0,0.05)]">
+              <svg class="size-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0 1 3.75 9.375v-4.5ZM3.75 14.625c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5a1.125 1.125 0 0 1-1.125-1.125v-4.5ZM13.5 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0 1 13.5 9.375v-4.5Z"/></svg>
+            </div>
+            <div>
+              <h2 class="text-sm font-semibold text-zinc-900 dark:text-white tracking-tight">Batch Details</h2>
+              <p class="text-xs text-zinc-500 dark:text-zinc-400">Enter the basic information for this batch</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-6 gap-4">
+            <div class="sm:col-span-4">
+              <label class="block text-[11px] font-medium text-zinc-600 dark:text-zinc-400 mb-1.5">Batch Name <span class="text-red-500">*</span></label>
+              <input type="text" required placeholder="e.g., Monthly Payroll - March 2024" class="w-full h-9 px-3 text-xs bg-zinc-50 dark:bg-zinc-800/40 border border-zinc-200 dark:border-zinc-800 rounded-lg text-zinc-900 dark:text-white placeholder-zinc-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500/50 transition-all duration-200">
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block text-[11px] font-medium text-zinc-600 dark:text-zinc-400 mb-1.5">Reference Number</label>
+              <input type="text" placeholder="Auto-generated" class="w-full h-9 px-3 text-xs bg-zinc-100 dark:bg-zinc-800/80 cursor-not-allowed border border-zinc-200 dark:border-zinc-800 rounded-lg text-zinc-500 dark:text-zinc-400 placeholder-zinc-400 dark:placeholder-zinc-500 focus:outline-none" readonly>
+            </div>
+            <div class="sm:col-span-3">
+              <label class="block text-[11px] font-medium text-zinc-600 dark:text-zinc-400 mb-1.5">Payment Type <span class="text-red-500">*</span></label>
+              <div class="relative">
+                <select required class="w-full h-9 pl-3 pr-8 text-xs bg-zinc-50 dark:bg-zinc-800/40 border border-zinc-200 dark:border-zinc-800 rounded-lg text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500/50 transition-all duration-200 cursor-pointer appearance-none">
+                  <option value="">Select payment type...</option>
+                  <option value="salary">Salary & Wages Payment</option>
+                  <option value="loan_disbursement">Loan Disbursement</option>
+                  <option value="supplier">Supplier & Vendor Payment</option>
+                  <option value="dividend">Dividend Distribution</option>
+                  <option value="pension">Pension & Benefits Payment</option>
+                  <option value="refund">Customer Refunds</option>
+                  <option value="commission">Commission & Bonus Payout</option>
+                  <option value="utility">Utility & Bills Payment</option>
+                  <option value="tax">Tax Remittance</option>
+                  <option value="insurance">Insurance Claims Settlement</option>
+                  <option value="agriculture">Agricultural Subsidy Payment</option>
+                  <option value="education">Education Bursary Disbursement</option>
+                  <option value="other">Other Payment Type</option>
+                </select>
+                <svg class="absolute right-3 top-1/2 -translate-y-1/2 size-3 text-zinc-400 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5"/></svg>
+              </div>
+              <p class="text-[9px] text-zinc-400 dark:text-zinc-500 mt-0.5">Select the category that best describes this batch</p>
+            </div>
+            <div class="sm:col-span-3">
+              <label class="block text-[11px] font-medium text-zinc-600 dark:text-zinc-400 mb-1.5">Total Amount <span class="text-red-500">*</span></label>
+              <div class="relative">
+                <div class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-zinc-500 dark:text-zinc-400">MWK</div>
+                <input type="number" required placeholder="0.00" class="w-full h-9 pl-12 pr-3 text-xs bg-zinc-50 dark:bg-zinc-800/40 border border-zinc-200 dark:border-zinc-800 rounded-lg text-zinc-900 dark:text-white placeholder-zinc-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500/50 transition-all duration-200">
+              </div>
+              <p class="text-[9px] text-zinc-400 dark:text-zinc-500 mt-0.5">Total value of all transactions in this batch</p>
+            </div>
+            <div class="sm:col-span-6">
+              <label class="block text-[11px] font-medium text-zinc-600 dark:text-zinc-400 mb-1.5">Description (Optional)</label>
+              <textarea rows="2" placeholder="Add any notes or description for this batch..." class="w-full px-3 py-2 text-xs bg-zinc-50 dark:bg-zinc-800/40 border border-zinc-200 dark:border-zinc-800 rounded-lg text-zinc-900 dark:text-white placeholder-zinc-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500/50 transition-all duration-200 resize-none"></textarea>
+            </div>
+          </div>
+        </div>
+
+        <!-- Approval Settings Card -->
+        <div class="animate-element-run [animation-delay:550ms] bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl shadow-xs p-5 transition-all">
+          <div class="flex items-center justify-between border-b border-zinc-100 dark:border-zinc-800/60 pb-4 mb-4">
+            <div class="flex items-center gap-3">
+              <div class="size-7 rounded-lg bg-violet-50 dark:bg-violet-950/40 text-violet-600 dark:text-violet-400 flex items-center justify-center shrink-0 shadow-[inset_0_1px_1px_rgba(0,0,0,0.05)]">
+                <svg class="size-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75m-3-7.036A11.959 11.959 0 0 1 3.598 6 11.99 11.99 0 0 0 3 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285Z"/></svg>
+              </div>
+              <div>
+                <h2 class="text-sm font-semibold text-zinc-900 dark:text-white tracking-tight">Approval Settings</h2>
+                <p class="text-xs text-zinc-500 dark:text-zinc-400">Choose who needs to approve this batch</p>
+              </div>
+            </div>
+            
+            <button type="button" id="addAuthGroup" class="inline-flex items-center gap-1.5 px-2.5 h-7 bg-gradient-to-b from-white to-zinc-50 dark:from-zinc-800 dark:to-zinc-850 text-zinc-600 dark:text-zinc-400 text-[10px] font-medium rounded-md border border-dashed border-zinc-300 dark:border-zinc-700 shadow-[0_1.5px_2px_rgba(0,0,0,0.04),inset_0_1px_0_rgba(255,255,255,0.8)] dark:shadow-[0_1.5px_2px_rgba(0,0,0,0.2),inset_0_1px_0_rgba(255,255,255,0.04)] transition-all duration-75 hover:border-violet-400 dark:hover:border-violet-500 hover:text-violet-600 dark:hover:text-violet-400 hover:bg-violet-50/50 dark:hover:bg-violet-950/10 hover:-translate-y-[0.5px] active:translate-y-[1.5px] cursor-pointer select-none">
+              <svg class="size-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
+              Add Approval Group
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4" id="authGroupsContainer">
+            
+            <!-- Group 1 -->
+            <div class="border border-zinc-200 dark:border-zinc-800 rounded-xl p-4 bg-zinc-50/30 dark:bg-zinc-900/30 flex flex-col justify-between auth-group group/card transition-all" data-group="1">
+              <div>
+                <div class="flex items-start justify-between mb-3">
+                  <div class="flex items-center gap-2.5">
+                    <div class="size-6 rounded-md bg-zinc-900 dark:bg-zinc-800 text-white dark:text-zinc-300 flex items-center justify-center text-[10px] font-bold shrink-0 shadow-sm">1</div>
+                    <div>
+                      <input type="text" value="Finance Team" class="text-xs font-semibold text-zinc-900 dark:text-white bg-transparent border-none focus:outline-none focus:ring-0 p-0 w-36" placeholder="Group name">
+                      <div class="text-[10px] text-zinc-400 flex items-center gap-1 mt-0.5">
+                        <span>Required approvals:</span>
+                        <input type="number" value="2" min="1" max="5" class="w-8 text-center text-[10px] font-bold bg-white dark:bg-zinc-800 rounded border border-zinc-200 dark:border-zinc-700 p-0 focus:outline-none focus:ring-1 focus:ring-zinc-400">
+                      </div>
+                    </div>
+                  </div>
+                  <button type="button" class="size-5 rounded-md text-zinc-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/20 flex items-center justify-center opacity-0 group-hover/card:opacity-100 transition-all remove-group" title="Remove group">
+                    <svg class="size-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.34 9m-4.72 0-.34-9m9.96-3.2s-1-.38-2.67-.34a48.474 48.474 0 0 0-5.54 0C7.1 2.924 6.1 4 6.1 5.39v1.07l-1.19.03a.75.75 0 0 0-.01 1.5l1.01-.03 1.15 13.07c.105 1.196 1.002 2.131 2.207 2.131h6.01c1.205 0 2.102-.935 2.207-2.131l1.15-13.07 1.01.03a.75.75 0 1 0 .01-1.5l-1.19-.03V5.39c0-1.39-1.01-2.466-2.41-2.625ZM10.5 8.25h3v11.25h-3V8.25Z"/></svg>
+                  </button>
+                </div>
+
+                <div class="space-y-2 mt-4 pt-3 border-t border-zinc-100 dark:border-zinc-800/80" data-members>
+                  <div class="flex items-center justify-between p-1.5 rounded-lg hover:bg-white dark:hover:bg-zinc-900 group/member transition-all" data-member>
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <div class="size-6 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 flex items-center justify-center text-[10px] font-semibold shrink-0">JM</div>
+                      <div class="truncate"><div class="text-xs font-medium text-zinc-800 dark:text-zinc-200">John Manda</div><div class="text-[10px] text-zinc-400">Finance Manager</div></div>
+                    </div>
+                    <button type="button" class="size-4 text-zinc-300 hover:text-red-500 md:opacity-0 group-hover/member:opacity-100 transition-all remove-member"><svg class="size-3" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/></svg></button>
+                  </div>
+                  <div class="flex items-center justify-between p-1.5 rounded-lg hover:bg-white dark:hover:bg-zinc-900 group/member transition-all" data-member>
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <div class="size-6 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 flex items-center justify-center text-[10px] font-semibold shrink-0">SK</div>
+                      <div class="truncate"><div class="text-xs font-medium text-zinc-800 dark:text-zinc-200">Sarah Khumbo</div><div class="text-[10px] text-zinc-400">Senior Accountant</div></div>
+                    </div>
+                    <button type="button" class="size-4 text-zinc-300 hover:text-red-500 md:opacity-0 group-hover/member:opacity-100 transition-all remove-member"><svg class="size-3" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/></svg></button>
+                  </div>
+                </div>
+              </div>
+              <button type="button" class="mt-4 inline-flex items-center gap-1 text-[11px] text-violet-600 dark:text-violet-400 hover:text-violet-700 font-medium transition-colors add-member">
+                <svg class="size-3" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
+                Add Person
+              </button>
+            </div>
+
+            <!-- Group 2 -->
+            <div class="border border-zinc-200 dark:border-zinc-800 rounded-xl p-4 bg-zinc-50/30 dark:bg-zinc-900/30 flex flex-col justify-between auth-group group/card transition-all" data-group="2">
+              <div>
+                <div class="flex items-start justify-between mb-3">
+                  <div class="flex items-center gap-2.5">
+                    <div class="size-6 rounded-md bg-zinc-900 dark:bg-zinc-800 text-white dark:text-zinc-300 flex items-center justify-center text-[10px] font-bold shrink-0 shadow-sm">2</div>
+                    <div>
+                      <input type="text" value="Management Team" class="text-xs font-semibold text-zinc-900 dark:text-white bg-transparent border-none focus:outline-none focus:ring-0 p-0 w-36" placeholder="Group name">
+                      <div class="text-[10px] text-zinc-400 flex items-center gap-1 mt-0.5">
+                        <span>Required approvals:</span>
+                        <input type="number" value="1" min="1" max="5" class="w-8 text-center text-[10px] font-bold bg-white dark:bg-zinc-800 rounded border border-zinc-200 dark:border-zinc-700 p-0 focus:outline-none focus:ring-1 focus:ring-zinc-400">
+                      </div>
+                    </div>
+                  </div>
+                  <button type="button" class="size-5 rounded-md text-zinc-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/20 flex items-center justify-center opacity-0 group-hover/card:opacity-100 transition-all remove-group" title="Remove group">
+                    <svg class="size-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.34 9m-4.72 0-.34-9m9.96-3.2s-1-.38-2.67-.34a48.474 48.474 0 0 0-5.54 0C7.1 2.924 6.1 4 6.1 5.39v1.07l-1.19.03a.75.75 0 0 0-.01 1.5l1.01-.03 1.15 13.07c.105 1.196 1.002 2.131 2.207 2.131h6.01c1.205 0 2.102-.935 2.207-2.131l1.15-13.07 1.01.03a.75.75 0 1 0 .01-1.5l-1.19-.03V5.39c0-1.39-1.01-2.466-2.41-2.625ZM10.5 8.25h3v11.25h-3V8.25Z"/></svg>
+                  </button>
+                </div>
+
+                <div class="space-y-2 mt-4 pt-3 border-t border-zinc-100 dark:border-zinc-800/80" data-members>
+                  <div class="flex items-center justify-between p-1.5 rounded-lg hover:bg-white dark:hover:bg-zinc-900 group/member transition-all" data-member>
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <div class="size-6 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 flex items-center justify-center text-[10px] font-semibold shrink-0">WC</div>
+                      <div class="truncate"><div class="text-xs font-medium text-zinc-800 dark:text-zinc-200">Wakisa Chihana</div><div class="text-[10px] text-zinc-400">CEO</div></div>
+                    </div>
+                    <button type="button" class="size-4 text-zinc-300 hover:text-red-500 md:opacity-0 group-hover/member:opacity-100 transition-all remove-member"><svg class="size-3" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/></svg></button>
+                  </div>
+                </div>
+              </div>
+              <button type="button" class="mt-4 inline-flex items-center gap-1 text-[11px] text-violet-600 dark:text-violet-400 hover:text-violet-700 font-medium transition-colors add-member">
+                <svg class="size-3" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
+                Add Person
+              </button>
+            </div>
+
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Right Column: Supporting Documents + Upload Transactions -->
+      <div class="space-y-6">
+
+        <!-- ═══════════════════════════════════════════════════ -->
+        <!--  SUPPORTING DOCUMENTS CARD - WITH LABELS & SCROLL -->
+        <!-- ═══════════════════════════════════════════════════ -->
+        <div class="animate-element-run [animation-delay:450ms] bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl shadow-xs p-5 transition-all">
+          <div class="flex items-center gap-3 border-b border-zinc-100 dark:border-zinc-800/60 pb-4 mb-4">
+            <div class="size-7 rounded-lg bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0 shadow-[inset_0_1px_1px_rgba(0,0,0,0.05)]">
+              <svg class="size-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z"/></svg>
+            </div>
+            <div>
+              <h2 class="text-sm font-semibold text-zinc-900 dark:text-white tracking-tight">Supporting Documents</h2>
+              <p class="text-xs text-zinc-500 dark:text-zinc-400">Attach relevant files with labels for this batch</p>
+            </div>
+          </div>
+
+          <!-- Add Document Dropzone -->
+          <div class="border border-dashed border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-950/40 rounded-xl p-4 hover:border-rose-400 dark:hover:border-rose-500 hover:bg-rose-50/10 dark:hover:bg-rose-950/5 transition-all duration-200 cursor-pointer group" id="docDropZone">
+            <div class="flex flex-col sm:flex-row items-center gap-3">
+              <div class="size-9 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200/60 dark:border-zinc-800 text-zinc-400 group-hover:text-rose-500 dark:group-hover:text-rose-400 flex items-center justify-center shrink-0 transition-colors">
+                <svg class="size-4.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 16.5V9.75m0 0 3 3m-3-3-3 3M6.75 19.5a4.5 4.5 0 0 1-1.41-8.775 5.25 5.25 0 0 1 10.233-2.33 3 3 0 0 1 3.758 3.848A3.752 3.752 0 0 1 18 19.5H6.75Z"/></svg>
+              </div>
+              <div class="flex-1 text-center sm:text-left">
+                <p class="text-xs font-medium text-zinc-700 dark:text-zinc-300">Drop files here or <span class="text-rose-500 font-semibold">browse</span></p>
+                <p class="text-[10px] text-zinc-400 dark:text-zinc-500">PDF, DOCX, XLSX, CSV, JPG, PNG up to 25MB each</p>
+              </div>
+              <span class="text-[10px] font-medium text-zinc-400 dark:text-zinc-500 shrink-0">Then add a label</span>
+            </div>
+            <input type="file" multiple accept=".pdf,.xls,.xlsx,.xlsm,.xltx,.xltm,.csv,.jpg,.jpeg,.png,.gif,.webp" class="hidden" id="docInput">
+          </div>
+
+          <!-- Uploaded Files List with Labels -->
+          <div class="hidden mt-4 space-y-3" id="docFileList">
+            <div class="flex items-center justify-between text-[10px] font-semibold text-zinc-400 uppercase tracking-wider px-1">
+              <span>Attached Files</span>
+              <div class="flex items-center gap-3">
+                <span class="text-zinc-300" id="docFileCount">0 files</span>
+                <button type="button" id="clearDocsBtn" class="text-[10px] font-semibold text-zinc-500 hover:text-red-600 dark:text-zinc-400 dark:hover:text-red-400">Clear all</button>
+              </div>
+            </div>
+            <!-- Scrollable container with custom scrollbar -->
+            <div class="overflow-y-auto pr-1" style="max-height: 320px;" id="docFilesScroll">
+              <div class="space-y-2" id="docFilesContainer"></div>
+            </div>
+          </div>
+
+          <!-- Accepted formats hint -->
+          <div class="mt-3 flex items-center gap-1.5 flex-wrap">
+            <span class="text-[9px] text-zinc-400">Accepted:</span>
+            <span class="inline-flex items-center px-1.5 py-0.5 text-[9px] font-medium rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400">PDF</span>
+            <span class="inline-flex items-center px-1.5 py-0.5 text-[9px] font-medium rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400">DOCX</span>
+            <span class="inline-flex items-center px-1.5 py-0.5 text-[9px] font-medium rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400">XLSX</span>
+            <span class="inline-flex items-center px-1.5 py-0.5 text-[9px] font-medium rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400">CSV</span>
+            <span class="inline-flex items-center px-1.5 py-0.5 text-[9px] font-medium rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400">JPG</span>
+            <span class="inline-flex items-center px-1.5 py-0.5 text-[9px] font-medium rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400">PNG</span>
+            <span class="inline-flex items-center px-1.5 py-0.5 text-[9px] font-medium rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400">PPT</span>
+            <span class="inline-flex items-center px-1.5 py-0.5 text-[9px] font-medium rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400">TXT</span>
+          </div>
+        </div>
+        
+        <!-- Upload Transactions Card -->
+        <div class="animate-element-run [animation-delay:500ms] bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl shadow-xs p-5 transition-all">
+          <div class="flex items-center gap-3 border-b border-zinc-100 dark:border-zinc-800/60 pb-4 mb-4">
+            <div class="size-7 rounded-lg bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 shadow-[inset_0_1px_1px_rgba(0,0,0,0.05)]">
+              <svg class="size-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 16.5V9.75m0 0 3 3m-3-3-3 3M6.75 19.5a4.5 4.5 0 0 1-1.41-8.775 5.25 5.25 0 0 1 10.233-2.33 3 3 0 0 1 3.758 3.848A3.752 3.752 0 0 1 18 19.5H6.75Z"/></svg>
+            </div>
+            <div>
+              <h2 class="text-sm font-semibold text-zinc-900 dark:text-white tracking-tight">Upload Transactions</h2>
+              <p class="text-xs text-zinc-500 dark:text-zinc-400">Add payments by uploading a CSV file</p>
+            </div>
+          </div>
+
+          <div class="border border-dashed border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-950/40 rounded-xl p-6 text-center hover:border-blue-500 dark:hover:border-blue-400 hover:bg-blue-50/10 dark:hover:bg-blue-950/5 transition-all duration-200 cursor-pointer group" id="csvDropZone">
+            <div class="size-9 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200/60 dark:border-zinc-800 text-zinc-400 group-hover:text-blue-500 dark:group-hover:text-blue-400 flex items-center justify-center mx-auto mb-3 transition-colors">
+              <svg class="size-4.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m3.75 9v6m3-3H9m1.5-12H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z"/></svg>
+            </div>
+            <p class="text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-0.5">Drop your CSV file here or <span class="text-blue-500 font-semibold">browse</span></p>
+            <p class="text-[10px] text-zinc-400 dark:text-zinc-500">CSV files up to 10MB</p>
+            <input type="file" accept=".csv,.xlsx,.xlsm,.xltx,.xltm,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="hidden" id="csvInput">
+          </div>
+
+          <div class="hidden mt-2 text-right" id="clearCsvAction">
+            <button type="button" id="clearCsvBtn" class="inline-flex items-center gap-1 rounded-sm px-2 py-1 text-[11px] font-medium text-zinc-500 hover:bg-zinc-100 hover:text-red-600 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-red-400">
+              <svg class="size-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M10 11v6M14 11v6M5 7l1 14h12l1-14M9 7V4h6v3"/></svg>
+              Clear transaction file
+            </button>
+          </div>
+
+          <div class="hidden mt-4 border border-zinc-100 dark:border-zinc-800/80 rounded-xl p-3 bg-zinc-50/20 dark:bg-zinc-950/20 divide-y divide-zinc-100 dark:divide-zinc-800/60" id="uploadStats">
+            <div class="flex items-center justify-between pb-2">
+              <span class="text-[10px] uppercase font-semibold text-zinc-400 tracking-wider">Records Found</span>
+              <span class="text-xs font-bold text-zinc-900 dark:text-white" id="statRecords">0</span>
+            </div>
+            <div class="flex items-center justify-between py-2">
+              <span class="text-[10px] uppercase font-semibold text-zinc-400 tracking-wider">Total Amount</span>
+              <span class="text-xs font-bold text-zinc-900 dark:text-white" id="statAmount">MWK 0</span>
+            </div>
+            <div class="flex items-center justify-between pt-2">
+              <span class="text-[10px] uppercase font-semibold text-zinc-400 tracking-wider">Valid Records</span>
+              <span class="inline-flex items-center gap-1 text-xs font-bold text-emerald-600 dark:text-emerald-400" id="statValid">
+                <svg class="size-3" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg>
+                <span>0</span>
+              </span>
+            </div>
+          </div>
+
+          <div class="mt-4 flex items-center justify-center">
+            <button type="button" id="manualEntryBtn" class="inline-flex items-center gap-1.5 px-3 h-7 bg-gradient-to-b from-white to-zinc-50 dark:from-zinc-800 dark:to-zinc-850 text-zinc-600 dark:text-zinc-400 text-[10px] font-medium rounded-md border border-zinc-300 dark:border-zinc-700 shadow-[0_1.5px_2px_rgba(0,0,0,0.06),inset_0_1px_0_rgba(255,255,255,0.8)] dark:shadow-[0_1.5px_2px_rgba(0,0,0,0.3),inset_0_1px_0_rgba(255,255,255,0.05)] w-full justify-center transition-all duration-75 hover:from-white hover:to-zinc-100 dark:hover:from-zinc-750 dark:hover:to-zinc-800 hover:border-zinc-400/80 dark:hover:border-zinc-600 hover:-translate-y-[0.5px] active:translate-y-[1.5px] cursor-pointer select-none">
+              <svg class="size-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v6m3-3H9m12 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>
+              Add Transactions Manually
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Bottom Action Bar -->
+    <div class="animate-element-run [animation-delay:800ms] flex items-center justify-between pt-6">
+      <button type="button" form="batchForm" id="draftBtn" class="inline-flex items-center gap-1.5 px-3 h-7 bg-gradient-to-b from-white to-zinc-50 dark:from-zinc-800 dark:to-zinc-850 text-zinc-700 dark:text-zinc-200 text-[11px] font-medium rounded-md border border-zinc-300 dark:border-zinc-700 shadow-[0_1.5px_2px_rgba(0,0,0,0.06),0_1px_0_rgba(0,0,0,0.02),inset_0_1px_0_rgba(255,255,255,0.8)] dark:shadow-[0_1.5px_2px_rgba(0,0,0,0.3),inset_0_1px_0_rgba(255,255,255,0.05)] transition-all duration-75 hover:from-white hover:to-zinc-100 dark:hover:from-zinc-750 dark:hover:to-zinc-800 hover:border-zinc-400/80 dark:hover:border-zinc-600 hover:-translate-y-[0.5px] active:translate-y-[1.5px] active:shadow-[inset_0_1.5px_3px_rgba(0,0,0,0.05)] dark:active:shadow-[inset_0_1.5px_3px_rgba(0,0,0,0.4)] cursor-pointer select-none">
+        <svg class="size-3 text-zinc-500 dark:text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17.593 3.322c1.1.128 1.907 1.077 1.907 2.185V21L12 17.25 4.5 21V5.507c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0 1 11.186 0Z"/></svg>
+        Save as Draft
+      </button>
+      <button type="submit" class="inline-flex items-center gap-1.5 px-4 h-7 bg-gradient-to-b from-orange-500 via-orange-550 to-orange-600 dark:from-orange-600 dark:via-orange-650 dark:to-orange-700 text-white text-[11px] font-medium rounded-md border border-orange-600 dark:border-orange-700 border-t-orange-400/30 dark:border-t-orange-500/40 shadow-[0_2px_4px_rgba(234,88,12,0.2),0_1px_0_rgba(0,0,0,0.05),inset_0_1px_0_rgba(255,255,255,0.25)] transition-all duration-75 hover:from-orange-450 hover:to-orange-550 hover:brightness-[1.02] hover:-translate-y-[0.5px] active:translate-y-[1.5px] active:shadow-[inset_0_1.5px_3px_rgba(0,0,0,0.25)] cursor-pointer select-none">
+        <svg class="size-3 text-orange-50" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
+        Create New Batch
+      </button>
+    </div>
+
+  </form>
+</div>
+
+<div id="batchProgressPanel" class="hidden fixed bottom-4 right-4 z-[10000] rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-4" role="status" aria-live="polite" aria-atomic="true">
+  <div class="flex items-start gap-3">
+    <svg id="batchProgressSpinner" class="mt-0.5 size-4 shrink-0 text-orange-500" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-hidden="true">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v3m0 12v3m9-9h-3M6 12H3m15.364-6.364-2.121 2.121M7.757 16.243l-2.121 2.121m12.728 0-2.121-2.121M7.757 7.757 5.636 5.636"/>
+    </svg>
+    <svg id="batchProgressCompleteIcon" class="mt-0.5 hidden size-4 shrink-0 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-hidden="true">
+      <path stroke-linecap="round" stroke-linejoin="round" d="m5 12.5 4.5 4.5L19 7"/>
+    </svg>
+    <div class="min-w-0 flex-1">
+      <div id="batchProgressTitle" class="truncate text-xs font-semibold text-zinc-900 dark:text-white">Loading batch form</div>
+      <div id="batchProgressDetail" class="mt-0.5 truncate text-[11px] text-zinc-500 dark:text-zinc-400">Preparing form controls…</div>
+      <div class="mt-2 h-1.5 overflow-hidden rounded-sm bg-zinc-100 dark:bg-zinc-800" role="progressbar" aria-label="Task progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div id="batchProgressBar" class="h-full rounded-sm bg-orange-500"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  const progressPanel = document.getElementById('batchProgressPanel');
+  const progressTitle = document.getElementById('batchProgressTitle');
+  const progressDetail = document.getElementById('batchProgressDetail');
+  const progressBar = document.getElementById('batchProgressBar');
+  const progressBarTrack = progressBar?.parentElement;
+  const progressSpinner = document.getElementById('batchProgressSpinner');
+  const progressCompleteIcon = document.getElementById('batchProgressCompleteIcon');
+  let progressHideTimer;
+  let progressInitTimer;
+  let progressOperationActive = false;
+
+  function setProgressTask(title, detail, percent = 0) {
+    clearTimeout(progressHideTimer);
+    clearTimeout(progressInitTimer);
+    if (!progressPanel || !progressBar || !progressBarTrack) return;
+    progressTitle.textContent = title;
+    progressDetail.textContent = detail;
+    progressBar.style.width = `${Math.min(100, Math.max(0, percent))}%`;
+    progressBarTrack.setAttribute('aria-valuenow', String(Math.min(100, Math.max(0, percent))));
+    progressBar.classList.remove('bg-emerald-500');
+    progressBar.classList.add('bg-orange-500');
+    progressSpinner?.classList.remove('hidden');
+    progressCompleteIcon?.classList.add('hidden');
+    progressPanel.classList.remove('hidden');
+  }
+
+  function updateProgress(percent, detail) {
+    if (!progressBar || !progressBarTrack) return;
+    const boundedPercent = Math.min(100, Math.max(0, percent));
+    progressBar.style.width = `${boundedPercent}%`;
+    progressBarTrack.setAttribute('aria-valuenow', String(boundedPercent));
+    if (detail && progressDetail) progressDetail.textContent = detail;
+  }
+
+  function finishProgress(detail) {
+    if (!progressBar || !progressBarTrack) return;
+    updateProgress(100, detail);
+    progressBar.classList.remove('bg-orange-500');
+    progressBar.classList.add('bg-emerald-500');
+    progressSpinner?.classList.add('hidden');
+    progressCompleteIcon?.classList.remove('hidden');
+    progressHideTimer = setTimeout(() => progressPanel?.classList.add('hidden'), 1400);
+  }
+
+  function failProgress(detail) {
+    if (!progressDetail || !progressBar) return;
+    progressDetail.textContent = detail;
+    progressBar.classList.remove('bg-orange-500', 'bg-emerald-500');
+    progressBar.classList.add('bg-red-500');
+    progressSpinner?.classList.add('hidden');
+    progressCompleteIcon?.classList.add('hidden');
+    progressHideTimer = setTimeout(() => progressPanel?.classList.add('hidden'), 5000);
+  }
+
+  async function runProgressOperation(title, detail, work, completionDetail) {
+    if (progressOperationActive) return false;
+    progressOperationActive = true;
+    setProgressTask(title, detail, 12);
+    try {
+      await new Promise(resolve => requestAnimationFrame(resolve));
+      await work((percent, stageDetail) => updateProgress(percent, stageDetail));
+      finishProgress(completionDetail);
+      return true;
+    } catch (error) {
+      console.error(`${title} failed:`, error);
+      failProgress(error.message || `${title} failed. Please try again.`);
+      return false;
+    } finally {
+      progressOperationActive = false;
+    }
+  }
+
+  setProgressTask('Loading batch form', 'Preparing form controls…', 15);
+
+  // ═══════════════════════════════════════════════
+  //  SUPPORTING DOCUMENTS UPLOAD WITH LABELS
+  // ═══════════════════════════════════════════════
+  const docDropZone = document.getElementById('docDropZone');
+  const docInput = document.getElementById('docInput');
+  const docFileList = document.getElementById('docFileList');
+  const docFileCount = document.getElementById('docFileCount');
+  const docFilesContainer = document.getElementById('docFilesContainer');
+  const docFilesScroll = document.getElementById('docFilesScroll');
+  let uploadedDocs = [];
+
+  docDropZone.addEventListener('click', () => docInput.click());
+
+  docDropZone.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    docDropZone.style.borderColor = '#fb7185';
+    docDropZone.style.backgroundColor = 'rgba(255,241,242,0.3)';
+  });
+
+  docDropZone.addEventListener('dragleave', () => {
+    docDropZone.style.borderColor = '';
+    docDropZone.style.backgroundColor = '';
+  });
+
+  docDropZone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    docDropZone.style.borderColor = '';
+    docDropZone.style.backgroundColor = '';
+    handleDocFiles(e.dataTransfer.files);
+  });
+
+  docInput.addEventListener('change', function() {
+    handleDocFiles(this.files);
+  });
+
+  function getFileIcon(ext) {
+    const icons = {
+      pdf: '<svg class="size-3.5 text-red-500" fill="currentColor" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z"/></svg>',
+      doc: '<svg class="size-3.5 text-blue-500" fill="currentColor" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z"/></svg>',
+      docx: '<svg class="size-3.5 text-blue-500" fill="currentColor" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z"/></svg>',
+      xls: '<svg class="size-3.5 text-green-500" fill="currentColor" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z"/></svg>',
+      xlsx: '<svg class="size-3.5 text-green-500" fill="currentColor" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z"/></svg>',
+      csv: '<svg class="size-3.5 text-emerald-500" fill="currentColor" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z"/></svg>',
+      jpg: '<svg class="size-3.5 text-purple-500" fill="currentColor" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/></svg>',
+      jpeg: '<svg class="size-3.5 text-purple-500" fill="currentColor" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/></svg>',
+      png: '<svg class="size-3.5 text-purple-500" fill="currentColor" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/></svg>',
+      ppt: '<svg class="size-3.5 text-orange-500" fill="currentColor" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z"/></svg>',
+      pptx: '<svg class="size-3.5 text-orange-500" fill="currentColor" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z"/></svg>',
+      txt: '<svg class="size-3.5 text-zinc-500" fill="currentColor" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z"/></svg>',
+      rtf: '<svg class="size-3.5 text-zinc-500" fill="currentColor" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z"/></svg>',
+    };
+    return icons[ext] || '<svg class="size-3.5 text-zinc-400" fill="currentColor" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6z"/></svg>';
+  }
+
+  function formatFileSize(bytes) {
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';
+    return (bytes / 1048576).toFixed(1) + ' MB';
+  }
+
+  async function handleDocFiles(files) {
+    const selectedFiles = Array.from(files);
+    if (!selectedFiles.length) return;
+    await runProgressOperation(
+      'Preparing supporting documents',
+      `Adding ${selectedFiles.length} selected file${selectedFiles.length === 1 ? '' : 's'}…`,
+      async update => {
+        for (const [index, file] of selectedFiles.entries()) {
+          const ext = file.name.split('.').pop().toLowerCase();
+          const defaultLabel = file.name.replace(/\.[^/.]+$/, '').replace(/[_-]/g, ' ').replace(/\s+/g, ' ').trim();
+          uploadedDocs.push({
+            name: file.name,
+            size: file.size,
+            ext: ext,
+            label: defaultLabel,
+            id: Date.now() + Math.random().toString(36).substr(2, 9)
+          });
+          update((index + 1) / selectedFiles.length * 100, `Preparing file ${index + 1} of ${selectedFiles.length}: ${file.name}`);
+          await new Promise(resolve => requestAnimationFrame(resolve));
+        }
+        renderDocFiles();
+      },
+      'Selected documents are ready in this form only; they have not been uploaded.'
+    );
+  }
+
+  window.updateDocLabel = function(docId, newLabel) {
+    const doc = uploadedDocs.find(d => d.id === docId);
+    if (doc) {
+      doc.label = newLabel || doc.name.replace(/\.[^/.]+$/, '').replace(/[_-]/g, ' ').trim();
+    }
+  };
+
+  window.removeDoc = function(docId) {
+    runProgressOperation(
+      'Removing supporting document',
+      'Removing the selected file from this form…',
+      async update => {
+        update(55, 'Removing the selected file from this form…');
+        await new Promise(resolve => setTimeout(resolve, 180));
+        uploadedDocs = uploadedDocs.filter(d => d.id !== docId);
+        renderDocFiles();
+      },
+      'Document removed from this form; no server file was deleted.'
+    );
+  };
+
+  document.getElementById('clearDocsBtn').addEventListener('click', () => {
+    runProgressOperation(
+      'Clearing supporting documents',
+      'Removing attached files from this form…',
+      async update => {
+        update(45, `Removing ${uploadedDocs.length} attached file${uploadedDocs.length === 1 ? '' : 's'}…`);
+        await new Promise(resolve => setTimeout(resolve, 180));
+        uploadedDocs = [];
+        renderDocFiles();
+      },
+      'Supporting documents cleared from this form; no server files were deleted.'
+    );
+  });
+
+  function renderDocFiles() {
+    if (uploadedDocs.length === 0) {
+      docFileList.classList.add('hidden');
+      return;
+    }
+    docFileList.classList.remove('hidden');
+    docFileCount.textContent = uploadedDocs.length + ' file' + (uploadedDocs.length > 1 ? 's' : '');
+    
+    docFilesContainer.innerHTML = uploadedDocs.map((doc, i) => `
+      <div class="flex flex-col gap-2 p-3 rounded-lg bg-zinc-50 dark:bg-zinc-800/50 border border-zinc-100 dark:border-zinc-800 group/doc transition-all">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2.5 min-w-0 flex-1">
+            <div class="size-7 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 flex items-center justify-center shrink-0">
+              ${getFileIcon(doc.ext)}
+            </div>
+            <div class="truncate flex-1">
+              <div class="text-[11px] font-medium text-zinc-700 dark:text-zinc-300 truncate">${doc.name}</div>
+              <div class="text-[9px] text-zinc-400">${doc.ext.toUpperCase()} • ${formatFileSize(doc.size)}</div>
+            </div>
+          </div>
+          <button type="button" class="size-5 rounded text-zinc-300 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/20 flex items-center justify-center opacity-0 group-hover/doc:opacity-100 transition-all ml-2 shrink-0" onclick="removeDoc('${doc.id}')" title="Remove file">
+            <svg class="size-3" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/></svg>
+          </button>
+        </div>
+        <div class="flex items-center gap-2 pl-9">
+          <svg class="size-3 text-zinc-300 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9.568 3H5.25A2.25 2.25 0 0 0 3 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 0 0 5.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 0 0 9.568 3Z"/><path stroke-linecap="round" stroke-linejoin="round" d="M6 6h.008v.008H6V6Z"/></svg>
+          <input 
+            type="text" 
+            value="${doc.label}" 
+            placeholder="Document label (e.g., Invoice, Contract, Report)" 
+            class="flex-1 text-[11px] bg-transparent border-b border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300 placeholder-zinc-300 dark:placeholder-zinc-500 py-1 px-0.5 focus:outline-none focus:border-orange-400/60 transition-colors duration-200"
+            onchange="updateDocLabel('${doc.id}', this.value)"
+            onblur="if(!this.value){ this.value='${doc.label}'; updateDocLabel('${doc.id}', '${doc.label}'); }">
+        </div>
+      </div>
+    `).join('');
+    
+    // Scroll to bottom when new files are added
+    if (docFilesScroll && uploadedDocs.length > 3) {
+      setTimeout(() => {
+        docFilesScroll.scrollTop = docFilesScroll.scrollHeight;
+      }, 100);
+    }
+  }
+
+  // CSV Upload
+  const dropZone = document.getElementById('csvDropZone');
+  const csvInput = document.getElementById('csvInput');
+  const uploadStats = document.getElementById('uploadStats');
+  const clearCsvAction = document.getElementById('clearCsvAction');
+
+  dropZone.addEventListener('click', () => csvInput.click());
+  dropZone.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    dropZone.className = 'border border-dashed border-blue-500 bg-blue-50/10 dark:bg-blue-950/5 rounded-xl p-6 text-center transition-all duration-200 cursor-pointer';
+  });
+  dropZone.addEventListener('dragleave', () => {
+    dropZone.className = 'border border-dashed border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-950/40 rounded-xl p-6 text-center transition-all duration-200 cursor-pointer';
+  });
+  dropZone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dropZone.className = 'border border-dashed border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-950/40 rounded-xl p-6 text-center transition-all duration-200 cursor-pointer';
+    if (/\.(csv|xlsx|xlsm|xltx|xltm)$/i.test(e.dataTransfer.files[0]?.name || '')) handleCSV(e.dataTransfer.files[0]);
+  });
+  csvInput.addEventListener('change', function() {
+    if (this.files[0]) handleCSV(this.files[0]);
+  });
+
+  function handleCSV(file) {
+    if (progressOperationActive) return;
+    progressOperationActive = true;
+    clearCsvAction.classList.add('hidden');
+    uploadStats.classList.add('hidden');
+    setProgressTask('Loading transaction batch', `Reading ${file.name} in this browser…`, 0);
+    const reader = new FileReader();
+    reader.addEventListener('progress', event => {
+      if (event.lengthComputable) {
+        updateProgress(event.loaded / event.total * 100, `Reading ${file.name}: ${Math.round(event.loaded / event.total * 100)}%`);
+      }
+    });
+    reader.addEventListener('load', () => {
+      progressOperationActive = false;
+      clearCsvAction.classList.remove('hidden');
+      const fileLabel = document.createElement('span');
+      fileLabel.className = 'font-bold text-zinc-900 dark:text-white';
+      fileLabel.textContent = file.name;
+      const message = document.createDocumentFragment();
+      message.append('File loaded: ', fileLabel);
+      const fileMessage = dropZone.querySelector('p');
+      fileMessage.replaceChildren(message);
+      finishProgress(`${file.name} was read locally; it was not uploaded or processed.`);
+    });
+    reader.addEventListener('error', () => {
+      progressOperationActive = false;
+      console.error('Could not read transaction file:', reader.error);
+      failProgress(`Could not read ${file.name}. Please choose the file again.`);
+    });
+    reader.addEventListener('abort', () => {
+      progressOperationActive = false;
+      failProgress(`Reading ${file.name} was cancelled.`);
+    });
+    reader.readAsArrayBuffer(file);
+  }
+
+  document.getElementById('clearCsvBtn').addEventListener('click', async () => {
+    if (progressOperationActive) return;
+    const cleared = await runProgressOperation(
+      'Clearing transaction batch',
+      'Removing the selected transaction file from this form…',
+      async update => {
+        update(45, 'Clearing the selected transaction file…');
+        await new Promise(resolve => setTimeout(resolve, 180));
+        csvInput.value = '';
+        uploadStats.classList.add('hidden');
+        clearCsvAction.classList.add('hidden');
+        const message = document.createDocumentFragment();
+        message.append('Drop your CSV file here or ');
+        const browseLabel = document.createElement('span');
+        browseLabel.className = 'text-blue-500 font-semibold';
+        browseLabel.textContent = 'browse';
+        message.append(browseLabel);
+        dropZone.querySelector('p').replaceChildren(message);
+        update(100, 'Transaction file cleared from this form.');
+      },
+      'Transaction file cleared from this form; no server data was deleted.'
+    );
+    if (cleared) showDemoNotice('Transaction file cleared');
+  });
+
+  // Approval Groups
+  const authContainer = document.getElementById('authGroupsContainer');
+  let groupCounter = 2;
+
+  document.getElementById('addAuthGroup').addEventListener('click', () => {
+    groupCounter++;
+    const g = document.createElement('div');
+    g.className = 'border border-zinc-200 dark:border-zinc-800 rounded-xl p-4 bg-zinc-50/30 dark:bg-zinc-900/30 flex flex-col justify-between auth-group group/card transition-all opacity-0 scale-95 duration-200';
+    g.setAttribute('data-group', groupCounter);
+    g.innerHTML = '<div><div class="flex items-start justify-between mb-3"><div class="flex items-center gap-2.5"><div class="size-6 rounded-md bg-zinc-900 dark:bg-zinc-800 text-white dark:text-zinc-300 flex items-center justify-center text-[10px] font-bold shrink-0 shadow-sm">' + groupCounter + '</div><div><input type="text" value="New Group" class="text-xs font-semibold text-zinc-900 dark:text-white bg-transparent border-none focus:outline-none focus:ring-0 p-0 w-36" placeholder="Group name"><div class="text-[10px] text-zinc-400 flex items-center gap-1 mt-0.5"><span>Required approvals:</span><input type="number" value="1" min="1" max="5" class="w-8 text-center text-[10px] font-bold bg-white dark:bg-zinc-800 rounded border border-zinc-200 dark:border-zinc-700 p-0 focus:outline-none focus:ring-1 focus:ring-zinc-400"></div></div></div><button type="button" class="size-5 rounded-md text-zinc-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/20 flex items-center justify-center remove-group" title="Remove group"><svg class="size-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.34 9m-4.72 0-.34-9m9.96-3.2s-1-.38-2.67-.34a48.474 48.474 0 0 0-5.54 0C7.1 2.924 6.1 4 6.1 5.39v1.07l-1.19.03a.75.75 0 0 0-.01 1.5l1.01-.03 1.15 13.07c.105 1.196 1.002 2.131 2.207 2.131h6.01c1.205 0 2.102-.935 2.207-2.131l1.15-13.07 1.01.03a.75.75 0 1 0 .01-1.5l-1.19-.03V5.39c0-1.39-1.01-2.466-2.41-2.625ZM10.5 8.25h3v11.25h-3V8.25Z"/></svg></button></div><div class="space-y-2 mt-4 pt-3 border-t border-zinc-100 dark:border-zinc-800/80" data-members></div></div><button type="button" class="mt-4 inline-flex items-center gap-1 text-[11px] text-violet-600 dark:text-violet-400 hover:text-violet-700 font-medium transition-colors add-member"><svg class="size-3" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>Add Person</button>';
+    authContainer.appendChild(g);
+    setTimeout(() => g.classList.remove('opacity-0', 'scale-95'), 5);
+    bindGroupEvents(g);
+  });
+
+  function runRemovalProgress(title, detail, removeElement, completionDetail) {
+    return runProgressOperation(
+      title,
+      detail,
+      async update => {
+        update(55, detail);
+        await new Promise(resolve => setTimeout(resolve, 180));
+        removeElement();
+      },
+      completionDetail
+    );
+  }
+
+  function bindGroupEvents(group) {
+    group.querySelector('.remove-group')?.addEventListener('click', async () => {
+      await runRemovalProgress(
+        'Deleting approval group',
+        'Removing this group from the form…',
+        () => {
+          group.classList.add('opacity-0', 'scale-95');
+          group.remove();
+        },
+        'Approval group removed from this form; no server data was deleted.'
+      );
+    });
+    group.querySelector('.add-member')?.addEventListener('click', () => {
+      const mc = group.querySelector('[data-members]');
+      const m = document.createElement('div');
+      m.className = 'flex items-center justify-between p-1.5 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-100 dark:border-zinc-800 group/member transition-all opacity-0 translate-x-2';
+      m.setAttribute('data-member', '');
+      m.innerHTML = '<div class="flex items-center gap-2.5 min-w-0 flex-1"><div class="size-6 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 flex items-center justify-center text-[10px] font-bold shrink-0">??</div><div class="flex-1 min-w-0 pr-2"><select class="text-xs font-medium text-zinc-800 dark:text-white bg-transparent border-none p-0 w-full focus:outline-none focus:ring-0 cursor-pointer"><option value="">Select person...</option><option value="JM">John Manda - Finance Manager</option><option value="SK">Sarah Khumbo - Senior Accountant</option><option value="WC">Wakisa Chihana - CEO</option><option value="TK">Thoko Kamanga - Procurement Officer</option></select></div></div><button type="button" class="size-4 text-zinc-300 hover:text-red-500 transition-all remove-member"><svg class="size-3" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/></svg></button>';
+      mc.appendChild(m);
+      setTimeout(() => m.classList.remove('opacity-0', 'translate-x-2'), 10);
+      const select = m.querySelector('select');
+      select.addEventListener('change', function() {
+        const av = m.querySelector('.size-6');
+        if (this.value) { av.textContent = this.value; av.className = 'size-6 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 flex items-center justify-center text-[10px] font-semibold shrink-0'; }
+        else { av.textContent = '??'; av.className = 'size-6 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 flex items-center justify-center text-[10px] font-bold shrink-0'; }
+      });
+      m.querySelector('.remove-member').addEventListener('click', async () => {
+        await runRemovalProgress(
+          'Deleting approver',
+          'Removing this approver from the form…',
+          () => {
+            m.classList.add('opacity-0', 'translate-x-2');
+            m.remove();
+          },
+          'Approver removed from this form; no server data was deleted.'
+        );
+      });
+    });
+    group.querySelectorAll('.remove-member').forEach(b => {
+      b.addEventListener('click', async () => {
+        const member = b.closest('[data-member]');
+        if (!member) return;
+        await runRemovalProgress(
+          'Deleting approver',
+          'Removing this approver from the form…',
+          () => {
+            member.classList.add('opacity-0', 'translate-x-2');
+            member.remove();
+          },
+          'Approver removed from this form; no server data was deleted.'
+        );
+      });
+    });
+  }
+  document.querySelectorAll('.auth-group').forEach(g => bindGroupEvents(g));
+
+  // Toast
+  async function runFormProgress(title) {
+    return runProgressOperation(
+      title,
+      'Checking details and preparing the selected files…',
+      async update => {
+        const steps = [
+          ['Checking batch details', 'Reviewing the entered information…'],
+          ['Preparing selected files', 'Preparing the selected transaction and supporting files…'],
+          ['Finishing the form', 'Completing the visual progress demo…'],
+        ];
+        for (let index = 0; index < steps.length; index++) {
+          update((index + 1) / steps.length * 100, steps[index][1]);
+          await new Promise(resolve => setTimeout(resolve, 450));
+        }
+      },
+      'Demo complete. No batch was saved or uploaded.'
+    );
+  }
+
+  function showDemoNotice(title) {
+    const toast = document.createElement('div');
+    toast.className = 'fixed bottom-5 right-5 bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 rounded-xl shadow-xl p-4 z-50 flex items-center gap-3 border border-zinc-800 dark:border-zinc-200';
+    toast.style.animation = 'toastUp 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards';
+    const noticeIcon = document.createElement('span');
+    noticeIcon.className = 'size-6 rounded-full bg-amber-500/20 text-amber-500 flex items-center justify-center shrink-0';
+    noticeIcon.innerHTML = '<svg class="size-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4m0 4h.01M10.3 3.86 2.8 17a2 2 0 0 0 1.74 3h14.92a2 2 0 0 0 1.74-3l-7.46-13.14a2 2 0 0 0-3.44 0Z"/></svg>';
+    const noticeTitle = document.createElement('div');
+    noticeTitle.className = 'text-xs font-semibold tracking-tight';
+    noticeTitle.textContent = title;
+    const noticeDetail = document.createElement('div');
+    noticeDetail.className = 'text-[11px] opacity-70';
+    noticeDetail.textContent = 'Demo only — no server data was changed.';
+    const noticeText = document.createElement('div');
+    noticeText.append(noticeTitle, noticeDetail);
+    toast.append(noticeIcon, noticeText);
+    document.body.appendChild(toast);
+    setTimeout(() => { toast.className += ' opacity-0 translate-y-2 transition-all duration-300'; setTimeout(() => toast.remove(), 300); }, 4000);
+  }
+
+  document.getElementById('batchForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    const submitButton = this.querySelector('button[type="submit"]');
+    if (progressOperationActive) return;
+    if (submitButton) submitButton.disabled = true;
+    if (await runFormProgress('Creating batch')) showDemoNotice('Batch progress demo complete');
+    if (submitButton) submitButton.disabled = false;
+  });
+  document.getElementById('draftBtn').addEventListener('click', async function() {
+    if (progressOperationActive) return;
+    this.disabled = true;
+    if (await runFormProgress('Saving draft')) showDemoNotice('Draft progress demo complete');
+    this.disabled = false;
+  });
+
+  updateProgress(85, 'Finishing form setup…');
+  progressInitTimer = setTimeout(() => finishProgress('Batch form is ready.'), 180);
+
+});
+</script>
+
+{% endblock %}

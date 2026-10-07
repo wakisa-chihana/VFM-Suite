@@ -46,6 +46,10 @@
   from { width: 100%; }
   to { width: 0%; }
 }
+@keyframes cbpProgressIndeterminate {
+  0% { transform: translateX(-120%); }
+  100% { transform: translateX(320%); }
+}
 @keyframes approveRingPulse {
   0% { transform: scale(0.82); opacity: .85; }
   70% { transform: scale(1.28); opacity: 0; }
@@ -1201,7 +1205,7 @@
 .toast-close { flex-shrink: 0; width: 20px; height: 20px; background: transparent; border: none; cursor: pointer; color: #9ca3af; display: flex; align-items: center; justify-content: center; border-radius: 4px; transition: all 0.1s; }
 .toast-close:hover { background: #f4f4f5; color: #3f3f46; }
 .dark .toast-close:hover { background: #3f3f46; color: #e4e4e7; }
-.toast-progress { height: 3px; width: 100%; background: #e4e4e7; }
+.toast-progress { height: 3px; width: 100%; overflow: hidden; background: #e4e4e7; }
 .dark .toast-progress { background: #3f3f46; }
 .toast-progress-bar { height: 100%; width: 100%; background: #ea580c; animation: progress-shrink 4s linear forwards; }
 .toast-success .toast-icon { background: #dcfce7; color: #16a34a; }
@@ -1213,6 +1217,52 @@
 .dark .toast-warning .toast-icon { background: #78350f; color: #fbbf24; }
 .dark .toast-info .toast-icon { background: #1e3a8a; color: #60a5fa; }
 .toast-loading .toast-icon svg { animation: approveRingPulse .8s linear infinite; }
+.toast-operation-progress {
+  min-width: 300px;
+  max-width: min(420px, calc(100vw - 32px));
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.16);
+}
+.dark .toast-operation-progress {
+  background: #18181b;
+  border-color: #52525b;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+}
+.toast-operation-progress .toast-content {
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+}
+.toast-operation-progress .toast-icon {
+  width: 18px;
+  height: 18px;
+  border-radius: 3px;
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+.dark .toast-operation-progress .toast-icon {
+  background: #1e3a8a;
+  color: #bfdbfe;
+}
+.toast-operation-progress .toast-icon svg {
+  animation: spin 0.9s linear infinite;
+}
+.toast-operation-progress .toast-message {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.toast-operation-progress .toast-progress {
+  height: 3px;
+  background: #e2e8f0;
+}
+.dark .toast-operation-progress .toast-progress { background: #3f3f46; }
+.toast-operation-progress .toast-progress-bar { background: #2563eb; }
+@media (max-width: 480px) {
+  #toast-container { right: 12px; bottom: 12px; left: 12px; }
+  .toast-operation-progress { min-width: 0; max-width: none; }
+}
 
 /* ═══════════════════════════════════════════════════════════════════
    SCROLLBARS
@@ -1730,6 +1780,26 @@ async function parseJsonResponse(response) {
   }
 }
 
+function postFormWithUploadProgress(url, formData, headers, onProgress) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', url);
+    Object.entries(headers || {}).forEach(([name, value]) => xhr.setRequestHeader(name, value));
+    xhr.upload.addEventListener('progress', event => {
+      if (event.lengthComputable) onProgress?.(event.loaded, event.total);
+    });
+    xhr.upload.addEventListener('load', () => onProgress?.(1, 1, true));
+    xhr.addEventListener('load', () => resolve({
+      ok: xhr.status >= 200 && xhr.status < 300,
+      status: xhr.status,
+      text: async () => xhr.responseText,
+    }));
+    xhr.addEventListener('error', () => reject(new Error('Network error while uploading the file.')));
+    xhr.addEventListener('abort', () => reject(new Error('File upload was cancelled.')));
+    xhr.send(formData);
+  });
+}
+
 function getRequestErrorMessage(error, fallback) {
   const message = error?.message;
   if (message && message !== 'Failed to fetch') return message;
@@ -1761,7 +1831,11 @@ function setSubmitButtonsDisabled(disabled) {
 function showSubmitProgress(triggerButton = null, message = 'Submitting batch… please wait, this may take longer for large batches') {
   activeSubmitButton = triggerButton;
   setSubmitButtonsDisabled(true);
-  submitProgressToast = showToast(message, 'loading', { persist: true });
+  submitProgressToast = showToast(message, 'loading', { persist: true, className: 'toast-operation-progress' });
+  const progressBar = submitProgressToast?.querySelector('.toast-progress-bar');
+  if (progressBar) {
+    progressBar.style.cssText = 'width:35%;animation:cbpProgressIndeterminate 1.3s ease-in-out infinite;background:#2563eb;';
+  }
 
   const overlay = document.createElement('div');
   overlay.id = 'submitBlockOverlay';
@@ -1805,7 +1879,7 @@ function showToast(message, type = 'success', options = {}) {
   if (!toastContainer) return null;
 
   const toast = document.createElement('div');
-  toast.className = `toast toast-${type}`;
+  toast.className = `toast toast-${type}${options.className ? ` ${options.className}` : ''}`;
 
   let iconSvg = '';
   if (type === 'success') iconSvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>';
@@ -1840,6 +1914,30 @@ function showToast(message, type = 'success', options = {}) {
   }
 
   return toast;
+}
+
+function showOperationProgress(message) {
+  const toast = showToast(message, 'loading', { persist: true, className: 'toast-operation-progress' });
+  const progressBar = toast?.querySelector('.toast-progress-bar');
+  if (progressBar) {
+    progressBar.style.cssText = 'width:35%;animation:cbpProgressIndeterminate 1.3s ease-in-out infinite;background:#2563eb;';
+  }
+  return toast;
+}
+
+function updateOperationProgress(toast, message, percent = null) {
+  if (!toast?.isConnected) return;
+  const messageEl = toast.querySelector('.toast-message');
+  const progressBar = toast.querySelector('.toast-progress-bar');
+  if (messageEl) messageEl.textContent = message;
+  if (!progressBar) return;
+  if (Number.isFinite(percent)) {
+    progressBar.style.animation = 'none';
+    progressBar.style.transition = 'width 150ms linear';
+    progressBar.style.width = `${Math.max(0, Math.min(100, percent))}%`;
+  } else {
+    progressBar.style.cssText = 'width:35%;animation:cbpProgressIndeterminate 1.3s ease-in-out infinite;background:#2563eb;';
+  }
 }
 
 // ── Confirmation Modal ──
@@ -2728,13 +2826,22 @@ async function uploadDocFilesInternal(files) {
     formData.append('file', file);
     const defaultLabel = file.name.replace(/\.[^/.]+$/, '').replace(/[_-]/g, ' ');
     formData.append('label', defaultLabel);
+    const progressToast = showOperationProgress(`Uploading ${file.name}…`);
 
     try {
-      const response = await fetch(UPLOAD_DOC_URL, {
-        method: 'POST',
-        body: formData,
-        headers: { 'X-CSRFToken': csrftoken },
-      });
+      const response = await postFormWithUploadProgress(
+        UPLOAD_DOC_URL,
+        formData,
+        { 'X-CSRFToken': csrftoken },
+        (loaded, total, complete) => {
+          if (complete) {
+            updateOperationProgress(progressToast, `${file.name} uploaded; processing…`, 100);
+          } else {
+            const percent = Math.round((loaded / total) * 100);
+            updateOperationProgress(progressToast, `Uploading ${file.name}… ${percent}%`, percent);
+          }
+        }
+      );
 
       const data = await parseJsonResponse(response);
 
@@ -2754,6 +2861,8 @@ async function uploadDocFilesInternal(files) {
     } catch (error) {
       console.error('Upload error:', error);
       showToast(getRequestErrorMessage(error, `Failed to upload ${file.name}. Please try again.`), 'error');
+    } finally {
+      progressToast?.remove();
     }
   }
 }
@@ -2765,6 +2874,7 @@ window.removeDoc = async function (docId) {
   const originalBtnHTML = rmBtn ? rmBtn.innerHTML : '';
   if (itemEl) { itemEl.style.opacity = '0.5'; itemEl.style.pointerEvents = 'none'; }
   if (rmBtn) rmBtn.innerHTML = SPINNER_SVG;
+  const progressToast = showOperationProgress('Removing supporting document…');
 
   try {
     const response = await fetch(REMOVE_DOC_URL, {
@@ -2789,6 +2899,8 @@ window.removeDoc = async function (docId) {
     if (itemEl) { itemEl.style.opacity = ''; itemEl.style.pointerEvents = ''; }
     if (rmBtn) rmBtn.innerHTML = originalBtnHTML;
     showToast(getRequestErrorMessage(error, 'Failed to remove document. Please try again.'), 'error');
+  } finally {
+    progressToast?.remove();
   }
 };
 
@@ -3024,17 +3136,26 @@ async function handleCSV(file) {
   const originalCsvLabelHTML = document.getElementById('csvDropLabel').innerHTML;
   document.getElementById('csvDropLabel').innerHTML =
     '<svg class="cbp-spin" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10" opacity="0.25"/><path d="M12 2a10 10 0 0 1 10 10" stroke-linecap="round"/></svg> Processing transactions… this can take a moment for large files';
+  const progressToast = showOperationProgress(`Uploading ${file.name}…`);
 
   const formData = new FormData();
   formData.append('csv_file', file);
   formData.append('payment_type', document.getElementById('paymentType')?.value || '');
 
   try {
-    const response = await fetch(UPLOAD_CSV_URL, {
-      method: 'POST',
-      body: formData,
-      headers: { 'X-CSRFToken': csrftoken },
-    });
+    const response = await postFormWithUploadProgress(
+      UPLOAD_CSV_URL,
+      formData,
+      { 'X-CSRFToken': csrftoken },
+      (loaded, total, complete) => {
+        if (complete) {
+          updateOperationProgress(progressToast, 'Upload complete; validating transactions…', 100);
+        } else {
+          const percent = Math.round((loaded / total) * 100);
+          updateOperationProgress(progressToast, `Uploading ${file.name}… ${percent}%`, percent);
+        }
+      }
+    );
 
     const data = await parseJsonResponse(response);
 
@@ -3056,6 +3177,7 @@ async function handleCSV(file) {
     showToast(getRequestErrorMessage(error, 'Error uploading Excel template. Please try again.'), 'error');
     document.getElementById('csvDropLabel').innerHTML = originalCsvLabelHTML;
   } finally {
+    progressToast?.remove();
     csvDropZone.style.pointerEvents = '';
     csvDropZone.style.opacity = '';
   }
@@ -3601,7 +3723,7 @@ function trackFormChanges() {
 // ── Initialization ──
 async function initialize() {
   console.log('Initializing batch form...');
-  const initToast = showToast('Loading batch…', 'loading', { persist: true });
+  const initToast = showOperationProgress('Loading batch…');
 
   await loadApproversFromDB();
 
@@ -3719,11 +3841,15 @@ document.getElementById('draftBtn')?.addEventListener('click', async function (e
   const originalHTML = this.innerHTML;
   this.disabled = true;
   this.innerHTML = '<svg class="cbp-spin" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg> Saving…';
-
-  const saved = await saveDraftToDatabase(false);
-
-  this.disabled = false;
-  this.innerHTML = originalHTML;
+  const progressToast = showOperationProgress('Saving draft…');
+  let saved = false;
+  try {
+    saved = await saveDraftToDatabase(false);
+  } finally {
+    progressToast?.remove();
+    this.disabled = false;
+    this.innerHTML = originalHTML;
+  }
 
   if (saved) {
     showToast('Draft saved successfully');
