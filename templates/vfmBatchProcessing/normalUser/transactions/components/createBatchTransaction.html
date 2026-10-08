@@ -1294,6 +1294,7 @@
 }
 .cbp-invalid-name-dialog .cbp-modal-footer {
   flex: 0 0 auto;
+  flex-wrap: wrap;
   gap: 8px;
   padding: 10px 12px;
   border-top: 1px solid #e5e7eb;
@@ -1307,6 +1308,9 @@
   font-weight: 600;
   box-shadow: 0 1.5px 2px rgba(0, 0, 0, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.7);
   transition: all 0.12s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.cbp-invalid-name-dialog .cbp-modal-btn svg {
+  flex: 0 0 auto;
 }
 .cbp-invalid-name-dialog .cbp-invalid-name-auto {
   margin-right: auto;
@@ -1339,7 +1343,9 @@
   border-color: #9a3412;
 }
 .cbp-invalid-name-dialog .cbp-invalid-name-footer-note {
-  white-space: nowrap;
+  flex: 1 0 100%;
+  margin-right: 0;
+  white-space: normal;
 }
 .cbp-invalid-name-dialog .cbp-invalid-name-review {
   max-height: min(300px, 38vh);
@@ -1508,10 +1514,6 @@
     padding: 12px;
   }
   .cbp-invalid-name-dialog .cbp-modal-footer {
-    flex-wrap: wrap;
-  }
-  .cbp-invalid-name-dialog .cbp-invalid-name-footer-note {
-    width: 100%;
     margin-bottom: 2px;
   }
   .cbp-invalid-name-dialog .cbp-modal-btn {
@@ -1831,10 +1833,11 @@
             </div>
             <button type="button" id="addManualTransactionBtn" class="cbp-btn cbp-btn-orange">Add Row</button>
           </div>
-          <div id="manualTransactionErrors" style="display:none;font-size:11px;color:#c02020;margin-bottom:8px;padding:6px 10px;background:#fff5f5;border:1px solid #fca5a5;border-radius:6px;"></div>
+          <div id="manualTransactionErrors" style="display:none;max-height:110px;overflow-y:auto;overscroll-behavior:contain;font-size:11px;line-height:1.45;color:#c02020;margin-bottom:8px;padding:6px 10px;background:#fff5f5;border:1px solid #fca5a5;border-radius:6px;scrollbar-gutter:stable;"></div>
           <div id="manualTransactionsContainer">
             <div id="transactionReviewEmptyState" class="vfm-reversal-review-empty">
-              Upload a template or add transactions manually. Transactions will appear here for review.
+              <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 16.5V4.75m0 0 4 4m-4-4-4 4M5.25 14.5v3.75A2.25 2.25 0 0 0 7.5 20.5h9a2.25 2.25 0 0 0 2.25-2.25V14.5"/></svg>
+              <span id="transactionReviewEmptyStateText">Upload a template or add transactions manually. Transactions will appear here for review.</span>
             </div>
             <div id="transactionReviewTableWrap" class="cbp-manual-tbl-wrap cbp-scroll hidden">
               <table class="cbp-manual-tbl">
@@ -2077,6 +2080,7 @@ function promptForInvalidTransactionNames() {
     const review = document.getElementById('invalidBatchNameModalReview');
     const editor = document.getElementById('invalidBatchNameModalEditor');
     const rowLabel = document.getElementById('invalidBatchNameModalRow');
+    const okIcon = document.getElementById('batchNameEditModalOkIcon');
     if (!overlay || !modalInput || !okButton || !laterButton || !closeButton || !autoButton || !review || !editor) {
       showToast('The invalid account name editor could not be opened. Please correct the transaction manually.', 'error');
       resolve();
@@ -2094,7 +2098,10 @@ function promptForInvalidTransactionNames() {
       editor.hidden = false;
       review.hidden = true;
       laterButton.hidden = true;
-      okButton.textContent = 'OK';
+      okButton.querySelector('span:last-child').textContent = 'OK';
+      if (okIcon) {
+        okIcon.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" d="m5 12.5 4.5 4.5L19.5 7"/>';
+      }
     };
 
     const close = () => {
@@ -2215,7 +2222,10 @@ function promptForInvalidTransactionNames() {
     editor.hidden = true;
     laterButton.hidden = false;
     autoButton.hidden = invalidTransactions.length <= 3;
-    okButton.textContent = 'Edit invalid names';
+    okButton.querySelector('span:last-child').textContent = 'Edit names';
+    if (okIcon) {
+      okIcon.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" d="M4.5 16.5V20h3.5L19 9l-3.5-3.5-11 11ZM14 7l3.5 3.5"/><path stroke-linecap="round" d="M5 4h7"/>';
+    }
     overlay.classList.remove('hidden');
     overlay.hidden = false;
     overlay.style.display = 'flex';
@@ -3173,11 +3183,12 @@ function renderManualTransactions() {
   if (!tbody || !container || !emptyState || !tableWrap || !count) return;
 
   count.textContent = `${draftTransactions.length} transaction${draftTransactions.length !== 1 ? 's' : ''}`;
-  emptyState.textContent = draftTransactions.length > 0
-    ? 'Transactions have been uploaded successfully and are ready for review.'
-    : (reversalBatchSelected
-      ? 'Choose a completed batch to load its reversal transactions for review.'
-      : 'Upload a template or add transactions manually. Transactions will appear here for review.');
+  const emptyStateText = document.getElementById('transactionReviewEmptyStateText');
+  if (emptyStateText) emptyStateText.textContent = draftTransactions.length > 0
+  ? 'Transactions have been uploaded successfully and are ready for review.'
+  : (reversalBatchSelected
+    ? 'Choose a completed batch to load its reversal transactions for review.'
+    : 'Upload a template or add transactions manually. Transactions will appear here for review.');
 
   if (draftTransactions.length === 0) {
     emptyState.classList.remove('hidden');
@@ -3290,14 +3301,18 @@ function addManualTransaction() {
   if (reference.length > 16) errors.push('Transaction Reference must not exceed 16 characters.');
 
   const amountKey = isNaN(amount) ? '' : amount.toFixed(2);
-  const duplicateRow = draftTransactions.find(txn =>
-    (txn.source_account || '').trim() === source &&
-    (txn.credited_account || '').trim() === beneficiary &&
-    parseFloat(txn.amount || 0).toFixed(2) === amountKey &&
-    (txn.reference || '').trim() === reference
-  );
-  if (duplicateRow) {
-    errors.push('Duplicate transaction detected. This Debit Account, Credit Account, Transaction Amount, and Transaction Reference already exists.');
+  const allowsDuplicateReferences = [ 'batch_payment_voucher', MOBILE_FEE_CHARGES_PAYMENT_TYPE ]
+    .includes(document.getElementById('paymentType')?.value);
+  if (!allowsDuplicateReferences) {
+    const duplicateRow = draftTransactions.find(txn =>
+      (txn.source_account || '').trim() === source &&
+      (txn.credited_account || '').trim() === beneficiary &&
+      parseFloat(txn.amount || 0).toFixed(2) === amountKey &&
+      (txn.reference || '').trim() === reference
+    );
+    if (duplicateRow) {
+      errors.push('Duplicate transaction detected. This Debit Account, Credit Account, Transaction Amount, and Transaction Reference already exists.');
+    }
   }
 
   if (errors.length > 0) {
@@ -4171,7 +4186,8 @@ function validateTransactionsForSubmit() {
     return errors;
   }
 
-  const allowsDuplicateReferences = document.getElementById('paymentType')?.value === 'batch_payment_voucher';
+  const allowsDuplicateReferences = ['batch_payment_voucher', MOBILE_FEE_CHARGES_PAYMENT_TYPE]
+    .includes(document.getElementById('paymentType')?.value);
   const referenceRows = new Map();
   const transactionRows = new Map();
   const accountPattern = /^[A-Za-z0-9]+$/;
