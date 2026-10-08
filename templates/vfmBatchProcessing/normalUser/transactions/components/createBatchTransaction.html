@@ -1206,6 +1206,8 @@
 
 /* Compact Windows-style invalid-name dialog */
 .cbp-invalid-name-dialog {
+  display: flex;
+  flex-direction: column;
   width: 680px;
   max-width: min(680px, calc(100vw - 32px));
   max-height: calc(100vh - 32px);
@@ -1215,11 +1217,12 @@
 }
 .cbp-invalid-name-dialog .cbp-modal-header {
   position: relative;
+  flex: 0 0 auto;
   gap: 10px;
   padding: 14px 16px 12px;
   border-bottom: 1px solid #e5e7eb;
 }
-.cbp-invalid-name-dialog .cbp-modal-header > div:nth-child(2) {
+.cbp-invalid-name-dialog .cbp-modal-header > div:first-child {
   min-width: 0;
   padding-right: 28px;
 }
@@ -1254,10 +1257,13 @@
   border-radius: 4px;
 }
 .cbp-invalid-name-dialog .cbp-modal-body {
+  min-height: 0;
+  flex: 1 1 auto;
   padding: 12px 16px 4px;
   overflow: auto;
 }
 .cbp-invalid-name-dialog .cbp-modal-footer {
+  flex: 0 0 auto;
   gap: 8px;
   padding: 12px 16px 14px;
   border-top: 1px solid #e5e7eb;
@@ -1890,6 +1896,8 @@ let isHydrating = false;
 let autosaveTimeout = null;
 let autosaveInFlight = false;
 let pendingAutosave = false;
+let draftRevision = '';
+let draftConflict = false;
 let modalResolve = null;
 let isSubmitting = false;
 let isDeleting = false;
@@ -1989,6 +1997,7 @@ function promptForInvalidTransactionNames() {
 
     const close = () => {
       overlay.hidden = true;
+      overlay.classList.add('hidden');
       overlay.style.display = 'none';
       overlay.setAttribute('aria-hidden', 'true');
       okButton.removeEventListener('click', startEditingOrSave);
@@ -2105,6 +2114,7 @@ function promptForInvalidTransactionNames() {
     laterButton.hidden = false;
     autoButton.hidden = invalidTransactions.length <= 3;
     okButton.textContent = 'Edit invalid names';
+    overlay.classList.remove('hidden');
     overlay.hidden = false;
     overlay.style.display = 'flex';
     overlay.setAttribute('aria-hidden', 'false');
@@ -2822,6 +2832,7 @@ function collectDraftPayload(autosave = true) {
     document_labels: documentLabels,
     ...((autosave && !transactionsDirty) ? {} : { transactions: transactions }),
     autosave: autosave,
+    expected_updated_at: draftRevision || null,
   };
 }
 
@@ -2839,6 +2850,7 @@ function draftPayloadHasMeaningfulContent(payload) {
 
 async function saveDraftToDatabase(autosave = true) {
   if (!BATCH_ID || isHydrating || isSubmitting || isDeleting) return false;
+  if (draftConflict) return false;
   const payload = collectDraftPayload(autosave);
   if (autosave && !draftPayloadHasMeaningfulContent(payload)) {
     clearTimeout(autosaveTimeout);
@@ -2872,7 +2884,24 @@ async function saveDraftToDatabase(autosave = true) {
 
     const data = await parseJsonResponse(response);
 
+    if (response.status === 409 && data.conflict) {
+      draftConflict = true;
+      clearTimeout(autosaveTimeout);
+      pendingAutosave = false;
+      const reloadLatest = window.confirm(
+        'This draft was changed in another browser tab. Reload the latest version and discard the unsaved changes in this tab?'
+      );
+      if (reloadLatest) {
+        draftConflict = false;
+        await loadDraftFromDatabase();
+      } else {
+        showToast('Draft changes are paused to prevent overwriting the other tab. Reload this draft before continuing.', 'error', { persist: true });
+      }
+      return false;
+    }
+
     if (data.success) {
+      draftRevision = data.updated_at || data.data?.updated_at || draftRevision;
       setAutosaveStatus('saved', 'All changes saved');
       setTimeout(() => setAutosaveStatus('hidden'), 2500);
       return true;
@@ -2929,6 +2958,8 @@ async function loadDraftFromDatabase() {
     }
 
     const data = result.data;
+    draftRevision = data.updated_at || '';
+    draftConflict = false;
 
 
     // Populate basic fields

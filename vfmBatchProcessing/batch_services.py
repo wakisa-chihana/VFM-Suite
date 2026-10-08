@@ -48,6 +48,11 @@ import logging
 logger = logging.getLogger(__name__)
 
 
+class DraftConflictError(ValueError):
+    """Raised when a draft save is based on a stale browser revision."""
+
+
+
 def _parse_t24_amount(value) -> Decimal:
     cleaned = str(value or '').replace(',', '').strip()
     if not cleaned:
@@ -788,6 +793,9 @@ def ensure_batch_name_is_final(batch: Batch) -> None:
 @transaction.atomic
 def save_batch_draft(batch: Batch, data: Dict[str, Any], user, *, request=None) -> Batch:
     batch = Batch.objects.select_for_update().get(pk=batch.pk)
+    expected_updated_at = data.get('expected_updated_at')
+    if expected_updated_at and expected_updated_at != batch.updated_at.isoformat():
+        raise DraftConflictError
 
     previous_state = {
         'name': batch.name,

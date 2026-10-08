@@ -1788,6 +1788,14 @@ class BatchDraftSaveView(View):
                 'updated_at': batch.updated_at.isoformat(),
                 'data': batch_services.serialize_batch_draft(batch),
             })
+        except batch_services.DraftConflictError:
+            batch.refresh_from_db()
+            return JsonResponse({
+                'success': False,
+                'conflict': True,
+                'error': 'This draft was changed in another browser tab. Your changes were not saved.',
+                'data': batch_services.serialize_batch_draft(batch),
+            }, status=409)
         except json.JSONDecodeError:
             return JsonResponse({'success': False, 'error': 'Invalid JSON payload'}, status=400)
         except ValueError as e:
