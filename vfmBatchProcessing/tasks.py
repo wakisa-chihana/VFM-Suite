@@ -134,22 +134,30 @@ def mark_batch_pending_retry(batch_id, error_message: str):
 def send_batch_submission_notifications(self, batch_id, similar_batch_ids=None):
     """Send approval and duplicate-warning emails outside the submit request."""
     similar_batch_ids = similar_batch_ids or []
-    batch = (
-        Batch.objects
-        .select_related('created_by')
-        .prefetch_related(
-            Prefetch(
-                'approval_groups',
-                queryset=BatchApprovalGroup.objects.prefetch_related(
-                    Prefetch(
-                        'members',
-                        queryset=BatchApprovalMember.objects.select_related('user'),
-                    )
-                ),
+    try:
+        batch = (
+            Batch.objects
+            .select_related('created_by')
+            .prefetch_related(
+                Prefetch(
+                    'approval_groups',
+                    queryset=BatchApprovalGroup.objects.prefetch_related(
+                        Prefetch(
+                            'members',
+                            queryset=BatchApprovalMember.objects.select_related('user'),
+                        )
+                    ),
+                )
             )
+            .get(pk=batch_id)
         )
-        .get(pk=batch_id)
-    )
+    except Batch.DoesNotExist:
+        logger.warning(
+            'Skipping stale batch notification task for missing batch %s.',
+            batch_id,
+        )
+        return {'approval_emails': 0, 'duplicate_emails': 0, 'stale': True}
+
     similar_batches = []
     if similar_batch_ids:
         existing_by_id = Batch.objects.in_bulk(similar_batch_ids)

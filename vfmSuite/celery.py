@@ -13,9 +13,11 @@ from datetime import datetime
 from pathlib import Path
 
 from celery import Celery
+from dotenv import load_dotenv
 
 DBM_ERRORS = tuple(dbm.error) if isinstance(dbm.error, (tuple, list)) else (dbm.error,)
 
+load_dotenv(Path(__file__).resolve().parent.parent / ".env", override=False)
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'vfmSuite.settings')
 
 from django.conf import settings
