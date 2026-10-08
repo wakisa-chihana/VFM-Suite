@@ -581,20 +581,51 @@ services:
 
 
   # ============================================================
+  # DOCKER SOCKET PROXY
+  #
+  # The only container that touches /var/run/docker.sock for
+  # cleanup. It allows build-cache and image calls only.
+  # Containers, volumes, networks and exec are blocked (403).
+  # ============================================================
+
+  docker-proxy:
+    image: tecnativa/docker-socket-proxy:0.3.0
+
+    container_name: vfm-suite-docker-proxy
+
+    <<: *default-logging
+
+    restart: unless-stopped
+
+    cgroup_parent: vfm.slice
+
+    mem_limit: 64m
+
+    environment:
+      POST: "1"        # needed for the prune calls (they are POSTs)
+      BUILD: "1"       # build cache prune
+      IMAGES: "1"      # image prune
+      SYSTEM: "1"      # docker system df
+      CONTAINERS: "0"
+      VOLUMES: "0"
+      NETWORKS: "0"
+      EXEC: "0"
+      SECRETS: "0"
+      SERVICES: "0"
+      SWARM: "0"
+
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+
+
+  # ============================================================
   # DOCKER CLEANUP
   #
-  # Periodically prunes old Docker build cache on the host to
-  # prevent unbounded disk growth. Requires access to the host
-  # Docker socket since it prunes the host daemon, not itself.
-  #
-  # FIX: removed --filter "until=168h" from the builder prune
-  # command. That filter was matching nothing (confirmed: the
-  # filtered run reclaimed 0B against 12.56GB of eligible cache,
-  # while an unfiltered run on the same data reclaimed 12.95GB),
-  # so the weekly job was running every 7 days and doing
-  # nothing. Since this job already only runs once a week, an
-  # unfiltered prune is a simpler and equally safe policy —
-  # nothing in this stack builds continuously between deploys.
+  # Runs daily at 03:00 (container time = UTC) via busybox crond,
+  # so the schedule does not reset on deploys. Caps build cache
+  # at 5 GB and removes dangling images older than 7 days.
+  # Talks to docker-proxy, never to the raw socket.
+  # Output goes to `docker logs vfm-suite-docker-cleanup`.
   # ============================================================
 
   docker-cleanup:
@@ -608,9 +639,10 @@ services:
 
     cgroup_parent: vfm.slice
 
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock:rw
-      - ./logs/docker-cleanup:/var/log/docker-cleanup
+    mem_limit: 128m
+
+    depends_on:
+      - docker-proxy
 
     entrypoint:
       - /bin/sh
@@ -618,21 +650,20 @@ services:
 
     command:
       - |
-        trap 'exit 0' TERM INT
+        cat > /usr/local/bin/cleanup.sh <<'EOF'
+        #!/bin/sh
+        export DOCKER_HOST=tcp://docker-proxy:2375
+        echo "$$(date): docker cleanup started"
+        docker builder prune -f --keep-storage 5GB
+        docker image prune -f --filter "until=168h"
+        docker system df
+        echo "$$(date): docker cleanup finished"
+        EOF
+        chmod +x /usr/local/bin/cleanup.sh
 
-        while :; do
-          echo "$$(date): Running Docker build cache cleanup..." >> /var/log/docker-cleanup/cleanup.log
+        echo "0 3 * * * /usr/local/bin/cleanup.sh >/proc/1/fd/1 2>&1" > /etc/crontabs/root
 
-          docker builder prune -f >> /var/log/docker-cleanup/cleanup.log 2>&1
-          docker image prune -f >> /var/log/docker-cleanup/cleanup.log 2>&1
-
-          docker system df >> /var/log/docker-cleanup/cleanup.log 2>&1
-          echo "" >> /var/log/docker-cleanup/cleanup.log
-
-          sleep 7d &
-
-          wait $${!}
-        done
+        exec crond -f -l 8 -L /dev/stdout
 
 
 # ============================================================
