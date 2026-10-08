@@ -622,8 +622,8 @@ services:
   # DOCKER CLEANUP
   #
   # Runs daily at 03:00 (container time = UTC) via busybox crond,
-  # so the schedule does not reset on deploys. Caps build cache
-  # at 5 GB and removes dangling images older than 7 days.
+  # so the schedule does not reset on deploys. Removes unused
+  # build cache older than 48h and dangling images older than 7 days.
   # Talks to docker-proxy, never to the raw socket.
   # Output goes to `docker logs vfm-suite-docker-cleanup`.
   # ============================================================
@@ -654,7 +654,10 @@ services:
         #!/bin/sh
         export DOCKER_HOST=tcp://docker-proxy:2375
         echo "$$(date): docker cleanup started"
-        docker builder prune -f --keep-storage 5GB
+        # build cache: classic engine API. `docker builder prune` goes through
+        # buildx (/grpc), which the socket proxy blocks, so call /build/prune directly.
+        wget -qO- --post-data='{}' "http://docker-proxy:2375/build/prune?all=true&filters=%7B%22until%22%3A%5B%2248h%22%5D%7D"
+        echo
         docker image prune -f --filter "until=168h"
         docker system df
         echo "$$(date): docker cleanup finished"
