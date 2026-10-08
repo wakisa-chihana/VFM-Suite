@@ -66,6 +66,7 @@ class Batch(models.Model):
 
     class PaymentType(models.TextChoices):
         BATCH_PAYMENT_VOUCHER = 'batch_payment_voucher', 'Payment Voucher'
+        MOBILE_FEE_CHARGES    = 'mobile_fee_charges',    'Mobile fee charges'
         SALARY              = 'salary',              'Salary & Wages Payment'
         STAFF_LOAN          = 'staff_loan',          'Staff Loan Disbursement'
         LOAN_DISBURSEMENT   = 'loan_disbursement',   'Client Loan Disbursement'

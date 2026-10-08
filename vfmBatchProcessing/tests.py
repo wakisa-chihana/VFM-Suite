@@ -14,6 +14,7 @@ from userManagement.modelsComponents.roles import Role
 from userManagement.modelsComponents.userRole import UserRole
 from .notifications import notify_batch_approval_otp
 from .t24_integration import (
+    _batch_t24_directory,
     _candidate_result_filenames,
     _validate_unique_batch_name_for_t24,
     build_csv_payload,
@@ -1925,6 +1926,28 @@ class T24CSVPayloadTests(TestCase):
             password='pass12345',
         )
 
+    @patch.dict('os.environ', {
+        'T24_MOBILE_FEE_CHARGES_DIR': '/t24/mobile-fee-charges',
+        'T24_BATCHPROCESS_DIR': '/t24/batchprocess',
+        'T24_BATCHPROCESSED_DIR': '/t24/batchprocessed',
+    })
+    def test_mobile_fee_charges_use_configured_directory_for_upload_and_results(self):
+        mobile_batch = Batch(payment_type=Batch.PaymentType.MOBILE_FEE_CHARGES)
+        normal_batch = Batch(payment_type=Batch.PaymentType.SALARY)
+
+        self.assertEqual(
+            _batch_t24_directory(mobile_batch, 'T24_BATCHPROCESS_DIR'),
+            '/t24/mobile-fee-charges',
+        )
+        self.assertEqual(
+            _batch_t24_directory(mobile_batch, 'T24_BATCHPROCESSED_DIR'),
+            '/t24/mobile-fee-charges',
+        )
+        self.assertEqual(
+            _batch_t24_directory(normal_batch, 'T24_BATCHPROCESS_DIR'),
+            '/t24/batchprocess',
+        )
+
     def test_uploaded_template_headers_are_removed_and_only_four_required_columns_are_sent(self):
         batch = Batch.objects.create(
             name='T24 Payload Test',
@@ -1944,6 +1967,43 @@ class T24CSVPayloadTests(TestCase):
             self.assertEqual(len(line.split(',')), 4)
         self.assertNotIn('Debit Account', payload)
         self.assertNotIn('Credit Account Name', payload)
+
+    def test_mobile_fee_charges_allow_duplicate_transaction_references(self):
+        batch = Batch.objects.create(
+            name='Mobile Fee Charges',
+            reference_number='BATCH-MOBILE-FEE-1',
+            payment_type=Batch.PaymentType.MOBILE_FEE_CHARGES,
+            created_by=self.user,
+            csv_content=(
+                'Debit Account,Credit Account,Credit Account Name,Transaction Amount,Transaction Reference\n'
+                '10001,20002,Jane Doe,1500.50,REF001\n'
+                '10003,20004,John Doe,99.00,REF001\n'
+            ).encode('utf-8'),
+        )
+
+        result = batch_services.replace_batch_transactions(
+            batch,
+            [
+                {
+                    'source_account': '10001',
+                    'credited_account': '20002',
+                    'beneficiary_name': 'Jane Doe',
+                    'amount': '1500.50',
+                    'reference': 'REF001',
+                },
+                {
+                    'source_account': '10003',
+                    'credited_account': '20004',
+                    'beneficiary_name': 'John Doe',
+                    'amount': '99.00',
+                    'reference': 'REF001',
+                },
+            ],
+            self.user,
+        )
+
+        self.assertEqual(result['total_transactions'], 2)
+        self.assertEqual(result['invalid_transactions'], 0)
 
     def test_incomplete_template_header_is_rejected_instead_of_sent_positionally(self):
         batch = Batch.objects.create(

@@ -692,6 +692,13 @@ def _safe_batch_base_name(base_name: str) -> str:
     return re.sub(r'[^A-Za-z0-9-]+', '_', base_name).strip('_')
 
 
+def _allows_duplicate_references(batch: Batch) -> bool:
+    return batch.payment_type in (
+        Batch.PaymentType.BATCH_PAYMENT_VOUCHER,
+        Batch.PaymentType.MOBILE_FEE_CHARGES,
+    )
+
+
 def _extract_generated_batch_base(name: str) -> str:
     match = GENERATED_BATCH_NAME_PATTERN.fullmatch(name or '')
     if match:
@@ -852,7 +859,7 @@ def replace_batch_transactions(batch: Batch, transactions: List[Dict], user) -> 
     rows_to_create = []
     seen_transaction_keys = {}
     seen_references = {}
-    allow_duplicate_references = batch.payment_type == Batch.PaymentType.BATCH_PAYMENT_VOUCHER
+    allow_duplicate_references = _allows_duplicate_references(batch)
 
     for index, trans_data in enumerate(transactions, start=1):
         source_account = (trans_data.get('source_account') or '').strip()
@@ -1070,7 +1077,7 @@ def _uploaded_batch_file_to_csv_text(raw_bytes: bytes, filename: str) -> str:
 
 def parse_and_store_csv(batch: Batch, raw_bytes: bytes, filename: str, user, *, request=None) -> Dict[str, Any]:
     csv_text = _uploaded_batch_file_to_csv_text(raw_bytes, filename)
-    allow_duplicate_references = batch.payment_type == Batch.PaymentType.BATCH_PAYMENT_VOUCHER
+    allow_duplicate_references = _allows_duplicate_references(batch)
 
     string_io = io.StringIO(csv_text)
     is_valid, error_message, preview_data = BatchCSVParser.validate_format(

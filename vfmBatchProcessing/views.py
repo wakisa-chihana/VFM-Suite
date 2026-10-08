@@ -1830,7 +1830,10 @@ class BatchUploadCSVView(View):
             result = batch_services.parse_and_store_csv(
                 batch, csv_file.read(), csv_file.name, request.user, request=request
             )
-            return JsonResponse({'success': True, **result})
+            return JsonResponse({
+                'success': True,
+                **result,
+            })
         except (ValueError, ValidationError) as e:
             return JsonResponse({'success': False, 'error': str(e)}, status=400)
         except Exception as e:

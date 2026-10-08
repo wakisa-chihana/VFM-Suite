@@ -66,6 +66,7 @@ T24_SSH_KEY_PATH    = /home/app/.ssh/id_rsa  # leave blank if using password
 T24_BATCHPROCESS_DIR    = /t24/database/live/bnk/bnk.run/BATCHPROCESS
 T24_BATCHPROCESSED_DIR  = /t24/database/live/bnk/bnk.run/BATCHPROCESSED
 T24_BATCHARCHIVE_DIR    = /t24/database/live/bnk/bnk.run/BATCHARCHIVE
+T24_MOBILE_FEE_CHARGES_DIR = /t24/database/live/bnk/bnk.run/MOBILECHARGES
 
 # Polling
 T24_RESULT_POLL_INTERVAL = 5    # seconds between SFTP checks
@@ -123,6 +124,13 @@ def _env_file_mode(key: str, default: str = '775') -> int:
         raise RuntimeError(
             f"Environment variable {key} must be an octal file mode like 664, 775, or 777."
         ) from exc
+
+
+def _batch_t24_directory(batch, default_key: str) -> str:
+    """Return the T24 directory for a batch's upload or result files."""
+    if batch.payment_type == 'mobile_fee_charges':
+        return _env_required('T24_MOBILE_FEE_CHARGES_DIR')
+    return _env_required(default_key)
 
 
 # ---------------------------------------------------------------------------
@@ -564,7 +572,7 @@ def fetch_result_file_sftp(batch, csv_file_name: str, ssh_client) -> Optional[Tu
     Check BATCHPROCESSED/ once for Results_for__<csv_file_name>.
     Returns (remote_path, file_contents), or None when not available yet.
     """
-    remote_dir = _env_required('T24_BATCHPROCESSED_DIR')
+    remote_dir = _batch_t24_directory(batch, 'T24_BATCHPROCESSED_DIR')
 
     logger.info(
         "Batch %s: checking for results in T24:%s candidates=%s",
@@ -995,7 +1003,7 @@ def send_batch_to_t24(batch, wait_for_results: bool = False) -> Tuple[int, int]:
         raise T24SendError(f"Cannot connect to T24 server: {exc}") from exc
 
     try:
-        remote_dir  = _env_required('T24_BATCHPROCESS_DIR')
+        remote_dir  = _batch_t24_directory(batch, 'T24_BATCHPROCESS_DIR')
         fname       = csv_filename(batch)
         _validate_unique_batch_name_for_t24(batch, fname)
         remote_path = f"{remote_dir}/{fname}"
