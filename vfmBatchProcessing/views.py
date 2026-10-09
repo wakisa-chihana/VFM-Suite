@@ -254,10 +254,21 @@ def get_dashboard_context(user=None):
     completed_value_cache_key = 'vfm_dash:system_completed_value'
     completed_value = cache.get(completed_value_cache_key)
     if completed_value is None:
-        completed_value = batch_services.get_total_successful_t24_result_amount()
-        cache.set(completed_value_cache_key, completed_value, 60)
-    month_value = current_month.aggregate(total=Sum('total_amount'))['total'] or Decimal('0')
-    current_month_count = current_month.count()
+        # Do not block the first page render on scanning every T24 result row.
+        # A previously cached exact value is still used; on a cold cache the
+        # completed batch total provides a fast dashboard value.
+        completed_value = stats_batches.filter(
+            status=Batch.Status.COMPLETED,
+        ).aggregate(total=Sum('total_amount'))['total'] or Decimal('0')
+        cache.set(completed_value_cache_key, completed_value, 300)
+    month_summary = current_month.aggregate(
+        total=Sum('total_amount'),
+        count=Count('id'),
+        transactions=Sum('total_transactions'),
+    )
+    month_value = month_summary['total'] or Decimal('0')
+    current_month_count = month_summary['count'] or 0
+    current_month_transactions = month_summary['transactions'] or 0
     previous_value = previous_month.aggregate(total=Sum('total_amount'))['total'] or Decimal('0')
     month_change = 0 if previous_value == 0 else round(((month_value - previous_value) / previous_value) * 100, 1)
 
@@ -719,7 +730,7 @@ def get_dashboard_context(user=None):
             'failed': failed_count,
             'deleted': deleted_count,
             'drafts': status_counts.get(Batch.Status.DRAFT, 0),
-            'transactions_this_month': current_month.aggregate(total=Sum('total_transactions'))['total'] or 0,
+            'transactions_this_month': current_month_transactions,
             'avg_batch_value_display': _money_short(month_value / current_month_count) if current_month_count else 'MWK 0.00',
         },
         'draft_health': draft_health,
