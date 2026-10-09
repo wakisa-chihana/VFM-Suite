@@ -257,6 +257,7 @@ def get_dashboard_context(user=None):
         completed_value = batch_services.get_total_successful_t24_result_amount()
         cache.set(completed_value_cache_key, completed_value, 60)
     month_value = current_month.aggregate(total=Sum('total_amount'))['total'] or Decimal('0')
+    current_month_count = current_month.count()
     previous_value = previous_month.aggregate(total=Sum('total_amount'))['total'] or Decimal('0')
     month_change = 0 if previous_value == 0 else round(((month_value - previous_value) / previous_value) * 100, 1)
 
@@ -719,7 +720,7 @@ def get_dashboard_context(user=None):
             'deleted': deleted_count,
             'drafts': status_counts.get(Batch.Status.DRAFT, 0),
             'transactions_this_month': current_month.aggregate(total=Sum('total_transactions'))['total'] or 0,
-            'avg_batch_value_display': _money_short(month_value / current_month.count()) if current_month.count() else 'MWK 0.00',
+            'avg_batch_value_display': _money_short(month_value / current_month_count) if current_month_count else 'MWK 0.00',
         },
         'draft_health': draft_health,
         'action_required': action_required,
@@ -1026,6 +1027,7 @@ def dashboardAuthorisers(request):
         request.user,
         {'auth_status': 'awaiting-me', 'per_page': 1, 'page': 1},
         include_completed_value=False,
+        stats_only=True,
     )
     context['stats'] = {
         **context.get('stats', {}),
@@ -1227,7 +1229,7 @@ def serialize_authoriser_batch(batch, user):
     }
 
 
-def get_authoriser_batch_payload(user, params=None, *, include_completed_value=True):
+def get_authoriser_batch_payload(user, params=None, *, include_completed_value=True, stats_only=False):
     """Build the authoriser batch list payload with server-side filtering/sorting/pagination."""
     params = params or {}
     current_member_prefetch = Prefetch(
@@ -1302,6 +1304,34 @@ def get_authoriser_batch_payload(user, params=None, *, include_completed_value=T
         qs = qs.filter(status=Batch.Status.DRAFT)
 
     qs = qs.distinct()
+
+    if stats_only:
+        dashboard_stats = stats_base_qs.aggregate(
+            awaiting_me=Count(
+                'id',
+                filter=Q(
+                    status=Batch.Status.PENDING_APPROVAL,
+                    approval_groups__members__user=user,
+                    approval_groups__members__has_approved=False,
+                ),
+                distinct=True,
+            ),
+            approved=Count(
+                'id',
+                filter=Q(
+                    approval_groups__members__user=user,
+                    approval_groups__members__has_approved=True,
+                ),
+                distinct=True,
+            ),
+        )
+        return {
+            'batches': [],
+            'stats': {
+                'awaiting_me': dashboard_stats['awaiting_me'] or 0,
+                'approved': dashboard_stats['approved'] or 0,
+            },
+        }
 
     def hydrate_authoriser_batch_helpers(batches):
         completed_ids = [batch.id for batch in batches if batch.status == Batch.Status.COMPLETED]

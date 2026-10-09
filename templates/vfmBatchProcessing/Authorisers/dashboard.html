@@ -819,7 +819,6 @@
 {% endblock %}
 
 {% block extra_scripts %}
-{{ status_distribution|json_script:"dash-status-data" }}
 {{ chart_data|json_script:"dash-chart-data" }}
 {{ type_breakdown|json_script:"dash-type-breakdown" }}
 {{ duplicate_warnings|json_script:"dash-duplicate-warnings" }}
@@ -1409,16 +1408,16 @@ document.addEventListener('DOMContentLoaded', function () {
     const values = chartData.value_series || [];
     completedMonthlyChart.data.labels = labels;
     completedMonthlyChart.data.datasets[0].data = values;
-    completedMonthlyChart.update();
+    completedMonthlyChart.update('none');
     if (monthlyVolumeChart) {
       monthlyVolumeChart.data.labels = labels;
       monthlyVolumeChart.data.datasets[0].data = chartData.monthly_volume_series || chartData.batch_series || [];
-      monthlyVolumeChart.update();
+      monthlyVolumeChart.update('none');
     }
     if (approvalTurnaroundChart) {
       approvalTurnaroundChart.data.labels = labels;
       approvalTurnaroundChart.data.datasets[0].data = chartData.turnaround_series || [];
-      approvalTurnaroundChart.update();
+      approvalTurnaroundChart.update('none');
     }
     const total = values.reduce((sum, v) => sum + Number(v || 0), 0);
     const totalEl = document.getElementById('completedChartTotal');
@@ -1489,7 +1488,12 @@ document.addEventListener('DOMContentLoaded', function () {
   renderAmountRiskBands(JSON.parse(document.getElementById('dash-amount-risk-bands')?.textContent || '[]'));
   renderResultsAnalytics(JSON.parse(document.getElementById('dash-result-analytics')?.textContent || '{}'));
   renderExpectedSuccessfulChart(JSON.parse(document.getElementById('dash-reconciliation-chart')?.textContent || '{}'));
-  refreshStats();
+  // The page already contains the initial payload. Refresh after the first
+  // paint so the startup request does not compete with initial rendering.
+  const scheduleRefresh = window.requestIdleCallback
+    ? callback => window.requestIdleCallback(callback, { timeout: 2000 })
+    : callback => window.setTimeout(callback, 250);
+  scheduleRefresh(refreshStats);
 
   // ─── WebSocket realtime ───────────────────────────────────────────────────
   let refreshTimer = null;

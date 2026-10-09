@@ -2991,7 +2991,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     completedMonthlyChart.data.datasets[0].data = values;
 
-    completedMonthlyChart.update();
+    completedMonthlyChart.update('none');
 
     if (monthlyVolumeChart) {
 
@@ -2999,7 +2999,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
       monthlyVolumeChart.data.datasets[0].data = chartData.monthly_volume_series || chartData.batch_series || [];
 
-      monthlyVolumeChart.update();
+      monthlyVolumeChart.update('none');
 
     }
 
@@ -3009,7 +3009,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
       approvalTurnaroundChart.data.datasets[0].data = chartData.turnaround_series || [];
 
-      approvalTurnaroundChart.update();
+      approvalTurnaroundChart.update('none');
 
     }
 
@@ -3253,7 +3253,12 @@ document.addEventListener('DOMContentLoaded', function () {
 
   renderExpectedSuccessfulChart(JSON.parse(document.getElementById('dash-reconciliation-chart')?.textContent || '{}'));
 
-  refreshStats();
+  // The initial payload is already embedded in the page. Refresh after the
+  // first paint so the startup request does not compete with initial rendering.
+  const scheduleRefresh = window.requestIdleCallback
+    ? callback => window.requestIdleCallback(callback, { timeout: 2000 })
+    : callback => window.setTimeout(callback, 250);
+  scheduleRefresh(refreshStats);
 
 
 
