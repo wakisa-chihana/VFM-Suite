@@ -1455,24 +1455,35 @@ def get_authoriser_batch_payload(user, params=None, *, include_completed_value=T
         per_page = 25
 
     paginator = Paginator(qs, per_page)
-    try:
-        page_obj = paginator.page(page)
-    except EmptyPage:
-        page_obj = paginator.page(paginator.num_pages or 1)
+    if paginator.count:
+        try:
+            page_obj = paginator.page(page)
+        except EmptyPage:
+            page_obj = paginator.page(paginator.num_pages)
+        page_batches = hydrate_authoriser_batch_helpers(list(page_obj.object_list))
+        current_page = page_obj.number
+        has_next = page_obj.has_next()
+        has_previous = page_obj.has_previous()
+        page_count = paginator.num_pages
+    else:
+        page_batches = []
+        current_page = 1
+        has_next = False
+        has_previous = False
+        page_count = 0
 
-    page_batches = hydrate_authoriser_batch_helpers(list(page_obj.object_list))
     batch_data = [serialize_authoriser_batch(batch, user) for batch in page_batches]
     return {
         'batches': batch_data,
         'stats': stats,
         'has_batches': paginator.count > 0,
         'pagination': {
-            'page': page_obj.number if paginator.count else 1,
+            'page': current_page,
             'per_page': per_page,
             'total': paginator.count,
-            'pages': paginator.num_pages,
-            'has_next': page_obj.has_next(),
-            'has_previous': page_obj.has_previous(),
+            'pages': page_count,
+            'has_next': has_next,
+            'has_previous': has_previous,
         },
     }
 

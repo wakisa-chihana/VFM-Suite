@@ -1027,6 +1027,21 @@ class AuthoriserDashboardStatsTests(TestCase):
         )
         self.client.force_login(self.user)
 
+    def test_authoriser_batch_payload_handles_empty_result_set(self):
+        with patch.object(batch_views, 'is_batch_approver', return_value=True):
+            response = self.client.get(
+                reverse('vfmBatchProcessing:authoriser_batch_transactions_data'),
+                {'auth_status': 'awaiting-me'},
+                HTTP_ACCEPT='application/json',
+            )
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload['batches'], [])
+        self.assertEqual(payload['pagination']['total'], 0)
+        self.assertEqual(payload['pagination']['pages'], 0)
+        self.assertEqual(payload['pagination']['page'], 1)
+
     def test_dashboard_renders_personal_counters_without_waiting_for_refresh(self):
         with patch.object(batch_views, 'is_batch_approver', return_value=True), patch.object(
             batch_views,
