@@ -1731,7 +1731,7 @@
         <div class="cbp-field col-4">
           <label>Batch Name <span class="req">*</span></label>
           <div style="position:relative;">
-            <input type="text" id="batchName" required maxlength="200" placeholder="e.g., Loans (type @ to reverse a batch)" class="cbp-input" style="padding-right:48px;" autocomplete="off" aria-autocomplete="list" aria-controls="reversalBatchSuggestions">
+            <input type="text" id="batchName" required maxlength="300" placeholder="e.g., Loans (type @ to reverse a batch)" class="cbp-input" style="padding-right:48px;" autocomplete="off" aria-autocomplete="list" aria-controls="reversalBatchSuggestions">
             <span id="batchNameLoadingDots" class="batch-name-loading-dots" aria-hidden="true"><span class="batch-name-loading-dot"></span><span class="batch-name-loading-dot"></span><span class="batch-name-loading-dot"></span></span>
             <div id="reversalBatchSuggestions" role="listbox" class="hidden" style="position:absolute;top:calc(100% + 4px);left:0;right:0;z-index:100;background:#fff;border:1px solid #d4d4d8;border-radius:8px;box-shadow:0 12px 28px rgba(24,24,27,.16);max-height:160px;overflow:auto;"></div>
           </div>
@@ -3075,16 +3075,16 @@ async function loadDraftFromDatabase() {
 
 
     // Populate basic fields
-    if (data.batch_name) {
-      userEnteredBatchBaseName = getBatchBaseNameFromGenerated(data.batch_name);
-      generatedBatchNameValue = data.batch_name;
-      document.getElementById('batchName').value = data.batch_name;
-    }
     hasUploadedCsv = Boolean(data.has_csv);
     if (data.reference_number) document.getElementById('referenceNumber').value = data.reference_number;
     if (data.payment_type) {
       document.getElementById('paymentType').value = data.payment_type;
       updateMobileFeeChargesNameLock();
+    }
+    if (data.batch_name && data.payment_type !== MOBILE_FEE_CHARGES_PAYMENT_TYPE) {
+      userEnteredBatchBaseName = getBatchBaseNameFromGenerated(data.batch_name);
+      generatedBatchNameValue = data.batch_name;
+      document.getElementById('batchName').value = data.batch_name;
     }
     if (data.description) document.getElementById('description').value = data.description;
 
@@ -4640,7 +4640,6 @@ initialize().then(() => {
     updateMobileFeeChargesNameLock();
     debouncedAutoSave();
   });
-  updateMobileFeeChargesNameLock();
   updateReversalPickerVisibility();
   batchNameInput?.addEventListener('focus', () => {
     if (document.getElementById('paymentType')?.value === MOBILE_FEE_CHARGES_PAYMENT_TYPE) return;

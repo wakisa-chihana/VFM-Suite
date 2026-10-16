@@ -111,7 +111,7 @@ class Batch(models.Model):
         FAILED = 'failed', 'Failed'
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    name = models.CharField(max_length=200, default='Untitled Batch')
+    name = models.CharField(max_length=300, default='Untitled Batch')
     reference_number = models.CharField(max_length=50, unique=True, blank=True)
     payment_type = models.CharField(
         max_length=50,

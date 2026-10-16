@@ -740,8 +740,8 @@ def generate_unique_batch_name(base_name: str, *, current_batch: Optional[Batch]
     base_name = _normalise_batch_base_name(base_name)
     if not base_name:
         raise ValueError('Batch name is required')
-    if len(base_name) > 150:
-        raise ValueError('Batch name must not exceed 150 characters')
+    if len(base_name) > 300:
+        raise ValueError('Batch name must not exceed 300 characters')
     if not BATCH_BASE_NAME_PATTERN.fullmatch(base_name):
         raise ValueError('Batch name must start with a letter and may only contain letters, numbers, spaces, and hyphens')
     safe_base = _safe_batch_base_name(base_name)
