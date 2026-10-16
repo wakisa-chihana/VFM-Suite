@@ -63,6 +63,7 @@ T24_SSH_PASSWORD    = secret               # leave blank if using key auth
 T24_SSH_KEY_PATH    = /home/app/.ssh/id_rsa  # leave blank if using password
 
 # Directories ON the T24 server
+# T24_SSH_KNOWN_HOSTS_FILE = /home/app/.ssh/known_hosts
 T24_BATCHPROCESS_DIR    = /t24/database/live/bnk/bnk.run/BATCHPROCESS
 T24_BATCHPROCESSED_DIR  = /t24/database/live/bnk/bnk.run/BATCHPROCESSED
 T24_BATCHARCHIVE_DIR    = /t24/database/live/bnk/bnk.run/BATCHARCHIVE
@@ -126,13 +127,31 @@ def _env_file_mode(key: str, default: str = '775') -> int:
         ) from exc
 
 
-def _batch_t24_directory(batch, default_key: str) -> str:
-    """Return the T24 directory for a batch's upload or result files."""
+def _batch_upload_directory(batch) -> str:
+    """Return the only valid T24 upload directory for this batch."""
     from .models import Batch
 
     if getattr(batch, 'payment_type', '') == Batch.PaymentType.MOBILE_FEE_CHARGES:
         return _env_required('T24_MOBILE_FEE_CHARGES_DIR')
-    return _env_required(default_key)
+    return _env_required('T24_BATCHPROCESS_DIR')
+
+
+def _batch_results_directory(batch) -> str:
+    """Return the T24 result directory corresponding to the batch upload route."""
+    from .models import Batch
+
+    if getattr(batch, 'payment_type', '') == Batch.PaymentType.MOBILE_FEE_CHARGES:
+        return _env_required('T24_MOBILE_FEE_CHARGES_DIR')
+    return _env_required('T24_BATCHPROCESSED_DIR')
+
+
+def _batch_t24_directory(batch, default_key: str) -> str:
+    """Backward-compatible wrapper for callers using the old directory helper."""
+    if default_key == 'T24_BATCHPROCESS_DIR':
+        return _batch_upload_directory(batch)
+    if default_key == 'T24_BATCHPROCESSED_DIR':
+        return _batch_results_directory(batch)
+    raise ValueError(f'Unsupported T24 directory key: {default_key}')
 
 
 # ---------------------------------------------------------------------------
@@ -185,16 +204,9 @@ def _get_ssh_client():
         logger.debug("T24 SSH: disabled algorithms: %s", disabled_algorithms)
 
     client = paramiko.SSHClient()
-    known_hosts_file = _env('T24_SSH_KNOWN_HOSTS_FILE', '')
-    if known_hosts_file:
-        client.load_host_keys(known_hosts_file)
-        client.set_missing_host_key_policy(paramiko.RejectPolicy())
-    else:
-        logger.warning(
-            'T24_SSH_KNOWN_HOSTS_FILE is not set; host key verification is disabled. '
-            'Set T24_SSH_KNOWN_HOSTS_FILE in .env to enable MITM protection.'
-        )
-        client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+    known_hosts_file = _env_required('T24_SSH_KNOWN_HOSTS_FILE')
+    client.load_host_keys(known_hosts_file)
+    client.set_missing_host_key_policy(paramiko.RejectPolicy())
 
     connect_kwargs: Dict = dict(
         hostname=host,
@@ -504,10 +516,23 @@ def _create_t24_submission(batch, filename: str, remote_path: str, csv_content: 
 
     existing = BatchT24Submission.objects.filter(batch=batch).order_by('-created_at').first()
     if existing:
-        raise T24SendError(
-            f"Batch {batch.reference_number} already has a T24 submission ({existing.csv_filename}, status={existing.status}). "
-            "Duplicate file upload is blocked."
-        )
+        csv_sha256 = hashlib.sha256(csv_content.encode('utf-8')).hexdigest()
+        if existing.csv_filename != filename or existing.csv_sha256 != csv_sha256:
+            raise T24SendError(
+                f"Batch {batch.reference_number} has an existing submission with different CSV content. "
+                "Manual review is required before retrying."
+            )
+        if existing.status == BatchT24Submission.Status.RESULTS_APPLIED:
+            raise T24SendError(
+                f"Batch {batch.reference_number} already has an applied T24 submission "
+                f"({existing.csv_filename}). Duplicate upload is blocked."
+            )
+        if existing.status != BatchT24Submission.Status.UPLOADED:
+            existing.status = BatchT24Submission.Status.CREATED
+            existing.error_message = ''
+            existing.completed_at = None
+            existing.save(update_fields=['status', 'error_message', 'completed_at', 'updated_at'])
+        return existing
 
     try:
         return BatchT24Submission.objects.create(
@@ -526,9 +551,10 @@ def _create_t24_submission(batch, filename: str, remote_path: str, csv_content: 
 
 def _save_csv_filename(batch, filename: str) -> None:
     """
-    Persist the CSV filename to the DB AFTER the SFTP upload succeeds.
-    This keeps retries open when a batch has not yet been sent and still
-    records the exact remote filename once the upload is confirmed.
+    Persist the generated filename before the SFTP upload attempt.
+
+    Keeping the filename durable before the network call lets a retry inspect
+    the same remote path instead of generating or submitting a second file.
     """
     from .models import Batch
 
@@ -574,7 +600,7 @@ def fetch_result_file_sftp(batch, csv_file_name: str, ssh_client) -> Optional[Tu
     Check BATCHPROCESSED/ once for Results_for__<csv_file_name>.
     Returns (remote_path, file_contents), or None when not available yet.
     """
-    remote_dir = _batch_t24_directory(batch, 'T24_BATCHPROCESSED_DIR')
+    remote_dir = _batch_results_directory(batch)
 
     logger.info(
         "Batch %s: checking for results in T24:%s candidates=%s",
@@ -590,6 +616,16 @@ def fetch_result_file_sftp(batch, csv_file_name: str, ssh_client) -> Optional[Tu
                 if stat.st_size and stat.st_size > 0:
                     with sftp.open(remote_path, 'r') as fp:
                         content = fp.read().decode('utf-8', errors='replace')
+                    final_stat = sftp.stat(remote_path)
+                    if (
+                        final_stat.st_size != stat.st_size
+                        or getattr(final_stat, 'st_mtime', None) != getattr(stat, 'st_mtime', None)
+                    ):
+                        logger.info(
+                            "Batch %s: result file is still changing; waiting for the next poll.",
+                            batch.reference_number,
+                        )
+                        continue
                     logger.info(
                         "Batch %s: results file found at %s (%d bytes).",
                         batch.reference_number, remote_path, len(content),
@@ -603,7 +639,13 @@ def fetch_result_file_sftp(batch, csv_file_name: str, ssh_client) -> Optional[Tu
     return None
 
 
-def poll_for_results_sftp(batch, csv_file_name: str, ssh_client) -> Optional[str]:
+def poll_for_results_sftp(
+    batch,
+    csv_file_name: str,
+    ssh_client,
+    *,
+    include_metadata: bool = False,
+):
     """
     Poll BATCHPROCESSED/ until Results_for__<csv_file_name> appears.
     Returns file contents as a string, or None on timeout.
@@ -615,7 +657,7 @@ def poll_for_results_sftp(batch, csv_file_name: str, ssh_client) -> Optional[str
     while time.monotonic() < deadline:
         result = fetch_result_file_sftp(batch, csv_file_name, ssh_client)
         if result:
-            return result[1]
+            return result if include_metadata else result[1]
         time.sleep(interval)
 
     logger.error(
@@ -853,46 +895,48 @@ def apply_results_to_transactions(batch, results: List[Dict]) -> Tuple[int, int]
     Returns (success_count, failure_count).
     Unmatched transactions (count mismatch) are explicitly marked failed.
     """
-    transactions  = list(batch.transactions.filter(is_valid=True).order_by('row_number'))
     success_count = 0
     failure_count = 0
 
-    if len(results) != len(transactions):
-        logger.error(
-            "Batch %s: result count mismatch — sent %d transaction(s), "
-            "received %d result line(s). Unmatched rows will be marked failed.",
-            batch.reference_number, len(transactions), len(results),
-        )
+    with db_transaction.atomic():
+        transactions = list(batch.transactions.filter(is_valid=True).order_by('row_number'))
 
-    for idx, txn in enumerate(transactions):
-        if idx < len(results):
-            result = results[idx]
-            if _is_successful_result(result):
-                txn.external_reference = result['ft_id']
-                txn.status             = 'completed'
-                txn.processing_message = f"T24 FT ID: {result['ft_id']}"
-                success_count += 1
+        if len(results) != len(transactions):
+            logger.error(
+                "Batch %s: result count mismatch — sent %d transaction(s), "
+                "received %d result line(s). Unmatched rows will be marked failed.",
+                batch.reference_number, len(transactions), len(results),
+            )
+
+        for idx, txn in enumerate(transactions):
+            if idx < len(results):
+                result = results[idx]
+                if _is_successful_result(result):
+                    txn.external_reference = result['ft_id']
+                    txn.status             = 'completed'
+                    txn.processing_message = f"T24 FT ID: {result['ft_id']}"
+                    success_count += 1
+                else:
+                    txn.status             = 'failed'
+                    txn.processing_message = result.get('error_message', 'T24 processing failed')[:500]
+                    failure_count          += 1
             else:
                 txn.status             = 'failed'
-                txn.processing_message = result.get('error_message', 'T24 processing failed')[:500]
+                txn.processing_message = (
+                    f"No result line returned by T24 for this transaction "
+                    f"(T24 returned {len(results)} lines for {len(transactions)} sent). "
+                    f"Manual verification required."
+                )
                 failure_count          += 1
-        else:
-            txn.status             = 'failed'
-            txn.processing_message = (
-                f"No result line returned by T24 for this transaction "
-                f"(T24 returned {len(results)} lines for {len(transactions)} sent). "
-                f"Manual verification required."
-            )
-            failure_count += 1
-            logger.error(
-                "Batch %s row %s: no T24 result line — marked failed.",
-                batch.reference_number, txn.row_number,
-            )
+                logger.error(
+                    "Batch %s row %s: no T24 result line — marked failed.",
+                    batch.reference_number, txn.row_number,
+                )
 
-        txn.processed_at = timezone.now()
-        txn.save(update_fields=[
-            'external_reference', 'status', 'processing_message', 'processed_at'
-        ])
+            txn.processed_at = timezone.now()
+            txn.save(update_fields=[
+                'external_reference', 'status', 'processing_message', 'processed_at'
+            ])
 
     logger.info(
         "Batch %s: results applied — %d succeeded, %d failed.",
@@ -906,7 +950,7 @@ def apply_results_to_transactions(batch, results: List[Dict]) -> Tuple[int, int]
 # ---------------------------------------------------------------------------
 
 def archive_csv(batch, remote_csv_path: str, csv_file_name: str, ssh_client) -> None:
-    """Move processed CSV from BATCHPROCESS/ → BATCHARCHIVE/ (non-fatal on error)."""
+    """Move processed CSV to the archive (non-fatal on error)."""
     archive_dir  = _env_required('T24_BATCHARCHIVE_DIR')
     archive_path = f"{archive_dir}/{csv_file_name}"
 
@@ -1005,7 +1049,7 @@ def send_batch_to_t24(batch, wait_for_results: bool = False) -> Tuple[int, int]:
         raise T24SendError(f"Cannot connect to T24 server: {exc}") from exc
 
     try:
-        remote_dir  = _batch_t24_directory(batch, 'T24_BATCHPROCESS_DIR')
+        remote_dir  = _batch_upload_directory(batch)
         fname       = csv_filename(batch)
         _validate_unique_batch_name_for_t24(batch, fname)
         remote_path = f"{remote_dir}/{fname}"
@@ -1015,65 +1059,74 @@ def send_batch_to_t24(batch, wait_for_results: bool = False) -> Tuple[int, int]:
 
         # Persist the exact content being sent (audit trail on Django side)
         submission = _create_t24_submission(batch, fname, remote_path, csv_content)
+        _save_csv_filename(batch, fname)
 
         # Upload CSV to T24 via SFTP
-        try:
-            csv_bytes = csv_content.encode('utf-8')
-
-            sftp = ssh.open_sftp()
+        if submission.status != 'uploaded':
             try:
-                _ensure_remote_dir(sftp, remote_dir)
+                csv_bytes = csv_content.encode('utf-8')
 
-                # Layer 3+4: collision guard — same filename must not already exist
+                sftp = ssh.open_sftp()
                 try:
-                    sftp.stat(remote_path)
-                except FileNotFoundError:
-                    pass
-                else:
-                    raise T24SendError(
-                        f"A file with the same name already exists on the T24 server. "
-                        f"No new file was uploaded. Contact Operations to verify the "
-                        f"existing file before retrying. File: {fname}"
-                    )
+                    _ensure_remote_dir(sftp, remote_dir)
 
-                with sftp.open(remote_path, 'w') as remote_fp:
-                    remote_fp.write(csv_bytes)
+                    try:
+                        existing_stat = sftp.stat(remote_path)
+                    except FileNotFoundError:
+                        existing_stat = None
 
-                file_mode = _env_file_mode('T24_UPLOADED_FILE_MODE', '777')
-                try:
-                    sftp.chmod(remote_path, file_mode)
-                except Exception as exc:
-                    raise T24SendError(
-                        f"CSV was uploaded but permissions could not be applied to {fname}. "
-                        "Please ask Operations to check the T24 folder permissions."
-                    ) from exc
+                    if existing_stat is not None:
+                        if submission.status == 'created':
+                            submission.status = 'uploaded'
+                            submission.uploaded_at = timezone.now()
+                            submission.save(update_fields=['status', 'uploaded_at', 'updated_at'])
+                            logger.warning(
+                                "Batch %s: found existing CSV at the persisted retry path; "
+                                "reusing it without uploading a duplicate: %s",
+                                batch.reference_number, remote_path,
+                            )
+                        else:
+                            raise T24SendError(
+                                f"A file with the same name already exists on the T24 server. "
+                                f"No new file was uploaded. Contact Operations to verify the "
+                                f"existing file before retrying. File: {fname}"
+                            )
+                    else:
+                        with sftp.open(remote_path, 'w') as remote_fp:
+                            remote_fp.write(csv_bytes)
 
-                submission.status      = 'uploaded'
-                submission.uploaded_at = timezone.now()
-                submission.save(update_fields=['status', 'uploaded_at', 'updated_at'])
+                        file_mode = _env_file_mode('T24_UPLOADED_FILE_MODE', '777')
+                        try:
+                            sftp.chmod(remote_path, file_mode)
+                        except Exception as exc:
+                            raise T24SendError(
+                                f"CSV was uploaded but permissions could not be applied to {fname}. "
+                                "Please ask Operations to check the T24 folder permissions."
+                            ) from exc
 
-                # Layer 2: persist filename only after the upload succeeded.
-                _save_csv_filename(batch, fname)
+                        submission.status      = 'uploaded'
+                        submission.uploaded_at = timezone.now()
+                        submission.save(update_fields=['status', 'uploaded_at', 'updated_at'])
 
-                logger.info(
-                    "Batch %s: uploaded headerless CSV (%d bytes, %d rows, mode=%s) → T24:%s",
-                    batch.reference_number,
-                    len(csv_bytes),
-                    csv_content.count('\n'),
-                    oct(file_mode),
-                    remote_path,
-                )
-            finally:
-                sftp.close()
+                        logger.info(
+                            "Batch %s: uploaded headerless CSV (%d bytes, %d rows, mode=%s) → T24:%s",
+                            batch.reference_number,
+                            len(csv_bytes),
+                            csv_content.count('\n'),
+                            oct(file_mode),
+                            remote_path,
+                        )
+                finally:
+                    sftp.close()
 
-        except T24SendError:
-            raise
-        except Exception as exc:
-            submission.status        = 'failed'
-            submission.error_message = f"CSV upload failed: {exc}"
-            submission.completed_at  = timezone.now()
-            submission.save(update_fields=['status', 'error_message', 'completed_at', 'updated_at'])
-            raise T24SendError(f"CSV upload failed: {exc}") from exc
+            except T24SendError:
+                raise
+            except Exception as exc:
+                submission.status        = 'failed'
+                submission.error_message = f"CSV upload failed: {exc}"
+                submission.completed_at  = timezone.now()
+                submission.save(update_fields=['status', 'error_message', 'completed_at', 'updated_at'])
+                raise T24SendError(f"CSV upload failed: {exc}") from exc
 
         if not wait_for_results:
             success_count = submission.transaction_count
@@ -1084,11 +1137,16 @@ def send_batch_to_t24(batch, wait_for_results: bool = False) -> Tuple[int, int]:
             return success_count, 0
 
         # Poll BATCHPROCESSED/ for the results file
-        results_content = poll_for_results_sftp(batch, fname, ssh)
+        result_file = poll_for_results_sftp(
+            batch,
+            fname,
+            ssh,
+            include_metadata=True,
+        )
         submission.last_checked_at = timezone.now()
         submission.save(update_fields=['last_checked_at', 'updated_at'])
 
-        if results_content is None:
+        if result_file is None:
             timeout = _env_int('T24_RESULT_POLL_TIMEOUT', 300)
             submission.status        = 'manual_review'
             submission.error_message = (
@@ -1101,9 +1159,17 @@ def send_batch_to_t24(batch, wait_for_results: bool = False) -> Tuple[int, int]:
                 f"CSV file on T24 server: {fname}"
             )
 
-        submission.results_content      = results_content
+        result_path, results_content = result_file
+        results_bytes = results_content.encode('utf-8')
+        submission.results_filename    = result_path.rsplit('/', 1)[-1]
+        submission.results_file_data   = results_bytes
+        submission.results_sha256      = hashlib.sha256(results_bytes).hexdigest()
+        submission.results_content     = results_content
         submission.results_received_at  = timezone.now()
-        submission.save(update_fields=['results_content', 'results_received_at', 'updated_at'])
+        submission.save(update_fields=[
+            'results_filename', 'results_file_data', 'results_sha256',
+            'results_content', 'results_received_at', 'updated_at',
+        ])
 
         results = parse_results_file(results_content)
         if not results:
