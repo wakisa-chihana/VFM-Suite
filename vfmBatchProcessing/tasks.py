@@ -7,6 +7,7 @@ from celery import shared_task
 from django.db import transaction
 from django.db import models
 from django.db.models import Prefetch
+from django.contrib.auth import get_user_model
 from django.utils import timezone
 
 from vfmSuite import logging_utils as ev
@@ -16,6 +17,8 @@ from .notifications import (
     notify_assigned_approvers,
     notify_batch_approval_otp,
     notify_batch_completed_to_creator,
+    notify_batch_status_to_creator,
+    notify_partial_approval_to_creator,
     notify_suspicious_duplicate_batch,
     notify_t24_result_in_app,
 )
@@ -61,6 +64,28 @@ def send_batch_approval_otp(self, batch_id, recipient_email, approver_name, otp_
         otp_code,
         expiry_minutes=expiry_minutes,
     )
+
+
+@shared_task(
+    bind=True,
+    autoretry_for=(Exception,),
+    retry_backoff=True,
+    retry_backoff_max=300,
+    retry_jitter=True,
+    max_retries=5,
+)
+def send_batch_approval_notifications(self, batch_id, approver_id, is_fully_approved):
+    """Send creator approval notifications outside the approval request."""
+    try:
+        batch = Batch.objects.select_related('created_by').get(pk=batch_id)
+        approver = get_user_model().objects.get(pk=approver_id)
+    except (Batch.DoesNotExist, get_user_model().DoesNotExist):
+        logger.warning('Skipping approval notification for missing batch or user: batch=%s user=%s', batch_id, approver_id)
+        return 0
+
+    if is_fully_approved:
+        return notify_batch_status_to_creator(batch, 'approved')
+    return notify_partial_approval_to_creator(batch, approver)
 
 
 def calculate_t24_retry_delay(retry_count: int) -> int:

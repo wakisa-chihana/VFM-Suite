@@ -74,9 +74,10 @@ from .realtime import broadcast_authoriser_batch_update, broadcast_batch_update
 from .validators import validate_batch_upload_file, validate_supporting_document
 
 try:
-    from .tasks import send_batch_approval_otp
+    from .tasks import send_batch_approval_otp, send_batch_approval_notifications
 except ImportError:
     send_batch_approval_otp = None
+    send_batch_approval_notifications = None
 
 logger = logging.getLogger(__name__)
 
@@ -2972,10 +2973,8 @@ def api_batch_approve(request, batch_id):
         batch.refresh_from_db()
         logger.info("api_batch_approve: Batch refreshed, new status=%s", batch.status)
 
-        from .notifications import notify_batch_status_to_creator, notify_partial_approval_to_creator, create_batch_notification
-        if batch.status == Batch.Status.APPROVED:
-            notify_batch_status_to_creator(batch, 'approved', request=request)
-        else:
+        from .notifications import create_batch_notification
+        if batch.status != Batch.Status.APPROVED:
             approver_name = request.user.get_full_name() or request.user.username
             create_batch_notification(
                 batch.created_by,
@@ -2985,10 +2984,24 @@ def api_batch_approve(request, batch_id):
                 message=f'{approver_name} has approved {batch.name}. Awaiting remaining approvals.',
                 force_authoriser=False,
             )
+
+        fully_approved = batch.status == Batch.Status.APPROVED
+        if send_batch_approval_notifications is not None:
             try:
-                notify_partial_approval_to_creator(batch, request.user, request=request)
+                send_batch_approval_notifications.delay(
+                    str(batch.id),
+                    str(request.user.id),
+                    fully_approved,
+                )
             except Exception:
-                logger.exception('Failed to send partial approval email for batch %s', batch.id)
+                logger.exception('Approval notification task could not be queued for batch=%s', batch.id)
+        else:
+            logger.warning('Celery unavailable; approval notification delivery remains synchronous for batch=%s', batch.id)
+            from .notifications import notify_batch_status_to_creator, notify_partial_approval_to_creator
+            if fully_approved:
+                notify_batch_status_to_creator(batch, 'approved', request=request)
+            else:
+                notify_partial_approval_to_creator(batch, request.user, request=request)
 
         broadcast_authoriser_batch_update(batch.id, 'Approval recorded')
         return JsonResponse({
