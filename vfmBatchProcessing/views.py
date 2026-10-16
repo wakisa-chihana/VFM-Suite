@@ -73,6 +73,11 @@ from .notifications import notify_batch_approval_otp
 from .realtime import broadcast_authoriser_batch_update, broadcast_batch_update
 from .validators import validate_batch_upload_file, validate_supporting_document
 
+try:
+    from .tasks import send_batch_approval_otp
+except ImportError:
+    send_batch_approval_otp = None
+
 logger = logging.getLogger(__name__)
 
 
@@ -1110,7 +1115,7 @@ def can_view_batch_as_authoriser(user, batch):
 def dashboard(request):
     """Render the correct dashboard based on approver status."""
     if is_batch_approver(request.user):
-        return render(request, 'vfmBatchProcessing/Authorisers/dashboard.html', get_dashboard_context_cached(request.user))
+        return dashboardAuthorisers(request)
     return render(request, 'vfmBatchProcessing/normalUser/dashboard.html', get_dashboard_context_cached(request.user))
 
 
@@ -1543,7 +1548,7 @@ def api_authoriser_batch_item(request, batch_id):
 def batch_transactions(request):
     """Route user to appropriate batch transactions page based on approver status"""
     if is_batch_approver(request.user):
-        return render(request, 'vfmBatchProcessing/Authorisers/transactions/batchTransactions.html')
+        return redirect('vfmBatchProcessing:authoriser_batch_transactions')
 
     payment_type_labels = dict(Batch.PaymentType.choices)
     payment_types = [
@@ -3036,22 +3041,6 @@ def api_batch_request_otp(request, batch_id):
         logger.warning('Approval OTP request rejected for batch=%s user=%s: no email address configured', batch_id, request.user.pk)
         return JsonResponse({'success': False, 'error': 'No email address is configured for your account. Please contact support.'}, status=400)
 
-    try:
-        sent_count = notify_batch_approval_otp(
-            email,
-            batch,
-            request.user.get_full_name() or request.user.username,
-            otp,
-            expiry_minutes=otp_expiry_minutes,
-        )
-    except Exception:
-        logger.exception('Approval OTP delivery raised an exception for batch=%s user=%s', batch_id, request.user.pk)
-        sent_count = 0
-
-    if sent_count <= 0:
-        logger.warning('Approval OTP request failed to deliver for batch=%s user=%s; OTP not stored in session', batch_id, request.user.pk)
-        return JsonResponse({'success': False, 'error': 'Could not send the approval OTP email. Please try again.'}, status=400)
-
     expires_at = timezone.now() + timedelta(minutes=otp_expiry_minutes)
     request.session[f'approve_otp_{batch_id}'] = {
         'code': otp,
@@ -3059,7 +3048,50 @@ def api_batch_request_otp(request, batch_id):
         'used': False,
     }
     request.session.modified = True
-    logger.info('Approval OTP stored in session for batch=%s user=%s expiry=%s', batch_id, request.user.pk, expires_at.isoformat())
+
+    approver_name = request.user.get_full_name() or request.user.username
+    if send_batch_approval_otp is not None:
+        try:
+            send_batch_approval_otp.delay(
+                str(batch_id),
+                email,
+                approver_name,
+                otp,
+                otp_expiry_minutes,
+            )
+            logger.info('Approval OTP queued for batch=%s user=%s expiry=%s', batch_id, request.user.pk, expires_at.isoformat())
+        except Exception:
+            logger.exception('Approval OTP task could not be queued for batch=%s user=%s', batch_id, request.user.pk)
+            del request.session[f'approve_otp_{batch_id}']
+            request.session.modified = True
+            try:
+                sent_count = notify_batch_approval_otp(
+                    email, batch, approver_name, otp, expiry_minutes=otp_expiry_minutes
+                )
+            except Exception:
+                logger.exception('Approval OTP fallback delivery failed for batch=%s user=%s', batch_id, request.user.pk)
+                sent_count = 0
+            if sent_count <= 0:
+                return JsonResponse({'success': False, 'error': 'Could not send the approval OTP email. Please try again.'}, status=400)
+            request.session[f'approve_otp_{batch_id}'] = {
+                'code': otp,
+                'expires_at': expires_at.isoformat(),
+                'used': False,
+            }
+            request.session.modified = True
+    else:
+        logger.warning('Celery unavailable for OTP batch=%s; sending approval OTP synchronously.', batch_id)
+        try:
+            sent_count = notify_batch_approval_otp(
+                email, batch, approver_name, otp, expiry_minutes=otp_expiry_minutes
+            )
+        except Exception:
+            logger.exception('Approval OTP delivery failed for batch=%s user=%s', batch_id, request.user.pk)
+            sent_count = 0
+        if sent_count <= 0:
+            del request.session[f'approve_otp_{batch_id}']
+            request.session.modified = True
+            return JsonResponse({'success': False, 'error': 'Could not send the approval OTP email. Please try again.'}, status=400)
 
     local, _, domain = email.partition('@')
     masked_email = f'{local[:2]}***@{domain}'

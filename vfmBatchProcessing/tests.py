@@ -1068,6 +1068,16 @@ class AuthoriserDashboardStatsTests(TestCase):
         self.assertContains(response, 'id="statAwaitingMe">2</div>')
         self.assertContains(response, 'id="statApproved">4</div>')
 
+    def test_authoriser_transaction_alias_redirects_to_live_page(self):
+        with patch.object(batch_views, 'is_batch_approver', return_value=True):
+            response = self.client.get(
+                reverse('vfmBatchProcessing:batch_transactions'),
+                follow=False,
+            )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response['Location'], reverse('vfmBatchProcessing:authoriser_batch_transactions'))
+
     def test_dashboard_refresh_builds_one_payload_without_result_scan(self):
         context = {'stats': {'completed_value_display': 'MWK 1,234'}}
         payload = {
@@ -1156,7 +1166,11 @@ class BatchApprovalOtpNotificationTests(TestCase):
         )
         self.client.force_login(approver)
 
-        with patch.object(batch_views, 'is_batch_approver', return_value=True), patch.object(batch_views, 'notify_batch_approval_otp', return_value=0):
+        with patch.object(batch_views, 'is_batch_approver', return_value=True), patch.object(
+            batch_views.send_batch_approval_otp,
+            'delay',
+            side_effect=RuntimeError('broker unavailable'),
+        ), patch.object(batch_views, 'notify_batch_approval_otp', return_value=0):
             response = self.client.post(
                 reverse('vfmBatchProcessing:api_batch_request_otp', kwargs={'batch_id': batch.id}),
                 HTTP_X_REQUESTED_WITH='XMLHttpRequest',

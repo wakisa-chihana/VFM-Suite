@@ -121,6 +121,7 @@ import asyncio
 import atexit
 import logging
 import logging.config
+from logging.handlers import RotatingFileHandler
 import os
 import re
 import socket
@@ -142,6 +143,18 @@ from rich.text import Text
 
 # Paramiko's TripleDES deprecation notice is harmless start-up noise.
 warnings.filterwarnings("ignore", message=r".*TripleDES.*")
+
+
+class WindowsSafeRotatingFileHandler(RotatingFileHandler):
+    """Avoid logging failures when another process rotates the same file."""
+
+    def doRollover(self):
+        try:
+            super().doRollover()
+        except PermissionError:
+            # Another worker owns the rotation. Continue writing to the
+            # current file rather than raising from the logging subsystem.
+            return
 
 
 # ------------------------------------------------------------------ configuration
@@ -968,7 +981,7 @@ def _build_logging_config():
         "handlers": {
             "console": {"()": f"{__name__}.RichConsoleHandler"},
             "file": {
-                "class": "logging.handlers.RotatingFileHandler",
+                "()": f"{__name__}.WindowsSafeRotatingFileHandler",
                 "filename": str(LOG_FILE),
                 "maxBytes": 10_000_000,
                 "backupCount": 5,
@@ -978,7 +991,7 @@ def _build_logging_config():
                 "filters": ["redact", "context"],
             },
             "errors": {
-                "class": "logging.handlers.RotatingFileHandler",
+                "()": f"{__name__}.WindowsSafeRotatingFileHandler",
                 "filename": str(ERROR_LOG_FILE),
                 "maxBytes": 5_000_000,
                 "backupCount": 5,

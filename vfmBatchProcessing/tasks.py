@@ -12,7 +12,13 @@ from django.utils import timezone
 from vfmSuite import logging_utils as ev
 
 from .models import Batch, BatchApprovalGroup, BatchApprovalMember, BatchT24ResultRecord, BatchT24Submission
-from .notifications import notify_assigned_approvers, notify_batch_completed_to_creator, notify_suspicious_duplicate_batch, notify_t24_result_in_app
+from .notifications import (
+    notify_assigned_approvers,
+    notify_batch_approval_otp,
+    notify_batch_completed_to_creator,
+    notify_suspicious_duplicate_batch,
+    notify_t24_result_in_app,
+)
 from .realtime import broadcast_authoriser_batch_update
 from .t24_integration import (
     _get_ssh_client,
@@ -30,6 +36,31 @@ T24_RETRY_INTERVAL_SECONDS = 120
 # available yet" sweeps per batch. Only used to throttle log output via
 # ev.result_pending(); it has no effect on processing.
 _RESULT_PENDING_ATTEMPTS = {}
+
+
+@shared_task(
+    bind=True,
+    autoretry_for=(Exception,),
+    retry_backoff=True,
+    retry_backoff_max=300,
+    retry_jitter=True,
+    max_retries=5,
+)
+def send_batch_approval_otp(self, batch_id, recipient_email, approver_name, otp_code, expiry_minutes=5):
+    """Deliver an approval OTP outside the HTTP request."""
+    try:
+        batch = Batch.objects.get(pk=batch_id)
+    except Batch.DoesNotExist:
+        logger.warning('Skipping OTP delivery for missing batch %s.', batch_id)
+        return 0
+
+    return notify_batch_approval_otp(
+        recipient_email,
+        batch,
+        approver_name,
+        otp_code,
+        expiry_minutes=expiry_minutes,
+    )
 
 
 def calculate_t24_retry_delay(retry_count: int) -> int:

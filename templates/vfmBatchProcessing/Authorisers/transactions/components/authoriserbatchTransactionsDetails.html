@@ -1415,6 +1415,7 @@ function showApproveOtpModal() {
   const cancelBtn = overlay.querySelector('#approvCancelBtn');
   const closeBtn = overlay.querySelector('#approvCloseBtn');
   let otpSent = false;
+  let requestInFlight = false;
 
   function cleanup() { detachA11y(); if (overlay.parentNode) overlay.remove(); document.body.style.overflow = ''; }
   function getOtpValue() { return Array.from(otpBoxes).map(b => b.value).join(''); }
@@ -1495,7 +1496,15 @@ function showApproveOtpModal() {
     }
   }
 
-  async function handleConfirm() { if (!otpSent) { await sendOtp(); } else { await verifyAndApprove(); } }
+  async function handleConfirm() {
+    if (requestInFlight) return;
+    requestInFlight = true;
+    try {
+      if (!otpSent) { await sendOtp(); } else { await verifyAndApprove(); }
+    } finally {
+      requestInFlight = false;
+    }
+  }
   confirmBtn.addEventListener('click', handleConfirm);
 
   resendBtn.addEventListener('click', async () => {
