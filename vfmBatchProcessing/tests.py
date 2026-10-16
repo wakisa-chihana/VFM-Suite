@@ -1948,7 +1948,6 @@ class T24CSVPayloadTests(TestCase):
     })
     def test_mobile_fee_charges_use_configured_directory_for_upload_and_results(self):
         mobile_batch = Batch(payment_type=Batch.PaymentType.MOBILE_FEE_CHARGES)
-        normal_batch = Batch(payment_type=Batch.PaymentType.SALARY)
 
         self.assertEqual(
             _batch_t24_directory(mobile_batch, 'T24_BATCHPROCESS_DIR'),
@@ -1958,10 +1957,35 @@ class T24CSVPayloadTests(TestCase):
             _batch_t24_directory(mobile_batch, 'T24_BATCHPROCESSED_DIR'),
             '/t24/mobile-fee-charges',
         )
-        self.assertEqual(
-            _batch_t24_directory(normal_batch, 'T24_BATCHPROCESS_DIR'),
-            '/t24/batchprocess',
-        )
+
+    @patch.dict('os.environ', {
+        'T24_MOBILE_FEE_CHARGES_DIR': '/t24/mobile-fee-charges',
+        'T24_BATCHPROCESS_DIR': '/t24/batchprocess',
+    })
+    def test_all_non_mobile_payment_types_route_to_batchprocess_directory(self):
+        for payment_type, _label in Batch.PaymentType.choices:
+            if payment_type == Batch.PaymentType.MOBILE_FEE_CHARGES:
+                continue
+
+            non_mobile_batch = Batch(payment_type=payment_type)
+            self.assertEqual(
+                _batch_t24_directory(non_mobile_batch, 'T24_BATCHPROCESS_DIR'),
+                '/t24/batchprocess',
+                msg=f'Payment type {payment_type} must route to T24_BATCHPROCESS_DIR',
+            )
+
+    @patch.dict('os.environ', {
+        'T24_MOBILE_FEE_CHARGES_DIR': '/t24/mobile-fee-charges',
+        'T24_BATCHPROCESS_DIR': '/t24/batchprocess',
+    })
+    def test_unknown_or_display_label_payment_types_route_to_batchprocess_directory(self):
+        for payment_type in ('MOBILE_FEE_CHARGES', 'Mobile fee charges', 'unexpected_type', ''):
+            non_mobile_batch = Batch(payment_type=payment_type)
+            self.assertEqual(
+                _batch_t24_directory(non_mobile_batch, 'T24_BATCHPROCESS_DIR'),
+                '/t24/batchprocess',
+                msg=f'Invalid payment type {payment_type!r} must route to T24_BATCHPROCESS_DIR',
+            )
 
     def test_uploaded_template_headers_are_removed_and_only_four_required_columns_are_sent(self):
         batch = Batch.objects.create(

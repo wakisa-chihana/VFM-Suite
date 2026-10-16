@@ -128,7 +128,9 @@ def _env_file_mode(key: str, default: str = '775') -> int:
 
 def _batch_t24_directory(batch, default_key: str) -> str:
     """Return the T24 directory for a batch's upload or result files."""
-    if batch.payment_type == 'mobile_fee_charges':
+    from .models import Batch
+
+    if getattr(batch, 'payment_type', '') == Batch.PaymentType.MOBILE_FEE_CHARGES:
         return _env_required('T24_MOBILE_FEE_CHARGES_DIR')
     return _env_required(default_key)
 

@@ -1544,8 +1544,23 @@ def batch_transactions(request):
     """Route user to appropriate batch transactions page based on approver status"""
     if is_batch_approver(request.user):
         return render(request, 'vfmBatchProcessing/Authorisers/transactions/batchTransactions.html')
-    else:
-        return render(request, 'vfmBatchProcessing/normalUser/transactions/batchTransactions.html')
+
+    payment_type_labels = dict(Batch.PaymentType.choices)
+    payment_types = [
+        (payment_type, payment_type_labels.get(payment_type, payment_type))
+        for payment_type in (
+            batch_services.get_batch_list_queryset(request.user, is_approver=False)
+            .exclude(payment_type='')
+            .values_list('payment_type', flat=True)
+            .distinct()
+            .order_by('payment_type')
+        )
+    ]
+    return render(
+        request,
+        'vfmBatchProcessing/normalUser/transactions/batchTransactions.html',
+        {'payment_types': payment_types},
+    )
 
 
 # ============================================================
