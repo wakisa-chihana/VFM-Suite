@@ -2396,7 +2396,7 @@ def api_batch_result_records(request, batch_id):
 
     records_qs = batch.t24_result_records.only(
         'row_number', 'ft_id', 'cr_full_name', 'error_message',
-        'credit_acct_no', 'debit_amount', 'amount_credited',
+        'credit_acct_no', 'credit_customer', 'debit_amount', 'amount_credited',
         'success', 'status', 'created_at',
     ).order_by('row_number')
     if status == 'successful':
@@ -2413,6 +2413,7 @@ def api_batch_result_records(request, batch_id):
             Q(search_row_number__icontains=search)
             | Q(ft_id__icontains=search)
             | Q(cr_full_name__icontains=search)
+            | Q(credit_customer__icontains=search)
             | Q(error_message__icontains=search)
             | Q(credit_acct_no__icontains=search)
             | Q(debit_acct_no__icontains=search)
@@ -2429,7 +2430,7 @@ def api_batch_result_records(request, batch_id):
         records.append({
             'row': record.row_number,
             'ft': record.ft_id or '—',
-            'beneficiary': record.cr_full_name or record.error_message or '—',
+            'beneficiary': record.cr_full_name or record.credit_customer or record.error_message or '—',
             'error': record.error_message or '',
             'account': record.credit_acct_no or '—',
             'amount': amount,

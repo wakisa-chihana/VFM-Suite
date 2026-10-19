@@ -386,21 +386,21 @@ tr:hover .bdp-copy-btn, tr:focus-within .bdp-copy-btn { opacity: 1; }
           {% for record in t24_result_records %}
           <tr data-result-row data-result-status="{% if record.success %}successful{% else %}failed{% endif %}"
               data-status="{% if record.success %}Successful{% else %}Failed{% endif %}" data-row="{{ record.row_number }}" data-ft="{{ record.ft_id|default:'—' }}"
-              data-beneficiary="{{ record.cr_full_name|default:'' }}" data-error="{{ record.error_message|default:'' }}"
+              data-beneficiary="{{ record.cr_full_name|default:record.credit_customer|default:'' }}" data-error="{{ record.error_message|default:'' }}"
               data-account="{{ record.credit_acct_no|default:'—' }}"
               data-amount="{% if record.debit_amount %}MWK {{ record.debit_amount }}{% elif record.amount_credited %}{{ record.amount_credited }}{% else %}—{% endif %}"
               data-success="{{ record.success|yesno:'true,false' }}" data-datetime="{{ record.created_at|date:'d M Y H:i' }}"
-              data-result-search="{{ record.row_number|escape }} {{ record.ft_id|default:''|escape }} {{ record.cr_full_name|default:''|escape }} {{ record.error_message|default:''|escape }} {{ record.credit_acct_no|default:''|escape }} {{ record.debit_amount|default:''|escape }} {{ record.amount_credited|default:''|escape }} {{ record.status|default:''|escape }} {{ record.created_at|date:'d M Y H:i'|escape }}"
+              data-result-search="{{ record.row_number|escape }} {{ record.ft_id|default:''|escape }} {{ record.cr_full_name|default:''|escape }} {{ record.credit_customer|default:''|escape }} {{ record.error_message|default:''|escape }} {{ record.credit_acct_no|default:''|escape }} {{ record.debit_amount|default:''|escape }} {{ record.amount_credited|default:''|escape }} {{ record.status|default:''|escape }} {{ record.created_at|date:'d M Y H:i'|escape }}"
               class="animate-row" tabindex="0" onclick="openRecordDetail(this)" onkeydown="if(event.key==='Enter'){openRecordDetail(this)}">
             <td class="{% if not record.success %}bdp-result-failed-text{% endif %}" style="font-family:ui-monospace,monospace;font-weight:600;">{{ record.row_number }}</td>
             <td><span class="{% if not record.success %}bdp-result-failed-text{% endif %}" style="font-family:ui-monospace,monospace;font-weight:600;">{{ record.ft_id|default:'—' }}</span></td>
-            <td><span class="{% if not record.success %}bdp-result-failed-emphasis{% endif %}">{{ record.cr_full_name|default:record.error_message|default:'—'|truncatechars:60 }}</span></td>
+            <td><span class="{% if not record.success %}bdp-result-failed-emphasis{% endif %}">{{ record.cr_full_name|default:record.credit_customer|default:record.error_message|default:'—'|truncatechars:60 }}</span></td>
             <td><span style="font-family:ui-monospace,monospace;color:#888884;">{{ record.credit_acct_no|default:'—' }}</span></td>
             <td class="text-right" style="font-weight:700;color:#1a1a18;">{% if record.debit_amount %}MWK {{ record.debit_amount }}{% elif record.amount_credited %}{{ record.amount_credited }}{% else %}—{% endif %}</td>
             <td>{% if record.success %}<span class="bdp-pill bdp-pill-green">✓ Success</span>{% else %}<span class="bdp-pill bdp-pill-red">✕ Failed</span>{% endif %}</td>
             <td style="color:#aaa9a4;">{{ record.created_at|date:'d M Y H:i' }}</td>
             <td>
-              <button onclick="event.stopPropagation(); copyRow(this, '{{ record.row_number }} | {{ record.ft_id|escapejs }} | {{ record.cr_full_name|default:record.error_message|escapejs }} | {{ record.credit_acct_no|escapejs }} | {{ record.debit_amount|escapejs }} | {{ record.status|escapejs }}')" class="bdp-copy-btn" title="Copy row">
+              <button onclick="event.stopPropagation(); copyRow(this, '{{ record.row_number }} | {{ record.ft_id|escapejs }} | {{ record.cr_full_name|default:record.credit_customer|default:record.error_message|escapejs }} | {{ record.credit_acct_no|escapejs }} | {{ record.debit_amount|escapejs }} | {{ record.status|escapejs }}')" class="bdp-copy-btn" title="Copy row">
                 <svg class="copy-icon" width="14" height="14" fill="none" stroke="#aaa9a4" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7h8M8 11h8M8 15h5"/></svg>
                 <svg class="check-icon hidden" width="14" height="14" fill="none" stroke="#1a7a4a" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg>
               </button>
@@ -441,15 +441,15 @@ tr:hover .bdp-copy-btn, tr:focus-within .bdp-copy-btn { opacity: 1; }
           {% for record in t24_success_records %}
           <tr data-result-row data-result-status="successful"
               data-status="Successful" data-row="{{ record.row_number }}" data-ft="{{ record.ft_id|default:'—' }}"
-              data-beneficiary="{{ record.cr_full_name|default:'' }}" data-error="{{ record.error_message|default:'' }}"
+              data-beneficiary="{{ record.cr_full_name|default:record.credit_customer|default:'' }}" data-error="{{ record.error_message|default:'' }}"
               data-account="{{ record.credit_acct_no|default:'—' }}"
               data-amount="{% if record.debit_amount %}MWK {{ record.debit_amount }}{% elif record.amount_credited %}{{ record.amount_credited }}{% else %}—{% endif %}"
               data-success="true" data-datetime="{{ record.created_at|date:'d M Y H:i' }}"
-              data-result-search="{{ record.row_number|escape }} {{ record.ft_id|default:''|escape }} {{ record.cr_full_name|default:''|escape }} {{ record.credit_acct_no|default:''|escape }} {{ record.debit_amount|default:''|escape }} {{ record.amount_credited|default:''|escape }} {{ record.created_at|date:'d M Y H:i'|escape }}"
+              data-result-search="{{ record.row_number|escape }} {{ record.ft_id|default:''|escape }} {{ record.cr_full_name|default:''|escape }} {{ record.credit_customer|default:''|escape }} {{ record.credit_acct_no|default:''|escape }} {{ record.debit_amount|default:''|escape }} {{ record.amount_credited|default:''|escape }} {{ record.created_at|date:'d M Y H:i'|escape }}"
               class="animate-row" tabindex="0" onclick="openRecordDetail(this)" onkeydown="if(event.key==='Enter'){openRecordDetail(this)}">
             <td style="font-family:ui-monospace,monospace;font-weight:600;">{{ record.row_number }}</td>
             <td><span style="font-family:ui-monospace,monospace;font-weight:600;color:#666661;">{{ record.ft_id|default:'—' }}</span></td>
-            <td>{{ record.cr_full_name|default:'—'|truncatechars:60 }}</td>
+            <td>{{ record.cr_full_name|default:record.credit_customer|default:'—'|truncatechars:60 }}</td>
             <td><span style="font-family:ui-monospace,monospace;color:#888884;">{{ record.credit_acct_no|default:'—' }}</span></td>
             <td class="text-right" style="font-weight:700;color:#1a1a18;">{% if record.debit_amount %}MWK {{ record.debit_amount }}{% elif record.amount_credited %}{{ record.amount_credited }}{% else %}—{% endif %}</td>
             <td><span class="bdp-pill bdp-pill-green">✓ Success</span></td>
@@ -496,21 +496,21 @@ tr:hover .bdp-copy-btn, tr:focus-within .bdp-copy-btn { opacity: 1; }
           {% for record in t24_failed_records %}
           <tr data-result-row data-result-status="failed"
               data-status="Failed" data-row="{{ record.row_number }}" data-ft="{{ record.ft_id|default:'—' }}"
-              data-beneficiary="{{ record.cr_full_name|default:'' }}" data-error="{{ record.error_message|default:'' }}"
+              data-beneficiary="{{ record.cr_full_name|default:record.credit_customer|default:'' }}" data-error="{{ record.error_message|default:'' }}"
               data-account="{{ record.credit_acct_no|default:'—' }}"
               data-amount="{% if record.debit_amount %}MWK {{ record.debit_amount }}{% elif record.amount_credited %}{{ record.amount_credited }}{% else %}—{% endif %}"
               data-success="false" data-datetime="{{ record.created_at|date:'d M Y H:i' }}"
-              data-result-search="{{ record.row_number|escape }} {{ record.ft_id|default:''|escape }} {{ record.error_message|default:''|escape }} {{ record.credit_acct_no|default:''|escape }} {{ record.debit_amount|default:''|escape }} {{ record.created_at|date:'d M Y H:i'|escape }}"
+              data-result-search="{{ record.row_number|escape }} {{ record.ft_id|default:''|escape }} {{ record.error_message|default:''|escape }} {{ record.credit_customer|default:''|escape }} {{ record.credit_acct_no|default:''|escape }} {{ record.debit_amount|default:''|escape }} {{ record.created_at|date:'d M Y H:i'|escape }}"
               class="animate-row" tabindex="0" onclick="openRecordDetail(this)" onkeydown="if(event.key==='Enter'){openRecordDetail(this)}">
             <td style="color:#c02020;font-family:ui-monospace,monospace;font-weight:600;">{{ record.row_number }}</td>
             <td><span style="font-family:ui-monospace,monospace;font-weight:600;color:#c02020;">{{ record.ft_id|default:'—' }}</span></td>
-            <td><span style="color:#c02020;font-style:italic;">{{ record.error_message|default:record.cr_full_name|default:'—'|truncatechars:60 }}</span></td>
+            <td><span style="color:#c02020;font-style:italic;">{{ record.cr_full_name|default:record.credit_customer|default:record.error_message|default:'—'|truncatechars:60 }}</span></td>
             <td><span style="font-family:ui-monospace,monospace;color:#c02020;">{{ record.credit_acct_no|default:'—' }}</span></td>
             <td class="text-right" style="font-weight:700;color:#1a1a18;">{% if record.debit_amount %}MWK {{ record.debit_amount }}{% elif record.amount_credited %}{{ record.amount_credited }}{% else %}—{% endif %}</td>
             <td><span class="bdp-pill bdp-pill-red">✕ Failed</span></td>
             <td style="color:#aaa9a4;">{{ record.created_at|date:'d M Y H:i' }}</td>
             <td>
-              <button onclick="event.stopPropagation(); copyRow(this, '{{ record.row_number }} | {{ record.ft_id|escapejs }} | {{ record.error_message|default:record.cr_full_name|escapejs }} | {{ record.credit_acct_no|escapejs }} | {{ record.debit_amount|escapejs }} | Failed')" class="bdp-copy-btn" title="Copy row">
+              <button onclick="event.stopPropagation(); copyRow(this, '{{ record.row_number }} | {{ record.ft_id|escapejs }} | {{ record.cr_full_name|default:record.credit_customer|default:record.error_message|escapejs }} | {{ record.credit_acct_no|escapejs }} | {{ record.debit_amount|escapejs }} | Failed')" class="bdp-copy-btn" title="Copy row">
                 <svg class="copy-icon" width="14" height="14" fill="none" stroke="#aaa9a4" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7h8M8 11h8M8 15h5"/></svg>
                 <svg class="check-icon hidden" width="14" height="14" fill="none" stroke="#1a7a4a" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg>
               </button>
@@ -598,7 +598,7 @@ function renderResultRows(tab, records) {
   }
   body.innerHTML = records.map(record => {
     const failed = !record.success;
-    const beneficiary = failed ? (record.error || record.beneficiary || '—') : (record.beneficiary || '—');
+    const beneficiary = record.beneficiary || record.error || '—';
     const searchable = [record.row, record.ft, beneficiary, record.account, record.amount, record.status, record.datetime].join(' ');
     return `<tr data-result-row data-result-status="${failed ? 'failed' : 'successful'}" data-row="${escapeHtml(record.row)}" data-ft="${escapeHtml(record.ft)}" data-beneficiary="${escapeHtml(record.beneficiary)}" data-error="${escapeHtml(record.error)}" data-account="${escapeHtml(record.account)}" data-amount="${escapeHtml(record.amount)}" data-success="${record.success ? 'true' : 'false'}" data-datetime="${escapeHtml(record.datetime)}" data-result-search="${escapeHtml(searchable)}" class="animate-row" tabindex="0">
       <td style="${failed ? 'color:#c02020;' : ''}font-family:ui-monospace,monospace;font-weight:600;">${escapeHtml(record.row)}</td>

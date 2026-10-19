@@ -269,6 +269,54 @@ class BatchResultRecordSearchTests(TestCase):
         self.assertEqual(len(payload['records']), 1)
         self.assertEqual(payload['records'][0]['ft'], 'FT-SEARCH-TARGET')
 
+    def test_result_uses_credit_account_number_when_beneficiary_name_is_missing(self):
+        user = User.objects.create_user(
+            username='result-beneficiary-user',
+            email='result-beneficiary@example.com',
+            first_name='Result',
+            last_name='Beneficiary',
+            password='pass12345',
+        )
+        batch = Batch.objects.create(
+            name='Result beneficiary batch',
+            reference_number='BATCH-RESULT-BENEFICIARY',
+            created_by=user,
+            status=Batch.Status.COMPLETED,
+        )
+        BatchT24ResultRecord.objects.create(
+            batch=batch,
+            result_file_name='beneficiary-results.csv',
+            row_number=1,
+            raw_line='',
+            ft_id='FT-BENEFICIARY-001',
+            credit_customer='CUST-20001',
+            credit_acct_no='20001',
+            success=True,
+        )
+        BatchT24ResultRecord.objects.create(
+            batch=batch,
+            result_file_name='beneficiary-results.csv',
+            row_number=2,
+            raw_line='',
+            ft_id='FT-BENEFICIARY-002',
+            cr_full_name='Jane Doe',
+            credit_acct_no='20002',
+            success=True,
+        )
+        self.client.force_login(user)
+
+        response = self.client.get(
+            reverse('vfmBatchProcessing:api_batch_result_records', args=[batch.id]),
+            {'status': 'all', 'page': 1, 'per_page': 25},
+            HTTP_ACCEPT='application/json',
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            [record['beneficiary'] for record in response.json()['records']],
+            ['CUST-20001', 'Jane Doe'],
+        )
+
 
 class BatchReversalSourceTests(TestCase):
     def test_lookup_returns_completed_batch_and_only_successful_transactions(self):

@@ -463,7 +463,7 @@ function renderResultRows(tab, records) {
   }
   body.innerHTML = records.map(record => {
     const failed = !record.success;
-    const beneficiary = failed ? (record.error || record.beneficiary || '—') : (record.beneficiary || '—');
+    const beneficiary = record.beneficiary || record.error || '—';
     const searchable = [record.row, record.ft, beneficiary, record.account, record.amount, statusLabel(record), record.datetime].join(' ');
     return `<tr data-result-row data-result-status="${failed ? 'failed' : 'successful'}" data-row="${escapeHtml(record.row)}" data-ft="${escapeHtml(record.ft)}" data-beneficiary="${escapeHtml(record.beneficiary)}" data-error="${escapeHtml(record.error)}" data-account="${escapeHtml(record.account)}" data-amount="${escapeHtml(record.amount)}" data-success="${record.success ? 'true' : 'false'}" data-datetime="${escapeHtml(record.datetime)}" data-result-search="${escapeHtml(searchable)}" class="animate-row" tabindex="0">
       <td style="${failed ? 'color:#c02020;' : ''}font-family:ui-monospace,monospace;font-weight:600;">${escapeHtml(record.row)}</td>
