@@ -1,0 +1,669 @@
+{% extends "vfmDigitalSystem/includes/base.html" %}
+
+{% block title %}Digital System - COB Automation Configuration{% endblock %}
+
+{% block extra_head %}
+<style>
+  :root {
+    --cob-bg: #ffffff;
+    --cob-bg-soft: #fafafa;
+    --cob-bg-mute: #f4f4f5;
+    --cob-border: #e4e4e7;
+    --cob-border-strong: #d4d4d8;
+    --cob-text: #18181b;
+    --cob-text-soft: #52525b;
+    --cob-text-mute: #71717a;
+    --cob-brand: #4f46e5;
+    --cob-brand-soft: #eef2ff;
+    --cob-ok: #15803d;
+    --cob-ok-soft: #dcfce7;
+    --cob-warn: #b45309;
+    --cob-warn-soft: #fef3c7;
+    --cob-danger: #b91c1c;
+    --cob-danger-soft: #fee2e2;
+    --cob-shadow: 0 1px 2px 0 rgb(24 24 27 / 0.04);
+  }
+  .dark {
+    --cob-bg: #09090b;
+    --cob-bg-soft: #111113;
+    --cob-bg-mute: #18181b;
+    --cob-border: #27272a;
+    --cob-border-strong: #3f3f46;
+    --cob-text: #fafafa;
+    --cob-text-soft: #a1a1aa;
+    --cob-text-mute: #71717a;
+    --cob-brand: #6366f1;
+    --cob-brand-soft: #1e1b4b66;
+    --cob-ok: #22c55e;
+    --cob-ok-soft: #14532d66;
+    --cob-warn: #f59e0b;
+    --cob-warn-soft: #78350f66;
+    --cob-danger: #ef4444;
+    --cob-danger-soft: #7f1d1d66;
+    --cob-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.4);
+  }
+
+  .cob-page { background: var(--cob-bg-soft); color: var(--cob-text); font-feature-settings: "cv02","cv03","cv04","cv11"; }
+  .cob-card {
+    background: var(--cob-bg);
+    border: 1px solid var(--cob-border);
+    border-radius: 10px;
+    box-shadow: var(--cob-shadow);
+  }
+  .cob-section-head {
+    display: flex; align-items: flex-start; gap: .75rem;
+    padding-bottom: .875rem; margin-bottom: 1rem;
+    border-bottom: 1px solid var(--cob-border);
+  }
+  .cob-section-icon {
+    width: 30px; height: 30px; border-radius: 7px; flex-shrink: 0;
+    display: grid; place-items: center;
+    background: var(--cob-bg-mute); color: var(--cob-text-soft);
+    border: 1px solid var(--cob-border);
+  }
+  .cob-section-title { font-size: .8125rem; font-weight: 600; color: var(--cob-text); letter-spacing: -.005em; }
+  .cob-section-desc { font-size: .75rem; color: var(--cob-text-mute); margin-top: .125rem; }
+
+  .cob-input, .cob-select {
+    width: 100%;
+    background: var(--cob-bg);
+    color: var(--cob-text);
+    border: 1px solid var(--cob-border-strong);
+    border-radius: 6px;
+    padding: 0.4375rem 0.625rem;
+    font-size: 0.8125rem;
+    line-height: 1.25rem;
+    transition: border-color .12s, box-shadow .12s;
+    outline: none;
+  }
+  .cob-input:hover, .cob-select:hover { border-color: #a1a1aa; }
+  .dark .cob-input:hover, .dark .cob-select:hover { border-color: #52525b; }
+  .cob-input:focus, .cob-select:focus {
+    border-color: var(--cob-brand);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--cob-brand) 18%, transparent);
+  }
+  .cob-input::placeholder { color: var(--cob-text-mute); }
+  .term { font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace; font-size: 0.75rem; letter-spacing: 0; }
+
+  .cob-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: .375rem;
+    border-radius: 6px; padding: .4375rem .75rem; font-size: .8125rem; font-weight: 500;
+    border: 1px solid transparent; cursor: pointer; transition: all .12s; white-space: nowrap;
+    line-height: 1.25rem;
+  }
+  .cob-btn:focus-visible { outline: 2px solid var(--cob-brand); outline-offset: 2px; }
+  .cob-btn-ghost { background: var(--cob-bg); color: var(--cob-text-soft); border-color: var(--cob-border-strong); }
+  .cob-btn-ghost:hover { background: var(--cob-bg-mute); color: var(--cob-text); }
+  .cob-btn-primary { background: var(--cob-text); color: var(--cob-bg); border-color: var(--cob-text); }
+  .dark .cob-btn-primary { background: #fafafa; color: #18181b; border-color: #fafafa; }
+  .cob-btn-primary:hover { opacity: .88; }
+  .cob-btn-accent { background: var(--cob-brand); color: #fff; border-color: var(--cob-brand); }
+  .cob-btn-accent:hover { filter: brightness(1.06); }
+  .cob-btn[disabled] { opacity: .5; cursor: not-allowed; }
+  .cob-btn-sm { padding: .25rem .5rem; font-size: .75rem; }
+
+  .cob-field { display: flex; flex-direction: column; gap: .3125rem; }
+  .cob-label { font-size: .71875rem; font-weight: 500; color: var(--cob-text-soft); letter-spacing: .005em; }
+
+  /* switch */
+  .cob-switch { position: relative; display: inline-flex; align-items: center; gap: .625rem; cursor: pointer; user-select: none; }
+  .cob-switch input { position: absolute; opacity: 0; pointer-events: none; }
+  .cob-switch-track {
+    width: 32px; height: 18px; border-radius: 999px; background: var(--cob-border-strong);
+    position: relative; transition: background .18s; flex-shrink: 0;
+  }
+  .cob-switch-track::after {
+    content: ''; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px;
+    border-radius: 999px; background: #fff; transition: transform .18s;
+    box-shadow: 0 1px 2px rgba(0,0,0,.18);
+  }
+  .cob-switch input:checked + .cob-switch-track { background: var(--cob-brand); }
+  .cob-switch input:checked + .cob-switch-track::after { transform: translateX(14px); }
+  .cob-switch input:focus-visible + .cob-switch-track { box-shadow: 0 0 0 3px color-mix(in srgb, var(--cob-brand) 25%, transparent); }
+  .cob-switch-label { font-size: .8125rem; color: var(--cob-text); }
+
+  /* badge */
+  .cob-badge {
+    display: inline-flex; align-items: center; gap: .25rem;
+    padding: .0625rem .4375rem; border-radius: 4px;
+    font-size: .6875rem; font-weight: 500; letter-spacing: .01em;
+    text-transform: lowercase; border: 1px solid transparent;
+  }
+  .cob-badge[data-phase="pre"]  { background: var(--cob-brand-soft); color: var(--cob-brand); border-color: color-mix(in srgb, var(--cob-brand) 25%, transparent); }
+  .cob-badge[data-phase="batch"]{ background: var(--cob-warn-soft); color: var(--cob-warn); border-color: color-mix(in srgb, var(--cob-warn) 25%, transparent); }
+  .cob-badge[data-phase="post"] { background: var(--cob-ok-soft); color: var(--cob-ok); border-color: color-mix(in srgb, var(--cob-ok) 25%, transparent); }
+
+  /* status dot */
+  .cob-dot { width: 7px; height: 7px; border-radius: 999px; display: inline-block; flex-shrink: 0; }
+  .cob-dot-ok   { background: var(--cob-ok); box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--cob-ok) 18%, transparent); }
+  .cob-dot-warn { background: var(--cob-warn); box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--cob-warn) 18%, transparent); }
+  .cob-dot-down { background: var(--cob-danger); animation: cob-pulse 1.4s ease-in-out infinite; }
+  .cob-dot-idle { background: var(--cob-text-mute); }
+  @keyframes cob-pulse { 0%,100%{opacity:1} 50%{opacity:.35} }
+
+  /* steps table */
+  .cob-steps { width: 100%; border-collapse: separate; border-spacing: 0; font-size: .8125rem; }
+  .cob-steps thead th {
+    position: sticky; top: 0; background: var(--cob-bg-soft); z-index: 1;
+    text-align: left; font-size: .6875rem; font-weight: 500; letter-spacing: .02em;
+    color: var(--cob-text-mute); padding: .5rem .625rem;
+    border-bottom: 1px solid var(--cob-border);
+  }
+  .cob-steps tbody td { padding: .375rem .625rem; border-bottom: 1px solid var(--cob-border); vertical-align: middle; }
+  .cob-steps tbody tr:last-child td { border-bottom: 0; }
+  .cob-steps tbody tr { transition: background .1s; }
+  .cob-steps tbody tr:hover { background: var(--cob-bg-soft); }
+  .cob-steps tbody tr.disabled { opacity: .42; }
+  .cob-steps .drag-cell { width: 14px; color: var(--cob-border-strong); text-align: center; font-size: .75rem; letter-spacing: -.1em; }
+
+  /* health */
+  .cob-health-row {
+    display: flex; align-items: center; justify-content: space-between; gap: .5rem;
+    padding: .5rem .625rem; border-radius: 6px;
+    background: var(--cob-bg-soft); border: 1px solid var(--cob-border);
+    font-size: .75rem;
+  }
+  .cob-bar { height: 4px; border-radius: 999px; background: var(--cob-bg-mute); overflow: hidden; }
+  .cob-bar-fill { height: 100%; border-radius: 999px; transition: width .5s ease, background .3s; }
+
+  /* toast */
+  .cob-toasts { position: fixed; top: 1rem; right: 1rem; z-index: 100; display: flex; flex-direction: column; gap: .5rem; pointer-events: none; }
+  .cob-toast {
+    pointer-events: auto; display: flex; align-items: center; gap: .5rem;
+    background: var(--cob-bg); color: var(--cob-text);
+    border: 1px solid var(--cob-border);
+    border-radius: 8px; padding: .5rem .75rem; font-size: .8125rem;
+    box-shadow: 0 4px 12px -2px rgb(24 24 27 / .12), 0 2px 4px -2px rgb(24 24 27 / .08);
+    min-width: 200px; animation: cob-slide .18s ease-out;
+  }
+  .cob-toast.ok { border-left: 2px solid var(--cob-ok); }
+  .cob-toast.err { border-left: 2px solid var(--cob-danger); }
+  @keyframes cob-slide { from { transform: translateX(16px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+  /* skeleton */
+  .cob-skeleton {
+    height: 34px; border-radius: 6px;
+    background: linear-gradient(90deg, var(--cob-bg-mute) 25%, var(--cob-bg-soft) 50%, var(--cob-bg-mute) 75%);
+    background-size: 200% 100%; animation: cob-shimmer 1.4s infinite;
+  }
+  @keyframes cob-shimmer { 0%{background-position:200% 0} 100%{background-position:-200% 0} }
+
+  .cob-kbd {
+    display: inline-block; padding: 0 .3125rem; min-width: 1.25rem; text-align: center;
+    font-size: .6875rem; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    border-radius: 4px; border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+    opacity: .7; line-height: 1.35;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+{% comment %}
+  templates/cob/config.html — COB configuration
+  context (all optional; page falls back to defaults so it previews standalone):
+    config      -> dict, rendered via json_script (shape = the CFG object below)
+    ws_path     -> e.g. "/ws/cob/status/"  (live server health)
+    run_url     -> link back to the run page
+  save: POST json to the same url (or save_url). header X-CSRFToken. server replies {ok:true} or {ok:false,error:"..."}
+  test: POST {action:"test_connection", config:{...}}  -> {ok:true|false, message:"..."}
+  ws server -> browser: {type:"health", ssh:true, jboss:"stopped|running", tsm:"running|stopped", disks:{"/":{free:18,min:1.5},"/t24":{free:212,min:65}}}
+  NEVER put passwords here - use ssh keys / env vars / a vault on the server.
+{% endcomment %}
+{{ config|default:"null"|json_script:"cfg-data" }}
+{{ ws_path|default:"/ws/cob/status/"|json_script:"ws-path" }}
+
+<div class="cob-page min-h-full">
+<div class="cob-automation-config mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
+
+  <!-- ═══ Header ═══ -->
+  <header class="mb-6">
+    <nav class="mb-2 flex items-center gap-1.5 text-xs text-[color:var(--cob-text-mute)]" aria-label="Breadcrumb">
+      <a href="#" class="hover:text-[color:var(--cob-text)]">Digital System</a>
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>
+      <a href="#" class="hover:text-[color:var(--cob-text)]">COB Automation</a>
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>
+      <span class="text-[color:var(--cob-text)]">Configuration</span>
+    </nav>
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div class="min-w-0">
+        <h1 class="text-lg font-semibold tracking-tight">COB configuration</h1>
+        <p class="mt-0.5 text-xs text-[color:var(--cob-text-mute)]">Connection, thresholds, AWS failover and the ordered step list.</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <span id="dirty" class="hidden items-center gap-1.5 rounded-md border border-[color:var(--cob-warn)]/30 bg-[color:var(--cob-warn-soft)] px-2 py-1 text-xs font-medium text-[color:var(--cob-warn)]">
+          <span class="cob-dot cob-dot-warn"></span>Unsaved
+        </span>
+        <a href="{{ run_url|default:'#' }}" class="cob-btn cob-btn-ghost">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg>
+          Run page
+        </a>
+        <button id="save" class="cob-btn cob-btn-primary">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg>
+          Save
+          <span class="ml-1 hidden items-center gap-0.5 sm:inline-flex">
+            <kbd class="cob-kbd">⌘</kbd><kbd class="cob-kbd">S</kbd>
+          </span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ═══ Body ═══ -->
+  <div class="grid gap-5 lg:grid-cols-[minmax(0,1fr)_19rem]">
+    <div class="space-y-5">
+
+      <!-- Connection -->
+      <section class="cob-card p-5">
+        <div class="cob-section-head">
+          <div class="cob-section-icon">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+          </div>
+          <div class="min-w-0 flex-1">
+            <p class="cob-section-desc">SSH target where the COB run executes.</p>
+          </div>
+          <button id="test" class="cob-btn cob-btn-ghost cob-btn-sm">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+            Test connection
+          </button>
+        </div>
+        <div class="grid gap-3 sm:grid-cols-2" id="conn-form"></div>
+        <div class="mt-4 flex items-start gap-2 rounded-md border border-[color:var(--cob-border)] bg-[color:var(--cob-bg-soft)] p-2.5 text-xs text-[color:var(--cob-text-soft)]">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="mt-0.5 flex-shrink-0"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          <span>Passwords are never stored here. Use an SSH key (path on the app server) and keep secrets in env vars or a vault.</span>
+        </div>
+      </section>
+
+      <!-- Thresholds + AWS -->
+      <div class="grid gap-5 md:grid-cols-2">
+        <section class="cob-card p-5">
+          <div class="cob-section-head">
+            <div class="cob-section-icon">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v6M12 16v6M2 12h6M16 12h6"/><circle cx="12" cy="12" r="3"/></svg>
+            </div>
+            <div><p class="cob-section-desc">Guardrails that trigger warnings.</p></div>
+          </div>
+          <div class="space-y-3" id="thr-form"></div>
+        </section>
+
+        <section class="cob-card p-5">
+          <div class="cob-section-head">
+            <div class="cob-section-icon">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>
+            </div>
+            <div><p class="cob-section-desc">Failover sizing for COB vs ONLINE.</p></div>
+          </div>
+          <div class="space-y-3" id="aws-form"></div>
+        </section>
+      </div>
+
+      <!-- Notifications -->
+      <section class="cob-card p-5">
+        <div class="cob-section-head">
+          <div class="cob-section-icon">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+          </div>
+          <div><p class="cob-section-desc">Alerts and safety toggles.</p></div>
+        </div>
+        <div class="grid gap-3 sm:grid-cols-2" id="misc-form"></div>
+      </section>
+
+      <!-- Steps -->
+      <section class="cob-card p-5">
+        <div class="cob-section-head">
+          <div class="cob-section-icon">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+          </div>
+          <div class="min-w-0 flex-1">
+            <p class="cob-section-desc">Commands run top to bottom; each must match its expected output before the next starts.</p>
+          </div>
+          <button id="add" class="cob-btn cob-btn-accent cob-btn-sm">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+            Add step
+          </button>
+        </div>
+        <div class="overflow-x-auto rounded-md border border-[color:var(--cob-border)]">
+          <table class="cob-steps min-w-[58rem]">
+            <thead>
+              <tr>
+                <th class="w-4"></th>
+                <th class="w-10">On</th>
+                <th class="w-24">Phase</th>
+                <th class="w-44">Name</th>
+                <th>Command</th>
+                <th>Expected (regex)</th>
+                <th class="w-20">Timeout s</th>
+                <th class="w-24">On fail</th>
+                <th class="w-14 text-center">Manual</th>
+                <th class="w-20"></th>
+              </tr>
+            </thead>
+            <tbody id="steps"></tbody>
+          </table>
+        </div>
+      </section>
+
+    </div>
+
+    <!-- Live health -->
+    <aside class="space-y-5 lg:sticky lg:top-6 lg:self-start">
+      <section class="cob-card p-5">
+        <div class="cob-section-head !mb-3">
+          <div class="cob-section-icon">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+          </div>
+          <div class="min-w-0 flex-1">
+            <p class="cob-section-desc">Realtime connection and disk state.</p>
+          </div>
+        </div>
+        <div class="mb-3 flex items-center gap-1.5 text-xs text-[color:var(--cob-text-mute)]">
+          <span id="dot" class="cob-dot cob-dot-idle"></span>
+          <span id="wsconn">connecting…</span>
+        </div>
+        <div id="health" class="space-y-1.5 text-sm">
+          <div class="cob-skeleton"></div>
+          <div class="cob-skeleton"></div>
+          <div class="cob-skeleton"></div>
+          <div class="cob-skeleton"></div>
+        </div>
+      </section>
+    </aside>
+  </div>
+
+</div>
+</div>
+
+<div class="cob-toasts" id="toasts" aria-live="polite"></div>
+
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+const $ = s => document.querySelector(s);
+const CSRF = '{{ csrf_token }}';
+const WS_PATH = JSON.parse($('#ws-path').textContent);
+const DEMO = {{ demo_mode|yesno:"true,false" }} || new URLSearchParams(location.search).has('demo');
+
+const DEFAULTS = {
+  conn:{env:'live', host:'mw.vft24.org', port:22, user:'', ssh_key:'/home/app/.ssh/id_ed25519', sudo_user:'live', jbase_shell:'jsh'},
+  thr:{min_root_gb:1.5, min_t24_gb:65, batch_warn_h:3, total_warn_h:6, backup_multiplier:3},
+  aws:{region:'eu-west-1', instance_id:'', online_type:'m4.4xlarge', cob_type:'c4.8xlarge', auto_change:false},
+  misc:{notify_email:'', slack_webhook:'', pause_on_fail:true, require_confirm_start:true, is_eom:false, kill_filechecker:true},
+  steps:[
+    ['pre','Check disk space','df -h','/t24\\s+.*\\d+G','stop',60],
+    ['pre','Stop jBoss','sudo /sbin/service jboss stop','(?i)stopp|ok','stop',120],
+    ['pre','Remove port locks','pkill -u live','','continue',30],
+    ['pre','Stop browser agents','astop','(?i)stopped','stop',120],
+    ['pre','Stop all T24 services (SSTOP)','SSTOP','(?i)stop','stop',300],
+    ['pre','Clear token files','CLEAR-FILE F.OS.TOKEN','(?i)cleared','stop',120],
+    ['pre','Fix permissions (live only)','PFIX','','stop',300],
+    ['batch','Change AWS instance → COB type','','','stop',900,true],
+    ['batch','EOD backup','eodbackup','(?i)complete|success','stop',7200],
+    ['batch','EOM clear (EOM date only)','eomclean','','continue',600],
+    ['batch','Clear redundant files','rd','','continue',600],
+    ['batch','Start COB','START.TSM','','stop',300],
+    ['batch','Monitor COB until all % = 0','COB.MONITOR','^\\s*0%(\\s+0%)*$','stop',21600],
+    ['batch','Check dates','DATES','TODAY','stop',60],
+    ['batch','SOD backup','sodbackup','(?i)complete|success','stop',7200],
+    ['batch','Change AWS instance → ONLINE type','','','stop',900,true],
+    ['post','EB error check','EB.EOD.ERROR L','^(?!.*FIX.REQUIRED\\s*=\\s*Y)','stop',120],
+    ['post','Start T24 services (SSTART)','SSTART','','stop',300],
+    ['post','Start jBoss','sudo /sbin/service jboss restart','','stop',180],
+    ['post','Verify services (scheck)','scheck','','continue',120],
+    ['post','Manual BankBI upload','','','continue',1800,true],
+  ].map(d => ({on:true, phase:d[0], name:d[1], command:d[2], expect:d[3], onfail:d[4], timeout:d[5], manual:!!d[6]}))
+};
+const RAW = JSON.parse($('#cfg-data').textContent);
+const CFG = Object.assign({}, DEFAULTS, RAW && typeof RAW === 'object' ? RAW : {});
+let dirty = false;
+
+const markDirty = () => { if (dirty) return; dirty = true; $('#dirty').classList.remove('hidden'); $('#dirty').classList.add('inline-flex'); };
+const clearDirty = () => { dirty = false; $('#dirty').classList.add('hidden'); $('#dirty').classList.remove('inline-flex'); };
+const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ---------- field renderer ---------- */
+function field(group, key, label, type='text', opts=null){
+  const v = CFG[group][key], id = `${group}.${key}`;
+  if (type === 'bool') {
+    return `<label class="cob-switch pt-1">
+      <input type="checkbox" data-k="${id}" ${v ? 'checked' : ''}>
+      <span class="cob-switch-track"></span>
+      <span class="cob-switch-label">${esc(label)}</span>
+    </label>`;
+  }
+  if (opts) {
+    return `<label class="cob-field"><span class="cob-label">${esc(label)}</span>
+      <select data-k="${id}" class="cob-select">${opts.map(o => `<option ${o === v ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label>`;
+  }
+  return `<label class="cob-field"><span class="cob-label">${esc(label)}</span>
+    <input data-k="${id}" data-t="${type}" type="${type === 'number' ? 'number' : 'text'}" step="any"
+           value="${esc(v)}" class="cob-input ${type === 'text' ? 'term' : ''}"></label>`;
+}
+
+function renderForms(){
+  $('#conn-form').innerHTML = [
+    field('conn','env','Environment','text',['live','training']),
+    field('conn','host','Host'),
+    field('conn','port','SSH port','number'),
+    field('conn','user','Linux username'),
+    field('conn','ssh_key','SSH key path (on app server)'),
+    field('conn','sudo_user','Sudo to DB user'),
+    field('conn','jbase_shell','jBase shell command')
+  ].join('');
+
+  $('#thr-form').innerHTML = [
+    field('thr','min_root_gb','Min free on / (GB)','number'),
+    field('thr','min_t24_gb','Min free on /t24 (GB)','number'),
+    field('thr','backup_multiplier','Free space ≥ N × backup size','number'),
+    field('thr','batch_warn_h','Warn if COB batch exceeds (h)','number'),
+    field('thr','total_warn_h','Warn if whole COB exceeds (h)','number')
+  ].join('');
+
+  $('#aws-form').innerHTML = [
+    field('aws','region','Region'),
+    field('aws','instance_id','Instance ID'),
+    field('aws','online_type','ONLINE instance type'),
+    field('aws','cob_type','COB instance type'),
+    field('aws','auto_change','Change instance type automatically','bool')
+  ].join('');
+
+  $('#misc-form').innerHTML = [
+    field('misc','notify_email','Notify email(s)'),
+    field('misc','slack_webhook','Slack webhook'),
+    field('misc','pause_on_fail','Pause run when a step fails','bool'),
+    field('misc','require_confirm_start','Require confirmation before start','bool'),
+    field('misc','is_eom','Today is end-of-month (runs EOM clear)','bool'),
+    field('misc','kill_filechecker','Stop t24filechecker if COB runs late','bool')
+  ].join('');
+}
+
+document.addEventListener('input', e => {
+  const k = e.target.dataset && e.target.dataset.k; if (!k) return;
+  const [g, key] = k.split('.');
+  CFG[g][key] = e.target.type === 'checkbox' ? e.target.checked
+    : (e.target.dataset.t === 'number' ? parseFloat(e.target.value) : e.target.value);
+  markDirty();
+});
+document.addEventListener('change', e => {
+  const k = e.target.dataset && e.target.dataset.k; if (!k) return;
+  const [g, key] = k.split('.');
+  CFG[g][key] = e.target.type === 'checkbox' ? e.target.checked
+    : (e.target.dataset.t === 'number' ? parseFloat(e.target.value) : e.target.value);
+  markDirty();
+});
+
+/* ---------- steps table ---------- */
+function renderSteps(){
+  const c = 'cob-input !py-1 !text-xs';
+  const sel = 'cob-select !py-1 !text-xs';
+  if (!CFG.steps.length) {
+    $('#steps').innerHTML = `<tr><td colspan="10" class="py-10 text-center text-sm text-[color:var(--cob-text-mute)]">
+      No steps configured. Click <strong>Add step</strong> to create one.
+    </td></tr>`;
+    return;
+  }
+  $('#steps').innerHTML = CFG.steps.map((s, i) => `<tr data-i="${i}" class="${s.on ? '' : 'disabled'}">
+    <td class="drag-cell" aria-hidden="true">⋮⋮</td>
+    <td><input type="checkbox" data-f="on" ${s.on ? 'checked' : ''} class="h-3.5 w-3.5 accent-[color:var(--cob-brand)] cursor-pointer" aria-label="Enable step"></td>
+    <td>
+      <span class="cob-badge mb-1" data-phase="${esc(s.phase)}">${esc(s.phase)}</span>
+      <select data-f="phase" class="${sel}">${['pre','batch','post'].map(p => `<option ${p === s.phase ? 'selected' : ''}>${p}</option>`).join('')}</select>
+    </td>
+    <td><input data-f="name" value="${esc(s.name)}" class="${c}"></td>
+    <td><input data-f="command" value="${esc(s.command)}" placeholder="(none)" class="${c} term"></td>
+    <td><input data-f="expect" value="${esc(s.expect)}" placeholder="any" class="${c} term"></td>
+    <td><input data-f="timeout" type="number" value="${s.timeout}" class="${c}"></td>
+    <td><select data-f="onfail" class="${sel}">${['stop','retry','continue'].map(p => `<option ${p === s.onfail ? 'selected' : ''}>${p}</option>`).join('')}</select></td>
+    <td class="text-center"><input type="checkbox" data-f="manual" ${s.manual ? 'checked' : ''} class="h-3.5 w-3.5 accent-[color:var(--cob-warn)] cursor-pointer" aria-label="Manual"></td>
+    <td class="whitespace-nowrap text-right">
+      <button data-m="up" class="rounded p-1 text-[color:var(--cob-text-mute)] hover:bg-[color:var(--cob-bg-mute)] hover:text-[color:var(--cob-text)]" title="Move up" aria-label="Move up">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m18 15-6-6-6 6"/></svg></button>
+      <button data-m="down" class="rounded p-1 text-[color:var(--cob-text-mute)] hover:bg-[color:var(--cob-bg-mute)] hover:text-[color:var(--cob-text)]" title="Move down" aria-label="Move down">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg></button>
+      <button data-m="del" class="rounded p-1 text-[color:var(--cob-text-mute)] hover:bg-[color:var(--cob-danger-soft)] hover:text-[color:var(--cob-danger)]" title="Delete" aria-label="Delete">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg></button>
+    </td></tr>`).join('');
+}
+
+$('#steps').addEventListener('input', e => {
+  const tr = e.target.closest('tr'), f = e.target.dataset.f; if (!tr || !f) return;
+  const s = CFG.steps[tr.dataset.i];
+  s[f] = e.target.type === 'checkbox' ? e.target.checked
+    : (f === 'timeout' ? parseInt(e.target.value || 0) : e.target.value);
+  if (f === 'on') tr.classList.toggle('disabled', !s.on);
+  if (f === 'phase') {
+    const badge = tr.querySelector('.cob-badge');
+    if (badge) { badge.textContent = s.phase; badge.setAttribute('data-phase', s.phase); }
+  }
+  markDirty();
+});
+
+$('#steps').addEventListener('click', e => {
+  const b = e.target.closest('[data-m]'); if (!b) return;
+  const i = +b.closest('tr').dataset.i, a = CFG.steps;
+  if (b.dataset.m === 'del') a.splice(i, 1);
+  if (b.dataset.m === 'up' && i > 0) [a[i-1], a[i]] = [a[i], a[i-1]];
+  if (b.dataset.m === 'down' && i < a.length - 1) [a[i+1], a[i]] = [a[i], a[i+1]];
+  renderSteps(); markDirty();
+});
+
+$('#add').onclick = () => {
+  CFG.steps.push({on:true, phase:'batch', name:'New step', command:'', expect:'', onfail:'stop', timeout:300, manual:false});
+  renderSteps(); markDirty();
+  const rows = $('#steps').querySelectorAll('tr');
+  const last = rows[rows.length-1];
+  if (last) last.querySelector('input[data-f="name"]')?.focus();
+};
+
+/* ---------- toasts ---------- */
+function toast(msg, ok = true){
+  const el = document.createElement('div');
+  el.className = `cob-toast ${ok ? 'ok' : 'err'}`;
+  el.innerHTML = `
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+         style="color:${ok ? 'var(--cob-ok)' : 'var(--cob-danger)'};flex-shrink:0">
+      ${ok ? '<path d="M20 6 9 17l-5-5"/>' : '<path d="M18 6 6 18M6 6l12 12"/>'}
+    </svg>
+    <span>${esc(msg)}</span>`;
+  $('#toasts').appendChild(el);
+  setTimeout(() => {
+    el.style.opacity = '0'; el.style.transform = 'translateX(16px)'; el.style.transition = 'all .18s';
+    setTimeout(() => el.remove(), 200);
+  }, 4000);
+}
+
+/* ---------- save / test ---------- */
+async function post(body){
+  if (DEMO) { await new Promise(r => setTimeout(r, 400)); return {ok:true, message:'demo: pretend it worked'}; }
+  const r = await fetch(location.href, {
+    method:'POST',
+    headers:{'Content-Type':'application/json', 'X-CSRFToken':CSRF},
+    body:JSON.stringify(body)
+  });
+  return r.json();
+}
+
+async function doSave(){
+  const bad = CFG.steps.find(s => { try { if (s.expect) new RegExp(s.expect); return false; } catch (_) { return true; } });
+  if (bad) return toast(`Invalid regex in step "${bad.name}"`, false);
+  const btn = $('#save'); btn.disabled = true;
+  try {
+    const r = await post({action:'save', config:CFG});
+    if (r.ok) { clearDirty(); toast('Saved', true); }
+    else toast(r.error || 'Save failed', false);
+  } catch (_) { toast('Could not reach server', false); }
+  finally { btn.disabled = false; }
+}
+
+$('#save').onclick = doSave;
+$('#test').onclick = async () => {
+  const b = $('#test'); const orig = b.innerHTML;
+  b.disabled = true; b.innerHTML = 'Testing…';
+  try { const r = await post({action:'test_connection', config:CFG}); toast(r.message || (r.ok ? 'Connected' : 'Failed'), r.ok); }
+  catch (_) { toast('Could not reach server', false); }
+  finally { b.disabled = false; b.innerHTML = orig; }
+};
+
+document.addEventListener('keydown', e => {
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') { e.preventDefault(); doSave(); }
+});
+
+window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+
+/* ---------- live health ---------- */
+function statusRow(ok, label, value){
+  return `<div class="cob-health-row">
+    <span class="flex items-center gap-2">
+      <span class="cob-dot ${ok ? 'cob-dot-ok' : 'cob-dot-down'}"></span>${esc(label)}
+    </span>
+    <span class="term text-[color:var(--cob-text-soft)]">${esc(value)}</span>
+  </div>`;
+}
+function diskRow(mnt, d){
+  const ok = d.free >= d.min;
+  const pct = Math.min(100, Math.max(4, (d.free / (d.min * 3)) * 100));
+  const color = ok ? 'var(--cob-ok)' : 'var(--cob-danger)';
+  return `<div class="cob-health-row flex-col !items-stretch gap-1.5">
+    <div class="flex justify-between">
+      <span class="term">${esc(mnt)}</span>
+      <span class="${ok ? 'text-[color:var(--cob-ok)]' : 'text-[color:var(--cob-danger)]'}">${d.free} GB · min ${d.min}</span>
+    </div>
+    <div class="cob-bar"><div class="cob-bar-fill" style="width:${pct}%;background:${color}"></div></div>
+  </div>`;
+}
+function renderHealth(h){
+  let html = statusRow(h.ssh, 'SSH reachable', h.ssh ? 'yes' : 'no');
+  html += statusRow(/running/i.test(h.jboss), 'jBoss', h.jboss);
+  html += statusRow(/running/i.test(h.tsm), 'TSM', h.tsm);
+  for (const [mnt, d] of Object.entries(h.disks || {})) html += diskRow(mnt, d);
+  $('#health').innerHTML = html;
+}
+function setConn(state, t){
+  const dot = $('#dot');
+  dot.className = 'cob-dot ' + ({ok:'cob-dot-ok', warn:'cob-dot-warn', down:'cob-dot-down', idle:'cob-dot-idle'}[state] || 'cob-dot-idle');
+  $('#wsconn').textContent = t;
+}
+
+let retry = 0;
+function connect(){
+  if (DEMO) {
+    setConn('ok', 'demo');
+    const tick = () => renderHealth({ssh:true, jboss:'running', tsm:'stopped',
+      disks:{'/':{free:18,min:CFG.thr.min_root_gb}, '/t24':{free:+(200 + Math.random()*20).toFixed(0), min:CFG.thr.min_t24_gb}}});
+    tick(); setInterval(tick, 3000);
+    return;
+  }
+  setConn('warn', 'connecting…');
+  const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${WS_PATH}`);
+  ws.onopen = () => { retry = 0; setConn('ok', 'live'); };
+  ws.onmessage = e => { try { const m = JSON.parse(e.data); if (m.type === 'health') renderHealth(m); } catch(_){} };
+  ws.onclose = () => { setConn('down', 'reconnecting…'); setTimeout(connect, Math.min(1000 * 2 ** retry++, 15000)); };
+  ws.onerror = () => setConn('down', 'error');
+}
+
+renderForms(); renderSteps(); connect();
+</script>
+{% endblock %}
