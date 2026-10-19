@@ -173,7 +173,7 @@ const doFit = () => { try { fit.fit(); $('#dim').textContent = `${term.cols}×${
 new ResizeObserver(() => $('#termwrap').style.display !== 'none' && doFit()).observe($('#xt'));
 
 /* ============================================================
-   FakeShell — a bash-like PTY emulator in the browser
+   FakeShell — bash-like PTY emulator
    ============================================================ */
 class FakeShell {
   constructor(opts) {
@@ -358,7 +358,7 @@ class FakeShell {
       ctx.out('Demo shell — available commands:');
       const names = Object.keys(C).sort();
       for (let i = 0; i < names.length; i += 4) ctx.out('  ' + names.slice(i, i+4).map(n=>n.padEnd(12)).join(''));
-      ctx.out('COB: cob start|pause|resume|abort|confirm|retry|skip|status|logs|steps');
+      ctx.out('COB: cob start|pause|resume|abort|confirm|retry|skip|status|logs|steps|monitor|events|reset');
       ctx.out('Tips: Tab completes, ↑↓ history, Ctrl+C cancels, Ctrl+L clears.');
     };
     C.clear = C.cls = (ctx) => { ctx.raw('\x1b[2J\x1b[H'); };
@@ -378,7 +378,7 @@ class FakeShell {
     };
     C.cat = (ctx, args) => {
       if (!args[0]) { ctx.err('cat: missing operand'); return; }
-      if (args[0] === 'README') { ctx.out('Temenos T24 COB automation demo.'); ctx.out('Type "cob help" for automation commands.'); }
+      if (args[0] === 'README') { ctx.out('Temenos T24 COB automation demo.'); ctx.out('Type "help" for automation commands.'); }
       else if (args[0] === 'COB.LOG') S.events.slice(-10).forEach(e => ctx.out(`${e.ts.toISOString()} ${e.status.toUpperCase().padEnd(8)} ${e.name}`));
       else ctx.err(`cat: ${args[0]}: No such file or directory`);
     };
@@ -529,6 +529,11 @@ class FakeShell {
         ctx.out(`> ${sub} ${step.name}`);
         return;
       }
+      if (sub === 'reset') {
+        send({action: 'reset'});
+        ctx.out('\x1b[90mdemo reset — run is now idle\x1b[0m');
+        return;
+      }
       if (sub === 'status') {
         ctx.out(`run status: ${S.run.status}`);
         ctx.out(`run #${S.run.run_no || '—'}  date ${S.run.date || '—'}  next ${S.run.next_date || '—'}`);
@@ -538,13 +543,21 @@ class FakeShell {
         ctx.out(`progress: ${done}/${S.steps.length}`);
         return;
       }
-      if (sub === 'logs') {
+      if (sub === 'logs' || sub === 'events') {
         if (!S.events.length) { ctx.out('(no events yet)'); return; }
         S.events.slice(-20).forEach(e => ctx.out(`${e.ts.toLocaleTimeString('en-GB')}  ${(e.status||'').padEnd(8)} ${e.name}${e.msg ? '  ' + e.msg : ''}`));
         return;
       }
       if (sub === 'steps') {
         S.steps.forEach(s => ctx.out(`${(ICON[s.status]||'○')} ${s.status.padEnd(8)} ${s.phase.padEnd(6)} ${s.name}`));
+        return;
+      }
+      if (sub === 'monitor') {
+        if (!S.agents || !S.agents.length) { ctx.out('(no agents reporting)'); return; }
+        S.agents.forEach(a => {
+          const w = Math.round(a.pct/5);
+          ctx.out(`${a.n.padEnd(24)} ${'█'.repeat(w)}${'░'.repeat(20-w)} ${String(a.pct).padStart(3)}%`);
+        });
         return;
       }
       ctx.err(`cob: unknown subcommand '${sub}'`);
@@ -559,7 +572,7 @@ term.onData(d => {
 });
 
 /* ============================================================
-   Transport (future real backend — DEMO routes to demoSend)
+   Transport
    ============================================================ */
 function send(o) {
   if (DEMO) return demoSend(o);
@@ -607,9 +620,10 @@ function handle(m) {
 }
 
 /* ============================================================
-   Log routing → terminal notification (system + stderr only)
+   Log routing → terminal
    ============================================================ */
 function formatLog(l) {
+  if (l.stream === 'cmd') return '\x1b[1;32m$\x1b[0m ' + l.line;
   if (l.stream === 'system') {
     const c = l.line.startsWith('▶') ? '\x1b[1;36m' : /✔|complete/i.test(l.line) ? '\x1b[32m' : '\x1b[36m';
     return c + l.line + '\x1b[0m';
@@ -619,7 +633,9 @@ function formatLog(l) {
 }
 function pushLog(l) {
   S.logs.push(l); if (S.logs.length > MAX) S.logs.shift();
-  if (l.stream === 'system' || l.stream === 'stderr') shell.notify(formatLog(l));
+  if (l.stream === 'system' || l.stream === 'stderr' || l.stream === 'cmd' || l.stream === 'stdout') {
+    shell.notify(formatLog(l));
+  }
 }
 
 /* ============================================================
@@ -715,7 +731,7 @@ function renderMon() {
 setInterval(renderStats, 1000);
 
 /* ============================================================
-   Wiring (toolbar, tabs, buttons)
+   Wiring
    ============================================================ */
 document.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
   if (b.dataset.act === 'abort' && !confirm('Abort the COB run? Services may be left stopped.')) return;
@@ -783,9 +799,9 @@ setInterval(() => {
 }, 1000);
 
 /* ============================================================
-   Demo simulation (dummy data)
+   Demo simulation
    ============================================================ */
-let dT = null, dI = 0;
+let dT = null, dI = 0, dPaused = false;
 const DS = [
   ['pre','Check disk space','df -h','/t24 avail ≥ 65G',['Filesystem      Size  Used Avail Use% Mounted on','/dev/xvda1       30G   12G   18G  40% /','/dev/xvdf       500G  288G  212G  58% /t24']],
   ['pre','Stop jBoss','sudo /sbin/service jboss stop','Stopping jboss',['Stopping jboss:                          [  OK  ]']],
@@ -799,6 +815,7 @@ const DS = [
 ];
 const dlog = (id, stream, line) => handle({type:'log', ts:new Date().toISOString(), step_id:id, stream, line});
 function demoInit() {
+  dPaused = false;
   S.steps = DS.map((d,i) => ({
     id:'s'+i, phase:d[0], name:d[1], command:d[2], expected:d[3], out:d[4], manual:!!d[5],
     status:'pending', actual:'', typ:[5,40,120,600,1500,60,9000,60,180][i]
@@ -808,7 +825,7 @@ function demoInit() {
     run_no:412, operator:'Clyven', user:'live', host:'mw.vft24.org',
     instance:{type:'m4.4xlarge'}, typical:15120000, warn_h:6
   };
-  dI = 0; S.events = []; S.logs = [];
+  dI = 0; S.events = []; S.logs = []; S.sel = null;
   S.health = {ssh:true, jboss:'running', tsm:'stopped',
     disks:{'/':{free:18,min:1.5}, '/t24':{free:212,min:65}}};
   S.agents = [
@@ -818,7 +835,12 @@ function demoInit() {
   renderAll();
 }
 function demoNext() {
-  if (dI >= S.steps.length) { handle({type:'run', status:'done'}); dlog(null,'system','COB complete ✔'); return; }
+  if (dPaused) { dT = setTimeout(demoNext, 300); return; }
+  if (dI >= S.steps.length) {
+    handle({type:'run', status:'done'});
+    dlog(null,'system','COB complete ✔');
+    return;
+  }
   const s = S.steps[dI];
   handle({type:'step', id:s.id, status:'running'});
   dlog(s.id,'system','▶ ' + s.name);
@@ -830,6 +852,7 @@ function demoNext() {
   dlog(s.id,'cmd',s.command);
   let k = 0;
   const tick = () => {
+    if (dPaused) { dT = setTimeout(tick, 300); return; }
     if (s.name === 'Monitor COB' && S.agents.some(a => a.pct < 100)) { dT = setTimeout(tick, 800); return; }
     if (k < s.out.length) { dlog(s.id,'stdout',s.out[k++]); dT = setTimeout(tick, 350); }
     else {
@@ -840,29 +863,73 @@ function demoNext() {
   dT = setTimeout(tick, 500);
 }
 function demoSend(o) {
-  if (o.action === 'start') { demoInit(); S.t0 = new Date(); handle({type:'run', status:'running'}); demoNext(); }
+  if (o.action === 'start') {
+    clearTimeout(dT);
+    demoInit();
+    S.t0 = new Date();
+    handle({type:'run', status:'running'});
+    shell.notify('\x1b[90m[demo started]\x1b[0m');
+    demoNext();
+    return;
+  }
+  if (o.action === 'reset') {
+    clearTimeout(dT);
+    dPaused = false;
+    S.t0 = null;
+    demoInit();
+    return;
+  }
+  if (o.action === 'pause') {
+    if (!['running','waiting'].includes(S.run.status)) return;
+    dPaused = true;
+    handle({type:'run', status:'paused'});
+    return;
+  }
+  if (o.action === 'resume') {
+    if (S.run.status !== 'paused') return;
+    dPaused = false;
+    handle({type:'run', status:'running'});
+    return;
+  }
+  if (o.action === 'abort') {
+    clearTimeout(dT);
+    dPaused = false;
+    handle({type:'run', status:'aborted'});
+    dlog(null,'stderr','run aborted by operator');
+    return;
+  }
   if (o.action === 'confirm') {
-    const s = S.steps[dI]; if (!s) return;
+    const s = S.steps.find(x => x.id === o.step_id) || S.steps[dI];
+    if (!s || s.status !== 'waiting') return;
+    dPaused = false;
     handle({type:'step', id:s.id, status:'success', message:'confirmed by operator'});
     handle({type:'run', status:'running'});
-    dI++; demoNext();
+    dI = S.steps.indexOf(s) + 1;
+    demoNext();
+    return;
   }
   if (o.action === 'retry') {
-    const s = S.steps[dI]; if (!s) return;
+    const s = S.steps.find(x => x.id === o.step_id) || S.steps.find(x => x.status === 'failed');
+    if (!s) return;
+    dPaused = false;
     handle({type:'step', id:s.id, status:'running'});
+    dlog(s.id,'system','↻ retry ' + s.name);
     setTimeout(() => {
       handle({type:'step', id:s.id, status:'success', actual:s.out[s.out.length-1] || '', message:'retry succeeded'});
-      dI++; demoNext();
+      dI = S.steps.indexOf(s) + 1;
+      demoNext();
     }, 800);
+    return;
   }
   if (o.action === 'skip') {
-    const s = S.steps[dI]; if (!s) return;
+    const s = S.steps.find(x => x.id === o.step_id) || S.steps.find(x => x.status === 'failed');
+    if (!s) return;
+    dPaused = false;
     handle({type:'step', id:s.id, status:'skipped', message:'skipped by operator'});
-    dI++; demoNext();
+    dI = S.steps.indexOf(s) + 1;
+    demoNext();
+    return;
   }
-  if (o.action === 'pause') { clearTimeout(dT); handle({type:'run', status:'paused'}); }
-  if (o.action === 'resume') { handle({type:'run', status:'running'}); demoNext(); }
-  if (o.action === 'abort') { clearTimeout(dT); handle({type:'run', status:'aborted'}); dlog(null,'stderr','run aborted by operator'); }
 }
 let dLive = null;
 function demoLive() {
@@ -870,8 +937,13 @@ function demoLive() {
   dLive = setInterval(() => {
     const d = S.health.disks['/t24'], bk = S.steps[4] && S.steps[4].status === 'running';
     d.free = Math.max(80, Math.min(230, d.free + Math.round(Math.random() * 4 - 2 - (bk ? 6 : 0))));
-    if (S.run.status !== 'idle') { S.health.tsm = dI >= 5 && dI < 8 ? 'running' : 'stopped'; S.health.jboss = dI >= 9 ? 'running' : 'stopped'; }
-    if (dI === 6 && S.run.status === 'running') S.agents.forEach(a => { if (a.pct < 100) a.pct = Math.min(100, a.pct + Math.round(2 + Math.random() * 10)); });
+    if (!['idle','aborted','done'].includes(S.run.status)) {
+      S.health.tsm = dI >= 5 && dI < 8 ? 'running' : 'stopped';
+      S.health.jboss = dI >= 9 ? 'running' : 'stopped';
+    }
+    if (dI === 6 && S.run.status === 'running' && !dPaused) {
+      S.agents.forEach(a => { if (a.pct < 100) a.pct = Math.min(100, a.pct + Math.round(2 + Math.random() * 10)); });
+    }
     renderHealth(); renderMon();
   }, 900);
 }
@@ -884,13 +956,18 @@ function demoSeed() {
   for (let i = 0; i < 4; i++) {
     const s = S.steps[i];
     const L = (stream, line) => S.logs.push({ts:new Date(t).toISOString(), step_id:s.id, stream, line});
-    L('system', '▶ ' + s.name); if (s.command) L('cmd', s.command);
+    L('system', '▶ ' + s.name);
+    if (s.command) L('cmd', s.command);
     s.out.forEach(x => L('stdout', x));
     Object.assign(s, {status:'success', _d:secs[i]*1000, actual:s.out[s.out.length-1] || '', message: i===3?'confirmed by operator':'matched expected output'});
     S.events.push({ts:new Date(t), name:s.name, status:'success', d:s._d, msg:s.message});
     t += secs[i] * 1000;
   }
-  dI = 4; renderAll(); demoLive(); demoNext();
+  dI = 4;
+  renderAll();
+  demoLive();
+  shell.notify('\x1b[90m[demo seeded mid-run — 14 min elapsed, step 4 starting]\x1b[0m');
+  demoNext();
 }
 
 /* ============================================================
@@ -900,13 +977,19 @@ function bootShell() {
   term.write('\x1b[2J\x1b[H');
   term.write('\x1b[36mCOB terminal — demo shell\x1b[0m\r\n');
   term.write('\x1b[90mType "help" for commands. Tab completes · ↑↓ history · Ctrl+C cancels · Ctrl+L clears.\x1b[0m\r\n');
+  term.write('\x1b[90mTry: help · cob status · cob monitor · cob reset · top · ssh · ping\x1b[0m\r\n');
   term.write('\r\n');
   shell.drawPrompt();
 }
 
-bootShell();
-doFit();
-connect();
-term.focus();
+try {
+  bootShell();
+  doFit();
+  connect();
+  term.focus();
+} catch (e) {
+  console.error(e);
+  term.write('\x1b[31mfatal: ' + (e && e.message ? e.message : e) + '\x1b[0m\r\n');
+}
 </script>
 {% endblock %}
