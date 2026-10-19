@@ -59,14 +59,12 @@
 #detail{display:none;border-top:1px solid var(--bd);padding:14px 20px;font-size:13px}#detail.on{display:block}
 #detail code{display:block;margin:6px 0 10px;padding:6px 10px;border-radius:6px;background:var(--hv);color:var(--pr);word-break:break-all}
 #detail dl{display:grid;grid-template-columns:5rem 1fr;gap:4px 10px;margin:0}#detail dt{color:var(--mu)}#detail dd{margin:0;word-break:break-all}
-/* terminal panel */
 .shell{background:#0b0e12;display:flex;flex-direction:column;border-radius:0 0 8px 8px;overflow:hidden}
 .card.full{position:fixed;inset:0;z-index:100;border-radius:0;display:flex;flex-direction:column}
 .card.full .shell{flex:1;border-radius:0}
 .tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 12px;background:#161d26;border-bottom:1px solid #2a3441;color:#9ba7b6;font-size:12px}
-.tools .in{background:#0b0e12;color:#e9ebed;border-color:#3b4756;width:10rem}
-.tools .seg,.tools .btn{border-color:#539fe5}.tools .seg button{color:#539fe5;border-color:#539fe5}.tools .seg button.on{background:#539fe5;color:#0f141a}.tools .btn{color:#539fe5}.tools .btn:hover{background:#232b37}
-.tools label{display:flex;gap:4px;align-items:center}
+.tools .in{background:#0b0e12;color:#e9ebed;border-color:#3b4756;width:16rem}
+.tools .btn{color:#539fe5;border-color:#539fe5}.tools .btn:hover{background:#232b37}
 #xt{height:calc(100vh - 330px);min-height:26rem;padding:8px 0 0 10px}.card.full #xt{height:auto;flex:1}
 .xterm-viewport::-webkit-scrollbar{width:10px}.xterm-viewport::-webkit-scrollbar-thumb{background:#3b4756;border-radius:5px}
 .foot{display:flex;gap:16px;padding:4px 14px;background:#161d26;font-size:11px;color:#9ba7b6}
@@ -122,14 +120,17 @@
         <span class="acts"><button class="btn sm" id="fs" type="button">Fullscreen</button></span></header>
       <div class="shell" id="termwrap">
         <div class="tools">
-          <div class="seg" id="filters"><button data-f="all" class="on">All</button><button data-f="stdout">Output</button><button data-f="stderr">Errors</button><button data-f="system">System</button></div>
-          <label><input id="onlystep" type="checkbox"> Selected step</label><label><input id="ts" type="checkbox"> Timestamps</label>
           <input id="q" class="in term" placeholder="Search (Enter)" aria-label="Search terminal">
-          <span class="acts"><button class="btn sm" id="fm" title="Smaller font">A−</button><button class="btn sm" id="fp" title="Larger font">A+</button>
-          <button class="btn sm" id="cp">Copy</button><button class="btn sm" id="dl">Download</button><button class="btn sm" id="clr">Clear</button></span>
+          <span class="acts">
+            <button class="btn sm" id="fm" title="Smaller font">A−</button>
+            <button class="btn sm" id="fp" title="Larger font">A+</button>
+            <button class="btn sm" id="cp">Copy</button>
+            <button class="btn sm" id="dl">Download</button>
+            <button class="btn sm" id="clr">Clear</button>
+          </span>
         </div>
         <div id="xt"></div>
-        <div class="foot term"><span><span id="count">0</span> lines</span><span id="dim"></span><span style="margin-left:auto">Ctrl+C interrupts · Ctrl+L clears · ↑↓ history</span></div>
+        <div class="foot term"><span id="dim"></span><span style="margin-left:auto">Tab completes · ↑↓ history · Ctrl+C cancels · Ctrl+L clears</span></div>
       </div>
       <div id="monw"><table class="tbl"><thead><tr><th>Batch job</th><th>Agents</th><th>Progress</th><th>Done</th><th>State</th></tr></thead><tbody id="mon"></tbody></table></div>
       <div id="evw"><table class="tbl"><thead><tr><th>Time</th><th>Step</th><th>Status</th><th>Duration</th><th>Message</th></tr></thead><tbody id="ev"></tbody></table></div>
@@ -145,148 +146,645 @@
 <script>
 const $ = s => document.querySelector(s), ROOT = $('#cob');
 const WS_PATH = JSON.parse($('#ws-path').textContent);
-const DEMO = true; /* dummy data for now. Change to {{ demo_mode|yesno:"true,false" }} to go live */
+const DEMO = true;
 const MAX = 5000;
-const S = {run:{status:'idle'}, steps:[], logs:[], events:[], filter:'all', sel:null, t0:null, ws:null, retry:0, hist:[], hi:0, busy:false};
+const S = {run:{status:'idle'}, steps:[], logs:[], events:[], sel:null, t0:null, ws:null, retry:0};
 const ICON = {pending:'○', running:'◐', success:'✓', failed:'✕', waiting:'✋', skipped:'⤼'};
 const PH = {pre:'Before COB', batch:'During COB', post:'After COB'};
 const esc = t => String(t ?? '').replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
-const dur = ms => { const s = Math.round(ms / 1000), h = s / 3600 | 0, m = s % 3600 / 60 | 0; return h ? `${h}h ${m}m` : m ? `${m}m ${s % 60}s` : `${s}s`; };
+const dur = ms => { const s = Math.round(ms/1000), h = s/3600|0, m = s%3600/60|0; return h?`${h}h ${m}m`:m?`${m}m ${s%60}s`:`${s}s`; };
 let th = null; try { th = localStorage.getItem('cob-theme'); } catch(_){}
 ROOT.dataset.theme = th || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
 
-/* ---------- real terminal (xterm.js) ---------- */
-const term = new Terminal({cursorBlink:true, fontSize:13, scrollback:MAX, convertEol:true, allowProposedApi:true,
-  fontFamily:'ui-monospace,SFMono-Regular,Menlo,Consolas,monospace',
-  theme:{background:'#0b0e12', foreground:'#d7dde4', cursor:'#d7dde4', selectionBackground:'#264f78', black:'#2a3441', red:'#ff7a7a', green:'#2bb534', yellow:'#fbd332', blue:'#539fe5', magenta:'#c792ea', cyan:'#56d4dd', white:'#d7dde4'}});
+/* ============================================================
+   Terminal
+   ============================================================ */
+const term = new Terminal({
+  cursorBlink: true, fontSize: 13, scrollback: MAX, convertEol: false, allowProposedApi: true,
+  fontFamily: 'ui-monospace,SFMono-Regular,Menlo,Consolas,monospace',
+  theme: {background:'#0b0e12',foreground:'#d7dde4',cursor:'#d7dde4',selectionBackground:'#264f78',
+          black:'#2a3441',red:'#ff7a7a',green:'#2bb534',yellow:'#fbd332',blue:'#539fe5',
+          magenta:'#c792ea',cyan:'#56d4dd',white:'#d7dde4'}
+});
 const fit = new FitAddon.FitAddon(), search = new SearchAddon.SearchAddon();
 term.loadAddon(fit); term.loadAddon(search); term.open($('#xt'));
-const doFit = () => { try { fit.fit(); $('#dim').textContent = `${term.cols}×${term.rows}`; send({action:'resize', cols:term.cols, rows:term.rows}); } catch(_){} };
+const doFit = () => { try { fit.fit(); $('#dim').textContent = `${term.cols}×${term.rows}`;
+  if (!DEMO && S.ws && S.ws.readyState === 1) S.ws.send(JSON.stringify({action:'resize', cols:term.cols, rows:term.rows})); } catch(_){} };
 new ResizeObserver(() => $('#termwrap').style.display !== 'none' && doFit()).observe($('#xt'));
 
-const A = {r:'\x1b[31m', g:'\x1b[32m', c:'\x1b[36m', d:'\x1b[90m', b:'\x1b[1m', x:'\x1b[0m'};
-const who = () => `${S.run.user || 'live'}@${S.run.host || 't24'}`;
-const PROMPT = () => `\x1b[1;32m${who()}\x1b[0m:\x1b[1;34m~\x1b[0m$ `;
-let buf = '', cur = 0, shown = false;
-const unlocked = () => !S.busy && (S.run.status || 'idle') !== 'running' && !S.steps.some(s => s.status === 'running');
-function drawPrompt(){ term.write(PROMPT() + buf + (cur < buf.length ? `\x1b[${buf.length - cur}D` : '')); shown = true; }
-function clearLine(){ if (shown) term.write('\r\x1b[2K'); shown = false; }
-function sync(){ if (unlocked()) { if (!shown) drawPrompt(); } else if (shown) { clearLine(); buf = ''; cur = 0; } }
-function emit(text){ clearLine(); term.write(text + '\r\n'); sync(); }
-
-function fmtLog(l){
-  const ts = $('#ts').checked ? A.d + new Date(l.ts).toLocaleTimeString('en-GB') + A.x + ' ' : '';
-  const isCmd = l.stream === 'cmd' || (l.stream === 'system' && l.line.startsWith('$ '));
-  if (isCmd) return ts + PROMPT() + A.b + l.line.replace(/^\$ /, '') + A.x;
-  if (l.stream === 'stderr') return ts + A.r + l.line + A.x;
-  if (l.stream === 'system') return (l.line.startsWith('▶') ? '\r\n' + A.b + A.c : /✔|complete/i.test(l.line) ? A.g : A.c) + ts.replace(/\x1b\[90m/, '') + l.line + A.x;
-  return ts + l.line;
+/* ============================================================
+   FakeShell — a bash-like PTY emulator in the browser
+   ============================================================ */
+class FakeShell {
+  constructor(opts) {
+    this.write = opts.write;
+    this.user = 'live'; this.host = 'mw.vft24.org'; this.cwd = '~';
+    this.env = {USER:'live',HOME:'/home/live',SHELL:'/bin/bash',TERM:'xterm-256color',
+                PATH:'/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'};
+    this.history = []; this.histIdx = 0;
+    this.buffer = ''; this.cursor = 0;
+    this.state = 'line';
+    this.queue = []; this.fgProc = null; this.sshStack = [];
+    this.commands = {};
+    this.defineCommands();
+  }
+  prompt() { return `\x1b[1;32m${this.user}@${this.host}\x1b[0m:\x1b[1;34m${this.cwd}\x1b[0m$ `; }
+  redrawLine() {
+    this.write('\r\x1b[K' + this.prompt() + this.buffer);
+    const back = this.buffer.length - this.cursor;
+    if (back > 0) this.write(`\x1b[${back}D`);
+  }
+  drawPrompt() {
+    this.state = 'line';
+    this.write(this.prompt());
+    if (this.buffer) {
+      this.write(this.buffer);
+      const back = this.buffer.length - this.cursor;
+      if (back > 0) this.write(`\x1b[${back}D`);
+    }
+    this.flushQueue();
+  }
+  flushQueue() {
+    if (this.state !== 'line' || !this.queue.length) return;
+    const items = this.queue.splice(0);
+    this.write('\r\x1b[K');
+    for (const t of items) this.write(t + '\r\n');
+    this.write(this.prompt() + this.buffer);
+    const back = this.buffer.length - this.cursor;
+    if (back > 0) this.write(`\x1b[${back}D`);
+  }
+  notify(text) {
+    if (this.state === 'line') {
+      this.write('\r\x1b[K');
+      this.write(text + '\r\n');
+      this.write(this.prompt() + this.buffer);
+      const back = this.buffer.length - this.cursor;
+      if (back > 0) this.write(`\x1b[${back}D`);
+    } else {
+      this.queue.push(text);
+    }
+  }
+  input(data) {
+    if (this.state === 'running') {
+      if (this.fgProc && this.fgProc.onData) { this.fgProc.onData(data); return; }
+      for (const ch of data) if (ch === '\x03' || ch === '\x04') { this.killFg(); return; }
+      return;
+    }
+    let i = 0;
+    while (i < data.length) {
+      if (data[i] === '\x1b') {
+        const seq = this.matchEscape(data, i);
+        if (seq) { this.handleKey(seq); i += seq.length; continue; }
+      }
+      this.handleKey(data[i]); i++;
+    }
+  }
+  matchEscape(data, i) {
+    if (data[i+1] === '[') {
+      let j = i + 2;
+      while (j < data.length && /[0-9;?]/.test(data[j])) j++;
+      if (j < data.length) return data.slice(i, j + 1);
+    }
+    if (data[i+1] === 'O' && i + 2 < data.length) return data.slice(i, i + 3);
+    return data.slice(i, i + 1);
+  }
+  handleKey(seq) {
+    switch (seq) {
+      case '\r': case '\n': return this.submit();
+      case '\x7f': case '\b': return this.backspace();
+      case '\x03': return this.ctrlC();
+      case '\x04': return this.ctrlD();
+      case '\x0c': return this.ctrlL();
+      case '\x01': case '\x1b[H': case '\x1b[1~': case '\x1bOH': return this.moveHome();
+      case '\x05': case '\x1b[F': case '\x1b[4~': case '\x1bOF': return this.moveEnd();
+      case '\x1b[A': case '\x1bOA': return this.historyPrev();
+      case '\x1b[B': case '\x1bOB': return this.historyNext();
+      case '\x1b[D': case '\x1bOD': case '\x02': return this.moveLeft();
+      case '\x1b[C': case '\x1bOC': case '\x06': return this.moveRight();
+      case '\t': return this.tabComplete();
+      case '\x15': return this.ctrlU();
+      case '\x0b': return this.ctrlK();
+      case '\x17': return this.ctrlW();
+      default:
+        if (seq.length === 1 && seq.charCodeAt(0) >= 32) this.insert(seq);
+    }
+  }
+  insert(s) { this.buffer = this.buffer.slice(0, this.cursor) + s + this.buffer.slice(this.cursor); this.cursor += s.length; this.redrawLine(); }
+  backspace() { if (!this.cursor) return; this.buffer = this.buffer.slice(0, this.cursor-1) + this.buffer.slice(this.cursor); this.cursor--; this.redrawLine(); }
+  ctrlC() { this.write('^C\r\n'); this.buffer=''; this.cursor=0; this.drawPrompt(); }
+  ctrlD() {
+    if (!this.buffer) { this.write('logout\r\n'); this.buffer=''; this.cursor=0; this.drawPrompt(); return; }
+    if (this.cursor < this.buffer.length) { this.buffer = this.buffer.slice(0,this.cursor) + this.buffer.slice(this.cursor+1); this.redrawLine(); }
+  }
+  ctrlL() { this.write('\x1b[2J\x1b[H'); this.write(this.prompt() + this.buffer);
+    const back = this.buffer.length - this.cursor; if (back > 0) this.write(`\x1b[${back}D`); }
+  ctrlU() { this.buffer = this.buffer.slice(this.cursor); this.cursor = 0; this.redrawLine(); }
+  ctrlK() { this.buffer = this.buffer.slice(0, this.cursor); this.redrawLine(); }
+  ctrlW() {
+    const m = this.buffer.slice(0, this.cursor).match(/(\s+)?(\S+)\s*$/); if (!m) return;
+    const start = this.cursor - m[0].length;
+    this.buffer = this.buffer.slice(0, start) + this.buffer.slice(this.cursor);
+    this.cursor = start; this.redrawLine();
+  }
+  moveLeft() { if (this.cursor > 0) { this.cursor--; this.write('\x1b[D'); } }
+  moveRight() { if (this.cursor < this.buffer.length) { this.cursor++; this.write('\x1b[C'); } }
+  moveHome() { if (this.cursor > 0) { this.write(`\x1b[${this.cursor}D`); this.cursor = 0; } }
+  moveEnd() { if (this.cursor < this.buffer.length) { this.write(`\x1b[${this.buffer.length-this.cursor}C`); this.cursor = this.buffer.length; } }
+  historyPrev() { if (!this.histIdx) return; this.histIdx--; this.buffer = this.history[this.histIdx] || ''; this.cursor = this.buffer.length; this.redrawLine(); }
+  historyNext() { if (this.histIdx >= this.history.length) return; this.histIdx++; this.buffer = this.history[this.histIdx] || ''; this.cursor = this.buffer.length; this.redrawLine(); }
+  tabComplete() {
+    const parts = this.buffer.slice(0, this.cursor).split(/\s+/);
+    if (parts.length !== 1) return;
+    const prefix = parts[0];
+    const names = Object.keys(this.commands).filter(c => c.startsWith(prefix)).sort();
+    if (!names.length) return;
+    if (names.length === 1) {
+      this.buffer = names[0] + ' ' + this.buffer.slice(this.cursor);
+      this.cursor = names[0].length + 1; this.redrawLine(); return;
+    }
+    let common = names[0];
+    for (const n of names) while (!n.startsWith(common)) common = common.slice(0, -1);
+    if (common.length > prefix.length) {
+      this.buffer = common + this.buffer.slice(this.cursor);
+      this.cursor = common.length; this.redrawLine();
+    } else {
+      this.write('\r\n' + names.join('  ') + '\r\n');
+      this.write(this.prompt() + this.buffer);
+      const back = this.buffer.length - this.cursor; if (back > 0) this.write(`\x1b[${back}D`);
+    }
+  }
+  submit() {
+    this.write('\r\n');
+    const line = this.buffer; this.buffer=''; this.cursor=0;
+    if (!line.trim()) { this.drawPrompt(); return; }
+    this.history.push(line); this.histIdx = this.history.length;
+    this.run(line);
+  }
+  parse(line) {
+    const tokens = []; const re = /"([^"]*)"|'([^']*)'|(\S+)/g; let m;
+    while ((m = re.exec(line))) tokens.push(m[1] ?? m[2] ?? m[3]);
+    return tokens;
+  }
+  run(line) {
+    const tokens = this.parse(line);
+    const cmd = tokens[0], args = tokens.slice(1);
+    const handler = this.commands[cmd];
+    const self = this;
+    const ctx = {
+      out: s => self.write((s ?? '') + '\r\n'),
+      raw: s => self.write(s),
+      err: s => self.write('\x1b[31m' + (s ?? '') + '\x1b[0m\r\n'),
+      done: () => { self.fgProc = null; self.state = 'line'; self.drawPrompt(); },
+      args, tokens, line, shell: self,
+    };
+    if (!handler) { this.write(`bash: ${cmd}: command not found\r\n`); this.drawPrompt(); return; }
+    try {
+      const r = handler.call(this, ctx, args, tokens);
+      if (r === 'async' || this.state === 'running') return;
+      this.drawPrompt();
+    } catch (e) {
+      this.write('\x1b[31m' + (e.message || e) + '\x1b[0m\r\n');
+      this.drawPrompt();
+    }
+  }
+  killFg() {
+    if (this.fgProc && this.fgProc.onKill) this.fgProc.onKill();
+    this.write('^C\r\n');
+    this.fgProc = null; this.state = 'line'; this.drawPrompt();
+  }
+  defineCommands() {
+    const C = this.commands;
+    C.help = (ctx) => {
+      ctx.out('Demo shell — available commands:');
+      const names = Object.keys(C).sort();
+      for (let i = 0; i < names.length; i += 4) ctx.out('  ' + names.slice(i, i+4).map(n=>n.padEnd(12)).join(''));
+      ctx.out('COB: cob start|pause|resume|abort|confirm|retry|skip|status|logs|steps');
+      ctx.out('Tips: Tab completes, ↑↓ history, Ctrl+C cancels, Ctrl+L clears.');
+    };
+    C.clear = C.cls = (ctx) => { ctx.raw('\x1b[2J\x1b[H'); };
+    C.whoami = (ctx) => ctx.out(this.user);
+    C.hostname = (ctx) => ctx.out(this.host);
+    C.pwd = (ctx) => ctx.out(this.cwd.replace(/^~/, '/home/' + this.user));
+    C.cd = (ctx, args) => {
+      const t = args[0] || '~';
+      if (t === '~' || t === '') this.cwd = '~';
+      else if (t === '/') this.cwd = '/';
+      else if (t.startsWith('/')) this.cwd = t;
+      else this.cwd = t;
+    };
+    C.ls = C.ll = (ctx) => {
+      ctx.out('\x1b[1;34mbin\x1b[0m  \x1b[1;34mdev\x1b[0m  \x1b[1;34metc\x1b[0m  \x1b[1;34mhome\x1b[0m  \x1b[1;34mlib\x1b[0m  \x1b[1;34mopt\x1b[0m  \x1b[1;34mtmp\x1b[0m  \x1b[1;34musr\x1b[0m  \x1b[1;34mvar\x1b[0m');
+      ctx.out('COB.LOG  README  run.sh');
+    };
+    C.cat = (ctx, args) => {
+      if (!args[0]) { ctx.err('cat: missing operand'); return; }
+      if (args[0] === 'README') { ctx.out('Temenos T24 COB automation demo.'); ctx.out('Type "cob help" for automation commands.'); }
+      else if (args[0] === 'COB.LOG') S.events.slice(-10).forEach(e => ctx.out(`${e.ts.toISOString()} ${e.status.toUpperCase().padEnd(8)} ${e.name}`));
+      else ctx.err(`cat: ${args[0]}: No such file or directory`);
+    };
+    C.echo = (ctx, args) => ctx.out(args.join(' '));
+    C.date = (ctx) => ctx.out(new Date().toString());
+    C.uptime = (ctx) => {
+      const up = S.t0 ? Math.floor((Date.now()-S.t0)/1000) : 0;
+      ctx.out(` ${new Date().toTimeString().slice(0,8)} up ${Math.floor(up/3600)}:${String(Math.floor(up/60)%60).padStart(2,'0')},  1 user,  load average: 0.12, 0.18, 0.20`);
+    };
+    C.uname = (ctx) => ctx.out('Linux mw.vft24.org 5.15.0-1041-aws #45-Ubuntu SMP x86_64 GNU/Linux');
+    C.df = (ctx) => {
+      ctx.out('Filesystem      Size  Used Avail Use% Mounted on');
+      ctx.out('/dev/xvda1       30G   12G   18G  40% /');
+      ctx.out('/dev/xvdf       500G  288G  212G  58% /t24');
+    };
+    C.free = (ctx) => {
+      ctx.out('              total        used        free      shared  buff/cache   available');
+      ctx.out('Mem:          64310       21834       12380         212       30096       41860');
+      ctx.out('Swap:             0           0           0');
+    };
+    C.ps = (ctx) => {
+      ctx.out('USER       PID %CPU %MEM    VSZ   RSS TTY      STAT START   TIME COMMAND');
+      ctx.out('root         1  0.0  0.1 168512 11264 ?        Ss   09:12   0:02 /sbin/init');
+      ctx.out('live      1042  0.0  0.1  18204  9216 pts/0    Ss   09:14   0:00 -bash');
+      ctx.out('live      1147  0.0  0.0  12120  3200 pts/0    R+   09:21   0:00 ps');
+      if (['running','waiting','paused'].includes(S.run.status))
+        ctx.out('jboss     1201  2.4  8.1 2830120 532084 ?      Sl   09:15   0:12 java -Xmx4g -jar jboss-modules.jar');
+    };
+    C.env = (ctx) => { for (const [k,v] of Object.entries(this.env)) ctx.out(`${k}=${v}`); };
+    C.export = (ctx, args) => {
+      const s = args.join(' '); const eq = s.indexOf('='); if (eq < 0) return;
+      this.env[s.slice(0, eq)] = s.slice(eq+1);
+    };
+    C.history = (ctx) => this.history.forEach((h, i) => ctx.out(String(i+1).padStart(4) + '  ' + h));
+    C.which = (ctx, args) => {
+      if (!args[0]) { ctx.err('which: missing operand'); return; }
+      ctx.out(this.commands[args[0]] ? `/usr/bin/${args[0]}` : '');
+    };
+    C.sudo = (ctx, args) => {
+      if (!args.length) { ctx.out('usage: sudo command'); return; }
+      ctx.out('(sudo: running as root)');
+      const handler = this.commands[args[0]];
+      if (handler) {
+        const sub = {out: ctx.out, raw: ctx.raw, err: ctx.err, done: () => {}, args: args.slice(1), tokens: args, line: ctx.line, shell: this};
+        const r = handler.call(this, sub, args.slice(1), args);
+        return r === 'async' ? 'async' : undefined;
+      }
+      ctx.err(`sudo: ${args[0]}: command not found`);
+    };
+    C.exit = C.logout = (ctx) => {
+      if (this.sshStack.length) {
+        const prev = this.sshStack.pop();
+        this.user = prev.user; this.host = prev.host; this.cwd = prev.cwd;
+        ctx.out('logout'); ctx.out(`Connection to ${prev.host} closed.`); return;
+      }
+      ctx.out('logout');
+    };
+    C.ssh = (ctx, args) => {
+      if (!args.length) { ctx.err('usage: ssh [user@]hostname'); return; }
+      const target = args[0];
+      const [u, h] = target.includes('@') ? target.split('@') : [this.user, target];
+      this.sshStack.push({user: this.user, host: this.host, cwd: this.cwd});
+      this.state = 'running'; this.fgProc = {};
+      ctx.out(`The authenticity of host '${h}' can't be established.`);
+      ctx.out(`ED25519 key fingerprint is SHA256:${Math.random().toString(36).slice(2,15)}.`);
+      setTimeout(() => {
+        if (this.state !== 'running') return;
+        ctx.out(`Welcome to Ubuntu 22.04.3 LTS (GNU/Linux 5.15.0 x86_64)`);
+        ctx.out('');
+        this.user = u; this.host = h; this.cwd = '~';
+        ctx.done();
+      }, 700);
+      return 'async';
+    };
+    C.ping = (ctx, args) => {
+      const target = args[0] || 'mw.vft24.org';
+      this.state = 'running'; this.fgProc = {onKill: () => { n = 4; }};
+      let n = 0;
+      const tick = () => {
+        if (this.state !== 'running') return;
+        if (n < 4) {
+          ctx.out(`64 bytes from ${target} (10.0.12.34): icmp_seq=${n+1} ttl=64 time=${(10 + Math.random()*15).toFixed(1)} ms`);
+          n++; setTimeout(tick, 800);
+        } else {
+          ctx.out(''); ctx.out(`--- ${target} ping statistics ---`);
+          ctx.out('4 packets transmitted, 4 received, 0% packet loss');
+          ctx.done();
+        }
+      };
+      setTimeout(tick, 200);
+      return 'async';
+    };
+    C.curl = (ctx, args) => {
+      if (!args[0]) { ctx.err('curl: no URL specified'); return; }
+      ctx.out('<html><head><title>200 OK</title></head><body>Demo endpoint.</body></html>');
+    };
+    C.top = C.htop = (ctx) => {
+      this.state = 'running';
+      this.write('\x1b[?1049h\x1b[2J\x1b[H');
+      const draw = () => {
+        const up = S.t0 ? Math.floor((Date.now()-S.t0)/60000) : 0;
+        const load = [0.5,1.2,0.8].map(x => (x + (Math.random()-0.5)*0.4).toFixed(2)).join(' ');
+        const rows = [
+          `top - ${new Date().toTimeString().slice(0,8)} up ${up} min,  1 user,  load average: ${load}`,
+          `Tasks: 124 total,   1 running, 123 sleeping,   0 stopped,   0 zombie`,
+          `%Cpu(s):  1.8 us,  0.6 sy,  0.0 ni, 97.6 id`,
+          `MiB Mem :  64310.0 total,  12380.5 free,  21834.2 used,  30095.3 buff/cache`,
+          `MiB Swap:      0.0 total,      0.0 free,      0.0 used.  41860.1 avail Mem`,
+          ``,
+          `    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND`,
+          `   1201 jboss     20   0 2830120 532084  28244 S   2.4   8.1   0:12.31 java`,
+          `   1042 live      20   0   18204   9216   8012 S   0.0   0.1   0:00.11 bash`,
+          `   1147 live      20   0   12120   3200   2716 R   0.0   0.0   0:00.00 top`,
+          ``,
+          `Press q to quit.`,
+        ];
+        this.write('\x1b[H' + rows.join('\r\n') + '\x1b[J');
+      };
+      draw();
+      const timer = setInterval(draw, 1000);
+      this.fgProc = {
+        onData: (d) => {
+          if (d === 'q' || d === '\x03') {
+            clearInterval(timer); this.write('\x1b[?1049l'); ctx.done();
+          }
+        },
+        onKill: () => { clearInterval(timer); this.write('\x1b[?1049l'); }
+      };
+      return 'async';
+    };
+    C.vim = C.vi = C.nano = C.emacs = (ctx) => {
+      ctx.err(`${ctx.tokens[0]}: interactive editors need a real PTY (not available in demo)`);
+    };
+    C.less = C.more = (ctx) => ctx.err(`${ctx.tokens[0]}: pager not available in demo`);
+    C.man = (ctx, args) => {
+      if (!args[0]) { ctx.err('What manual page do you want?'); return; }
+      ctx.out('NAME'); ctx.out(`    ${args[0]} - demo command`); ctx.out('');
+      ctx.out('DESCRIPTION'); ctx.out('    This is a demo shell. Real man pages are not available.');
+    };
+    C.cob = (ctx, args) => {
+      const sub = args[0] || 'status';
+      const map = {start:'start', pause:'pause', resume:'resume', abort:'abort'};
+      if (map[sub]) { send({action: map[sub]}); ctx.out(`> ${sub}`); return; }
+      if (['confirm','retry','skip'].includes(sub)) {
+        const step = S.steps.find(s => s.status === 'waiting' || s.status === 'failed');
+        if (!step) { ctx.err(`cob: no waiting/failed step to ${sub}`); return; }
+        send({action: sub, step_id: step.id});
+        ctx.out(`> ${sub} ${step.name}`);
+        return;
+      }
+      if (sub === 'status') {
+        ctx.out(`run status: ${S.run.status}`);
+        ctx.out(`run #${S.run.run_no || '—'}  date ${S.run.date || '—'}  next ${S.run.next_date || '—'}`);
+        const cur = S.steps.find(s => ['running','waiting'].includes(s.status));
+        ctx.out(`current: ${cur ? cur.name : '—'}`);
+        const done = S.steps.filter(s => ['success','skipped'].includes(s.status)).length;
+        ctx.out(`progress: ${done}/${S.steps.length}`);
+        return;
+      }
+      if (sub === 'logs') {
+        if (!S.events.length) { ctx.out('(no events yet)'); return; }
+        S.events.slice(-20).forEach(e => ctx.out(`${e.ts.toLocaleTimeString('en-GB')}  ${(e.status||'').padEnd(8)} ${e.name}${e.msg ? '  ' + e.msg : ''}`));
+        return;
+      }
+      if (sub === 'steps') {
+        S.steps.forEach(s => ctx.out(`${(ICON[s.status]||'○')} ${s.status.padEnd(8)} ${s.phase.padEnd(6)} ${s.name}`));
+        return;
+      }
+      ctx.err(`cob: unknown subcommand '${sub}'`);
+    };
+  }
 }
-const visible = l => !(S.filter !== 'all' && l.stream !== S.filter && !(S.filter === 'stdout' && l.stream === 'cmd')) && !($('#onlystep').checked && S.sel && l.step_id !== S.sel);
-function replay(){ clearLine(); term.reset(); S.logs.filter(visible).forEach(l => term.write(fmtLog(l) + '\r\n')); $('#count').textContent = S.logs.filter(visible).length; sync(); }
-function pushLog(l){ S.logs.push(l); if (S.logs.length > MAX) S.logs.shift(); if (visible(l)) { emit(fmtLog(l)); $('#count').textContent = +$('#count').textContent + 1; } }
 
-function submit(){
-  const c = buf.trim(); term.write('\r\n'); shown = false; buf = ''; cur = 0;
-  if (!c) return sync();
-  S.hist.push(c); S.hi = S.hist.length;
-  if (c === 'clear') { term.reset(); return sync(); }
-  S.busy = true; clearTimeout(S.bt); S.bt = setTimeout(() => { S.busy = false; sync(); }, 30000);
-  send({action:'terminal', command:c});
-}
+const shell = new FakeShell({ write: s => term.write(s) });
 term.onData(d => {
-  if (d === '\x03') { term.write('^C\r\n'); shown = false; buf = ''; cur = 0; if (S.busy || !unlocked()) send({action:'interrupt'}); S.busy = false; return sync(); }
-  if (!unlocked()) return;
-  if (d === '\r') return submit();
-  if (d === '\x0c') { term.reset(); shown = false; return drawPrompt(); }
-  if (d === '\x7f') { if (cur > 0) { buf = buf.slice(0, cur - 1) + buf.slice(cur); cur--; clearLine(); drawPrompt(); } return; }
-  if (d === '\x1b[A' || d === '\x1b[B') { const n = S.hi + (d === '\x1b[A' ? -1 : 1); if (n < 0 || n > S.hist.length) return; S.hi = n; buf = S.hist[n] || ''; cur = buf.length; clearLine(); return drawPrompt(); }
-  if (d === '\x1b[D') { if (cur > 0) { cur--; term.write(d); } return; }
-  if (d === '\x1b[C') { if (cur < buf.length) { cur++; term.write(d); } return; }
-  if (d === '\x1b[H' || d === '\x01') { cur = 0; clearLine(); return drawPrompt(); }
-  if (d === '\x1b[F' || d === '\x05') { cur = buf.length; clearLine(); return drawPrompt(); }
-  if (d.charCodeAt(0) < 32 || d.startsWith('\x1b')) return;
-  const t = d.replace(/[\r\n]+/g, ' '); buf = buf.slice(0, cur) + t + buf.slice(cur); cur += t.length; clearLine(); drawPrompt();
+  if (!DEMO && S.ws && S.ws.readyState === 1) S.ws.send(d);
+  else shell.input(d);
 });
-term.attachCustomKeyEventHandler(e => { if (e.type === 'keydown' && (e.ctrlKey || e.metaKey) && e.key === 'c' && term.hasSelection()) { navigator.clipboard.writeText(term.getSelection()); return false; } return true; });
 
-/* ---------- transport ---------- */
-function send(o){ if (DEMO) return demoSend(o); if (S.ws && S.ws.readyState === 1) S.ws.send(JSON.stringify(o)); }
-function setConn(ok, txt){ $('#conn').className = 'si ' + (ok ? 'ok' : 'er'); $('#conn').textContent = txt; $('#tdot').className = 'si ' + (ok ? 'ok' : 'er'); }
-function connect(){
+/* ============================================================
+   Transport (future real backend — DEMO routes to demoSend)
+   ============================================================ */
+function send(o) {
+  if (DEMO) return demoSend(o);
+  if (S.ws && S.ws.readyState === 1) S.ws.send(JSON.stringify(o));
+}
+function setConn(ok, txt) {
+  $('#conn').className = 'si ' + (ok ? 'ok' : 'er');
+  $('#conn').textContent = txt;
+  $('#tdot').className = 'si ' + (ok ? 'ok' : 'er');
+}
+function connect() {
   if (DEMO) { setConn(true, 'Demo data'); demoSeed(); return; }
   const ws = S.ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${WS_PATH}`);
+  ws.binaryType = 'arraybuffer';
   ws.onopen = () => { S.retry = 0; setConn(true, 'Live'); doFit(); };
-  ws.onmessage = e => handle(JSON.parse(e.data));
+  ws.onmessage = e => {
+    if (e.data instanceof ArrayBuffer) { term.write(new Uint8Array(e.data)); return; }
+    try { handle(JSON.parse(e.data)); } catch(_) {}
+  };
   ws.onclose = () => { setConn(false, 'Reconnecting'); setTimeout(connect, Math.min(1000 * 2 ** S.retry++, 15000)); };
 }
-function handle(m){
-  if (m.type === 'snapshot') { S.run = m.run || S.run; S.steps = m.steps || []; S.logs = m.logs || []; S.t0 = S.run.started_at ? new Date(S.run.started_at) : null; renderAll(); replay(); return; }
+function handle(m) {
+  if (m.type === 'snapshot') {
+    S.run = m.run || S.run; S.steps = m.steps || []; S.logs = m.logs || [];
+    S.t0 = S.run.started_at ? new Date(S.run.started_at) : null;
+    renderAll(); return;
+  }
   if (m.type === 'health') { S.health = m; return renderHealth(); }
   if (m.type === 'agents') { S.agents = m.agents; return renderMon(); }
   if (m.type === 'log') return pushLog(m);
-  if (m.type === 'pty') { clearLine(); return term.write(m.data); }
-  if (m.type === 'prompt') { S.busy = false; clearTimeout(S.bt); return sync(); }
+  if (m.type === 'pty') return term.write(m.data);
   if (m.type === 'step') {
     const s = S.steps.find(x => x.id === m.id); if (!s) return;
     if (m.status === 'running' && !s._t0) s._t0 = Date.now();
     if (['success','failed','skipped'].includes(m.status) && s._t0) s._d = Date.now() - s._t0;
-    Object.assign(s, m); S.events.push({ts:new Date(), name:s.name, status:s.status, d:s._d, msg:m.message || ''});
-    renderSteps(); renderDetail(); renderEvents(); sync(); return;
+    Object.assign(s, m);
+    S.events.push({ts:new Date(), name:s.name, status:s.status, d:s._d, msg:m.message || ''});
+    renderSteps(); renderDetail(); renderEvents(); return;
   }
-  if (m.type === 'run') { S.run.status = m.status; if (m.status === 'running' && !S.t0) S.t0 = new Date(); renderHeader(); renderSteps(); sync(); }
+  if (m.type === 'run') {
+    S.run.status = m.status;
+    if (m.status === 'running' && !S.t0) S.t0 = new Date();
+    renderHeader(); renderSteps();
+  }
 }
 
-/* ---------- render ---------- */
-function renderHeader(){
-  const r = S.run, st = r.status || 'idle', act = ['running','waiting','paused'].includes(st), q = k => document.querySelector(`[data-act=${k}]`);
+/* ============================================================
+   Log routing → terminal notification (system + stderr only)
+   ============================================================ */
+function formatLog(l) {
+  if (l.stream === 'system') {
+    const c = l.line.startsWith('▶') ? '\x1b[1;36m' : /✔|complete/i.test(l.line) ? '\x1b[32m' : '\x1b[36m';
+    return c + l.line + '\x1b[0m';
+  }
+  if (l.stream === 'stderr') return '\x1b[31m' + l.line + '\x1b[0m';
+  return l.line;
+}
+function pushLog(l) {
+  S.logs.push(l); if (S.logs.length > MAX) S.logs.shift();
+  if (l.stream === 'system' || l.stream === 'stderr') shell.notify(formatLog(l));
+}
+
+/* ============================================================
+   Render
+   ============================================================ */
+function renderHeader() {
+  const r = S.run, st = r.status || 'idle', act = ['running','waiting','paused'].includes(st);
+  const q = k => document.querySelector(`[data-act=${k}]`);
   $('#status').textContent = st; $('#status').className = 'badge ' + st;
   if (r.env) { $('#env').textContent = r.env; $('#env').className = 'badge ' + r.env; }
-  if (r.date) $('#date').textContent = r.date; if (r.operator) $('#operator').textContent = r.operator;
-  $('#started').textContent = S.t0 ? S.t0.toLocaleTimeString('en-GB') : '—'; $('#ttitle').textContent = who();
-  q('start').disabled = act; q('pause').classList.toggle('hide', st === 'paused'); q('pause').disabled = !['running','waiting'].includes(st);
-  q('resume').classList.toggle('hide', st !== 'paused'); q('abort').disabled = !act;
+  if (r.date) $('#date').textContent = r.date;
+  if (r.operator) $('#operator').textContent = r.operator;
+  $('#started').textContent = S.t0 ? S.t0.toLocaleTimeString('en-GB') : '—';
+  $('#ttitle').textContent = r.host ? `${r.user || 'live'}@${r.host}` : '';
+  q('start').disabled = act;
+  q('pause').classList.toggle('hide', st === 'paused');
+  q('pause').disabled = !['running','waiting'].includes(st);
+  q('resume').classList.toggle('hide', st !== 'paused');
+  q('abort').disabled = !act;
 }
-function renderSteps(){
-  const n = S.steps.length, d = S.steps.filter(s => ['success','skipped'].includes(s.status)).length, run = S.steps.find(s => ['running','waiting'].includes(s.status));
-  $('#done').textContent = `${d} of ${n} completed`; $('#cur').textContent = run ? run.name : '—'; renderStats();
-  $('#phases').innerHTML = Object.entries(PH).map(([k, l]) => { const a = S.steps.filter(s => s.phase === k), c = a.filter(s => ['success','skipped'].includes(s.status)).length, r = a.some(s => s.status === 'running');
-    return `<div><small><span>${l}</span><span>${c}/${a.length}</span></small><div class="meter"><i class="${r ? 'run' : ''}" style="width:${a.length ? c / a.length * 100 : 0}%"></i></div></div>`; }).join('');
+function renderSteps() {
+  const n = S.steps.length, d = S.steps.filter(s => ['success','skipped'].includes(s.status)).length;
+  const run = S.steps.find(s => ['running','waiting'].includes(s.status));
+  $('#done').textContent = `${d} of ${n} completed`;
+  $('#cur').textContent = run ? run.name : '—';
+  renderStats();
+  $('#phases').innerHTML = Object.entries(PH).map(([k, l]) => {
+    const a = S.steps.filter(s => s.phase === k), c = a.filter(s => ['success','skipped'].includes(s.status)).length;
+    const r = a.some(s => s.status === 'running');
+    return `<div><small><span>${l}</span><span>${c}/${a.length}</span></small><div class="meter"><i class="${r ? 'run' : ''}" style="width:${a.length ? c/a.length*100 : 0}%"></i></div></div>`;
+  }).join('');
   let h = '';
   for (const [k, label] of Object.entries(PH)) {
-    const list = S.steps.filter(s => s.phase === k); if (!list.length) continue; h += `<div class="ph">${label}</div>`;
+    const list = S.steps.filter(s => s.phase === k); if (!list.length) continue;
+    h += `<div class="ph">${label}</div>`;
     for (const s of list) h += `<button class="st ${s.status} ${S.sel === s.id ? 'sel' : ''}" data-step="${s.id}"><span class="ic ${s.status}">${ICON[s.status] || '○'}</span><span class="nm">${esc(s.name)}${s.manual ? '<span class="tag">manual</span>' : ''}</span><span class="du">${s._d ? dur(s._d) : ''}</span></button>`;
   }
   $('#steps').innerHTML = h || '<p style="color:var(--mu);text-align:center">No steps yet.</p>';
   const w = S.steps.find(s => s.status === 'waiting'), f = S.steps.find(s => s.status === 'failed'), c = w || f, b = $('#banner');
   b.classList.toggle('on', !!c); b.classList.toggle('err', !w && !!f);
-  if (c) { $('#banner-text').textContent = w ? `Waiting for you: ${w.name}. ${w.message || ''}` : `Step failed: ${f.name}. ${f.message || ''}`; $('#banner-btn').textContent = w ? 'Confirm done' : 'Retry step'; $('#banner-btn').onclick = () => send({action: w ? 'confirm' : 'retry', step_id: c.id}); }
+  if (c) {
+    $('#banner-text').textContent = w ? `Waiting for you: ${w.name}. ${w.message || ''}` : `Step failed: ${f.name}. ${f.message || ''}`;
+    $('#banner-btn').textContent = w ? 'Confirm done' : 'Retry step';
+    $('#banner-btn').onclick = () => send({action: w ? 'confirm' : 'retry', step_id: c.id});
+  }
 }
-function renderDetail(){
-  const s = S.steps.find(x => x.id === S.sel), d = $('#detail'); d.classList.toggle('on', !!s); if (!s) return;
+function renderDetail() {
+  const s = S.steps.find(x => x.id === S.sel), d = $('#detail');
+  d.classList.toggle('on', !!s); if (!s) return;
   d.innerHTML = `<b>${esc(s.name)}</b><code class="term">$ ${esc(s.command || '(manual step)')}</code><dl><dt>Expected</dt><dd class="term">${esc(s.expected || '—')}</dd><dt>Actual</dt><dd class="term" style="${s.status === 'failed' ? 'color:var(--er)' : ''}">${esc(s.actual || '—')}</dd><dt>Result</dt><dd>${esc(s.message || s.status)}</dd></dl>${s.status === 'failed' ? '<div style="margin-top:10px;display:flex;gap:8px"><button class="btn sm p" data-do="retry">Retry</button><button class="btn sm" data-do="skip">Skip</button></div>' : ''}`;
 }
-function renderEvents(){ $('#ev').innerHTML = S.events.slice().reverse().map(e => `<tr><td class="term">${e.ts.toLocaleTimeString('en-GB')}</td><td>${esc(e.name)}</td><td><span class="ic ${e.status}">${ICON[e.status] || ''}</span> ${e.status}</td><td>${e.d ? dur(e.d) : '—'}</td><td>${esc(e.msg)}</td></tr>`).join('') || '<tr><td colspan="5" style="color:var(--mu);text-align:center">No events yet.</td></tr>'; }
-function renderAll(){ renderHeader(); renderSteps(); renderDetail(); renderEvents(); renderHealth(); renderMon(); }
+function renderEvents() {
+  $('#ev').innerHTML = S.events.slice().reverse().map(e => `<tr><td class="term">${e.ts.toLocaleTimeString('en-GB')}</td><td>${esc(e.name)}</td><td><span class="ic ${e.status}">${ICON[e.status] || ''}</span> ${e.status}</td><td>${e.d ? dur(e.d) : '—'}</td><td>${esc(e.msg)}</td></tr>`).join('')
+    || '<tr><td colspan="5" style="color:var(--mu);text-align:center">No events yet.</td></tr>';
+}
+function renderAll() { renderHeader(); renderSteps(); renderDetail(); renderEvents(); renderHealth(); renderMon(); }
+function renderStats() {
+  const r = S.run, el = S.t0 ? Date.now() - S.t0 : 0, warn = (r.warn_h || 6) * 3600000;
+  const fin = ['done','aborted'].includes(r.status);
+  $('#wbar').style.width = Math.min(100, el / warn * 100) + '%';
+  $('#wbar').className = el > warn ? 'er' : '';
+  $('#wtxt').textContent = `Typical ${r.typical ? dur(r.typical) : '—'} · warns at ${r.warn_h || 6} h`;
+  const rem = S.steps.filter(s => !['success','skipped'].includes(s.status)).reduce((a, s) => a + (s.typ || 0), 0) * 1000;
+  if (S.steps.length && !fin && rem && S.t0) {
+    $('#eta').textContent = new Date(Date.now() + rem).toLocaleTimeString('en-GB', {hour:'2-digit', minute:'2-digit'});
+    $('#etatxt').textContent = `in about ${dur(rem)}`;
+  } else {
+    $('#eta').textContent = fin ? 'Finished' : '—';
+    $('#etatxt').textContent = S.t0 ? '' : 'Starts when you press Start';
+  }
+  const i = r.instance || {};
+  $('#inst').textContent = i.type || '—';
+  $('#instsub').textContent = i.was ? `resized from ${i.was}` : 'online size';
+  $('#nextdate').textContent = r.next_date || '—';
+  $('#runno').textContent = r.run_no ? '#' + r.run_no : '#—';
+  $('#hostline').textContent = r.host ? `${r.user || 'live'}@${r.host}` : '';
+}
+function renderHealth() {
+  const h = S.health; if (!h) return;
+  const st = v => `<span class="si ${/running|ok/i.test(v) ? 'ok' : ''}">${esc(v)}</span>`;
+  let html = `<div><small>SSH</small><span class="si ${h.ssh ? 'ok' : 'er'}">${h.ssh ? 'Reachable' : 'Unreachable'}</span></div><div><small>jBoss</small>${st(h.jboss)}</div><div><small>TSM</small>${st(h.tsm)}</div>`;
+  for (const [m, d] of Object.entries(h.disks || {})) {
+    const ok = d.free >= d.min, pct = Math.min(100, d.free / (d.min * 3) * 100);
+    html += `<div><small class="term">${esc(m)} free</small><span class="si ${ok ? 'ok' : 'er'}">${d.free} GB</span> <span class="sub" style="display:inline">min ${d.min} GB</span><div class="meter"><i class="${ok ? '' : 'er'}" style="width:${pct}%"></i></div></div>`;
+  }
+  $('#health').innerHTML = html;
+}
+function renderMon() {
+  const a = S.agents || [];
+  $('#mon').innerHTML = a.map(x => `<tr><td class="term">${esc(x.n)}</td><td>${x.ag}</td><td><div class="meter" style="width:14rem"><i class="${x.pct > 0 && x.pct < 100 ? 'run' : ''}" style="width:${x.pct}%"></i></div></td><td>${x.pct}%</td><td>${x.pct >= 100 ? '<span class="si ok">Done</span>' : x.pct ? '<span class="si">Running</span>' : '<span class="si">Queued</span>'}</td></tr>`).join('')
+    || '<tr><td colspan="5" style="color:var(--mu);text-align:center">No batch jobs reported yet.</td></tr>';
+}
+setInterval(renderStats, 1000);
 
-/* ---------- wiring ---------- */
-document.querySelectorAll('[data-act]').forEach(b => b.onclick = () => { if (b.dataset.act === 'abort' && !confirm('Abort the COB run? Services may be left stopped.')) return; send({action:b.dataset.act}); });
-$('#steps').onclick = e => { const b = e.target.closest('[data-step]'); if (!b) return; S.sel = b.dataset.step; renderSteps(); renderDetail(); if ($('#onlystep').checked) replay(); };
-$('#detail').onclick = e => { const b = e.target.closest('[data-do]'); if (b) send({action:b.dataset.do, step_id:S.sel}); };
-$('#filters').onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return; S.filter = b.dataset.f; document.querySelectorAll('#filters button').forEach(x => x.classList.toggle('on', x === b)); replay(); };
-$('#tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (!b) return; const k = b.dataset.tab; document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b)); $('#termwrap').style.display = k === 'term' ? 'flex' : 'none'; $('#monw').style.display = k === 'mon' ? 'block' : 'none'; $('#evw').style.display = k === 'ev' ? 'block' : 'none'; if (k === 'term') { doFit(); term.focus(); } };
-$('#onlystep').onchange = $('#ts').onchange = replay;
-$('#q').onkeydown = e => { if (e.key === 'Enter') e.shiftKey ? search.findPrevious(e.target.value) : search.findNext(e.target.value); };
+/* ============================================================
+   Wiring (toolbar, tabs, buttons)
+   ============================================================ */
+document.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
+  if (b.dataset.act === 'abort' && !confirm('Abort the COB run? Services may be left stopped.')) return;
+  send({action: b.dataset.act});
+});
+$('#steps').onclick = e => {
+  const b = e.target.closest('[data-step]'); if (!b) return;
+  S.sel = b.dataset.step; renderSteps(); renderDetail();
+};
+$('#detail').onclick = e => {
+  const b = e.target.closest('[data-do]');
+  if (b) send({action: b.dataset.do, step_id: S.sel});
+};
+$('#tabs').onclick = e => {
+  const b = e.target.closest('[data-tab]'); if (!b) return;
+  const k = b.dataset.tab;
+  document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b));
+  $('#termwrap').style.display = k === 'term' ? 'flex' : 'none';
+  $('#monw').style.display = k === 'mon' ? 'block' : 'none';
+  $('#evw').style.display = k === 'ev' ? 'block' : 'none';
+  if (k === 'term') { doFit(); term.focus(); }
+};
+$('#q').onkeydown = e => {
+  if (e.key === 'Enter') e.shiftKey ? search.findPrevious(e.target.value) : search.findNext(e.target.value);
+};
 $('#fm').onclick = () => { term.options.fontSize = Math.max(10, term.options.fontSize - 1); doFit(); };
 $('#fp').onclick = () => { term.options.fontSize = Math.min(22, term.options.fontSize + 1); doFit(); };
-$('#clr').onclick = () => { S.logs = []; replay(); };
-$('#cp').onclick = async () => { term.selectAll(); try { await navigator.clipboard.writeText(term.getSelection()); $('#cp').textContent = 'Copied'; } catch(_) { $('#cp').textContent = 'Failed'; } term.clearSelection(); setTimeout(() => $('#cp').textContent = 'Copy', 1500); };
-$('#dl').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([S.logs.map(l => `${l.ts} [${l.stream}] ${l.line}`).join('\n')], {type:'text/plain'})); a.download = `cob-${S.run.date || 'run'}.log`; a.click(); URL.revokeObjectURL(a.href); };
-$('#fs').onclick = () => { const f = $('#panel').classList.toggle('full'); $('#fs').textContent = f ? 'Exit fullscreen' : 'Fullscreen'; setTimeout(doFit, 50); };
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#panel').classList.contains('full')) $('#fs').click(); });
-setInterval(() => { if (!S.t0 || ['done','aborted','idle'].includes(S.run.status)) return; const s = Math.floor((Date.now() - S.t0) / 1000), p = n => String(n).padStart(2, '0'); $('#elapsed').textContent = `${p(s / 3600 | 0)}:${p(s % 3600 / 60 | 0)}:${p(s % 60)}`; }, 1000);
+$('#cp').onclick = async () => {
+  term.selectAll();
+  const sel = term.getSelection();
+  try { await navigator.clipboard.writeText(sel); $('#cp').textContent = 'Copied'; }
+  catch(_) { $('#cp').textContent = 'Failed'; }
+  term.clearSelection();
+  setTimeout(() => $('#cp').textContent = 'Copy', 1200);
+};
+$('#dl').onclick = () => {
+  const buf = term.buffer.active, lines = [];
+  for (let i = 0; i < buf.length; i++) {
+    const line = buf.getLine(i);
+    if (line) lines.push(line.translateToString(true));
+  }
+  const blob = new Blob([lines.join('\n')], {type:'text/plain'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `cob-terminal-${Date.now()}.log`;
+  a.click(); URL.revokeObjectURL(a.href);
+};
+$('#clr').onclick = () => {
+  term.write('\x1b[2J\x1b[H');
+  shell.buffer = ''; shell.cursor = 0; shell.state = 'line';
+  shell.fgProc = null; shell.drawPrompt();
+};
+$('#fs').onclick = () => {
+  const f = $('#panel').classList.toggle('full');
+  $('#fs').textContent = f ? 'Exit fullscreen' : 'Fullscreen';
+  setTimeout(doFit, 50);
+};
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && $('#panel').classList.contains('full')) $('#fs').click();
+});
+setInterval(() => {
+  if (!S.t0 || ['done','aborted','idle'].includes(S.run.status)) return;
+  const s = Math.floor((Date.now() - S.t0) / 1000), p = n => String(n).padStart(2, '0');
+  $('#elapsed').textContent = `${p(s / 3600 | 0)}:${p(s % 3600 / 60 | 0)}:${p(s % 60)}`;
+}, 1000);
 
-/* ---------- demo (?demo=1) ---------- */
+/* ============================================================
+   Demo simulation (dummy data)
+   ============================================================ */
 let dT = null, dI = 0;
 const DS = [
   ['pre','Check disk space','df -h','/t24 avail ≥ 65G',['Filesystem      Size  Used Avail Use% Mounted on','/dev/xvda1       30G   12G   18G  40% /','/dev/xvdf       500G  288G  212G  58% /t24']],
@@ -300,56 +798,74 @@ const DS = [
   ['post','Start T24 services','SSTART','ok',['services START/AUTO','ok']],
 ];
 const dlog = (id, stream, line) => handle({type:'log', ts:new Date().toISOString(), step_id:id, stream, line});
-function demoInit(){ S.steps = DS.map((d,i) => ({id:'s'+i, phase:d[0], name:d[1], command:d[2], expected:d[3], out:d[4], manual:!!d[5], status:'pending', actual:'', typ:[5,40,120,600,1500,60,9000,60,180][i]})); S.run = {status:'idle', env:'live', date:'2026-10-19', next_date:'2026-10-20', run_no:412, operator:'Clyven', user:'live', host:'mw.vft24.org', instance:{type:'m4.4xlarge'}, typical:15120000, warn_h:6}; dI = 0; S.events = [];
-  S.health = {ssh:true, jboss:'running', tsm:'stopped', disks:{'/':{free:18,min:1.5}, '/t24':{free:212,min:65}}};
-  S.agents = [['EOD.LOAD.FILE',12],['EOD.CAPITALISE.INT',8],['EOD.ACCRUAL',6],['EOD.STMT.ENTRY',10],['EOD.CATEGORY.ENTRY',4],['EOD.REPORT.GEN',5]].map(a => ({n:a[0], ag:a[1], pct:0})); renderAll(); term.write(A.d + 'Connected. Type "help" for commands.' + A.x + '\r\n'); sync(); }
-function demoNext(){
+function demoInit() {
+  S.steps = DS.map((d,i) => ({
+    id:'s'+i, phase:d[0], name:d[1], command:d[2], expected:d[3], out:d[4], manual:!!d[5],
+    status:'pending', actual:'', typ:[5,40,120,600,1500,60,9000,60,180][i]
+  }));
+  S.run = {
+    status:'idle', env:'live', date:'2026-10-19', next_date:'2026-10-20',
+    run_no:412, operator:'Clyven', user:'live', host:'mw.vft24.org',
+    instance:{type:'m4.4xlarge'}, typical:15120000, warn_h:6
+  };
+  dI = 0; S.events = []; S.logs = [];
+  S.health = {ssh:true, jboss:'running', tsm:'stopped',
+    disks:{'/':{free:18,min:1.5}, '/t24':{free:212,min:65}}};
+  S.agents = [
+    ['EOD.LOAD.FILE',12],['EOD.CAPITALISE.INT',8],['EOD.ACCRUAL',6],
+    ['EOD.STMT.ENTRY',10],['EOD.CATEGORY.ENTRY',4],['EOD.REPORT.GEN',5]
+  ].map(a => ({n:a[0], ag:a[1], pct:0}));
+  renderAll();
+}
+function demoNext() {
   if (dI >= S.steps.length) { handle({type:'run', status:'done'}); dlog(null,'system','COB complete ✔'); return; }
-  const s = S.steps[dI]; handle({type:'step', id:s.id, status:'running'}); dlog(s.id,'system','▶ ' + s.name);
-  if (s.manual) { handle({type:'step', id:s.id, status:'waiting', message:'Change the instance type in AWS, then confirm.'}); handle({type:'run', status:'waiting'}); return; }
-  dlog(s.id,'cmd',s.command); let k = 0;
-  const tick = () => { if (s.name === 'Monitor COB' && S.agents.some(a => a.pct < 100)) { dT = setTimeout(tick, 800); return; } if (k < s.out.length) { dlog(s.id,'stdout',s.out[k++]); dT = setTimeout(tick, 350); } else { handle({type:'step', id:s.id, status:'success', actual:s.out[s.out.length-1], message:'matched expected output'}); dI++; dT = setTimeout(demoNext, 400); } };
+  const s = S.steps[dI];
+  handle({type:'step', id:s.id, status:'running'});
+  dlog(s.id,'system','▶ ' + s.name);
+  if (s.manual) {
+    handle({type:'step', id:s.id, status:'waiting', message:'Change the instance type in AWS, then confirm.'});
+    handle({type:'run', status:'waiting'});
+    return;
+  }
+  dlog(s.id,'cmd',s.command);
+  let k = 0;
+  const tick = () => {
+    if (s.name === 'Monitor COB' && S.agents.some(a => a.pct < 100)) { dT = setTimeout(tick, 800); return; }
+    if (k < s.out.length) { dlog(s.id,'stdout',s.out[k++]); dT = setTimeout(tick, 350); }
+    else {
+      handle({type:'step', id:s.id, status:'success', actual:s.out[s.out.length-1] || '', message:'matched expected output'});
+      dI++; dT = setTimeout(demoNext, 400);
+    }
+  };
   dT = setTimeout(tick, 500);
 }
-function demoSend(o){
-  if (o.action === 'start') { const e = S.events; demoInit(); S.t0 = new Date(); handle({type:'run', status:'running'}); demoNext(); }
-  if (o.action === 'confirm') { const s = S.steps[dI]; handle({type:'step', id:s.id, status:'success', message:'confirmed by operator'}); handle({type:'run', status:'running'}); dI++; demoNext(); }
+function demoSend(o) {
+  if (o.action === 'start') { demoInit(); S.t0 = new Date(); handle({type:'run', status:'running'}); demoNext(); }
+  if (o.action === 'confirm') {
+    const s = S.steps[dI]; if (!s) return;
+    handle({type:'step', id:s.id, status:'success', message:'confirmed by operator'});
+    handle({type:'run', status:'running'});
+    dI++; demoNext();
+  }
+  if (o.action === 'retry') {
+    const s = S.steps[dI]; if (!s) return;
+    handle({type:'step', id:s.id, status:'running'});
+    setTimeout(() => {
+      handle({type:'step', id:s.id, status:'success', actual:s.out[s.out.length-1] || '', message:'retry succeeded'});
+      dI++; demoNext();
+    }, 800);
+  }
+  if (o.action === 'skip') {
+    const s = S.steps[dI]; if (!s) return;
+    handle({type:'step', id:s.id, status:'skipped', message:'skipped by operator'});
+    dI++; demoNext();
+  }
   if (o.action === 'pause') { clearTimeout(dT); handle({type:'run', status:'paused'}); }
   if (o.action === 'resume') { handle({type:'run', status:'running'}); demoNext(); }
   if (o.action === 'abort') { clearTimeout(dT); handle({type:'run', status:'aborted'}); dlog(null,'stderr','run aborted by operator'); }
-  if (o.action === 'terminal') {
-    const c = o.command, R = {whoami:'live', date:new Date().toString(), help:'demo commands: whoami, date, df -h, echo, clear', 'df -h':DS[0][4].join('\n')};
-    setTimeout(() => { c.startsWith('echo ') ? dlog(null,'stdout',c.slice(5)) : R[c] ? dlog(null,'stdout',R[c]) : dlog(null,'stderr',`bash: ${c.split(' ')[0]}: command not found`); handle({type:'prompt'}); }, 300);
-  }
 }
-/* ---------- overview, health, monitor ---------- */
-function renderStats(){
-  const r = S.run, el = S.t0 ? Date.now() - S.t0 : 0, warn = (r.warn_h || 6) * 3600000, fin = ['done','aborted'].includes(r.status);
-  $('#wbar').style.width = Math.min(100, el / warn * 100) + '%'; $('#wbar').className = el > warn ? 'er' : '';
-  $('#wtxt').textContent = `Typical ${r.typical ? dur(r.typical) : '—'} · warns at ${r.warn_h || 6} h`;
-  const rem = S.steps.filter(s => !['success','skipped'].includes(s.status)).reduce((a, s) => a + (s.typ || 0), 0) * 1000;
-  if (S.steps.length && !fin && rem && S.t0) { $('#eta').textContent = new Date(Date.now() + rem).toLocaleTimeString('en-GB', {hour:'2-digit', minute:'2-digit'}); $('#etatxt').textContent = `in about ${dur(rem)}`; }
-  else { $('#eta').textContent = fin ? 'Finished' : '—'; $('#etatxt').textContent = S.t0 ? '' : 'Starts when you press Start'; }
-  const i = r.instance || {}; $('#inst').textContent = i.type || '—'; $('#instsub').textContent = i.was ? `resized from ${i.was}` : 'online size';
-  $('#nextdate').textContent = r.next_date || '—'; $('#runno').textContent = r.run_no ? '#' + r.run_no : '#—'; $('#hostline').textContent = r.host ? `${r.user || 'live'}@${r.host}` : '';
-}
-function renderHealth(){
-  const h = S.health; if (!h) return;
-  const st = v => `<span class="si ${/running|ok/i.test(v) ? 'ok' : ''}">${esc(v)}</span>`;
-  let html = `<div><small>SSH</small><span class="si ${h.ssh ? 'ok' : 'er'}">${h.ssh ? 'Reachable' : 'Unreachable'}</span></div><div><small>jBoss</small>${st(h.jboss)}</div><div><small>TSM</small>${st(h.tsm)}</div>`;
-  for (const [m, d] of Object.entries(h.disks || {})) { const ok = d.free >= d.min, pct = Math.min(100, d.free / (d.min * 3) * 100);
-    html += `<div><small class="term">${esc(m)} free</small><span class="si ${ok ? 'ok' : 'er'}">${d.free} GB</span> <span class="sub" style="display:inline">min ${d.min} GB</span><div class="meter"><i class="${ok ? '' : 'er'}" style="width:${pct}%"></i></div></div>`; }
-  $('#health').innerHTML = html;
-}
-function renderMon(){
-  const a = S.agents || [];
-  $('#mon').innerHTML = a.map(x => `<tr><td class="term">${esc(x.n)}</td><td>${x.ag}</td><td><div class="meter" style="width:14rem"><i class="${x.pct > 0 && x.pct < 100 ? 'run' : ''}" style="width:${x.pct}%"></i></div></td><td>${x.pct}%</td><td>${x.pct >= 100 ? '<span class="si ok">Done</span>' : x.pct ? '<span class="si">Running</span>' : '<span class="si">Queued</span>'}</td></tr>`).join('') || '<tr><td colspan="5" style="color:var(--mu);text-align:center">No batch jobs reported yet.</td></tr>';
-}
-setInterval(renderStats, 1000);
-
-/* ---------- demo: start mid-run with realistic dummy data ---------- */
 let dLive = null;
-function demoLive(){
+function demoLive() {
   if (dLive) return;
   dLive = setInterval(() => {
     const d = S.health.disks['/t24'], bk = S.steps[4] && S.steps[4].status === 'running';
@@ -359,17 +875,38 @@ function demoLive(){
     renderHealth(); renderMon();
   }, 900);
 }
-function demoSeed(){
-  demoInit(); S.t0 = new Date(Date.now() - 14 * 60000); S.run.status = 'running'; S.run.started_at = S.t0; S.run.instance = {type:'c4.8xlarge', was:'m4.4xlarge'};
-  let t = +S.t0; const secs = [5, 41, 118, 612]; S.logs = [];
+function demoSeed() {
+  demoInit();
+  S.t0 = new Date(Date.now() - 14 * 60000);
+  S.run.status = 'running'; S.run.started_at = S.t0;
+  S.run.instance = {type:'c4.8xlarge', was:'m4.4xlarge'};
+  let t = +S.t0; const secs = [5, 41, 118, 612];
   for (let i = 0; i < 4; i++) {
-    const s = S.steps[i], L = (stream, line) => S.logs.push({ts:new Date(t).toISOString(), step_id:s.id, stream, line});
-    L('system', '▶ ' + s.name); if (s.command) L('cmd', s.command); s.out.forEach(x => L('stdout', x));
-    Object.assign(s, {status:'success', _d:secs[i] * 1000, actual:s.out[s.out.length - 1] || '', message:i === 3 ? 'confirmed by operator' : 'matched expected output'});
-    S.events.push({ts:new Date(t), name:s.name, status:'success', d:s._d, msg:s.message}); t += secs[i] * 1000;
+    const s = S.steps[i];
+    const L = (stream, line) => S.logs.push({ts:new Date(t).toISOString(), step_id:s.id, stream, line});
+    L('system', '▶ ' + s.name); if (s.command) L('cmd', s.command);
+    s.out.forEach(x => L('stdout', x));
+    Object.assign(s, {status:'success', _d:secs[i]*1000, actual:s.out[s.out.length-1] || '', message: i===3?'confirmed by operator':'matched expected output'});
+    S.events.push({ts:new Date(t), name:s.name, status:'success', d:s._d, msg:s.message});
+    t += secs[i] * 1000;
   }
-  dI = 4; renderAll(); replay(); demoLive(); demoNext();
+  dI = 4; renderAll(); demoLive(); demoNext();
 }
-connect(); doFit();
+
+/* ============================================================
+   Boot
+   ============================================================ */
+function bootShell() {
+  term.write('\x1b[2J\x1b[H');
+  term.write('\x1b[36mCOB terminal — demo shell\x1b[0m\r\n');
+  term.write('\x1b[90mType "help" for commands. Tab completes · ↑↓ history · Ctrl+C cancels · Ctrl+L clears.\x1b[0m\r\n');
+  term.write('\r\n');
+  shell.drawPrompt();
+}
+
+bootShell();
+doFit();
+connect();
+term.focus();
 </script>
 {% endblock %}
