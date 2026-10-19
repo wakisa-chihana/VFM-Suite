@@ -3,274 +3,289 @@
 {% block title %}Digital System - COB Automation{% endblock %}
 
 {% block extra_head %}
-  <style>
-    .term{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
-    .scroll-thin::-webkit-scrollbar{width:8px}.scroll-thin::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:4px}
-    .dark .cob-automation-page .bg-white{background-color:#18181b}
-    .dark .cob-automation-page .bg-slate-50{background-color:#27272a}
-    .dark .cob-automation-page .border-slate-200,.dark .cob-automation-page .border-slate-300{border-color:#3f3f46}
-    .dark .cob-automation-page .text-slate-800{color:#e4e4e7}
-    .dark .cob-automation-page .text-slate-600,.dark .cob-automation-page .text-slate-500{color:#a1a1aa}
-  </style>
+<style>
+.cob{--bg:#f2f3f3;--sf:#fff;--tx:#0f1b2a;--mu:#5f6b7a;--bd:#d5dbdb;--ib:#8c8c94;--pr:#0972d3;--prh:#033160;--hv:#f3f3f7;--ok:#037f0c;--er:#d91515;--wn:#8d6605;--wnb:#fffce9;--inb:#f0fbff;--inbd:#0972d3;--sh:0 1px 1px 0 rgba(0,28,36,.3),1px 1px 1px 0 rgba(0,28,36,.15),-1px 1px 1px 0 rgba(0,28,36,.15)}
+.cob[data-theme=dark]{--bg:#0f141a;--sf:#161d26;--tx:#e9ebed;--mu:#9ba7b6;--bd:#354150;--ib:#7d8998;--pr:#539fe5;--prh:#89bdee;--hv:#232b37;--ok:#2bb534;--er:#ff7a7a;--wn:#fbd332;--wnb:#2a2510;--inb:#0f2433;--inbd:#539fe5;--sh:none}
+.cob{background:var(--bg);color:var(--tx);font-family:"Amazon Ember","Helvetica Neue",Roboto,Arial,sans-serif;font-size:14px;line-height:20px;min-height:100%}
+.cob *{box-sizing:border-box}
+.cob a{color:var(--pr);text-decoration:none}.cob a:hover{text-decoration:underline}
+.cob :focus-visible{outline:2px solid var(--pr);outline-offset:2px}
+.term{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.wrap{max-width:1600px;margin:0 auto;padding:12px 24px 40px}
+.crumbs{font-size:12px;color:var(--mu);margin:8px 0}.crumbs span{margin:0 6px}
+.phead{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:4px 0 16px}
+.phead h1{font-size:24px;line-height:30px;font-weight:700;margin:0}
+.phead p{margin:0;color:var(--mu);font-size:12px}
+.acts{margin-left:auto;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btn{border:2px solid var(--pr);color:var(--pr);background:transparent;border-radius:20px;padding:3px 18px;font-weight:700;font-size:14px;cursor:pointer;display:inline-block;font-family:inherit}
+.btn:hover{background:var(--hv);color:var(--prh);border-color:var(--prh);text-decoration:none!important}
+.btn.p{background:var(--pr);color:#fff}.cob[data-theme=dark] .btn.p{color:#0f141a}
+.btn.p:hover{background:var(--prh);color:#fff}.cob[data-theme=dark] .btn.p:hover{color:#0f141a}
+.btn.d{border-color:var(--er);color:var(--er)}
+.btn:disabled{opacity:.45;cursor:not-allowed}.btn.hide{display:none}
+.btn.sm{padding:0 12px;font-size:12px;border-width:1px}
+.badge{display:inline-block;border-radius:4px;padding:0 8px;font-size:12px;font-weight:700;text-transform:uppercase;background:var(--hv);color:var(--mu)}
+.badge.live{background:#d91515;color:#fff}.badge.training,.badge.test{background:var(--pr);color:#fff}
+.badge.running{background:var(--pr);color:#fff}.badge.done{background:var(--ok);color:#fff}
+.badge.failed{background:var(--er);color:#fff}.badge.paused,.badge.waiting{background:#fbd332;color:#0f141a}
+.si{display:inline-flex;align-items:center;gap:6px}
+.si:before{content:"";width:10px;height:10px;border-radius:50%;background:var(--mu);display:inline-block}
+.si.ok:before{background:var(--ok)}.si.er:before{background:var(--er)}.si.ok{color:var(--ok)}.si.er{color:var(--er)}
+.card{background:var(--sf);box-shadow:var(--sh);border-radius:8px}
+.card>header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 20px;border-bottom:1px solid var(--bd)}
+.card h2{font-size:18px;line-height:22px;font-weight:700;margin:0}
+.card header p{color:var(--mu);font-size:12px;margin:2px 0 0}
+.card .body{padding:16px 20px}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:20px}
+.kv small{display:block;font-size:12px;font-weight:700;color:var(--mu);margin-bottom:2px}
+.meter{height:6px;border-radius:3px;background:var(--bd);margin-top:8px;overflow:hidden}
+.meter i{display:block;height:100%;width:0;background:var(--ok);transition:width .4s}
+.alert{display:none;align-items:center;gap:10px;padding:10px 14px;border:1px solid var(--wn);border-left-width:4px;background:var(--wnb);border-radius:2px;margin-bottom:16px;font-size:13px}
+.alert.on{display:flex}.alert.err{border-color:var(--er)}.alert span{flex:1}
+.layout{display:grid;gap:20px;grid-template-columns:24rem minmax(0,1fr);margin-top:20px;align-items:start}
+@media(max-width:1000px){.layout{grid-template-columns:1fr}}
+.in{background:var(--sf);color:var(--tx);border:1px solid var(--ib);border-radius:6px;padding:2px 8px;min-height:28px;font:inherit;font-size:13px}
+.in:focus{outline:2px solid var(--pr);border-color:var(--pr)}
+.seg{display:inline-flex;border:1px solid var(--pr);border-radius:16px;overflow:hidden}
+.seg button{background:transparent;border:0;color:var(--pr);padding:2px 12px;font-size:12px;font-weight:700;cursor:pointer;border-right:1px solid var(--pr);font-family:inherit}
+.seg button:last-child{border-right:0}.seg button.on{background:var(--pr);color:#fff}.cob[data-theme=dark] .seg button.on{color:#0f141a}
+/* steps */
+#steps{max-height:calc(100vh - 360px);min-height:18rem;overflow:auto;padding:8px}
+.ph{font-size:11px;font-weight:700;color:var(--mu);text-transform:uppercase;letter-spacing:.06em;padding:12px 10px 4px}.ph:first-child{padding-top:4px}
+.st{display:flex;gap:10px;width:100%;text-align:left;background:none;border:0;border-left:3px solid transparent;color:inherit;font:inherit;padding:6px 10px;border-radius:4px;cursor:pointer}
+.st:hover{background:var(--hv)}.st.sel{background:var(--inb);border-left-color:var(--pr)}
+.st .ic{flex:none;width:18px;text-align:center;font-weight:700;color:var(--mu)}
+.st .ic.success{color:var(--ok)}.st .ic.failed{color:var(--er)}.st .ic.running{color:var(--pr);animation:sp 1s linear infinite;display:inline-block}.st .ic.waiting{color:var(--wn)}
+.st.pending .nm{color:var(--mu)}
+.tag{margin-left:6px;font-size:10px;background:var(--wnb);color:var(--wn);border:1px solid var(--wn);border-radius:3px;padding:0 4px}
+@keyframes sp{to{transform:rotate(360deg)}}
+#detail{display:none;border-top:1px solid var(--bd);padding:14px 20px;font-size:13px}
+#detail.on{display:block}
+#detail code{display:block;margin:6px 0 10px;padding:6px 10px;border-radius:6px;background:var(--hv);color:var(--pr);word-break:break-all}
+#detail dl{display:grid;grid-template-columns:5rem 1fr;gap:4px 10px;margin:0}#detail dt{color:var(--mu)}#detail dd{margin:0;word-break:break-all}
+/* terminal */
+.shell{background:#0b0e12;border-radius:8px;box-shadow:var(--sh);overflow:hidden;display:flex;flex-direction:column;color:#d7dde4}
+.shell.full{position:fixed;inset:0;z-index:100;border-radius:0}
+.shell .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 12px;background:#161d26;border-bottom:1px solid #2a3441}
+.shell .tab{font-size:12px;color:#e9ebed;background:#0b0e12;padding:4px 12px;border-radius:6px 6px 0 0;display:flex;gap:8px;align-items:center}
+.shell .bar .in{background:#0b0e12;color:#e9ebed;border-color:#3b4756;width:11rem}
+.shell .seg{border-color:#539fe5}.shell .seg button{color:#539fe5;border-color:#539fe5}.shell .seg button.on{background:#539fe5;color:#0f141a}
+.shell .btn{border-color:#539fe5;color:#539fe5}.shell .btn:hover{background:#232b37;color:#89bdee}
+.shell label{font-size:12px;color:#9ba7b6;display:flex;gap:4px;align-items:center}
+#log{height:calc(100vh - 360px);min-height:22rem;overflow:auto;padding:10px 14px;font-size:13px;line-height:19px;cursor:text}
+.shell.full #log{height:auto;flex:1}
+#log::-webkit-scrollbar{width:10px}#log::-webkit-scrollbar-thumb{background:#3b4756;border-radius:5px}
+.ln{display:flex;gap:10px;white-space:pre-wrap;word-break:break-all}.ln:hover{background:#161d26}
+.ln .ts{flex:none;color:#5f6b7a;user-select:none}.nots .ts{display:none}
+.ln.stderr .tx{color:#ff7a7a}.ln.system .tx{color:#89bdee}.ln.ok .tx{color:#2bb534}
+.ln.hd{margin-top:10px;border-top:1px dashed #2a3441;padding-top:6px;font-weight:700}
+.pr{color:#2bb534;font-weight:700}.pr i{font-style:normal;color:#539fe5}.cm{color:#fff;font-weight:700}
+.inrow{display:flex;gap:8px;align-items:center;padding:8px 14px;border-top:1px solid #2a3441;background:#0b0e12}
+.inrow input{flex:1;background:transparent;border:0;color:#fff;font:inherit;font-size:13px;outline:0}
+.inrow.off{opacity:.55}
+.foot{display:flex;gap:16px;padding:4px 14px;background:#161d26;font-size:11px;color:#9ba7b6}
+</style>
 {% endblock %}
 
 {% block content %}
 {{ ws_path|default:"/ws/cob/run/"|json_script:"ws-path" }}
-<div class="cob-automation-page flex min-h-full flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white text-zinc-800 shadow-sm dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100">
-
-  <!-- top bar -->
-  <header class="flex flex-wrap items-center gap-3 border-b border-slate-200 bg-white px-5 py-3">
-    <div class="grid h-9 w-9 place-items-center rounded-lg shadow-sm bg-blue-600 text-sm font-bold text-white">VF</div>
-    <div class="mr-2">
-      <h1 class="text-lg font-semibold">COB automation</h1>
-      <p class="text-xs text-slate-500">VFM · T24 close of business</p>
+<div class="cob" id="cob" data-theme="light"><div class="wrap">
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="{{ config_url|default:'#' }}">COB automation</a><span>&rsaquo;</span>Run</nav>
+  <div class="phead">
+    <div><h1>COB automation</h1><p>VFM · T24 close of business</p></div>
+    <span id="env" class="badge live">live</span><span id="status" class="badge">idle</span>
+    <div class="acts">
+      <span class="si" id="conn">Connecting</span>
+      <button class="btn p" data-act="start">Start</button>
+      <button class="btn" data-act="pause">Pause</button>
+      <button class="btn p hide" data-act="resume">Resume</button>
+      <button class="btn d" data-act="abort">Abort</button>
+      <a class="btn" href="{{ config_url|default:'#' }}">Configuration</a>
     </div>
-    <span id="env" class="rounded bg-rose-50 px-2 py-0.5 text-xs font-bold text-rose-600">LIVE</span>
-    <span id="status" class="rounded-full bg-slate-200 px-3 py-0.5 text-xs font-semibold uppercase tracking-wide">idle</span>
-    <div class="text-xs text-slate-500">business date <b id="date" class="text-slate-800">—</b> · operator <b id="operator" class="text-slate-800">—</b> · elapsed <b id="elapsed" class="term text-slate-800">00:00:00</b></div>
-    <div class="ml-auto flex items-center gap-2">
-      <span class="flex items-center gap-1.5 text-xs text-slate-500"><span id="dot" class="h-2 w-2 rounded-full bg-slate-500"></span><span id="conn">connecting…</span></span>
-      <button data-act="start"  class="rounded bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-40">Start</button>
-      <button data-act="pause"  class="rounded bg-amber-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-amber-700 disabled:opacity-40">Pause</button>
-      <button data-act="resume" class="hidden rounded bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700">Resume</button>
-      <button data-act="abort"  class="rounded border border-rose-300 bg-white px-3 py-1.5 text-sm font-medium text-rose-600 hover:bg-rose-50 disabled:opacity-40">Abort</button>
-      <a href="{{ config_url|default:'#' }}" class="rounded border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-100">Config</a>
-    </div>
-  </header>
-
-  <!-- progress -->
-  <div class="h-1 bg-slate-200"><div id="bar" class="h-1 w-0 bg-emerald-500 transition-all duration-500"></div></div>
-
-  <!-- operator attention banner -->
-  <div id="banner" class="hidden items-center gap-3 border-b border-amber-200 bg-amber-50 px-5 py-2 text-sm text-amber-800">
-    <span class="text-lg">✋</span><span id="banner-text" class="flex-1"></span>
-    <button id="banner-btn" class="rounded bg-amber-500 px-3 py-1 text-sm font-semibold text-slate-900 hover:bg-amber-400">Confirm done</button>
   </div>
 
-  <main class="grid min-h-[32rem] flex-1 grid-cols-1 lg:grid-cols-[22rem_1fr]">
+  <div class="alert" id="banner" role="alert"><span id="banner-text"></span><button class="btn sm" id="banner-btn" type="button">Confirm done</button></div>
 
-    <!-- steps -->
-    <aside class="flex min-h-0 flex-col border-r border-slate-200 bg-white">
-      <div class="scroll-thin flex-1 overflow-y-auto p-3" id="steps"></div>
-      <div id="detail" class="hidden border-t border-slate-200 bg-white p-3 text-xs"></div>
-    </aside>
-
-    <!-- logs -->
-    <section class="flex min-h-0 flex-col">
-      <div class="flex flex-wrap items-center gap-2 border-b border-slate-200 px-4 py-2">
-        <div id="filters" class="flex overflow-hidden rounded border border-slate-300 text-xs">
-          <button data-f="all" class="bg-slate-200 px-2.5 py-1">all</button>
-          <button data-f="stdout" class="px-2.5 py-1 hover:bg-slate-100">output</button>
-          <button data-f="stderr" class="px-2.5 py-1 hover:bg-slate-100">errors</button>
-          <button data-f="system" class="px-2.5 py-1 hover:bg-slate-100">system</button>
-        </div>
-        <label class="flex items-center gap-1.5 text-xs text-slate-500"><input id="onlystep" type="checkbox" class="accent-blue-600"> selected step only</label>
-        <input id="q" placeholder="search logs…" class="ml-auto w-48 rounded border border-slate-300 bg-white px-2 py-1 text-xs focus:border-blue-500 focus:outline-none">
-        <label class="flex items-center gap-1.5 text-xs text-slate-500"><input id="auto" type="checkbox" checked class="accent-blue-600"> follow</label>
-        <button id="dl" class="rounded border border-slate-300 px-2 py-1 text-xs hover:bg-slate-100">Download</button>
-        <button id="clr" class="rounded border border-slate-300 px-2 py-1 text-xs hover:bg-slate-100">Clear view</button>
+  <section class="card">
+    <header><div><h2>Run overview</h2><p>Progress of the current close of business.</p></div></header>
+    <div class="body">
+      <div class="kv">
+        <div><small>Business date</small><b id="date">—</b></div>
+        <div><small>Operator</small><b id="operator">—</b></div>
+        <div><small>Elapsed</small><b id="elapsed" class="term">00:00:00</b></div>
+        <div><small>Steps completed</small><b id="done">0 of 0</b></div>
+        <div style="grid-column:span 2"><small>Progress</small><b id="pct">0%</b><div class="meter" role="progressbar" aria-label="Run progress"><i id="bar"></i></div></div>
       </div>
-      <div id="log" class="term scroll-thin flex-1 overflow-y-auto bg-slate-50 px-4 py-2 text-[13px] leading-5"></div>
-      <div class="border-t border-slate-200 px-4 py-1.5 text-xs text-slate-500"><span id="count">0</span> lines</div>
+    </div>
+  </section>
+
+  <div class="layout">
+    <section class="card">
+      <header><div><h2>Steps</h2><p>Select a step to see its command and result.</p></div></header>
+      <div id="steps"></div>
+      <div id="detail"></div>
     </section>
-  </main>
-</div>
+
+    <section class="shell" id="shell">
+      <div class="bar">
+        <div class="tab"><span class="si ok" id="tdot"></span><span class="term" id="ttitle">cob-session</span></div>
+        <div class="seg" id="filters"><button data-f="all" class="on">All</button><button data-f="stdout">Output</button><button data-f="stderr">Errors</button><button data-f="system">System</button></div>
+        <label><input id="onlystep" type="checkbox"> Selected step</label>
+        <label><input id="ts" type="checkbox" checked> Timestamps</label>
+        <label><input id="auto" type="checkbox" checked> Follow</label>
+        <input id="q" class="in term" placeholder="Search output" aria-label="Search output">
+        <span class="acts" style="margin-left:auto"><button class="btn sm" id="cp" type="button">Copy</button><button class="btn sm" id="dl" type="button">Download</button><button class="btn sm" id="clr" type="button">Clear</button><button class="btn sm" id="fs" type="button">Fullscreen</button></span>
+      </div>
+      <div id="log" class="term" tabindex="0" aria-live="off"></div>
+      <div class="inrow term off" id="inrow"><span class="pr" id="prompt"></span><input id="cmd" autocomplete="off" spellcheck="false" disabled placeholder="Commands run by the runner appear above. Enter is available when no step is running."></div>
+      <div class="foot term"><span><span id="count">0</span> lines</span><span id="sess"></span></div>
+    </section>
+  </div>
+</div></div>
 {% endblock %}
 
 {% block extra_scripts %}
 <script>
-const $ = s => document.querySelector(s);
+const $ = s => document.querySelector(s), ROOT = $('#cob');
 const WS_PATH = JSON.parse($('#ws-path').textContent);
 const DEMO = {{ demo_mode|yesno:"true,false" }} || new URLSearchParams(location.search).has('demo');
-const MAX_LINES = 5000;
-
-const S = { run:{status:'idle'}, steps:[], logs:[], filter:'all', q:'', sel:null, t0:null, ws:null, retry:0 };
+const MAX = 5000;
+const S = {run:{status:'idle'}, steps:[], logs:[], filter:'all', q:'', sel:null, t0:null, ws:null, retry:0, hist:[], hi:0};
 const ICON = {pending:'○', running:'◐', success:'✓', failed:'✕', waiting:'✋', skipped:'⤼'};
-const CLS  = {pending:'text-slate-500', running:'text-blue-600 animate-pulse', success:'text-emerald-600', failed:'text-rose-600', waiting:'text-amber-600', skipped:'text-slate-500'};
-const PILL = {idle:'bg-slate-100 text-slate-600', running:'bg-blue-100 text-blue-700', paused:'bg-amber-100 text-amber-700', waiting:'bg-amber-100 text-amber-700', failed:'bg-rose-100 text-rose-700', done:'bg-emerald-100 text-emerald-700', aborted:'bg-slate-200 text-slate-600'};
-const PHASES = {pre:'Pre-check', batch:'Batch (EOD)', post:'Post-batch'};
-const LCLS = {stdout:'text-slate-800', stderr:'text-rose-600', system:'text-blue-700'};
-const esc = t => String(t).replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const PH = {pre:'Before COB', batch:'During COB', post:'After COB'};
+const esc = t => String(t ?? '').replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+let t = null; try { t = localStorage.getItem('cob-theme'); } catch(_){}
+ROOT.dataset.theme = t || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
 
-/* ---------- transport ---------- */
-function send(o){
-  if (DEMO) return demoSend(o);
-  if (S.ws && S.ws.readyState === 1) S.ws.send(JSON.stringify(o));
-}
+/* transport */
+function send(o){ if (DEMO) return demoSend(o); if (S.ws && S.ws.readyState === 1) S.ws.send(JSON.stringify(o)); }
+function setConn(ok, txt){ const c = $('#conn'); c.className = 'si ' + (ok ? 'ok' : 'er'); c.textContent = txt; $('#tdot').className = 'si ' + (ok ? 'ok' : 'er'); }
 function connect(){
-  if (DEMO) { setConn(true, 'demo mode'); demoInit(); return; }
-  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-  const ws = S.ws = new WebSocket(`${proto}://${location.host}${WS_PATH}`);
-  ws.onopen = () => { S.retry = 0; setConn(true, 'live'); };
+  if (DEMO) { setConn(true, 'Demo data'); demoInit(); return; }
+  const ws = S.ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${WS_PATH}`);
+  ws.onopen = () => { S.retry = 0; setConn(true, 'Live'); };
   ws.onmessage = e => handle(JSON.parse(e.data));
-  ws.onclose = () => { setConn(false, 'reconnecting…'); setTimeout(connect, Math.min(1000 * 2 ** S.retry++, 15000)); };
+  ws.onclose = () => { setConn(false, 'Reconnecting'); setTimeout(connect, Math.min(1000 * 2 ** S.retry++, 15000)); };
 }
-function setConn(ok, text){
-  $('#dot').className = 'h-2 w-2 rounded-full ' + (ok ? 'bg-emerald-400' : 'bg-rose-500 animate-pulse');
-  $('#conn').textContent = text;
-}
-
-/* ---------- message handling ---------- */
 function handle(m){
-  if (m.type === 'snapshot') {
-    S.run = m.run || S.run; S.steps = m.steps || []; S.logs = m.logs || [];
-    S.t0 = m.run && m.run.started_at ? new Date(m.run.started_at) : null;
-    renderHeader(); renderSteps(); renderLogs(); return;
-  }
-  if (m.type === 'log') { S.logs.push(m); if (S.logs.length > MAX_LINES) S.logs.shift(); appendLog(m); return; }
-  if (m.type === 'step') {
-    const s = S.steps.find(x => x.id === m.id);
-    if (s) { Object.assign(s, m); renderSteps(); if (S.sel === m.id) renderDetail(); }
-    return;
-  }
-  if (m.type === 'run') {
-    S.run.status = m.status;
-    if (m.status === 'running' && !S.t0) S.t0 = new Date();
-    renderHeader(); renderSteps();
-  }
+  if (m.type === 'snapshot') { S.run = m.run || S.run; S.steps = m.steps || []; S.logs = m.logs || []; S.t0 = S.run.started_at ? new Date(S.run.started_at) : null; renderAll(); return; }
+  if (m.type === 'log') { S.logs.push(m); if (S.logs.length > MAX) S.logs.shift(); appendLog(m); return; }
+  if (m.type === 'step') { const s = S.steps.find(x => x.id === m.id); if (s) { Object.assign(s, m); renderSteps(); renderDetail(); renderInput(); } return; }
+  if (m.type === 'run') { S.run.status = m.status; if (m.status === 'running' && !S.t0) S.t0 = new Date(); renderHeader(); renderSteps(); renderInput(); }
 }
 
-/* ---------- render ---------- */
+/* header + steps */
+function prompt(){ const r = S.run; return `${r.user || 'live'}@${r.host || 't24'}`; }
 function renderHeader(){
-  const r = S.run, st = r.status || 'idle';
-  $('#status').textContent = st;
-  $('#status').className = 'rounded-full px-3 py-0.5 text-xs font-semibold uppercase tracking-wide ' + (PILL[st] || 'bg-slate-200');
-  if (r.env) { $('#env').textContent = r.env.toUpperCase(); $('#env').className = 'rounded px-2 py-0.5 text-xs font-bold ' + (r.env === 'live' ? 'bg-rose-50 text-rose-600' : 'bg-blue-50 text-blue-700'); }
+  const r = S.run, st = r.status || 'idle', active = ['running','waiting','paused'].includes(st);
+  $('#status').textContent = st; $('#status').className = 'badge ' + st;
+  if (r.env) { $('#env').textContent = r.env; $('#env').className = 'badge ' + r.env; }
   if (r.date) $('#date').textContent = r.date;
   if (r.operator) $('#operator').textContent = r.operator;
-  const active = ['running','waiting','paused'].includes(st);
-  document.querySelector('[data-act=start]').disabled = active;
-  document.querySelector('[data-act=pause]').classList.toggle('hidden', st === 'paused');
-  document.querySelector('[data-act=pause]').disabled = !['running','waiting'].includes(st);
-  document.querySelector('[data-act=resume]').classList.toggle('hidden', st !== 'paused');
-  document.querySelector('[data-act=abort]').disabled = !active;
+  const q = s => document.querySelector(`[data-act=${s}]`);
+  q('start').disabled = active; q('pause').classList.toggle('hide', st === 'paused'); q('pause').disabled = !['running','waiting'].includes(st);
+  q('resume').classList.toggle('hide', st !== 'paused'); q('abort').disabled = !active;
+  $('#prompt').innerHTML = `${esc(prompt())}<i>:~$</i>`; $('#sess').textContent = `${prompt()} · ${r.date || ''}`; $('#ttitle').textContent = `${prompt()}`;
 }
-
 function renderSteps(){
-  const done = S.steps.filter(s => ['success','skipped'].includes(s.status)).length;
-  $('#bar').style.width = (S.steps.length ? done / S.steps.length * 100 : 0) + '%';
-  let html = '';
-  for (const [key, label] of Object.entries(PHASES)) {
-    const list = S.steps.filter(s => s.phase === key);
-    if (!list.length) continue;
-    html += `<div class="mb-1 mt-3 px-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500 first:mt-0">${label}</div>`;
-    for (const s of list) {
-      html += `<button data-step="${s.id}" class="flex w-full items-start gap-2 rounded px-2 py-1.5 text-left text-sm hover:bg-slate-100 ${S.sel === s.id ? 'bg-blue-50 ring-1 ring-blue-300' : ''}">
-        <span class="w-4 shrink-0 text-center ${CLS[s.status] || ''}">${ICON[s.status] || '○'}</span>
-        <span class="flex-1 ${s.status === 'pending' ? 'text-slate-500' : ''}">${esc(s.name)}${s.manual ? ' <span class="ml-1 rounded bg-amber-100 px-1 text-[10px] text-amber-700">manual</span>' : ''}</span></button>`;
-    }
+  const n = S.steps.length, d = S.steps.filter(s => ['success','skipped'].includes(s.status)).length, p = n ? Math.round(d / n * 100) : 0;
+  $('#bar').style.width = p + '%'; $('#pct').textContent = p + '%'; $('#done').textContent = `${d} of ${n}`;
+  let h = '';
+  for (const [k, label] of Object.entries(PH)) {
+    const list = S.steps.filter(s => s.phase === k); if (!list.length) continue;
+    h += `<div class="ph">${label}</div>`;
+    for (const s of list) h += `<button class="st ${s.status} ${S.sel === s.id ? 'sel' : ''}" data-step="${s.id}"><span class="ic ${s.status}">${ICON[s.status] || '○'}</span><span class="nm">${esc(s.name)}${s.manual ? '<span class="tag">manual</span>' : ''}</span></button>`;
   }
-  $('#steps').innerHTML = html;
-  // attention banner
-  const w = S.steps.find(s => s.status === 'waiting'), f = S.steps.find(s => s.status === 'failed');
-  const b = $('#banner');
-  if (w || f) {
-    b.classList.remove('hidden'); b.classList.add('flex');
-    const cur = w || f;
-    $('#banner-text').textContent = w ? `Waiting for you: ${w.name}. ${w.message || ''}` : `Step failed: ${f.name}. ${f.message || ''}`;
-    $('#banner-btn').textContent = w ? 'Confirm done' : 'Retry step';
-    $('#banner-btn').onclick = () => send({action: w ? 'confirm' : 'retry', step_id: cur.id});
-  } else { b.classList.add('hidden'); b.classList.remove('flex'); }
+  $('#steps').innerHTML = h || '<p style="color:var(--mu);text-align:center">No steps yet.</p>';
+  const w = S.steps.find(s => s.status === 'waiting'), f = S.steps.find(s => s.status === 'failed'), b = $('#banner'), cur = w || f;
+  b.classList.toggle('on', !!cur); b.classList.toggle('err', !w && !!f);
+  if (cur) { $('#banner-text').textContent = w ? `Waiting for you: ${w.name}. ${w.message || ''}` : `Step failed: ${f.name}. ${f.message || ''}`; $('#banner-btn').textContent = w ? 'Confirm done' : 'Retry step'; $('#banner-btn').onclick = () => send({action: w ? 'confirm' : 'retry', step_id: cur.id}); }
 }
-
 function renderDetail(){
-  const s = S.steps.find(x => x.id === S.sel), d = $('#detail');
-  if (!s) { d.classList.add('hidden'); return; }
-  d.classList.remove('hidden');
-  d.innerHTML = `<div class="mb-1 font-semibold text-slate-800">${esc(s.name)}</div>
-    <div class="mb-2 term rounded bg-slate-100 px-2 py-1 text-blue-700">$ ${esc(s.command || '(manual step)')}</div>
-    <div class="grid grid-cols-[4.5rem_1fr] gap-y-1 text-slate-500">
-      <span>expected</span><span class="term text-slate-800">${esc(s.expected || '—')}</span>
-      <span>actual</span><span class="term ${s.status === 'failed' ? 'text-rose-600' : 'text-slate-800'}">${esc(s.actual || '—')}</span>
-      <span>result</span><span class="${CLS[s.status]}">${esc(s.message || s.status)}</span></div>
-    ${s.status === 'failed' ? '<div class="mt-2 flex gap-2"><button data-do="retry" class="rounded bg-blue-600 px-2 py-1 text-white">Retry</button><button data-do="skip" class="rounded bg-slate-200 px-2 py-1">Skip</button></div>' : ''}`;
+  const s = S.steps.find(x => x.id === S.sel), d = $('#detail'); d.classList.toggle('on', !!s); if (!s) return;
+  d.innerHTML = `<b>${esc(s.name)}</b><code class="term">$ ${esc(s.command || '(manual step)')}</code><dl><dt>Expected</dt><dd class="term">${esc(s.expected || '—')}</dd><dt>Actual</dt><dd class="term" style="${s.status === 'failed' ? 'color:var(--er)' : ''}">${esc(s.actual || '—')}</dd><dt>Result</dt><dd>${esc(s.message || s.status)}</dd></dl>
+  ${s.status === 'failed' ? '<div style="margin-top:10px;display:flex;gap:8px"><button class="btn sm p" data-do="retry">Retry</button><button class="btn sm" data-do="skip">Skip</button></div>' : ''}`;
 }
+function renderInput(){
+  const ok = ['idle','paused','waiting','failed','done','aborted'].includes(S.run.status || 'idle') && !S.steps.some(s => s.status === 'running');
+  $('#cmd').disabled = !ok; $('#inrow').classList.toggle('off', !ok);
+  $('#cmd').placeholder = ok ? 'Type a command and press Enter' : 'A step is running. Input is locked.';
+}
+function renderAll(){ renderHeader(); renderSteps(); renderDetail(); renderInput(); renderLogs(); }
 
+/* terminal */
 function visible(l){
-  if (S.filter !== 'all' && l.stream !== S.filter) return false;
+  if (S.filter !== 'all' && l.stream !== S.filter && !(S.filter === 'stdout' && l.stream === 'cmd')) return false;
   if ($('#onlystep').checked && S.sel && l.step_id !== S.sel) return false;
-  if (S.q && !l.line.toLowerCase().includes(S.q)) return false;
-  return true;
+  return !S.q || l.line.toLowerCase().includes(S.q);
 }
 function lineHtml(l){
-  const t = new Date(l.ts).toLocaleTimeString('en-GB');
-  return `<div class="flex gap-3 hover:bg-slate-100"><span class="shrink-0 text-slate-400">${t}</span><span class="whitespace-pre-wrap break-all ${LCLS[l.stream] || ''}">${esc(l.line)}</span></div>`;
+  const ts = `<span class="ts">${new Date(l.ts).toLocaleTimeString('en-GB')}</span>`;
+  const isCmd = l.stream === 'cmd' || (l.stream === 'system' && l.line.startsWith('$ '));
+  if (isCmd) return `<div class="ln">${ts}<span><span class="pr">${esc(prompt())}<i>:~$</i></span> <span class="cm">${esc(l.line.replace(/^\$ /, ''))}</span></span></div>`;
+  const hd = l.stream === 'system' && l.line.startsWith('▶');
+  const ok = l.stream === 'system' && /✔|complete/i.test(l.line);
+  return `<div class="ln ${l.stream} ${hd ? 'hd' : ''} ${ok ? 'ok' : ''}">${ts}<span class="tx">${esc(l.line)}</span></div>`;
 }
-function renderLogs(){
-  const el = $('#log'); const rows = S.logs.filter(visible);
-  el.innerHTML = rows.map(lineHtml).join('');
-  $('#count').textContent = rows.length; follow();
-}
-function appendLog(l){
-  if (!visible(l)) return;
-  const el = $('#log'); el.insertAdjacentHTML('beforeend', lineHtml(l));
-  while (el.childElementCount > MAX_LINES) el.firstChild.remove();
-  $('#count').textContent = el.childElementCount; follow();
-}
+function renderLogs(){ const rows = S.logs.filter(visible); $('#log').innerHTML = rows.map(lineHtml).join(''); $('#count').textContent = rows.length; follow(); }
+function appendLog(l){ if (!visible(l)) return; const el = $('#log'); el.insertAdjacentHTML('beforeend', lineHtml(l)); while (el.childElementCount > MAX) el.firstChild.remove(); $('#count').textContent = el.childElementCount; follow(); }
 function follow(){ if ($('#auto').checked) { const el = $('#log'); el.scrollTop = el.scrollHeight; } }
+function plain(){ return S.logs.map(l => `${l.ts} [${l.stream}] ${l.line}`).join('\n'); }
 
-/* ---------- ui wiring ---------- */
-document.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
-  if (b.dataset.act === 'abort' && !confirm('Abort the COB run? Services may be left stopped.')) return;
-  send({action: b.dataset.act});
-});
+/* wiring */
+document.querySelectorAll('[data-act]').forEach(b => b.onclick = () => { if (b.dataset.act === 'abort' && !confirm('Abort the COB run? Services may be left stopped.')) return; send({action: b.dataset.act}); });
 $('#steps').onclick = e => { const b = e.target.closest('[data-step]'); if (!b) return; S.sel = b.dataset.step; renderSteps(); renderDetail(); if ($('#onlystep').checked) renderLogs(); };
 $('#detail').onclick = e => { const b = e.target.closest('[data-do]'); if (b) send({action: b.dataset.do, step_id: S.sel}); };
-$('#filters').onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return; S.filter = b.dataset.f;
-  document.querySelectorAll('#filters button').forEach(x => x.className = 'px-2.5 py-1 ' + (x === b ? 'bg-slate-200' : 'hover:bg-slate-100')); renderLogs(); };
+$('#filters').onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return; S.filter = b.dataset.f; document.querySelectorAll('#filters button').forEach(x => x.classList.toggle('on', x === b)); renderLogs(); };
 $('#q').oninput = e => { S.q = e.target.value.toLowerCase(); renderLogs(); };
 $('#onlystep').onchange = renderLogs;
+$('#ts').onchange = e => $('#log').classList.toggle('nots', !e.target.checked);
 $('#clr').onclick = () => { S.logs = []; renderLogs(); };
-$('#dl').onclick = () => {
-  const txt = S.logs.map(l => `${l.ts} [${l.stream}] ${l.line}`).join('\n');
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], {type:'text/plain'}));
-  a.download = `cob-${S.run.date || 'run'}.log`; a.click();
+$('#cp').onclick = async () => { try { await navigator.clipboard.writeText(plain()); $('#cp').textContent = 'Copied'; } catch(_) { $('#cp').textContent = 'Failed'; } setTimeout(() => $('#cp').textContent = 'Copy', 1500); };
+$('#dl').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([plain()], {type:'text/plain'})); a.download = `cob-${S.run.date || 'run'}.log`; a.click(); URL.revokeObjectURL(a.href); };
+$('#fs').onclick = () => { const f = $('#shell').classList.toggle('full'); $('#fs').textContent = f ? 'Exit fullscreen' : 'Fullscreen'; follow(); };
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#shell').classList.contains('full')) $('#fs').click(); });
+$('#log').onclick = () => { if (!getSelection().toString() && !$('#cmd').disabled) $('#cmd').focus(); };
+$('#cmd').onkeydown = e => {
+  const i = $('#cmd');
+  if (e.key === 'Enter' && i.value.trim()) { const c = i.value.trim(); S.hist.push(c); S.hi = S.hist.length; i.value = ''; if (c === 'clear') { S.logs = []; return renderLogs(); } send({action:'terminal', command:c}); }
+  if (e.key === 'ArrowUp' && S.hi > 0) { i.value = S.hist[--S.hi]; e.preventDefault(); }
+  if (e.key === 'ArrowDown') { i.value = S.hi < S.hist.length - 1 ? S.hist[++S.hi] : ''; S.hi = Math.min(S.hi, S.hist.length); e.preventDefault(); }
+  if (e.key === 'l' && e.ctrlKey) { e.preventDefault(); S.logs = []; renderLogs(); }
 };
-setInterval(() => {
-  if (!S.t0 || ['done','aborted','idle'].includes(S.run.status)) return;
-  const s = Math.floor((Date.now() - S.t0) / 1000), p = n => String(n).padStart(2, '0');
-  $('#elapsed').textContent = `${p(s / 3600 | 0)}:${p(s % 3600 / 60 | 0)}:${p(s % 60)}`;
-}, 1000);
+setInterval(() => { if (!S.t0 || ['done','aborted','idle'].includes(S.run.status)) return; const s = Math.floor((Date.now() - S.t0) / 1000), p = n => String(n).padStart(2, '0'); $('#elapsed').textContent = `${p(s / 3600 | 0)}:${p(s % 3600 / 60 | 0)}:${p(s % 60)}`; }, 1000);
 
-/* ---------- demo simulator (open page with ?demo=1) ---------- */
-let demoTimer = null, demoIdx = 0;
-const DEMO_STEPS = [
-  ['pre','Check disk space & mounts','df -h','/t24 avail ≥ 65G','/t24 avail 212G'],
-  ['pre','Stop jBoss interactive mode','sudo /sbin/service jboss stop','"Stopping jboss"  ok','Stopping jboss  [ OK ]'],
-  ['pre','Stop browser agents','astop','all agents stopped','4 agents stopped'],
-  ['pre','Stop all T24 services','SSTOP','TSA.STATUS all STOP','all services STOP'],
-  ['pre','Clear token files','CLEAR-FILE F.OS.TOKEN …','6 files cleared','6 files cleared'],
-  ['batch','Change AWS instance → COB type','',  '', '', true],
-  ['batch','EOD backup','eodbackup','backup file written','backup complete'],
-  ['batch','Clear redundant files','rd','no errors','done'],
-  ['batch','Start COB','START.TSM','COB.MONITOR > 0%','COB started'],
-  ['batch','Wait for COB to finish','COB.MONITOR','all % = 0','all % = 0'],
-  ['post','Check EB.EOD.ERROR','EB.EOD.ERROR L','no FIX.REQUIRED=Y','0 unresolved'],
-  ['post','Start T24 services','SSTART','services START/AUTO','ok'],
+/* demo (?demo=1) */
+let dT = null, dI = 0;
+const DS = [
+  ['pre','Check disk space','df -h','/t24 avail ≥ 65G',['Filesystem      Size  Used Avail Use% Mounted on','/dev/xvda1       30G   12G   18G  40% /','/dev/xvdf       500G  288G  212G  58% /t24']],
+  ['pre','Stop jBoss','sudo /sbin/service jboss stop','Stopping jboss',['Stopping jboss:                          [  OK  ]']],
+  ['pre','Stop all T24 services','SSTOP','all STOP',['TSA.SERVICE  BNK/TSM       STOP','TSA.SERVICE  COB          STOP','all services STOP']],
+  ['batch','Change AWS instance → COB type','','',[],true],
+  ['batch','EOD backup','eodbackup','complete',['Writing /t24/bnk/backup/eod_20261019.tar ...','backup complete']],
+  ['batch','Start COB','START.TSM','COB started',['Starting TSM ...','COB started']],
+  ['batch','Monitor COB','COB.MONITOR','all % = 0',['AGENT  DONE%','EOD.A    100%','EOD.B    100%','all % = 0']],
+  ['post','EB error check','EB.EOD.ERROR L','no FIX.REQUIRED=Y',['0 unresolved']],
+  ['post','Start T24 services','SSTART','ok',['services START/AUTO','ok']],
 ];
-function demoInit(){
-  S.steps = DEMO_STEPS.map((d, i) => ({id:'s'+i, phase:d[0], name:d[1], command:d[2], expected:d[3], actual:'', status:'pending', manual:!!d[5], _a:d[4]}));
-  S.run = {status:'idle', env:'test', date:'2026-10-19', operator:'Clyven'};
-  renderHeader(); renderSteps();
-}
 function dlog(id, stream, line){ handle({type:'log', ts:new Date().toISOString(), step_id:id, stream, line}); }
+function demoInit(){ S.steps = DS.map((d,i) => ({id:'s'+i, phase:d[0], name:d[1], command:d[2], expected:d[3], out:d[4], manual:!!d[5], status:'pending', actual:''})); S.run = {status:'idle', env:'test', date:'2026-10-19', operator:'Clyven', user:'live', host:'t24-test'}; dI = 0; renderAll(); }
 function demoNext(){
-  if (demoIdx >= S.steps.length) { handle({type:'run', status:'done'}); dlog(null,'system','COB complete ✔'); return; }
-  const s = S.steps[demoIdx];
-  handle({type:'step', id:s.id, status:'running'}); dlog(s.id,'system','▶ ' + s.name);
+  if (dI >= S.steps.length) { handle({type:'run', status:'done'}); dlog(null,'system','COB complete ✔'); return; }
+  const s = S.steps[dI]; handle({type:'step', id:s.id, status:'running'}); dlog(s.id,'system','▶ ' + s.name);
   if (s.manual) { handle({type:'step', id:s.id, status:'waiting', message:'Change the instance type in AWS, then confirm.'}); handle({type:'run', status:'waiting'}); return; }
-  dlog(s.id,'system','$ ' + s.command);
-  setTimeout(() => dlog(s.id,'stdout', s._a), 500);
-  demoTimer = setTimeout(() => { handle({type:'step', id:s.id, status:'success', actual:s._a, message:'matched expected output'}); demoIdx++; demoNext(); }, 1200);
+  dlog(s.id,'cmd', s.command); let k = 0;
+  const tick = () => { if (k < s.out.length) { dlog(s.id,'stdout', s.out[k++]); dT = setTimeout(tick, 350); } else { handle({type:'step', id:s.id, status:'success', actual:s.out[s.out.length-1], message:'matched expected output'}); dI++; dT = setTimeout(demoNext, 400); } };
+  dT = setTimeout(tick, 500);
 }
 function demoSend(o){
-  if (o.action === 'start') { demoInit(); demoIdx = 0; S.t0 = new Date(); handle({type:'run', status:'running'}); demoNext(); }
-  if (o.action === 'confirm') { const s = S.steps[demoIdx]; handle({type:'step', id:s.id, status:'success', message:'confirmed by operator'}); handle({type:'run', status:'running'}); demoIdx++; demoNext(); }
-  if (o.action === 'pause') { clearTimeout(demoTimer); handle({type:'run', status:'paused'}); }
+  if (o.action === 'start') { demoInit(); S.t0 = new Date(); handle({type:'run', status:'running'}); demoNext(); }
+  if (o.action === 'confirm') { const s = S.steps[dI]; handle({type:'step', id:s.id, status:'success', message:'confirmed by operator'}); handle({type:'run', status:'running'}); dI++; demoNext(); }
+  if (o.action === 'pause') { clearTimeout(dT); handle({type:'run', status:'paused'}); }
   if (o.action === 'resume') { handle({type:'run', status:'running'}); demoNext(); }
-  if (o.action === 'abort') { clearTimeout(demoTimer); handle({type:'run', status:'aborted'}); dlog(null,'stderr','run aborted by operator'); }
+  if (o.action === 'abort') { clearTimeout(dT); handle({type:'run', status:'aborted'}); dlog(null,'stderr','run aborted by operator'); }
+  if (o.action === 'terminal') { dlog(null,'cmd',o.command); const c = o.command; dlog(null, /^(df|ls|date|whoami)/.test(c) ? 'stdout' : 'stderr', c === 'whoami' ? 'live' : c.startsWith('date') ? new Date().toString() : /^(df|ls)/.test(c) ? '(demo output)' : `bash: ${c.split(' ')[0]}: command not found`); }
 }
-
 connect();
 </script>
 {% endblock %}
