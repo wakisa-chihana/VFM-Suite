@@ -186,20 +186,23 @@ def test_connection(request):
             {"ok": False, "message": f"Set T24_COB_{environment.upper()}_HOST or T24_COB_HOST in the server environment."},
             status=400,
         )
+    key_path = _cob_setting("SSH_KEY_PATH", environment)
+    password = _cob_setting("SSH_PASSWORD", environment)
     connect_kwargs = {
         "hostname": host,
         "port": port,
         "username": username,
         "timeout": 10,
-        "allow_agent": True,
-        "look_for_keys": True,
     }
-    key_path = _cob_setting("SSH_KEY_PATH", environment)
-    password = _cob_setting("SSH_PASSWORD", environment)
-    if key_path:
-        connect_kwargs["key_filename"] = key_path
     if password:
         connect_kwargs["password"] = password
+        connect_kwargs["allow_agent"] = False
+        connect_kwargs["look_for_keys"] = False
+    else:
+        connect_kwargs["allow_agent"] = True
+        connect_kwargs["look_for_keys"] = True
+        if key_path:
+            connect_kwargs["key_filename"] = key_path
 
     import paramiko
 
@@ -231,16 +234,20 @@ def test_connection(request):
     except paramiko.AuthenticationException:
         client.close()
         logger.exception("SSH authentication failed for COB environment %s", environment)
+        if password:
+            message = (
+                "The SSH server rejected password authentication. Verify T24_COB_USER and "
+                "T24_COB_SSH_PASSWORD, and confirm password-based SSH login is enabled "
+                "and permitted for that account."
+            )
+        else:
+            message = (
+                "The SSH server rejected public-key authentication. Verify T24_COB_USER, "
+                "confirm the public key is authorized for that account, and ensure the "
+                "Django service account can access the configured key or SSH agent."
+            )
         return JsonResponse(
-            {
-                "ok": False,
-                "message": (
-                    "The SSH server rejected all offered authentication methods. Verify "
-                    "T24_COB_USER, confirm the public key is authorized for that account, "
-                    "and ensure any configured key or password is valid and available to "
-                    "the Django service account."
-                ),
-            },
+            {"ok": False, "message": message},
             status=400,
         )
     except paramiko.BadHostKeyException:

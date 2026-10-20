@@ -179,7 +179,7 @@ class ServerConnectionConfigurationTests(TestCase):
         },
     )
     @patch("paramiko.SSHClient")
-    def test_test_connection_offers_key_and_password_credentials(self, ssh_client_class):
+    def test_test_connection_uses_password_without_trying_key_or_agent(self, ssh_client_class):
         COBAutomationSettings.objects.create(
             environment=COBAutomationSettings.Environment.LIVE,
             configuration=self.configuration_data(port=2222),
@@ -201,9 +201,8 @@ class ServerConnectionConfigurationTests(TestCase):
             port=2222,
             username="cob-user",
             timeout=10,
-            allow_agent=True,
-            look_for_keys=True,
-            key_filename="C:/keys/cob-key",
+            allow_agent=False,
+            look_for_keys=False,
             password="test-password",
         )
         client.close.assert_called_once()
@@ -234,7 +233,7 @@ class ServerConnectionConfigurationTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 400)
-        self.assertIn("rejected all offered authentication methods", response.json()["message"])
+        self.assertIn("rejected public-key authentication", response.json()["message"])
 
     @patch.dict(
         "os.environ",
