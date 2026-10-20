@@ -1,6 +1,6 @@
 from django.urls import re_path
 
-from .consumers import COBRunConsumer
+from .persistent_consumer import COBRunConsumer
 
 websocket_urlpatterns = [
     re_path(

@@ -1,0 +1,254 @@
+import re
+import shlex
+from datetime import datetime, timezone
+
+
+REMOTE_RUNS_DIRECTORY = ".vfm-cob/runs"
+_RUN_ID_RE = re.compile(r"^[0-9a-f]{32}$")
+_MAX_REMOTE_CHUNK = 16 * 1024
+
+
+def _remote_directory(run_id):
+    run_id = str(run_id).replace("-", "")
+    if not _RUN_ID_RE.fullmatch(run_id):
+        raise ValueError("Invalid COB run identifier.")
+    return f'"$HOME/{REMOTE_RUNS_DIRECTORY}/{run_id}"'
+
+
+def _stamp():
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def build_runner_script(run_id, steps, sudo_password_file=""):
+    """Build a private, self-contained shell runner for validated COB steps."""
+    run_id = str(run_id).replace("-", "")
+    if not _RUN_ID_RE.fullmatch(run_id):
+        raise ValueError("Invalid COB run identifier.")
+
+    directory = f'"$HOME/{REMOTE_RUNS_DIRECTORY}/{run_id}"'
+    script = [
+        "#!/bin/bash",
+        "umask 077",
+        f"RUN_DIR={directory}",
+        'OUT="$RUN_DIR/output.log"',
+        'STATE="$RUN_DIR/state"',
+        'EVENTS="$RUN_DIR/events.log"',
+        'CONTROL="$RUN_DIR/control"',
+        f"SUDO_PASSWORD_FILE={shlex.quote(sudo_password_file)}",
+        "FAILED=0",
+        "ABORTED=0",
+        'if [ -n "$SUDO_PASSWORD_FILE" ] && [ -f "$SUDO_PASSWORD_FILE" ]; then sudo() { command sudo -S -p "" "$@" < "$SUDO_PASSWORD_FILE"; }; else sudo() { command sudo -n "$@"; }; fi',
+        "export -f sudo",
+        'cleanup_secret() { if [ -n "$SUDO_PASSWORD_FILE" ]; then rm -f "$SUDO_PASSWORD_FILE"; rmdir "$(dirname "$SUDO_PASSWORD_FILE")" 2>/dev/null || true; fi; }',
+        "trap cleanup_secret EXIT HUP INT TERM",
+        "write_state() { printf '%s|%s|%s\\n' \"$1\" \"$2\" \"$3\" > \"$STATE.tmp\" && mv \"$STATE.tmp\" \"$STATE\"; }",
+        "log() { printf '%s [COB] %s\\n' \"$(date -u '+%Y-%m-%dT%H:%M:%SZ')\" \"$*\" >> \"$OUT\"; }",
+        "event() { printf '%s\\t%s\\t%s\\t%s\\n' \"$(date -u '+%Y-%m-%dT%H:%M:%SZ')\" \"$1\" \"$2\" \"$3\" >> \"$EVENTS\"; }",
+        "take_control() { [ -f \"$CONTROL\" ] || return 1; ACTION=$(cat \"$CONTROL\" 2>/dev/null); rm -f \"$CONTROL\"; return 0; }",
+        "write_state running -1 0",
+        'log "Run started: ' + run_id + '"',
+    ]
+
+    for index, step in enumerate(steps):
+        if not step["on"]:
+            continue
+        name = shlex.quote(step["name"])
+        command = shlex.quote(step["command"])
+        expected = shlex.quote(step["expected"])
+        script.extend(
+            [
+                "SKIP_STEP=0",
+                f"STEP_NAME={name}",
+                f"STEP_INDEX={index}",
+                "while [ -f \"$CONTROL\" ] && [ \"$(cat \"$CONTROL\" 2>/dev/null)\" = pause ]; do write_state paused \"$STEP_INDEX\" 0; sleep 1; done",
+                'if [ -f "$CONTROL" ] && [ "$(cat "$CONTROL" 2>/dev/null)" = abort ]; then rm -f "$CONTROL"; ABORTED=1; break; fi',
+                'log "Step started: $STEP_NAME"',
+                'event "$STEP_INDEX" running "$STEP_NAME"',
+            ]
+        )
+
+        if step["manual"]:
+            script.extend(
+                [
+                    'write_state waiting_manual "$STEP_INDEX" 0',
+                    'log "Waiting for operator confirmation: $STEP_NAME"',
+                    "while :; do if take_control; then case \"$ACTION\" in confirm) event \"$STEP_INDEX\" success \"$STEP_NAME confirmed by operator\"; break;; skip) event \"$STEP_INDEX\" skipped \"$STEP_NAME skipped by operator\"; break;; abort) ABORTED=1; break;; esac; fi; sleep 1; done",
+                    'if [ "$ABORTED" -eq 1 ]; then break; fi',
+                ]
+            )
+            continue
+
+        script.extend(
+            [
+                f"COMMAND={command}",
+                'log "COMMAND: $COMMAND"',
+                "ATTEMPT=0",
+                "while :; do",
+                '  write_state running "$STEP_INDEX" "$ATTEMPT"',
+                '  START_OFFSET=$(wc -c < "$OUT")',
+                '  bash -c "$COMMAND" >> "$OUT" 2>&1',
+                "  RESULT=$?",
+                f"  if [ \"$RESULT\" -eq 0 ] && [ -n {expected} ]; then tail -c +$((START_OFFSET + 1)) \"$OUT\" | grep -E -- {expected} >/dev/null 2>&1 || RESULT=99; fi",
+                '  if [ "$RESULT" -eq 0 ]; then event "$STEP_INDEX" success "$STEP_NAME completed"; log "Step completed: $STEP_NAME"; break; fi',
+                '  event "$STEP_INDEX" failed "$STEP_NAME failed with status $RESULT"',
+                '  log "Step failed: $STEP_NAME (status $RESULT)"',
+            ]
+        )
+
+        if step["onfail"] == "continue":
+            script.extend(["  FAILED=1", "  break"])
+        elif step["onfail"] == "retry":
+            script.extend(
+                [
+                    '  if [ "$ATTEMPT" -eq 0 ]; then ATTEMPT=1; log "Retrying step: $STEP_NAME"; continue; fi',
+                    '  write_state waiting_failed "$STEP_INDEX" "$RESULT"',
+                    '  log "Waiting for operator: retry, skip, or abort $STEP_NAME"',
+                    "  SKIP_STEP=0",
+                    "  while :; do if take_control; then case \"$ACTION\" in retry) break;; skip) event \"$STEP_INDEX\" skipped \"$STEP_NAME skipped by operator\"; SKIP_STEP=1; break;; abort) ABORTED=1; break;; esac; fi; sleep 1; done",
+                    '  [ "$SKIP_STEP" -eq 1 ] && break',
+                    '  [ "$ABORTED" -eq 1 ] && break',
+                ]
+            )
+        else:
+            script.extend(
+                [
+                    '  write_state waiting_failed "$STEP_INDEX" "$RESULT"',
+                    '  log "Waiting for operator: retry, skip, or abort $STEP_NAME"',
+                    "  SKIP_STEP=0",
+                    "  while :; do if take_control; then case \"$ACTION\" in retry) break;; skip) event \"$STEP_INDEX\" skipped \"$STEP_NAME skipped by operator\"; SKIP_STEP=1; break;; abort) ABORTED=1; break;; esac; fi; sleep 1; done",
+                    '  [ "$SKIP_STEP" -eq 1 ] && break',
+                    '  [ "$ABORTED" -eq 1 ] && break',
+                ]
+            )
+        script.extend(
+            [
+                "done",
+                'if [ "$ABORTED" -eq 1 ]; then break; fi',
+                'if [ "${SKIP_STEP:-0}" -eq 1 ]; then continue; fi',
+            ]
+        )
+
+    script.extend(
+        [
+            'if [ "$ABORTED" -eq 1 ]; then write_state aborted -1 0; log "Run aborted by operator"; exit 2; fi',
+            'if [ "$FAILED" -eq 1 ]; then write_state failed -1 1; log "Run completed with failed steps"; exit 1; fi',
+            'write_state done -1 0',
+            'log "Run completed successfully"',
+            "exit 0",
+        ]
+    )
+    return "\n".join(script) + "\n"
+
+
+def _exec(client, command, timeout=15):
+    _, stdout, stderr = client.exec_command(command, timeout=timeout)
+    output = stdout.read()
+    error = stderr.read()
+    status = stdout.channel.recv_exit_status()
+    if status:
+        raise RuntimeError(
+            error.decode("utf-8", errors="replace").strip()
+            or f"Remote COB command failed with exit status {status}."
+        )
+    return output
+
+
+def _remote_home(client):
+    home = _exec(client, 'printf "%s" "$HOME"').decode("utf-8", errors="replace").strip()
+    if not home.startswith("/") or any(character in home for character in "\r\n\x00"):
+        raise RuntimeError("Could not determine a safe absolute COB home directory.")
+    return home.rstrip("/")
+
+
+def launch_remote_run(client, run_id, steps, sudo_password=""):
+    run_id = str(run_id).replace("-", "")
+    directory = f"{_remote_home(client)}/{REMOTE_RUNS_DIRECTORY}/{run_id}"
+    quoted_directory = shlex.quote(directory)
+    _exec(
+        client,
+        f"mkdir -p {quoted_directory} && chmod 700 {quoted_directory}",
+    )
+    sudo_password_file = ""
+    if sudo_password:
+        sudo_directory = f"/dev/shm/vfm-cob-{run_id}"
+        _exec(client, f"mkdir -p {shlex.quote(sudo_directory)} && chmod 700 {shlex.quote(sudo_directory)}")
+        sudo_password_file = f"{sudo_directory}/password"
+
+    sftp = client.open_sftp()
+    try:
+        with sftp.file(f"{directory}/runner.sh", "w") as remote_script:
+            remote_script.write(build_runner_script(run_id, steps, sudo_password_file).encode("utf-8"))
+        sftp.chmod(f"{directory}/runner.sh", 0o700)
+        if sudo_password_file:
+            with sftp.file(sudo_password_file, "w") as remote_password:
+                remote_password.write((sudo_password + "\n").encode("utf-8"))
+            sftp.chmod(sudo_password_file, 0o600)
+    finally:
+        sftp.close()
+
+    launch = (
+        f"nohup setsid bash {shlex.quote(directory + '/runner.sh')} "
+        f"</dev/null >> {shlex.quote(directory + '/launcher.log')} 2>&1 & "
+        f"pid=$!; printf '%s\\n' \"$pid\" > {shlex.quote(directory + '/pid')}; "
+        "printf 'STARTED:%s\\n' \"$pid\""
+    )
+    result = _exec(client, launch).decode("utf-8", errors="replace").strip()
+    if not result.startswith("STARTED:"):
+        raise RuntimeError("The COB runner did not confirm that it started.")
+    return directory
+
+
+def read_remote_state(client, run_id):
+    directory = _remote_directory(run_id)
+    command = (
+        f"dir={directory}; "
+        "state=$(cat \"$dir/state\" 2>/dev/null || printf 'starting|-1|0'); "
+        "pid=$(cat \"$dir/pid\" 2>/dev/null || true); "
+        "alive=no; "
+        f"if [ -n \"$pid\" ] && kill -0 \"$pid\" 2>/dev/null "
+        f"&& ps -p \"$pid\" -o args= 2>/dev/null | grep -F {shlex.quote(str(run_id).replace('-', ''))} >/dev/null; "
+        "then alive=yes; fi; "
+        "printf '%s\\n%s\\n' \"$state\" \"$alive\""
+    )
+    output = _exec(client, command).decode("utf-8", errors="replace").splitlines()
+    state = output[0].split("|") if output else ["starting", "-1", "0"]
+    while len(state) < 3:
+        state.append("0")
+    return {
+        "status": state[0],
+        "step": int(state[1]) if state[1].lstrip("-").isdigit() else -1,
+        "code": int(state[2]) if state[2].lstrip("-").isdigit() else 0,
+        "alive": len(output) > 1 and output[1] == "yes",
+    }
+
+
+def read_remote_file(client, run_id, filename, offset):
+    if filename not in {"output.log", "events.log"}:
+        raise ValueError("Invalid COB run log name.")
+    if isinstance(offset, bool) or not isinstance(offset, int) or offset < 0:
+        raise ValueError("Invalid COB log offset.")
+    directory = _remote_directory(run_id)
+    command = (
+        f"dir={directory}; "
+        f"if [ -f \"$dir/{filename}\" ]; then "
+        f"tail -c +{offset + 1} \"$dir/{filename}\" | head -c {_MAX_REMOTE_CHUNK}; fi"
+    )
+    _, stdout, _ = client.exec_command(command, timeout=15)
+    return stdout.read(_MAX_REMOTE_CHUNK)
+
+
+def write_remote_control(client, run_id, action):
+    if action not in {"pause", "resume", "abort", "confirm", "retry", "skip"}:
+        raise ValueError("Unsupported COB control action.")
+    directory = _remote_directory(run_id)
+    command = (
+        f"dir={directory}; "
+        f"printf '%s\\n' {shlex.quote(action)} > \"$dir/control.tmp\" && "
+        "mv \"$dir/control.tmp\" \"$dir/control\""
+    )
+    _exec(client, command)
+
+
+def remove_remote_run(client, run_id):
+    directory = _remote_directory(run_id)
+    _exec(client, f"rm -rf -- {directory}")

@@ -163,6 +163,8 @@
         <span class="acts"><button class="btn sm" id="fs" type="button">Fullscreen</button></span></header>
       <div class="shell" id="termwrap">
         <div class="tools">
+          <select id="run-history" class="in" aria-label="Saved COB sessions"><option value="">Saved sessions</option></select>
+          <button class="btn sm" id="older" type="button" disabled>Load older output</button>
           <input id="q" class="in term" placeholder="Find in output" aria-label="Find in terminal output">
           <button class="btn sm" id="qp" type="button">Prev</button><button class="btn sm" id="qn" type="button">Next</button>
           <span class="acts">
@@ -238,7 +240,7 @@ const $ = s => document.querySelector(s), ROOT = $('#cob');
 const WS_PATH = JSON.parse($('#ws-path').textContent);
 const MAX = 5000;
 /* conn: host / user / prompt / banner from the "connection" message; idle: a prompt is waiting at the end of the terminal */
-const S = {run:{status:'idle'}, steps:[], logs:[], events:[], sel:null, t0:null, ws:null, retry:0, agents:[], health:null, conn:{}, idle:false};
+const S = {run:{status:'idle'}, steps:[], logs:[], events:[], sel:null, t0:null, ws:null, retry:0, agents:[], health:null, conn:{}, idle:false, hasOlder:false, oldestSequence:null};
 const PH = {pre:'Before COB', batch:'During COB', post:'After COB'};
 const DONE = ['success','skipped'];
 const esc = t => String(t ?? '').replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
@@ -383,6 +385,22 @@ function connect() {
   };
 }
 function handle(m) {
+  if (m.type === 'sessions') {
+    const select = $('#run-history');
+    select.innerHTML = '<option value="">Select saved COB session</option>' + (m.sessions || []).map(x =>
+      `<option value="${esc(x.id)}">${esc(new Date(x.started_at).toLocaleString())} — ${esc(x.status)} — ${esc(x.operator)}</option>`
+    ).join('');
+    if (m.selected) select.value = m.selected;
+    return;
+  }
+  if (m.type === 'history_page') {
+    S.logs = (m.logs || []).concat(S.logs);
+    S.hasOlder = !!m.has_older;
+    S.oldestSequence = m.oldest_sequence || S.oldestSequence;
+    $('#older').disabled = !S.hasOlder;
+    redrawTerm();
+    return;
+  }
   if (m.type === 'connection') {
     const was = connectionReady;
     S.conn = {host: m.host, user: m.user, prompt: m.prompt, banner: m.banner};
@@ -400,6 +418,10 @@ function handle(m) {
   if (m.type === 'snapshot') {
     if (m.run && m.run.status === 'running') S.events = [];
     S.run = m.run || S.run; S.steps = m.steps || []; S.logs = m.logs || [];
+    S.hasOlder = !!m.has_older;
+    S.oldestSequence = S.logs.length ? S.logs[0].sequence : null;
+    if (S.run.id) $('#run-history').value = S.run.id;
+    $('#older').disabled = !S.hasOlder;
     S.t0 = S.run.started_at ? new Date(S.run.started_at) : null;
     renderAll();
     return redrawTerm();
@@ -429,6 +451,7 @@ function handle(m) {
 
 function pushLog(l) {
   S.logs.push(l); if (S.logs.length > MAX) S.logs.shift();
+  if (S.logs.length && S.oldestSequence === null) S.oldestSequence = S.logs[0].sequence || null;
   writeLog(l);
 }
 
@@ -536,6 +559,12 @@ document.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
   if (b.dataset.act === 'abort' && !confirm('Abort the COB run? Services may be left stopped.')) return;
   send({action: b.dataset.act});
 });
+$('#run-history').onchange = () => {
+  if ($('#run-history').value) send({action:'attach', run_id:$('#run-history').value});
+};
+$('#older').onclick = () => {
+  if (S.hasOlder && S.oldestSequence) send({action:'older', before_sequence:S.oldestSequence});
+};
 $('#steps').onclick = e => { const b = e.target.closest('[data-step]'); if (!b) return; S.sel = b.dataset.step; renderSteps(); renderDetail(); };
 $('#detail').onclick = e => { const b = e.target.closest('[data-do]'); if (b) send({action: b.dataset.do, step_id: S.sel}); };
 $('#evf').onchange = renderEvents;
