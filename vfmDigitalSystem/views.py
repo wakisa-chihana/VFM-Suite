@@ -863,14 +863,6 @@ def cob_reports(request):
 
 
 @login_required
-def cob_automation_process(request):
-    return render(request, 'vfmDigitalSystem/COB-Atomation/COB-Process.html', {
-        'demo_mode': True,
-        'config_url': reverse('vfmDigitalSystem:cob_automation_config'),
-    })
-
-
-@login_required
 def cob_review(request, draft_id):
     drafts_qs = COBReports.objects.select_related('user', 'updated_by').prefetch_related('unauthorised_rows')
 
@@ -5092,5 +5084,4 @@ def api_schedules_swap(request):
         return JsonResponse({'success': False, 'error': 'Invalid JSON'}, status=400)
     except Exception as e:
         return JsonResponse({'success': False, 'error': str(e)}, status=500)
-
 

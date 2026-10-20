@@ -1,6 +1,7 @@
 
 from django.urls import include, path
 from . import views
+from .cob_automations import views as cob_automation_views
 
 app_name = 'vfmDigitalSystem'
 
@@ -16,7 +17,7 @@ urlpatterns = [
     path('cob-reports/review/<uuid:draft_id>/export/', views.cob_review_export, name='cob_review_export'),
     path('cob-reports/cob/', views.cob, name='cob'),
     path('cob-reports/cob/<uuid:draft_id>/', views.cob, name='cob_draft'),
-    path('cob-automation/', views.cob_automation_process, name='cob_automation_process'),
+    path('cob-automation/', cob_automation_views.process, name='cob_automation_process'),
     path('', include('vfmDigitalSystem.cob_automations.urls.urls')),
     path('cob/', views.cob_legacy_redirect, name='cob_legacy'),
     

@@ -130,7 +130,7 @@
       <h1>COB run for <span id="date">-</span></h1>
       <p>Run <b id="runno">#-</b>, started <b id="started">-</b> by <b id="operator">-</b> on <span id="hostline" class="term"></span></p>
     </div>
-    <span id="env" class="badge live">live</span><span id="status" class="badge">idle</span>
+    <span id="env" class="badge {{ environment }}">{{ environment }}</span><span id="status" class="badge">idle</span>
     <div class="acts">
       <span class="si" id="conn">Connecting</span>
       <button class="btn p" data-act="start">Start</button><button class="btn" data-act="pause">Pause</button>
@@ -218,16 +218,9 @@
 <script>
 window.__cobMain = function () {
 /* ------------------------------------------------------------------
-   DEMO = true  : everything runs in the browser (local shell + fake COB run)
-   DEMO = false : terminal bytes go over the websocket to a real pty.
-
-   websocket contract (live mode)
-     browser -> server  binary frame : raw keystrokes for the pty
-     browser -> server  text frame   : JSON control  {action:'start'|'pause'|'resume'|'abort'|'confirm'|'retry'|'skip'|'resize', ...}
-     server  -> browser binary frame : raw pty output (written straight to xterm)
-     server  -> browser text frame   : JSON  snapshot | step | run | health | agents
+   The terminal displays output from saved COB steps. It does not accept
+   arbitrary shell input.
    ------------------------------------------------------------------ */
-const DEMO = true;
 
 const $ = s => document.querySelector(s), ROOT = $('#cob');
 const WS_PATH = JSON.parse($('#ws-path').textContent);
@@ -237,15 +230,15 @@ const PH = {pre:'Before COB', batch:'During COB', post:'After COB'};
 const DONE = ['success','skipped'];
 const esc = t => String(t ?? '').replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 const dur = ms => { const s = Math.round(ms/1000), h = s/3600|0, m = s%3600/60|0; return h ? `${h}h ${m}m` : m ? `${m}m ${s%60}s` : `${s}s`; };
-const enc = new TextEncoder();
 
 function setTheme(t) {
-  ROOT.dataset.theme = t; $('#theme').textContent = t === 'dark' ? 'Light mode' : 'Dark mode';
+  ROOT.dataset.theme = t;
+  if ($('#theme')) $('#theme').textContent = t === 'dark' ? 'Light mode' : 'Dark mode';
   try { localStorage.setItem('cob-theme', t); } catch(_) {}
 }
 let th = null; try { th = localStorage.getItem('cob-theme'); } catch(_) {}
 setTheme(th || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
-$('#theme').onclick = () => setTheme(ROOT.dataset.theme === 'dark' ? 'light' : 'dark');
+if ($('#theme')) $('#theme').onclick = () => setTheme(ROOT.dataset.theme === 'dark' ? 'light' : 'dark');
 
 /* ================= terminal ================= */
 class StubTerm {
@@ -257,7 +250,7 @@ class StubTerm {
 }
 const NOX = !!window.__noXterm;
 const term = NOX ? new StubTerm() : new Terminal({
-  cursorBlink: true, fontSize: 13, scrollback: MAX, convertEol: false, allowProposedApi: true,
+  cursorBlink: true, disableStdin: true, fontSize: 13, scrollback: MAX, convertEol: false, allowProposedApi: true,
   fontFamily: 'ui-monospace,SFMono-Regular,Menlo,Consolas,monospace',
   theme: {background:'#0b0e12',foreground:'#d7dde4',cursor:'#d7dde4',selectionBackground:'#264f78',
           black:'#2a3441',red:'#ff7a7a',green:'#2bb534',yellow:'#fbd332',blue:'#539fe5',
@@ -267,11 +260,7 @@ const fit = NOX ? {fit(){}} : new FitAddon.FitAddon(), search = NOX ? {findNext(
 term.loadAddon(fit); term.loadAddon(search); term.open($('#xt'));
 
 function sendCtl(o) { if (S.ws && S.ws.readyState === 1) S.ws.send(JSON.stringify(o)); }
-function doFit() {
-  try { fit.fit(); } catch(_) { return; }
-  $('#dim').textContent = `${term.cols}x${term.rows}`;
-  if (!DEMO) sendCtl({action:'resize', cols:term.cols, rows:term.rows});
-}
+function doFit() { try { fit.fit(); } catch(_) { return; } $('#dim').textContent = `${term.cols}x${term.rows}`; }
 new ResizeObserver(() => $('#termwrap').style.display !== 'none' && doFit()).observe($('#xt'));
 
 async function copyText(t) { try { await navigator.clipboard.writeText(t); return true; } catch(_) { return false; } }
@@ -283,365 +272,37 @@ term.attachCustomKeyEventHandler(e => {
   return true;
 });
 
-/* ================= virtual filesystem (demo shell) ================= */
-const HOME = '/home/live';
-const FILES = {
-  '/home/live/README': 'Temenos T24 COB automation demo shell.\nType "help" for commands, "cob status" for the run.\n',
-  '/home/live/run.sh': '#!/bin/bash\n# started by the COB automation tool\ncd /t24/bin && ./COB.sh\n',
-  '/home/live/COB.LOG': () => S.events.map(e => `${e.ts.toISOString()} ${e.status.toUpperCase().padEnd(8)} ${e.name}${e.msg ? ' - ' + e.msg : ''}`).join('\n') + '\n',
-  '/etc/hostname': 'mw.vft24.org\n',
-  '/etc/os-release': 'NAME="Ubuntu"\nVERSION="22.04.3 LTS (Jammy Jellyfish)"\nID=ubuntu\n',
-  '/t24/bnk/conf/jboss.conf': 'JAVA_OPTS="-Xmx4g"\nJBOSS_HOME=/t24/jboss\n',
-  '/t24/bnk/backup/eod_20261018.tar': '[binary data]\n',
-  '/t24/bnk/TSM.log': () => 'TSM started 2026-10-18 21:02:11\nAgents: 46\nCOB complete 2026-10-19 01:14:40\n',
-  '/var/log/messages': 'Oct 19 09:12:01 mw systemd[1]: Started Session 4 of user live.\n',
-  '/tmp/.keep': '',
-};
-function resolve(p, cwd) {
-  if (!p || p === '~') return HOME;
-  if (p.startsWith('~/')) p = HOME + p.slice(1);
-  if (!p.startsWith('/')) p = cwd + '/' + p;
-  const out = [];
-  for (const s of p.split('/')) { if (!s || s === '.') continue; if (s === '..') out.pop(); else out.push(s); }
-  return '/' + out.join('/');
-}
-function kids(dir) {
-  const pre = dir === '/' ? '/' : dir + '/', m = new Map();
-  for (const f of Object.keys(FILES)) {
-    if (!f.startsWith(pre)) continue;
-    const rest = f.slice(pre.length), i = rest.indexOf('/');
-    m.set(i < 0 ? rest : rest.slice(0, i), i >= 0);
-  }
-  return m;
-}
-const isDir = p => p === '/' || kids(p).size > 0;
-const readFile = p => { const v = FILES[p]; return typeof v === 'function' ? v() : v; };
-const strip = s => s.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '');
-
-/* ================= local shell (demo mode) ================= */
-class Shell {
-  constructor(write) {
-    this.write = write; this.user = 'live'; this.host = 'mw.vft24.org'; this.cwd = HOME;
-    this.env = {USER:'live', HOME, SHELL:'/bin/bash', TERM:'xterm-256color', LANG:'en_US.UTF-8', PATH:'/usr/local/bin:/usr/bin:/bin'};
-    this.history = []; this.hi = 0; this.buf = ''; this.cur = 0;
-    this.state = 'line'; this.queue = []; this.fg = null; this.cmds = {};
-    this.define();
-  }
-  get ptxt() {
-    const c = this.cwd === HOME ? '~' : this.cwd.startsWith(HOME + '/') ? '~' + this.cwd.slice(HOME.length) : this.cwd;
-    return `${this.user}@${this.host}:${c}$ `;
-  }
-  prompt() { const t = this.ptxt, i = t.indexOf(':'); return `\x1b[1;32m${t.slice(0,i)}\x1b[0m:\x1b[1;34m${t.slice(i+1,-2)}\x1b[0m$ `; }
-  pos(n) { return this.ptxt.length + n; }
-
-  /* the input line can wrap, so we always go back to the start of the prompt, clear, and repaint */
-  wipe() { if (term.isStub) return; const up = Math.floor(this.pos(this.cur) / term.cols); this.write((up ? `\x1b[${up}A` : '') + '\r\x1b[J'); }
-  paint() {
-    if (term.isStub) return;
-    const w = term.cols, len = this.pos(this.buf.length), cp = this.pos(this.cur);
-    let s = this.prompt() + this.buf;
-    if (len % w === 0) s += ' \r';
-    const up = Math.floor(len / w) - Math.floor(cp / w), col = cp % w;
-    s += (up ? `\x1b[${up}A` : '') + '\r' + (col ? `\x1b[${col}C` : '');
-    this.write(s);
-  }
-  edit(fn) { this.wipe(); fn(); this.paint(); }
-
-  drawPrompt() {
-    this.state = 'line'; this.fg = null;
-    if (this.queue.length) { for (const t of this.queue.splice(0)) this.write(t + '\r\n'); }
-    this.paint();
-  }
-  notify(text) {
-    text = text.replace(/\r?\n/g, '\r\n');
-    if (this.state === 'line') { this.wipe(); this.write(text + '\r\n'); this.paint(); }
-    else this.queue.push(text);
-  }
-  reset() { this.buf = ''; this.cur = 0; this.state = 'line'; this.fg = null; this.queue = []; }
-
-  input(data) {
-    if (this.state === 'running') {
-      if (this.fg && this.fg.onData) { this.fg.onData(data); return; }
-      if (data.includes('\x03') || data.includes('\x04')) this.killFg();
-      return;
-    }
-    let i = 0, chunk = '';
-    const flush = () => { if (chunk) { const c = chunk; chunk = ''; this.edit(() => { this.buf = this.buf.slice(0, this.cur) + c + this.buf.slice(this.cur); this.cur += c.length; }); } };
-    while (i < data.length) {
-      const ch = data[i];
-      if (ch === '\x1b') {
-        flush(); const seq = this.esc(data, i); this.key(seq); i += seq.length; continue;
-      }
-      if (ch.charCodeAt(0) >= 32 && ch !== '\x7f') { chunk += ch; i++; continue; }
-      flush(); this.key(ch); i++;
-    }
-    flush();
-  }
-  esc(d, i) {
-    if (d[i+1] === '[') { let j = i + 2; while (j < d.length && /[0-9;?]/.test(d[j])) j++; if (j < d.length) return d.slice(i, j + 1); }
-    if (d[i+1] === 'O' && i + 2 < d.length) return d.slice(i, i + 3);
-    return d.slice(i, i + 1);
-  }
-  key(k) {
-    const goto = n => this.edit(() => { this.cur = n; });
-    switch (k) {
-      case '\r': case '\n': return this.submit();
-      case '\x7f': case '\b': return this.cur && this.edit(() => { this.buf = this.buf.slice(0, this.cur-1) + this.buf.slice(this.cur); this.cur--; });
-      case '\x1b[3~': return this.cur < this.buf.length && this.edit(() => { this.buf = this.buf.slice(0, this.cur) + this.buf.slice(this.cur+1); });
-      case '\x03': this.wipe(); this.write(this.prompt() + this.buf + '^C\r\n'); this.buf = ''; this.cur = 0; return this.drawPrompt();
-      case '\x04': if (!this.buf) { this.write('logout\r\n'); this.drawPrompt(); } else this.key('\x1b[3~'); return;
-      case '\x0c': this.write('\x1b[2J\x1b[H'); return this.paint();
-      case '\x01': case '\x1b[H': case '\x1b[1~': case '\x1bOH': return goto(0);
-      case '\x05': case '\x1b[F': case '\x1b[4~': case '\x1bOF': return goto(this.buf.length);
-      case '\x1b[D': case '\x1bOD': case '\x02': return this.cur > 0 && goto(this.cur - 1);
-      case '\x1b[C': case '\x1bOC': case '\x06': return this.cur < this.buf.length && goto(this.cur + 1);
-      case '\x1b[A': case '\x1bOA': return this.hist(-1);
-      case '\x1b[B': case '\x1bOB': return this.hist(1);
-      case '\x15': return this.edit(() => { this.buf = this.buf.slice(this.cur); this.cur = 0; });
-      case '\x0b': return this.edit(() => { this.buf = this.buf.slice(0, this.cur); });
-      case '\x17': return this.edit(() => {
-        const m = this.buf.slice(0, this.cur).match(/\S*\s*$/); const s = this.cur - (m ? m[0].length : 0);
-        this.buf = this.buf.slice(0, s) + this.buf.slice(this.cur); this.cur = s; });
-      case '\t': return this.tab();
-    }
-  }
-  hist(d) {
-    const n = this.hi + d; if (n < 0 || n > this.history.length) return;
-    this.edit(() => { this.hi = n; this.buf = this.history[n] || ''; this.cur = this.buf.length; });
-  }
-  tab() {
-    const left = this.buf.slice(0, this.cur), word = left.match(/\S*$/)[0];
-    const isCmd = left.slice(0, left.length - word.length).trim() === '';
-    let names, dirPart = '';
-    if (isCmd && !word.includes('/')) names = Object.keys(this.cmds);
-    else {
-      dirPart = word.slice(0, word.lastIndexOf('/') + 1);
-      const d = resolve(dirPart || '.', this.cwd);
-      names = isDir(d) ? [...kids(d)].map(([n, dir]) => n + (dir ? '/' : '')) : [];
-    }
-    const base = word.slice(dirPart.length);
-    const hits = names.filter(n => n.startsWith(base)).sort();
-    if (!hits.length) return;
-    const put = s => this.edit(() => { this.buf = left.slice(0, left.length - base.length) + s + this.buf.slice(this.cur); this.cur = left.length - base.length + s.length; });
-    if (hits.length === 1) return put(hits[0] + (hits[0].endsWith('/') ? '' : ' '));
-    let common = hits[0]; for (const h of hits) while (!h.startsWith(common)) common = common.slice(0, -1);
-    if (common.length > base.length) return put(common);
-    this.wipe(); this.write(this.prompt() + this.buf + '\r\n' + hits.join('  ') + '\r\n'); this.paint();
-  }
-  submit() {
-    const line = this.buf;
-    this.wipe(); this.write(this.prompt() + line + '\r\n');
-    this.buf = ''; this.cur = 0;
-    if (!line.trim()) return this.drawPrompt();
-    this.history.push(line); this.hi = this.history.length;
-    this.run(line);
-  }
-  parse(line) { const t = [], re = /"([^"]*)"|'([^']*)'|(\S+)/g; let m; while ((m = re.exec(line))) t.push(m[1] ?? m[2] ?? m[3]); return t; }
-  run(line) {
-    const segs = line.split(/\s+\|\s+/); let input = null;
-    for (let i = 0; i < segs.length; i++) {
-      const last = i === segs.length - 1, cap = last ? null : [];
-      if (this.exec(segs[i], cap, input) === 'async') return;
-      input = cap;
-    }
-    this.drawPrompt();
-  }
-  exec(seg, cap, stdin) {
-    const tk = this.parse(seg), name = tk[0], h = this.cmds[name], self = this;
-    const ctx = {
-      stdin, tokens: tk,
-      out: s => { s = String(s ?? ''); if (cap) cap.push(...s.split('\n')); else self.write(s.replace(/\r?\n/g, '\r\n') + '\r\n'); },
-      err: s => self.write('\x1b[31m' + s + '\x1b[0m\r\n'),
-      raw: s => self.write(s),
-      done: () => self.drawPrompt(),
-    };
-    if (!h) { ctx.err(`bash: ${name}: command not found`); return; }
-    try { return h.call(this, ctx, tk.slice(1)); } catch (e) { ctx.err(String(e.message || e)); }
-  }
-  killFg() { if (this.fg && this.fg.onKill) this.fg.onKill(); this.write('^C\r\n'); this.drawPrompt(); }
-
-  define() {
-    const C = this.cmds, sh = this;
-    const lines = (ctx, files, name) => {
-      if (files.length) return files.flatMap(f => {
-        const p = resolve(f, sh.cwd); if (isDir(p)) throw new Error(`${name}: ${f}: Is a directory`);
-        const v = readFile(p); if (v === undefined) throw new Error(`${name}: ${f}: No such file or directory`);
-        return v.replace(/\n$/, '').split('\n');
-      });
-      if (ctx.stdin) return ctx.stdin.filter((l, i, a) => !(i === a.length - 1 && l === ''));
-      throw new Error(`${name}: missing file operand`);
-    };
-    C.help = ctx => {
-      ctx.out('Shell commands:');
-      const n = Object.keys(C).sort(); for (let i = 0; i < n.length; i += 6) ctx.out('  ' + n.slice(i, i+6).map(x => x.padEnd(11)).join(''));
-      ctx.out('');
-      ctx.out('Run control: cob start | pause | resume | abort | confirm | retry | skip | reset');
-      ctx.out('Run info:    cob status | steps | events | monitor');
-      ctx.out('Pipes work for file commands, e.g. cob steps | grep failed');
-    };
-    C.clear = ctx => ctx.raw('\x1b[2J\x1b[H');
-    C.whoami = ctx => ctx.out(sh.user);
-    C.hostname = ctx => ctx.out(sh.host);
-    C.pwd = ctx => ctx.out(sh.cwd);
-    C.cd = (ctx, a) => {
-      const p = resolve(a[0], sh.cwd);
-      if (!isDir(p)) return ctx.err(`bash: cd: ${a[0]}: No such file or directory`);
-      sh.cwd = p;
-    };
-    C.ls = (ctx, a) => {
-      const flags = a.filter(x => x.startsWith('-')).join(''), t = a.find(x => !x.startsWith('-'));
-      const p = resolve(t, sh.cwd);
-      if (!isDir(p)) { if (readFile(p) === undefined) return ctx.err(`ls: cannot access '${t}': No such file or directory`); return ctx.out(t); }
-      const k = [...kids(p)].sort((x, y) => x[0].localeCompare(y[0]));
-      if (flags.includes('l')) {
-        ctx.out(`total ${k.length * 4}`);
-        k.forEach(([n, d]) => { const v = d ? null : readFile(p === '/' ? '/' + n : p + '/' + n); ctx.out(`${d ? 'drwxr-xr-x' : '-rw-r--r--'} 1 live live ${String(d ? 4096 : (v || '').length).padStart(5)} Oct 19 09:12 ${d ? '\x1b[1;34m' + n + '\x1b[0m' : n}`); });
-      } else ctx.out(k.map(([n, d]) => d ? `\x1b[1;34m${n}\x1b[0m` : n).join('  '));
-    };
-    C.cat = (ctx, a) => lines(ctx, a, 'cat').forEach(l => ctx.out(l));
-    const slice = (name, pick) => (ctx, a) => {
-      let n = 10; const files = [];
-      for (let i = 0; i < a.length; i++) {
-        if (a[i] === '-n') n = parseInt(a[++i], 10) || 10;
-        else if (/^-\d+$/.test(a[i])) n = -parseInt(a[i], 10);
-        else files.push(a[i]);
-      }
-      pick(lines(ctx, files, name), n).forEach(l => ctx.out(l));
-    };
-    C.head = slice('head', (l, n) => l.slice(0, n));
-    C.tail = slice('tail', (l, n) => l.slice(-n));
-    C.grep = (ctx, a) => {
-      const fl = a.filter(x => /^-[ivc]+$/.test(x)).join(''), rest = a.filter(x => !/^-[ivc]+$/.test(x));
-      if (!rest.length) return ctx.err('usage: grep [-ivc] pattern [file...]');
-      const re = new RegExp(rest[0], fl.includes('i') ? 'i' : ''), files = rest.slice(1);
-      const src = files.length ? files.map(f => [f, lines(ctx, [f], 'grep')]) : [[null, lines(ctx, [], 'grep')]];
-      for (const [f, ls] of src) {
-        const hit = ls.filter(l => re.test(strip(l)) !== fl.includes('v'));
-        if (fl.includes('c')) ctx.out((f && src.length > 1 ? f + ':' : '') + hit.length);
-        else hit.forEach(l => ctx.out((f && src.length > 1 ? f + ':' : '') + l));
-      }
-    };
-    C.wc = (ctx, a) => { const l = lines(ctx, a.filter(x => !x.startsWith('-')), 'wc'); ctx.out(a.includes('-l') ? String(l.length) : `${l.length} ${l.join(' ').split(/\s+/).filter(Boolean).length} ${l.join('\n').length}`); };
-    C.echo = (ctx, a) => ctx.out(a.join(' ').replace(/\$(\w+)/g, (_, k) => sh.env[k] ?? ''));
-    C.date = ctx => ctx.out(new Date().toString());
-    C.uptime = ctx => ctx.out(` ${new Date().toTimeString().slice(0,8)} up 3 days, 11:42,  1 user,  load average: 0.12, 0.18, 0.20`);
-    C.uname = (ctx, a) => ctx.out(a.includes('-a') ? 'Linux mw.vft24.org 5.15.0-1041-aws #45-Ubuntu SMP x86_64 GNU/Linux' : 'Linux');
-    C.df = ctx => {
-      const d = S.health ? S.health.disks['/t24'].free : 212;
-      ctx.out('Filesystem      Size  Used Avail Use% Mounted on');
-      ctx.out('/dev/xvda1       30G   12G   18G  40% /');
-      ctx.out(`/dev/xvdf       500G  ${String(500 - d).padStart(3)}G  ${String(d).padStart(3)}G  ${String(Math.round((500 - d) / 5)).padStart(2)}% /t24`);
-    };
-    C.free = ctx => {
-      ctx.out('              total        used        free      shared  buff/cache   available');
-      ctx.out('Mem:          64310       21834       12380         212       30096       41860');
-      ctx.out('Swap:             0           0           0');
-    };
-    C.ps = ctx => {
-      ctx.out('USER       PID %CPU %MEM    VSZ   RSS TTY      STAT START   TIME COMMAND');
-      ctx.out('root         1  0.0  0.1 168512 11264 ?        Ss   Oct16   0:02 /sbin/init');
-      ctx.out('live      1042  0.0  0.1  18204  9216 pts/0    Ss   09:14   0:00 -bash');
-      if (S.health && /running/.test(S.health.jboss)) ctx.out('jboss     1201  2.4  8.1 2830120 532084 ?      Sl   09:15   0:12 java -Xmx4g -jar jboss-modules.jar');
-      ctx.out('live      1147  0.0  0.0  12120  3200 pts/0    R+   09:21   0:00 ps');
-    };
-    C.env = ctx => Object.entries(sh.env).forEach(([k, v]) => ctx.out(`${k}=${v}`));
-    C.export = (ctx, a) => { const s = a.join(' '), i = s.indexOf('='); if (i > 0) sh.env[s.slice(0, i)] = s.slice(i + 1); };
-    C.history = ctx => sh.history.forEach((h, i) => ctx.out(String(i + 1).padStart(4) + '  ' + h));
-    C.which = (ctx, a) => { if (C[a[0]]) ctx.out('/usr/bin/' + a[0]); };
-    C.sudo = (ctx, a) => {
-      if (!a.length) return ctx.out('usage: sudo command');
-      if (!C[a[0]]) return ctx.err(`sudo: ${a[0]}: command not found`);
-      return C[a[0]].call(sh, ctx, a.slice(1));
-    };
-    C.exit = C.logout = ctx => ctx.out('logout');
-    C.vim = C.vi = C.nano = ctx => ctx.err(`${ctx.tokens[0]}: full-screen editors are only available on the live terminal`);
-    C.ping = (ctx, a) => {
-      const t = a[0] || 'mw.vft24.org'; let n = 0, timer;
-      sh.state = 'running';
-      sh.fg = {onKill: () => clearTimeout(timer)};
-      ctx.out(`PING ${t} (10.0.12.34) 56(84) bytes of data.`);
-      const tick = () => {
-        if (n < 4) { ctx.out(`64 bytes from ${t} (10.0.12.34): icmp_seq=${++n} ttl=64 time=${(10 + Math.random() * 15).toFixed(1)} ms`); timer = setTimeout(tick, 800); }
-        else { ctx.out(''); ctx.out(`--- ${t} ping statistics ---`); ctx.out('4 packets transmitted, 4 received, 0% packet loss'); ctx.done(); }
-      };
-      timer = setTimeout(tick, 250); return 'async';
-    };
-    C.top = ctx => {
-      sh.state = 'running'; sh.write('\x1b[?1049h\x1b[2J\x1b[H');
-      const draw = () => {
-        const run = S.health && /running/.test(S.health.jboss);
-        sh.write('\x1b[H' + [
-          `top - ${new Date().toTimeString().slice(0,8)} up 3 days,  1 user,  load average: ${(0.4 + Math.random() * .6).toFixed(2)}, 0.80, 0.70`,
-          'Tasks: 124 total,   1 running, 123 sleeping,   0 stopped,   0 zombie',
-          '%Cpu(s):  1.8 us,  0.6 sy,  0.0 ni, 97.6 id',
-          'MiB Mem :  64310.0 total,  12380.5 free,  21834.2 used,  30095.3 buff/cache', '',
-          '    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND',
-          run ? '   1201 jboss     20   0 2830120 532084  28244 S   2.4   8.1   0:12.31 java' : '   1042 live      20   0   18204   9216   8012 S   0.0   0.1   0:00.11 bash', '',
-          'q to quit'].join('\r\n') + '\x1b[J');
-      };
-      draw(); const timer = setInterval(draw, 1000);
-      const end = () => { clearInterval(timer); sh.write('\x1b[?1049l'); };
-      sh.fg = {onData: d => { if (d === 'q' || d === '\x03') { end(); ctx.done(); } }, onKill: end};
-      return 'async';
-    };
-    C.cob = (ctx, a) => {
-      const sub = a[0] || 'status';
-      if (['start','pause','resume','abort','reset'].includes(sub)) { demoSend({action: sub}); return; }
-      if (['confirm','retry','skip'].includes(sub)) {
-        const s = S.steps.find(x => x.status === 'waiting' || x.status === 'failed');
-        if (!s) return ctx.err(`cob: no waiting or failed step to ${sub}`);
-        demoSend({action: sub, step_id: s.id}); return;
-      }
-      if (sub === 'status') {
-        const cur = S.steps.find(s => ['running','waiting'].includes(s.status));
-        ctx.out(`status    ${S.run.status}`);
-        ctx.out(`run       #${S.run.run_no || '-'}  date ${S.run.date || '-'}  next ${S.run.next_date || '-'}`);
-        ctx.out(`current   ${cur ? cur.name : '-'}`);
-        ctx.out(`progress  ${S.steps.filter(s => DONE.includes(s.status)).length}/${S.steps.length}`); return;
-      }
-      if (sub === 'steps') { S.steps.forEach(s => ctx.out(`${s.status.padEnd(8)} ${s.phase.padEnd(6)} ${s.name}`)); return; }
-      if (sub === 'events') {
-        if (!S.events.length) return ctx.out('(no events yet)');
-        S.events.slice(-20).forEach(e => ctx.out(`${e.ts.toLocaleTimeString('en-GB')}  ${(e.status || '').padEnd(8)} ${e.name}${e.msg ? '  ' + e.msg : ''}`)); return;
-      }
-      if (sub === 'monitor') {
-        if (!S.agents.length) return ctx.out('(no agents reporting)');
-        S.agents.forEach(g => { const w = Math.round(g.pct / 5); ctx.out(`${g.n.padEnd(22)} ${'#'.repeat(w)}${'.'.repeat(20 - w)} ${String(g.pct).padStart(3)}%`); }); return;
-      }
-      ctx.err(`cob: unknown subcommand '${sub}' (try: help)`);
-    };
-  }
-}
-
-const shell = new Shell(s => term.write(s));
-term.onData(d => {
-  if (DEMO) shell.input(d);
-  else if (S.ws && S.ws.readyState === 1) S.ws.send(enc.encode(d));
-});
-
 /* ================= transport ================= */
-function send(o) { if (DEMO) demoSend(o); else sendCtl(o); }
+function send(o) { sendCtl(o); }
 function setConn(ok, txt) {
   $('#conn').className = 'si ' + (ok ? 'ok' : 'er'); $('#conn').textContent = txt;
   $('#tdot').className = 'si ' + (ok ? 'ok' : 'er');
 }
 function connect() {
-  if (DEMO) { setConn(true, 'Demo data'); $('#mode').textContent = 'local shell'; $('#reset').hidden = false; demoSeed(); return; }
-  $('#mode').textContent = 'pty over websocket';
+  $('#mode').textContent = 'saved COB steps';
   const ws = S.ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${WS_PATH}`);
-  ws.binaryType = 'arraybuffer';
-  ws.onopen = () => { S.retry = 0; setConn(true, 'Connected'); doFit(); };
+  ws.onopen = () => { S.retry = 0; setConn(false, 'Connecting to SSH'); doFit(); };
   ws.onmessage = e => {
-    if (e.data instanceof ArrayBuffer) { term.write(new Uint8Array(e.data)); return; }
     try { handle(JSON.parse(e.data)); } catch(_) {}
   };
-  ws.onclose = () => {
-    setConn(false, 'Reconnecting');
-    term.write('\r\n\x1b[33m[connection lost, retrying]\x1b[0m\r\n');
-    setTimeout(connect, Math.min(1000 * 2 ** S.retry++, 15000));
+  ws.onclose = e => {
+    setConn(false, e.code === 4401 || e.code === 4403 ? 'Not authorized' : 'Disconnected');
+    if (e.code !== 4401 && e.code !== 4403 && e.code !== 4400) {
+      term.write('\r\n\x1b[33m[connection lost, retrying]\x1b[0m\r\n');
+      setTimeout(connect, Math.min(1000 * 2 ** S.retry++, 15000));
+    }
   };
 }
 function handle(m) {
+  if (m.type === 'connection') {
+    setConn(m.ok, m.message);
+    if (!m.ok) term.write(`\r\n\x1b[31m${m.message}\x1b[0m\r\n`);
+    return;
+  }
+  if (m.type === 'error') {
+    term.write(`\r\n\x1b[31m${m.message}\x1b[0m\r\n`);
+    return;
+  }
   if (m.type === 'snapshot') {
     S.run = m.run || S.run; S.steps = m.steps || []; S.logs = m.logs || [];
     S.t0 = S.run.started_at ? new Date(S.run.started_at) : null;
@@ -665,17 +326,16 @@ function handle(m) {
   }
 }
 
-/* run log lines are printed into the shell the way a person would see them.
-   in live mode the pty already carries that output, so nothing is mirrored */
 function formatLog(l) {
-  if (l.stream === 'cmd') return shell.prompt() + l.line;
+  if (l.stream === 'cmd') return `\x1b[1;32m$ \x1b[0m${l.line}`;
   if (l.stream === 'system') return (/complete/i.test(l.line) ? '\x1b[32m' : '\x1b[36m') + l.line + '\x1b[0m';
   if (l.stream === 'stderr') return '\x1b[31m' + l.line + '\x1b[0m';
   return l.line;
 }
 function pushLog(l) {
   S.logs.push(l); if (S.logs.length > MAX) S.logs.shift();
-  if (DEMO) shell.notify(formatLog(l));
+  term.write(formatLog(l).replace(/\r?\n/g, '\r\n'));
+  if (!/\r?\n$/.test(l.line || '')) term.write('\r\n');
 }
 
 /* ================= render ================= */
@@ -774,7 +434,6 @@ document.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
   if (b.dataset.act === 'abort' && !confirm('Abort the COB run? Services may be left stopped.')) return;
   send({action: b.dataset.act});
 });
-$('#reset').onclick = () => demoSend({action:'reset'});
 $('#steps').onclick = e => { const b = e.target.closest('[data-step]'); if (!b) return; S.sel = b.dataset.step; renderSteps(); renderDetail(); };
 $('#detail').onclick = e => { const b = e.target.closest('[data-do]'); if (b) send({action: b.dataset.do, step_id: S.sel}); };
 $('#evf').onchange = renderEvents;
@@ -808,8 +467,7 @@ $('#dl').onclick = () => {
   a.download = `cob-terminal-${S.run.date || 'run'}.log`; a.click(); URL.revokeObjectURL(a.href);
 };
 $('#clr').onclick = () => {
-  if (DEMO) { term.write('\x1b[2J\x1b[3J\x1b[H'); shell.drawPrompt(); }
-  else { term.clear(); if (S.ws && S.ws.readyState === 1) S.ws.send(enc.encode('\x0c')); }
+  term.clear();
   term.focus();
 };
 $('#fs').onclick = () => {
@@ -819,114 +477,12 @@ $('#fs').onclick = () => {
 };
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#panel').classList.contains('full')) $('#fs').click(); });
 
-/* ================= demo run (browser only) ================= */
-let dT = null, dI = 0, dPaused = false, dLive = null;
-const BACKUP = '/t24/bnk/backup/eod_20261019.tar';
-const DS = [
-  ['pre','Check disk space','df -h','/t24 avail >= 65G',['Filesystem      Size  Used Avail Use% Mounted on','/dev/xvda1       30G   12G   18G  40% /','/dev/xvdf       500G  288G  212G  58% /t24']],
-  ['pre','Stop jBoss','sudo /sbin/service jboss stop','Stopping jboss',['Stopping jboss:                          [  OK  ]']],
-  ['pre','Stop all T24 services','SSTOP','all STOP',['TSA.SERVICE  BNK/TSM       STOP','all services STOP']],
-  ['batch','Change AWS instance to COB type','','',[],true],
-  ['batch','EOD backup','eodbackup','complete',['Writing /t24/bnk/backup/eod_20261019.tar ...','backup complete']],
-  ['batch','Start COB','START.TSM','COB started',['Starting TSM ...','COB started']],
-  ['batch','Monitor COB','COB.MONITOR','all % = 0',['AGENT  DONE%','EOD.A    100%','EOD.B    100%','all % = 0']],
-  ['post','EB error check','EB.EOD.ERROR L','no FIX.REQUIRED=Y',['0 unresolved']],
-  ['post','Start T24 services','SSTART','ok',['services START/AUTO','ok']],
-];
-const dlog = (id, stream, line) => handle({type:'log', ts:new Date().toISOString(), step_id:id, stream, line});
-function demoInit() {
-  dPaused = false; delete FILES[BACKUP];
-  S.steps = DS.map((d, i) => ({id:'s'+i, phase:d[0], name:d[1], command:d[2], expected:d[3], out:d[4], manual:!!d[5], status:'pending', actual:'', typ:[5,40,120,600,1500,60,9000,60,180][i]}));
-  S.run = {status:'idle', env:'live', date:'2026-10-19', next_date:'2026-10-20', run_no:412, operator:'Clyven', user:'live', host:'mw.vft24.org', instance:{type:'m4.4xlarge'}, typical:15120000, warn_h:6};
-  dI = 0; S.events = []; S.logs = []; S.sel = null;
-  S.health = {ssh:true, jboss:'running', tsm:'stopped', disks:{'/':{free:18,min:1.5}, '/t24':{free:212,min:65}}};
-  S.agents = [['EOD.LOAD.FILE',12],['EOD.CAPITALISE.INT',8],['EOD.ACCRUAL',6],['EOD.STMT.ENTRY',10],['EOD.CATEGORY.ENTRY',4],['EOD.REPORT.GEN',5]].map(a => ({n:a[0], ag:a[1], pct:0}));
-  renderAll();
-}
-function demoNext() {
-  if (dPaused) { dT = setTimeout(demoNext, 300); return; }
-  if (dI >= S.steps.length) { handle({type:'run', status:'done'}); dlog(null, 'system', 'COB complete'); return; }
-  const s = S.steps[dI];
-  handle({type:'step', id:s.id, status:'running'});
-  dlog(s.id, 'system', '>> ' + s.name);
-  if (s.manual) {
-    handle({type:'step', id:s.id, status:'waiting', message:'Change the instance type in AWS, then confirm.'});
-    handle({type:'run', status:'waiting'}); return;
-  }
-  dlog(s.id, 'cmd', s.command);
-  let k = 0;
-  const tick = () => {
-    if (dPaused) { dT = setTimeout(tick, 300); return; }
-    if (s.name === 'Monitor COB' && S.agents.some(a => a.pct < 100)) { dT = setTimeout(tick, 800); return; }
-    if (k < s.out.length) { dlog(s.id, 'stdout', s.out[k++]); dT = setTimeout(tick, 350); return; }
-    if (s.name === 'EOD backup') FILES[BACKUP] = '[binary data]\n';
-    handle({type:'step', id:s.id, status:'success', actual:s.out[s.out.length - 1] || '', message:'matched expected output'});
-    dI++; dT = setTimeout(demoNext, 400);
-  };
-  dT = setTimeout(tick, 500);
-}
-function demoSend(o) {
-  const a = o.action;
-  if (a === 'start') { clearTimeout(dT); demoInit(); S.t0 = new Date(); handle({type:'run', status:'running'}); demoLive(); return demoNext(); }
-  if (a === 'reset') { clearTimeout(dT); S.t0 = null; demoInit(); demoLive(); shell.notify('\x1b[90m[demo reset, run is idle]\x1b[0m'); return; }
-  if (a === 'pause') { if (!['running','waiting'].includes(S.run.status)) return; dPaused = true; return handle({type:'run', status:'paused'}); }
-  if (a === 'resume') { if (S.run.status !== 'paused') return; dPaused = false; return handle({type:'run', status:'running'}); }
-  if (a === 'abort') { clearTimeout(dT); dPaused = false; handle({type:'run', status:'aborted'}); return dlog(null, 'stderr', 'run aborted by operator'); }
-  const s = S.steps.find(x => x.id === o.step_id) || (a === 'confirm' ? S.steps[dI] : S.steps.find(x => x.status === 'failed'));
-  if (!s) return;
-  dPaused = false;
-  if (a === 'confirm') {
-    if (s.status !== 'waiting') return;
-    handle({type:'step', id:s.id, status:'success', message:'confirmed by operator'}); handle({type:'run', status:'running'});
-    dI = S.steps.indexOf(s) + 1; return demoNext();
-  }
-  if (a === 'retry') {
-    handle({type:'step', id:s.id, status:'running'}); dlog(s.id, 'system', '>> retry ' + s.name);
-    return setTimeout(() => { handle({type:'step', id:s.id, status:'success', actual:s.out[s.out.length - 1] || '', message:'retry succeeded'}); dI = S.steps.indexOf(s) + 1; demoNext(); }, 800);
-  }
-  if (a === 'skip') { handle({type:'step', id:s.id, status:'skipped', message:'skipped by operator'}); dI = S.steps.indexOf(s) + 1; demoNext(); }
-}
-function demoLive() {
-  if (dLive) return;
-  dLive = setInterval(() => {
-    const d = S.health.disks['/t24'], bk = S.steps[4] && S.steps[4].status === 'running';
-    d.free = Math.max(80, Math.min(230, d.free + Math.round(Math.random() * 4 - 2 - (bk ? 6 : 0))));
-    if (!['idle','aborted','done'].includes(S.run.status)) {
-      S.health.tsm = dI >= 5 && dI < 8 ? 'running' : 'stopped';
-      S.health.jboss = dI >= 8 ? 'running' : 'stopped';
-    }
-    if (dI === 6 && S.run.status === 'running' && !dPaused) S.agents.forEach(a => { if (a.pct < 100) a.pct = Math.min(100, a.pct + Math.round(2 + Math.random() * 10)); });
-    renderHealth(); renderMon();
-  }, 900);
-}
-/* start the demo 14 minutes into a run: first four steps done, backup about to begin */
-function demoSeed() {
-  demoInit();
-  S.t0 = new Date(Date.now() - 14 * 60000);
-  S.run.status = 'running'; S.run.started_at = S.t0;
-  S.run.instance = {type:'c4.8xlarge', was:'m4.4xlarge'};
-  let t = +S.t0; const secs = [5, 41, 118, 612];
-  for (let i = 0; i < 4; i++) {
-    const s = S.steps[i], L = (stream, line) => S.logs.push({ts:new Date(t).toISOString(), step_id:s.id, stream, line});
-    L('system', '>> ' + s.name); if (s.command) L('cmd', s.command); s.out.forEach(x => L('stdout', x));
-    Object.assign(s, {status:'success', _d:secs[i] * 1000, actual:s.out[s.out.length - 1] || '', message:i === 3 ? 'confirmed by operator' : 'matched expected output'});
-    S.events.push({ts:new Date(t), name:s.name, status:'success', d:s._d, msg:s.message});
-    t += secs[i] * 1000;
-  }
-  dI = 4; renderAll(); demoLive();
-}
-
 /* ================= boot ================= */
 try {
-  term.write('\x1b[36mCOB terminal\x1b[0m\r\n');
-  term.write('\x1b[90m' + (DEMO ? 'Local demo shell. Type "help" for commands.' : 'Connecting to the T24 server...') + '\x1b[0m\r\n\r\n');
+  term.write('\x1b[36mCOB process terminal\x1b[0m\r\n');
+  term.write('\x1b[90mConnecting to the configured T24 server...\x1b[0m\r\n\r\n');
   doFit();
   connect();
-  if (DEMO) {
-    S.logs.forEach(l => term.write(formatLog(l).replace(/\r?\n/g, '\r\n') + '\r\n'));
-    shell.drawPrompt();
-    demoNext();
-  }
   term.focus();
 } catch (e) {
   console.error(e);

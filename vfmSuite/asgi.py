@@ -14,6 +14,7 @@ django_asgi_app = get_asgi_application()
 from channels.auth import AuthMiddlewareStack
 from channels.routing import ProtocolTypeRouter, URLRouter
 import vfmBatchProcessing.routing
+import vfmDigitalSystem.cob_automations.routing
 from vfmSuite.logging_utils import AccessLogMiddleware
 
 application = ProtocolTypeRouter({
@@ -21,6 +22,7 @@ application = ProtocolTypeRouter({
     "websocket": AuthMiddlewareStack(
         URLRouter(
             vfmBatchProcessing.routing.websocket_urlpatterns
+            + vfmDigitalSystem.cob_automations.routing.websocket_urlpatterns
         )
     ),
 })

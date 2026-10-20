@@ -87,6 +87,25 @@ def _configuration_profiles():
 
 
 @login_required
+def process(request):
+    if not request.user.is_staff:
+        return HttpResponseForbidden("Staff access is required to run COB automation.")
+
+    environment = request.GET.get("env", COBAutomationSettings.Environment.LIVE)
+    if environment not in COBAutomationSettings.Environment.values:
+        return JsonResponse({"error": "Choose a valid COB environment."}, status=400)
+    return render(
+        request,
+        "vfmDigitalSystem/COB-Atomation/COB-Process.html",
+        {
+            "config_url": reverse("vfmDigitalSystem:cob_automation_config"),
+            "ws_path": f"/ws/cob/run/{environment}/",
+            "environment": environment,
+        },
+    )
+
+
+@login_required
 def configuration(request):
     if not request.user.is_staff:
         return HttpResponseForbidden("Staff access is required to manage server connections.")

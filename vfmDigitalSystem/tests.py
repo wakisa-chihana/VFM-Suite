@@ -8,28 +8,30 @@ from django.utils import timezone
 from .models import IncidentReport
 
 
-class CobAutomationDemoPageTests(TestCase):
+class CobAutomationPageTests(TestCase):
 	def setUp(self):
 		self.user = get_user_model().objects.create_user(
 			username='cob-demo-user',
 			email='cob-demo@example.com',
 			password='testpass123',
+			is_staff=True,
 		)
 		self.client.force_login(self.user)
 
-	def test_process_page_uses_demo_data_and_links_to_configuration(self):
+	def test_process_page_uses_live_runner_and_links_to_configuration(self):
 		response = self.client.get(reverse('vfmDigitalSystem:cob_automation_process'))
 
 		self.assertEqual(response.status_code, 200)
-		self.assertTrue(response.context['demo_mode'])
-		self.assertContains(response, 'new URLSearchParams(location.search).has')
+		self.assertEqual(response.context['ws_path'], '/ws/cob/run/live/')
+		self.assertContains(response, 'saved COB steps')
+		self.assertNotContains(response, 'DEMO')
 		self.assertContains(response, reverse('vfmDigitalSystem:cob_automation_config'))
 
-	def test_configuration_page_uses_demo_data_and_links_to_process(self):
+	def test_configuration_page_uses_database_and_links_to_process(self):
 		response = self.client.get(reverse('vfmDigitalSystem:cob_automation_config'))
 
 		self.assertEqual(response.status_code, 200)
-		self.assertTrue(response.context['demo_mode'])
+		self.assertFalse(response.context['demo_mode'])
 		self.assertContains(response, reverse('vfmDigitalSystem:cob_automation_process'))
 
 
