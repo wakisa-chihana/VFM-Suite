@@ -1,9 +1,12 @@
 {% extends "vfmDigitalSystem/includes/base.html" %}
+{% load static %}
 
 {% block title %}Digital System - COB Automation{% endblock %}
 
 {% block extra_head %}
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/xterm/5.3.0/xterm.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/xterm@5.3.0/css/xterm.min.css">
+<link rel="stylesheet" href="{% static 'vendor/xterm/xterm.css' %}">
 <style>
 .cob{--bg:#f2f3f3;--sf:#fff;--tx:#0f1b2a;--mu:#5f6b7a;--bd:#d5dbdb;--ib:#8c8c94;--pr:#0972d3;--prh:#033160;--hv:#f3f3f7;--ok:#037f0c;--er:#d91515;--wn:#8d6605;--wnb:#fffce9;--inb:#f0fbff;--sh:0 1px 1px 0 rgba(0,28,36,.3),1px 1px 1px 0 rgba(0,28,36,.15),-1px 1px 1px 0 rgba(0,28,36,.15)}
 .cob[data-theme=dark]{--bg:#0f141a;--sf:#161d26;--tx:#e9ebed;--mu:#9ba7b6;--bd:#354150;--ib:#7d8998;--pr:#539fe5;--prh:#89bdee;--hv:#232b37;--ok:#2bb534;--er:#ff7a7a;--wn:#fbd332;--wnb:#2a2510;--inb:#0f2433;--sh:none}
@@ -12,69 +15,109 @@
 .cob a{color:var(--pr);text-decoration:none}.cob a:hover{text-decoration:underline}
 .cob :focus-visible{outline:2px solid var(--pr);outline-offset:2px}
 .term{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
-.wrap{max-width:1700px;margin:0 auto;padding:12px 24px 40px}
+.wrap{max-width:1760px;margin:0 auto;padding:12px 24px 40px}
 .crumbs{font-size:12px;color:var(--mu);margin:8px 0}.crumbs span{margin:0 6px}
-.phead{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:4px 0 16px}
-.phead h1{font-size:24px;line-height:30px;font-weight:700;margin:0}.phead p{margin:0;color:var(--mu);font-size:12px}
+
+.phead{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin:4px 0 14px}
+.phead h1{font-size:24px;line-height:30px;font-weight:700;margin:0}
+.phead p{margin:2px 0 0;color:var(--mu);font-size:12px}
 .acts{margin-left:auto;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+
 .btn{border:2px solid var(--pr);color:var(--pr);background:transparent;border-radius:20px;padding:3px 18px;font-weight:700;font-size:14px;cursor:pointer;display:inline-block;font-family:inherit}
 .btn:hover{background:var(--hv);color:var(--prh);border-color:var(--prh);text-decoration:none!important}
 .btn.p{background:var(--pr);color:#fff}.cob[data-theme=dark] .btn.p{color:#0f141a}
 .btn.p:hover{background:var(--prh);color:#fff}.cob[data-theme=dark] .btn.p:hover{color:#0f141a}
 .btn.d{border-color:var(--er);color:var(--er)}.btn:disabled{opacity:.45;cursor:not-allowed}.btn.hide{display:none}
-.btn.sm{padding:0 10px;font-size:12px;border-width:1px}
-.badge{display:inline-block;border-radius:4px;padding:0 8px;font-size:12px;font-weight:700;text-transform:uppercase;background:var(--hv);color:var(--mu)}
+.btn.sm{padding:0 10px;font-size:12px;border-width:1px;line-height:22px}
+.btn.ghost{border-color:var(--bd);color:var(--mu)}
+
+.badge{display:inline-block;border-radius:4px;padding:0 8px;font-size:12px;font-weight:700;background:var(--hv);color:var(--mu)}
 .badge.live{background:#d91515;color:#fff}.badge.training,.badge.test,.badge.running{background:var(--pr);color:#fff}
-.badge.done{background:var(--ok);color:#fff}.badge.failed,.badge.aborted{background:var(--er);color:#fff}.badge.paused,.badge.waiting{background:#fbd332;color:#0f141a}
+.cob[data-theme=dark] .badge.running{color:#0f141a}
+.badge.done{background:var(--ok);color:#fff}.badge.failed,.badge.aborted{background:var(--er);color:#fff}
+.badge.paused,.badge.waiting{background:#fbd332;color:#0f141a}
 .si{display:inline-flex;align-items:center;gap:6px}.si:before{content:"";width:10px;height:10px;border-radius:50%;background:var(--mu)}
 .si.ok:before{background:var(--ok)}.si.er:before{background:var(--er)}.si.ok{color:var(--ok)}.si.er{color:var(--er)}
+
 .card{background:var(--sf);box-shadow:var(--sh);border-radius:8px;min-width:0}
 .card>header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 20px;border-bottom:1px solid var(--bd)}
 .card h2{font-size:18px;line-height:22px;font-weight:700;margin:0}.card header p{color:var(--mu);font-size:12px;margin:2px 0 0}
 .card .body{padding:16px 20px}
-.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:20px}
-.kv small{display:block;font-size:12px;font-weight:700;color:var(--mu);margin-bottom:2px}
-.phases{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:16px}
-.phases small{display:flex;justify-content:space-between;font-size:12px;color:var(--mu);margin-bottom:4px}
-.meter{height:8px;border-radius:4px;background:var(--bd);overflow:hidden}.meter i{display:block;height:100%;width:0;background:var(--ok);transition:width .4s}
-.meter i.run{background:var(--pr)}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:20px}
+.kv small,.health small{display:block;font-size:12px;font-weight:700;color:var(--mu);margin-bottom:2px}
+.big{font-size:22px;line-height:26px;font-weight:700}
+.sub{display:block;font-size:12px;color:var(--mu);margin-top:2px}
+.meter{height:8px;border-radius:4px;background:var(--bd);overflow:hidden;margin-top:4px}
+.meter i{display:block;height:100%;width:0;background:var(--ok);transition:width .4s}
+.meter i.run{background:var(--pr)}.meter i.er{background:var(--er)}
+.phases{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:16px}
+.phases small{display:flex;justify-content:space-between;font-size:12px;color:var(--mu)}
+.health{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:16px;margin-top:16px;padding-top:16px;border-top:1px solid var(--bd)}
+
 .alert{display:none;align-items:center;gap:10px;padding:10px 14px;border:1px solid var(--wn);border-left-width:4px;background:var(--wnb);border-radius:2px;margin-bottom:16px;font-size:13px}
 .alert.on{display:flex}.alert.err{border-color:var(--er)}.alert span{flex:1}
-.layout{display:grid;gap:20px;grid-template-columns:24rem minmax(0,1fr);margin-top:20px;align-items:start}
-@media(max-width:1000px){.layout{grid-template-columns:1fr}}
+
+.layout{display:grid;gap:20px;grid-template-columns:23rem minmax(0,1fr);margin-top:20px;align-items:start}
+@media(max-width:1000px){.layout{grid-template-columns:1fr}.phases{grid-template-columns:1fr}}
+
 .in{background:var(--sf);color:var(--tx);border:1px solid var(--ib);border-radius:6px;padding:2px 8px;min-height:28px;font:inherit;font-size:13px}
 .in:focus{outline:2px solid var(--pr);border-color:var(--pr)}
 .seg{display:inline-flex;border:1px solid var(--pr);border-radius:16px;overflow:hidden}
 .seg button{background:transparent;border:0;color:var(--pr);padding:2px 12px;font-size:12px;font-weight:700;cursor:pointer;border-right:1px solid var(--pr);font-family:inherit}
 .seg button:last-child{border-right:0}.seg button.on{background:var(--pr);color:#fff}.cob[data-theme=dark] .seg button.on{color:#0f141a}
-#steps{max-height:calc(100vh - 300px);min-height:20rem;overflow:auto;padding:8px}
-.ph{font-size:11px;font-weight:700;color:var(--mu);text-transform:uppercase;letter-spacing:.06em;padding:12px 10px 4px}.ph:first-child{padding-top:4px}
+
+
+/* run overview */
+.ov>header{padding:10px 20px}
+.ov-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px 24px;padding:14px 20px 16px}
+.lb,.health small{display:block;font-size:12px;font-weight:700;color:var(--mu);margin-bottom:2px}
+.v{display:block;overflow-wrap:anywhere}
+.v.over{color:var(--er)}
+.ov .health{display:contents}
+.ov .health>div{min-width:0}
+.ov .sub{display:block}
+.segs{display:flex;gap:2px;margin-top:6px}
+.sg{flex:1;height:6px;border-radius:1px;background:var(--bd)}.sg.first{margin-left:6px}.sg.first:first-child{margin-left:0}
+.sg.success{background:var(--ok)}.sg.running{background:var(--pr)}.sg.failed{background:var(--er)}.sg.waiting{background:var(--wn)}.sg.skipped{background:var(--mu)}
+@media(max-width:1000px){.ov-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* steps */
+#steps{max-height:calc(100vh - 330px);min-height:20rem;overflow:auto;padding:8px}
+.ph{display:flex;justify-content:space-between;font-size:12px;font-weight:700;color:var(--mu);padding:12px 10px 4px}.ph:first-child{padding-top:4px}
 .st{display:flex;gap:10px;width:100%;text-align:left;background:none;border:0;border-left:3px solid transparent;color:inherit;font:inherit;padding:6px 10px;border-radius:4px;cursor:pointer}
 .st:hover{background:var(--hv)}.st.sel{background:var(--inb);border-left-color:var(--pr)}
-.st .ic{flex:none;width:18px;text-align:center;font-weight:700;color:var(--mu)}
-.ic.success{color:var(--ok)}.ic.failed{color:var(--er)}.ic.waiting{color:var(--wn)}.ic.running{color:var(--pr);display:inline-block;animation:sp 1s linear infinite}
-.st.pending .nm{color:var(--mu)}.st .du{margin-left:auto;font-size:12px;color:var(--mu)}
-.tag{margin-left:6px;font-size:10px;background:var(--wnb);color:var(--wn);border:1px solid var(--wn);border-radius:3px;padding:0 4px}
+.st.pending .nm{color:var(--mu)}
+.nm{flex:1;min-width:0}.du{font-size:12px;color:var(--mu);white-space:nowrap;padding-top:1px}
+.mk{flex:none;width:16px;height:16px;border-radius:50%;border:2px solid var(--ib);margin-top:2px;position:relative}
+.mk.success{background:var(--ok);border-color:var(--ok)}
+.mk.success:after{content:"";position:absolute;left:4px;top:0;width:3px;height:7px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.mk.failed{background:var(--er);border-color:var(--er)}
+.mk.failed:after{content:"!";position:absolute;inset:0;text-align:center;font-size:10px;line-height:12px;font-weight:700;color:#fff}
+.mk.running{border-color:var(--pr);border-left-color:transparent;animation:sp 1s linear infinite}
+.mk.waiting{border-color:var(--wn);background:var(--wnb)}
+.mk.skipped{border-style:dashed}
+.tag{margin-left:6px;font-size:11px;background:var(--wnb);color:var(--wn);border:1px solid var(--wn);border-radius:3px;padding:0 4px}
 @keyframes sp{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.mk.running{animation:none}.meter i{transition:none}}
+
 #detail{display:none;border-top:1px solid var(--bd);padding:14px 20px;font-size:13px}#detail.on{display:block}
 #detail code{display:block;margin:6px 0 10px;padding:6px 10px;border-radius:6px;background:var(--hv);color:var(--pr);word-break:break-all}
 #detail dl{display:grid;grid-template-columns:5rem 1fr;gap:4px 10px;margin:0}#detail dt{color:var(--mu)}#detail dd{margin:0;word-break:break-all}
+
+/* terminal */
 .shell{background:#0b0e12;display:flex;flex-direction:column;border-radius:0 0 8px 8px;overflow:hidden}
-.card.full{position:fixed;inset:0;z-index:100;border-radius:0;display:flex;flex-direction:column}
+.card.full{position:fixed;inset:0;z-index:1000;border-radius:0;display:flex;flex-direction:column}
 .card.full .shell{flex:1;border-radius:0}
 .tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 12px;background:#161d26;border-bottom:1px solid #2a3441;color:#9ba7b6;font-size:12px}
-.tools .in{background:#0b0e12;color:#e9ebed;border-color:#3b4756;width:16rem}
-.tools .btn{color:#539fe5;border-color:#539fe5}.tools .btn:hover{background:#232b37}
-#xt{height:calc(100vh - 330px);min-height:26rem;padding:8px 0 0 10px}.card.full #xt{height:auto;flex:1}
+.tools .in{background:#0b0e12;color:#e9ebed;border-color:#3b4756;width:15rem}
+.tools .btn{color:#539fe5;border-color:#3b4756}.tools .btn:hover{background:#232b37}
+#xt{height:calc(100vh - 340px);min-height:26rem;padding:8px 0 0 10px}.card.full #xt{height:auto;flex:1}
 .xterm-viewport::-webkit-scrollbar{width:10px}.xterm-viewport::-webkit-scrollbar-thumb{background:#3b4756;border-radius:5px}
 .foot{display:flex;gap:16px;padding:4px 14px;background:#161d26;font-size:11px;color:#9ba7b6}
 #evw,#monw{display:none;max-height:calc(100vh - 300px);overflow:auto}
-.tbl{width:100%;border-collapse:separate;border-spacing:0}.tbl th{position:sticky;top:0;background:var(--sf);text-align:left;font-size:12px;color:var(--mu);padding:8px 12px;border-bottom:1px solid var(--bd)}
+.tbl{width:100%;border-collapse:separate;border-spacing:0}
+.tbl th{position:sticky;top:0;background:var(--sf);text-align:left;font-size:12px;color:var(--mu);padding:8px 12px;border-bottom:1px solid var(--bd)}
 .tbl td{padding:6px 12px;border-bottom:1px solid var(--bd)}
-.sub{display:block;font-size:12px;color:var(--mu);margin-top:2px}
-.meter i.er{background:var(--er)}
-.health{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:16px;margin-top:16px;padding-top:16px;border-top:1px solid var(--bd)}
-.health small{display:block;font-size:12px;font-weight:700;color:var(--mu);margin-bottom:2px}
 </style>
 {% endblock %}
 
@@ -84,34 +127,35 @@
   <nav class="crumbs" aria-label="Breadcrumb"><a href="{{ config_url|default:'#' }}">COB automation</a><span>&rsaquo;</span>Run</nav>
   <div class="phead">
     <div>
-      <h1>COB run · <span id="date">—</span></h1>
-      <p>Run <b id="runno">#—</b> · started <b id="started">—</b> by <b id="operator">—</b> · <span id="hostline" class="term"></span></p>
+      <h1>COB run for <span id="date">-</span></h1>
+      <p>Run <b id="runno">#-</b>, started <b id="started">-</b> by <b id="operator">-</b> on <span id="hostline" class="term"></span></p>
     </div>
     <span id="env" class="badge live">live</span><span id="status" class="badge">idle</span>
     <div class="acts">
       <span class="si" id="conn">Connecting</span>
       <button class="btn p" data-act="start">Start</button><button class="btn" data-act="pause">Pause</button>
       <button class="btn p hide" data-act="resume">Resume</button><button class="btn d" data-act="abort">Abort</button>
+      <button class="btn ghost" id="theme" type="button">Dark mode</button>
+      <button class="btn ghost" id="reset" type="button" hidden>Reset demo</button>
       <a class="btn" href="{{ config_url|default:'#' }}">Configuration</a>
     </div>
   </div>
   <div class="alert" id="banner" role="alert"><span id="banner-text"></span><button class="btn sm" id="banner-btn" type="button">Confirm done</button></div>
 
-  <section class="card"><header><div><h2>Run overview</h2><p>Timing, server health and where the run is right now.</p></div></header>
-    <div class="body">
-      <div class="kv">
-        <div><small>Elapsed</small><b id="elapsed" class="term" style="font-size:22px;line-height:26px">00:00:00</b><div class="meter"><i id="wbar"></i></div><span class="sub" id="wtxt"></span></div>
-        <div><small>Estimated finish</small><b id="eta" style="font-size:22px;line-height:26px">—</b><span class="sub" id="etatxt"></span></div>
-        <div><small>Current step</small><b id="cur">—</b><span class="sub" id="done">0 of 0 completed</span></div>
-        <div><small>Instance type</small><b id="inst" class="term">—</b><span class="sub" id="instsub"></span></div>
-        <div><small>Next business date</small><b id="nextdate">—</b></div>
-      </div>
-      <div class="phases" id="phases"></div>
+  <section class="card ov"><header><h2>Run overview</h2></header>
+    <div class="ov-grid">
+      <div><span class="lb">Elapsed</span><span class="v term" id="elapsed">00:00:00</span><span class="sub" id="wtxt"></span></div>
+      <div><span class="lb">Estimated finish</span><span class="v" id="eta">-</span><span class="sub" id="etatxt"></span></div>
+      <div><span class="lb">Current step</span><span class="v" id="cur">-</span></div>
+      <div><span class="lb">Progress</span><span class="v" id="done">0 of 0 steps</span><div class="segs" id="phases"></div></div>
+      <div><span class="lb">Instance type</span><span class="v term" id="inst">-</span><span class="sub" id="instsub"></span></div>
+      <div><span class="lb">Next business date</span><span class="v" id="nextdate">-</span></div>
       <div class="health" id="health"></div>
-    </div></section>
+    </div>
+  </section>
 
   <div class="layout">
-    <section class="card"><header><div><h2>Steps</h2><p>Select a step to inspect it.</p></div></header>
+    <section class="card"><header><div><h2>Steps</h2><p>Select a step to see its command and result.</p></div></header>
       <div id="steps"></div><div id="detail"></div></section>
 
     <section class="card" id="panel">
@@ -120,490 +164,493 @@
         <span class="acts"><button class="btn sm" id="fs" type="button">Fullscreen</button></span></header>
       <div class="shell" id="termwrap">
         <div class="tools">
-          <input id="q" class="in term" placeholder="Search (Enter)" aria-label="Search terminal">
+          <input id="q" class="in term" placeholder="Find in output" aria-label="Find in terminal output">
+          <button class="btn sm" id="qp" type="button">Prev</button><button class="btn sm" id="qn" type="button">Next</button>
           <span class="acts">
-            <button class="btn sm" id="fm" title="Smaller font">A−</button>
-            <button class="btn sm" id="fp" title="Larger font">A+</button>
-            <button class="btn sm" id="cp">Copy</button>
-            <button class="btn sm" id="dl">Download</button>
-            <button class="btn sm" id="clr">Clear</button>
+            <button class="btn sm" id="fm" type="button" title="Smaller font">A-</button>
+            <button class="btn sm" id="fp" type="button" title="Larger font">A+</button>
+            <button class="btn sm" id="cp" type="button">Copy</button>
+            <button class="btn sm" id="dl" type="button">Download</button>
+            <button class="btn sm" id="clr" type="button">Clear</button>
           </span>
         </div>
         <div id="xt"></div>
-        <div class="foot term"><span id="dim"></span><span style="margin-left:auto">Tab completes · ↑↓ history · Ctrl+C cancels · Ctrl+L clears</span></div>
+        <div class="foot term"><span id="dim"></span><span id="mode"></span><span style="margin-left:auto">Tab completes, Up/Down history, Ctrl+C cancels, Ctrl+L clears, Ctrl+Shift+V pastes</span></div>
       </div>
       <div id="monw"><table class="tbl"><thead><tr><th>Batch job</th><th>Agents</th><th>Progress</th><th>Done</th><th>State</th></tr></thead><tbody id="mon"></tbody></table></div>
-      <div id="evw"><table class="tbl"><thead><tr><th>Time</th><th>Step</th><th>Status</th><th>Duration</th><th>Message</th></tr></thead><tbody id="ev"></tbody></table></div>
+      <div id="evw">
+        <div style="padding:8px 12px;border-bottom:1px solid var(--bd)"><select id="evf" class="in" aria-label="Filter events"><option value="">All events</option><option value="failed">Failures only</option><option value="success">Completed only</option></select></div>
+        <table class="tbl"><thead><tr><th>Time</th><th>Step</th><th>Status</th><th>Duration</th><th>Message</th></tr></thead><tbody id="ev"></tbody></table>
+      </div>
     </section>
   </div>
 </div></div>
 {% endblock %}
 
 {% block extra_scripts %}
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xterm/5.3.0/xterm.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xterm-addon-fit/0.8.0/xterm-addon-fit.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xterm-addon-search/0.13.0/xterm-addon-search.min.js"></script>
 <script>
+/* xterm is loaded from cdnjs, then jsdelivr, then your own static folder
+   (vendor/xterm/xterm.js, xterm-addon-fit.js, xterm-addon-search.js).
+   the page starts only after all three are present, or after every source failed. */
+(function () {
+  var libs = [
+    ['Terminal', ['https://cdnjs.cloudflare.com/ajax/libs/xterm/5.3.0/xterm.min.js', 'https://cdn.jsdelivr.net/npm/xterm@5.3.0/lib/xterm.min.js', "{% static 'vendor/xterm/xterm.js' %}"]],
+    ['FitAddon', ['https://cdnjs.cloudflare.com/ajax/libs/xterm-addon-fit/0.8.0/xterm-addon-fit.min.js', 'https://cdn.jsdelivr.net/npm/xterm-addon-fit@0.8.0/lib/xterm-addon-fit.min.js', "{% static 'vendor/xterm/xterm-addon-fit.js' %}"]],
+    ['SearchAddon', ['https://cdnjs.cloudflare.com/ajax/libs/xterm-addon-search/0.13.0/xterm-addon-search.min.js', 'https://cdn.jsdelivr.net/npm/xterm-addon-search@0.13.0/lib/xterm-addon-search.min.js', "{% static 'vendor/xterm/xterm-addon-search.js' %}"]]
+  ];
+  function get(urls, name, cb) {
+    if (window[name]) return cb();
+    var u = urls.shift(); if (!u) return cb();
+    var el = document.createElement('script'); el.src = u;
+    el.onload = function () { window[name] ? cb() : get(urls, name, cb); };
+    el.onerror = function () { get(urls, name, cb); };
+    document.head.appendChild(el);
+  }
+  (function next(i) {
+    if (i < libs.length) return get(libs[i][1], libs[i][0], function () { next(i + 1); });
+    if (!window.Terminal || !window.FitAddon || !window.SearchAddon) {
+      console.warn('xterm failed to load from every source, using the read-only fallback terminal');
+      window.__noXterm = true;
+    }
+    window.__cobMain();
+  })(0);
+})();
+</script>
+<script>
+window.__cobMain = function () {
+/* ------------------------------------------------------------------
+   DEMO = true  : everything runs in the browser (local shell + fake COB run)
+   DEMO = false : terminal bytes go over the websocket to a real pty.
+
+   websocket contract (live mode)
+     browser -> server  binary frame : raw keystrokes for the pty
+     browser -> server  text frame   : JSON control  {action:'start'|'pause'|'resume'|'abort'|'confirm'|'retry'|'skip'|'resize', ...}
+     server  -> browser binary frame : raw pty output (written straight to xterm)
+     server  -> browser text frame   : JSON  snapshot | step | run | health | agents
+   ------------------------------------------------------------------ */
+const DEMO = true;
+
 const $ = s => document.querySelector(s), ROOT = $('#cob');
 const WS_PATH = JSON.parse($('#ws-path').textContent);
-const DEMO = true;
 const MAX = 5000;
-const S = {run:{status:'idle'}, steps:[], logs:[], events:[], sel:null, t0:null, ws:null, retry:0};
-const ICON = {pending:'○', running:'◐', success:'✓', failed:'✕', waiting:'✋', skipped:'⤼'};
+const S = {run:{status:'idle'}, steps:[], logs:[], events:[], sel:null, t0:null, ws:null, retry:0, agents:[], health:null};
 const PH = {pre:'Before COB', batch:'During COB', post:'After COB'};
+const DONE = ['success','skipped'];
 const esc = t => String(t ?? '').replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
-const dur = ms => { const s = Math.round(ms/1000), h = s/3600|0, m = s%3600/60|0; return h?`${h}h ${m}m`:m?`${m}m ${s%60}s`:`${s}s`; };
-let th = null; try { th = localStorage.getItem('cob-theme'); } catch(_){}
-ROOT.dataset.theme = th || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+const dur = ms => { const s = Math.round(ms/1000), h = s/3600|0, m = s%3600/60|0; return h ? `${h}h ${m}m` : m ? `${m}m ${s%60}s` : `${s}s`; };
+const enc = new TextEncoder();
 
-/* ============================================================
-   Terminal
-   ============================================================ */
-const term = new Terminal({
+function setTheme(t) {
+  ROOT.dataset.theme = t; $('#theme').textContent = t === 'dark' ? 'Light mode' : 'Dark mode';
+  try { localStorage.setItem('cob-theme', t); } catch(_) {}
+}
+let th = null; try { th = localStorage.getItem('cob-theme'); } catch(_) {}
+setTheme(th || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+$('#theme').onclick = () => setTheme(ROOT.dataset.theme === 'dark' ? 'light' : 'dark');
+
+/* ================= terminal ================= */
+class StubTerm {
+  constructor() { this.cols = 100; this.rows = 30; this.options = {}; this.isStub = true; this.buffer = {active:{length:0}}; }
+  loadAddon() {} onData() {} attachCustomKeyEventHandler() {} focus() {} hasSelection() { return false; } getSelection() { return ''; } clearSelection() {} clear() { this.pre.textContent = ''; }
+  open(el) { this.pre = document.createElement('pre'); this.pre.className = 'term'; this.pre.style.cssText = 'margin:0;padding:10px;color:#d7dde4;height:100%;overflow:auto;white-space:pre-wrap;font-size:13px'; el.appendChild(this.pre);
+    this.write('Terminal library could not be loaded (network or CSP blocked). Showing a read-only log.\r\nPut xterm files in static/vendor/xterm/ to fix this.\r\n\r\n'); }
+  write(s) { if (typeof s !== 'string') return; this.pre.textContent += s.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '').replace(/\r\n/g, '\n').replace(/\r/g, ''); this.pre.scrollTop = this.pre.scrollHeight; }
+}
+const NOX = !!window.__noXterm;
+const term = NOX ? new StubTerm() : new Terminal({
   cursorBlink: true, fontSize: 13, scrollback: MAX, convertEol: false, allowProposedApi: true,
   fontFamily: 'ui-monospace,SFMono-Regular,Menlo,Consolas,monospace',
   theme: {background:'#0b0e12',foreground:'#d7dde4',cursor:'#d7dde4',selectionBackground:'#264f78',
           black:'#2a3441',red:'#ff7a7a',green:'#2bb534',yellow:'#fbd332',blue:'#539fe5',
-          magenta:'#c792ea',cyan:'#56d4dd',white:'#d7dde4'}
+          magenta:'#c792ea',cyan:'#56d4dd',white:'#d7dde4',brightBlack:'#6b7785'}
 });
-const fit = new FitAddon.FitAddon(), search = new SearchAddon.SearchAddon();
+const fit = NOX ? {fit(){}} : new FitAddon.FitAddon(), search = NOX ? {findNext(){},findPrevious(){}} : new SearchAddon.SearchAddon();
 term.loadAddon(fit); term.loadAddon(search); term.open($('#xt'));
-const doFit = () => { try { fit.fit(); $('#dim').textContent = `${term.cols}×${term.rows}`;
-  if (!DEMO && S.ws && S.ws.readyState === 1) S.ws.send(JSON.stringify({action:'resize', cols:term.cols, rows:term.rows})); } catch(_){} };
+
+function sendCtl(o) { if (S.ws && S.ws.readyState === 1) S.ws.send(JSON.stringify(o)); }
+function doFit() {
+  try { fit.fit(); } catch(_) { return; }
+  $('#dim').textContent = `${term.cols}x${term.rows}`;
+  if (!DEMO) sendCtl({action:'resize', cols:term.cols, rows:term.rows});
+}
 new ResizeObserver(() => $('#termwrap').style.display !== 'none' && doFit()).observe($('#xt'));
 
-/* ============================================================
-   FakeShell — bash-like PTY emulator
-   ============================================================ */
-class FakeShell {
-  constructor(opts) {
-    this.write = opts.write;
-    this.user = 'live'; this.host = 'mw.vft24.org'; this.cwd = '~';
-    this.env = {USER:'live',HOME:'/home/live',SHELL:'/bin/bash',TERM:'xterm-256color',
-                PATH:'/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'};
-    this.history = []; this.histIdx = 0;
-    this.buffer = ''; this.cursor = 0;
-    this.state = 'line';
-    this.queue = []; this.fgProc = null; this.sshStack = [];
-    this.commands = {};
-    this.defineCommands();
+async function copyText(t) { try { await navigator.clipboard.writeText(t); return true; } catch(_) { return false; } }
+term.attachCustomKeyEventHandler(e => {
+  if (e.type !== 'keydown') return true;
+  const k = e.key.toLowerCase();
+  if (e.ctrlKey && k === 'c' && term.hasSelection()) { copyText(term.getSelection()); term.clearSelection(); return false; }
+  if (e.ctrlKey && e.shiftKey && k === 'c') { copyText(term.getSelection()); return false; }
+  return true;
+});
+
+/* ================= virtual filesystem (demo shell) ================= */
+const HOME = '/home/live';
+const FILES = {
+  '/home/live/README': 'Temenos T24 COB automation demo shell.\nType "help" for commands, "cob status" for the run.\n',
+  '/home/live/run.sh': '#!/bin/bash\n# started by the COB automation tool\ncd /t24/bin && ./COB.sh\n',
+  '/home/live/COB.LOG': () => S.events.map(e => `${e.ts.toISOString()} ${e.status.toUpperCase().padEnd(8)} ${e.name}${e.msg ? ' - ' + e.msg : ''}`).join('\n') + '\n',
+  '/etc/hostname': 'mw.vft24.org\n',
+  '/etc/os-release': 'NAME="Ubuntu"\nVERSION="22.04.3 LTS (Jammy Jellyfish)"\nID=ubuntu\n',
+  '/t24/bnk/conf/jboss.conf': 'JAVA_OPTS="-Xmx4g"\nJBOSS_HOME=/t24/jboss\n',
+  '/t24/bnk/backup/eod_20261018.tar': '[binary data]\n',
+  '/t24/bnk/TSM.log': () => 'TSM started 2026-10-18 21:02:11\nAgents: 46\nCOB complete 2026-10-19 01:14:40\n',
+  '/var/log/messages': 'Oct 19 09:12:01 mw systemd[1]: Started Session 4 of user live.\n',
+  '/tmp/.keep': '',
+};
+function resolve(p, cwd) {
+  if (!p || p === '~') return HOME;
+  if (p.startsWith('~/')) p = HOME + p.slice(1);
+  if (!p.startsWith('/')) p = cwd + '/' + p;
+  const out = [];
+  for (const s of p.split('/')) { if (!s || s === '.') continue; if (s === '..') out.pop(); else out.push(s); }
+  return '/' + out.join('/');
+}
+function kids(dir) {
+  const pre = dir === '/' ? '/' : dir + '/', m = new Map();
+  for (const f of Object.keys(FILES)) {
+    if (!f.startsWith(pre)) continue;
+    const rest = f.slice(pre.length), i = rest.indexOf('/');
+    m.set(i < 0 ? rest : rest.slice(0, i), i >= 0);
   }
-  prompt() { return `\x1b[1;32m${this.user}@${this.host}\x1b[0m:\x1b[1;34m${this.cwd}\x1b[0m$ `; }
-  redrawLine() {
-    this.write('\r\x1b[K' + this.prompt() + this.buffer);
-    const back = this.buffer.length - this.cursor;
-    if (back > 0) this.write(`\x1b[${back}D`);
+  return m;
+}
+const isDir = p => p === '/' || kids(p).size > 0;
+const readFile = p => { const v = FILES[p]; return typeof v === 'function' ? v() : v; };
+const strip = s => s.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '');
+
+/* ================= local shell (demo mode) ================= */
+class Shell {
+  constructor(write) {
+    this.write = write; this.user = 'live'; this.host = 'mw.vft24.org'; this.cwd = HOME;
+    this.env = {USER:'live', HOME, SHELL:'/bin/bash', TERM:'xterm-256color', LANG:'en_US.UTF-8', PATH:'/usr/local/bin:/usr/bin:/bin'};
+    this.history = []; this.hi = 0; this.buf = ''; this.cur = 0;
+    this.state = 'line'; this.queue = []; this.fg = null; this.cmds = {};
+    this.define();
   }
+  get ptxt() {
+    const c = this.cwd === HOME ? '~' : this.cwd.startsWith(HOME + '/') ? '~' + this.cwd.slice(HOME.length) : this.cwd;
+    return `${this.user}@${this.host}:${c}$ `;
+  }
+  prompt() { const t = this.ptxt, i = t.indexOf(':'); return `\x1b[1;32m${t.slice(0,i)}\x1b[0m:\x1b[1;34m${t.slice(i+1,-2)}\x1b[0m$ `; }
+  pos(n) { return this.ptxt.length + n; }
+
+  /* the input line can wrap, so we always go back to the start of the prompt, clear, and repaint */
+  wipe() { if (term.isStub) return; const up = Math.floor(this.pos(this.cur) / term.cols); this.write((up ? `\x1b[${up}A` : '') + '\r\x1b[J'); }
+  paint() {
+    if (term.isStub) return;
+    const w = term.cols, len = this.pos(this.buf.length), cp = this.pos(this.cur);
+    let s = this.prompt() + this.buf;
+    if (len % w === 0) s += ' \r';
+    const up = Math.floor(len / w) - Math.floor(cp / w), col = cp % w;
+    s += (up ? `\x1b[${up}A` : '') + '\r' + (col ? `\x1b[${col}C` : '');
+    this.write(s);
+  }
+  edit(fn) { this.wipe(); fn(); this.paint(); }
+
   drawPrompt() {
-    this.state = 'line';
-    this.write(this.prompt());
-    if (this.buffer) {
-      this.write(this.buffer);
-      const back = this.buffer.length - this.cursor;
-      if (back > 0) this.write(`\x1b[${back}D`);
-    }
-    this.flushQueue();
-  }
-  flushQueue() {
-    if (this.state !== 'line' || !this.queue.length) return;
-    const items = this.queue.splice(0);
-    this.write('\r\x1b[K');
-    for (const t of items) this.write(t + '\r\n');
-    this.write(this.prompt() + this.buffer);
-    const back = this.buffer.length - this.cursor;
-    if (back > 0) this.write(`\x1b[${back}D`);
+    this.state = 'line'; this.fg = null;
+    if (this.queue.length) { for (const t of this.queue.splice(0)) this.write(t + '\r\n'); }
+    this.paint();
   }
   notify(text) {
-    if (this.state === 'line') {
-      this.write('\r\x1b[K');
-      this.write(text + '\r\n');
-      this.write(this.prompt() + this.buffer);
-      const back = this.buffer.length - this.cursor;
-      if (back > 0) this.write(`\x1b[${back}D`);
-    } else {
-      this.queue.push(text);
-    }
+    text = text.replace(/\r?\n/g, '\r\n');
+    if (this.state === 'line') { this.wipe(); this.write(text + '\r\n'); this.paint(); }
+    else this.queue.push(text);
   }
+  reset() { this.buf = ''; this.cur = 0; this.state = 'line'; this.fg = null; this.queue = []; }
+
   input(data) {
     if (this.state === 'running') {
-      if (this.fgProc && this.fgProc.onData) { this.fgProc.onData(data); return; }
-      for (const ch of data) if (ch === '\x03' || ch === '\x04') { this.killFg(); return; }
+      if (this.fg && this.fg.onData) { this.fg.onData(data); return; }
+      if (data.includes('\x03') || data.includes('\x04')) this.killFg();
       return;
     }
-    let i = 0;
+    let i = 0, chunk = '';
+    const flush = () => { if (chunk) { const c = chunk; chunk = ''; this.edit(() => { this.buf = this.buf.slice(0, this.cur) + c + this.buf.slice(this.cur); this.cur += c.length; }); } };
     while (i < data.length) {
-      if (data[i] === '\x1b') {
-        const seq = this.matchEscape(data, i);
-        if (seq) { this.handleKey(seq); i += seq.length; continue; }
+      const ch = data[i];
+      if (ch === '\x1b') {
+        flush(); const seq = this.esc(data, i); this.key(seq); i += seq.length; continue;
       }
-      this.handleKey(data[i]); i++;
+      if (ch.charCodeAt(0) >= 32 && ch !== '\x7f') { chunk += ch; i++; continue; }
+      flush(); this.key(ch); i++;
     }
+    flush();
   }
-  matchEscape(data, i) {
-    if (data[i+1] === '[') {
-      let j = i + 2;
-      while (j < data.length && /[0-9;?]/.test(data[j])) j++;
-      if (j < data.length) return data.slice(i, j + 1);
-    }
-    if (data[i+1] === 'O' && i + 2 < data.length) return data.slice(i, i + 3);
-    return data.slice(i, i + 1);
+  esc(d, i) {
+    if (d[i+1] === '[') { let j = i + 2; while (j < d.length && /[0-9;?]/.test(d[j])) j++; if (j < d.length) return d.slice(i, j + 1); }
+    if (d[i+1] === 'O' && i + 2 < d.length) return d.slice(i, i + 3);
+    return d.slice(i, i + 1);
   }
-  handleKey(seq) {
-    switch (seq) {
+  key(k) {
+    const goto = n => this.edit(() => { this.cur = n; });
+    switch (k) {
       case '\r': case '\n': return this.submit();
-      case '\x7f': case '\b': return this.backspace();
-      case '\x03': return this.ctrlC();
-      case '\x04': return this.ctrlD();
-      case '\x0c': return this.ctrlL();
-      case '\x01': case '\x1b[H': case '\x1b[1~': case '\x1bOH': return this.moveHome();
-      case '\x05': case '\x1b[F': case '\x1b[4~': case '\x1bOF': return this.moveEnd();
-      case '\x1b[A': case '\x1bOA': return this.historyPrev();
-      case '\x1b[B': case '\x1bOB': return this.historyNext();
-      case '\x1b[D': case '\x1bOD': case '\x02': return this.moveLeft();
-      case '\x1b[C': case '\x1bOC': case '\x06': return this.moveRight();
-      case '\t': return this.tabComplete();
-      case '\x15': return this.ctrlU();
-      case '\x0b': return this.ctrlK();
-      case '\x17': return this.ctrlW();
-      default:
-        if (seq.length === 1 && seq.charCodeAt(0) >= 32) this.insert(seq);
+      case '\x7f': case '\b': return this.cur && this.edit(() => { this.buf = this.buf.slice(0, this.cur-1) + this.buf.slice(this.cur); this.cur--; });
+      case '\x1b[3~': return this.cur < this.buf.length && this.edit(() => { this.buf = this.buf.slice(0, this.cur) + this.buf.slice(this.cur+1); });
+      case '\x03': this.wipe(); this.write(this.prompt() + this.buf + '^C\r\n'); this.buf = ''; this.cur = 0; return this.drawPrompt();
+      case '\x04': if (!this.buf) { this.write('logout\r\n'); this.drawPrompt(); } else this.key('\x1b[3~'); return;
+      case '\x0c': this.write('\x1b[2J\x1b[H'); return this.paint();
+      case '\x01': case '\x1b[H': case '\x1b[1~': case '\x1bOH': return goto(0);
+      case '\x05': case '\x1b[F': case '\x1b[4~': case '\x1bOF': return goto(this.buf.length);
+      case '\x1b[D': case '\x1bOD': case '\x02': return this.cur > 0 && goto(this.cur - 1);
+      case '\x1b[C': case '\x1bOC': case '\x06': return this.cur < this.buf.length && goto(this.cur + 1);
+      case '\x1b[A': case '\x1bOA': return this.hist(-1);
+      case '\x1b[B': case '\x1bOB': return this.hist(1);
+      case '\x15': return this.edit(() => { this.buf = this.buf.slice(this.cur); this.cur = 0; });
+      case '\x0b': return this.edit(() => { this.buf = this.buf.slice(0, this.cur); });
+      case '\x17': return this.edit(() => {
+        const m = this.buf.slice(0, this.cur).match(/\S*\s*$/); const s = this.cur - (m ? m[0].length : 0);
+        this.buf = this.buf.slice(0, s) + this.buf.slice(this.cur); this.cur = s; });
+      case '\t': return this.tab();
     }
   }
-  insert(s) { this.buffer = this.buffer.slice(0, this.cursor) + s + this.buffer.slice(this.cursor); this.cursor += s.length; this.redrawLine(); }
-  backspace() { if (!this.cursor) return; this.buffer = this.buffer.slice(0, this.cursor-1) + this.buffer.slice(this.cursor); this.cursor--; this.redrawLine(); }
-  ctrlC() { this.write('^C\r\n'); this.buffer=''; this.cursor=0; this.drawPrompt(); }
-  ctrlD() {
-    if (!this.buffer) { this.write('logout\r\n'); this.buffer=''; this.cursor=0; this.drawPrompt(); return; }
-    if (this.cursor < this.buffer.length) { this.buffer = this.buffer.slice(0,this.cursor) + this.buffer.slice(this.cursor+1); this.redrawLine(); }
+  hist(d) {
+    const n = this.hi + d; if (n < 0 || n > this.history.length) return;
+    this.edit(() => { this.hi = n; this.buf = this.history[n] || ''; this.cur = this.buf.length; });
   }
-  ctrlL() { this.write('\x1b[2J\x1b[H'); this.write(this.prompt() + this.buffer);
-    const back = this.buffer.length - this.cursor; if (back > 0) this.write(`\x1b[${back}D`); }
-  ctrlU() { this.buffer = this.buffer.slice(this.cursor); this.cursor = 0; this.redrawLine(); }
-  ctrlK() { this.buffer = this.buffer.slice(0, this.cursor); this.redrawLine(); }
-  ctrlW() {
-    const m = this.buffer.slice(0, this.cursor).match(/(\s+)?(\S+)\s*$/); if (!m) return;
-    const start = this.cursor - m[0].length;
-    this.buffer = this.buffer.slice(0, start) + this.buffer.slice(this.cursor);
-    this.cursor = start; this.redrawLine();
-  }
-  moveLeft() { if (this.cursor > 0) { this.cursor--; this.write('\x1b[D'); } }
-  moveRight() { if (this.cursor < this.buffer.length) { this.cursor++; this.write('\x1b[C'); } }
-  moveHome() { if (this.cursor > 0) { this.write(`\x1b[${this.cursor}D`); this.cursor = 0; } }
-  moveEnd() { if (this.cursor < this.buffer.length) { this.write(`\x1b[${this.buffer.length-this.cursor}C`); this.cursor = this.buffer.length; } }
-  historyPrev() { if (!this.histIdx) return; this.histIdx--; this.buffer = this.history[this.histIdx] || ''; this.cursor = this.buffer.length; this.redrawLine(); }
-  historyNext() { if (this.histIdx >= this.history.length) return; this.histIdx++; this.buffer = this.history[this.histIdx] || ''; this.cursor = this.buffer.length; this.redrawLine(); }
-  tabComplete() {
-    const parts = this.buffer.slice(0, this.cursor).split(/\s+/);
-    if (parts.length !== 1) return;
-    const prefix = parts[0];
-    const names = Object.keys(this.commands).filter(c => c.startsWith(prefix)).sort();
-    if (!names.length) return;
-    if (names.length === 1) {
-      this.buffer = names[0] + ' ' + this.buffer.slice(this.cursor);
-      this.cursor = names[0].length + 1; this.redrawLine(); return;
+  tab() {
+    const left = this.buf.slice(0, this.cur), word = left.match(/\S*$/)[0];
+    const isCmd = left.slice(0, left.length - word.length).trim() === '';
+    let names, dirPart = '';
+    if (isCmd && !word.includes('/')) names = Object.keys(this.cmds);
+    else {
+      dirPart = word.slice(0, word.lastIndexOf('/') + 1);
+      const d = resolve(dirPart || '.', this.cwd);
+      names = isDir(d) ? [...kids(d)].map(([n, dir]) => n + (dir ? '/' : '')) : [];
     }
-    let common = names[0];
-    for (const n of names) while (!n.startsWith(common)) common = common.slice(0, -1);
-    if (common.length > prefix.length) {
-      this.buffer = common + this.buffer.slice(this.cursor);
-      this.cursor = common.length; this.redrawLine();
-    } else {
-      this.write('\r\n' + names.join('  ') + '\r\n');
-      this.write(this.prompt() + this.buffer);
-      const back = this.buffer.length - this.cursor; if (back > 0) this.write(`\x1b[${back}D`);
-    }
+    const base = word.slice(dirPart.length);
+    const hits = names.filter(n => n.startsWith(base)).sort();
+    if (!hits.length) return;
+    const put = s => this.edit(() => { this.buf = left.slice(0, left.length - base.length) + s + this.buf.slice(this.cur); this.cur = left.length - base.length + s.length; });
+    if (hits.length === 1) return put(hits[0] + (hits[0].endsWith('/') ? '' : ' '));
+    let common = hits[0]; for (const h of hits) while (!h.startsWith(common)) common = common.slice(0, -1);
+    if (common.length > base.length) return put(common);
+    this.wipe(); this.write(this.prompt() + this.buf + '\r\n' + hits.join('  ') + '\r\n'); this.paint();
   }
   submit() {
-    this.write('\r\n');
-    const line = this.buffer; this.buffer=''; this.cursor=0;
-    if (!line.trim()) { this.drawPrompt(); return; }
-    this.history.push(line); this.histIdx = this.history.length;
+    const line = this.buf;
+    this.wipe(); this.write(this.prompt() + line + '\r\n');
+    this.buf = ''; this.cur = 0;
+    if (!line.trim()) return this.drawPrompt();
+    this.history.push(line); this.hi = this.history.length;
     this.run(line);
   }
-  parse(line) {
-    const tokens = []; const re = /"([^"]*)"|'([^']*)'|(\S+)/g; let m;
-    while ((m = re.exec(line))) tokens.push(m[1] ?? m[2] ?? m[3]);
-    return tokens;
-  }
+  parse(line) { const t = [], re = /"([^"]*)"|'([^']*)'|(\S+)/g; let m; while ((m = re.exec(line))) t.push(m[1] ?? m[2] ?? m[3]); return t; }
   run(line) {
-    const tokens = this.parse(line);
-    const cmd = tokens[0], args = tokens.slice(1);
-    const handler = this.commands[cmd];
-    const self = this;
-    const ctx = {
-      out: s => self.write((s ?? '') + '\r\n'),
-      raw: s => self.write(s),
-      err: s => self.write('\x1b[31m' + (s ?? '') + '\x1b[0m\r\n'),
-      done: () => { self.fgProc = null; self.state = 'line'; self.drawPrompt(); },
-      args, tokens, line, shell: self,
-    };
-    if (!handler) { this.write(`bash: ${cmd}: command not found\r\n`); this.drawPrompt(); return; }
-    try {
-      const r = handler.call(this, ctx, args, tokens);
-      if (r === 'async' || this.state === 'running') return;
-      this.drawPrompt();
-    } catch (e) {
-      this.write('\x1b[31m' + (e.message || e) + '\x1b[0m\r\n');
-      this.drawPrompt();
+    const segs = line.split(/\s+\|\s+/); let input = null;
+    for (let i = 0; i < segs.length; i++) {
+      const last = i === segs.length - 1, cap = last ? null : [];
+      if (this.exec(segs[i], cap, input) === 'async') return;
+      input = cap;
     }
+    this.drawPrompt();
   }
-  killFg() {
-    if (this.fgProc && this.fgProc.onKill) this.fgProc.onKill();
-    this.write('^C\r\n');
-    this.fgProc = null; this.state = 'line'; this.drawPrompt();
+  exec(seg, cap, stdin) {
+    const tk = this.parse(seg), name = tk[0], h = this.cmds[name], self = this;
+    const ctx = {
+      stdin, tokens: tk,
+      out: s => { s = String(s ?? ''); if (cap) cap.push(...s.split('\n')); else self.write(s.replace(/\r?\n/g, '\r\n') + '\r\n'); },
+      err: s => self.write('\x1b[31m' + s + '\x1b[0m\r\n'),
+      raw: s => self.write(s),
+      done: () => self.drawPrompt(),
+    };
+    if (!h) { ctx.err(`bash: ${name}: command not found`); return; }
+    try { return h.call(this, ctx, tk.slice(1)); } catch (e) { ctx.err(String(e.message || e)); }
   }
-  defineCommands() {
-    const C = this.commands;
-    C.help = (ctx) => {
-      ctx.out('Demo shell — available commands:');
-      const names = Object.keys(C).sort();
-      for (let i = 0; i < names.length; i += 4) ctx.out('  ' + names.slice(i, i+4).map(n=>n.padEnd(12)).join(''));
-      ctx.out('COB: cob start|pause|resume|abort|confirm|retry|skip|status|logs|steps|monitor|events|reset');
-      ctx.out('Tips: Tab completes, ↑↓ history, Ctrl+C cancels, Ctrl+L clears.');
+  killFg() { if (this.fg && this.fg.onKill) this.fg.onKill(); this.write('^C\r\n'); this.drawPrompt(); }
+
+  define() {
+    const C = this.cmds, sh = this;
+    const lines = (ctx, files, name) => {
+      if (files.length) return files.flatMap(f => {
+        const p = resolve(f, sh.cwd); if (isDir(p)) throw new Error(`${name}: ${f}: Is a directory`);
+        const v = readFile(p); if (v === undefined) throw new Error(`${name}: ${f}: No such file or directory`);
+        return v.replace(/\n$/, '').split('\n');
+      });
+      if (ctx.stdin) return ctx.stdin.filter((l, i, a) => !(i === a.length - 1 && l === ''));
+      throw new Error(`${name}: missing file operand`);
     };
-    C.clear = C.cls = (ctx) => { ctx.raw('\x1b[2J\x1b[H'); };
-    C.whoami = (ctx) => ctx.out(this.user);
-    C.hostname = (ctx) => ctx.out(this.host);
-    C.pwd = (ctx) => ctx.out(this.cwd.replace(/^~/, '/home/' + this.user));
-    C.cd = (ctx, args) => {
-      const t = args[0] || '~';
-      if (t === '~' || t === '') this.cwd = '~';
-      else if (t === '/') this.cwd = '/';
-      else if (t.startsWith('/')) this.cwd = t;
-      else this.cwd = t;
+    C.help = ctx => {
+      ctx.out('Shell commands:');
+      const n = Object.keys(C).sort(); for (let i = 0; i < n.length; i += 6) ctx.out('  ' + n.slice(i, i+6).map(x => x.padEnd(11)).join(''));
+      ctx.out('');
+      ctx.out('Run control: cob start | pause | resume | abort | confirm | retry | skip | reset');
+      ctx.out('Run info:    cob status | steps | events | monitor');
+      ctx.out('Pipes work for file commands, e.g. cob steps | grep failed');
     };
-    C.ls = C.ll = (ctx) => {
-      ctx.out('\x1b[1;34mbin\x1b[0m  \x1b[1;34mdev\x1b[0m  \x1b[1;34metc\x1b[0m  \x1b[1;34mhome\x1b[0m  \x1b[1;34mlib\x1b[0m  \x1b[1;34mopt\x1b[0m  \x1b[1;34mtmp\x1b[0m  \x1b[1;34musr\x1b[0m  \x1b[1;34mvar\x1b[0m');
-      ctx.out('COB.LOG  README  run.sh');
+    C.clear = ctx => ctx.raw('\x1b[2J\x1b[H');
+    C.whoami = ctx => ctx.out(sh.user);
+    C.hostname = ctx => ctx.out(sh.host);
+    C.pwd = ctx => ctx.out(sh.cwd);
+    C.cd = (ctx, a) => {
+      const p = resolve(a[0], sh.cwd);
+      if (!isDir(p)) return ctx.err(`bash: cd: ${a[0]}: No such file or directory`);
+      sh.cwd = p;
     };
-    C.cat = (ctx, args) => {
-      if (!args[0]) { ctx.err('cat: missing operand'); return; }
-      if (args[0] === 'README') { ctx.out('Temenos T24 COB automation demo.'); ctx.out('Type "help" for automation commands.'); }
-      else if (args[0] === 'COB.LOG') S.events.slice(-10).forEach(e => ctx.out(`${e.ts.toISOString()} ${e.status.toUpperCase().padEnd(8)} ${e.name}`));
-      else ctx.err(`cat: ${args[0]}: No such file or directory`);
+    C.ls = (ctx, a) => {
+      const flags = a.filter(x => x.startsWith('-')).join(''), t = a.find(x => !x.startsWith('-'));
+      const p = resolve(t, sh.cwd);
+      if (!isDir(p)) { if (readFile(p) === undefined) return ctx.err(`ls: cannot access '${t}': No such file or directory`); return ctx.out(t); }
+      const k = [...kids(p)].sort((x, y) => x[0].localeCompare(y[0]));
+      if (flags.includes('l')) {
+        ctx.out(`total ${k.length * 4}`);
+        k.forEach(([n, d]) => { const v = d ? null : readFile(p === '/' ? '/' + n : p + '/' + n); ctx.out(`${d ? 'drwxr-xr-x' : '-rw-r--r--'} 1 live live ${String(d ? 4096 : (v || '').length).padStart(5)} Oct 19 09:12 ${d ? '\x1b[1;34m' + n + '\x1b[0m' : n}`); });
+      } else ctx.out(k.map(([n, d]) => d ? `\x1b[1;34m${n}\x1b[0m` : n).join('  '));
     };
-    C.echo = (ctx, args) => ctx.out(args.join(' '));
-    C.date = (ctx) => ctx.out(new Date().toString());
-    C.uptime = (ctx) => {
-      const up = S.t0 ? Math.floor((Date.now()-S.t0)/1000) : 0;
-      ctx.out(` ${new Date().toTimeString().slice(0,8)} up ${Math.floor(up/3600)}:${String(Math.floor(up/60)%60).padStart(2,'0')},  1 user,  load average: 0.12, 0.18, 0.20`);
+    C.cat = (ctx, a) => lines(ctx, a, 'cat').forEach(l => ctx.out(l));
+    const slice = (name, pick) => (ctx, a) => {
+      let n = 10; const files = [];
+      for (let i = 0; i < a.length; i++) {
+        if (a[i] === '-n') n = parseInt(a[++i], 10) || 10;
+        else if (/^-\d+$/.test(a[i])) n = -parseInt(a[i], 10);
+        else files.push(a[i]);
+      }
+      pick(lines(ctx, files, name), n).forEach(l => ctx.out(l));
     };
-    C.uname = (ctx) => ctx.out('Linux mw.vft24.org 5.15.0-1041-aws #45-Ubuntu SMP x86_64 GNU/Linux');
-    C.df = (ctx) => {
+    C.head = slice('head', (l, n) => l.slice(0, n));
+    C.tail = slice('tail', (l, n) => l.slice(-n));
+    C.grep = (ctx, a) => {
+      const fl = a.filter(x => /^-[ivc]+$/.test(x)).join(''), rest = a.filter(x => !/^-[ivc]+$/.test(x));
+      if (!rest.length) return ctx.err('usage: grep [-ivc] pattern [file...]');
+      const re = new RegExp(rest[0], fl.includes('i') ? 'i' : ''), files = rest.slice(1);
+      const src = files.length ? files.map(f => [f, lines(ctx, [f], 'grep')]) : [[null, lines(ctx, [], 'grep')]];
+      for (const [f, ls] of src) {
+        const hit = ls.filter(l => re.test(strip(l)) !== fl.includes('v'));
+        if (fl.includes('c')) ctx.out((f && src.length > 1 ? f + ':' : '') + hit.length);
+        else hit.forEach(l => ctx.out((f && src.length > 1 ? f + ':' : '') + l));
+      }
+    };
+    C.wc = (ctx, a) => { const l = lines(ctx, a.filter(x => !x.startsWith('-')), 'wc'); ctx.out(a.includes('-l') ? String(l.length) : `${l.length} ${l.join(' ').split(/\s+/).filter(Boolean).length} ${l.join('\n').length}`); };
+    C.echo = (ctx, a) => ctx.out(a.join(' ').replace(/\$(\w+)/g, (_, k) => sh.env[k] ?? ''));
+    C.date = ctx => ctx.out(new Date().toString());
+    C.uptime = ctx => ctx.out(` ${new Date().toTimeString().slice(0,8)} up 3 days, 11:42,  1 user,  load average: 0.12, 0.18, 0.20`);
+    C.uname = (ctx, a) => ctx.out(a.includes('-a') ? 'Linux mw.vft24.org 5.15.0-1041-aws #45-Ubuntu SMP x86_64 GNU/Linux' : 'Linux');
+    C.df = ctx => {
+      const d = S.health ? S.health.disks['/t24'].free : 212;
       ctx.out('Filesystem      Size  Used Avail Use% Mounted on');
       ctx.out('/dev/xvda1       30G   12G   18G  40% /');
-      ctx.out('/dev/xvdf       500G  288G  212G  58% /t24');
+      ctx.out(`/dev/xvdf       500G  ${String(500 - d).padStart(3)}G  ${String(d).padStart(3)}G  ${String(Math.round((500 - d) / 5)).padStart(2)}% /t24`);
     };
-    C.free = (ctx) => {
+    C.free = ctx => {
       ctx.out('              total        used        free      shared  buff/cache   available');
       ctx.out('Mem:          64310       21834       12380         212       30096       41860');
       ctx.out('Swap:             0           0           0');
     };
-    C.ps = (ctx) => {
+    C.ps = ctx => {
       ctx.out('USER       PID %CPU %MEM    VSZ   RSS TTY      STAT START   TIME COMMAND');
-      ctx.out('root         1  0.0  0.1 168512 11264 ?        Ss   09:12   0:02 /sbin/init');
+      ctx.out('root         1  0.0  0.1 168512 11264 ?        Ss   Oct16   0:02 /sbin/init');
       ctx.out('live      1042  0.0  0.1  18204  9216 pts/0    Ss   09:14   0:00 -bash');
+      if (S.health && /running/.test(S.health.jboss)) ctx.out('jboss     1201  2.4  8.1 2830120 532084 ?      Sl   09:15   0:12 java -Xmx4g -jar jboss-modules.jar');
       ctx.out('live      1147  0.0  0.0  12120  3200 pts/0    R+   09:21   0:00 ps');
-      if (['running','waiting','paused'].includes(S.run.status))
-        ctx.out('jboss     1201  2.4  8.1 2830120 532084 ?      Sl   09:15   0:12 java -Xmx4g -jar jboss-modules.jar');
     };
-    C.env = (ctx) => { for (const [k,v] of Object.entries(this.env)) ctx.out(`${k}=${v}`); };
-    C.export = (ctx, args) => {
-      const s = args.join(' '); const eq = s.indexOf('='); if (eq < 0) return;
-      this.env[s.slice(0, eq)] = s.slice(eq+1);
+    C.env = ctx => Object.entries(sh.env).forEach(([k, v]) => ctx.out(`${k}=${v}`));
+    C.export = (ctx, a) => { const s = a.join(' '), i = s.indexOf('='); if (i > 0) sh.env[s.slice(0, i)] = s.slice(i + 1); };
+    C.history = ctx => sh.history.forEach((h, i) => ctx.out(String(i + 1).padStart(4) + '  ' + h));
+    C.which = (ctx, a) => { if (C[a[0]]) ctx.out('/usr/bin/' + a[0]); };
+    C.sudo = (ctx, a) => {
+      if (!a.length) return ctx.out('usage: sudo command');
+      if (!C[a[0]]) return ctx.err(`sudo: ${a[0]}: command not found`);
+      return C[a[0]].call(sh, ctx, a.slice(1));
     };
-    C.history = (ctx) => this.history.forEach((h, i) => ctx.out(String(i+1).padStart(4) + '  ' + h));
-    C.which = (ctx, args) => {
-      if (!args[0]) { ctx.err('which: missing operand'); return; }
-      ctx.out(this.commands[args[0]] ? `/usr/bin/${args[0]}` : '');
-    };
-    C.sudo = (ctx, args) => {
-      if (!args.length) { ctx.out('usage: sudo command'); return; }
-      ctx.out('(sudo: running as root)');
-      const handler = this.commands[args[0]];
-      if (handler) {
-        const sub = {out: ctx.out, raw: ctx.raw, err: ctx.err, done: () => {}, args: args.slice(1), tokens: args, line: ctx.line, shell: this};
-        const r = handler.call(this, sub, args.slice(1), args);
-        return r === 'async' ? 'async' : undefined;
-      }
-      ctx.err(`sudo: ${args[0]}: command not found`);
-    };
-    C.exit = C.logout = (ctx) => {
-      if (this.sshStack.length) {
-        const prev = this.sshStack.pop();
-        this.user = prev.user; this.host = prev.host; this.cwd = prev.cwd;
-        ctx.out('logout'); ctx.out(`Connection to ${prev.host} closed.`); return;
-      }
-      ctx.out('logout');
-    };
-    C.ssh = (ctx, args) => {
-      if (!args.length) { ctx.err('usage: ssh [user@]hostname'); return; }
-      const target = args[0];
-      const [u, h] = target.includes('@') ? target.split('@') : [this.user, target];
-      this.sshStack.push({user: this.user, host: this.host, cwd: this.cwd});
-      this.state = 'running'; this.fgProc = {};
-      ctx.out(`The authenticity of host '${h}' can't be established.`);
-      ctx.out(`ED25519 key fingerprint is SHA256:${Math.random().toString(36).slice(2,15)}.`);
-      setTimeout(() => {
-        if (this.state !== 'running') return;
-        ctx.out(`Welcome to Ubuntu 22.04.3 LTS (GNU/Linux 5.15.0 x86_64)`);
-        ctx.out('');
-        this.user = u; this.host = h; this.cwd = '~';
-        ctx.done();
-      }, 700);
-      return 'async';
-    };
-    C.ping = (ctx, args) => {
-      const target = args[0] || 'mw.vft24.org';
-      this.state = 'running'; this.fgProc = {onKill: () => { n = 4; }};
-      let n = 0;
+    C.exit = C.logout = ctx => ctx.out('logout');
+    C.vim = C.vi = C.nano = ctx => ctx.err(`${ctx.tokens[0]}: full-screen editors are only available on the live terminal`);
+    C.ping = (ctx, a) => {
+      const t = a[0] || 'mw.vft24.org'; let n = 0, timer;
+      sh.state = 'running';
+      sh.fg = {onKill: () => clearTimeout(timer)};
+      ctx.out(`PING ${t} (10.0.12.34) 56(84) bytes of data.`);
       const tick = () => {
-        if (this.state !== 'running') return;
-        if (n < 4) {
-          ctx.out(`64 bytes from ${target} (10.0.12.34): icmp_seq=${n+1} ttl=64 time=${(10 + Math.random()*15).toFixed(1)} ms`);
-          n++; setTimeout(tick, 800);
-        } else {
-          ctx.out(''); ctx.out(`--- ${target} ping statistics ---`);
-          ctx.out('4 packets transmitted, 4 received, 0% packet loss');
-          ctx.done();
-        }
+        if (n < 4) { ctx.out(`64 bytes from ${t} (10.0.12.34): icmp_seq=${++n} ttl=64 time=${(10 + Math.random() * 15).toFixed(1)} ms`); timer = setTimeout(tick, 800); }
+        else { ctx.out(''); ctx.out(`--- ${t} ping statistics ---`); ctx.out('4 packets transmitted, 4 received, 0% packet loss'); ctx.done(); }
       };
-      setTimeout(tick, 200);
-      return 'async';
+      timer = setTimeout(tick, 250); return 'async';
     };
-    C.curl = (ctx, args) => {
-      if (!args[0]) { ctx.err('curl: no URL specified'); return; }
-      ctx.out('<html><head><title>200 OK</title></head><body>Demo endpoint.</body></html>');
-    };
-    C.top = C.htop = (ctx) => {
-      this.state = 'running';
-      this.write('\x1b[?1049h\x1b[2J\x1b[H');
+    C.top = ctx => {
+      sh.state = 'running'; sh.write('\x1b[?1049h\x1b[2J\x1b[H');
       const draw = () => {
-        const up = S.t0 ? Math.floor((Date.now()-S.t0)/60000) : 0;
-        const load = [0.5,1.2,0.8].map(x => (x + (Math.random()-0.5)*0.4).toFixed(2)).join(' ');
-        const rows = [
-          `top - ${new Date().toTimeString().slice(0,8)} up ${up} min,  1 user,  load average: ${load}`,
-          `Tasks: 124 total,   1 running, 123 sleeping,   0 stopped,   0 zombie`,
-          `%Cpu(s):  1.8 us,  0.6 sy,  0.0 ni, 97.6 id`,
-          `MiB Mem :  64310.0 total,  12380.5 free,  21834.2 used,  30095.3 buff/cache`,
-          `MiB Swap:      0.0 total,      0.0 free,      0.0 used.  41860.1 avail Mem`,
-          ``,
-          `    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND`,
-          `   1201 jboss     20   0 2830120 532084  28244 S   2.4   8.1   0:12.31 java`,
-          `   1042 live      20   0   18204   9216   8012 S   0.0   0.1   0:00.11 bash`,
-          `   1147 live      20   0   12120   3200   2716 R   0.0   0.0   0:00.00 top`,
-          ``,
-          `Press q to quit.`,
-        ];
-        this.write('\x1b[H' + rows.join('\r\n') + '\x1b[J');
+        const run = S.health && /running/.test(S.health.jboss);
+        sh.write('\x1b[H' + [
+          `top - ${new Date().toTimeString().slice(0,8)} up 3 days,  1 user,  load average: ${(0.4 + Math.random() * .6).toFixed(2)}, 0.80, 0.70`,
+          'Tasks: 124 total,   1 running, 123 sleeping,   0 stopped,   0 zombie',
+          '%Cpu(s):  1.8 us,  0.6 sy,  0.0 ni, 97.6 id',
+          'MiB Mem :  64310.0 total,  12380.5 free,  21834.2 used,  30095.3 buff/cache', '',
+          '    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND',
+          run ? '   1201 jboss     20   0 2830120 532084  28244 S   2.4   8.1   0:12.31 java' : '   1042 live      20   0   18204   9216   8012 S   0.0   0.1   0:00.11 bash', '',
+          'q to quit'].join('\r\n') + '\x1b[J');
       };
-      draw();
-      const timer = setInterval(draw, 1000);
-      this.fgProc = {
-        onData: (d) => {
-          if (d === 'q' || d === '\x03') {
-            clearInterval(timer); this.write('\x1b[?1049l'); ctx.done();
-          }
-        },
-        onKill: () => { clearInterval(timer); this.write('\x1b[?1049l'); }
-      };
+      draw(); const timer = setInterval(draw, 1000);
+      const end = () => { clearInterval(timer); sh.write('\x1b[?1049l'); };
+      sh.fg = {onData: d => { if (d === 'q' || d === '\x03') { end(); ctx.done(); } }, onKill: end};
       return 'async';
     };
-    C.vim = C.vi = C.nano = C.emacs = (ctx) => {
-      ctx.err(`${ctx.tokens[0]}: interactive editors need a real PTY (not available in demo)`);
-    };
-    C.less = C.more = (ctx) => ctx.err(`${ctx.tokens[0]}: pager not available in demo`);
-    C.man = (ctx, args) => {
-      if (!args[0]) { ctx.err('What manual page do you want?'); return; }
-      ctx.out('NAME'); ctx.out(`    ${args[0]} - demo command`); ctx.out('');
-      ctx.out('DESCRIPTION'); ctx.out('    This is a demo shell. Real man pages are not available.');
-    };
-    C.cob = (ctx, args) => {
-      const sub = args[0] || 'status';
-      const map = {start:'start', pause:'pause', resume:'resume', abort:'abort'};
-      if (map[sub]) { send({action: map[sub]}); ctx.out(`> ${sub}`); return; }
+    C.cob = (ctx, a) => {
+      const sub = a[0] || 'status';
+      if (['start','pause','resume','abort','reset'].includes(sub)) { demoSend({action: sub}); return; }
       if (['confirm','retry','skip'].includes(sub)) {
-        const step = S.steps.find(s => s.status === 'waiting' || s.status === 'failed');
-        if (!step) { ctx.err(`cob: no waiting/failed step to ${sub}`); return; }
-        send({action: sub, step_id: step.id});
-        ctx.out(`> ${sub} ${step.name}`);
-        return;
-      }
-      if (sub === 'reset') {
-        send({action: 'reset'});
-        ctx.out('\x1b[90mdemo reset — run is now idle\x1b[0m');
-        return;
+        const s = S.steps.find(x => x.status === 'waiting' || x.status === 'failed');
+        if (!s) return ctx.err(`cob: no waiting or failed step to ${sub}`);
+        demoSend({action: sub, step_id: s.id}); return;
       }
       if (sub === 'status') {
-        ctx.out(`run status: ${S.run.status}`);
-        ctx.out(`run #${S.run.run_no || '—'}  date ${S.run.date || '—'}  next ${S.run.next_date || '—'}`);
         const cur = S.steps.find(s => ['running','waiting'].includes(s.status));
-        ctx.out(`current: ${cur ? cur.name : '—'}`);
-        const done = S.steps.filter(s => ['success','skipped'].includes(s.status)).length;
-        ctx.out(`progress: ${done}/${S.steps.length}`);
-        return;
+        ctx.out(`status    ${S.run.status}`);
+        ctx.out(`run       #${S.run.run_no || '-'}  date ${S.run.date || '-'}  next ${S.run.next_date || '-'}`);
+        ctx.out(`current   ${cur ? cur.name : '-'}`);
+        ctx.out(`progress  ${S.steps.filter(s => DONE.includes(s.status)).length}/${S.steps.length}`); return;
       }
-      if (sub === 'logs' || sub === 'events') {
-        if (!S.events.length) { ctx.out('(no events yet)'); return; }
-        S.events.slice(-20).forEach(e => ctx.out(`${e.ts.toLocaleTimeString('en-GB')}  ${(e.status||'').padEnd(8)} ${e.name}${e.msg ? '  ' + e.msg : ''}`));
-        return;
-      }
-      if (sub === 'steps') {
-        S.steps.forEach(s => ctx.out(`${(ICON[s.status]||'○')} ${s.status.padEnd(8)} ${s.phase.padEnd(6)} ${s.name}`));
-        return;
+      if (sub === 'steps') { S.steps.forEach(s => ctx.out(`${s.status.padEnd(8)} ${s.phase.padEnd(6)} ${s.name}`)); return; }
+      if (sub === 'events') {
+        if (!S.events.length) return ctx.out('(no events yet)');
+        S.events.slice(-20).forEach(e => ctx.out(`${e.ts.toLocaleTimeString('en-GB')}  ${(e.status || '').padEnd(8)} ${e.name}${e.msg ? '  ' + e.msg : ''}`)); return;
       }
       if (sub === 'monitor') {
-        if (!S.agents || !S.agents.length) { ctx.out('(no agents reporting)'); return; }
-        S.agents.forEach(a => {
-          const w = Math.round(a.pct/5);
-          ctx.out(`${a.n.padEnd(24)} ${'█'.repeat(w)}${'░'.repeat(20-w)} ${String(a.pct).padStart(3)}%`);
-        });
-        return;
+        if (!S.agents.length) return ctx.out('(no agents reporting)');
+        S.agents.forEach(g => { const w = Math.round(g.pct / 5); ctx.out(`${g.n.padEnd(22)} ${'#'.repeat(w)}${'.'.repeat(20 - w)} ${String(g.pct).padStart(3)}%`); }); return;
       }
-      ctx.err(`cob: unknown subcommand '${sub}'`);
+      ctx.err(`cob: unknown subcommand '${sub}' (try: help)`);
     };
   }
 }
 
-const shell = new FakeShell({ write: s => term.write(s) });
+const shell = new Shell(s => term.write(s));
 term.onData(d => {
-  if (!DEMO && S.ws && S.ws.readyState === 1) S.ws.send(d);
-  else shell.input(d);
+  if (DEMO) shell.input(d);
+  else if (S.ws && S.ws.readyState === 1) S.ws.send(enc.encode(d));
 });
 
-/* ============================================================
-   Transport
-   ============================================================ */
-function send(o) {
-  if (DEMO) return demoSend(o);
-  if (S.ws && S.ws.readyState === 1) S.ws.send(JSON.stringify(o));
-}
+/* ================= transport ================= */
+function send(o) { if (DEMO) demoSend(o); else sendCtl(o); }
 function setConn(ok, txt) {
-  $('#conn').className = 'si ' + (ok ? 'ok' : 'er');
-  $('#conn').textContent = txt;
+  $('#conn').className = 'si ' + (ok ? 'ok' : 'er'); $('#conn').textContent = txt;
   $('#tdot').className = 'si ' + (ok ? 'ok' : 'er');
 }
 function connect() {
-  if (DEMO) { setConn(true, 'Demo data'); demoSeed(); return; }
+  if (DEMO) { setConn(true, 'Demo data'); $('#mode').textContent = 'local shell'; $('#reset').hidden = false; demoSeed(); return; }
+  $('#mode').textContent = 'pty over websocket';
   const ws = S.ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${WS_PATH}`);
   ws.binaryType = 'arraybuffer';
-  ws.onopen = () => { S.retry = 0; setConn(true, 'Live'); doFit(); };
+  ws.onopen = () => { S.retry = 0; setConn(true, 'Connected'); doFit(); };
   ws.onmessage = e => {
     if (e.data instanceof ArrayBuffer) { term.write(new Uint8Array(e.data)); return; }
     try { handle(JSON.parse(e.data)); } catch(_) {}
   };
-  ws.onclose = () => { setConn(false, 'Reconnecting'); setTimeout(connect, Math.min(1000 * 2 ** S.retry++, 15000)); };
+  ws.onclose = () => {
+    setConn(false, 'Reconnecting');
+    term.write('\r\n\x1b[33m[connection lost, retrying]\x1b[0m\r\n');
+    setTimeout(connect, Math.min(1000 * 2 ** S.retry++, 15000));
+  };
 }
 function handle(m) {
   if (m.type === 'snapshot') {
     S.run = m.run || S.run; S.steps = m.steps || []; S.logs = m.logs || [];
     S.t0 = S.run.started_at ? new Date(S.run.started_at) : null;
-    renderAll(); return;
+    return renderAll();
   }
   if (m.type === 'health') { S.health = m; return renderHealth(); }
   if (m.type === 'agents') { S.agents = m.agents; return renderMon(); }
   if (m.type === 'log') return pushLog(m);
-  if (m.type === 'pty') return term.write(m.data);
   if (m.type === 'step') {
     const s = S.steps.find(x => x.id === m.id); if (!s) return;
     if (m.status === 'running' && !s._t0) s._t0 = Date.now();
@@ -619,28 +666,20 @@ function handle(m) {
   }
 }
 
-/* ============================================================
-   Log routing → terminal
-   ============================================================ */
+/* run log lines are printed into the shell the way a person would see them.
+   in live mode the pty already carries that output, so nothing is mirrored */
 function formatLog(l) {
-  if (l.stream === 'cmd') return '\x1b[1;32m$\x1b[0m ' + l.line;
-  if (l.stream === 'system') {
-    const c = l.line.startsWith('▶') ? '\x1b[1;36m' : /✔|complete/i.test(l.line) ? '\x1b[32m' : '\x1b[36m';
-    return c + l.line + '\x1b[0m';
-  }
+  if (l.stream === 'cmd') return shell.prompt() + l.line;
+  if (l.stream === 'system') return (/complete/i.test(l.line) ? '\x1b[32m' : '\x1b[36m') + l.line + '\x1b[0m';
   if (l.stream === 'stderr') return '\x1b[31m' + l.line + '\x1b[0m';
   return l.line;
 }
 function pushLog(l) {
   S.logs.push(l); if (S.logs.length > MAX) S.logs.shift();
-  if (l.stream === 'system' || l.stream === 'stderr' || l.stream === 'cmd' || l.stream === 'stdout') {
-    shell.notify(formatLog(l));
-  }
+  if (DEMO) shell.notify(formatLog(l));
 }
 
-/* ============================================================
-   Render
-   ============================================================ */
+/* ================= render ================= */
 function renderHeader() {
   const r = S.run, st = r.status || 'idle', act = ['running','waiting','paused'].includes(st);
   const q = k => document.querySelector(`[data-act=${k}]`);
@@ -648,30 +687,29 @@ function renderHeader() {
   if (r.env) { $('#env').textContent = r.env; $('#env').className = 'badge ' + r.env; }
   if (r.date) $('#date').textContent = r.date;
   if (r.operator) $('#operator').textContent = r.operator;
-  $('#started').textContent = S.t0 ? S.t0.toLocaleTimeString('en-GB') : '—';
+  $('#started').textContent = S.t0 ? S.t0.toLocaleTimeString('en-GB') : '-';
   $('#ttitle').textContent = r.host ? `${r.user || 'live'}@${r.host}` : '';
   q('start').disabled = act;
-  q('pause').classList.toggle('hide', st === 'paused');
-  q('pause').disabled = !['running','waiting'].includes(st);
+  q('pause').classList.toggle('hide', st === 'paused'); q('pause').disabled = !['running','waiting'].includes(st);
   q('resume').classList.toggle('hide', st !== 'paused');
   q('abort').disabled = !act;
+  document.title = `${st} - COB ${r.date || ''}`;
 }
 function renderSteps() {
-  const n = S.steps.length, d = S.steps.filter(s => ['success','skipped'].includes(s.status)).length;
+  const n = S.steps.length, d = S.steps.filter(s => DONE.includes(s.status)).length;
   const run = S.steps.find(s => ['running','waiting'].includes(s.status));
-  $('#done').textContent = `${d} of ${n} completed`;
-  $('#cur').textContent = run ? run.name : '—';
+  $('#done').textContent = `${d} of ${n} steps`;
+  $('#cur').textContent = run ? run.name : '-';
   renderStats();
-  $('#phases').innerHTML = Object.entries(PH).map(([k, l]) => {
-    const a = S.steps.filter(s => s.phase === k), c = a.filter(s => ['success','skipped'].includes(s.status)).length;
-    const r = a.some(s => s.status === 'running');
-    return `<div><small><span>${l}</span><span>${c}/${a.length}</span></small><div class="meter"><i class="${r ? 'run' : ''}" style="width:${a.length ? c/a.length*100 : 0}%"></i></div></div>`;
-  }).join('');
+  $('#phases').innerHTML = S.steps.map((x, i) => `<i class="sg ${x.status}${i && x.phase !== S.steps[i-1].phase ? ' first' : ''}" title="${esc(x.name)}: ${x.status}"></i>`).join('');
   let h = '';
   for (const [k, label] of Object.entries(PH)) {
     const list = S.steps.filter(s => s.phase === k); if (!list.length) continue;
-    h += `<div class="ph">${label}</div>`;
-    for (const s of list) h += `<button class="st ${s.status} ${S.sel === s.id ? 'sel' : ''}" data-step="${s.id}"><span class="ic ${s.status}">${ICON[s.status] || '○'}</span><span class="nm">${esc(s.name)}${s.manual ? '<span class="tag">manual</span>' : ''}</span><span class="du">${s._d ? dur(s._d) : ''}</span></button>`;
+    h += `<div class="ph"><span>${label}</span><span>${list.filter(s => DONE.includes(s.status)).length}/${list.length}</span></div>`;
+    for (const s of list) {
+      const t = s._d ? dur(s._d) : s.typ && s.status === 'pending' ? '~' + dur(s.typ * 1000) : '';
+      h += `<button class="st ${s.status} ${S.sel === s.id ? 'sel' : ''}" data-step="${s.id}"><span class="mk ${s.status}"></span><span class="nm">${esc(s.name)}${s.manual ? '<span class="tag">manual</span>' : ''}</span><span class="du">${t}</span></button>`;
+    }
   }
   $('#steps').innerHTML = h || '<p style="color:var(--mu);text-align:center">No steps yet.</p>';
   const w = S.steps.find(s => s.status === 'waiting'), f = S.steps.find(s => s.status === 'failed'), c = w || f, b = $('#banner');
@@ -685,32 +723,30 @@ function renderSteps() {
 function renderDetail() {
   const s = S.steps.find(x => x.id === S.sel), d = $('#detail');
   d.classList.toggle('on', !!s); if (!s) return;
-  d.innerHTML = `<b>${esc(s.name)}</b><code class="term">$ ${esc(s.command || '(manual step)')}</code><dl><dt>Expected</dt><dd class="term">${esc(s.expected || '—')}</dd><dt>Actual</dt><dd class="term" style="${s.status === 'failed' ? 'color:var(--er)' : ''}">${esc(s.actual || '—')}</dd><dt>Result</dt><dd>${esc(s.message || s.status)}</dd></dl>${s.status === 'failed' ? '<div style="margin-top:10px;display:flex;gap:8px"><button class="btn sm p" data-do="retry">Retry</button><button class="btn sm" data-do="skip">Skip</button></div>' : ''}`;
+  d.innerHTML = `<b>${esc(s.name)}</b><code class="term">$ ${esc(s.command || '(manual step)')}</code><dl><dt>Expected</dt><dd class="term">${esc(s.expected || '-')}</dd><dt>Actual</dt><dd class="term" style="${s.status === 'failed' ? 'color:var(--er)' : ''}">${esc(s.actual || '-')}</dd><dt>Result</dt><dd>${esc(s.message || s.status)}</dd></dl>${s.status === 'failed' ? '<div style="margin-top:10px;display:flex;gap:8px"><button class="btn sm p" data-do="retry">Retry</button><button class="btn sm" data-do="skip">Skip</button></div>' : ''}`;
 }
 function renderEvents() {
-  $('#ev').innerHTML = S.events.slice().reverse().map(e => `<tr><td class="term">${e.ts.toLocaleTimeString('en-GB')}</td><td>${esc(e.name)}</td><td><span class="ic ${e.status}">${ICON[e.status] || ''}</span> ${e.status}</td><td>${e.d ? dur(e.d) : '—'}</td><td>${esc(e.msg)}</td></tr>`).join('')
-    || '<tr><td colspan="5" style="color:var(--mu);text-align:center">No events yet.</td></tr>';
+  const f = $('#evf').value, list = S.events.filter(e => !f || e.status === f).reverse();
+  $('#ev').innerHTML = list.map(e => `<tr><td class="term">${e.ts.toLocaleTimeString('en-GB')}</td><td>${esc(e.name)}</td><td><span class="si ${e.status === 'success' ? 'ok' : e.status === 'failed' ? 'er' : ''}">${e.status}</span></td><td>${e.d ? dur(e.d) : '-'}</td><td>${esc(e.msg)}</td></tr>`).join('')
+    || '<tr><td colspan="5" style="color:var(--mu);text-align:center;padding:20px">No events match.</td></tr>';
 }
 function renderAll() { renderHeader(); renderSteps(); renderDetail(); renderEvents(); renderHealth(); renderMon(); }
 function renderStats() {
-  const r = S.run, el = S.t0 ? Date.now() - S.t0 : 0, warn = (r.warn_h || 6) * 3600000;
-  const fin = ['done','aborted'].includes(r.status);
-  $('#wbar').style.width = Math.min(100, el / warn * 100) + '%';
-  $('#wbar').className = el > warn ? 'er' : '';
-  $('#wtxt').textContent = `Typical ${r.typical ? dur(r.typical) : '—'} · warns at ${r.warn_h || 6} h`;
-  const rem = S.steps.filter(s => !['success','skipped'].includes(s.status)).reduce((a, s) => a + (s.typ || 0), 0) * 1000;
+  const r = S.run, el = S.t0 ? Date.now() - S.t0 : 0, warn = (r.warn_h || 6) * 3600000, fin = ['done','aborted'].includes(r.status);
+  $('#elapsed').classList.toggle('over', el > warn);
+  $('#wtxt').textContent = `Typical ${r.typical ? dur(r.typical) : '-'}`;
+  const rem = S.steps.filter(s => !DONE.includes(s.status)).reduce((a, s) => a + (s.typ || 0), 0) * 1000;
   if (S.steps.length && !fin && rem && S.t0) {
     $('#eta').textContent = new Date(Date.now() + rem).toLocaleTimeString('en-GB', {hour:'2-digit', minute:'2-digit'});
     $('#etatxt').textContent = `in about ${dur(rem)}`;
   } else {
-    $('#eta').textContent = fin ? 'Finished' : '—';
+    $('#eta').textContent = fin ? 'Finished' : '-';
     $('#etatxt').textContent = S.t0 ? '' : 'Starts when you press Start';
   }
   const i = r.instance || {};
-  $('#inst').textContent = i.type || '—';
-  $('#instsub').textContent = i.was ? `resized from ${i.was}` : 'online size';
-  $('#nextdate').textContent = r.next_date || '—';
-  $('#runno').textContent = r.run_no ? '#' + r.run_no : '#—';
+  $('#inst').textContent = i.type || '-'; $('#instsub').textContent = i.was ? `resized from ${i.was}` : 'online size';
+  $('#nextdate').textContent = r.next_date || '-';
+  $('#runno').textContent = r.run_no ? '#' + r.run_no : '#-';
   $('#hostline').textContent = r.host ? `${r.user || 'live'}@${r.host}` : '';
 }
 function renderHealth() {
@@ -718,33 +754,31 @@ function renderHealth() {
   const st = v => `<span class="si ${/running|ok/i.test(v) ? 'ok' : ''}">${esc(v)}</span>`;
   let html = `<div><small>SSH</small><span class="si ${h.ssh ? 'ok' : 'er'}">${h.ssh ? 'Reachable' : 'Unreachable'}</span></div><div><small>jBoss</small>${st(h.jboss)}</div><div><small>TSM</small>${st(h.tsm)}</div>`;
   for (const [m, d] of Object.entries(h.disks || {})) {
-    const ok = d.free >= d.min, pct = Math.min(100, d.free / (d.min * 3) * 100);
-    html += `<div><small class="term">${esc(m)} free</small><span class="si ${ok ? 'ok' : 'er'}">${d.free} GB</span> <span class="sub" style="display:inline">min ${d.min} GB</span><div class="meter"><i class="${ok ? '' : 'er'}" style="width:${pct}%"></i></div></div>`;
+    const ok = d.free >= d.min;
+    html += `<div><small>Free space on ${esc(m)}</small><span class="si ${ok ? 'ok' : 'er'}">${d.free} GB</span><span class="sub">minimum ${d.min} GB</span></div>`;
   }
   $('#health').innerHTML = html;
 }
 function renderMon() {
-  const a = S.agents || [];
-  $('#mon').innerHTML = a.map(x => `<tr><td class="term">${esc(x.n)}</td><td>${x.ag}</td><td><div class="meter" style="width:14rem"><i class="${x.pct > 0 && x.pct < 100 ? 'run' : ''}" style="width:${x.pct}%"></i></div></td><td>${x.pct}%</td><td>${x.pct >= 100 ? '<span class="si ok">Done</span>' : x.pct ? '<span class="si">Running</span>' : '<span class="si">Queued</span>'}</td></tr>`).join('')
-    || '<tr><td colspan="5" style="color:var(--mu);text-align:center">No batch jobs reported yet.</td></tr>';
+  $('#mon').innerHTML = S.agents.map(x => `<tr><td class="term">${esc(x.n)}</td><td>${x.ag}</td><td><div class="meter" style="width:14rem"><i class="${x.pct > 0 && x.pct < 100 ? 'run' : ''}" style="width:${x.pct}%"></i></div></td><td>${x.pct}%</td><td>${x.pct >= 100 ? '<span class="si ok">Done</span>' : x.pct ? '<span class="si">Running</span>' : '<span class="si">Queued</span>'}</td></tr>`).join('')
+    || '<tr><td colspan="5" style="color:var(--mu);text-align:center;padding:20px">No batch jobs reported yet.</td></tr>';
 }
 setInterval(renderStats, 1000);
+setInterval(() => {
+  if (!S.t0 || ['done','aborted','idle'].includes(S.run.status)) return;
+  const s = Math.floor((Date.now() - S.t0) / 1000), p = n => String(n).padStart(2, '0');
+  $('#elapsed').textContent = `${p(s / 3600 | 0)}:${p(s % 3600 / 60 | 0)}:${p(s % 60)}`;
+}, 1000);
 
-/* ============================================================
-   Wiring
-   ============================================================ */
+/* ================= wiring ================= */
 document.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
   if (b.dataset.act === 'abort' && !confirm('Abort the COB run? Services may be left stopped.')) return;
   send({action: b.dataset.act});
 });
-$('#steps').onclick = e => {
-  const b = e.target.closest('[data-step]'); if (!b) return;
-  S.sel = b.dataset.step; renderSteps(); renderDetail();
-};
-$('#detail').onclick = e => {
-  const b = e.target.closest('[data-do]');
-  if (b) send({action: b.dataset.do, step_id: S.sel});
-};
+$('#reset').onclick = () => demoSend({action:'reset'});
+$('#steps').onclick = e => { const b = e.target.closest('[data-step]'); if (!b) return; S.sel = b.dataset.step; renderSteps(); renderDetail(); };
+$('#detail').onclick = e => { const b = e.target.closest('[data-do]'); if (b) send({action: b.dataset.do, step_id: S.sel}); };
+$('#evf').onchange = renderEvents;
 $('#tabs').onclick = e => {
   const b = e.target.closest('[data-tab]'); if (!b) return;
   const k = b.dataset.tab;
@@ -754,59 +788,46 @@ $('#tabs').onclick = e => {
   $('#evw').style.display = k === 'ev' ? 'block' : 'none';
   if (k === 'term') { doFit(); term.focus(); }
 };
-$('#q').onkeydown = e => {
-  if (e.key === 'Enter') e.shiftKey ? search.findPrevious(e.target.value) : search.findNext(e.target.value);
-};
+$('#q').onkeydown = e => { if (e.key === 'Enter') e.shiftKey ? search.findPrevious(e.target.value) : search.findNext(e.target.value); };
+$('#qn').onclick = () => search.findNext($('#q').value);
+$('#qp').onclick = () => search.findPrevious($('#q').value);
 $('#fm').onclick = () => { term.options.fontSize = Math.max(10, term.options.fontSize - 1); doFit(); };
 $('#fp').onclick = () => { term.options.fontSize = Math.min(22, term.options.fontSize + 1); doFit(); };
+function termText() {
+  const buf = term.buffer.active, out = [];
+  for (let i = 0; i < buf.length; i++) { const l = buf.getLine(i); if (l) out.push(l.translateToString(true)); }
+  while (out.length && !out[out.length - 1]) out.pop();
+  return out.join('\n');
+}
 $('#cp').onclick = async () => {
-  term.selectAll();
-  const sel = term.getSelection();
-  try { await navigator.clipboard.writeText(sel); $('#cp').textContent = 'Copied'; }
-  catch(_) { $('#cp').textContent = 'Failed'; }
-  term.clearSelection();
-  setTimeout(() => $('#cp').textContent = 'Copy', 1200);
+  const ok = await copyText(term.hasSelection() ? term.getSelection() : termText());
+  $('#cp').textContent = ok ? 'Copied' : 'Copy failed'; setTimeout(() => $('#cp').textContent = 'Copy', 1200);
 };
 $('#dl').onclick = () => {
-  const buf = term.buffer.active, lines = [];
-  for (let i = 0; i < buf.length; i++) {
-    const line = buf.getLine(i);
-    if (line) lines.push(line.translateToString(true));
-  }
-  const blob = new Blob([lines.join('\n')], {type:'text/plain'});
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `cob-terminal-${Date.now()}.log`;
-  a.click(); URL.revokeObjectURL(a.href);
+  a.href = URL.createObjectURL(new Blob([termText()], {type:'text/plain'}));
+  a.download = `cob-terminal-${S.run.date || 'run'}.log`; a.click(); URL.revokeObjectURL(a.href);
 };
 $('#clr').onclick = () => {
-  term.write('\x1b[2J\x1b[H');
-  shell.buffer = ''; shell.cursor = 0; shell.state = 'line';
-  shell.fgProc = null; shell.drawPrompt();
+  if (DEMO) { term.write('\x1b[2J\x1b[3J\x1b[H'); shell.drawPrompt(); }
+  else { term.clear(); if (S.ws && S.ws.readyState === 1) S.ws.send(enc.encode('\x0c')); }
+  term.focus();
 };
 $('#fs').onclick = () => {
   const f = $('#panel').classList.toggle('full');
   $('#fs').textContent = f ? 'Exit fullscreen' : 'Fullscreen';
-  setTimeout(doFit, 50);
+  setTimeout(() => { doFit(); term.focus(); }, 50);
 };
-document.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && $('#panel').classList.contains('full')) $('#fs').click();
-});
-setInterval(() => {
-  if (!S.t0 || ['done','aborted','idle'].includes(S.run.status)) return;
-  const s = Math.floor((Date.now() - S.t0) / 1000), p = n => String(n).padStart(2, '0');
-  $('#elapsed').textContent = `${p(s / 3600 | 0)}:${p(s % 3600 / 60 | 0)}:${p(s % 60)}`;
-}, 1000);
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#panel').classList.contains('full')) $('#fs').click(); });
 
-/* ============================================================
-   Demo simulation
-   ============================================================ */
-let dT = null, dI = 0, dPaused = false;
+/* ================= demo run (browser only) ================= */
+let dT = null, dI = 0, dPaused = false, dLive = null;
+const BACKUP = '/t24/bnk/backup/eod_20261019.tar';
 const DS = [
-  ['pre','Check disk space','df -h','/t24 avail ≥ 65G',['Filesystem      Size  Used Avail Use% Mounted on','/dev/xvda1       30G   12G   18G  40% /','/dev/xvdf       500G  288G  212G  58% /t24']],
+  ['pre','Check disk space','df -h','/t24 avail >= 65G',['Filesystem      Size  Used Avail Use% Mounted on','/dev/xvda1       30G   12G   18G  40% /','/dev/xvdf       500G  288G  212G  58% /t24']],
   ['pre','Stop jBoss','sudo /sbin/service jboss stop','Stopping jboss',['Stopping jboss:                          [  OK  ]']],
   ['pre','Stop all T24 services','SSTOP','all STOP',['TSA.SERVICE  BNK/TSM       STOP','all services STOP']],
-  ['batch','Change AWS instance → COB type','','',[],true],
+  ['batch','Change AWS instance to COB type','','',[],true],
   ['batch','EOD backup','eodbackup','complete',['Writing /t24/bnk/backup/eod_20261019.tar ...','backup complete']],
   ['batch','Start COB','START.TSM','COB started',['Starting TSM ...','COB started']],
   ['batch','Monitor COB','COB.MONITOR','all % = 0',['AGENT  DONE%','EOD.A    100%','EOD.B    100%','all % = 0']],
@@ -815,123 +836,57 @@ const DS = [
 ];
 const dlog = (id, stream, line) => handle({type:'log', ts:new Date().toISOString(), step_id:id, stream, line});
 function demoInit() {
-  dPaused = false;
-  S.steps = DS.map((d,i) => ({
-    id:'s'+i, phase:d[0], name:d[1], command:d[2], expected:d[3], out:d[4], manual:!!d[5],
-    status:'pending', actual:'', typ:[5,40,120,600,1500,60,9000,60,180][i]
-  }));
-  S.run = {
-    status:'idle', env:'live', date:'2026-10-19', next_date:'2026-10-20',
-    run_no:412, operator:'Clyven', user:'live', host:'mw.vft24.org',
-    instance:{type:'m4.4xlarge'}, typical:15120000, warn_h:6
-  };
+  dPaused = false; delete FILES[BACKUP];
+  S.steps = DS.map((d, i) => ({id:'s'+i, phase:d[0], name:d[1], command:d[2], expected:d[3], out:d[4], manual:!!d[5], status:'pending', actual:'', typ:[5,40,120,600,1500,60,9000,60,180][i]}));
+  S.run = {status:'idle', env:'live', date:'2026-10-19', next_date:'2026-10-20', run_no:412, operator:'Clyven', user:'live', host:'mw.vft24.org', instance:{type:'m4.4xlarge'}, typical:15120000, warn_h:6};
   dI = 0; S.events = []; S.logs = []; S.sel = null;
-  S.health = {ssh:true, jboss:'running', tsm:'stopped',
-    disks:{'/':{free:18,min:1.5}, '/t24':{free:212,min:65}}};
-  S.agents = [
-    ['EOD.LOAD.FILE',12],['EOD.CAPITALISE.INT',8],['EOD.ACCRUAL',6],
-    ['EOD.STMT.ENTRY',10],['EOD.CATEGORY.ENTRY',4],['EOD.REPORT.GEN',5]
-  ].map(a => ({n:a[0], ag:a[1], pct:0}));
+  S.health = {ssh:true, jboss:'running', tsm:'stopped', disks:{'/':{free:18,min:1.5}, '/t24':{free:212,min:65}}};
+  S.agents = [['EOD.LOAD.FILE',12],['EOD.CAPITALISE.INT',8],['EOD.ACCRUAL',6],['EOD.STMT.ENTRY',10],['EOD.CATEGORY.ENTRY',4],['EOD.REPORT.GEN',5]].map(a => ({n:a[0], ag:a[1], pct:0}));
   renderAll();
 }
 function demoNext() {
   if (dPaused) { dT = setTimeout(demoNext, 300); return; }
-  if (dI >= S.steps.length) {
-    handle({type:'run', status:'done'});
-    dlog(null,'system','COB complete ✔');
-    return;
-  }
+  if (dI >= S.steps.length) { handle({type:'run', status:'done'}); dlog(null, 'system', 'COB complete'); return; }
   const s = S.steps[dI];
   handle({type:'step', id:s.id, status:'running'});
-  dlog(s.id,'system','▶ ' + s.name);
+  dlog(s.id, 'system', '>> ' + s.name);
   if (s.manual) {
     handle({type:'step', id:s.id, status:'waiting', message:'Change the instance type in AWS, then confirm.'});
-    handle({type:'run', status:'waiting'});
-    return;
+    handle({type:'run', status:'waiting'}); return;
   }
-  dlog(s.id,'cmd',s.command);
+  dlog(s.id, 'cmd', s.command);
   let k = 0;
   const tick = () => {
     if (dPaused) { dT = setTimeout(tick, 300); return; }
     if (s.name === 'Monitor COB' && S.agents.some(a => a.pct < 100)) { dT = setTimeout(tick, 800); return; }
-    if (k < s.out.length) { dlog(s.id,'stdout',s.out[k++]); dT = setTimeout(tick, 350); }
-    else {
-      handle({type:'step', id:s.id, status:'success', actual:s.out[s.out.length-1] || '', message:'matched expected output'});
-      dI++; dT = setTimeout(demoNext, 400);
-    }
+    if (k < s.out.length) { dlog(s.id, 'stdout', s.out[k++]); dT = setTimeout(tick, 350); return; }
+    if (s.name === 'EOD backup') FILES[BACKUP] = '[binary data]\n';
+    handle({type:'step', id:s.id, status:'success', actual:s.out[s.out.length - 1] || '', message:'matched expected output'});
+    dI++; dT = setTimeout(demoNext, 400);
   };
   dT = setTimeout(tick, 500);
 }
 function demoSend(o) {
-  if (o.action === 'start') {
-    clearTimeout(dT);
-    demoInit();
-    S.t0 = new Date();
-    handle({type:'run', status:'running'});
-    shell.notify('\x1b[90m[demo started]\x1b[0m');
-    demoNext();
-    return;
+  const a = o.action;
+  if (a === 'start') { clearTimeout(dT); demoInit(); S.t0 = new Date(); handle({type:'run', status:'running'}); demoLive(); return demoNext(); }
+  if (a === 'reset') { clearTimeout(dT); S.t0 = null; demoInit(); demoLive(); shell.notify('\x1b[90m[demo reset, run is idle]\x1b[0m'); return; }
+  if (a === 'pause') { if (!['running','waiting'].includes(S.run.status)) return; dPaused = true; return handle({type:'run', status:'paused'}); }
+  if (a === 'resume') { if (S.run.status !== 'paused') return; dPaused = false; return handle({type:'run', status:'running'}); }
+  if (a === 'abort') { clearTimeout(dT); dPaused = false; handle({type:'run', status:'aborted'}); return dlog(null, 'stderr', 'run aborted by operator'); }
+  const s = S.steps.find(x => x.id === o.step_id) || (a === 'confirm' ? S.steps[dI] : S.steps.find(x => x.status === 'failed'));
+  if (!s) return;
+  dPaused = false;
+  if (a === 'confirm') {
+    if (s.status !== 'waiting') return;
+    handle({type:'step', id:s.id, status:'success', message:'confirmed by operator'}); handle({type:'run', status:'running'});
+    dI = S.steps.indexOf(s) + 1; return demoNext();
   }
-  if (o.action === 'reset') {
-    clearTimeout(dT);
-    dPaused = false;
-    S.t0 = null;
-    demoInit();
-    return;
+  if (a === 'retry') {
+    handle({type:'step', id:s.id, status:'running'}); dlog(s.id, 'system', '>> retry ' + s.name);
+    return setTimeout(() => { handle({type:'step', id:s.id, status:'success', actual:s.out[s.out.length - 1] || '', message:'retry succeeded'}); dI = S.steps.indexOf(s) + 1; demoNext(); }, 800);
   }
-  if (o.action === 'pause') {
-    if (!['running','waiting'].includes(S.run.status)) return;
-    dPaused = true;
-    handle({type:'run', status:'paused'});
-    return;
-  }
-  if (o.action === 'resume') {
-    if (S.run.status !== 'paused') return;
-    dPaused = false;
-    handle({type:'run', status:'running'});
-    return;
-  }
-  if (o.action === 'abort') {
-    clearTimeout(dT);
-    dPaused = false;
-    handle({type:'run', status:'aborted'});
-    dlog(null,'stderr','run aborted by operator');
-    return;
-  }
-  if (o.action === 'confirm') {
-    const s = S.steps.find(x => x.id === o.step_id) || S.steps[dI];
-    if (!s || s.status !== 'waiting') return;
-    dPaused = false;
-    handle({type:'step', id:s.id, status:'success', message:'confirmed by operator'});
-    handle({type:'run', status:'running'});
-    dI = S.steps.indexOf(s) + 1;
-    demoNext();
-    return;
-  }
-  if (o.action === 'retry') {
-    const s = S.steps.find(x => x.id === o.step_id) || S.steps.find(x => x.status === 'failed');
-    if (!s) return;
-    dPaused = false;
-    handle({type:'step', id:s.id, status:'running'});
-    dlog(s.id,'system','↻ retry ' + s.name);
-    setTimeout(() => {
-      handle({type:'step', id:s.id, status:'success', actual:s.out[s.out.length-1] || '', message:'retry succeeded'});
-      dI = S.steps.indexOf(s) + 1;
-      demoNext();
-    }, 800);
-    return;
-  }
-  if (o.action === 'skip') {
-    const s = S.steps.find(x => x.id === o.step_id) || S.steps.find(x => x.status === 'failed');
-    if (!s) return;
-    dPaused = false;
-    handle({type:'step', id:s.id, status:'skipped', message:'skipped by operator'});
-    dI = S.steps.indexOf(s) + 1;
-    demoNext();
-    return;
-  }
+  if (a === 'skip') { handle({type:'step', id:s.id, status:'skipped', message:'skipped by operator'}); dI = S.steps.indexOf(s) + 1; demoNext(); }
 }
-let dLive = null;
 function demoLive() {
   if (dLive) return;
   dLive = setInterval(() => {
@@ -939,14 +894,13 @@ function demoLive() {
     d.free = Math.max(80, Math.min(230, d.free + Math.round(Math.random() * 4 - 2 - (bk ? 6 : 0))));
     if (!['idle','aborted','done'].includes(S.run.status)) {
       S.health.tsm = dI >= 5 && dI < 8 ? 'running' : 'stopped';
-      S.health.jboss = dI >= 9 ? 'running' : 'stopped';
+      S.health.jboss = dI >= 8 ? 'running' : 'stopped';
     }
-    if (dI === 6 && S.run.status === 'running' && !dPaused) {
-      S.agents.forEach(a => { if (a.pct < 100) a.pct = Math.min(100, a.pct + Math.round(2 + Math.random() * 10)); });
-    }
+    if (dI === 6 && S.run.status === 'running' && !dPaused) S.agents.forEach(a => { if (a.pct < 100) a.pct = Math.min(100, a.pct + Math.round(2 + Math.random() * 10)); });
     renderHealth(); renderMon();
   }, 900);
 }
+/* start the demo 14 minutes into a run: first four steps done, backup about to begin */
 function demoSeed() {
   demoInit();
   S.t0 = new Date(Date.now() - 14 * 60000);
@@ -954,42 +908,31 @@ function demoSeed() {
   S.run.instance = {type:'c4.8xlarge', was:'m4.4xlarge'};
   let t = +S.t0; const secs = [5, 41, 118, 612];
   for (let i = 0; i < 4; i++) {
-    const s = S.steps[i];
-    const L = (stream, line) => S.logs.push({ts:new Date(t).toISOString(), step_id:s.id, stream, line});
-    L('system', '▶ ' + s.name);
-    if (s.command) L('cmd', s.command);
-    s.out.forEach(x => L('stdout', x));
-    Object.assign(s, {status:'success', _d:secs[i]*1000, actual:s.out[s.out.length-1] || '', message: i===3?'confirmed by operator':'matched expected output'});
+    const s = S.steps[i], L = (stream, line) => S.logs.push({ts:new Date(t).toISOString(), step_id:s.id, stream, line});
+    L('system', '>> ' + s.name); if (s.command) L('cmd', s.command); s.out.forEach(x => L('stdout', x));
+    Object.assign(s, {status:'success', _d:secs[i] * 1000, actual:s.out[s.out.length - 1] || '', message:i === 3 ? 'confirmed by operator' : 'matched expected output'});
     S.events.push({ts:new Date(t), name:s.name, status:'success', d:s._d, msg:s.message});
     t += secs[i] * 1000;
   }
-  dI = 4;
-  renderAll();
-  demoLive();
-  shell.notify('\x1b[90m[demo seeded mid-run — 14 min elapsed, step 4 starting]\x1b[0m');
-  demoNext();
+  dI = 4; renderAll(); demoLive();
 }
 
-/* ============================================================
-   Boot
-   ============================================================ */
-function bootShell() {
-  term.write('\x1b[2J\x1b[H');
-  term.write('\x1b[36mCOB terminal — demo shell\x1b[0m\r\n');
-  term.write('\x1b[90mType "help" for commands. Tab completes · ↑↓ history · Ctrl+C cancels · Ctrl+L clears.\x1b[0m\r\n');
-  term.write('\x1b[90mTry: help · cob status · cob monitor · cob reset · top · ssh · ping\x1b[0m\r\n');
-  term.write('\r\n');
-  shell.drawPrompt();
-}
-
+/* ================= boot ================= */
 try {
-  bootShell();
+  term.write('\x1b[36mCOB terminal\x1b[0m\r\n');
+  term.write('\x1b[90m' + (DEMO ? 'Local demo shell. Type "help" for commands.' : 'Connecting to the T24 server...') + '\x1b[0m\r\n\r\n');
   doFit();
   connect();
+  if (DEMO) {
+    S.logs.forEach(l => term.write(formatLog(l).replace(/\r?\n/g, '\r\n') + '\r\n'));
+    shell.drawPrompt();
+    demoNext();
+  }
   term.focus();
 } catch (e) {
   console.error(e);
   term.write('\x1b[31mfatal: ' + (e && e.message ? e.message : e) + '\x1b[0m\r\n');
 }
+};
 </script>
 {% endblock %}
