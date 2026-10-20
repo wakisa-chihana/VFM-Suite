@@ -70,6 +70,8 @@ class ServerConnectionConfigurationTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Server connection")
+        self.assertContains(response, "Not monitored")
+        self.assertNotContains(response, "/ws/cob/status/")
         self.assertContains(response, "SSH port")
         self.assertNotContains(response, "Host</label>")
         self.assertEqual(response.context["config"], config)

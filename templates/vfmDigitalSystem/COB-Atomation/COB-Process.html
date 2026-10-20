@@ -220,12 +220,21 @@ window.__cobMain = function () {
 /* ------------------------------------------------------------------
    The terminal displays output from saved COB steps. It does not accept
    arbitrary shell input.
+
+   It is drawn like a real SSH session (PuTTY / MobaXterm style):
+     - a banner naming the actual server (user@host)
+     - a shell prompt, user@host:~$
+     - each COB command appears typed after the prompt, followed by its output
+     - a fresh prompt returns when a step finishes
+   Saved logs are replayed on every connect / reconnect so a page reload
+   mid-run never leaves the terminal empty.
    ------------------------------------------------------------------ */
 
 const $ = s => document.querySelector(s), ROOT = $('#cob');
 const WS_PATH = JSON.parse($('#ws-path').textContent);
 const MAX = 5000;
-const S = {run:{status:'idle'}, steps:[], logs:[], events:[], sel:null, t0:null, ws:null, retry:0, agents:[], health:null};
+/* conn: host / user from the "connection" message (if the server sends them); idle: a prompt is waiting at the end of the terminal */
+const S = {run:{status:'idle'}, steps:[], logs:[], events:[], sel:null, t0:null, ws:null, retry:0, agents:[], health:null, conn:{}, idle:false};
 const PH = {pre:'Before COB', batch:'During COB', post:'After COB'};
 const DONE = ['success','skipped'];
 const esc = t => String(t ?? '').replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
@@ -244,10 +253,17 @@ if ($('#theme')) $('#theme').onclick = () => setTheme(ROOT.dataset.theme === 'da
 class StubTerm {
   constructor() { this.cols = 100; this.rows = 30; this.options = {fontSize:13}; this.isStub = true; this.buffer = {active:{length:0}}; }
   loadAddon() {} onData() {} attachCustomKeyEventHandler() {} focus() {} hasSelection() { return false; } getSelection() { return ''; } clearSelection() {} clear() { this.pre.textContent = ''; }
+  reset() { this.pre.textContent = ''; this.write(StubTerm.NOTICE); }
   open(el) { this.pre = document.createElement('pre'); this.pre.className = 'term'; this.pre.style.cssText = 'margin:0;padding:10px;color:#d7dde4;height:100%;overflow:auto;white-space:pre-wrap;font-size:13px'; el.appendChild(this.pre);
-    this.write('Terminal library could not be loaded (network or CSP blocked). Showing a read-only log.\r\nPut xterm files in static/vendor/xterm/ to fix this.\r\n\r\n'); }
-  write(s) { if (typeof s !== 'string') return; this.pre.textContent += s.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '').replace(/\r\n/g, '\n').replace(/\r/g, ''); this.pre.scrollTop = this.pre.scrollHeight; }
+    this.write(StubTerm.NOTICE); }
+  write(s) {
+    if (typeof s !== 'string') return;
+    /* "erase the current line" (used to remove a waiting prompt) */
+    if (s.startsWith('\r\x1b[2K')) { this.pre.textContent = this.pre.textContent.replace(/[^\n]*$/, ''); s = s.slice(5); }
+    this.pre.textContent += s.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '').replace(/\r\n/g, '\n').replace(/\r/g, ''); this.pre.scrollTop = this.pre.scrollHeight;
+  }
 }
+StubTerm.NOTICE = 'Terminal library could not be loaded (network or CSP blocked). Showing a read-only log.\r\nPut xterm files in static/vendor/xterm/ to fix this.\r\n\r\n';
 const NOX = !!window.__noXterm;
 const term = NOX ? new StubTerm() : new Terminal({
   cursorBlink: true, disableStdin: true, fontSize: 13, scrollback: MAX, convertEol: false, allowProposedApi: true,
@@ -281,41 +297,97 @@ function setConn(ok, txt) {
   $('#tdot').className = 'si ' + (ok ? 'ok' : 'er');
   renderHeader();
 }
+
+/* ================= terminal session: banner, prompt, typed commands ================= */
+const clean = t => String(t ?? '').replace(/[\x00-\x1f\x7f]/g, '');
+/* user@host of the real server; empty until the server has told us the host */
+function serverId() {
+  const r = S.run, c = S.conn, host = clean(r.host || c.host);
+  return host ? `${clean(r.user || c.user) || 'live'}@${host}` : '';
+}
+function promptText() {
+  return `\x1b[1;32m${serverId() || 'live@server'}\x1b[0m:\x1b[1;34m${clean(S.run.cwd) || '~'}\x1b[0m$ `;
+}
+/* write output; a prompt that is waiting at the end of the terminal is erased first */
+function out(s) {
+  if (S.idle) { term.write('\r\x1b[2K'); S.idle = false; }
+  term.write(s);
+}
+function showIdlePrompt() {
+  if (S.idle || !connectionReady) return;
+  term.write(promptText()); S.idle = true;
+}
+/* bring the prompt back once nothing is running */
+function settleTerm() {
+  if (!S.steps.some(x => x.status === 'running')) showIdlePrompt();
+}
+function formatLog(l) {
+  if (l.stream === 'cmd') return l.line;
+  if (l.stream === 'system') return (/complete/i.test(l.line) ? '\x1b[32m' : '\x1b[36m') + l.line + '\x1b[0m';
+  if (l.stream === 'stderr') return '\x1b[31m' + l.line + '\x1b[0m';
+  return l.line;
+}
+function writeLog(l) {
+  const line = String(l.line ?? '');
+  if (l.stream === 'cmd') {
+    /* the command is "typed" after the prompt, like in PuTTY or MobaXterm */
+    if (!S.idle) term.write(promptText());
+    S.idle = false;
+    term.write(line.replace(/\r?\n/g, '\r\n') + '\r\n');
+    return;
+  }
+  out(formatLog({stream: l.stream, line}).replace(/\r?\n/g, '\r\n'));
+  if (!/\r?\n$/.test(line)) term.write('\r\n');
+}
+/* full redraw: banner, then every saved log line, then the prompt */
+function redrawTerm() {
+  term.reset(); S.idle = false;
+  const id = serverId() || 'the configured T24 server';
+  term.write('\x1b[36mCOB process terminal\x1b[0m\r\n');
+  term.write(connectionReady
+    ? `\x1b[90mConnected to ${id} via SSH\x1b[0m\r\n\r\n`
+    : `\x1b[90mConnecting to ${id}...\x1b[0m\r\n\r\n`);
+  S.logs.slice(-MAX).forEach(writeLog);
+  settleTerm();
+}
+
 function connect() {
   $('#mode').textContent = 'saved COB steps';
   const ws = S.ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${WS_PATH}`);
   ws.onopen = () => { S.retry = 0; setConn(false, 'Connecting to SSH'); doFit(); };
   ws.onmessage = e => {
     try { handle(JSON.parse(e.data)); }
-    catch(_) { term.write('\r\n\x1b[31m[received an invalid server message]\x1b[0m\r\n'); }
+    catch(_) { out('\r\n\x1b[31m[received an invalid server message]\x1b[0m\r\n'); }
   };
   ws.onclose = e => {
     setConn(false, e.code === 4401 || e.code === 4403 ? 'Not authorized' : 'Disconnected');
     if (e.code !== 4401 && e.code !== 4403 && e.code !== 4400) {
-      term.write('\r\n\x1b[33m[connection lost, retrying]\x1b[0m\r\n');
+      out('\r\n\x1b[33m[connection lost, retrying]\x1b[0m\r\n');
       setTimeout(connect, Math.min(1000 * 2 ** S.retry++, 15000));
     }
   };
 }
 function handle(m) {
   if (m.type === 'connection') {
+    const was = connectionReady;
+    S.conn = {host: m.host, user: m.user};
     setConn(m.ok, m.message);
     S.health = {ssh: m.ok, jboss: 'Not monitored', tsm: 'Not monitored', disks: {}};
     renderHealth();
-    if (!m.ok) term.write(`\r\n\x1b[31m${m.message}\x1b[0m\r\n`);
+    if (m.ok) { if (!was) redrawTerm(); }
+    else out(`\r\n\x1b[31m${m.message}\x1b[0m\r\n`);
     return;
   }
   if (m.type === 'error') {
-    term.write(`\r\n\x1b[31m${m.message}\x1b[0m\r\n`);
+    out(`\r\n\x1b[31m${m.message}\x1b[0m\r\n`);
     return;
   }
   if (m.type === 'snapshot') {
-    if (m.run && m.run.status === 'running') {
-      S.logs = []; S.events = []; term.clear();
-    }
+    if (m.run && m.run.status === 'running') S.events = [];
     S.run = m.run || S.run; S.steps = m.steps || []; S.logs = m.logs || [];
     S.t0 = S.run.started_at ? new Date(S.run.started_at) : null;
-    return renderAll();
+    renderAll();
+    return redrawTerm();
   }
   if (m.type === 'health') { S.health = m; return renderHealth(); }
   if (m.type === 'agents') { S.agents = m.agents; return renderMon(); }
@@ -326,25 +398,21 @@ function handle(m) {
     if (['success','failed','skipped'].includes(m.status) && s._t0) s._d = Date.now() - s._t0;
     Object.assign(s, m);
     S.events.push({ts:new Date(), name:s.name, status:s.status, d:s._d, msg:m.message || ''});
-    renderSteps(); renderDetail(); renderEvents(); return;
+    renderSteps(); renderDetail(); renderEvents();
+    if (['success','failed','skipped'].includes(m.status)) settleTerm();
+    return;
   }
   if (m.type === 'run') {
     S.run.status = m.status;
     if (m.status === 'running' && !S.t0) S.t0 = new Date();
     renderHeader(); renderSteps();
+    if (m.status !== 'running') settleTerm();
   }
 }
 
-function formatLog(l) {
-  if (l.stream === 'cmd') return `\x1b[1;32m$ \x1b[0m${l.line}`;
-  if (l.stream === 'system') return (/complete/i.test(l.line) ? '\x1b[32m' : '\x1b[36m') + l.line + '\x1b[0m';
-  if (l.stream === 'stderr') return '\x1b[31m' + l.line + '\x1b[0m';
-  return l.line;
-}
 function pushLog(l) {
   S.logs.push(l); if (S.logs.length > MAX) S.logs.shift();
-  term.write(formatLog(l).replace(/\r?\n/g, '\r\n'));
-  if (!/\r?\n$/.test(l.line || '')) term.write('\r\n');
+  writeLog(l);
 }
 
 /* ================= render ================= */
@@ -485,7 +553,10 @@ $('#dl').onclick = () => {
   a.download = `cob-terminal-${S.run.date || 'run'}.log`; a.click(); URL.revokeObjectURL(a.href);
 };
 $('#clr').onclick = () => {
-  term.clear();
+  /* like typing "clear": wipe the screen and show a fresh prompt */
+  S.logs = [];
+  term.reset(); S.idle = false;
+  settleTerm();
   term.focus();
 };
 $('#fs').onclick = () => {
@@ -497,9 +568,8 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#panel'
 
 /* ================= boot ================= */
 try {
-  term.write('\x1b[36mCOB process terminal\x1b[0m\r\n');
-  term.write('\x1b[90mConnecting to the configured T24 server...\x1b[0m\r\n\r\n');
   doFit();
+  redrawTerm();   /* banner + "Connecting to ..." until the server answers */
   connect();
   term.focus();
 } catch (e) {

@@ -641,14 +641,11 @@
 templates/cob/config.html — COB configuration (AWS Cloudscape-style console)
 context:
 config -> dict rendered via json_script (shape = DEFAULTS below; missing keys filled per group)
-ws_path -> e.g. "/ws/cob/status/" run_url -> link back to the run page
+run_url -> link back to the run page
 configuration_save_url saves the full per-environment configuration; connection_test_url tests SSH.
 SSH identity and credentials are read from T24_COB_* environment variables, never from this page.
-ws -> browser: {type:"health", ssh:true, jboss:"stopped|running", tsm:"running|stopped",
-disks:{"/":{free:18,min:1.5},"/t24":{free:212,min:65}}}
 {% endcomment %}
 {{ config|json_script:"cfg-data" }}
-{{ ws_path|default:"/ws/cob/status/"|json_script:"ws-path" }}
 {{ configuration_profiles|default:"{}"|json_script:"configuration-profiles" }}
 {{ configuration_save_url|json_script:"configuration-save-url" }}
 {{ connection_test_url|json_script:"connection-test-url" }}
@@ -674,13 +671,12 @@ disks:{"/":{free:18,min:1.5},"/t24":{free:212,min:65}}}
         <header>
           <div>
             <h2>Server status</h2>
-            <p>Live readings from the T24 server.</p>
+            <p>Server health monitoring is not configured.</p>
           </div>
-          <span class="acts"><span class="si" id="wsstate">Connecting</span></span>
+          <span class="acts"><span class="si">Not monitored</span></span>
         </header>
         <div class="body">
-          <div class="kv" id="health"><span style="color:var(--mu)">Waiting for the first reading.</span></div>
-          <p id="stamp" style="color:var(--mu);font-size:12px;margin:12px 0 0"></p>
+          <div class="kv" id="health"><span style="color:var(--mu)">No live health readings are available.</span></div>
         </div>
       </section>
 
@@ -777,7 +773,6 @@ disks:{"/":{free:18,min:1.5},"/t24":{free:212,min:65}}}
   const $ = s => document.querySelector(s);
   const ROOT = $('#cob');
   const CSRF = '{{ csrf_token }}';
-  const WS_PATH = JSON.parse($('#ws-path').textContent);
   const CONFIGURATION_PROFILES = JSON.parse($('#configuration-profiles').textContent);
   const CONFIGURATION_SAVE_URL = JSON.parse($('#configuration-save-url').textContent);
   const CONNECTION_TEST_URL = JSON.parse($('#connection-test-url').textContent);
@@ -1006,24 +1001,6 @@ disks:{"/":{free:18,min:1.5},"/t24":{free:212,min:65}}}
   };
   window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
 
-  /* live health */
-  function renderHealth(h) {
-    const st = v => `<span class="si ${/running|ok/i.test(v) ? 'ok' : ''}">${esc(v)}</span>`;
-    let html = `<div><small>SSH</small><span class="si ${h.ssh ? 'ok' : 'er'}">${h.ssh ? 'Reachable' : 'Unreachable'}</span></div><div><small>jBoss</small>${st(h.jboss)}</div><div><small>TSM</small>${st(h.tsm)}</div>`;
-    for (const [mnt, d] of Object.entries(h.disks || {})) {
-      const ok = d.free >= d.min, pct = Math.min(100, d.free / (d.min * 3) * 100);
-      html += `<div><small class="term">${esc(mnt)}</small><span class="si ${ok ? 'ok' : 'er'}">${d.free} GB free</span><div class="meter" role="img" aria-label="${d.free} GB free, minimum ${d.min} GB"><i class="${ok ? '' : 'er'}" style="width:${pct}%"></i></div><span style="font-size:12px;color:var(--mu)">Minimum ${d.min} GB</span></div>`;
-    }
-    $('#health').innerHTML = html; $('#stamp').textContent = 'Updated ' + new Date().toLocaleTimeString();
-  }
-  function setConn(ok, t) { const s = $('#wsstate'); s.className = 'si ' + (ok ? 'ok' : 'er'); s.textContent = t; }
-  let retry = 0;
-  function connect() {
-    const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${WS_PATH}`);
-    ws.onopen = () => { retry = 0; setConn(true, 'Live'); };
-    ws.onmessage = e => { const m = JSON.parse(e.data); if (m.type === 'health') renderHealth(m); };
-    ws.onclose = () => { setConn(false, 'Reconnecting'); setTimeout(connect, Math.min(1000 * 2 ** retry++, 15000)); };
-  }
-  renderForms(); renderSteps(); connect();
+  renderForms(); renderSteps();
 </script>
 {% endblock %}
