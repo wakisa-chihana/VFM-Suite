@@ -1,3 +1,5 @@
+import uuid
+
 import django.db.models.deletion
 import django.utils.timezone
 from django.conf import settings
@@ -14,7 +16,7 @@ class Migration(migrations.Migration):
         migrations.CreateModel(
             name="COBRun",
             fields=[
-                ("id", models.UUIDField(default=__import__("uuid").uuid4, editable=False, primary_key=True, serialize=False)),
+                ("id", models.UUIDField(default=uuid.uuid4, editable=False, primary_key=True, serialize=False)),
                 ("environment", models.CharField(max_length=16)),
                 ("operator_name", models.CharField(max_length=150)),
                 ("host", models.CharField(max_length=255)),
@@ -33,11 +35,11 @@ class Migration(migrations.Migration):
         ),
         migrations.AddIndex(
             model_name="cobrun",
-            index=models.Index(fields=["environment", "-started_at"], name="vfmdigitals_cobrun_env_started_idx"),
+            index=models.Index(fields=["environment", "-started_at"], name="cobrun_env_started_idx"),
         ),
         migrations.AddIndex(
             model_name="cobrun",
-            index=models.Index(fields=["status", "started_at"], name="vfmdigitals_cobrun_status_started_idx"),
+            index=models.Index(fields=["status", "started_at"], name="cobrun_status_started_idx"),
         ),
         migrations.CreateModel(
             name="COBRunLog",
@@ -52,6 +54,6 @@ class Migration(migrations.Migration):
         ),
         migrations.AddIndex(
             model_name="cobrunlog",
-            index=models.Index(fields=["run", "sequence"], name="vfmdigitals_cobrunlog_run_seq_idx"),
+            index=models.Index(fields=["run", "sequence"], name="cobrunlog_run_seq_idx"),
         ),
     ]

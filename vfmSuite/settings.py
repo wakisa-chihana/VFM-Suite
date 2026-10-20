@@ -962,6 +962,10 @@ CELERY_BEAT_SCHEDULE = {
         # run hourly to detect schedules that have passed their end_date
         "schedule": int(os.environ.get('MARK_COMPLETED_SCHEDULES_INTERVAL_SECONDS', '3600')),
     },
+    "purge-expired-cob-run-logs": {
+        "task": "vfmDigitalSystem.tasks.purge_expired_cob_runs",
+        "schedule": 86400,
+    },
 }
 
 

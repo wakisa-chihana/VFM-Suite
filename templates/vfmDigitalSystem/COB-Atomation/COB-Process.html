@@ -344,6 +344,8 @@ function formatLog(l) {
 }
 function writeLog(l) {
   const line = String(l.line ?? '');
+  const stamp = new Date(l.ts || Date.now()).toLocaleTimeString('en-GB');
+  const prefix = `\x1b[90m[${stamp}]\x1b[0m `;
   if (l.stream === 'cmd') {
     /* the command is "typed" after the prompt, like in PuTTY or MobaXterm */
     if (S.idle) { term.write('\r\x1b[2K'); }
@@ -352,7 +354,7 @@ function writeLog(l) {
     term.write(line.replace(/\r?\n/g, '\r\n') + '\r\n');
     return;
   }
-  out(formatLog({stream: l.stream, line}).replace(/\r?\n/g, '\r\n'));
+  out(prefix + formatLog({stream: l.stream, line}).replace(/\r?\n/g, '\r\n'));
   if (!/\r?\n$/.test(line)) term.write('\r\n');
 }
 /* full redraw: the server's own banner (if any), every saved log line, then the prompt */

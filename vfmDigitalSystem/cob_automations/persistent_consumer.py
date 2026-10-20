@@ -65,7 +65,7 @@ def _recent_runs(environment):
         COBRun.objects.filter(
             environment=environment,
             started_at__gte=timezone.now() - timedelta(days=_RETENTION_DAYS),
-        ).order_by("-started_at")[:50]
+        ).order_by("-started_at")
     )
     return [
         {
@@ -126,14 +126,16 @@ def _create_run(environment, user, host, steps):
 @database_sync_to_async
 def _set_run_state(run_id, status, current_step=None, finished=False):
     run = COBRun.objects.get(pk=run_id)
+    state_changed = run.status != status
+    step_changed = run.current_step != (
+        current_step if current_step is not None and current_step >= 0 else None
+    )
     previous_finished_at = run.finished_at
     run.status = status
     run.current_step = current_step if current_step is not None and current_step >= 0 else None
     if finished and previous_finished_at is None:
         run.finished_at = timezone.now()
-    if run.status != status or run.current_step != current_step or (
-        finished and previous_finished_at is None
-    ):
+    if state_changed or step_changed or (finished and previous_finished_at is None):
         run.save(update_fields=["status", "current_step", "finished_at", "updated_at"])
     return run
 

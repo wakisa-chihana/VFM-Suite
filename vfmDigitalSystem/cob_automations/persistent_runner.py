@@ -1,11 +1,13 @@
 import re
 import shlex
+import logging
 from datetime import datetime, timezone
 
 
 REMOTE_RUNS_DIRECTORY = ".vfm-cob/runs"
 _RUN_ID_RE = re.compile(r"^[0-9a-f]{32}$")
 _MAX_REMOTE_CHUNK = 16 * 1024
+logger = logging.getLogger(__name__)
 
 
 def _remote_directory(run_id):
@@ -35,6 +37,7 @@ def build_runner_script(run_id, steps, sudo_password_file=""):
         'EVENTS="$RUN_DIR/events.log"',
         'CONTROL="$RUN_DIR/control"',
         f"SUDO_PASSWORD_FILE={shlex.quote(sudo_password_file)}",
+        "export SUDO_PASSWORD_FILE",
         "FAILED=0",
         "ABORTED=0",
         'if [ -n "$SUDO_PASSWORD_FILE" ] && [ -f "$SUDO_PASSWORD_FILE" ]; then sudo() { command sudo -S -p "" "$@" < "$SUDO_PASSWORD_FILE"; }; else sudo() { command sudo -n "$@"; }; fi',
@@ -174,27 +177,35 @@ def launch_remote_run(client, run_id, steps, sudo_password=""):
         _exec(client, f"mkdir -p {shlex.quote(sudo_directory)} && chmod 700 {shlex.quote(sudo_directory)}")
         sudo_password_file = f"{sudo_directory}/password"
 
-    sftp = client.open_sftp()
     try:
-        with sftp.file(f"{directory}/runner.sh", "w") as remote_script:
-            remote_script.write(build_runner_script(run_id, steps, sudo_password_file).encode("utf-8"))
-        sftp.chmod(f"{directory}/runner.sh", 0o700)
-        if sudo_password_file:
-            with sftp.file(sudo_password_file, "w") as remote_password:
-                remote_password.write((sudo_password + "\n").encode("utf-8"))
-            sftp.chmod(sudo_password_file, 0o600)
-    finally:
-        sftp.close()
+        sftp = client.open_sftp()
+        try:
+            with sftp.file(f"{directory}/runner.sh", "w") as remote_script:
+                remote_script.write(build_runner_script(run_id, steps, sudo_password_file).encode("utf-8"))
+            sftp.chmod(f"{directory}/runner.sh", 0o700)
+            if sudo_password_file:
+                with sftp.file(sudo_password_file, "w") as remote_password:
+                    remote_password.write((sudo_password + "\n").encode("utf-8"))
+                sftp.chmod(sudo_password_file, 0o600)
+        finally:
+            sftp.close()
 
-    launch = (
-        f"nohup setsid bash {shlex.quote(directory + '/runner.sh')} "
-        f"</dev/null >> {shlex.quote(directory + '/launcher.log')} 2>&1 & "
-        f"pid=$!; printf '%s\\n' \"$pid\" > {shlex.quote(directory + '/pid')}; "
-        "printf 'STARTED:%s\\n' \"$pid\""
-    )
-    result = _exec(client, launch).decode("utf-8", errors="replace").strip()
-    if not result.startswith("STARTED:"):
-        raise RuntimeError("The COB runner did not confirm that it started.")
+        launch = (
+            f"nohup setsid bash {shlex.quote(directory + '/runner.sh')} "
+            f"</dev/null >> {shlex.quote(directory + '/launcher.log')} 2>&1 & "
+            f"pid=$!; printf '%s\\n' \"$pid\" > {shlex.quote(directory + '/pid')}; "
+            "printf 'STARTED:%s\\n' \"$pid\""
+        )
+        result = _exec(client, launch).decode("utf-8", errors="replace").strip()
+        if not result.startswith("STARTED:"):
+            raise RuntimeError("The COB runner did not confirm that it started.")
+    except Exception:
+        if sudo_password_file:
+            try:
+                _exec(client, f"rm -f -- {shlex.quote(sudo_password_file)}; rmdir -- {shlex.quote(sudo_directory)} 2>/dev/null || true")
+            except Exception:
+                logger.exception("Could not remove the temporary sudo secret for COB run %s", run_id)
+        raise
     return directory
 
 
@@ -205,8 +216,10 @@ def read_remote_state(client, run_id):
         "state=$(cat \"$dir/state\" 2>/dev/null || printf 'starting|-1|0'); "
         "pid=$(cat \"$dir/pid\" 2>/dev/null || true); "
         "alive=no; "
-        f"if [ -n \"$pid\" ] && kill -0 \"$pid\" 2>/dev/null "
-        f"&& ps -p \"$pid\" -o args= 2>/dev/null | grep -F {shlex.quote(str(run_id).replace('-', ''))} >/dev/null; "
+        f"if [ -n \"$pid\" ] && {{ "
+        f"(kill -0 \"$pid\" 2>/dev/null && ps -p \"$pid\" -o args= 2>/dev/null | grep -F {shlex.quote(str(run_id).replace('-', ''))} >/dev/null) "
+        f"|| kill -0 -- -\"$pid\" 2>/dev/null; "
+        "}; "
         "then alive=yes; fi; "
         "printf '%s\\n%s\\n' \"$state\" \"$alive\""
     )
