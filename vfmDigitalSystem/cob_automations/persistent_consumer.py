@@ -1,5 +1,4 @@
 import asyncio
-import json
 import logging
 import uuid
 from datetime import timedelta
@@ -96,8 +95,13 @@ def _latest_run(environment):
 
 
 @database_sync_to_async
-def _latest_active_run(environment):
-    return COBRun.objects.filter(environment=environment, status__in=_ACTIVE_STATUSES).first()
+def _active_runs(environment):
+    return list(
+        COBRun.objects.filter(
+            environment=environment,
+            status__in=_ACTIVE_STATUSES,
+        ).order_by("-started_at")
+    )
 
 
 @database_sync_to_async
@@ -210,11 +214,6 @@ def _log_page(run_id, before_sequence=None):
     }
 
 
-@database_sync_to_async
-def _active_run_exists(environment):
-    return COBRun.objects.filter(environment=environment, status__in=_ACTIVE_STATUSES).exists()
-
-
 class COBRunConsumer(AsyncJsonWebsocketConsumer):
     async def connect(self):
         self.ssh_client = None
@@ -261,7 +260,8 @@ class COBRunConsumer(AsyncJsonWebsocketConsumer):
                 "user": self.ssh_user,
             }
         )
-        active_run = await _latest_active_run(self.environment)
+        active_runs = await _active_runs(self.environment)
+        active_run = active_runs[0] if active_runs else None
         selected_run = active_run or await _latest_run(self.environment)
         await self.send_json(
             {
@@ -275,7 +275,7 @@ class COBRunConsumer(AsyncJsonWebsocketConsumer):
         else:
             await self._send_idle_snapshot()
 
-    async def disconnect(self, close_code):
+    async def disconnect(self, _close_code):
         if self.monitor_task and not self.monitor_task.done():
             self.monitor_task.cancel()
         if self.ssh_client:
@@ -310,29 +310,45 @@ class COBRunConsumer(AsyncJsonWebsocketConsumer):
         if self.monitor_task and not self.monitor_task.done():
             self.monitor_task.cancel()
         self.run = run
+        should_monitor = False
 
         if self.ssh_client:
             try:
                 await self._sync_remote_files(run.pk, send_live=False)
-                remote_state = await asyncio.to_thread(read_remote_state, self.ssh_client, run.pk)
+                remote_state = None
+                for _ in range(5):
+                    remote_state = await asyncio.to_thread(
+                        read_remote_state,
+                        self.ssh_client,
+                        run.pk,
+                    )
+                    if remote_state["alive"] or remote_state["status"] != "starting":
+                        break
+                    await asyncio.sleep(1)
                 if run.status in _ACTIVE_STATUSES:
                     if not remote_state["alive"] and remote_state["status"] not in {
                         "done",
                         "failed",
                         "aborted",
                     }:
-                        run = await _set_run_state(
-                            run.pk,
-                            COBRun.Status.INTERRUPTED,
-                            remote_state["step"],
-                            finished=True,
+                        still_starting = (
+                            remote_state["status"] == "starting"
+                            and run.started_at > timezone.now() - timedelta(seconds=30)
                         )
-                        self.run = run
-                        await self._append_system_log(
-                            "Remote runner is no longer active. The run was marked interrupted and was not restarted."
-                        )
+                        if not still_starting:
+                            run = await _set_run_state(
+                                run.pk,
+                                COBRun.Status.INTERRUPTED,
+                                remote_state["step"],
+                                finished=True,
+                            )
+                            self.run = run
+                            await self._append_system_log(
+                                "Remote runner is no longer active. The run was marked interrupted and was not restarted."
+                            )
                     else:
                         await self._apply_remote_state(remote_state)
+                should_monitor = remote_state["alive"] or run.status in _ACTIVE_STATUSES
                 run = await _get_run(run.pk, self.environment)
             except Exception:
                 logger.exception("Could not inspect persistent COB run %s", run.pk)
@@ -349,7 +365,7 @@ class COBRunConsumer(AsyncJsonWebsocketConsumer):
                 "has_older": page["has_older"],
             }
         )
-        if self.ssh_client:
+        if self.ssh_client and should_monitor:
             self.monitor_task = asyncio.create_task(self._monitor_run(str(self.run.pk)))
 
     async def _append_system_log(self, content):
@@ -364,7 +380,7 @@ class COBRunConsumer(AsyncJsonWebsocketConsumer):
             {"type": "log", "sequence": log.sequence, "ts": log.captured_at.isoformat(), "stream": "system", "line": content}
         )
 
-    async def receive_json(self, content, **kwargs):
+    async def receive_json(self, content, **_kwargs):
         if not isinstance(content, dict):
             await self.send_json({"type": "error", "message": "Invalid control message."})
             return
@@ -406,17 +422,79 @@ class COBRunConsumer(AsyncJsonWebsocketConsumer):
         if not any(step["on"] for step in steps):
             await self.send_json({"type": "error", "message": "No enabled COB steps are configured. Add and save steps before starting."})
             return
-        if await _active_run_exists(self.environment):
-            await self.send_json({"type": "error", "message": "A COB run is already active. Select it in session history to reconnect."})
-            return
+        for active_run in await _active_runs(self.environment):
+            try:
+                remote_state = await asyncio.to_thread(
+                    read_remote_state,
+                    self.ssh_client,
+                    active_run.pk,
+                )
+            except Exception:
+                logger.exception("Could not reconcile active COB run %s", active_run.pk)
+                await self.send_json(
+                    {
+                        "type": "error",
+                        "message": "An existing COB run could not be checked on the host. No new run was started.",
+                    }
+                )
+                return
+
+            if remote_state["alive"]:
+                await self._attach_run(active_run)
+                await self.send_json(
+                    {
+                        "type": "error",
+                        "message": "A COB run or background process is still active. Reconnected to its saved session.",
+                    }
+                )
+                return
+
+            if remote_state["status"] in {"done", "failed", "aborted"}:
+                final_status = {
+                    "done": COBRun.Status.DONE,
+                    "failed": COBRun.Status.FAILED,
+                    "aborted": COBRun.Status.ABORTED,
+                }[remote_state["status"]]
+                await _set_run_state(
+                    active_run.pk,
+                    final_status,
+                    remote_state["step"],
+                    finished=True,
+                )
+                continue
+
+            if (
+                remote_state["status"] == "starting"
+                and active_run.started_at > timezone.now() - timedelta(seconds=30)
+            ):
+                await self.send_json(
+                    {"type": "error", "message": "The COB runner is still starting. Wait a moment, then try again."}
+                )
+                return
+
+            self.run = await _set_run_state(
+                active_run.pk,
+                COBRun.Status.INTERRUPTED,
+                remote_state["step"],
+                finished=True,
+            )
+            await self._append_system_log(
+                "Remote runner is no longer active. The run was marked interrupted and was not restarted."
+            )
 
         try:
-            self.run = await _create_run(
+            run = await _create_run(
                 self.environment,
                 self.scope["user"],
                 self.ssh_host,
                 steps,
             )
+        except ValueError as exc:
+            await self.send_json({"type": "error", "message": str(exc)})
+            return
+
+        self.run = run
+        try:
             sudo_password = views._cob_setting("SSH_PASSWORD", self.environment) or ""
             directory = await asyncio.to_thread(
                 launch_remote_run,
@@ -429,9 +507,8 @@ class COBRunConsumer(AsyncJsonWebsocketConsumer):
             await database_sync_to_async(self.run.save)(update_fields=["remote_directory", "updated_at"])
         except Exception as exc:
             logger.exception("Could not launch persistent COB run for %s", self.environment)
-            if self.run:
-                self.run = await _set_run_state(self.run.pk, COBRun.Status.FAILED, finished=True)
-                await self._append_system_log(f"Could not start the detached runner ({type(exc).__name__}).")
+            self.run = await _set_run_state(self.run.pk, COBRun.Status.FAILED, finished=True)
+            await self._append_system_log(f"Could not start the detached runner ({type(exc).__name__}).")
             await self.send_json({"type": "error", "message": "Could not start the persistent COB runner. Check server logs and remote account permissions."})
             return
 
@@ -511,20 +588,17 @@ class COBRunConsumer(AsyncJsonWebsocketConsumer):
                         if complete_events
                         else None
                     )
-                    if events and send_live:
+                    if events:
                         for event in events:
-                            if event["status"] in {"running", "success", "failed", "skipped"}:
-                                await self.send_json(
-                                    {
-                                        "type": "step",
-                                        "id": f"step-{event['index']}",
-                                        "status": event["status"],
-                                        "message": event["message"],
-                                    }
-                                )
+                            await self._send_step_event(event)
 
                 remote_state = await asyncio.to_thread(read_remote_state, self.ssh_client, run.pk)
                 await self._apply_remote_state(remote_state)
+                if (
+                    not remote_state["alive"]
+                    and self.run.status == COBRun.Status.INTERRUPTED
+                ):
+                    return
                 if remote_state["status"] in {"done", "failed", "aborted"} and not remote_state["alive"]:
                     if quiet_since is None:
                         quiet_since = asyncio.get_running_loop().time()
@@ -594,6 +668,11 @@ class COBRunConsumer(AsyncJsonWebsocketConsumer):
             )
 
     async def _apply_remote_state(self, remote_state):
+        if (
+            self.run.status == COBRun.Status.INTERRUPTED
+            and not remote_state["alive"]
+        ):
+            return
         status_mapping = {
             "starting": COBRun.Status.STARTING,
             "running": COBRun.Status.RUNNING,
@@ -605,8 +684,13 @@ class COBRunConsumer(AsyncJsonWebsocketConsumer):
             "aborted": COBRun.Status.ABORTED,
         }
         status = status_mapping.get(remote_state["status"])
-        if status in _ACTIVE_STATUSES and not remote_state["alive"] and status != COBRun.Status.STARTING:
-            status = COBRun.Status.INTERRUPTED
+        if status in _ACTIVE_STATUSES and not remote_state["alive"]:
+            starting_grace = (
+                status == COBRun.Status.STARTING
+                and self.run.started_at > timezone.now() - timedelta(seconds=30)
+            )
+            if not starting_grace:
+                status = COBRun.Status.INTERRUPTED
         if status is None:
             return
         finished = status in {

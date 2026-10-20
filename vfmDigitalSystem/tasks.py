@@ -59,16 +59,7 @@ def purge_expired_cob_runs():
     )
 
     cutoff = timezone.now() - timedelta(days=10)
-    expired = list(
-        COBRun.objects.filter(started_at__lt=cutoff)
-        .exclude(status__in=[
-            COBRun.Status.STARTING,
-            COBRun.Status.RUNNING,
-            COBRun.Status.PAUSED,
-            COBRun.Status.WAITING,
-        ])
-        .order_by("started_at")
-    )
+    expired = list(COBRun.objects.filter(started_at__lt=cutoff).order_by("started_at"))
     removed = 0
     retained = 0
 
@@ -76,12 +67,29 @@ def purge_expired_cob_runs():
         environment_runs = [run for run in expired if run.environment == environment]
         client = None
         try:
-            client, _, _ = _open_ssh_client(environment, views._cob_port(environment))
+            settings_record = views.COBAutomationSettings.objects.filter(
+                environment=environment
+            ).first()
+            configuration = views._normalize_configuration(
+                settings_record.configuration if settings_record else {},
+                environment,
+            )
+            port = configuration["conn"].get("port") or views._cob_port(environment)
+            client, _, _ = _open_ssh_client(environment, port)
             for run in environment_runs:
                 state = read_remote_state(client, run.pk)
                 if state["alive"]:
                     retained += 1
                     continue
+                if run.status in {
+                    COBRun.Status.STARTING,
+                    COBRun.Status.RUNNING,
+                    COBRun.Status.PAUSED,
+                    COBRun.Status.WAITING,
+                }:
+                    run.status = COBRun.Status.INTERRUPTED
+                    run.finished_at = timezone.now()
+                    run.save(update_fields=["status", "finished_at", "updated_at"])
 
                 for filename, offset_field, stream in (
                     ("output.log", "last_output_offset", "stdout"),

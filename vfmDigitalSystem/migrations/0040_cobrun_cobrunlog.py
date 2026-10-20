@@ -35,11 +35,11 @@ class Migration(migrations.Migration):
         ),
         migrations.AddIndex(
             model_name="cobrun",
-            index=models.Index(fields=["environment", "-started_at"], name="cobrun_env_started_idx"),
+            index=models.Index(fields=["environment", "-started_at"], name="vfmdigitals_cobrun_env_started_idx"),
         ),
         migrations.AddIndex(
             model_name="cobrun",
-            index=models.Index(fields=["status", "started_at"], name="cobrun_status_started_idx"),
+            index=models.Index(fields=["status", "started_at"], name="vfmdigitals_cobrun_status_started_idx"),
         ),
         migrations.CreateModel(
             name="COBRunLog",
@@ -54,6 +54,6 @@ class Migration(migrations.Migration):
         ),
         migrations.AddIndex(
             model_name="cobrunlog",
-            index=models.Index(fields=["run", "sequence"], name="cobrunlog_run_seq_idx"),
+            index=models.Index(fields=["run", "sequence"], name="vfmdigitals_cobrunlog_run_seq_idx"),
         ),
     ]

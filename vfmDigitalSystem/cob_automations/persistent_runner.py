@@ -40,10 +40,14 @@ def build_runner_script(run_id, steps, sudo_password_file=""):
         "export SUDO_PASSWORD_FILE",
         "FAILED=0",
         "ABORTED=0",
+        'printf "%s\\n" "$$" > "$RUN_DIR/pid"',
         'if [ -n "$SUDO_PASSWORD_FILE" ] && [ -f "$SUDO_PASSWORD_FILE" ]; then sudo() { command sudo -S -p "" "$@" < "$SUDO_PASSWORD_FILE"; }; else sudo() { command sudo -n "$@"; }; fi',
         "export -f sudo",
         'cleanup_secret() { if [ -n "$SUDO_PASSWORD_FILE" ]; then rm -f "$SUDO_PASSWORD_FILE"; rmdir "$(dirname "$SUDO_PASSWORD_FILE")" 2>/dev/null || true; fi; }',
-        "trap cleanup_secret EXIT HUP INT TERM",
+        "trap cleanup_secret EXIT",
+        "trap 'exit 129' HUP",
+        "trap 'exit 130' INT",
+        "trap 'exit 143' TERM",
         "write_state() { printf '%s|%s|%s\\n' \"$1\" \"$2\" \"$3\" > \"$STATE.tmp\" && mv \"$STATE.tmp\" \"$STATE\"; }",
         "log() { printf '%s [COB] %s\\n' \"$(date -u '+%Y-%m-%dT%H:%M:%SZ')\" \"$*\" >> \"$OUT\"; }",
         "event() { printf '%s\\t%s\\t%s\\t%s\\n' \"$(date -u '+%Y-%m-%dT%H:%M:%SZ')\" \"$1\" \"$2\" \"$3\" >> \"$EVENTS\"; }",
@@ -169,7 +173,9 @@ def launch_remote_run(client, run_id, steps, sudo_password=""):
     quoted_directory = shlex.quote(directory)
     _exec(
         client,
-        f"mkdir -p {quoted_directory} && chmod 700 {quoted_directory}",
+        f"mkdir -p {quoted_directory} && "
+        f"chmod 700 {shlex.quote(directory.rsplit('/', 1)[0].rsplit('/', 1)[0])} "
+        f"{shlex.quote(directory.rsplit('/', 1)[0])} {quoted_directory}",
     )
     sudo_password_file = ""
     if sudo_password:
@@ -193,8 +199,7 @@ def launch_remote_run(client, run_id, steps, sudo_password=""):
         launch = (
             f"nohup setsid bash {shlex.quote(directory + '/runner.sh')} "
             f"</dev/null >> {shlex.quote(directory + '/launcher.log')} 2>&1 & "
-            f"pid=$!; printf '%s\\n' \"$pid\" > {shlex.quote(directory + '/pid')}; "
-            "printf 'STARTED:%s\\n' \"$pid\""
+            "printf 'STARTED:%s\\n' \"$!\""
         )
         result = _exec(client, launch).decode("utf-8", errors="replace").strip()
         if not result.startswith("STARTED:"):

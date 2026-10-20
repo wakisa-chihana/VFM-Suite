@@ -452,7 +452,11 @@ function handle(m) {
 }
 
 function pushLog(l) {
-  S.logs.push(l); if (S.logs.length > MAX) S.logs.shift();
+  S.logs.push(l);
+  if (S.logs.length > MAX) {
+    S.logs.shift();
+    S.oldestSequence = S.logs.length ? S.logs[0].sequence || null : null;
+  }
   if (S.logs.length && S.oldestSequence === null) S.oldestSequence = S.logs[0].sequence || null;
   writeLog(l);
 }
