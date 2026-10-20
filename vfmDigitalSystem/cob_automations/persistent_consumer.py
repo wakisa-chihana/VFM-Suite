@@ -422,6 +422,7 @@ class COBRunConsumer(AsyncJsonWebsocketConsumer):
         if not any(step["on"] for step in steps):
             await self.send_json({"type": "error", "message": "No enabled COB steps are configured. Add and save steps before starting."})
             return
+        live_runs = []
         for active_run in await _active_runs(self.environment):
             try:
                 remote_state = await asyncio.to_thread(
@@ -439,16 +440,6 @@ class COBRunConsumer(AsyncJsonWebsocketConsumer):
                 )
                 return
 
-            if remote_state["alive"]:
-                await self._attach_run(active_run)
-                await self.send_json(
-                    {
-                        "type": "error",
-                        "message": "A COB run or background process is still active. Reconnected to its saved session.",
-                    }
-                )
-                return
-
             if remote_state["status"] in {"done", "failed", "aborted"}:
                 final_status = {
                     "done": COBRun.Status.DONE,
@@ -461,6 +452,10 @@ class COBRunConsumer(AsyncJsonWebsocketConsumer):
                     remote_state["step"],
                     finished=True,
                 )
+                continue
+
+            if remote_state["alive"]:
+                live_runs.append(active_run)
                 continue
 
             if (
@@ -482,6 +477,16 @@ class COBRunConsumer(AsyncJsonWebsocketConsumer):
                 "Remote runner is no longer active. The run was marked interrupted and was not restarted."
             )
 
+        if live_runs:
+            await self._attach_run(live_runs[0])
+            await self.send_json(
+                {
+                    "type": "error",
+                    "message": "A COB run is still active. Reconnected to its saved session.",
+                }
+            )
+            return
+
         try:
             run = await _create_run(
                 self.environment,
@@ -490,6 +495,16 @@ class COBRunConsumer(AsyncJsonWebsocketConsumer):
                 steps,
             )
         except ValueError as exc:
+            active_runs = await _active_runs(self.environment)
+            if active_runs:
+                await self._attach_run(active_runs[0])
+                await self.send_json(
+                    {
+                        "type": "error",
+                        "message": "A COB run was started in another session. Reconnected to its saved session.",
+                    }
+                )
+                return
             await self.send_json({"type": "error", "message": str(exc)})
             return
 
@@ -668,10 +683,7 @@ class COBRunConsumer(AsyncJsonWebsocketConsumer):
             )
 
     async def _apply_remote_state(self, remote_state):
-        if (
-            self.run.status == COBRun.Status.INTERRUPTED
-            and not remote_state["alive"]
-        ):
+        if self.run.status == COBRun.Status.INTERRUPTED:
             return
         status_mapping = {
             "starting": COBRun.Status.STARTING,

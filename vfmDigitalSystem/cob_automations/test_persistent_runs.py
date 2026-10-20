@@ -2,6 +2,7 @@ from unittest.mock import AsyncMock, patch
 from uuid import uuid4
 
 from asgiref.sync import async_to_sync
+from channels.db import database_sync_to_async
 from channels.testing import WebsocketCommunicator
 from django.contrib.auth import get_user_model
 from django.test import TransactionTestCase
@@ -70,6 +71,77 @@ class PersistentCOBRunTests(TransactionTestCase):
 
     def test_run_starts_as_a_detached_persisted_session(self):
         async_to_sync(self._run_starts_and_disconnects)
+
+    def test_stale_active_run_is_reconciled_before_starting_a_new_run(self):
+        stale_run = COBRun.objects.create(
+            environment="live",
+            operator=self.user,
+            operator_name=self.user.get_username(),
+            host="cob.example.test",
+            remote_directory=".vfm-cob/runs/stale-run",
+            status=COBRun.Status.RUNNING,
+            steps=[],
+        )
+        async_to_sync(self._reconcile_and_restart)(stale_run)
+
+    async def _reconcile_and_restart(self, stale_run):
+        communicator = self._communicator()
+        remote_states = [
+            {"status": "running", "step": 0, "code": 0, "alive": False},
+            {"status": "running", "step": 0, "code": 0, "alive": True},
+        ]
+        with (
+            patch(
+                "vfmDigitalSystem.cob_automations.persistent_consumer._open_ssh_client",
+                return_value=(FakeSSHClient(), "cob.example.test", "cob-user"),
+            ),
+            patch(
+                "vfmDigitalSystem.cob_automations.persistent_consumer.views._cob_setting",
+                return_value="",
+            ),
+            patch(
+                "vfmDigitalSystem.cob_automations.persistent_consumer.launch_remote_run",
+                return_value="/home/cob-user/.vfm-cob/runs/new-run",
+            ) as launch,
+            patch(
+                "vfmDigitalSystem.cob_automations.persistent_consumer.read_remote_state",
+                side_effect=remote_states,
+            ),
+            patch.object(COBRunConsumer, "_sync_remote_files", new=AsyncMock()),
+            patch.object(COBRunConsumer, "_monitor_run", new=AsyncMock()),
+        ):
+            connected, _ = await communicator.connect()
+            self.assertTrue(connected)
+            snapshot = None
+            for _ in range(5):
+                message = await communicator.receive_json_from(timeout=3)
+                if message.get("type") == "snapshot":
+                    snapshot = message
+                    break
+
+            self.assertIsNotNone(snapshot)
+            self.assertEqual(snapshot["run"]["id"], str(stale_run.pk))
+            stale_status = await database_sync_to_async(
+                COBRun.objects.values_list("status", flat=True).get
+            )(pk=stale_run.pk)
+            self.assertEqual(stale_status, COBRun.Status.INTERRUPTED)
+
+            await communicator.send_json_to({"action": "start"})
+            snapshot = None
+            for _ in range(4):
+                message = await communicator.receive_json_from(timeout=3)
+                if message.get("type") == "snapshot" and message.get("run", {}).get("id") != str(stale_run.pk):
+                    snapshot = message
+                    break
+
+            self.assertIsNotNone(snapshot)
+            self.assertEqual(snapshot["run"]["status"], COBRun.Status.RUNNING)
+            self.assertEqual(launch.call_count, 1)
+            stale_status = await database_sync_to_async(
+                COBRun.objects.values_list("status", flat=True).get
+            )(pk=stale_run.pk)
+            self.assertEqual(stale_status, COBRun.Status.INTERRUPTED)
+            await communicator.disconnect()
 
     async def _run_starts_and_disconnects(self):
         communicator = self._communicator()
