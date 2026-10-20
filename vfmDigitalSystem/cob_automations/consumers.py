@@ -19,6 +19,18 @@ _MAX_STEPS = 100
 _MAX_COMMAND_LENGTH = 4096
 _MAX_OUTPUT_BYTES = 1024 * 1024
 
+# Asks the server's own bash to expand its own PS1, so the terminal shows the
+# prompt exactly as the server does (nothing is hard coded here).
+# -l loads the login files (~/.bash_profile, /etc/profile.d), -i loads ~/.bashrc,
+# PROMPT_COMMAND is evaluated first because some setups build PS1 inside it.
+# ${PS1@P} needs bash >= 4.4; on older bash the markers are missing and the
+# page falls back to a plain user@host:~$ prompt.
+_PROMPT_CMD = (
+    r"""bash -lic 'eval "$PROMPT_COMMAND" >/dev/null 2>&1; """
+    r"""printf "__COB_PS1_BEGIN__%s__COB_PS1_END__" "${PS1@P}"' 2>/dev/null"""
+)
+_PROMPT_RE = re.compile(r"__COB_PS1_BEGIN__(.*?)__COB_PS1_END__", re.DOTALL)
+
 
 @database_sync_to_async
 def _load_configuration(environment):
@@ -76,6 +88,33 @@ def _open_ssh_client(environment, port):
         client.close()
         raise
     return client, host, username
+
+
+def _read_remote(client, command, pty=False, timeout=10):
+    """Run a short, fixed read-only command and return its text output ('' on any problem)."""
+    try:
+        _, stdout, _ = client.exec_command(command, get_pty=pty, timeout=timeout)
+        stdout.channel.settimeout(timeout)
+        return stdout.read().decode("utf-8", errors="replace")
+    except Exception:
+        logger.warning("COB could not read remote output for a prompt/banner command", exc_info=True)
+        return ""
+
+
+def _fetch_prompt(client):
+    """The prompt exactly as the server's shell renders it, e.g.
+    '[vfm.suite] [wchihana@VFMSuite Live ~]$'. Empty string if it cannot be read."""
+    text = _read_remote(client, _PROMPT_CMD, pty=True)
+    match = _PROMPT_RE.search(text)
+    if not match:
+        return ""
+    # bash wraps colour codes in \x01 \x02 markers; the page strips them too
+    return match.group(1).replace("\r", "").replace("\n", " ").strip()
+
+
+def _fetch_banner(client):
+    """The server's own login banner (/etc/motd), or '' if it has none."""
+    return _read_remote(client, "cat /etc/motd 2>/dev/null", pty=False).replace("\r", "").strip("\n")
 
 
 def _connection_error(exc, environment):
@@ -161,6 +200,10 @@ def _configured_steps(configuration):
 class COBRunConsumer(AsyncJsonWebsocketConsumer):
     async def connect(self):
         self.ssh_client = None
+        self.ssh_host = ""
+        self.ssh_user = ""
+        self.server_prompt = ""
+        self.server_banner = ""
         self.active_channel = None
         self.run_task = None
         self.manual_action = None
@@ -214,7 +257,27 @@ class COBRunConsumer(AsyncJsonWebsocketConsumer):
             await self.close(code=4400)
             return
 
-        await self.send_json({"type": "connection", "ok": True, "message": "SSH connected"})
+        self.ssh_host = host
+        self.ssh_user = ssh_username
+
+        # Read the server's real prompt and login banner. Failure here is not fatal:
+        # the page falls back to a plain user@host prompt.
+        self.server_prompt, self.server_banner = await asyncio.gather(
+            asyncio.to_thread(_fetch_prompt, self.ssh_client),
+            asyncio.to_thread(_fetch_banner, self.ssh_client),
+        )
+
+        await self.send_json(
+            {
+                "type": "connection",
+                "ok": True,
+                "message": "SSH connected",
+                "host": self.ssh_host,
+                "user": self.ssh_user,
+                "prompt": self.server_prompt,
+                "banner": self.server_banner,
+            }
+        )
         await self.send_json(
             {
                 "type": "snapshot",
@@ -222,8 +285,9 @@ class COBRunConsumer(AsyncJsonWebsocketConsumer):
                     "status": "idle",
                     "env": self.environment,
                     "operator": user.get_username(),
-                    "user": ssh_username,
-                    "host": host,
+                    "user": self.ssh_user,
+                    "host": self.ssh_host,
+                    "prompt": self.server_prompt,
                     "date": timezone.localdate().isoformat(),
                     "warn_h": self.configuration["thr"].get("total_warn_h"),
                     "instance": {
@@ -341,8 +405,9 @@ class COBRunConsumer(AsyncJsonWebsocketConsumer):
                     "status": "running",
                     "env": self.environment,
                     "operator": self.scope["user"].get_username(),
-                    "user": views._cob_setting("USER", self.environment),
-                    "host": views._cob_setting("HOST", self.environment),
+                    "user": self.ssh_user,
+                    "host": self.ssh_host,
+                    "prompt": self.server_prompt,
                     "date": timezone.localdate().isoformat(),
                     "started_at": self.started_at.isoformat(),
                     "warn_h": self.configuration["thr"].get("total_warn_h"),

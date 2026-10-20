@@ -222,10 +222,14 @@ window.__cobMain = function () {
    arbitrary shell input.
 
    It is drawn like a real SSH session (PuTTY / MobaXterm style):
-     - a banner naming the actual server (user@host)
-     - a shell prompt, user@host:~$
+     - the server's own login banner (if the server sends one)
+     - the server's REAL shell prompt, exactly as its PS1 renders it,
+       e.g.  [vfm.suite] [wchihana@VFMSuite Live ~]$
      - each COB command appears typed after the prompt, followed by its output
      - a fresh prompt returns when a step finishes
+   Nothing about the prompt is hard coded: the server sends it in the
+   "connection" message (field "prompt"), and optionally in "run" /
+   "snapshot" messages (run.prompt) when it changes, e.g. after a cd.
    Saved logs are replayed on every connect / reconnect so a page reload
    mid-run never leaves the terminal empty.
    ------------------------------------------------------------------ */
@@ -233,7 +237,7 @@ window.__cobMain = function () {
 const $ = s => document.querySelector(s), ROOT = $('#cob');
 const WS_PATH = JSON.parse($('#ws-path').textContent);
 const MAX = 5000;
-/* conn: host / user from the "connection" message (if the server sends them); idle: a prompt is waiting at the end of the terminal */
+/* conn: host / user / prompt / banner from the "connection" message; idle: a prompt is waiting at the end of the terminal */
 const S = {run:{status:'idle'}, steps:[], logs:[], events:[], sel:null, t0:null, ws:null, retry:0, agents:[], health:null, conn:{}, idle:false};
 const PH = {pre:'Before COB', batch:'During COB', post:'After COB'};
 const DONE = ['success','skipped'];
@@ -298,15 +302,24 @@ function setConn(ok, txt) {
   renderHeader();
 }
 
-/* ================= terminal session: banner, prompt, typed commands ================= */
+/* ================= terminal session: banner, real prompt, typed commands ================= */
 const clean = t => String(t ?? '').replace(/[\x00-\x1f\x7f]/g, '');
 /* user@host of the real server; empty until the server has told us the host */
 function serverId() {
   const r = S.run, c = S.conn, host = clean(r.host || c.host);
   return host ? `${clean(r.user || c.user) || 'live'}@${host}` : '';
 }
+/* the prompt exactly as the server's shell renders it (sent by the server, never built here) */
+function realPrompt() {
+  const p = S.run.prompt || S.conn.prompt;
+  /* strip bash's \x01 \x02 non-printing markers but keep any ANSI colours */
+  return p ? String(p).replace(/[\x01\x02]/g, '').replace(/\r?\n/g, '\r\n') : '';
+}
 function promptText() {
-  return `\x1b[1;32m${serverId() || 'live@server'}\x1b[0m:\x1b[1;34m${clean(S.run.cwd) || '~'}\x1b[0m$ `;
+  const real = realPrompt();
+  if (real) return /\s$/.test(real) ? real : real + ' ';
+  /* fallback only when the server has not sent a prompt */
+  return `\x1b[1;32m${serverId() || 'server'}\x1b[0m:\x1b[1;34m${clean(S.run.cwd) || '~'}\x1b[0m$ `;
 }
 /* write output; a prompt that is waiting at the end of the terminal is erased first */
 function out(s) {
@@ -331,7 +344,8 @@ function writeLog(l) {
   const line = String(l.line ?? '');
   if (l.stream === 'cmd') {
     /* the command is "typed" after the prompt, like in PuTTY or MobaXterm */
-    if (!S.idle) term.write(promptText());
+    if (S.idle) { term.write('\r\x1b[2K'); }
+    term.write(promptText());
     S.idle = false;
     term.write(line.replace(/\r?\n/g, '\r\n') + '\r\n');
     return;
@@ -339,14 +353,15 @@ function writeLog(l) {
   out(formatLog({stream: l.stream, line}).replace(/\r?\n/g, '\r\n'));
   if (!/\r?\n$/.test(line)) term.write('\r\n');
 }
-/* full redraw: banner, then every saved log line, then the prompt */
+/* full redraw: the server's own banner (if any), every saved log line, then the prompt */
 function redrawTerm() {
   term.reset(); S.idle = false;
-  const id = serverId() || 'the configured T24 server';
-  term.write('\x1b[36mCOB process terminal\x1b[0m\r\n');
-  term.write(connectionReady
-    ? `\x1b[90mConnected to ${id} via SSH\x1b[0m\r\n\r\n`
-    : `\x1b[90mConnecting to ${id}...\x1b[0m\r\n\r\n`);
+  if (!connectionReady) {
+    term.write(`\x1b[90mConnecting to ${serverId() || 'the server'}...\x1b[0m\r\n`);
+  } else if (S.conn.banner) {
+    /* the server's own login banner / MOTD */
+    term.write(String(S.conn.banner).replace(/\r?\n/g, '\r\n') + '\r\n');
+  }
   S.logs.slice(-MAX).forEach(writeLog);
   settleTerm();
 }
@@ -370,7 +385,7 @@ function connect() {
 function handle(m) {
   if (m.type === 'connection') {
     const was = connectionReady;
-    S.conn = {host: m.host, user: m.user};
+    S.conn = {host: m.host, user: m.user, prompt: m.prompt, banner: m.banner};
     setConn(m.ok, m.message);
     S.health = {ssh: m.ok, jboss: 'Not monitored', tsm: 'Not monitored', disks: {}};
     renderHealth();
@@ -404,6 +419,8 @@ function handle(m) {
   }
   if (m.type === 'run') {
     S.run.status = m.status;
+    /* the server may send an updated prompt (e.g. after a cd) */
+    if (m.prompt) S.run.prompt = m.prompt;
     if (m.status === 'running' && !S.t0) S.t0 = new Date();
     renderHeader(); renderSteps();
     if (m.status !== 'running') settleTerm();
@@ -424,7 +441,7 @@ function renderHeader() {
   if (r.date) $('#date').textContent = r.date;
   if (r.operator) $('#operator').textContent = r.operator;
   $('#started').textContent = S.t0 ? S.t0.toLocaleTimeString('en-GB') : '-';
-  $('#ttitle').textContent = r.host ? `${r.user || 'live'}@${r.host}` : '';
+  $('#ttitle').textContent = serverId();
   q('start').disabled = act || !connectionReady;
   q('pause').classList.toggle('hide', st === 'paused'); q('pause').disabled = !['running','waiting'].includes(st);
   q('resume').classList.toggle('hide', st !== 'paused');
@@ -491,7 +508,7 @@ function renderStats() {
   $('#inst').textContent = i.type || 'Not configured';
   $('#instsub').textContent = i.type ? 'From saved COB settings; live AWS state is not checked.' : 'Set the COB instance type in configuration.';
   $('#nextdate').textContent = r.next_date || 'Not configured';
-  $('#hostline').textContent = r.host ? `${r.user || 'live'}@${r.host}` : '';
+  $('#hostline').textContent = serverId();
 }
 function renderHealth() {
   const h = S.health; if (!h) return;
@@ -569,7 +586,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#panel'
 /* ================= boot ================= */
 try {
   doFit();
-  redrawTerm();   /* banner + "Connecting to ..." until the server answers */
+  redrawTerm();   /* "Connecting to ..." until the server answers */
   connect();
   term.focus();
 } catch (e) {
