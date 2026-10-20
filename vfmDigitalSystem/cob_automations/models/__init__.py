@@ -1,3 +1,3 @@
-from .server_connection import ServerConnection
+from .cob_automation_settings import COBAutomationSettings
 
-__all__ = ["ServerConnection"]
+__all__ = ["COBAutomationSettings"]

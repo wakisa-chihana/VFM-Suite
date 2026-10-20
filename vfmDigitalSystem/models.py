@@ -7,7 +7,7 @@ from django.core.exceptions import ValidationError
 from django.db.models.signals import post_save
 from django.dispatch import receiver
 from vfmSuite.middleware import get_current_user
-from .cob_automations.models import ServerConnection
+from .cob_automations.models import COBAutomationSettings
 
 try:
     import holidays

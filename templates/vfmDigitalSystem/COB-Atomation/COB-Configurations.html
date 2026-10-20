@@ -642,14 +642,16 @@ templates/cob/config.html — COB configuration (AWS Cloudscape-style console)
 context (all optional; add ?demo to the url to preview standalone):
 config -> dict rendered via json_script (shape = DEFAULTS below; missing keys filled per group)
 ws_path -> e.g. "/ws/cob/status/" run_url -> link back to the run page
-save: POST json to same url, header X-CSRFToken. reply {ok:true} or {ok:false,error:"..."}
-test: POST {action:"test_connection", config:{...}} -> {ok:true|false, message:"..."}
+connection save/test URLs are separate endpoints; only environment, host, and port are stored here.
+SSH identity and credentials are read from T24_COB_* environment variables, never from this page.
 ws -> browser: {type:"health", ssh:true, jboss:"stopped|running", tsm:"running|stopped",
 disks:{"/":{free:18,min:1.5},"/t24":{free:212,min:65}}}
-NEVER put passwords here - use ssh keys / env vars / a vault on the server.
 {% endcomment %}
 {{ config|json_script:"cfg-data" }}
 {{ ws_path|default:"/ws/cob/status/"|json_script:"ws-path" }}
+{{ connection_profiles|default:"{}"|json_script:"connection-profiles" }}
+{{ connection_save_url|json_script:"connection-save-url" }}
+{{ connection_test_url|json_script:"connection-test-url" }}
 
 <div class="cob" id="cob" data-theme="light">
 
@@ -662,7 +664,7 @@ NEVER put passwords here - use ssh keys / env vars / a vault on the server.
         <button class="btn" id="export" type="button">Export</button>
         <button class="btn" id="import" type="button">Import</button>
         <input id="import-file" type="file" accept="application/json" hidden>
-        <button class="btn p" id="save" type="button" title="Ctrl/⌘ + S">Save changes</button>
+        <button class="btn p" id="save" type="button" title="Ctrl/⌘ + S">Save configuration</button>
       </div>
     </div>
     <div id="flash" role="status" aria-live="polite"></div>
@@ -686,8 +688,9 @@ NEVER put passwords here - use ssh keys / env vars / a vault on the server.
         <header>
           <div>
             <h2>Server connection</h2>
+            <p>Select the environment and SSH port. The host and SSH credentials are read from the server environment.</p>
           </div>
-          <span class="acts"><button class="btn" id="test" type="button">Test connection</button></span>
+          <span class="acts"><button class="btn" id="test" type="button">Test connection</button><button class="btn p" id="save-connection" type="button">Save connection</button></span>
         </header>
         <div class="body g2" id="conn-form"></div>
       </section>
@@ -766,7 +769,7 @@ NEVER put passwords here - use ssh keys / env vars / a vault on the server.
 <div class="dirtybar" id="dirtybar" role="region" aria-label="Unsaved changes">
   <span>You have unsaved changes</span>
   <div class="acts"><button class="btn" id="discard" type="button">Discard changes</button><button class="btn p"
-      id="save2" type="button">Save changes</button></div>
+      id="save2" type="button">Save configuration</button></div>
 </div>
 </div>
 
@@ -775,41 +778,26 @@ NEVER put passwords here - use ssh keys / env vars / a vault on the server.
   const ROOT = $('#cob');
   const CSRF = '{{ csrf_token }}';
   const WS_PATH = JSON.parse($('#ws-path').textContent);
-  const DEMO = {{ demo_mode| yesno: "true,false" }} || new URLSearchParams(location.search).has('demo');
+  const CONFIGURATION_PROFILES = JSON.parse($('#configuration-profiles').textContent);
+  const CONFIGURATION_SAVE_URL = JSON.parse($('#configuration-save-url').textContent);
+  const CONNECTION_TEST_URL = JSON.parse($('#connection-test-url').textContent);
 
   const DEFAULTS = {
-    conn: { env: 'live', host: 'mw.vft24.org', port: 22, user: '', ssh_key: '/home/app/.ssh/id_ed25519', sudo_user: 'live', jbase_shell: 'jsh' },
-    thr: { min_root_gb: 1.5, min_t24_gb: 65, batch_warn_h: 3, total_warn_h: 6, backup_multiplier: 3 },
-    aws: { region: 'eu-west-1', instance_id: '', online_type: 'm4.4xlarge', cob_type: 'c4.8xlarge', auto_change: false },
-    misc: { notify_email: '', slack_webhook: '', pause_on_fail: true, require_confirm_start: true, is_eom: false, kill_filechecker: true },
-    steps: [
-      ['pre', 'Check disk space', 'df -h', '/t24\\s+.*\\d+G', 'stop', 60],
-      ['pre', 'Stop jBoss', 'sudo /sbin/service jboss stop', '(?i)stopp|ok', 'stop', 120],
-      ['pre', 'Remove port locks', 'pkill -u live', '', 'continue', 30],
-      ['pre', 'Stop browser agents', 'astop', '(?i)stopped', 'stop', 120],
-      ['pre', 'Stop all T24 services (SSTOP)', 'SSTOP', '(?i)stop', 'stop', 300],
-      ['pre', 'Clear token files', 'CLEAR-FILE F.OS.TOKEN', '(?i)cleared', 'stop', 120],
-      ['pre', 'Fix permissions (live only)', 'PFIX', '', 'stop', 300],
-      ['batch', 'Change AWS instance → COB type', '', '', 'stop', 900, true],
-      ['batch', 'EOD backup', 'eodbackup', '(?i)complete|success', 'stop', 7200],
-      ['batch', 'EOM clear (EOM date only)', 'eomclean', '', 'continue', 600],
-      ['batch', 'Clear redundant files', 'rd', '', 'continue', 600],
-      ['batch', 'Start COB', 'START.TSM', '', 'stop', 300],
-      ['batch', 'Monitor COB until all % = 0', 'COB.MONITOR', '^\\s*0%(\\s+0%)*$', 'stop', 21600],
-      ['batch', 'Check dates', 'DATES', 'TODAY', 'stop', 60],
-      ['batch', 'SOD backup', 'sodbackup', '(?i)complete|success', 'stop', 7200],
-      ['batch', 'Change AWS instance → ONLINE type', '', '', 'stop', 900, true],
-      ['post', 'EB error check', 'EB.EOD.ERROR L', '^(?!.*FIX.REQUIRED\\s*=\\s*Y)', 'stop', 120],
-      ['post', 'Start T24 services (SSTART)', 'SSTART', '', 'stop', 300],
-      ['post', 'Start jBoss', 'sudo /sbin/service jboss restart', '', 'stop', 180],
-      ['post', 'Verify services (scheck)', 'scheck', '', 'continue', 120],
-      ['post', 'Manual BankBI upload', '', '', 'continue', 1800, true],
-    ].map(d => ({ on: true, phase: d[0], name: d[1], command: d[2], expect: d[3], onfail: d[4], timeout: d[5], manual: !!d[6] }))
+    conn: { env: 'live', port: 22 },
+    thr: { min_root_gb: null, min_t24_gb: null, batch_warn_h: null, total_warn_h: null, backup_multiplier: null },
+    aws: { region: '', instance_id: '', online_type: '', cob_type: '', auto_change: false },
+    misc: { notify_email: '', slack_webhook: '', pause_on_fail: false, require_confirm_start: false, is_eom: false, kill_filechecker: false },
+    steps: [],
   };
   function build(raw) {
     const r = raw && typeof raw === 'object' ? raw : {}, out = {};
-    for (const g of ['conn', 'thr', 'aws', 'misc']) out[g] = Object.assign({}, DEFAULTS[g], r[g] || {});
-    out.steps = Array.isArray(r.steps) && r.steps.length ? r.steps : JSON.parse(JSON.stringify(DEFAULTS.steps));
+    const conn = r.conn && typeof r.conn === 'object' ? r.conn : {};
+    out.conn = {
+      env: conn.env || DEFAULTS.conn.env,
+      port: conn.port ?? DEFAULTS.conn.port,
+    };
+    for (const g of ['thr', 'aws', 'misc']) out[g] = Object.assign({}, DEFAULTS[g], r[g] || {});
+    out.steps = Array.isArray(r.steps) ? r.steps : [];
     return out;
   }
   let CFG = build(JSON.parse($('#cfg-data').textContent));
@@ -835,13 +823,11 @@ NEVER put passwords here - use ssh keys / env vars / a vault on the server.
   /* validation */
   const RULES = {
     'conn.port': v => !(v >= 1 && v <= 65535) && 'Enter a port between 1 and 65535.',
-    'conn.host': v => !String(v).trim() && 'Host is required.',
-    'conn.user': v => !String(v).trim() && 'Enter the Linux username the runner logs in as.',
-    'thr.min_root_gb': v => !(v >= 0) && 'Enter a number of GB, 0 or more.',
-    'thr.min_t24_gb': v => !(v >= 0) && 'Enter a number of GB, 0 or more.',
-    'thr.backup_multiplier': v => !(v >= 1) && 'Must be at least 1.',
-    'thr.batch_warn_h': v => !(v > 0) && 'Enter hours greater than 0.',
-    'thr.total_warn_h': v => !(v > 0) && 'Enter hours greater than 0.',
+    'thr.min_root_gb': v => !(v !== null && v !== '' && Number.isFinite(Number(v)) && Number(v) >= 0) && 'Enter a number of GB, 0 or more.',
+    'thr.min_t24_gb': v => !(v !== null && v !== '' && Number.isFinite(Number(v)) && Number(v) >= 0) && 'Enter a number of GB, 0 or more.',
+    'thr.backup_multiplier': v => !(v !== null && v !== '' && Number(v) >= 1) && 'Must be at least 1.',
+    'thr.batch_warn_h': v => !(v !== null && v !== '' && Number(v) > 0) && 'Enter hours greater than 0.',
+    'thr.total_warn_h': v => !(v !== null && v !== '' && Number(v) > 0) && 'Enter hours greater than 0.',
     'misc.notify_email': v => v && !String(v).split(/[,;]\s*/).every(e => /^\S+@\S+\.\S+$/.test(e)) && 'Use valid addresses separated by commas.',
     'misc.slack_webhook': v => v && !/^https:\/\//.test(v) && 'The webhook must start with https://',
   };
@@ -861,9 +847,12 @@ NEVER put passwords here - use ssh keys / env vars / a vault on the server.
       : `<input class="in ${type === 'text' ? 'term' : ''}" data-k="${id}" data-t="${type}" type="${type === 'number' ? 'number' : 'text'}" step="any" value="${esc(v)}">`;
     return `<div class="ff"><label class="l" for="f-${id}">${label}</label>${ds}${ctl.replace('class="in', `id="f-${id}" class="in`)}<div class="er" data-err="${id}"></div></div>`;
   }
+  function renderConnectionForm() {
+    $('#conn-form').innerHTML = [field('conn', 'env', 'Environment', 'text', ['live', 'training']), field('conn', 'port', 'SSH port', 'number')].join('');
+    Object.keys(RULES).filter(id => id.startsWith('conn.')).forEach(check);
+  }
   function renderForms() {
-    $('#conn-form').innerHTML = [field('conn', 'env', 'Environment', 'text', ['live', 'training']), field('conn', 'host', 'Host'), field('conn', 'port', 'SSH port', 'number'),
-    field('conn', 'user', 'Linux username'), field('conn', 'ssh_key', 'SSH key path', 'text', null, 'Path on the app server, not your computer.'), field('conn', 'sudo_user', 'Database user', 'text', null, 'The runner switches to this user with sudo.'), field('conn', 'jbase_shell', 'jBase shell command')].join('');
+    renderConnectionForm();
     $('#thr-form').innerHTML = [field('thr', 'min_root_gb', 'Minimum free space on / (GB)', 'number'), field('thr', 'min_t24_gb', 'Minimum free space on /t24 (GB)', 'number'),
     field('thr', 'backup_multiplier', 'Free space as a multiple of backup size', 'number', null, 'Backups are blocked below this × the backup size.'), field('thr', 'batch_warn_h', 'Warn if a COB batch runs longer than (hours)', 'number'), field('thr', 'total_warn_h', 'Warn if the whole COB runs longer than (hours)', 'number')].join('');
     $('#aws-form').innerHTML = [field('aws', 'region', 'Region'), field('aws', 'instance_id', 'Instance ID'), field('aws', 'online_type', 'Online instance type'), field('aws', 'cob_type', 'COB instance type'),
@@ -877,6 +866,11 @@ NEVER put passwords here - use ssh keys / env vars / a vault on the server.
     const k = e.target.dataset && e.target.dataset.k; if (!k) return;
     const [g, key] = k.split('.');
     CFG[g][key] = e.target.type === 'checkbox' ? e.target.checked : (e.target.dataset.t === 'number' ? parseFloat(e.target.value) : e.target.value);
+    if (k === 'conn.env') {
+      CFG.conn = Object.assign({}, DEFAULTS.conn, CONNECTION_PROFILES[CFG.conn.env] || {}, { env: CFG.conn.env });
+      renderConnectionForm();
+      return;
+    }
     check(k); markDirty(); renderSummary();
   });
 
@@ -949,27 +943,47 @@ NEVER put passwords here - use ssh keys / env vars / a vault on the server.
   $('#steps').addEventListener('dragend', () => { dragFrom = null; document.querySelectorAll('#steps tr').forEach(r => { r.draggable = false; r.classList.remove('drop'); }); });
 
   /* save / test / import / export */
-  async function post(body) {
-    if (DEMO) return { ok: true, message: 'Demo mode: nothing was sent.' };
-    const r = await fetch(location.href, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF }, body: JSON.stringify(body) });
-    return r.json();
+  async function saveConnection() {
+    const invalid = ['conn.port'].find(check);
+    if (invalid) { document.querySelector(`[data-k="${invalid}"]`)?.focus(); return flash('error', 'Complete the required server connection fields before saving.'); }
+    const buttons = ['#save', '#save2', '#save-connection'];
+    buttons.forEach(selector => { const button = $(selector); if (button) button.disabled = true; });
+    try {
+      const response = await fetch(CONNECTION_SAVE_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF },
+        body: JSON.stringify(CFG.conn),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.ok) return flash('error', result.error || 'The server could not save this connection.');
+      CONNECTION_PROFILES[result.connection.env] = result.connection;
+      CFG.conn = result.connection;
+      setDirty(false);
+      flash('success', `${result.connection.env} server connection saved.`, true);
+    } catch (_) {
+      flash('error', 'Could not reach the server. Your connection changes are still on this page.');
+    } finally {
+      buttons.forEach(selector => { const button = $(selector); if (button) button.disabled = false; });
+    }
   }
   async function save() {
-    const firstErr = Object.keys(RULES).find(check);
-    if (firstErr) { document.querySelector(`[data-k="${firstErr}"]`)?.focus(); return flash('error', 'Fix the highlighted fields before saving.'); }
-    const badStep = CFG.steps.find(s => regexBad(s.expect));
-    if (badStep) return flash('error', `The expected pattern in "${badStep.name}" is not a valid regular expression.`);
-    ['#save', '#save2'].forEach(s => $(s).disabled = true);
-    try { const r = await post({ action: 'save', config: CFG }); if (r.ok) { setDirty(false); flash('success', 'Configuration saved.', true); } else flash('error', r.error || 'The server could not save the configuration.'); }
-    catch (_) { flash('error', 'Could not reach the server. Your changes are still on this page.'); }
-    ['#save', '#save2'].forEach(s => $(s).disabled = false);
+    return saveConnection();
   }
   $('#save').onclick = $('#save2').onclick = save;
+  $('#save-connection').onclick = saveConnection;
   document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); save(); } });
   $('#discard').onclick = () => { if (confirm('Discard all unsaved changes?')) { setDirty(false); location.reload(); } };
   $('#test').onclick = async () => {
     const b = $('#test'); b.textContent = 'Testing…'; b.disabled = true;
-    try { const r = await post({ action: 'test_connection', config: CFG }); flash(r.ok ? 'success' : 'error', r.message || (r.ok ? 'Connection succeeded.' : 'Connection failed.'), r.ok); }
+    try {
+      const response = await fetch(CONNECTION_TEST_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF },
+        body: JSON.stringify({ env: CFG.conn.env }),
+      });
+      const r = await response.json();
+      flash(r.ok ? 'success' : 'error', r.message || (r.ok ? 'Connection succeeded.' : 'Connection failed.'), r.ok);
+    }
     catch (_) { flash('error', 'Could not reach the server.'); }
     b.textContent = 'Test connection'; b.disabled = false;
   };
