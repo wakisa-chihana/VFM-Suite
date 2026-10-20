@@ -40,11 +40,6 @@ def _open_ssh_client(environment, port):
 
     client = paramiko.SSHClient()
     known_hosts_file = views._cob_setting("KNOWN_HOSTS_FILE", environment)
-    if known_hosts_file:
-        client.load_host_keys(known_hosts_file)
-    else:
-        client.load_system_host_keys()
-    client.set_missing_host_key_policy(paramiko.RejectPolicy())
 
     connect_kwargs = {
         "hostname": host,
@@ -71,6 +66,11 @@ def _open_ssh_client(environment, port):
             connect_kwargs["key_filename"] = key_path
 
     try:
+        if known_hosts_file:
+            client.load_host_keys(known_hosts_file)
+        else:
+            client.load_system_host_keys()
+        client.set_missing_host_key_policy(paramiko.RejectPolicy())
         client.connect(**connect_kwargs)
     except Exception:
         client.close()
@@ -160,6 +160,17 @@ def _configured_steps(configuration):
 
 class COBRunConsumer(AsyncJsonWebsocketConsumer):
     async def connect(self):
+        self.ssh_client = None
+        self.active_channel = None
+        self.run_task = None
+        self.manual_action = None
+        self.manual_action_type = None
+        self.resume_event = asyncio.Event()
+        self.resume_event.set()
+        self.abort_requested = False
+        self.pause_requested = False
+        self.holds_run_lock = False
+
         user = self.scope.get("user")
         if not user or not user.is_authenticated:
             await self.close(code=4401)
@@ -173,16 +184,6 @@ class COBRunConsumer(AsyncJsonWebsocketConsumer):
             await self.close(code=4400)
             return
 
-        self.ssh_client = None
-        self.active_channel = None
-        self.run_task = None
-        self.manual_action = None
-        self.manual_action_type = None
-        self.resume_event = asyncio.Event()
-        self.resume_event.set()
-        self.abort_requested = False
-        self.pause_requested = False
-        self.holds_run_lock = False
         self.configuration = await _load_configuration(self.environment)
         self.steps = []
         self.configuration_error = ""
@@ -290,12 +291,23 @@ class COBRunConsumer(AsyncJsonWebsocketConsumer):
                 return
             if self.manual_action and not self.manual_action.done():
                 self.manual_action.set_result(action)
+        else:
+            await self.send_json({"type": "error", "message": "Unsupported COB control action."})
+
+    async def receive(self, text_data=None, bytes_data=None, **kwargs):
+        if bytes_data is not None:
+            await self.send_json(
+                {"type": "error", "message": "Direct terminal input is disabled; only saved COB steps can run."}
+            )
+            return
+        await super().receive(text_data=text_data, **kwargs)
 
     async def _start_run(self):
         if self.run_task and not self.run_task.done():
             await self.send_json({"type": "error", "message": "A COB run is already active in this session."})
             return
-        if self.ssh_client is None or not self.ssh_client.get_transport().is_active():
+        transport = self.ssh_client.get_transport() if self.ssh_client else None
+        if transport is None or not transport.is_active():
             await self.send_json({"type": "error", "message": "SSH is not connected. Reload the page to reconnect."})
             return
 
@@ -482,10 +494,15 @@ class COBRunConsumer(AsyncJsonWebsocketConsumer):
                         if data:
                             received = True
                             remaining = _MAX_OUTPUT_BYTES - len(output)
-                            if remaining > 0:
-                                output.extend(data[:remaining])
-                            text = data.decode("utf-8", errors="replace")
+                            if remaining <= 0:
+                                channel.close()
+                                return False, _last_line(output), "Step output exceeded the 1 MiB limit."
+                            output.extend(data[:remaining])
+                            text = data[:remaining].decode("utf-8", errors="replace")
                             await self._send_log(stream_name, text)
+                            if len(data) > remaining:
+                                channel.close()
+                                return False, _last_line(output), "Step output exceeded the 1 MiB limit."
                 if channel.exit_status_ready() and not channel.recv_ready() and not channel.recv_stderr_ready():
                     break
                 if not received:

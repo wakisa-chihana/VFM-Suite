@@ -174,7 +174,7 @@
           </span>
         </div>
         <div id="xt"></div>
-        <div class="foot term"><span id="dim"></span><span id="mode"></span><span style="margin-left:auto">Tab completes, Up/Down history, Ctrl+C cancels, Ctrl+L clears, Ctrl+Shift+V pastes</span></div>
+        <div class="foot term"><span id="dim"></span><span id="mode"></span><span style="margin-left:auto">Read-only output from saved COB steps; direct shell input is disabled.</span></div>
       </div>
       <div id="monw"><table class="tbl"><thead><tr><th>Batch job</th><th>Agents</th><th>Progress</th><th>Done</th><th>State</th></tr></thead><tbody id="mon"></tbody></table></div>
       <div id="evw">
@@ -242,7 +242,7 @@ if ($('#theme')) $('#theme').onclick = () => setTheme(ROOT.dataset.theme === 'da
 
 /* ================= terminal ================= */
 class StubTerm {
-  constructor() { this.cols = 100; this.rows = 30; this.options = {}; this.isStub = true; this.buffer = {active:{length:0}}; }
+  constructor() { this.cols = 100; this.rows = 30; this.options = {fontSize:13}; this.isStub = true; this.buffer = {active:{length:0}}; }
   loadAddon() {} onData() {} attachCustomKeyEventHandler() {} focus() {} hasSelection() { return false; } getSelection() { return ''; } clearSelection() {} clear() { this.pre.textContent = ''; }
   open(el) { this.pre = document.createElement('pre'); this.pre.className = 'term'; this.pre.style.cssText = 'margin:0;padding:10px;color:#d7dde4;height:100%;overflow:auto;white-space:pre-wrap;font-size:13px'; el.appendChild(this.pre);
     this.write('Terminal library could not be loaded (network or CSP blocked). Showing a read-only log.\r\nPut xterm files in static/vendor/xterm/ to fix this.\r\n\r\n'); }
@@ -286,7 +286,8 @@ function connect() {
   const ws = S.ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${WS_PATH}`);
   ws.onopen = () => { S.retry = 0; setConn(false, 'Connecting to SSH'); doFit(); };
   ws.onmessage = e => {
-    try { handle(JSON.parse(e.data)); } catch(_) {}
+    try { handle(JSON.parse(e.data)); }
+    catch(_) { term.write('\r\n\x1b[31m[received an invalid server message]\x1b[0m\r\n'); }
   };
   ws.onclose = e => {
     setConn(false, e.code === 4401 || e.code === 4403 ? 'Not authorized' : 'Disconnected');
@@ -309,6 +310,9 @@ function handle(m) {
     return;
   }
   if (m.type === 'snapshot') {
+    if (m.run && m.run.status === 'running') {
+      S.logs = []; S.events = []; term.clear();
+    }
     S.run = m.run || S.run; S.steps = m.steps || []; S.logs = m.logs || [];
     S.t0 = S.run.started_at ? new Date(S.run.started_at) : null;
     return renderAll();
@@ -401,8 +405,11 @@ function renderStats() {
   const warn = hasWarningThreshold && Number.isFinite(Number(r.warn_h)) ? Number(r.warn_h) * 3600000 : null;
   const fin = ['done','failed','aborted'].includes(r.status);
   $('#elapsed').classList.toggle('over', warn !== null && el > warn);
-  const configuredSeconds = S.steps.filter(s => s.status === 'pending' || s.status === 'running' || s.status === 'waiting')
-    .reduce((a, s) => a + (s.typ || 0), 0);
+  const configuredSeconds = S.steps.filter(s => !s.manual && ['pending','running'].includes(s.status))
+    .reduce((total, s) => {
+      const elapsed = s.status === 'running' && s._t0 ? (Date.now() - s._t0) / 1000 : 0;
+      return total + Math.max(0, (s.typ || 0) - elapsed);
+    }, 0);
   $('#wtxt').textContent = configuredSeconds ? `Remaining configured timeout budget: ${dur(configuredSeconds * 1000)}` : '';
   const rem = configuredSeconds * 1000;
   if (S.steps.length && !fin && rem && S.t0) {
@@ -462,6 +469,7 @@ $('#qp').onclick = () => search.findPrevious($('#q').value);
 $('#fm').onclick = () => { term.options.fontSize = Math.max(10, term.options.fontSize - 1); doFit(); };
 $('#fp').onclick = () => { term.options.fontSize = Math.min(22, term.options.fontSize + 1); doFit(); };
 function termText() {
+  if (term.isStub) return term.pre.textContent;
   const buf = term.buffer.active, out = [];
   for (let i = 0; i < buf.length; i++) { const l = buf.getLine(i); if (l) out.push(l.translateToString(true)); }
   while (out.length && !out[out.length - 1]) out.pop();
