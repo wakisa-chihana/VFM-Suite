@@ -639,10 +639,10 @@
 {% block content %}
 {% comment %}
 templates/cob/config.html — COB configuration (AWS Cloudscape-style console)
-context (all optional; add ?demo to the url to preview standalone):
+context:
 config -> dict rendered via json_script (shape = DEFAULTS below; missing keys filled per group)
 ws_path -> e.g. "/ws/cob/status/" run_url -> link back to the run page
-connection save/test URLs are separate endpoints; only environment, host, and port are stored here.
+configuration_save_url saves the full per-environment configuration; connection_test_url tests SSH.
 SSH identity and credentials are read from T24_COB_* environment variables, never from this page.
 ws -> browser: {type:"health", ssh:true, jboss:"stopped|running", tsm:"running|stopped",
 disks:{"/":{free:18,min:1.5},"/t24":{free:212,min:65}}}
@@ -688,9 +688,9 @@ disks:{"/":{free:18,min:1.5},"/t24":{free:212,min:65}}}
         <header>
           <div>
             <h2>Server connection</h2>
-            <p>Select the environment and SSH port. The host and SSH credentials are read from the server environment.</p>
+            <p>Select the environment and SSH port. All settings are saved for the selected environment; the host and SSH credentials are read from the server environment.</p>
           </div>
-          <span class="acts"><button class="btn" id="test" type="button">Test connection</button><button class="btn p" id="save-connection" type="button">Save connection</button></span>
+          <span class="acts"><button class="btn" id="test" type="button">Test connection</button><button class="btn p" id="save-connection" type="button">Save settings</button></span>
         </header>
         <div class="body g2" id="conn-form"></div>
       </section>
@@ -823,11 +823,11 @@ disks:{"/":{free:18,min:1.5},"/t24":{free:212,min:65}}}
   /* validation */
   const RULES = {
     'conn.port': v => !(v >= 1 && v <= 65535) && 'Enter a port between 1 and 65535.',
-    'thr.min_root_gb': v => !(v !== null && v !== '' && Number.isFinite(Number(v)) && Number(v) >= 0) && 'Enter a number of GB, 0 or more.',
-    'thr.min_t24_gb': v => !(v !== null && v !== '' && Number.isFinite(Number(v)) && Number(v) >= 0) && 'Enter a number of GB, 0 or more.',
-    'thr.backup_multiplier': v => !(v !== null && v !== '' && Number(v) >= 1) && 'Must be at least 1.',
-    'thr.batch_warn_h': v => !(v !== null && v !== '' && Number(v) > 0) && 'Enter hours greater than 0.',
-    'thr.total_warn_h': v => !(v !== null && v !== '' && Number(v) > 0) && 'Enter hours greater than 0.',
+    'thr.min_root_gb': v => !(v === null || v === '' || (Number.isFinite(Number(v)) && Number(v) >= 0)) && 'Enter a number of GB, 0 or more.',
+    'thr.min_t24_gb': v => !(v === null || v === '' || (Number.isFinite(Number(v)) && Number(v) >= 0)) && 'Enter a number of GB, 0 or more.',
+    'thr.backup_multiplier': v => !(v === null || v === '' || Number(v) >= 1) && 'Must be at least 1.',
+    'thr.batch_warn_h': v => !(v === null || v === '' || Number(v) > 0) && 'Enter hours greater than 0.',
+    'thr.total_warn_h': v => !(v === null || v === '' || Number(v) > 0) && 'Enter hours greater than 0.',
     'misc.notify_email': v => v && !String(v).split(/[,;]\s*/).every(e => /^\S+@\S+\.\S+$/.test(e)) && 'Use valid addresses separated by commas.',
     'misc.slack_webhook': v => v && !/^https:\/\//.test(v) && 'The webhook must start with https://',
   };
@@ -865,12 +865,19 @@ disks:{"/":{free:18,min:1.5},"/t24":{free:212,min:65}}}
   document.addEventListener('input', e => {
     const k = e.target.dataset && e.target.dataset.k; if (!k) return;
     const [g, key] = k.split('.');
-    CFG[g][key] = e.target.type === 'checkbox' ? e.target.checked : (e.target.dataset.t === 'number' ? parseFloat(e.target.value) : e.target.value);
     if (k === 'conn.env') {
-      CFG.conn = Object.assign({}, DEFAULTS.conn, CONNECTION_PROFILES[CFG.conn.env] || {}, { env: CFG.conn.env });
-      renderConnectionForm();
+      const environment = e.target.value;
+      if (dirty && !confirm('Discard unsaved changes before switching environments?')) {
+        e.target.value = CFG.conn.env;
+        return;
+      }
+      CFG = build(CONFIGURATION_PROFILES[environment] || { conn: { env: environment } });
+      setDirty(false);
+      renderForms();
+      renderSteps();
       return;
     }
+    CFG[g][key] = e.target.type === 'checkbox' ? e.target.checked : (e.target.dataset.t === 'number' ? parseFloat(e.target.value) : e.target.value);
     check(k); markDirty(); renderSummary();
   });
 
@@ -943,34 +950,36 @@ disks:{"/":{free:18,min:1.5},"/t24":{free:212,min:65}}}
   $('#steps').addEventListener('dragend', () => { dragFrom = null; document.querySelectorAll('#steps tr').forEach(r => { r.draggable = false; r.classList.remove('drop'); }); });
 
   /* save / test / import / export */
-  async function saveConnection() {
-    const invalid = ['conn.port'].find(check);
-    if (invalid) { document.querySelector(`[data-k="${invalid}"]`)?.focus(); return flash('error', 'Complete the required server connection fields before saving.'); }
+  async function saveConfiguration() {
+    const invalid = Object.keys(RULES).find(check);
+    if (invalid) { document.querySelector(`[data-k="${invalid}"]`)?.focus(); return flash('error', 'Complete the required settings before saving.'); }
+    const badStep = CFG.steps.find(step => regexBad(step.expect));
+    if (badStep) return flash('error', `The expected pattern in "${badStep.name}" is not a valid regular expression.`);
     const buttons = ['#save', '#save2', '#save-connection'];
     buttons.forEach(selector => { const button = $(selector); if (button) button.disabled = true; });
     try {
-      const response = await fetch(CONNECTION_SAVE_URL, {
+      const response = await fetch(CONFIGURATION_SAVE_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF },
-        body: JSON.stringify(CFG.conn),
+        body: JSON.stringify(CFG),
       });
       const result = await response.json();
-      if (!response.ok || !result.ok) return flash('error', result.error || 'The server could not save this connection.');
-      CONNECTION_PROFILES[result.connection.env] = result.connection;
-      CFG.conn = result.connection;
+      if (!response.ok || !result.ok) return flash('error', result.error || 'The server could not save this configuration.');
+      CFG = build(result.configuration);
+      CONFIGURATION_PROFILES[CFG.conn.env] = CFG;
       setDirty(false);
-      flash('success', `${result.connection.env} server connection saved.`, true);
+      flash('success', `${CFG.conn.env} COB automation settings saved.`, true);
     } catch (_) {
-      flash('error', 'Could not reach the server. Your connection changes are still on this page.');
+      flash('error', 'Could not reach the server. Your settings are still on this page.');
     } finally {
       buttons.forEach(selector => { const button = $(selector); if (button) button.disabled = false; });
     }
   }
   async function save() {
-    return saveConnection();
+    return saveConfiguration();
   }
   $('#save').onclick = $('#save2').onclick = save;
-  $('#save-connection').onclick = saveConnection;
+  $('#save-connection').onclick = saveConfiguration;
   document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); save(); } });
   $('#discard').onclick = () => { if (confirm('Discard all unsaved changes?')) { setDirty(false); location.reload(); } };
   $('#test').onclick = async () => {
@@ -979,7 +988,7 @@ disks:{"/":{free:18,min:1.5},"/t24":{free:212,min:65}}}
       const response = await fetch(CONNECTION_TEST_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF },
-        body: JSON.stringify({ env: CFG.conn.env }),
+        body: JSON.stringify({ env: CFG.conn.env, port: CFG.conn.port }),
       });
       const r = await response.json();
       flash(r.ok ? 'success' : 'error', r.message || (r.ok ? 'Connection succeeded.' : 'Connection failed.'), r.ok);
@@ -1010,7 +1019,6 @@ disks:{"/":{free:18,min:1.5},"/t24":{free:212,min:65}}}
   function setConn(ok, t) { const s = $('#wsstate'); s.className = 'si ' + (ok ? 'ok' : 'er'); s.textContent = t; }
   let retry = 0;
   function connect() {
-    if (DEMO) { setConn(true, 'Demo data'); const tick = () => renderHealth({ ssh: true, jboss: 'running', tsm: 'stopped', disks: { '/': { free: 18, min: CFG.thr.min_root_gb }, '/t24': { free: +(200 + Math.random() * 20).toFixed(0), min: CFG.thr.min_t24_gb } } }); tick(); setInterval(tick, 2000); return; }
     const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${WS_PATH}`);
     ws.onopen = () => { retry = 0; setConn(true, 'Live'); };
     ws.onmessage = e => { const m = JSON.parse(e.data); if (m.type === 'health') renderHealth(m); };

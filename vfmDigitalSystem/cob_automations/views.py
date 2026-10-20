@@ -159,12 +159,20 @@ def test_connection(request):
     if environment not in COBAutomationSettings.Environment.values:
         return JsonResponse({"ok": False, "message": "Choose a valid environment."}, status=400)
 
-    settings_record = COBAutomationSettings.objects.filter(environment=environment).first()
-    port = (
-        settings_record.configuration.get("conn", {}).get("port")
-        if settings_record
-        else _cob_port(environment)
-    )
+    if "port" in payload:
+        port = payload["port"]
+    else:
+        settings_record = COBAutomationSettings.objects.filter(environment=environment).first()
+        port = (
+            settings_record.configuration.get("conn", {}).get("port")
+            if settings_record
+            else _cob_port(environment)
+        )
+    if isinstance(port, bool) or not isinstance(port, int) or not 1 <= port <= 65535:
+        return JsonResponse(
+            {"ok": False, "message": "SSH port must be an integer between 1 and 65535."},
+            status=400,
+        )
 
     username = _cob_setting("USER", environment)
     if not username:

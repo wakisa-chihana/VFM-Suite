@@ -120,6 +120,43 @@ class ServerConnectionConfigurationTests(TestCase):
         self.assertFalse(response.json()["ok"])
         self.assertFalse(COBAutomationSettings.objects.exists())
 
+    @patch.dict(
+        "os.environ",
+        {
+            "T24_COB_HOST": "live.example.test",
+            "T24_COB_USER": "cob-user",
+            "T24_COB_SSH_KEY_PATH": "",
+            "T24_COB_SSH_PASSWORD": "",
+        },
+    )
+    @patch("paramiko.SSHClient")
+    def test_test_connection_uses_unsaved_port(self, ssh_client_class):
+        response = self.client.post(
+            reverse("vfmDigitalSystem:cob_automation_test_connection"),
+            data=json.dumps({"env": "live", "port": 2200}),
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        ssh_client_class.return_value.connect.assert_called_once_with(
+            hostname="live.example.test",
+            port=2200,
+            username="cob-user",
+            timeout=10,
+            allow_agent=True,
+            look_for_keys=True,
+        )
+
+    def test_test_connection_rejects_invalid_port(self):
+        response = self.client.post(
+            reverse("vfmDigitalSystem:cob_automation_test_connection"),
+            data=json.dumps({"env": "live", "port": 70000}),
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("SSH port", response.json()["message"])
+
     @patch.dict("os.environ", {"T24_COB_HOST": "", "T24_COB_LIVE_HOST": ""})
     def test_test_connection_requires_host_environment_setting(self):
         response = self.client.post(
