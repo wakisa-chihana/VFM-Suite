@@ -54,7 +54,7 @@ def configuration(request):
             "connection_save_url": reverse("vfmDigitalSystem:cob_automation_save_connection"),
             "connection_test_url": reverse("vfmDigitalSystem:cob_automation_test_connection"),
             "connection_profiles": profiles,
-            "connection_config": {"conn": default_connection},
+            "config": {"conn": default_connection},
         },
     )
 
