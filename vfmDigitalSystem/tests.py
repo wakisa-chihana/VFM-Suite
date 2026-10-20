@@ -13,6 +13,8 @@ class CobAutomationPageTests(TestCase):
 		self.user = get_user_model().objects.create_user(
 			username='cob-demo-user',
 			email='cob-demo@example.com',
+			first_name='COB',
+			last_name='Operator',
 			password='testpass123',
 			is_staff=True,
 		)

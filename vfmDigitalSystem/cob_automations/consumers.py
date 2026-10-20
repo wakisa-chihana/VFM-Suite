@@ -6,7 +6,6 @@ import threading
 import time
 
 import paramiko
-from asgiref.sync import sync_to_async
 from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
 from django.utils import timezone
@@ -156,8 +155,6 @@ def _configured_steps(configuration):
             }
         )
 
-    if not any(step["on"] for step in steps):
-        raise ValueError("No enabled COB steps are configured. Add and save steps before starting.")
     return steps
 
 
@@ -180,6 +177,7 @@ class COBRunConsumer(AsyncJsonWebsocketConsumer):
         self.active_channel = None
         self.run_task = None
         self.manual_action = None
+        self.manual_action_type = None
         self.resume_event = asyncio.Event()
         self.resume_event.set()
         self.abort_requested = False
@@ -187,7 +185,13 @@ class COBRunConsumer(AsyncJsonWebsocketConsumer):
         self.holds_run_lock = False
         self.configuration = await _load_configuration(self.environment)
         self.steps = []
+        self.configuration_error = ""
+        try:
+            self.steps = _configured_steps(self.configuration)
+        except ValueError as exc:
+            self.configuration_error = str(exc)
         self.started_at = None
+        self.run_has_failures = False
         await self.accept()
 
         try:
@@ -220,11 +224,18 @@ class COBRunConsumer(AsyncJsonWebsocketConsumer):
                     "user": ssh_username,
                     "host": host,
                     "date": timezone.localdate().isoformat(),
+                    "warn_h": self.configuration["thr"].get("total_warn_h"),
+                    "instance": {
+                        "type": self.configuration["aws"].get("cob_type") or "",
+                    },
+                    "next_date": "",
                 },
                 "steps": self._public_steps(),
                 "logs": [],
             }
         )
+        if self.configuration_error:
+            await self.send_json({"type": "error", "message": self.configuration_error})
 
     async def disconnect(self, close_code):
         if self.run_task and not self.run_task.done():
@@ -270,6 +281,13 @@ class COBRunConsumer(AsyncJsonWebsocketConsumer):
             if self.active_channel:
                 self.active_channel.close()
         elif action in {"confirm", "retry", "skip"}:
+            valid_action = (
+                action == "confirm" and self.manual_action_type == "manual"
+            ) or (
+                action in {"retry", "skip"} and self.manual_action_type == "failed"
+            )
+            if not valid_action:
+                return
             if self.manual_action and not self.manual_action.done():
                 self.manual_action.set_result(action)
 
@@ -286,6 +304,14 @@ class COBRunConsumer(AsyncJsonWebsocketConsumer):
         except ValueError as exc:
             await self.send_json({"type": "error", "message": str(exc)})
             return
+        if not any(step["on"] for step in self.steps):
+            await self.send_json(
+                {
+                    "type": "error",
+                    "message": "No enabled COB steps are configured. Add and save steps before starting.",
+                }
+            )
+            return
 
         if not await asyncio.to_thread(_RUN_LOCK.acquire, False):
             await self.send_json({"type": "error", "message": "Another COB run is active on this application worker."})
@@ -295,6 +321,7 @@ class COBRunConsumer(AsyncJsonWebsocketConsumer):
         self.pause_requested = False
         self.resume_event.set()
         self.started_at = timezone.now()
+        self.run_has_failures = False
         await self.send_json(
             {
                 "type": "snapshot",
@@ -306,6 +333,11 @@ class COBRunConsumer(AsyncJsonWebsocketConsumer):
                     "host": views._cob_setting("HOST", self.environment),
                     "date": timezone.localdate().isoformat(),
                     "started_at": self.started_at.isoformat(),
+                    "warn_h": self.configuration["thr"].get("total_warn_h"),
+                    "instance": {
+                        "type": self.configuration["aws"].get("cob_type") or "",
+                    },
+                    "next_date": "",
                 },
                 "steps": self._public_steps(),
                 "logs": [],
@@ -347,6 +379,7 @@ class COBRunConsumer(AsyncJsonWebsocketConsumer):
                         break
                     await self._send_step(step, "failed", actual=actual, message=message)
                     if step["onfail"] == "continue":
+                        self.run_has_failures = True
                         break
                     if retry_count:
                         retry_count -= 1
@@ -362,7 +395,13 @@ class COBRunConsumer(AsyncJsonWebsocketConsumer):
                     break
                 index += 1
 
-            final_status = "aborted" if self.abort_requested else "done"
+            final_status = (
+                "aborted"
+                if self.abort_requested
+                else "failed"
+                if self.run_has_failures
+                else "done"
+            )
             await self._send_run(final_status)
             if final_status == "done":
                 await self._send_log("system", "All configured COB steps completed.")
@@ -389,21 +428,25 @@ class COBRunConsumer(AsyncJsonWebsocketConsumer):
 
     async def _wait_for_manual_step(self, step):
         self.manual_action = asyncio.get_running_loop().create_future()
+        self.manual_action_type = "manual"
         await self._send_step(step, "waiting", message="Complete this manual step, then confirm to continue.")
         await self._send_run("waiting")
         await self._send_log("system", f"Manual step required: {step['name']}")
         action = await self.manual_action
         self.manual_action = None
+        self.manual_action_type = None
         if action != "abort":
             await self._send_run("running")
         return action
 
     async def _wait_for_failed_step(self, step):
         self.manual_action = asyncio.get_running_loop().create_future()
+        self.manual_action_type = "failed"
         await self._send_run("waiting")
         await self._send_log("stderr", f"Step failed: {step['name']}. Choose retry, skip, or abort.")
         action = await self.manual_action
         self.manual_action = None
+        self.manual_action_type = None
         if action != "abort":
             await self._send_run("running")
         return action

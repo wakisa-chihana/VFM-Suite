@@ -128,12 +128,12 @@
   <div class="phead">
     <div>
       <h1>COB run for <span id="date">-</span></h1>
-      <p>Run <b id="runno">#-</b>, started <b id="started">-</b> by <b id="operator">-</b> on <span id="hostline" class="term"></span></p>
+      <p>Started <b id="started">-</b> by <b id="operator">-</b> on <span id="hostline" class="term"></span></p>
     </div>
     <span id="env" class="badge {{ environment }}">{{ environment }}</span><span id="status" class="badge">idle</span>
     <div class="acts">
       <span class="si" id="conn">Connecting</span>
-      <button class="btn p" data-act="start">Start</button><button class="btn" data-act="pause">Pause</button>
+      <button class="btn p" data-act="start" disabled>Start</button><button class="btn" data-act="pause">Pause</button>
       <button class="btn p hide" data-act="resume">Resume</button><button class="btn d" data-act="abort">Abort</button>
     
       <a class="btn" href="{{ config_url|default:'#' }}">Configuration</a>
@@ -147,8 +147,8 @@
       <div><span class="lb">Estimated finish</span><span class="v" id="eta">-</span><span class="sub" id="etatxt"></span></div>
       <div><span class="lb">Current step</span><span class="v" id="cur">-</span></div>
       <div><span class="lb">Progress</span><span class="v" id="done">0 of 0 steps</span><div class="segs" id="phases"></div></div>
-      <div><span class="lb">Instance type</span><span class="v term" id="inst">-</span><span class="sub" id="instsub"></span></div>
-      <div><span class="lb">Next business date</span><span class="v" id="nextdate">-</span></div>
+      <div><span class="lb">Configured COB instance type</span><span class="v term" id="inst">Not configured</span><span class="sub" id="instsub">From saved COB settings</span></div>
+      <div><span class="lb">Next business date</span><span class="v" id="nextdate">Not configured</span><span class="sub">A business-date source has not been connected.</span></div>
       <div class="health" id="health"></div>
     </div>
   </section>
@@ -158,7 +158,7 @@
       <div id="steps"></div><div id="detail"></div></section>
 
     <section class="card" id="panel">
-      <header><div class="seg" id="tabs"><button data-tab="term" class="on">Terminal</button><button data-tab="mon">COB monitor</button><button data-tab="ev">Event log</button></div>
+      <header><div class="seg" id="tabs"><button data-tab="term" class="on">Terminal output</button><button data-tab="mon">COB monitor</button><button data-tab="ev">Event log</button></div>
         <span class="si" id="tdot"></span><span class="term" id="ttitle" style="color:var(--mu);font-size:12px"></span>
         <span class="acts"><button class="btn sm" id="fs" type="button">Fullscreen</button></span></header>
       <div class="shell" id="termwrap">
@@ -274,9 +274,12 @@ term.attachCustomKeyEventHandler(e => {
 
 /* ================= transport ================= */
 function send(o) { sendCtl(o); }
+let connectionReady = false;
 function setConn(ok, txt) {
+  connectionReady = !!ok;
   $('#conn').className = 'si ' + (ok ? 'ok' : 'er'); $('#conn').textContent = txt;
   $('#tdot').className = 'si ' + (ok ? 'ok' : 'er');
+  renderHeader();
 }
 function connect() {
   $('#mode').textContent = 'saved COB steps';
@@ -296,6 +299,8 @@ function connect() {
 function handle(m) {
   if (m.type === 'connection') {
     setConn(m.ok, m.message);
+    S.health = {ssh: m.ok, jboss: 'Not monitored', tsm: 'Not monitored', disks: {}};
+    renderHealth();
     if (!m.ok) term.write(`\r\n\x1b[31m${m.message}\x1b[0m\r\n`);
     return;
   }
@@ -313,7 +318,7 @@ function handle(m) {
   if (m.type === 'log') return pushLog(m);
   if (m.type === 'step') {
     const s = S.steps.find(x => x.id === m.id); if (!s) return;
-    if (m.status === 'running' && !s._t0) s._t0 = Date.now();
+    if (m.status === 'running' && s.status !== 'running') s._t0 = Date.now();
     if (['success','failed','skipped'].includes(m.status) && s._t0) s._d = Date.now() - s._t0;
     Object.assign(s, m);
     S.events.push({ts:new Date(), name:s.name, status:s.status, d:s._d, msg:m.message || ''});
@@ -348,7 +353,7 @@ function renderHeader() {
   if (r.operator) $('#operator').textContent = r.operator;
   $('#started').textContent = S.t0 ? S.t0.toLocaleTimeString('en-GB') : '-';
   $('#ttitle').textContent = r.host ? `${r.user || 'live'}@${r.host}` : '';
-  q('start').disabled = act;
+  q('start').disabled = act || !connectionReady;
   q('pause').classList.toggle('hide', st === 'paused'); q('pause').disabled = !['running','waiting'].includes(st);
   q('resume').classList.toggle('hide', st !== 'paused');
   q('abort').disabled = !act;
@@ -391,10 +396,15 @@ function renderEvents() {
 }
 function renderAll() { renderHeader(); renderSteps(); renderDetail(); renderEvents(); renderHealth(); renderMon(); }
 function renderStats() {
-  const r = S.run, el = S.t0 ? Date.now() - S.t0 : 0, warn = (r.warn_h || 6) * 3600000, fin = ['done','aborted'].includes(r.status);
-  $('#elapsed').classList.toggle('over', el > warn);
-  $('#wtxt').textContent = `Typical ${r.typical ? dur(r.typical) : '-'}`;
-  const rem = S.steps.filter(s => !DONE.includes(s.status)).reduce((a, s) => a + (s.typ || 0), 0) * 1000;
+  const r = S.run, el = S.t0 ? Date.now() - S.t0 : 0;
+  const hasWarningThreshold = r.warn_h !== null && r.warn_h !== undefined && r.warn_h !== '';
+  const warn = hasWarningThreshold && Number.isFinite(Number(r.warn_h)) ? Number(r.warn_h) * 3600000 : null;
+  const fin = ['done','failed','aborted'].includes(r.status);
+  $('#elapsed').classList.toggle('over', warn !== null && el > warn);
+  const configuredSeconds = S.steps.filter(s => s.status === 'pending' || s.status === 'running' || s.status === 'waiting')
+    .reduce((a, s) => a + (s.typ || 0), 0);
+  $('#wtxt').textContent = configuredSeconds ? `Remaining configured timeout budget: ${dur(configuredSeconds * 1000)}` : '';
+  const rem = configuredSeconds * 1000;
   if (S.steps.length && !fin && rem && S.t0) {
     $('#eta').textContent = new Date(Date.now() + rem).toLocaleTimeString('en-GB', {hour:'2-digit', minute:'2-digit'});
     $('#etatxt').textContent = `in about ${dur(rem)}`;
@@ -403,9 +413,9 @@ function renderStats() {
     $('#etatxt').textContent = S.t0 ? '' : 'Starts when you press Start';
   }
   const i = r.instance || {};
-  $('#inst').textContent = i.type || '-'; $('#instsub').textContent = i.was ? `resized from ${i.was}` : 'online size';
-  $('#nextdate').textContent = r.next_date || '-';
-  $('#runno').textContent = r.run_no ? '#' + r.run_no : '#-';
+  $('#inst').textContent = i.type || 'Not configured';
+  $('#instsub').textContent = i.type ? 'From saved COB settings; live AWS state is not checked.' : 'Set the COB instance type in configuration.';
+  $('#nextdate').textContent = r.next_date || 'Not configured';
   $('#hostline').textContent = r.host ? `${r.user || 'live'}@${r.host}` : '';
 }
 function renderHealth() {

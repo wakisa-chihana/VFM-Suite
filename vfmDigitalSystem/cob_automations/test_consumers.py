@@ -1,3 +1,4 @@
+import os
 from unittest.mock import patch
 
 from asgiref.sync import async_to_sync
@@ -5,7 +6,7 @@ from channels.testing import WebsocketCommunicator
 from django.contrib.auth import get_user_model
 from django.test import TransactionTestCase
 
-from .consumers import COBRunConsumer
+from .consumers import COBRunConsumer, _open_ssh_client
 from .models import COBAutomationSettings
 
 
@@ -68,6 +69,9 @@ class COBRunConsumerTests(TransactionTestCase):
     def setUp(self):
         self.user = get_user_model().objects.create_user(
             username="cob-run-operator",
+            email="cob-run-operator@example.test",
+            first_name="COB",
+            last_name="Operator",
             password="test-password",
             is_staff=True,
         )
@@ -105,6 +109,35 @@ class COBRunConsumerTests(TransactionTestCase):
 
     def test_start_executes_saved_enabled_steps_and_streams_real_output(self):
         async_to_sync(self._run_saved_steps)
+
+    @patch.dict(
+        os.environ,
+        {
+            "T24_COB_HOST": "live.example.test",
+            "T24_COB_USER": "cob-user",
+            "T24_COB_SSH_KEY_PATH": "C:/unused/key",
+            "T24_COB_SSH_PASSWORD": "test-password",
+        },
+    )
+    @patch("paramiko.SSHClient")
+    def test_ssh_connection_uses_password_instead_of_configured_key(self, client_class):
+        client = client_class.return_value
+
+        _open_ssh_client("live", 2222)
+
+        client.load_system_host_keys.assert_called_once_with()
+        client.set_missing_host_key_policy.assert_called_once()
+        client.connect.assert_called_once_with(
+            hostname="live.example.test",
+            port=2222,
+            username="cob-user",
+            timeout=10,
+            banner_timeout=10,
+            auth_timeout=10,
+            password="test-password",
+            allow_agent=False,
+            look_for_keys=False,
+        )
 
     async def _run_saved_steps(self):
         communicator = WebsocketCommunicator(
