@@ -22,7 +22,7 @@ from .models import (
 from .persistent_consumer import (
     COBRunConsumer,
     _all_history_page,
-    _append_pty_output,
+    _append_remote_output,
     _log_page,
     _open_pty_channel,
     _recent_runs,
@@ -460,22 +460,37 @@ class PersistentCOBRunTests(TransactionTestCase):
         self.assertEqual(page["logs"][0]["run_id"], str(run.pk))
         async_to_sync(self._read_history_without_ssh)
 
-    def test_interactive_pty_output_is_saved_in_the_run_transcript(self):
+    def test_remote_output_chunks_are_saved_in_order_for_all_run_steps(self):
         run = COBRun.objects.create(
             environment="live",
             operator=self.user,
             operator_name=self.user.get_username(),
             host="cob.example.test",
-            remote_directory=".vfm-cob/runs/pty-run",
+            remote_directory=".vfm-cob/runs/ordered-output",
             status=COBRun.Status.RUNNING,
             steps=[],
         )
+        first_chunk = "COMMAND: df -h\r\nFilesystem output\r\n\x1b["
+        second_chunk = "2JCOMMAND: sudo -u reporting -i\r\njsh reporting ~ -->\r\n"
 
-        saved_log = async_to_sync(_append_pty_output)(run.pk, "jsh test2 ~ -->KCM\r\n")
+        first_offset = async_to_sync(_append_remote_output)(
+            run.pk,
+            0,
+            first_chunk,
+            len(first_chunk.encode("utf-8")),
+        )
+        async_to_sync(_append_remote_output)(
+            run.pk,
+            first_offset,
+            second_chunk,
+            len(second_chunk.encode("utf-8")),
+        )
         page = async_to_sync(_log_page)(run.pk)
 
-        self.assertEqual(saved_log["stream"], "pty")
-        self.assertEqual(page["logs"][0]["line"], "jsh test2 ~ -->KCM\r\n")
+        self.assertEqual(
+            "".join(log["line"] for log in page["logs"]),
+            first_chunk + second_chunk,
+        )
 
     def test_schema_mismatch_reports_migration_instead_of_reconnecting_silently(self):
         async_to_sync(self._read_history_with_schema_mismatch)
@@ -580,6 +595,71 @@ class PersistentCOBRunTests(TransactionTestCase):
 
     def test_online_terminal_accepts_pty_input_and_resize(self):
         async_to_sync(self._run_pty_actions)()
+
+    def test_attached_run_does_not_open_a_separate_pty(self):
+        async_to_sync(self._reject_pty_for_attached_run)()
+
+    async def _reject_pty_for_attached_run(self):
+        run = await database_sync_to_async(COBRun.objects.create)(
+            environment="live",
+            operator=self.user,
+            operator_name=self.user.get_username(),
+            host="cob.example.test",
+            remote_directory=".vfm-cob/runs/attached-run",
+            status=COBRun.Status.DONE,
+            steps=[],
+        )
+        communicator = self._communicator()
+        client = MagicMock()
+        with (
+            patch(
+                "vfmDigitalSystem.cob_automations.persistent_consumer._open_ssh_client",
+                return_value=(client, "cob.example.test", "cob-user"),
+            ),
+            patch(
+                "vfmDigitalSystem.cob_automations.persistent_consumer._fetch_prompt",
+                return_value="",
+            ),
+            patch(
+                "vfmDigitalSystem.cob_automations.persistent_consumer._fetch_banner",
+                return_value="",
+            ),
+            patch(
+                "vfmDigitalSystem.cob_automations.persistent_consumer._active_runs",
+                new=AsyncMock(return_value=[]),
+            ),
+            patch(
+                "vfmDigitalSystem.cob_automations.persistent_consumer._latest_run",
+                new=AsyncMock(return_value=run),
+            ),
+            patch(
+                "vfmDigitalSystem.cob_automations.persistent_consumer.COBRunConsumer._sync_remote_files",
+                new=AsyncMock(),
+            ),
+            patch(
+                "vfmDigitalSystem.cob_automations.persistent_consumer.read_remote_state",
+                return_value={
+                    "status": "done",
+                    "step": -1,
+                    "code": 0,
+                    "alive": False,
+                },
+            ),
+        ):
+            connected, _ = await communicator.connect()
+            self.assertTrue(connected)
+            await communicator.receive_json_from()  # connection
+            await communicator.receive_json_from()  # sessions
+            snapshot = await communicator.receive_json_from()
+            self.assertEqual(snapshot["run"]["id"], str(run.pk))
+
+            await communicator.send_json_to(
+                {"action": "pty_open", "cols": 100, "rows": 30}
+            )
+            unavailable = await communicator.receive_json_from()
+            self.assertEqual(unavailable["type"], "pty_unavailable")
+            client.invoke_shell.assert_not_called()
+            await communicator.disconnect()
 
     async def _run_pty_actions(self):
         communicator = self._communicator()

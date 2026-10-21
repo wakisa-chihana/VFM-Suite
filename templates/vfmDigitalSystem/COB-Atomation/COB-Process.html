@@ -277,7 +277,7 @@ const $ = s => document.querySelector(s), ROOT = $('#cob');
 const WS_PATH = JSON.parse($('#ws-path').textContent);
 const MAX = 5000;
 /* conn: host / user / prompt / banner from the "connection" message; idle: a prompt is waiting at the end of the terminal */
-const S = {run:{status:'idle'}, steps:[], logs:[], runLogs:[], events:[], sel:null, t0:null, ws:null, retry:0, agents:[], health:null, conn:{}, idle:false, hasOlder:false, oldestSequence:null, fatal:false, pty:false, ptyClosed:false, view:'live', viewSelected:false, ptyBuf:''};
+const S = {run:{status:'idle'}, steps:[], logs:[], runLogs:[], events:[], sel:null, t0:null, ws:null, retry:0, agents:[], health:null, conn:{}, idle:false, hasOlder:false, oldestSequence:null, loadingOlder:false, fatal:false, pty:false, ptyClosed:false, view:'live', viewSelected:false, ptyBuf:''};
 const PTY_MAX = 400000, ptyDec = new TextDecoder();
 let pendingAction = '', unconfirmedAction = '', actionTimer = null;
 const PH = {pre:'Before COB', batch:'During COB', post:'After COB'};
@@ -353,7 +353,7 @@ function ptyOut(m) {
   if (m.b64) { const bin = atob(m.b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); d = ptyDec.decode(u, {stream:true}); }
   if (typeof d !== 'string' || !d) return;
   S.ptyBuf = (S.ptyBuf + d).slice(-PTY_MAX);
-  if (live()) term.write(d);
+  if (live() && !S.run.id) term.write(d);
 }
 
 async function copyText(t) { try { await navigator.clipboard.writeText(t); return true; } catch(_) { return false; } }
@@ -405,12 +405,25 @@ function setActionLoading(action, message) {
     actionTimer = setTimeout(() => {
       if (pendingAction !== action) return;
       setActionLoading('', '');
+      if (action === 'older') {
+        S.loadingOlder = false;
+        $('#older').disabled = !S.hasOlder;
+      }
       unconfirmedAction = action;
       $('#action-status').textContent = `${action[0].toUpperCase()}${action.slice(1)} was not confirmed by the remote runner. Check the run state before retrying.`;
     }, 15000);
   }
 }
 function clearActionLoading() { setActionLoading('', ''); }
+function requestOlderLogs() {
+  if (!S.hasOlder || !S.oldestSequence || S.loadingOlder || !S.ws || S.ws.readyState !== 1) return;
+  S.loadingOlder = true;
+  send({
+    action:'older',
+    before_sequence:S.oldestSequence,
+    history_all:S.view === 'history'
+  });
+}
 function send(o) {
   if (!S.ws || S.ws.readyState !== 1) return;
   const messages = {
@@ -488,7 +501,18 @@ function terminalOutput(text, savedPrompt) {
     .replace(/^\d{4}-\d\d-\d\dT(\d\d:\d\d:\d\d)Z \[COB\] COMMAND: (.*)$/gm,
       (_, time, command) => `${transcriptView() ? '' : `\x1b[90m[${time}]\x1b[0m `}${promptText(savedPrompt)}${command}`)
     .replace(/^\d{4}-\d\d-\d\dT(\d\d:\d\d:\d\d)Z \[COB\] (.*)$/gm,
-      (_, time, message) => `${transcriptView() ? '' : `\x1b[90m[${time}]\x1b[0m `}\x1b[36m${message}\x1b[0m`);
+      (_, time, message) => `${transcriptView() ? '' : `\x1b[90m[${time}]\x1b[0m `}\x1b[36m${message}\x1b[0m`)
+    .replace(/\x1b\][^\x07]*(?:\x07|\x1b\\)/g, '')
+    .replace(/\x1b\[\?(?:1049|47|1047)[hl]/g, '\r\n---------------- screen ----------------\r\n')
+    .replace(/\x1b\[(?:2|3)J/g, '\r\n---------------- screen cleared ----------------\r\n')
+    .replace(/\x1b\[(?:\d{1,3};\d{1,3})?[Hf]/g, '\r\n')
+    .replace(/\x1b\[\d*[ABCDEFGd]/g, '')
+    .replace(/\x1b\[\d*G/g, '')
+    .replace(/\x1b\[\d*[KX]/g, '')
+    .replace(/\x1b\[\?[\d;]*[hl]/g, '')
+    .replace(/\r\n/g, '\n')
+    .replace(/\r/g, '\n')
+    .replace(/\n/g, '\r\n');
 }
 function writeLog(l) {
   const line = String(l.line ?? '');
@@ -504,7 +528,7 @@ function writeLog(l) {
     return;
   }
   if (l.stream === 'pty') {
-    out(line);
+    out(transcriptView() ? terminalOutput(line, l.prompt) : line);
     return;
   }
   if (l.stream === 'stdout') {
@@ -516,15 +540,34 @@ function writeLog(l) {
   out((transcriptView() ? '' : prefix + runPrefix) + formatLog({stream: l.stream, line}).replace(/\r?\n/g, '\r\n'));
   if (!/\r?\n$/.test(line)) term.write('\r\n');
 }
+function writeRunTranscript() {
+  const logs = S.runLogs.filter(l => ['cmd', 'stdout', 'system'].includes(l.stream));
+  let stdout = null;
+  const flushStdout = () => {
+    if (!stdout) return;
+    writeLog(stdout);
+    stdout = null;
+  };
+  logs.forEach(log => {
+    if (log.stream === 'stdout') {
+      if (!stdout) stdout = {...log, line: ''};
+      stdout.line += String(log.line ?? '');
+      return;
+    }
+    flushStdout();
+    writeLog(log);
+  });
+  flushStdout();
+}
 /* full redraw: the server's own banner (if any), every saved log line, then the prompt */
 function redrawTerm() {
   term.reset(); S.idle = false;
+  if (S.view === 'live' && S.run.id) {
+    writeRunTranscript();
+    return;
+  }
   if (live()) {
-    if (S.run.id) {
-      S.runLogs.filter(l => ['cmd', 'pty', 'stdout', 'system'].includes(l.stream)).forEach(writeLog);
-    } else if (S.ptyBuf) {
-      term.write(S.ptyBuf);
-    }
+    if (S.ptyBuf) term.write(S.ptyBuf);
     return;
   }
   if (!connectionReady) {
@@ -588,6 +631,7 @@ function handle(m) {
   }
   if (m.type === 'history_page') {
     clearActionLoading();
+    S.loadingOlder = false;
     S.logs = (m.logs || []).concat(S.logs);
     if (S.run.id) {
       S.runLogs = (m.logs || []).filter(l => l.run_id === S.run.id).concat(S.runLogs);
@@ -596,6 +640,7 @@ function handle(m) {
     S.oldestSequence = m.oldest_sequence || S.oldestSequence;
     $('#older').disabled = !S.hasOlder;
     if (S.view === 'history' || live()) redrawTerm();
+    if (S.view === 'live' && S.hasOlder) requestOlderLogs();
     return;
   }
   if (m.type === 'connection') {
@@ -608,7 +653,6 @@ function handle(m) {
     if (m.ok) {
       setTerminalLoading(false);
       if (!was) redrawTerm();
-      openPty();
     }
     else out(`\r\n\x1b[31m${m.message}\x1b[0m\r\n`);
     return;
@@ -659,7 +703,10 @@ function handle(m) {
     $('#older').disabled = !S.hasOlder;
     S.t0 = S.run.started_at ? new Date(S.run.started_at) : null;
     renderAll();
-    return redrawTerm();
+    redrawTerm();
+    if (S.run.id && S.view === 'live' && S.hasOlder) requestOlderLogs();
+    else if (!S.run.id && connectionReady) openPty();
+    return;
   }
   if (m.type === 'health') { S.health = m; return renderHealth(); }
   if (m.type === 'agents') { S.agents = m.agents; return renderMon(); }
@@ -709,7 +756,11 @@ function pushLog(l) {
     S.oldestSequence = S.logs.length ? S.logs[0].sequence || null : null;
   }
   if (S.logs.length && S.oldestSequence === null) S.oldestSequence = S.logs[0].sequence || null;
-  if (l.stream !== 'pty' || !live()) writeLog(l);
+  if (S.view === 'live' && S.run.id && l.run_id === S.run.id) {
+    redrawTerm();
+  } else if (l.stream !== 'pty' || !live()) {
+    writeLog(l);
+  }
 }
 
 /* ================= render ================= */
@@ -828,6 +879,8 @@ $('#run-history').onchange = () => {
   S.viewSelected = true;
   if ($('#run-history').value === 'all') {
     S.view = 'history'; syncMode(); redrawTerm(); send({action:'history_all'});
+  } else if (S.run.id) {
+    S.view = 'live'; syncMode(); redrawTerm();
   } else if (S.pty) {
     S.view = 'live'; syncMode(); redrawTerm(); term.focus();
   } else {
@@ -835,11 +888,7 @@ $('#run-history').onchange = () => {
   }
 };
 $('#older').onclick = () => {
-  if (S.hasOlder && S.oldestSequence) send({
-    action:'older',
-    before_sequence:S.oldestSequence,
-    history_all:S.view === 'history'
-  });
+  requestOlderLogs();
 };
 $('#steps').onclick = e => { const b = e.target.closest('[data-step]'); if (!b) return; S.sel = b.dataset.step; renderSteps(); renderDetail(); };
 $('#detail').onclick = e => { const b = e.target.closest('[data-do]'); if (b) send({action: b.dataset.do, step_id: S.sel}); };

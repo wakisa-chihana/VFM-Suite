@@ -1,6 +1,5 @@
 import asyncio
 import base64
-import codecs
 import logging
 import uuid
 from datetime import timedelta
@@ -232,24 +231,6 @@ def _append_remote_output(run_id, expected_offset, content, byte_length):
 
 
 @database_sync_to_async
-def _append_pty_output(run_id, content):
-    if not run_id:
-        return None
-    log = COBRunLog.objects.create(
-        run_id=run_id,
-        stream="pty",
-        content=content,
-    )
-    return {
-        "sequence": log.sequence,
-        "ts": log.captured_at.isoformat(),
-        "stream": log.stream,
-        "line": log.content,
-        "run_id": str(run_id),
-    }
-
-
-@database_sync_to_async
 def _append_remote_events(run_id, expected_offset, content, byte_length):
     with transaction.atomic():
         run = COBRun.objects.select_for_update().get(pk=run_id)
@@ -315,7 +296,6 @@ class COBRunConsumer(AsyncJsonWebsocketConsumer):
         self.monitor_task = None
         self.pty_channel = None
         self.pty_task = None
-        self.pty_persistence_warned = False
         self.run = None
         self.configuration = {}
         self.ssh_prompt = ""
@@ -556,6 +536,14 @@ class COBRunConsumer(AsyncJsonWebsocketConsumer):
 
     async def _open_pty(self, cols, rows):
         await self._close_pty()
+        if self.run:
+            await self.send_json(
+                {
+                    "type": "pty_unavailable",
+                    "message": "This view is showing the attached COB run transcript; a separate SSH shell is not opened.",
+                }
+            )
+            return
         if not self.ssh_client:
             await self.send_json(
                 {
@@ -580,41 +568,17 @@ class COBRunConsumer(AsyncJsonWebsocketConsumer):
         self.pty_task = asyncio.create_task(self._stream_pty(channel))
 
     async def _stream_pty(self, channel):
-        decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
         try:
             while True:
                 if channel.recv_ready():
                     data = channel.recv(_PTY_OUTPUT_CHUNK)
                     if data:
-                        text = decoder.decode(data)
-                        saved_log = None
-                        if self.run and text:
-                            try:
-                                saved_log = await _append_pty_output(
-                                    self.run.pk,
-                                    text,
-                                )
-                            except Exception:
-                                logger.exception(
-                                    "Could not persist interactive COB shell output for run %s",
-                                    self.run.pk,
-                                )
-                                if not self.pty_persistence_warned:
-                                    self.pty_persistence_warned = True
-                                    await self.send_json(
-                                        {
-                                            "type": "error",
-                                            "message": "Terminal output is visible, but could not be saved to the COB logs.",
-                                        }
-                                    )
                         await self.send_json(
                             {
                                 "type": "pty_output",
                                 "b64": base64.b64encode(data).decode("ascii"),
                             }
                         )
-                        if saved_log:
-                            await self.send_json({"type": "log", **saved_log})
                 elif channel.closed or not channel.active or channel.exit_status_ready():
                     break
                 else:
@@ -630,17 +594,6 @@ class COBRunConsumer(AsyncJsonWebsocketConsumer):
                 }
             )
         finally:
-            remaining = decoder.decode(b"", final=True)
-            if remaining and self.run:
-                try:
-                    saved_log = await _append_pty_output(self.run.pk, remaining)
-                    if saved_log:
-                        await self.send_json({"type": "log", **saved_log})
-                except Exception:
-                    logger.exception(
-                        "Could not persist final interactive COB shell output for run %s",
-                        self.run.pk,
-                    )
             if self.pty_channel is channel:
                 self.pty_channel = None
                 await self.send_json({"type": "pty_closed"})
@@ -678,7 +631,7 @@ class COBRunConsumer(AsyncJsonWebsocketConsumer):
                 {"type": "error", "message": "Could not resize the interactive SSH shell."}
             )
 
-    async def _close_pty(self):
+    async def _close_pty(self, notify=False):
         channel = self.pty_channel
         task = self.pty_task
         self.pty_channel = None
@@ -691,6 +644,8 @@ class COBRunConsumer(AsyncJsonWebsocketConsumer):
                 pass
         if channel and not channel.closed:
             await asyncio.to_thread(channel.close)
+        if channel and notify:
+            await self.send_json({"type": "pty_closed"})
 
     async def _attach_selected_run(self, run_id):
         run = await _get_run(run_id, self.environment)
@@ -728,6 +683,7 @@ class COBRunConsumer(AsyncJsonWebsocketConsumer):
         if not any(step["on"] for step in steps):
             await self.send_json({"type": "error", "message": "No enabled COB steps are configured. Add and save steps before starting."})
             return
+        await self._close_pty(notify=True)
         live_runs = []
         for active_run in await _active_runs(self.environment):
             try:
