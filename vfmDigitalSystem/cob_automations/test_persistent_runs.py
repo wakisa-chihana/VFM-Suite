@@ -22,6 +22,7 @@ from .models import (
 from .persistent_consumer import (
     COBRunConsumer,
     _all_history_page,
+    _append_pty_output,
     _log_page,
     _open_pty_channel,
     _recent_runs,
@@ -458,6 +459,23 @@ class PersistentCOBRunTests(TransactionTestCase):
         page = async_to_sync(_log_page)(run.pk)
         self.assertEqual(page["logs"][0]["run_id"], str(run.pk))
         async_to_sync(self._read_history_without_ssh)
+
+    def test_interactive_pty_output_is_saved_in_the_run_transcript(self):
+        run = COBRun.objects.create(
+            environment="live",
+            operator=self.user,
+            operator_name=self.user.get_username(),
+            host="cob.example.test",
+            remote_directory=".vfm-cob/runs/pty-run",
+            status=COBRun.Status.RUNNING,
+            steps=[],
+        )
+
+        saved_log = async_to_sync(_append_pty_output)(run.pk, "jsh test2 ~ -->KCM\r\n")
+        page = async_to_sync(_log_page)(run.pk)
+
+        self.assertEqual(saved_log["stream"], "pty")
+        self.assertEqual(page["logs"][0]["line"], "jsh test2 ~ -->KCM\r\n")
 
     def test_schema_mismatch_reports_migration_instead_of_reconnecting_silently(self):
         async_to_sync(self._read_history_with_schema_mismatch)

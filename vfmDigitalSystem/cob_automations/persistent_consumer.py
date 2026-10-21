@@ -1,5 +1,6 @@
 import asyncio
 import base64
+import codecs
 import logging
 import uuid
 from datetime import timedelta
@@ -316,7 +317,6 @@ class COBRunConsumer(AsyncJsonWebsocketConsumer):
         self.pty_task = None
         self.pty_persistence_warned = False
         self.run = None
-        self.history_all = False
         self.configuration = {}
         self.ssh_prompt = ""
         self.ssh_banner = ""
@@ -543,7 +543,10 @@ class COBRunConsumer(AsyncJsonWebsocketConsumer):
         elif action == "attach":
             await self._attach_selected_run(content.get("run_id"))
         elif action == "older":
-            await self._send_older_logs(content.get("before_sequence"))
+            await self._send_older_logs(
+                content.get("before_sequence"),
+                content.get("history_all") is True,
+            )
         elif action == "history_all":
             await self._send_all_history()
         elif action in {"pause", "resume", "abort", "confirm", "retry", "skip"}:
@@ -573,21 +576,23 @@ class COBRunConsumer(AsyncJsonWebsocketConsumer):
             )
             return
         self.pty_channel = channel
-        self.pty_task = asyncio.create_task(self._stream_pty(channel))
         await self.send_json({"type": "pty_ready"})
+        self.pty_task = asyncio.create_task(self._stream_pty(channel))
 
     async def _stream_pty(self, channel):
+        decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
         try:
-            while not channel.closed:
+            while True:
                 if channel.recv_ready():
                     data = channel.recv(_PTY_OUTPUT_CHUNK)
                     if data:
+                        text = decoder.decode(data)
                         saved_log = None
-                        if self.run:
+                        if self.run and text:
                             try:
                                 saved_log = await _append_pty_output(
                                     self.run.pk,
-                                    data.decode("utf-8", errors="replace"),
+                                    text,
                                 )
                             except Exception:
                                 logger.exception(
@@ -610,7 +615,7 @@ class COBRunConsumer(AsyncJsonWebsocketConsumer):
                         )
                         if saved_log:
                             await self.send_json({"type": "log", **saved_log})
-                elif not channel.active or channel.exit_status_ready():
+                elif channel.closed or not channel.active or channel.exit_status_ready():
                     break
                 else:
                     await asyncio.sleep(0.03)
@@ -625,6 +630,17 @@ class COBRunConsumer(AsyncJsonWebsocketConsumer):
                 }
             )
         finally:
+            remaining = decoder.decode(b"", final=True)
+            if remaining and self.run:
+                try:
+                    saved_log = await _append_pty_output(self.run.pk, remaining)
+                    if saved_log:
+                        await self.send_json({"type": "log", **saved_log})
+                except Exception:
+                    logger.exception(
+                        "Could not persist final interactive COB shell output for run %s",
+                        self.run.pk,
+                    )
             if self.pty_channel is channel:
                 self.pty_channel = None
                 await self.send_json({"type": "pty_closed"})
@@ -683,11 +699,11 @@ class COBRunConsumer(AsyncJsonWebsocketConsumer):
             return
         await self._attach_run(run)
 
-    async def _send_older_logs(self, before_sequence):
+    async def _send_older_logs(self, before_sequence, history_all=False):
         if not isinstance(before_sequence, int):
             await self.send_json({"type": "error", "message": "Choose a COB session before loading history."})
             return
-        if self.history_all:
+        if history_all:
             page = await _all_history_page(self.environment, before_sequence)
         elif self.run:
             page = await _log_page(self.run.pk, before_sequence)
@@ -697,7 +713,6 @@ class COBRunConsumer(AsyncJsonWebsocketConsumer):
         await self.send_json({"type": "history_page", **page})
 
     async def _send_all_history(self):
-        self.history_all = True
         page = await _all_history_page(self.environment)
         await self.send_json({"type": "history_snapshot", **page})
 
