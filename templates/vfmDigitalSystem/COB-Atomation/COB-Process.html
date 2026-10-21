@@ -389,8 +389,8 @@ function realPrompt() {
   /* strip bash's \x01 \x02 non-printing markers but keep any ANSI colours */
   return p ? String(p).replace(/[\x01\x02]/g, '').replace(/\r?\n/g, '\r\n') : '';
 }
-function promptText() {
-  const real = realPrompt();
+function promptText(savedPrompt) {
+  const real = savedPrompt || realPrompt();
   if (real) return /\s$/.test(real) ? real : real + ' ';
   /* fallback only when the server has not sent a prompt */
   return `\x1b[1;32m${serverId() || 'server'}\x1b[0m:\x1b[1;34m${clean(S.run.cwd) || '~'}\x1b[0m$ `;
@@ -414,10 +414,10 @@ function formatLog(l) {
   if (l.stream === 'stderr') return '\x1b[31m' + l.line + '\x1b[0m';
   return l.line;
 }
-function terminalOutput(text) {
+function terminalOutput(text, savedPrompt) {
   return text
     .replace(/^\d{4}-\d\d-\d\dT(\d\d:\d\d:\d\d)Z \[COB\] COMMAND: (.*)$/gm,
-      (_, time, command) => `\x1b[90m[${time}]\x1b[0m ${promptText()}${command}`)
+      (_, time, command) => `\x1b[90m[${time}]\x1b[0m ${promptText(savedPrompt)}${command}`)
     .replace(/^\d{4}-\d\d-\d\dT(\d\d:\d\d:\d\d)Z \[COB\] (.*)$/gm,
       (_, time, message) => `\x1b[90m[${time}]\x1b[0m \x1b[36m${message}\x1b[0m`);
 }
@@ -429,13 +429,13 @@ function writeLog(l) {
   if (l.stream === 'cmd') {
     /* the command is "typed" after the prompt, like in PuTTY or MobaXterm */
     if (S.idle) { term.write('\r\x1b[2K'); }
-    term.write(promptText());
+    term.write(promptText(l.prompt));
     S.idle = false;
     term.write(line.replace(/\r?\n/g, '\r\n') + '\r\n');
     return;
   }
   if (l.stream === 'stdout') {
-    out((l.run_id ? prefix + runPrefix : '') + terminalOutput(line).replace(/\r?\n/g, '\r\n'));
+    out((l.run_id ? prefix + runPrefix : '') + terminalOutput(line, l.prompt).replace(/\r?\n/g, '\r\n'));
     if (!/\r?\n$/.test(line)) term.write('\r\n');
     return;
   }

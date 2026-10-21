@@ -130,6 +130,7 @@ def purge_expired_cob_runs():
                         environment=run.environment,
                         operator_name=run.operator_name,
                         host=run.host,
+                        prompt=run.prompt,
                         remote_directory=run.remote_directory,
                         status=run.status,
                         steps=run.steps,

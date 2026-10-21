@@ -79,9 +79,12 @@ class PersistentCOBRunTests(TransactionTestCase):
         self.assertIn("sudo -u t24 id", script)
         self.assertIn("write_state waiting_failed", script)
         self.assertIn('setsid bash -c "$COMMAND" >> "$OUT" 2>&1 &', script)
-        self.assertIn('kill -STOP -- -"$COMMAND_PID"', script)
-        self.assertIn('kill -CONT -- -"$COMMAND_PID"', script)
-        self.assertIn('kill -TERM -- -"$COMMAND_PID"', script)
+        self.assertIn("signal_command STOP", script)
+        self.assertIn("signal_command CONT", script)
+        self.assertIn("signal_command TERM", script)
+        self.assertIn("os.killpg(pid, signum)", script)
+        self.assertIn('SUDO_CHILD_PID_FILE="$RUN_DIR/sudo-child.pid"', script)
+        self.assertIn("export TERM=xterm", script)
         self.assertIn("pause_waiting waiting_manual", script)
         self.assertIn("pause_waiting waiting_failed", script)
         self.assertNotIn("not-a-real-password", script)
@@ -153,6 +156,14 @@ class PersistentCOBRunTests(TransactionTestCase):
             patch(
                 "vfmDigitalSystem.cob_automations.persistent_consumer._open_ssh_client",
                 return_value=(FakeSSHClient(), "cob.example.test", "cob-user"),
+            ),
+            patch(
+                "vfmDigitalSystem.cob_automations.persistent_consumer._fetch_prompt",
+                return_value="backup(test.mw):~$",
+            ),
+            patch(
+                "vfmDigitalSystem.cob_automations.persistent_consumer._fetch_banner",
+                return_value="",
             ),
             patch(
                 "vfmDigitalSystem.cob_automations.persistent_consumer.views._cob_setting",
@@ -291,6 +302,7 @@ class PersistentCOBRunTests(TransactionTestCase):
 
             run = COBRun.objects.get(environment="live")
             self.assertEqual(run.status, COBRun.Status.RUNNING)
+            self.assertEqual(run.prompt, "backup(test.mw):~$")
             self.assertEqual(launch.call_args.args[2][0]["command"], "echo 'COB step complete'")
             self.assertTrue(any(message.get("type") == "snapshot" for message in messages))
             await communicator.disconnect()
@@ -324,6 +336,7 @@ class PersistentCOBRunTests(TransactionTestCase):
             operator=self.user,
             operator_name=self.user.get_username(),
             host="cob.example.test",
+            prompt="backup(test.mw):~$",
             remote_directory=".vfm-cob/runs/live-history",
             status=COBRun.Status.DONE,
             steps=[],
@@ -338,6 +351,7 @@ class PersistentCOBRunTests(TransactionTestCase):
             environment="live",
             operator_name=self.user.get_username(),
             host="cob.example.test",
+            prompt="backup(test.mw):~$",
             remote_directory=".vfm-cob/runs/archived-history",
             status=COBRun.Status.DONE,
             steps=[],
@@ -357,7 +371,9 @@ class PersistentCOBRunTests(TransactionTestCase):
         self.assertEqual(len(page["logs"]), 2)
         self.assertEqual(page["logs"][0]["line"], "Step 1 success: Archived step")
         self.assertEqual(page["logs"][0]["run_id"], str(archived_run.pk))
+        self.assertEqual(page["logs"][0]["prompt"], "backup(test.mw):~$")
         self.assertEqual(page["logs"][1]["line"], "Recent COB output")
+        self.assertEqual(page["logs"][1]["prompt"], "backup(test.mw):~$")
 
     async def _read_history_without_ssh(self):
         communicator = self._communicator()

@@ -27,6 +27,7 @@ class COBRun(models.Model):
     )
     operator_name = models.CharField(max_length=150)
     host = models.CharField(max_length=255)
+    prompt = models.TextField(blank=True, default="")
     remote_directory = models.CharField(max_length=255)
     status = models.CharField(
         max_length=16,
@@ -70,6 +71,7 @@ class COBRunArchive(models.Model):
     environment = models.CharField(max_length=16)
     operator_name = models.CharField(max_length=150)
     host = models.CharField(max_length=255)
+    prompt = models.TextField(blank=True, default="")
     remote_directory = models.CharField(max_length=255)
     status = models.CharField(max_length=16)
     steps = models.JSONField(default=list)

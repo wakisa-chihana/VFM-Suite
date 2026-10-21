@@ -92,13 +92,28 @@ def _open_ssh_client(environment, port):
 
 def _read_remote(client, command, pty=False, timeout=10):
     """Run a short, fixed read-only command and return its text output ('' on any problem)."""
+    stdin = stdout = stderr = None
     try:
-        _, stdout, _ = client.exec_command(command, get_pty=pty, timeout=timeout)
-        stdout.channel.settimeout(timeout)
+        stdin, stdout, stderr = client.exec_command(command, get_pty=pty, timeout=timeout)
+        channel = stdout.channel
+        channel.settimeout(timeout)
         return stdout.read().decode("utf-8", errors="replace")
     except Exception:
         logger.warning("COB could not read remote output for a prompt/banner command", exc_info=True)
         return ""
+    finally:
+        if stdout is not None:
+            channel = stdout.channel
+            for stream in (stdin, stdout, stderr):
+                if stream is not None:
+                    try:
+                        stream.close()
+                    except Exception:
+                        logger.warning("Could not close a COB prompt/banner SSH stream", exc_info=True)
+            try:
+                channel.close()
+            except Exception:
+                logger.warning("Could not close a COB prompt/banner SSH channel", exc_info=True)
 
 
 def _fetch_prompt(client):

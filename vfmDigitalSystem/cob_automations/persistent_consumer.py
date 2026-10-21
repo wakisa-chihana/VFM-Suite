@@ -12,6 +12,8 @@ from . import views
 from .consumers import (
     _configured_steps,
     _connection_error,
+    _fetch_banner,
+    _fetch_prompt,
     _load_configuration,
     _open_ssh_client,
 )
@@ -52,6 +54,7 @@ def _public_run(run):
         "operator": run.operator_name,
         "user": views._cob_setting("USER", run.environment) or run.operator_name,
         "host": run.host,
+        "prompt": run.prompt,
         "started_at": run.started_at.isoformat(),
         "date": timezone.localtime(run.started_at).date().isoformat(),
         "current_step": run.current_step,
@@ -94,7 +97,7 @@ def _all_history_page(environment, before_sequence=None):
         live_query = live_query.filter(sequence__lt=before_sequence)
         archive_query = archive_query.filter(sequence__lt=before_sequence)
 
-    fields = ("sequence", "captured_at", "stream", "content", "run_id")
+    fields = ("sequence", "captured_at", "stream", "content", "run_id", "run__prompt")
     rows = list(live_query.order_by("-sequence").values(*fields)[:_LOG_PAGE_SIZE])
     rows.extend(list(archive_query.order_by("-sequence").values(*fields)[:_LOG_PAGE_SIZE]))
     rows.sort(key=lambda row: row["sequence"], reverse=True)
@@ -121,6 +124,7 @@ def _all_history_page(environment, before_sequence=None):
             "stream": row["stream"],
             "line": content,
             "run_id": str(row["run_id"]),
+            "prompt": row["run__prompt"],
         })
 
     oldest_sequence = rows[0]["sequence"] if rows else None
@@ -155,7 +159,7 @@ def _active_runs(environment):
 
 
 @database_sync_to_async
-def _create_run(environment, user, host, steps):
+def _create_run(environment, user, host, steps, prompt):
     with transaction.atomic():
         settings_record = (
             views.COBAutomationSettings.objects.select_for_update()
@@ -171,6 +175,7 @@ def _create_run(environment, user, host, steps):
             operator=user,
             operator_name=user.get_username(),
             host=host,
+            prompt=prompt,
             remote_directory=f".vfm-cob/runs/{uuid.uuid4().hex}",
             steps=steps,
         )
@@ -271,6 +276,8 @@ class COBRunConsumer(AsyncJsonWebsocketConsumer):
         self.run = None
         self.history_all = False
         self.configuration = {}
+        self.ssh_prompt = ""
+        self.ssh_banner = ""
         user = self.scope.get("user")
         if not user or not user.is_authenticated:
             await self.close(code=4401)
@@ -293,6 +300,8 @@ class COBRunConsumer(AsyncJsonWebsocketConsumer):
                 self.environment,
                 port,
             )
+            self.ssh_prompt = await asyncio.to_thread(_fetch_prompt, self.ssh_client)
+            self.ssh_banner = await asyncio.to_thread(_fetch_banner, self.ssh_client)
         except Exception as exc:
             logger.exception("COB SSH connection failed for environment %s", self.environment)
             self.ssh_client = None
@@ -309,6 +318,8 @@ class COBRunConsumer(AsyncJsonWebsocketConsumer):
                 "message": "SSH connected" if self.ssh_client else "SSH unavailable; showing saved run history",
                 "host": self.ssh_host,
                 "user": self.ssh_user,
+                "prompt": self.ssh_prompt,
+                "banner": self.ssh_banner,
             }
         )
         active_runs = await _active_runs(self.environment)
@@ -428,7 +439,14 @@ class COBRunConsumer(AsyncJsonWebsocketConsumer):
             content=content,
         )
         await self.send_json(
-            {"type": "log", "sequence": log.sequence, "ts": log.captured_at.isoformat(), "stream": "system", "line": content}
+            {
+                "type": "log",
+                "sequence": log.sequence,
+                "ts": log.captured_at.isoformat(),
+                "stream": "system",
+                "line": content,
+                "run_id": str(self.run.pk),
+            }
         )
 
     async def receive_json(self, content, **_kwargs):
@@ -557,6 +575,7 @@ class COBRunConsumer(AsyncJsonWebsocketConsumer):
                 self.scope["user"],
                 self.ssh_host,
                 steps,
+                self.ssh_prompt,
             )
         except ValueError as exc:
             active_runs = await _active_runs(self.environment)
@@ -656,6 +675,8 @@ class COBRunConsumer(AsyncJsonWebsocketConsumer):
             return False
 
         self.ssh_client, self.ssh_host, self.ssh_user = client, host, username
+        self.ssh_prompt = await asyncio.to_thread(_fetch_prompt, client)
+        self.ssh_banner = await asyncio.to_thread(_fetch_banner, client)
         await self.send_json(
             {
                 "type": "connection",
@@ -663,6 +684,8 @@ class COBRunConsumer(AsyncJsonWebsocketConsumer):
                 "message": "SSH reconnected",
                 "host": host,
                 "user": username,
+                "prompt": self.ssh_prompt,
+                "banner": self.ssh_banner,
             }
         )
         return True
@@ -709,6 +732,7 @@ class COBRunConsumer(AsyncJsonWebsocketConsumer):
                                 "ts": timezone.now().isoformat(),
                                 "stream": "stdout",
                                 "line": text,
+                                "run_id": str(run.pk),
                             }
                         )
                     quiet_since = None
@@ -769,7 +793,13 @@ class COBRunConsumer(AsyncJsonWebsocketConsumer):
                 continue
             if send_live:
                 await self.send_json(
-                    {"type": "log", "ts": timezone.now().isoformat(), "stream": "stdout", "line": text}
+                    {
+                        "type": "log",
+                        "ts": timezone.now().isoformat(),
+                        "stream": "stdout",
+                        "line": text,
+                        "run_id": str(run.pk),
+                    }
                 )
 
         while self.ssh_client:
