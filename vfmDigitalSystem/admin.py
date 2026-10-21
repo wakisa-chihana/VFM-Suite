@@ -1,7 +1,13 @@
 from django.contrib import admin
 from django.utils.html import format_html
 from . import models
-from .cob_automations.models import COBAutomationSettings, COBRun, COBRunLog
+from .cob_automations.models import (
+	COBAutomationSettings,
+	COBRun,
+	COBRunArchive,
+	COBRunLog,
+	COBRunLogArchive,
+)
 
 
 @admin.register(models.COBReports)
@@ -578,6 +584,30 @@ class COBRunAdmin(admin.ModelAdmin):
 
 @admin.register(COBRunLog)
 class COBRunLogAdmin(admin.ModelAdmin):
+	list_display = ('sequence', 'run', 'stream', 'captured_at')
+	list_filter = ('stream', 'captured_at')
+	search_fields = ('content', 'run__operator_name', 'run__id__exact')
+	date_hierarchy = 'captured_at'
+	ordering = ('-sequence',)
+	raw_id_fields = ('run',)
+	readonly_fields = ('sequence', 'run', 'captured_at', 'stream', 'content')
+
+
+@admin.register(COBRunArchive)
+class COBRunArchiveAdmin(admin.ModelAdmin):
+	list_display = ('id', 'environment', 'status', 'operator_name', 'host', 'started_at', 'archived_at')
+	list_filter = ('environment', 'status', 'archived_at')
+	search_fields = ('operator_name', 'host', 'id__exact')
+	date_hierarchy = 'archived_at'
+	ordering = ('-started_at',)
+	readonly_fields = (
+		'id', 'environment', 'operator_name', 'host', 'remote_directory', 'status',
+		'steps', 'current_step', 'started_at', 'finished_at', 'archived_at',
+	)
+
+
+@admin.register(COBRunLogArchive)
+class COBRunLogArchiveAdmin(admin.ModelAdmin):
 	list_display = ('sequence', 'run', 'stream', 'captured_at')
 	list_filter = ('stream', 'captured_at')
 	search_fields = ('content', 'run__operator_name', 'run__id__exact')

@@ -15,7 +15,7 @@ from .consumers import (
     _load_configuration,
     _open_ssh_client,
 )
-from .models import COBRun, COBRunLog
+from .models import COBRun, COBRunArchive, COBRunLog, COBRunLogArchive
 from .persistent_runner import (
     launch_remote_run,
     read_remote_file,
@@ -33,7 +33,7 @@ _ACTIVE_STATUSES = (
 _LOG_PAGE_SIZE = 64
 _POLL_INTERVAL_SECONDS = 1
 _POST_RUN_QUIET_SECONDS = 30
-_RETENTION_DAYS = 10
+_RETENTION_DAYS = 5
 
 
 def _public_steps(steps):
@@ -60,27 +60,13 @@ def _public_run(run):
 
 @database_sync_to_async
 def _recent_runs(environment):
-    runs = list(
-        COBRun.objects.filter(
-            environment=environment,
-            started_at__gte=timezone.now() - timedelta(days=_RETENTION_DAYS),
-        ).order_by("-started_at")
-    )
-    recent_runs = []
-    seen_dates = set()
-    for run in runs:
-        run_date = timezone.localtime(run.started_at).date()
-        if run_date in seen_dates:
-            continue
-        seen_dates.add(run_date)
-        recent_runs.append({
-            "id": str(run.pk),
-            "environment": run.environment,
-            "operator": run.operator_name,
-            "status": run.status,
-            "started_at": run.started_at.isoformat(),
-        })
-    return recent_runs
+    return [{
+        "id": "all",
+        "environment": environment,
+        "operator": "All operators",
+        "status": "All dates",
+        "started_at": timezone.now().isoformat(),
+    }]
 
 
 @database_sync_to_async
@@ -97,6 +83,64 @@ def _latest_run(environment):
         environment=environment,
         started_at__gte=timezone.now() - timedelta(days=_RETENTION_DAYS),
     ).first()
+
+
+@database_sync_to_async
+def _all_history_page(environment, before_sequence=None):
+    live_query = COBRunLog.objects.filter(run__environment=environment)
+    archive_query = COBRunLogArchive.objects.filter(run__environment=environment)
+    if before_sequence is not None:
+        live_query = live_query.filter(sequence__lt=before_sequence)
+        archive_query = archive_query.filter(sequence__lt=before_sequence)
+
+    fields = ("sequence", "captured_at", "stream", "content", "run_id")
+    rows = list(live_query.order_by("-sequence").values(*fields)[:_LOG_PAGE_SIZE])
+    rows.extend(list(archive_query.order_by("-sequence").values(*fields)[:_LOG_PAGE_SIZE]))
+    rows.sort(key=lambda row: row["sequence"], reverse=True)
+    rows = rows[:_LOG_PAGE_SIZE]
+    rows.reverse()
+
+    logs = []
+    for row in rows:
+        content = row["content"]
+        if row["stream"] == "event":
+            readable_events = []
+            for raw_line in content.splitlines():
+                fields = raw_line.split("\t", 3)
+                if len(fields) == 4 and fields[1].isdigit():
+                    readable_events.append(
+                        f"Step {int(fields[1]) + 1} {fields[2]}: {fields[3]}"
+                    )
+                elif raw_line:
+                    readable_events.append(raw_line)
+            content = "\n".join(readable_events)
+        logs.append({
+            "sequence": row["sequence"],
+            "ts": row["captured_at"].isoformat(),
+            "stream": row["stream"],
+            "line": content,
+            "run_id": str(row["run_id"]),
+        })
+
+    oldest_sequence = rows[0]["sequence"] if rows else None
+    has_older = bool(
+        oldest_sequence is not None
+        and (
+            live_query.model.objects.filter(
+                run__environment=environment,
+                sequence__lt=oldest_sequence,
+            ).exists()
+            or archive_query.model.objects.filter(
+                run__environment=environment,
+                sequence__lt=oldest_sequence,
+            ).exists()
+        )
+    )
+    return {
+        "logs": logs,
+        "has_older": has_older,
+        "oldest_sequence": oldest_sequence,
+    }
 
 
 @database_sync_to_async

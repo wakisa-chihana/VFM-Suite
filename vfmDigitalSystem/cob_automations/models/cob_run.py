@@ -63,3 +63,45 @@ class COBRunLog(models.Model):
     class Meta:
         ordering = ["sequence"]
         indexes = [models.Index(fields=["run", "sequence"])]
+
+
+class COBRunArchive(models.Model):
+    id = models.UUIDField(primary_key=True, editable=False)
+    environment = models.CharField(max_length=16)
+    operator_name = models.CharField(max_length=150)
+    host = models.CharField(max_length=255)
+    remote_directory = models.CharField(max_length=255)
+    status = models.CharField(max_length=16)
+    steps = models.JSONField(default=list)
+    current_step = models.PositiveIntegerField(null=True, blank=True)
+    started_at = models.DateTimeField()
+    finished_at = models.DateTimeField(null=True, blank=True)
+    archived_at = models.DateTimeField(default=timezone.now, db_index=True)
+
+    class Meta:
+        ordering = ["-started_at"]
+        verbose_name = "Archived COB run"
+        verbose_name_plural = "Archived COB runs"
+
+    def __str__(self):
+        return f"{self.environment} archived COB run {self.pk} ({self.status})"
+
+
+class COBRunLogArchive(models.Model):
+    sequence = models.BigIntegerField(primary_key=True)
+    run = models.ForeignKey(
+        COBRunArchive,
+        on_delete=models.CASCADE,
+        related_name="logs",
+    )
+    captured_at = models.DateTimeField(db_index=True)
+    stream = models.CharField(max_length=16)
+    content = models.TextField()
+
+    class Meta:
+        ordering = ["sequence"]
+        verbose_name = "Archived COB run log"
+        verbose_name_plural = "Archived COB run logs"
+
+    def __str__(self):
+        return f"Archived COB log {self.sequence} for run {self.run_id}"

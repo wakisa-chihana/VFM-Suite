@@ -1,12 +1,18 @@
 import logging
 from datetime import date, timedelta
+from itertools import islice
 
 from celery import shared_task
 from django.db import transaction
 from django.utils import timezone
 
 from .models import Schedule, ActivityLog
-from .cob_automations.models import COBRun, COBRunLog
+from .cob_automations.models import (
+    COBRun,
+    COBRunArchive,
+    COBRunLog,
+    COBRunLogArchive,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -49,7 +55,7 @@ def mark_completed_schedules(self):
 
 @shared_task
 def purge_expired_cob_runs():
-    """Archive remote output into the database, then purge runs older than ten days."""
+    """Move runs older than five days to the permanent database archive."""
     from .cob_automations import views
     from .cob_automations.consumers import _open_ssh_client
     from .cob_automations.persistent_runner import (
@@ -58,9 +64,9 @@ def purge_expired_cob_runs():
         remove_remote_run,
     )
 
-    cutoff = timezone.now() - timedelta(days=10)
+    cutoff = timezone.now() - timedelta(days=5)
     expired = list(COBRun.objects.filter(started_at__lt=cutoff).order_by("started_at"))
-    removed = 0
+    archived = 0
     retained = 0
 
     for environment in {run.environment for run in expired}:
@@ -76,7 +82,16 @@ def purge_expired_cob_runs():
             )
             port = configuration["conn"].get("port") or views._cob_port(environment)
             client, _, _ = _open_ssh_client(environment, port)
-            for run in environment_runs:
+        except Exception:
+            retained += len(environment_runs)
+            logger.exception(
+                "Could not connect to archive expired COB runs for environment %s",
+                environment,
+            )
+            continue
+
+        for run in environment_runs:
+            try:
                 state = read_remote_state(client, run.pk)
                 if state["alive"]:
                     retained += 1
@@ -109,18 +124,59 @@ def purge_expired_cob_runs():
                         setattr(run, offset_field, offset)
                     run.save(update_fields=[offset_field, "updated_at"])
 
-                remove_remote_run(client, run.pk)
-                run.delete()
-                removed += 1
-        except Exception:
-            retained += len(environment_runs)
-            logger.exception(
-                "Could not archive and purge expired COB run logs for environment %s",
-                environment,
-            )
-        finally:
-            if client:
+                with transaction.atomic():
+                    archive = COBRunArchive.objects.create(
+                        id=run.pk,
+                        environment=run.environment,
+                        operator_name=run.operator_name,
+                        host=run.host,
+                        remote_directory=run.remote_directory,
+                        status=run.status,
+                        steps=run.steps,
+                        current_step=run.current_step,
+                        started_at=run.started_at,
+                        finished_at=run.finished_at,
+                    )
+                    log_rows = COBRunLog.objects.filter(run=run).order_by("sequence").values_list(
+                        "sequence",
+                        "captured_at",
+                        "stream",
+                        "content",
+                    ).iterator(chunk_size=500)
+                    while True:
+                        batch = list(islice(log_rows, 500))
+                        if not batch:
+                            break
+                        COBRunLogArchive.objects.bulk_create(
+                            [
+                                COBRunLogArchive(
+                                    sequence=sequence,
+                                    run=archive,
+                                    captured_at=captured_at,
+                                    stream=stream,
+                                    content=content,
+                                )
+                                for sequence, captured_at, stream, content in batch
+                            ],
+                            batch_size=500,
+                        )
+                    run.delete()
+                archived += 1
+                try:
+                    remove_remote_run(client, run.pk)
+                except Exception:
+                    logger.exception(
+                        "Archived COB run %s in the database but could not remove remote files",
+                        run.pk,
+                    )
+            except Exception:
+                retained += 1
+                logger.exception("Could not archive expired COB run %s", run.pk)
+        if client:
+            try:
                 client.close()
+            except Exception:
+                logger.exception("Could not close COB archive SSH connection for %s", environment)
 
-    logger.info("COB log retention: purged=%d retained=%d", removed, retained)
-    return {"purged": removed, "retained": retained}
+    logger.info("COB log retention: archived=%d retained=%d", archived, retained)
+    return {"archived": archived, "retained": retained}
