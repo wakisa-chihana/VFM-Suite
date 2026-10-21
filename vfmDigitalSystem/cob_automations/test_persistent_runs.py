@@ -1,3 +1,4 @@
+import base64
 from datetime import timedelta
 from unittest.mock import AsyncMock, patch
 from uuid import uuid4
@@ -17,7 +18,7 @@ from .models import (
     COBRunLogArchive,
 )
 from .persistent_consumer import COBRunConsumer, _all_history_page, _recent_runs
-from .persistent_runner import build_runner_script
+from .persistent_runner import build_runner_script, read_remote_snapshot
 
 
 class PersistentCOBRunTests(TransactionTestCase):
@@ -81,12 +82,39 @@ class PersistentCOBRunTests(TransactionTestCase):
         self.assertIn('kill -STOP -- -"$COMMAND_PID"', script)
         self.assertIn('kill -CONT -- -"$COMMAND_PID"', script)
         self.assertIn('kill -TERM -- -"$COMMAND_PID"', script)
+        self.assertIn("pause_waiting waiting_manual", script)
+        self.assertIn("pause_waiting waiting_failed", script)
         self.assertNotIn("not-a-real-password", script)
         sudo_helper = script.split(
             "python - \"$SUDO_PASSWORD_FILE\" \"$@\" <<'VFM_SUDO_PTY'\n",
             1,
         )[1].split("\nVFM_SUDO_PTY\n", 1)[0]
         compile(sudo_helper, "<remote sudo helper>", "exec")
+
+    def test_remote_snapshot_decodes_logs_and_state_from_a_single_poll(self):
+        run_id = uuid4()
+        encoded_output = b"COB output"
+        encoded_events = b"event line\n"
+        response = (
+            base64.b64encode(encoded_output)
+            + b"\n"
+            + base64.b64encode(encoded_events)
+            + b"\nrunning|2|0\nyes\n"
+        )
+
+        with patch(
+            "vfmDigitalSystem.cob_automations.persistent_runner._exec",
+            return_value=response,
+        ) as execute:
+            snapshot = read_remote_snapshot(FakeSSHClient(), run_id, 10, 20)
+
+        self.assertEqual(snapshot["output"], encoded_output)
+        self.assertEqual(snapshot["events"], encoded_events)
+        self.assertEqual(
+            snapshot["state"],
+            {"status": "running", "step": 2, "code": 0, "alive": True},
+        )
+        self.assertEqual(execute.call_count, 1)
 
     def test_run_starts_as_a_detached_persisted_session(self):
         async_to_sync(self._run_starts_and_disconnects)

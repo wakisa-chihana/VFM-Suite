@@ -19,6 +19,7 @@ from .models import COBRun, COBRunArchive, COBRunLog, COBRunLogArchive
 from .persistent_runner import (
     launch_remote_run,
     read_remote_file,
+    read_remote_snapshot,
     read_remote_state,
     write_remote_control,
 )
@@ -604,27 +605,95 @@ class COBRunConsumer(AsyncJsonWebsocketConsumer):
         if not self.run or self.run.status not in _ACTIVE_STATUSES:
             await self.send_json({"type": "error", "message": "There is no active COB run to control."})
             return
+        if action == "pause" and self.run.status not in {COBRun.Status.RUNNING, COBRun.Status.WAITING}:
+            await self.send_json({"type": "error", "message": "The COB run cannot be paused in its current state."})
+            return
+        if action == "resume" and self.run.status != COBRun.Status.PAUSED:
+            await self.send_json({"type": "error", "message": "The COB run is not paused."})
+            return
         try:
-            await asyncio.to_thread(write_remote_control, self.ssh_client, self.run.pk, action)
+            if not self.ssh_client and not await self._reconnect_ssh():
+                raise ConnectionError("SSH is unavailable for COB control.")
+            try:
+                await asyncio.to_thread(write_remote_control, self.ssh_client, self.run.pk, action)
+            except Exception:
+                logger.exception("COB control channel failed; reconnecting before retry")
+                if not await self._reconnect_ssh():
+                    raise
+                await asyncio.to_thread(write_remote_control, self.ssh_client, self.run.pk, action)
             await self._append_system_log(f"Operator requested: {action}.")
         except Exception:
             logger.exception("Could not send COB control action for run %s", self.run.pk)
             await self.send_json({"type": "error", "message": "The control action could not be sent to the remote runner."})
 
+    async def _reconnect_ssh(self):
+        old_client = self.ssh_client
+        self.ssh_client = None
+        if old_client:
+            try:
+                await asyncio.to_thread(old_client.close)
+            except Exception:
+                logger.exception("Could not close the previous COB SSH connection")
+
+        port = self.configuration["conn"].get("port") or views._cob_port(self.environment)
+        try:
+            client, host, username = await asyncio.to_thread(
+                _open_ssh_client,
+                self.environment,
+                port,
+            )
+        except Exception as exc:
+            logger.exception("Could not reconnect to COB SSH for environment %s", self.environment)
+            await self.send_json(
+                {
+                    "type": "connection",
+                    "ok": False,
+                    "message": _connection_error(exc, self.environment),
+                    "host": self.ssh_host,
+                    "user": self.ssh_user,
+                }
+            )
+            return False
+
+        self.ssh_client, self.ssh_host, self.ssh_user = client, host, username
+        await self.send_json(
+            {
+                "type": "connection",
+                "ok": True,
+                "message": "SSH reconnected",
+                "host": host,
+                "user": username,
+            }
+        )
+        return True
+
     async def _monitor_run(self, run_id):
         quiet_since = None
+        retry_delay = 1
         try:
             while True:
                 run = await _get_run(run_id, self.environment)
                 if not run:
                     return
-                output = await asyncio.to_thread(
-                    read_remote_file,
-                    self.ssh_client,
-                    run.pk,
-                    "output.log",
-                    run.last_output_offset,
-                )
+                try:
+                    remote_snapshot = await asyncio.to_thread(
+                        read_remote_snapshot,
+                        self.ssh_client,
+                        run.pk,
+                        run.last_output_offset,
+                        run.last_event_offset,
+                    )
+                except asyncio.CancelledError:
+                    raise
+                except Exception:
+                    logger.exception("Persistent COB run monitor SSH poll failed for run %s", run_id)
+                    await self._reconnect_ssh()
+                    await asyncio.sleep(retry_delay)
+                    retry_delay = min(retry_delay * 2, 30)
+                    continue
+
+                retry_delay = 1
+                output = remote_snapshot["output"]
                 if output:
                     text = output.decode("utf-8", errors="replace")
                     new_offset = await _append_remote_output(
@@ -645,13 +714,7 @@ class COBRunConsumer(AsyncJsonWebsocketConsumer):
                     quiet_since = None
 
                 run = await _get_run(run_id, self.environment)
-                event_data = await asyncio.to_thread(
-                    read_remote_file,
-                    self.ssh_client,
-                    run.pk,
-                    "events.log",
-                    run.last_event_offset,
-                )
+                event_data = remote_snapshot["events"]
                 if event_data:
                     complete_length = event_data.rfind(b"\n") + 1
                     complete_events = event_data[:complete_length]
@@ -670,7 +733,7 @@ class COBRunConsumer(AsyncJsonWebsocketConsumer):
                         for event in events:
                             await self._send_step_event(event)
 
-                remote_state = await asyncio.to_thread(read_remote_state, self.ssh_client, run.pk)
+                remote_state = remote_snapshot["state"]
                 await self._apply_remote_state(remote_state)
                 if (
                     not remote_state["alive"]

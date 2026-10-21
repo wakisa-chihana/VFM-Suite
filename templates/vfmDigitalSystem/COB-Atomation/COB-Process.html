@@ -507,7 +507,10 @@ function handle(m) {
     if (!m.ok) setTerminalLoading(true, 'SSH connection unavailable. Showing saved session data...');
     S.health = {ssh: m.ok, jboss: 'Not monitored', tsm: 'Not monitored', disks: {}};
     renderHealth();
-    if (m.ok) { if (!was) redrawTerm(); }
+    if (m.ok) {
+      setTerminalLoading(false);
+      if (!was) redrawTerm();
+    }
     else out(`\r\n\x1b[31m${m.message}\x1b[0m\r\n`);
     return;
   }
@@ -582,10 +585,12 @@ function renderHeader() {
   if (r.operator) $('#operator').textContent = r.operator;
   $('#started').textContent = S.t0 ? S.t0.toLocaleTimeString('en-GB') : '-';
   $('#ttitle').textContent = serverId();
-  q('start').disabled = act || !connectionReady;
-  q('pause').classList.toggle('hide', st === 'paused'); q('pause').disabled = !['running','waiting'].includes(st);
+  q('start').disabled = act || !connectionReady || pendingAction === 'start';
+  q('pause').classList.toggle('hide', st === 'paused');
+  q('pause').disabled = st !== 'running' || pendingAction === 'pause';
   q('resume').classList.toggle('hide', st !== 'paused');
-  q('abort').disabled = !act;
+  q('resume').disabled = st !== 'paused' || pendingAction === 'resume';
+  q('abort').disabled = !act || pendingAction === 'abort';
   document.title = `${st} - COB ${r.date || ''}`;
 }
 function renderSteps() {

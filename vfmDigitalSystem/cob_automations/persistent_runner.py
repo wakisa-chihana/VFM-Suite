@@ -1,3 +1,4 @@
+import base64
 import re
 import shlex
 import logging
@@ -117,6 +118,15 @@ def build_runner_script(run_id, steps, sudo_password_file=""):
         "log() { printf '%s [COB] %s\\n' \"$(date -u '+%Y-%m-%dT%H:%M:%SZ')\" \"$*\" >> \"$OUT\"; }",
         "event() { printf '%s\\t%s\\t%s\\t%s\\n' \"$(date -u '+%Y-%m-%dT%H:%M:%SZ')\" \"$1\" \"$2\" \"$3\" >> \"$EVENTS\"; }",
         "take_control() { [ -f \"$CONTROL\" ] || return 1; ACTION=$(cat \"$CONTROL\" 2>/dev/null); rm -f \"$CONTROL\"; return 0; }",
+        "pause_waiting() {",
+        '  WAIT_STATE="$1"',
+        '  write_state paused "$STEP_INDEX" "${ATTEMPT:-0}"',
+        '  log "Paused while waiting: $STEP_NAME"',
+        '  while [ -f "$CONTROL" ] && [ "$(cat "$CONTROL" 2>/dev/null)" = pause ]; do sleep 1; done',
+        '  if [ -f "$CONTROL" ] && [ "$(cat "$CONTROL" 2>/dev/null)" = abort ]; then rm -f "$CONTROL"; ABORTED=1; return 1; fi',
+        '  if [ -f "$CONTROL" ] && [ "$(cat "$CONTROL" 2>/dev/null)" = resume ]; then rm -f "$CONTROL"; fi',
+        '  write_state "$WAIT_STATE" "$STEP_INDEX" "${ATTEMPT:-0}"',
+        "}",
         "write_state running -1 0",
         'log "Run started: ' + run_id + '"',
     ]
@@ -144,7 +154,17 @@ def build_runner_script(run_id, steps, sudo_password_file=""):
                 [
                     'write_state waiting_manual "$STEP_INDEX" 0',
                     'log "Waiting for operator confirmation: $STEP_NAME"',
-                    "while :; do if take_control; then case \"$ACTION\" in confirm) event \"$STEP_INDEX\" success \"$STEP_NAME confirmed by operator\"; break;; skip) event \"$STEP_INDEX\" skipped \"$STEP_NAME skipped by operator\"; break;; abort) ABORTED=1; break;; esac; fi; sleep 1; done",
+                    "while :; do",
+                    "  if take_control; then",
+                    '    case "$ACTION" in',
+                    '      confirm) event "$STEP_INDEX" success "$STEP_NAME confirmed by operator"; break ;;',
+                    '      skip) event "$STEP_INDEX" skipped "$STEP_NAME skipped by operator"; break ;;',
+                    "      pause) pause_waiting waiting_manual || break ;;",
+                    "      abort) ABORTED=1; break ;;",
+                    "    esac",
+                    "  fi",
+                    "  sleep 1",
+                    "done",
                     'if [ "$ABORTED" -eq 1 ]; then break; fi',
                 ]
             )
@@ -222,7 +242,17 @@ def build_runner_script(run_id, steps, sudo_password_file=""):
                     '  write_state waiting_failed "$STEP_INDEX" "$RESULT"',
                     '  log "Waiting for operator: retry, skip, or abort $STEP_NAME"',
                     "  SKIP_STEP=0",
-                    "  while :; do if take_control; then case \"$ACTION\" in retry) break;; skip) event \"$STEP_INDEX\" skipped \"$STEP_NAME skipped by operator\"; SKIP_STEP=1; break;; abort) ABORTED=1; break;; esac; fi; sleep 1; done",
+                    "  while :; do",
+                    "    if take_control; then",
+                    '      case "$ACTION" in',
+                    "        retry) break ;;",
+                    '        skip) event "$STEP_INDEX" skipped "$STEP_NAME skipped by operator"; SKIP_STEP=1; break ;;',
+                    "        pause) pause_waiting waiting_failed || break ;;",
+                    "        abort) ABORTED=1; break ;;",
+                    "      esac",
+                    "    fi",
+                    "    sleep 1",
+                    "  done",
                     '  [ "$SKIP_STEP" -eq 1 ] && break',
                     '  [ "$ABORTED" -eq 1 ] && break',
                 ]
@@ -233,7 +263,17 @@ def build_runner_script(run_id, steps, sudo_password_file=""):
                     '  write_state waiting_failed "$STEP_INDEX" "$RESULT"',
                     '  log "Waiting for operator: retry, skip, or abort $STEP_NAME"',
                     "  SKIP_STEP=0",
-                    "  while :; do if take_control; then case \"$ACTION\" in retry) break;; skip) event \"$STEP_INDEX\" skipped \"$STEP_NAME skipped by operator\"; SKIP_STEP=1; break;; abort) ABORTED=1; break;; esac; fi; sleep 1; done",
+                    "  while :; do",
+                    "    if take_control; then",
+                    '      case "$ACTION" in',
+                    "        retry) break ;;",
+                    '        skip) event "$STEP_INDEX" skipped "$STEP_NAME skipped by operator"; SKIP_STEP=1; break ;;',
+                    "        pause) pause_waiting waiting_failed || break ;;",
+                    "        abort) ABORTED=1; break ;;",
+                    "      esac",
+                    "    fi",
+                    "    sleep 1",
+                    "  done",
                     '  [ "$SKIP_STEP" -eq 1 ] && break',
                     '  [ "$ABORTED" -eq 1 ] && break',
                 ]
@@ -259,16 +299,22 @@ def build_runner_script(run_id, steps, sudo_password_file=""):
 
 
 def _exec(client, command, timeout=15):
-    _, stdout, stderr = client.exec_command(command, timeout=timeout)
-    output = stdout.read()
-    error = stderr.read()
-    status = stdout.channel.recv_exit_status()
-    if status:
-        raise RuntimeError(
-            error.decode("utf-8", errors="replace").strip()
-            or f"Remote COB command failed with exit status {status}."
-        )
-    return output
+    stdin, stdout, stderr = client.exec_command(command, timeout=timeout)
+    channel = stdout.channel
+    try:
+        output = stdout.read()
+        error = stderr.read()
+        status = channel.recv_exit_status()
+        if status:
+            raise RuntimeError(
+                error.decode("utf-8", errors="replace").strip()
+                or f"Remote COB command failed with exit status {status}."
+            )
+        return output
+    finally:
+        for stream in (stdin, stdout, stderr):
+            stream.close()
+        channel.close()
 
 
 def _remote_home(client):
@@ -351,6 +397,53 @@ def read_remote_state(client, run_id):
     }
 
 
+def read_remote_snapshot(client, run_id, output_offset, event_offset):
+    for offset in (output_offset, event_offset):
+        if isinstance(offset, bool) or not isinstance(offset, int) or offset < 0:
+            raise ValueError("Invalid COB log offset.")
+    directory = _remote_directory(run_id)
+    output_command = (
+        f"if [ -f \"$dir/output.log\" ]; then "
+        f"tail -c +{output_offset + 1} \"$dir/output.log\" | "
+        f"head -c {_MAX_REMOTE_CHUNK} | base64 | tr -d '\\n'; fi"
+    )
+    event_command = (
+        f"if [ -f \"$dir/events.log\" ]; then "
+        f"tail -c +{event_offset + 1} \"$dir/events.log\" | "
+        f"head -c {_MAX_REMOTE_CHUNK} | base64 | tr -d '\\n'; fi"
+    )
+    state_command = (
+        "state=$(cat \"$dir/state\" 2>/dev/null || printf 'starting|-1|0'); "
+        "pid=$(cat \"$dir/pid\" 2>/dev/null || true); "
+        "alive=no; "
+        f"if [ -n \"$pid\" ] && {{ "
+        f"(kill -0 \"$pid\" 2>/dev/null && ps -p \"$pid\" -o args= 2>/dev/null | grep -F {shlex.quote(str(run_id).replace('-', ''))} >/dev/null) "
+        f"|| kill -0 -- -\"$pid\" 2>/dev/null; "
+        "}; then alive=yes; fi; "
+        "printf '%s\\n%s\\n%s\\n%s\\n' "
+        f"\"$({output_command})\" "
+        f"\"$({event_command})\" \"$state\" \"$alive\""
+    )
+    output = _exec(client, f"dir={directory}; {state_command}").decode(
+        "utf-8",
+        errors="replace",
+    ).splitlines()
+    output += [""] * (4 - len(output))
+    state = output[2].split("|")
+    while len(state) < 3:
+        state.append("0")
+    return {
+        "output": base64.b64decode(output[0]) if output[0] else b"",
+        "events": base64.b64decode(output[1]) if output[1] else b"",
+        "state": {
+            "status": state[0],
+            "step": int(state[1]) if state[1].lstrip("-").isdigit() else -1,
+            "code": int(state[2]) if state[2].lstrip("-").isdigit() else 0,
+            "alive": output[3] == "yes",
+        },
+    }
+
+
 def read_remote_file(client, run_id, filename, offset):
     if filename not in {"output.log", "events.log"}:
         raise ValueError("Invalid COB run log name.")
@@ -362,8 +455,7 @@ def read_remote_file(client, run_id, filename, offset):
         f"if [ -f \"$dir/{filename}\" ]; then "
         f"tail -c +{offset + 1} \"$dir/{filename}\" | head -c {_MAX_REMOTE_CHUNK}; fi"
     )
-    _, stdout, _ = client.exec_command(command, timeout=15)
-    return stdout.read(_MAX_REMOTE_CHUNK)
+    return _exec(client, command)
 
 
 def write_remote_control(client, run_id, action):
