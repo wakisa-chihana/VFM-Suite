@@ -9,8 +9,14 @@ from django.contrib.auth import get_user_model
 from django.test import TransactionTestCase
 from django.utils import timezone
 
-from .models import COBAutomationSettings, COBRun, COBRunLog
-from .persistent_consumer import COBRunConsumer, _recent_runs
+from .models import (
+    COBAutomationSettings,
+    COBRun,
+    COBRunArchive,
+    COBRunLog,
+    COBRunLogArchive,
+)
+from .persistent_consumer import COBRunConsumer, _all_history_page, _recent_runs
 from .persistent_runner import build_runner_script
 
 
@@ -278,35 +284,52 @@ class PersistentCOBRunTests(TransactionTestCase):
         )
         async_to_sync(self._read_history_without_ssh)
 
-    def test_saved_sessions_show_only_the_latest_run_for_each_day(self):
-        today = timezone.localtime(timezone.now())
-        latest_today = today.replace(hour=15, minute=0, second=0, microsecond=0)
-        earlier_today = latest_today.replace(hour=10)
-        yesterday = latest_today - timedelta(days=1)
-        runs = [
-            COBRun.objects.create(
-                environment="live",
-                operator=self.user,
-                operator_name=self.user.get_username(),
-                host="cob.example.test",
-                remote_directory=f".vfm-cob/runs/{name}",
-                status=COBRun.Status.DONE,
-                steps=[],
-                started_at=started_at,
-            )
-            for name, started_at in (
-                ("earlier-today", earlier_today),
-                ("latest-today", latest_today),
-                ("yesterday", yesterday),
-            )
-        ]
-
+    def test_saved_sessions_offer_one_all_history_entry(self):
         sessions = async_to_sync(_recent_runs)("live")
 
-        self.assertEqual(
-            [session["id"] for session in sessions],
-            [str(runs[1].pk), str(runs[2].pk)],
+        self.assertEqual(len(sessions), 1)
+        self.assertEqual(sessions[0]["id"], "all")
+
+    def test_all_history_combines_live_and_archived_logs(self):
+        live_run = COBRun.objects.create(
+            environment="live",
+            operator=self.user,
+            operator_name=self.user.get_username(),
+            host="cob.example.test",
+            remote_directory=".vfm-cob/runs/live-history",
+            status=COBRun.Status.DONE,
+            steps=[],
         )
+        COBRunLog.objects.create(
+            run=live_run,
+            stream="stdout",
+            content="Recent COB output",
+        )
+        archived_run = COBRunArchive.objects.create(
+            id=uuid4(),
+            environment="live",
+            operator_name=self.user.get_username(),
+            host="cob.example.test",
+            remote_directory=".vfm-cob/runs/archived-history",
+            status=COBRun.Status.DONE,
+            steps=[],
+            started_at=live_run.started_at - timedelta(days=6),
+            finished_at=live_run.started_at - timedelta(days=6),
+        )
+        COBRunLogArchive.objects.create(
+            sequence=0,
+            run=archived_run,
+            captured_at=live_run.started_at - timedelta(days=6),
+            stream="event",
+            content="2026-10-15T10:00:00Z\t0\tsuccess\tArchived step",
+        )
+
+        page = async_to_sync(_all_history_page)("live")
+
+        self.assertEqual(len(page["logs"]), 2)
+        self.assertEqual(page["logs"][0]["line"], "Step 1 success: Archived step")
+        self.assertEqual(page["logs"][0]["run_id"], str(archived_run.pk))
+        self.assertEqual(page["logs"][1]["line"], "Recent COB output")
 
     async def _read_history_without_ssh(self):
         communicator = self._communicator()

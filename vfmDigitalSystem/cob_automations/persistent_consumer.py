@@ -126,11 +126,11 @@ def _all_history_page(environment, before_sequence=None):
     has_older = bool(
         oldest_sequence is not None
         and (
-            live_query.model.objects.filter(
+            COBRunLog.objects.filter(
                 run__environment=environment,
                 sequence__lt=oldest_sequence,
             ).exists()
-            or archive_query.model.objects.filter(
+            or COBRunLogArchive.objects.filter(
                 run__environment=environment,
                 sequence__lt=oldest_sequence,
             ).exists()
@@ -268,6 +268,7 @@ class COBRunConsumer(AsyncJsonWebsocketConsumer):
         self.ssh_client = None
         self.monitor_task = None
         self.run = None
+        self.history_all = False
         self.configuration = {}
         user = self.scope.get("user")
         if not user or not user.is_authenticated:
@@ -316,7 +317,7 @@ class COBRunConsumer(AsyncJsonWebsocketConsumer):
             {
                 "type": "sessions",
                 "sessions": await _recent_runs(self.environment),
-                "selected": str(selected_run.pk) if selected_run else "",
+                "selected": "all",
             }
         )
         if selected_run:
@@ -440,6 +441,8 @@ class COBRunConsumer(AsyncJsonWebsocketConsumer):
             await self._attach_selected_run(content.get("run_id"))
         elif action == "older":
             await self._send_older_logs(content.get("before_sequence"))
+        elif action == "history_all":
+            await self._send_all_history()
         elif action in {"pause", "resume", "abort", "confirm", "retry", "skip"}:
             await self._send_remote_control(action)
         else:
@@ -453,11 +456,22 @@ class COBRunConsumer(AsyncJsonWebsocketConsumer):
         await self._attach_run(run)
 
     async def _send_older_logs(self, before_sequence):
-        if not self.run or not isinstance(before_sequence, int):
+        if not isinstance(before_sequence, int):
             await self.send_json({"type": "error", "message": "Choose a COB session before loading history."})
             return
-        page = await _log_page(self.run.pk, before_sequence)
+        if self.history_all:
+            page = await _all_history_page(self.environment, before_sequence)
+        elif self.run:
+            page = await _log_page(self.run.pk, before_sequence)
+        else:
+            await self.send_json({"type": "error", "message": "Choose a COB session before loading history."})
+            return
         await self.send_json({"type": "history_page", **page})
+
+    async def _send_all_history(self):
+        self.history_all = True
+        page = await _all_history_page(self.environment)
+        await self.send_json({"type": "history_snapshot", **page})
 
     async def _start_run(self):
         if not self.ssh_client:

@@ -174,7 +174,7 @@
       <div class="shell" id="termwrap">
         <div class="tools">
           <select id="run-history" class="in" aria-label="Saved COB sessions" disabled><option value="">Loading saved sessions...</option></select>
-          <button class="btn sm" id="older" type="button" disabled>Load older output</button>
+          <button class="btn sm" id="older" type="button" disabled>Load older logs</button>
           <input id="q" class="in term" placeholder="Find in output" aria-label="Find in terminal output">
           <button class="btn sm" id="qp" type="button">Prev</button><button class="btn sm" id="qn" type="button">Next</button>
           <span class="acts">
@@ -423,8 +423,9 @@ function terminalOutput(text) {
 }
 function writeLog(l) {
   const line = String(l.line ?? '');
-  const stamp = new Date(l.ts || Date.now()).toLocaleTimeString('en-GB');
+  const stamp = new Date(l.ts || Date.now()).toLocaleString('en-GB');
   const prefix = `\x1b[90m[${stamp}]\x1b[0m `;
+  const runPrefix = l.run_id ? `\x1b[90m[Run ${String(l.run_id).slice(0, 8)}]\x1b[0m ` : '';
   if (l.stream === 'cmd') {
     /* the command is "typed" after the prompt, like in PuTTY or MobaXterm */
     if (S.idle) { term.write('\r\x1b[2K'); }
@@ -434,11 +435,11 @@ function writeLog(l) {
     return;
   }
   if (l.stream === 'stdout') {
-    out(terminalOutput(line).replace(/\r?\n/g, '\r\n'));
+    out((l.run_id ? prefix + runPrefix : '') + terminalOutput(line).replace(/\r?\n/g, '\r\n'));
     if (!/\r?\n$/.test(line)) term.write('\r\n');
     return;
   }
-  out(prefix + formatLog({stream: l.stream, line}).replace(/\r?\n/g, '\r\n'));
+  out(prefix + runPrefix + formatLog({stream: l.stream, line}).replace(/\r?\n/g, '\r\n'));
   if (!/\r?\n$/.test(line)) term.write('\r\n');
 }
 /* full redraw: the server's own banner (if any), every saved log line, then the prompt */
@@ -475,11 +476,19 @@ function connect() {
 function handle(m) {
   if (m.type === 'sessions') {
     const select = $('#run-history');
-    select.innerHTML = '<option value="">Select saved COB session</option>' + (m.sessions || []).map(x =>
-      `<option value="${esc(x.id)}">${esc(new Date(x.started_at).toLocaleString())} | ${esc(x.status)} | ${esc(x.operator)}</option>`
-    ).join('');
-    if (m.selected) select.value = m.selected;
+    select.innerHTML = '<option value="all">All COB history (all dates)</option>';
+    select.value = 'all';
     select.disabled = !connectionReady;
+    send({action:'history_all'});
+    return;
+  }
+  if (m.type === 'history_snapshot') {
+    clearActionLoading();
+    S.logs = m.logs || [];
+    S.hasOlder = !!m.has_older;
+    S.oldestSequence = m.oldest_sequence || null;
+    $('#older').disabled = !S.hasOlder;
+    redrawTerm();
     return;
   }
   if (m.type === 'history_page') {
@@ -514,7 +523,6 @@ function handle(m) {
     S.run = m.run || S.run; S.steps = m.steps || []; S.logs = m.logs || [];
     S.hasOlder = !!m.has_older;
     S.oldestSequence = S.logs.length ? S.logs[0].sequence : null;
-    if (S.run.id) $('#run-history').value = S.run.id;
     $('#older').disabled = !S.hasOlder;
     S.t0 = S.run.started_at ? new Date(S.run.started_at) : null;
     renderAll();
@@ -667,15 +675,15 @@ setInterval(() => {
 document.querySelectorAll('[data-act]').forEach(b => b.onclick = async () => {
   if (b.dataset.act === 'abort' && !await window.cobConfirm({
     title: 'Abort this COB run?',
-    message: 'Aborting stops the current run. Services may be left stopped.',
-    warningText: 'The current COB process will stop immediately. Any services stopped by the run may need to be restarted manually.',
+    message: 'Abort stops the current COB run and cannot be undone.',
+    warningText: 'The active command and its child processes will be stopped. This run cannot be resumed; start a new run after reviewing any affected services.',
     confirmLabel: 'Abort run',
     danger: true
   })) return;
   send({action: b.dataset.act});
 });
 $('#run-history').onchange = () => {
-  if ($('#run-history').value) send({action:'attach', run_id:$('#run-history').value});
+  if ($('#run-history').value === 'all') send({action:'history_all'});
 };
 $('#older').onclick = () => {
   if (S.hasOlder && S.oldestSequence) send({action:'older', before_sequence:S.oldestSequence});
