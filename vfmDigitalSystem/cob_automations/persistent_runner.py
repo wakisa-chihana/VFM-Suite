@@ -2,6 +2,7 @@ import base64
 import re
 import shlex
 import logging
+import textwrap
 from datetime import datetime, timezone
 
 
@@ -9,6 +10,153 @@ REMOTE_RUNS_DIRECTORY = ".vfm-cob/runs"
 _RUN_ID_RE = re.compile(r"^[0-9a-f]{32}$")
 _MAX_REMOTE_CHUNK = 16 * 1024
 logger = logging.getLogger(__name__)
+
+
+def _interactive_shell_worker():
+    return textwrap.dedent(
+        r"""
+        import errno
+        import os
+        import pty
+        import re
+        import select
+        import signal
+        import sys
+        import time
+
+        run_dir, output_path = sys.argv[1:3]
+        request_path = os.path.join(run_dir, "shell.request")
+        result_path = os.path.join(run_dir, "shell.result")
+        child_pid_path = os.path.join(run_dir, "shell.pid")
+        ansi = re.compile(rb"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07]*(?:\x07|\x1b\\))")
+        prompt = re.compile(r"(?:-->|[$#>])\s*$")
+        child_pid = None
+        master_fd = None
+        output_file = open(output_path, "ab", buffering=0)
+
+        def write_result(request_id, status, code=0):
+            temporary = result_path + ".tmp"
+            with open(temporary, "w", encoding="ascii") as result:
+                result.write(f"{request_id}|{status}|{code}\n")
+            os.replace(temporary, result_path)
+
+        def terminate_child(signum=signal.SIGTERM):
+            global child_pid, master_fd
+            if child_pid is not None:
+                try:
+                    os.killpg(child_pid, signum)
+                except ProcessLookupError:
+                    pass
+                try:
+                    os.waitpid(child_pid, os.WNOHANG)
+                except ChildProcessError:
+                    pass
+                child_pid = None
+            if master_fd is not None:
+                try:
+                    os.close(master_fd)
+                except OSError:
+                    pass
+                master_fd = None
+            try:
+                os.unlink(child_pid_path)
+            except FileNotFoundError:
+                pass
+
+        def forward_signal(signum, _frame):
+            terminate_child(signum)
+            raise SystemExit(128 + signum)
+
+        for signum in (signal.SIGHUP, signal.SIGINT, signal.SIGTERM):
+            signal.signal(signum, forward_signal)
+
+        def start_child(command):
+            global child_pid, master_fd
+            child_pid, master_fd = pty.fork()
+            if child_pid == 0:
+                environment = os.environ.copy()
+                environment["TERM"] = "xterm"
+                os.execvpe("bash", ["bash", "-c", command], environment)
+            with open(child_pid_path, "w", encoding="ascii") as pid_file:
+                pid_file.write(str(child_pid))
+
+        def execute(request_id, timeout, encoded_command):
+            global child_pid, master_fd
+            if child_pid is None:
+                import base64
+                start_child(base64.b64decode(encoded_command).decode("utf-8"))
+            else:
+                import base64
+                command = base64.b64decode(encoded_command) + b"\r"
+                os.write(master_fd, command)
+
+            deadline = time.monotonic() + timeout
+            buffer = b""
+            prompt_seen_at = None
+            while True:
+                if time.monotonic() >= deadline:
+                    terminate_child()
+                    write_result(request_id, "timeout", 124)
+                    return
+                ready, _, _ = select.select([master_fd], [], [], 0.1)
+                if ready:
+                    try:
+                        chunk = os.read(master_fd, 4096)
+                    except OSError as error:
+                        if error.errno == errno.EIO:
+                            chunk = b""
+                        else:
+                            raise
+                    if chunk:
+                        output_file.write(chunk)
+                        buffer = (buffer + chunk)[-8192:]
+                        clean = ansi.sub(b"", buffer).decode("utf-8", errors="replace")
+                        last_line = clean.replace("\r", "").split("\n")[-1].strip()
+                        if prompt.search(last_line):
+                            prompt_seen_at = time.monotonic()
+                        else:
+                            prompt_seen_at = None
+                    else:
+                        _, status = os.waitpid(child_pid, 0)
+                        child_pid = None
+                        master_fd = None
+                        try:
+                            os.unlink(child_pid_path)
+                        except FileNotFoundError:
+                            pass
+                        code = os.WEXITSTATUS(status) if os.WIFEXITED(status) else 128
+                        write_result(request_id, "exit", code)
+                        return
+
+                if prompt_seen_at is not None and time.monotonic() - prompt_seen_at >= 0.2:
+                    write_result(request_id, "prompt", 0)
+                    return
+
+        while True:
+            try:
+                with open(request_path, "r", encoding="ascii") as request_file:
+                    request = request_file.readline().strip()
+                os.unlink(request_path)
+            except FileNotFoundError:
+                time.sleep(0.05)
+                continue
+
+            fields = request.split("|", 2)
+            if len(fields) != 3:
+                continue
+            request_id, timeout_text, encoded_command = fields
+            if request_id == "stop":
+                terminate_child()
+                break
+            try:
+                execute(request_id, max(1, int(timeout_text)), encoded_command)
+            except Exception:
+                terminate_child()
+                write_result(request_id, "error", 1)
+
+        output_file.close()
+        """
+    ).strip()
 
 
 def _remote_directory(run_id):
@@ -29,7 +177,7 @@ def _sudo_function(run_id):
             "sudo() {",
             '  if [ -n "$SUDO_PASSWORD_FILE" ] && [ -f "$SUDO_PASSWORD_FILE" ]; then',
             '    python - "$SUDO_PASSWORD_FILE" "$@" <<\'VFM_SUDO_PTY\'',
-            "import errno, os, pty, signal, sys, termios, time",
+            "import errno, os, pty, select, signal, sys, termios, time",
             "password_path = sys.argv[1]",
             "arguments = sys.argv[2:]",
             f"marker = b'{prompt_marker}'",
@@ -59,37 +207,43 @@ def _sudo_function(run_id):
             "pending = b''",
             "sent = False",
             "while True:",
-            "    try:",
-            "        chunk = os.read(master, 4096)",
-            "    except OSError as error:",
-            "        if error.errno == errno.EIO:",
+            "    readable, _, _ = select.select([master, 0] if sent else [master], [], [], 0.1)",
+            "    if master in readable:",
+            "        try:",
+            "            chunk = os.read(master, 4096)",
+            "        except OSError as error:",
+            "            if error.errno == errno.EIO:",
+            "                break",
+            "            raise",
+            "        if not chunk:",
             "            break",
-            "        raise",
-            "    if not chunk:",
-            "        break",
-            "    if sent:",
-            "        os.write(1, chunk)",
-            "        continue",
-            "    pending += chunk",
-            "    marker_index = pending.find(marker)",
-            "    if marker_index >= 0:",
-            "        if marker_index:",
-            "            os.write(1, pending[:marker_index])",
-            "        os.write(1, b'[sudo] password: ')",
-            "        terminal_settings = termios.tcgetattr(master)",
-            "        terminal_settings[3] &= ~termios.ECHO",
-            "        termios.tcsetattr(master, termios.TCSANOW, terminal_settings)",
-            "        os.write(master, password + b'\\n')",
-            "        pending = pending[marker_index + len(marker):]",
-            "        if pending:",
-            "            os.write(1, pending)",
-            "        pending = b''",
-            "        sent = True",
-            "        continue",
-            "    safe_length = max(0, len(pending) - len(marker) + 1)",
-            "    if safe_length:",
-            "        os.write(1, pending[:safe_length])",
-            "        pending = pending[safe_length:]",
+            "        if sent:",
+            "            os.write(1, chunk)",
+            "        else:",
+            "            pending += chunk",
+            "            marker_index = pending.find(marker)",
+            "            if marker_index >= 0:",
+            "                if marker_index:",
+            "                    os.write(1, pending[:marker_index])",
+            "                os.write(1, b'[sudo] password: ')",
+            "                terminal_settings = termios.tcgetattr(master)",
+            "                terminal_settings[3] &= ~termios.ECHO",
+            "                termios.tcsetattr(master, termios.TCSANOW, terminal_settings)",
+            "                os.write(master, password + b'\\n')",
+            "                pending = pending[marker_index + len(marker):]",
+            "                if pending:",
+            "                    os.write(1, pending)",
+            "                pending = b''",
+            "                sent = True",
+            "            else:",
+            "                safe_length = max(0, len(pending) - len(marker) + 1)",
+            "                if safe_length:",
+            "                    os.write(1, pending[:safe_length])",
+            "                    pending = pending[safe_length:]",
+            "    if sent and 0 in readable:",
+            "        user_input = os.read(0, 4096)",
+            "        if user_input:",
+            "            os.write(master, user_input)",
             "if pending:",
             "    os.write(1, pending)",
             "_, status = os.waitpid(pid, 0)",
@@ -126,6 +280,7 @@ def build_runner_script(run_id, steps, sudo_password_file=""):
         'EVENTS="$RUN_DIR/events.log"',
         'CONTROL="$RUN_DIR/control"',
         'SUDO_CHILD_PID_FILE="$RUN_DIR/sudo-child.pid"',
+        'SHELL_PID_FILE="$RUN_DIR/shell.pid"',
         "export SUDO_CHILD_PID_FILE",
         "export TERM=xterm",
         f"SUDO_PASSWORD_FILE={shlex.quote(sudo_password_file)}",
