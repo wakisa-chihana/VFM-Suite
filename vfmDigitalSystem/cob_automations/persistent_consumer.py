@@ -39,6 +39,14 @@ _POST_RUN_QUIET_SECONDS = 30
 _RETENTION_DAYS = 5
 
 
+def _sudo_password(environment):
+    return (
+        views._cob_setting("SUDO_PASSWORD", environment)
+        or views._cob_setting("SSH_PASSWORD", environment)
+        or ""
+    )
+
+
 def _public_steps(steps):
     return [
         {key: value for key, value in step.items() if key not in {"on", "onfail"}}
@@ -625,7 +633,7 @@ class COBRunConsumer(AsyncJsonWebsocketConsumer):
 
         self.run = run
         try:
-            sudo_password = views._cob_setting("SSH_PASSWORD", self.environment) or ""
+            sudo_password = _sudo_password(self.environment)
             directory = await self._ssh_call(
                 launch_remote_run,
                 self.run.pk,

@@ -644,6 +644,8 @@ config -> dict rendered via json_script (shape = DEFAULTS below; missing keys fi
 run_url -> link back to the run page
 configuration_save_url saves the full per-environment configuration; connection_test_url tests SSH.
 SSH identity and credentials are read from T24_COB_* environment variables, never from this page.
+Use T24_COB_SUDO_PASSWORD or T24_COB_<ENV>_SUDO_PASSWORD when sudo uses a different password
+from SSH; otherwise the SSH password is reused for sudo.
 {% endcomment %}
 {{ config|json_script:"cfg-data" }}
 {{ configuration_profiles|default:"{}"|json_script:"configuration-profiles" }}
@@ -684,7 +686,9 @@ SSH identity and credentials are read from T24_COB_* environment variables, neve
         <header>
           <div>
             <h2>Server connection</h2>
-            <p>Select the environment and SSH port. All settings are saved for the selected environment; the host and SSH credentials are read from the server environment.</p>
+            <p>Select the environment and SSH port. The host and credentials are read from the server environment.
+              Set <code>T24_COB_SUDO_PASSWORD</code> (or <code>T24_COB_&lt;ENV&gt;_SUDO_PASSWORD</code>) there
+              if sudo uses a different password from SSH.</p>
           </div>
           <span class="acts"><button class="btn" id="test" type="button">Test connection</button><button class="btn p" id="save-connection" type="button">Save settings</button></span>
         </header>
@@ -725,8 +729,8 @@ SSH identity and credentials are read from T24_COB_* environment variables, neve
         <header>
           <div>
             <h2>Steps <span id="count" style="color:var(--mu);font-weight:400"></span></h2>
-            <p>Steps run top to bottom. Each command's output must match its expected pattern before the next step
-              starts.</p>
+            <p>Steps run top to bottom. A command such as <code>sudo -u reporting -i</code> enters JSH/T24;
+              once its prompt appears, the next configured command runs in that same shell.</p>
           </div>
           <span class="acts"><button class="btn p" id="add" type="button">Add step</button></span>
         </header>

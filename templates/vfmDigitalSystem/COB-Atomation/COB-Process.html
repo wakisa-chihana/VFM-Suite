@@ -227,7 +227,7 @@
           </details>
         </div>
         <div class="terminal-stage"><div id="xt" aria-busy="true"></div><div id="terminal-loading" class="loading-overlay" role="status"><span class="spinner lg" aria-hidden="true"></span><span id="terminal-loading-text">Connecting to the COB server...</span></div></div>
-        <div class="foot term"><span id="dim"></span><span id="mode"></span><span id="action-status" class="load-state" role="status" aria-live="polite"></span><span style="margin-left:auto">Read-only output from saved COB steps; direct shell input is disabled.</span></div>
+        <div class="foot term"><span id="dim"></span><span id="mode"></span><span id="action-status" class="load-state" role="status" aria-live="polite"></span><span id="ro-note" style="margin-left:auto">Read-only output from saved COB steps; direct shell input is disabled.</span></div>
       </div>
       <div id="monw"><table class="tbl"><thead><tr><th>Batch job</th><th>Agents</th><th>Progress</th><th>Done</th><th>State</th></tr></thead><tbody id="mon"></tbody></table></div>
       <div id="evw">
@@ -292,7 +292,8 @@ const $ = s => document.querySelector(s), ROOT = $('#cob');
 const WS_PATH = JSON.parse($('#ws-path').textContent);
 const MAX = 5000;
 /* conn: host / user / prompt / banner from the "connection" message; idle: a prompt is waiting at the end of the terminal */
-const S = {run:{status:'idle'}, steps:[], logs:[], events:[], sel:null, t0:null, ws:null, retry:0, agents:[], health:null, conn:{}, idle:false, hasOlder:false, oldestSequence:null, fatal:false};
+const S = {run:{status:'idle'}, steps:[], logs:[], events:[], sel:null, t0:null, ws:null, retry:0, agents:[], health:null, conn:{}, idle:false, hasOlder:false, oldestSequence:null, fatal:false, pty:false, ptyClosed:false, view:'history', ptyBuf:''};
+const PTY_MAX = 400000, ptyDec = new TextDecoder();
 let pendingAction = '', unconfirmedAction = '', actionTimer = null;
 const PH = {pre:'Before COB', batch:'During COB', post:'After COB'};
 const DONE = ['success','skipped'];
@@ -311,7 +312,7 @@ if ($('#theme')) $('#theme').onclick = () => setTheme(ROOT.dataset.theme === 'da
 /* ================= terminal ================= */
 class StubTerm {
   constructor() { this.cols = 100; this.rows = 30; this.options = {fontSize:13}; this.isStub = true; this.buffer = {active:{length:0}}; }
-  loadAddon() {} onData() {} attachCustomKeyEventHandler() {} focus() {} hasSelection() { return false; } getSelection() { return ''; } clearSelection() {} clear() { this.pre.textContent = ''; }
+  loadAddon() {} onData() {} onResize() {} attachCustomKeyEventHandler() {} focus() {} hasSelection() { return false; } getSelection() { return ''; } clearSelection() {} clear() { this.pre.textContent = ''; }
   reset() { this.pre.textContent = ''; this.write(StubTerm.NOTICE); }
   open(el) { this.pre = document.createElement('pre'); this.pre.className = 'term'; this.pre.style.cssText = 'margin:0;padding:10px;color:#d7dde4;height:100%;overflow:auto;white-space:pre-wrap;font-size:13px'; el.appendChild(this.pre);
     this.write(StubTerm.NOTICE); }
@@ -325,7 +326,7 @@ class StubTerm {
 StubTerm.NOTICE = 'Terminal library could not be loaded (network or CSP blocked). Showing a read-only log.\r\nPut xterm files in static/vendor/xterm/ to fix this.\r\n\r\n';
 const NOX = !!window.__noXterm;
 const term = NOX ? new StubTerm() : new Terminal({
-  cursorBlink: true, disableStdin: true, fontSize: 13, scrollback: MAX, convertEol: false, allowProposedApi: true,
+  cursorBlink: true, disableStdin: false, fontSize: 13, scrollback: MAX, convertEol: false, allowProposedApi: true,
   fontFamily: 'ui-monospace,SFMono-Regular,Menlo,Consolas,monospace',
   theme: {background:'#0b0e12',foreground:'#d7dde4',cursor:'#d7dde4',selectionBackground:'#264f78',
           black:'#2a3441',red:'#ff7a7a',green:'#2bb534',yellow:'#fbd332',blue:'#539fe5',
@@ -338,12 +339,37 @@ function sendCtl(o) { if (S.ws && S.ws.readyState === 1) S.ws.send(JSON.stringif
 function doFit() { try { fit.fit(); } catch(_) { return; } $('#dim').textContent = `${term.cols}x${term.rows}`; }
 new ResizeObserver(() => $('#termwrap').style.display !== 'none' && doFit()).observe($('#xt'));
 
+/* ================= interactive shell (pty over the websocket) =================
+   client -> server: {action:'pty_open', cols, rows} | {action:'pty_input', data} | {action:'pty_resize', cols, rows}
+   server -> client: {type:'pty_ready'} | {type:'pty_output', data | b64} | {type:'pty_closed'} | {type:'pty_unavailable', message}
+   if the server never answers pty_open the page stays in the read-only saved-log mode. */
+const live = () => S.pty && S.view === 'live';
+function syncMode() {
+  $('#mode').textContent = live() ? 'interactive ssh shell' : 'saved COB steps';
+  $('#ro-note').textContent = live() ? 'Interactive shell: keystrokes go to the server. Ctrl+Shift+C copies, Ctrl+Shift+V pastes.' : 'Read-only output from saved COB steps; direct shell input is disabled.';
+  const sel = $('#run-history'); if (S.pty) sel.value = S.view === 'live' ? 'live' : 'all';
+}
+function openPty() { sendCtl({action:'pty_open', cols: term.cols, rows: term.rows}); }
+term.onData(d => {
+  if (live()) return sendCtl({action:'pty_input', data:d});
+  if (S.ptyClosed && d === '\r') { S.ptyClosed = false; openPty(); }
+});
+term.onResize(({cols, rows}) => { if (S.pty) sendCtl({action:'pty_resize', cols, rows}); });
+function ptyOut(m) {
+  let d = m.data;
+  if (m.b64) { const bin = atob(m.b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); d = ptyDec.decode(u, {stream:true}); }
+  if (typeof d !== 'string' || !d) return;
+  S.ptyBuf = (S.ptyBuf + d).slice(-PTY_MAX);
+  if (live()) term.write(d);
+}
+
 async function copyText(t) { try { await navigator.clipboard.writeText(t); return true; } catch(_) { return false; } }
 term.attachCustomKeyEventHandler(e => {
   if (e.type !== 'keydown') return true;
   const k = e.key.toLowerCase();
   if (e.ctrlKey && k === 'c' && term.hasSelection()) { copyText(term.getSelection()); term.clearSelection(); return false; }
   if (e.ctrlKey && e.shiftKey && k === 'c') { copyText(term.getSelection()); return false; }
+  if (e.ctrlKey && e.shiftKey && k === 'v') return false; /* let the browser paste event reach xterm */
   return true;
 });
 
@@ -445,7 +471,7 @@ function out(s) {
   term.write(s);
 }
 function showIdlePrompt() {
-  if (S.idle || !connectionReady) return;
+  if (S.idle || !connectionReady || S.pty) return;
   term.write(promptText()); S.idle = true;
 }
 /* bring the prompt back once nothing is running */
@@ -466,6 +492,7 @@ function terminalOutput(text, savedPrompt) {
       (_, time, message) => `\x1b[90m[${time}]\x1b[0m \x1b[36m${message}\x1b[0m`);
 }
 function writeLog(l) {
+  if (S.pty && S.view === 'live') return; /* the real shell shows step output itself */
   const line = String(l.line ?? '');
   const stamp = new Date(l.ts || Date.now()).toLocaleString('en-GB');
   const prefix = `\x1b[90m[${stamp}]\x1b[0m `;
@@ -489,6 +516,7 @@ function writeLog(l) {
 /* full redraw: the server's own banner (if any), every saved log line, then the prompt */
 function redrawTerm() {
   term.reset(); S.idle = false;
+  if (live()) { if (S.ptyBuf) term.write(S.ptyBuf); return; }
   if (!connectionReady) {
     term.write(`\x1b[90mConnecting to ${serverId() || 'the server'}...\x1b[0m\r\n`);
   } else if (S.conn.banner) {
@@ -500,7 +528,7 @@ function redrawTerm() {
 }
 
 function connect() {
-  $('#mode').textContent = 'saved COB steps';
+  syncMode();
   const ws = S.ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${WS_PATH}`);
   ws.onopen = () => { setConn(false, 'Connecting to SSH'); doFit(); };
   ws.onmessage = e => {
@@ -509,6 +537,7 @@ function connect() {
   };
   ws.onclose = e => {
     clearActionLoading();
+    if (S.pty) { term.write('\r\n\x1b[31m[connection lost, reconnecting...]\x1b[0m\r\n'); S.pty = false; S.view = 'history'; syncMode(); }
     if (S.fatal || e.code === 4500) {
       setTerminalLoading(false);
       setConn(false, 'Database migration required');
@@ -528,8 +557,8 @@ function connect() {
 function handle(m) {
   if (m.type === 'sessions') {
     const select = $('#run-history');
-    select.innerHTML = '<option value="all">All COB history (all dates)</option>';
-    select.value = 'all';
+    select.innerHTML = '<option value="live">Live shell</option><option value="all">All COB history (read-only)</option>';
+    select.value = S.pty ? 'live' : 'all';
     select.disabled = !connectionReady;
     send({action:'history_all'});
     return;
@@ -541,7 +570,7 @@ function handle(m) {
     S.hasOlder = !!m.has_older;
     S.oldestSequence = m.oldest_sequence || null;
     $('#older').disabled = !S.hasOlder;
-    redrawTerm();
+    if (!live()) redrawTerm();
     return;
   }
   if (m.type === 'history_page') {
@@ -550,7 +579,7 @@ function handle(m) {
     S.hasOlder = !!m.has_older;
     S.oldestSequence = m.oldest_sequence || S.oldestSequence;
     $('#older').disabled = !S.hasOlder;
-    redrawTerm();
+    if (!live()) redrawTerm();
     return;
   }
   if (m.type === 'connection') {
@@ -563,8 +592,25 @@ function handle(m) {
     if (m.ok) {
       setTerminalLoading(false);
       if (!was) redrawTerm();
+      openPty();
     }
     else out(`\r\n\x1b[31m${m.message}\x1b[0m\r\n`);
+    return;
+  }
+  if (m.type === 'pty_ready') {
+    S.pty = true; S.ptyClosed = false; S.view = 'live'; S.ptyBuf = '';
+    syncMode(); redrawTerm(); sendCtl({action:'pty_resize', cols: term.cols, rows: term.rows}); term.focus();
+    return;
+  }
+  if (m.type === 'pty_output') return ptyOut(m);
+  if (m.type === 'pty_closed') {
+    S.pty = false; S.ptyClosed = true; S.view = 'history'; syncMode();
+    term.write('\r\n\x1b[33m[shell closed - press Enter to open a new session]\x1b[0m\r\n');
+    return;
+  }
+  if (m.type === 'pty_unavailable') {
+    S.pty = false; syncMode();
+    term.write(`\r\n\x1b[31m${clean(m.message) || 'Interactive shell is not available on this server.'}\x1b[0m\r\n`);
     return;
   }
   if (m.type === 'error') {
@@ -757,7 +803,11 @@ document.querySelectorAll('[data-act]').forEach(b => b.onclick = async () => {
   send({action: b.dataset.act});
 });
 $('#run-history').onchange = () => {
-  if ($('#run-history').value === 'all') send({action:'history_all'});
+  if ($('#run-history').value === 'all') {
+    S.view = 'history'; syncMode(); redrawTerm(); send({action:'history_all'});
+  } else if (S.pty) {
+    S.view = 'live'; syncMode(); redrawTerm(); term.focus();
+  } else openPty();
 };
 $('#older').onclick = () => {
   if (S.hasOlder && S.oldestSequence) send({action:'older', before_sequence:S.oldestSequence});
@@ -797,6 +847,7 @@ $('#dl').onclick = () => {
 };
 $('#clr').onclick = () => {
   /* like typing "clear": wipe the screen and show a fresh prompt */
+  if (live()) { S.ptyBuf = ''; term.clear(); sendCtl({action:'pty_input', data:'\x0c'}); term.focus(); return; }
   S.logs = [];
   term.reset(); S.idle = false;
   settleTerm();
@@ -813,7 +864,7 @@ $('#fs').onclick = () => {
   $('#fs').textContent = f ? 'Exit fullscreen' : 'Fullscreen';
   setTimeout(() => { doFit(); term.focus(); }, 50);
 };
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#panel').classList.contains('full')) $('#fs').click(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#panel').classList.contains('full') && !(live() && e.target.closest('#xt'))) $('#fs').click(); });
 
 /* ================= boot ================= */
 try {

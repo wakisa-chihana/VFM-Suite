@@ -47,8 +47,14 @@ def _interactive_shell_worker():
                     os.killpg(child_pid, signum)
                 except ProcessLookupError:
                     pass
+                if signum != signal.SIGKILL:
+                    time.sleep(0.5)
+                    try:
+                        os.killpg(child_pid, signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
                 try:
-                    os.waitpid(child_pid, os.WNOHANG)
+                    os.waitpid(child_pid, 0)
                 except ChildProcessError:
                     pass
                 child_pid = None
@@ -76,7 +82,10 @@ def _interactive_shell_worker():
             if child_pid == 0:
                 environment = os.environ.copy()
                 environment["TERM"] = "xterm"
-                os.execvpe("bash", ["bash", "-c", command], environment)
+                try:
+                    os.execvpe("bash", ["bash", "-c", command], environment)
+                except Exception:
+                    os._exit(127)
             with open(child_pid_path, "w", encoding="ascii") as pid_file:
                 pid_file.write(str(child_pid))
 
@@ -119,6 +128,7 @@ def _interactive_shell_worker():
                     else:
                         _, status = os.waitpid(child_pid, 0)
                         child_pid = None
+                        os.close(master_fd)
                         master_fd = None
                         try:
                             os.unlink(child_pid_path)
@@ -150,8 +160,10 @@ def _interactive_shell_worker():
                 break
             try:
                 execute(request_id, max(1, int(timeout_text)), encoded_command)
-            except Exception:
+            except Exception as error:
                 terminate_child()
+                message = f"[COB interactive shell worker error: {type(error).__name__}: {error}]\n"
+                output_file.write(message.encode("utf-8", errors="replace"))
                 write_result(request_id, "error", 1)
 
         output_file.close()
@@ -177,10 +189,17 @@ def _sudo_function(run_id):
             "sudo() {",
             '  if [ -n "$SUDO_PASSWORD_FILE" ] && [ -f "$SUDO_PASSWORD_FILE" ]; then',
             '    python - "$SUDO_PASSWORD_FILE" "$@" <<\'VFM_SUDO_PTY\'',
-            "import errno, os, pty, select, signal, sys, termios, time",
+            "import errno, os, pty, re, select, signal, sys, termios, time",
             "password_path = sys.argv[1]",
             "arguments = sys.argv[2:]",
             f"marker = b'{prompt_marker}'",
+            "interactive = '-i' in arguments",
+            "shell_prompt = re.compile(r'(?:-->|[$#>])\\s*$')",
+            "ansi = re.compile(rb'\\x1b(?:\\[[0-?]*[ -/]*[@-~]|\\][^\\x07]*(?:\\x07|\\x1b\\\\))')",
+            "try:",
+            "    terminal = os.open('/dev/tty', os.O_RDWR | os.O_NOCTTY)",
+            "except OSError:",
+            "    terminal = None",
             "pid, master = pty.fork()",
             "if pid == 0:",
             "    os.execvp('sudo', ['sudo', '-S', '-p', marker.decode('ascii')] + arguments)",
@@ -206,8 +225,11 @@ def _sudo_function(run_id):
             "    password = password_file.read().rstrip(b'\\r\\n')",
             "pending = b''",
             "sent = False",
+            "restore_echo = False",
+            "original_terminal_settings = None",
             "while True:",
-            "    readable, _, _ = select.select([master, 0] if sent else [master], [], [], 0.1)",
+            "    watched = [master, terminal] if sent and terminal is not None else [master]",
+            "    readable, _, _ = select.select(watched, [], [], 0.1)",
             "    if master in readable:",
             "        try:",
             "            chunk = os.read(master, 4096)",
@@ -218,6 +240,16 @@ def _sudo_function(run_id):
             "        if not chunk:",
             "            break",
             "        if sent:",
+            "            if marker in chunk:",
+            "                os.write(1, b'\\r\\n[COB] sudo rejected the configured sudo password. Check T24_COB_SUDO_PASSWORD.\\r\\n')",
+            "                try:",
+            "                    os.killpg(pid, signal.SIGTERM)",
+            "                except ProcessLookupError:",
+            "                    pass",
+            "                break",
+            "            if restore_echo and original_terminal_settings is not None:",
+            "                termios.tcsetattr(master, termios.TCSANOW, original_terminal_settings)",
+            "                restore_echo = False",
             "            os.write(1, chunk)",
             "        else:",
             "            pending += chunk",
@@ -227,9 +259,11 @@ def _sudo_function(run_id):
             "                    os.write(1, pending[:marker_index])",
             "                os.write(1, b'[sudo] password: ')",
             "                terminal_settings = termios.tcgetattr(master)",
+            "                original_terminal_settings = terminal_settings.copy()",
             "                terminal_settings[3] &= ~termios.ECHO",
             "                termios.tcsetattr(master, termios.TCSANOW, terminal_settings)",
             "                os.write(master, password + b'\\n')",
+            "                restore_echo = True",
             "                pending = pending[marker_index + len(marker):]",
             "                if pending:",
             "                    os.write(1, pending)",
@@ -240,13 +274,21 @@ def _sudo_function(run_id):
             "                if safe_length:",
             "                    os.write(1, pending[:safe_length])",
             "                    pending = pending[safe_length:]",
-            "    if sent and 0 in readable:",
-            "        user_input = os.read(0, 4096)",
+            "                visible = ansi.sub(b'', pending).decode('utf-8', errors='replace').replace('\\r', '')",
+            "                if interactive and shell_prompt.search(visible.split('\\n')[-1].strip()):",
+            "                    if pending:",
+            "                        os.write(1, pending)",
+            "                    pending = b''",
+            "                    sent = True",
+            "    if sent and terminal in readable:",
+            "        user_input = os.read(terminal, 4096)",
             "        if user_input:",
             "            os.write(master, user_input)",
             "if pending:",
             "    os.write(1, pending)",
             "_, status = os.waitpid(pid, 0)",
+            "if terminal is not None:",
+            "    os.close(terminal)",
             "if child_pid_file:",
             "    try:",
             "        os.unlink(child_pid_file)",
@@ -258,6 +300,11 @@ def _sudo_function(run_id):
             "VFM_SUDO_PTY",
             "  else",
             '    command sudo -n "$@"',
+            "    sudo_status=$?",
+            '    if [ "$sudo_status" -ne 0 ]; then',
+            "      printf '%s\\n' 'sudo failed without a configured sudo password. Set T24_COB_SUDO_PASSWORD (or T24_COB_<ENV>_SUDO_PASSWORD), or allow this command through sudoers with NOPASSWD.' >&2",
+            "    fi",
+            '    return "$sudo_status"',
             "  fi",
             "}",
         ]
@@ -282,6 +329,7 @@ def build_runner_script(run_id, steps, sudo_password_file=""):
         'SUDO_CHILD_PID_FILE="$RUN_DIR/sudo-child.pid"',
         'SHELL_PID_FILE="$RUN_DIR/shell.pid"',
         "export SUDO_CHILD_PID_FILE",
+        "export SHELL_PID_FILE",
         "export TERM=xterm",
         f"SUDO_PASSWORD_FILE={shlex.quote(sudo_password_file)}",
         "export SUDO_PASSWORD_FILE",
@@ -290,7 +338,7 @@ def build_runner_script(run_id, steps, sudo_password_file=""):
         'printf "%s\\n" "$$" > "$RUN_DIR/pid"',
         _sudo_function(run_id),
         "export -f sudo",
-        'cleanup_secret() { rm -f "$SUDO_CHILD_PID_FILE"; if [ -n "$SUDO_PASSWORD_FILE" ]; then rm -f "$SUDO_PASSWORD_FILE"; rmdir "$(dirname "$SUDO_PASSWORD_FILE")" 2>/dev/null || true; fi; }',
+        'cleanup_secret() { if [ -n "$SHELL_WORKER_PID" ]; then stop_shell_worker; fi; rm -f "$SUDO_CHILD_PID_FILE" "$SHELL_PID_FILE"; if [ -n "$SUDO_PASSWORD_FILE" ]; then rm -f "$SUDO_PASSWORD_FILE"; rmdir "$(dirname "$SUDO_PASSWORD_FILE")" 2>/dev/null || true; fi; }',
         "trap cleanup_secret EXIT",
         "trap 'exit 129' HUP",
         "trap 'exit 130' INT",
@@ -304,6 +352,8 @@ def build_runner_script(run_id, steps, sudo_password_file=""):
         '  kill -"$SIGNAL" -- -"$COMMAND_PID" 2>/dev/null || true',
         '  SUDO_PID=$(cat "$SUDO_CHILD_PID_FILE" 2>/dev/null || true)',
         '  if [[ "$SUDO_PID" =~ ^[0-9]+$ ]]; then kill -"$SIGNAL" -- -"$SUDO_PID" 2>/dev/null || true; fi',
+        '  SHELL_PID=$(cat "$SHELL_PID_FILE" 2>/dev/null || true)',
+        '  if [[ "$SHELL_PID" =~ ^[0-9]+$ ]]; then kill -"$SIGNAL" -- -"$SHELL_PID" 2>/dev/null || true; fi',
         "}",
         "pause_waiting() {",
         '  WAIT_STATE="$1"',
@@ -317,6 +367,116 @@ def build_runner_script(run_id, steps, sudo_password_file=""):
         "write_state running -1 0",
         'log "Run started: ' + run_id + '"',
     ]
+    script.extend(
+        [
+            "cat > \"$RUN_DIR/shell-worker.py\" <<'VFM_SHELL_WORKER'",
+            *_interactive_shell_worker().splitlines(),
+            "VFM_SHELL_WORKER",
+            "SHELL_ACTIVE=0",
+            "SHELL_WORKER_PID=",
+            "SHELL_REQUEST_ID=0",
+            "start_shell_worker() {",
+            '  rm -f "$RUN_DIR/shell.request" "$RUN_DIR/shell.result" "$RUN_DIR/shell-worker.pid" "$SHELL_PID_FILE" "$SUDO_CHILD_PID_FILE"',
+            '  setsid python "$RUN_DIR/shell-worker.py" "$RUN_DIR" "$OUT" </dev/null >>"$RUN_DIR/shell-worker.log" 2>&1 &',
+            '  SHELL_WORKER_PID=$!',
+            '  printf "%s\\n" "$SHELL_WORKER_PID" > "$RUN_DIR/shell-worker.pid"',
+            "  for _ in 1 2 3 4 5; do",
+            '    kill -0 "$SHELL_WORKER_PID" 2>/dev/null && return 0',
+            "    sleep 0.1",
+            "  done",
+            "  return 1",
+            "}",
+            "discard_shell_worker() {",
+            '  [ -n "$SHELL_WORKER_PID" ] || return 0',
+            '  wait "$SHELL_WORKER_PID" 2>/dev/null || true',
+            '  rm -f "$RUN_DIR/shell-worker.pid" "$SHELL_PID_FILE" "$SUDO_CHILD_PID_FILE"',
+            "  SHELL_WORKER_PID=",
+            "  SHELL_ACTIVE=0",
+            "}",
+            "request_shell_step() {",
+            '  SHELL_REQUEST_ID=$((SHELL_REQUEST_ID + 1))',
+            '  REQUEST_ID="$SHELL_REQUEST_ID"',
+            '  ENCODED_COMMAND=$(printf "%s" "$COMMAND" | base64 | tr -d "\\n")',
+            '  printf "%s|%s|%s\\n" "$REQUEST_ID" "$STEP_TIMEOUT" "$ENCODED_COMMAND" > "$RUN_DIR/shell.request.tmp"',
+            '  mv "$RUN_DIR/shell.request.tmp" "$RUN_DIR/shell.request"',
+            "  while :; do",
+            '    if [ -f "$RUN_DIR/shell.result" ]; then',
+            '      IFS="|" read -r RESULT_ID RESULT_STATUS RESULT_CODE < "$RUN_DIR/shell.result"',
+            '      if [ "$RESULT_ID" = "$REQUEST_ID" ]; then',
+            '        rm -f "$RUN_DIR/shell.result"',
+            '        case "$RESULT_STATUS" in',
+            '          prompt) RESULT=0 ;;',
+            '          exit) RESULT="$RESULT_CODE" ;;',
+            '          timeout) RESULT=124 ;;',
+            '          *) RESULT=1 ;;',
+            "        esac",
+            "        return 0",
+            "      fi",
+            "    fi",
+            '    WORKER_STATE=$(ps -o stat= -p "$SHELL_WORKER_PID" 2>/dev/null || true)',
+            '    if ! kill -0 "$SHELL_WORKER_PID" 2>/dev/null || [[ "$WORKER_STATE" =~ ^[[:space:]]*Z ]]; then',
+            '      wait "$SHELL_WORKER_PID" 2>/dev/null || true',
+            '      rm -f "$RUN_DIR/shell-worker.pid" "$SHELL_PID_FILE" "$SUDO_CHILD_PID_FILE"',
+            '      SHELL_WORKER_PID=',
+            '      SHELL_ACTIVE=0',
+            '      RESULT=1',
+            "      return 0",
+            "    fi",
+            "    if take_control; then",
+            '      case "$ACTION" in',
+            "        pause)",
+            '          signal_command STOP',
+            '          write_state paused "$STEP_INDEX" "$ATTEMPT"',
+            '          log "Paused during step: $STEP_NAME"',
+            "          while :; do",
+            "            sleep 1",
+            "            if take_control; then",
+            '              case "$ACTION" in',
+            "                resume)",
+            '                  signal_command CONT',
+            '                  write_state running "$STEP_INDEX" "$ATTEMPT"',
+            '                  log "Resumed step: $STEP_NAME"',
+            "                  break",
+            "                  ;;",
+            "                abort)",
+            '                  signal_command TERM',
+            "                  sleep 1",
+            '                  signal_command KILL',
+            '                  wait "$COMMAND_PID" 2>/dev/null || true',
+            "                  discard_shell_worker",
+            "                  ABORTED=1",
+            "                  return 1",
+            "                  ;;",
+            "              esac",
+            "            fi",
+            "          done",
+            "          ;;",
+            "        abort)",
+            '          signal_command TERM',
+            "          sleep 1",
+            '          signal_command KILL',
+            '          wait "$COMMAND_PID" 2>/dev/null || true',
+            "          discard_shell_worker",
+            "          ABORTED=1",
+            "          return 1",
+            "          ;;",
+            "      esac",
+            "    fi",
+            "    sleep 0.2",
+            "  done",
+            "}",
+            "stop_shell_worker() {",
+            '  [ -n "$SHELL_WORKER_PID" ] || return 0',
+            '  COMMAND_PID="$SHELL_WORKER_PID"',
+            '  signal_command TERM',
+            "  sleep 0.2",
+            '  signal_command KILL',
+            '  wait "$SHELL_WORKER_PID" 2>/dev/null || true',
+            '  rm -f "$RUN_DIR/shell-worker.pid" "$SHELL_PID_FILE" "$SUDO_CHILD_PID_FILE"',
+            "  SHELL_WORKER_PID=",
+            "}",
+        ]
+    )
 
     for index, step in enumerate(steps):
         if not step["on"]:
@@ -324,6 +484,7 @@ def build_runner_script(run_id, steps, sudo_password_file=""):
         name = shlex.quote(step["name"])
         command = shlex.quote(step["command"])
         expected = shlex.quote(step["expected"])
+        timeout = int(step.get("timeout", 300))
         script.extend(
             [
                 "SKIP_STEP=0",
@@ -362,63 +523,71 @@ def build_runner_script(run_id, steps, sudo_password_file=""):
                 f"COMMAND={command}",
                 'log "COMMAND: $COMMAND"',
                 "ATTEMPT=0",
+                "STEP_TIMEOUT=" + str(timeout),
                 "while :; do",
                 '  write_state running "$STEP_INDEX" "$ATTEMPT"',
                 '  START_OFFSET=$(wc -c < "$OUT")',
-                '  setsid bash -c "$COMMAND" >> "$OUT" 2>&1 &',
-                "  COMMAND_PID=$!",
-                '  while kill -0 "$COMMAND_PID" 2>/dev/null; do',
-                "    if take_control; then",
-                '      case "$ACTION" in',
-                "        pause)",
-                '          if kill -0 "$COMMAND_PID" 2>/dev/null; then',
-                '            signal_command STOP',
-                '            write_state paused "$STEP_INDEX" "$ATTEMPT"',
-                '            log "Paused during step: $STEP_NAME"',
-                "            while :; do",
-                "              sleep 1",
-                "              if take_control; then",
-                '                case "$ACTION" in',
-                "                  resume)",
-                '                    signal_command CONT',
-                '                    write_state running "$STEP_INDEX" "$ATTEMPT"',
-                '                    log "Resumed step: $STEP_NAME"',
-                "                    break",
-                "                    ;;",
-                "                  abort)",
-                '                    signal_command TERM',
-                "                    sleep 1",
-                '                    signal_command KILL',
-                '                    wait "$COMMAND_PID" 2>/dev/null || true',
-                "                    ABORTED=1",
-                "                    break",
-                "                    ;;",
-                "                esac",
-                "              fi",
-                "            done",
-                "          fi",
-                "          ;;",
-                "        abort)",
-                '          signal_command TERM',
-                "          sleep 1",
-                '          signal_command KILL',
-                '          wait "$COMMAND_PID" 2>/dev/null || true',
-                "          ABORTED=1",
-                "          break",
-                "          ;;",
-                "      esac",
-                "    fi",
-                "    sleep 0.25",
-                "  done",
+                "  RESULT=0",
+                '  if [ "$SHELL_ACTIVE" -eq 1 ] || [[ "$COMMAND" =~ ^[[:space:]]*sudo[[:space:]]+-u[[:space:]]+[[:alnum:]_.-]+[[:space:]]+-i([[:space:]]|$) ]]; then',
+                '    if [ "$SHELL_ACTIVE" -eq 0 ]; then start_shell_worker || RESULT=1; if [ "$RESULT" -eq 0 ]; then SHELL_ACTIVE=1; fi; fi',
+                '    COMMAND_PID="$SHELL_WORKER_PID"',
+                '    if [ "$RESULT" -eq 0 ]; then request_shell_step || RESULT=1; fi',
+                "  else",
+                '    setsid bash -c "$COMMAND" >> "$OUT" 2>&1 &',
+                "    COMMAND_PID=$!",
+                '    while kill -0 "$COMMAND_PID" 2>/dev/null; do',
+                "      if take_control; then",
+                '        case "$ACTION" in',
+                "          pause)",
+                '            if kill -0 "$COMMAND_PID" 2>/dev/null; then',
+                '              signal_command STOP',
+                '              write_state paused "$STEP_INDEX" "$ATTEMPT"',
+                '              log "Paused during step: $STEP_NAME"',
+                "              while :; do",
+                "                sleep 1",
+                "                if take_control; then",
+                '                  case "$ACTION" in',
+                "                    resume)",
+                '                      signal_command CONT',
+                '                      write_state running "$STEP_INDEX" "$ATTEMPT"',
+                '                      log "Resumed step: $STEP_NAME"',
+                "                      break",
+                "                      ;;",
+                "                    abort)",
+                '                      signal_command TERM',
+                "                      sleep 1",
+                '                      signal_command KILL',
+                '                      wait "$COMMAND_PID" 2>/dev/null || true',
+                "                      ABORTED=1",
+                "                      break",
+                "                      ;;",
+                "                  esac",
+                "                fi",
+                "              done",
+                "            fi",
+                "            ;;",
+                "          abort)",
+                '            signal_command TERM',
+                "            sleep 1",
+                '            signal_command KILL',
+                '            wait "$COMMAND_PID" 2>/dev/null || true',
+                "            ABORTED=1",
+                "            break",
+                "            ;;",
+                "        esac",
+                "      fi",
+                "      sleep 0.25",
+                "    done",
+                '    if [ "$ABORTED" -ne 1 ]; then wait "$COMMAND_PID"; RESULT=$?; fi',
+                "  fi",
                 '  if [ "$ABORTED" -eq 1 ]; then break; fi',
-                '  wait "$COMMAND_PID"',
-                "  RESULT=$?",
                 f"  if [ \"$RESULT\" -eq 0 ] && [ -n {expected} ]; then tail -c +$((START_OFFSET + 1)) \"$OUT\" | grep -E -- {expected} >/dev/null 2>&1 || RESULT=99; fi",
                 '  if [ "$RESULT" -eq 0 ]; then event "$STEP_INDEX" success "$STEP_NAME completed"; log "Step completed: $STEP_NAME"; break; fi',
                 '  event "$STEP_INDEX" failed "$STEP_NAME failed with status $RESULT"',
                 '  log "Step failed: $STEP_NAME (status $RESULT)"',
             ]
         )
+        script.append("  :")
 
         if step["onfail"] == "continue":
             script.extend(["  FAILED=1", "  break"])
@@ -475,6 +644,7 @@ def build_runner_script(run_id, steps, sudo_password_file=""):
 
     script.extend(
         [
+            'if [ -n "$SHELL_WORKER_PID" ]; then stop_shell_worker; fi',
             'if [ "$ABORTED" -eq 1 ]; then write_state aborted -1 0; log "Run aborted by operator"; exit 2; fi',
             'if [ "$FAILED" -eq 1 ]; then write_state failed -1 1; log "Run completed with failed steps"; exit 1; fi',
             'write_state done -1 0',

@@ -18,9 +18,15 @@ from .models import (
     COBRunLog,
     COBRunLogArchive,
 )
-from .persistent_consumer import COBRunConsumer, _all_history_page, _recent_runs
+from .persistent_consumer import (
+    COBRunConsumer,
+    _all_history_page,
+    _recent_runs,
+    _sudo_password,
+)
 from .persistent_runner import (
     build_runner_script,
+    _interactive_shell_worker,
     launch_remote_run,
     read_remote_snapshot,
     write_remote_control,
@@ -90,6 +96,8 @@ class PersistentCOBRunTests(TransactionTestCase):
         self.assertIn("signal_command TERM", script)
         self.assertIn("os.killpg(pid, signum)", script)
         self.assertIn('SUDO_CHILD_PID_FILE="$RUN_DIR/sudo-child.pid"', script)
+        self.assertIn("sudo failed without a configured sudo password", script)
+        self.assertIn("sudo rejected the configured sudo password", script)
         self.assertIn("export TERM=xterm", script)
         self.assertIn("pause_waiting waiting_manual", script)
         self.assertIn("pause_waiting waiting_failed", script)
@@ -99,6 +107,59 @@ class PersistentCOBRunTests(TransactionTestCase):
             1,
         )[1].split("\nVFM_SUDO_PTY\n", 1)[0]
         compile(sudo_helper, "<remote sudo helper>", "exec")
+        compile(_interactive_shell_worker(), "<interactive shell worker>", "exec")
+
+    def test_interactive_jsh_step_keeps_following_commands_in_same_pty(self):
+        steps = [
+            {
+                "on": True,
+                "manual": False,
+                "name": "Enter JBASE",
+                "command": "sudo -u reporting -i",
+                "expected": "",
+                "timeout": 60,
+                "onfail": "stop",
+            },
+            {
+                "on": True,
+                "manual": False,
+                "name": "Run JBASE command",
+                "command": "LIST-USER",
+                "expected": "",
+                "timeout": 60,
+                "onfail": "stop",
+            },
+        ]
+
+        script = build_runner_script(uuid4(), steps)
+
+        self.assertIn("SHELL_ACTIVE=1", script)
+        self.assertIn("request_shell_step || RESULT=1", script)
+        self.assertIn("SHELL_ACTIVE", script)
+        self.assertIn("sudo[[:space:]]+-u", script)
+        self.assertIn('WORKER_STATE=$(ps -o stat=', script)
+        self.assertIn("discard_shell_worker", script)
+        self.assertIn("prompt = re.compile(r\"(?:-->|[$#>])\\s*$\")", _interactive_shell_worker())
+        self.assertIn("os.write(master_fd, command)", _interactive_shell_worker())
+
+    def test_sudo_password_setting_overrides_ssh_password(self):
+        with patch(
+            "vfmDigitalSystem.cob_automations.persistent_consumer.views._cob_setting",
+            side_effect=lambda name, environment: {
+                "SUDO_PASSWORD": "sudo-secret",
+                "SSH_PASSWORD": "ssh-secret",
+            }[name],
+        ):
+            self.assertEqual(_sudo_password("live"), "sudo-secret")
+
+    def test_sudo_password_falls_back_to_ssh_password(self):
+        with patch(
+            "vfmDigitalSystem.cob_automations.persistent_consumer.views._cob_setting",
+            side_effect=lambda name, environment: (
+                "ssh-secret" if name == "SSH_PASSWORD" else ""
+            ),
+        ):
+            self.assertEqual(_sudo_password("live"), "ssh-secret")
 
     def test_remote_snapshot_decodes_logs_and_state_from_a_single_poll(self):
         run_id = uuid4()
