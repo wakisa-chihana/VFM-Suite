@@ -1,4 +1,5 @@
 import asyncio
+import base64
 import logging
 import uuid
 from datetime import timedelta
@@ -37,6 +38,8 @@ _LOG_PAGE_SIZE = 64
 _POLL_INTERVAL_SECONDS = 1
 _POST_RUN_QUIET_SECONDS = 30
 _RETENTION_DAYS = 5
+_MAX_PTY_INPUT_LENGTH = 8192
+_PTY_OUTPUT_CHUNK = 32768
 
 
 def _sudo_password(environment):
@@ -44,6 +47,14 @@ def _sudo_password(environment):
         views._cob_setting("SUDO_PASSWORD", environment)
         or views._cob_setting("SSH_PASSWORD", environment)
         or ""
+    )
+
+
+def _open_pty_channel(client, cols, rows):
+    return client.invoke_shell(
+        term="xterm-256color",
+        width=max(1, min(int(cols), 300)),
+        height=max(1, min(int(rows), 100)),
     )
 
 
@@ -220,6 +231,24 @@ def _append_remote_output(run_id, expected_offset, content, byte_length):
 
 
 @database_sync_to_async
+def _append_pty_output(run_id, content):
+    if not run_id:
+        return None
+    log = COBRunLog.objects.create(
+        run_id=run_id,
+        stream="pty",
+        content=content,
+    )
+    return {
+        "sequence": log.sequence,
+        "ts": log.captured_at.isoformat(),
+        "stream": log.stream,
+        "line": log.content,
+        "run_id": str(run_id),
+    }
+
+
+@database_sync_to_async
 def _append_remote_events(run_id, expected_offset, content, byte_length):
     with transaction.atomic():
         run = COBRun.objects.select_for_update().get(pk=run_id)
@@ -266,6 +295,7 @@ def _log_page(run_id, before_sequence=None):
                 "ts": row.captured_at.isoformat(),
                 "stream": row.stream,
                 "line": row.content,
+                "run_id": str(run_id),
             }
             for row in rows
         ],
@@ -282,6 +312,9 @@ class COBRunConsumer(AsyncJsonWebsocketConsumer):
         self.ssh_client = None
         self.ssh_lock = asyncio.Lock()
         self.monitor_task = None
+        self.pty_channel = None
+        self.pty_task = None
+        self.pty_persistence_warned = False
         self.run = None
         self.history_all = False
         self.configuration = {}
@@ -364,6 +397,7 @@ class COBRunConsumer(AsyncJsonWebsocketConsumer):
             await self.close(code=4500)
 
     async def disconnect(self, _close_code):
+        await self._close_pty()
         if self.monitor_task and not self.monitor_task.done():
             self.monitor_task.cancel()
             try:
@@ -498,7 +532,13 @@ class COBRunConsumer(AsyncJsonWebsocketConsumer):
             await self.send_json({"type": "error", "message": "Invalid control message."})
             return
         action = content.get("action")
-        if action == "start":
+        if action == "pty_open":
+            await self._open_pty(content.get("cols"), content.get("rows"))
+        elif action == "pty_input":
+            await self._write_pty(content.get("data"))
+        elif action == "pty_resize":
+            await self._resize_pty(content.get("cols"), content.get("rows"))
+        elif action == "start":
             await self._start_run()
         elif action == "attach":
             await self._attach_selected_run(content.get("run_id"))
@@ -510,6 +550,131 @@ class COBRunConsumer(AsyncJsonWebsocketConsumer):
             await self._send_remote_control(action)
         else:
             await self.send_json({"type": "error", "message": "Unsupported COB control action."})
+
+    async def _open_pty(self, cols, rows):
+        await self._close_pty()
+        if not self.ssh_client:
+            await self.send_json(
+                {
+                    "type": "pty_unavailable",
+                    "message": "Interactive shell is unavailable because SSH is disconnected.",
+                }
+            )
+            return
+        try:
+            channel = await self._ssh_call(_open_pty_channel, cols or 80, rows or 24)
+        except Exception:
+            logger.exception("Could not open interactive COB shell for %s", self.environment)
+            await self.send_json(
+                {
+                    "type": "pty_unavailable",
+                    "message": "Could not open an interactive SSH shell. Check the server SSH account and logs.",
+                }
+            )
+            return
+        self.pty_channel = channel
+        self.pty_task = asyncio.create_task(self._stream_pty(channel))
+        await self.send_json({"type": "pty_ready"})
+
+    async def _stream_pty(self, channel):
+        try:
+            while not channel.closed:
+                if channel.recv_ready():
+                    data = channel.recv(_PTY_OUTPUT_CHUNK)
+                    if data:
+                        saved_log = None
+                        if self.run:
+                            try:
+                                saved_log = await _append_pty_output(
+                                    self.run.pk,
+                                    data.decode("utf-8", errors="replace"),
+                                )
+                            except Exception:
+                                logger.exception(
+                                    "Could not persist interactive COB shell output for run %s",
+                                    self.run.pk,
+                                )
+                                if not self.pty_persistence_warned:
+                                    self.pty_persistence_warned = True
+                                    await self.send_json(
+                                        {
+                                            "type": "error",
+                                            "message": "Terminal output is visible, but could not be saved to the COB logs.",
+                                        }
+                                    )
+                        await self.send_json(
+                            {
+                                "type": "pty_output",
+                                "b64": base64.b64encode(data).decode("ascii"),
+                            }
+                        )
+                        if saved_log:
+                            await self.send_json({"type": "log", **saved_log})
+                elif not channel.active or channel.exit_status_ready():
+                    break
+                else:
+                    await asyncio.sleep(0.03)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.exception("Interactive COB shell stream failed for %s", self.environment)
+            await self.send_json(
+                {
+                    "type": "pty_unavailable",
+                    "message": "The interactive SSH shell stream failed. Reconnect and open a new shell.",
+                }
+            )
+        finally:
+            if self.pty_channel is channel:
+                self.pty_channel = None
+                await self.send_json({"type": "pty_closed"})
+
+    async def _write_pty(self, data):
+        channel = self.pty_channel
+        if not channel or not isinstance(data, str) or len(data) > _MAX_PTY_INPUT_LENGTH:
+            await self.send_json(
+                {"type": "error", "message": "Interactive shell input is unavailable or too large."}
+            )
+            return
+        try:
+            await asyncio.to_thread(channel.sendall, data.encode("utf-8"))
+        except Exception:
+            logger.exception("Could not send input to interactive COB shell")
+            await self.send_json(
+                {"type": "error", "message": "Could not send input to the interactive SSH shell."}
+            )
+
+    async def _resize_pty(self, cols, rows):
+        channel = self.pty_channel
+        if not channel:
+            return
+        try:
+            width = max(1, min(int(cols), 300))
+            height = max(1, min(int(rows), 100))
+        except (TypeError, ValueError):
+            await self.send_json({"type": "error", "message": "Invalid terminal dimensions."})
+            return
+        try:
+            await asyncio.to_thread(channel.resize_pty, width=width, height=height)
+        except Exception:
+            logger.exception("Could not resize interactive COB shell")
+            await self.send_json(
+                {"type": "error", "message": "Could not resize the interactive SSH shell."}
+            )
+
+    async def _close_pty(self):
+        channel = self.pty_channel
+        task = self.pty_task
+        self.pty_channel = None
+        self.pty_task = None
+        if task and task is not asyncio.current_task() and not task.done():
+            task.cancel()
+            try:
+                await task
+            except asyncio.CancelledError:
+                pass
+        if channel and not channel.closed:
+            await asyncio.to_thread(channel.close)
 
     async def _attach_selected_run(self, run_id):
         run = await _get_run(run_id, self.environment)

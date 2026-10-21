@@ -1,3 +1,4 @@
+import asyncio
 import base64
 from datetime import timedelta
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -21,6 +22,8 @@ from .models import (
 from .persistent_consumer import (
     COBRunConsumer,
     _all_history_page,
+    _log_page,
+    _open_pty_channel,
     _recent_runs,
     _sudo_password,
 )
@@ -106,6 +109,17 @@ class PersistentCOBRunTests(TransactionTestCase):
         self.assertNotIn("not-a-real-password", script)
         self.assertNotIn("python", script.lower())
         self.assertIn('cat > "$RUN_DIR/shell-worker.sh"', script)
+
+    def test_open_pty_channel_clamps_terminal_dimensions(self):
+        client = MagicMock()
+
+        _open_pty_channel(client, 500, 0)
+
+        client.invoke_shell.assert_called_once_with(
+            term="xterm-256color",
+            width=300,
+            height=1,
+        )
 
     def test_interactive_jsh_step_keeps_following_commands_in_same_pty(self):
         steps = [
@@ -441,6 +455,8 @@ class PersistentCOBRunTests(TransactionTestCase):
             stream="stdout",
             content="Historical COB output",
         )
+        page = async_to_sync(_log_page)(run.pk)
+        self.assertEqual(page["logs"][0]["run_id"], str(run.pk))
         async_to_sync(self._read_history_without_ssh)
 
     def test_schema_mismatch_reports_migration_instead_of_reconnecting_silently(self):
@@ -543,6 +559,61 @@ class PersistentCOBRunTests(TransactionTestCase):
             closed = await communicator.receive_output()
             self.assertEqual(closed["type"], "websocket.close")
             self.assertEqual(closed["code"], 4500)
+
+    def test_online_terminal_accepts_pty_input_and_resize(self):
+        async_to_sync(self._run_pty_actions)()
+
+    async def _run_pty_actions(self):
+        communicator = self._communicator()
+        client = MagicMock()
+        channel = MagicMock()
+        channel.active = True
+        channel.closed = False
+        channel.recv_ready.return_value = False
+        channel.exit_status_ready.return_value = False
+        client.invoke_shell.return_value = channel
+        with (
+            patch(
+                "vfmDigitalSystem.cob_automations.persistent_consumer._open_ssh_client",
+                return_value=(client, "cob.example.test", "cob-user"),
+            ),
+            patch(
+                "vfmDigitalSystem.cob_automations.persistent_consumer._fetch_prompt",
+                return_value="",
+            ),
+            patch(
+                "vfmDigitalSystem.cob_automations.persistent_consumer._fetch_banner",
+                return_value="",
+            ),
+            patch(
+                "vfmDigitalSystem.cob_automations.persistent_consumer._active_runs",
+                new=AsyncMock(return_value=[]),
+            ),
+        ):
+            connected, _ = await communicator.connect()
+            self.assertTrue(connected)
+            await communicator.receive_json_from()  # connection
+            await communicator.receive_json_from()  # sessions
+            await communicator.receive_json_from()  # idle snapshot
+
+            await communicator.send_json_to(
+                {"action": "pty_open", "cols": 100, "rows": 30}
+            )
+            self.assertEqual(
+                await communicator.receive_json_from(),
+                {"type": "pty_ready"},
+            )
+            await communicator.send_json_to(
+                {"action": "pty_input", "data": "KCM\r"}
+            )
+            await communicator.send_json_to(
+                {"action": "pty_resize", "cols": 120, "rows": 40}
+            )
+            await asyncio.sleep(0.05)
+
+            channel.sendall.assert_called_once_with(b"KCM\r")
+            channel.resize_pty.assert_called_once_with(width=120, height=40)
+            await communicator.disconnect()
 
     def _communicator(self):
         communicator = WebsocketCommunicator(

@@ -92,6 +92,8 @@ def _interactive_shell_worker():
           printf '%s\r' "$COMMAND_TEXT" >&9
 
           DEADLINE=$(( $(date +%s) + TIMEOUT ))
+          LAST_OUTPUT_SIZE=$START_OFFSET
+          LAST_OUTPUT_TIME=$(date +%s)
           while [ "$(date +%s)" -lt "$DEADLINE" ]; do
             CHILD_STATE=$(ps -o stat= -p "$CHILD_PID" 2>/dev/null || true)
             if [ -z "$CHILD_STATE" ] || [[ "$CHILD_STATE" =~ ^[[:space:]]*Z ]]; then
@@ -101,6 +103,12 @@ def _interactive_shell_worker():
               rm -f "$CHILD_PID_PATH"
               write_result "$REQUEST_ID" exit "$CHILD_STATUS"
               return
+            fi
+
+            CURRENT_OUTPUT_SIZE=$(wc -c < "$OUTPUT_PATH")
+            if [ "$CURRENT_OUTPUT_SIZE" -gt "$LAST_OUTPUT_SIZE" ]; then
+              LAST_OUTPUT_SIZE=$CURRENT_OUTPUT_SIZE
+              LAST_OUTPUT_TIME=$(date +%s)
             fi
 
             OUTPUT_DELTA=$(tail -c +$((START_OFFSET + 1)) "$OUTPUT_PATH" 2>/dev/null |
@@ -124,6 +132,11 @@ def _interactive_shell_worker():
             if printf '%s\n' "$OUTPUT_DELTA" |
               grep -aiE 'sudo:|sorry, try again|not in the sudoers|command not found|No such file or directory' >/dev/null 2>&1; then
               write_result "$REQUEST_ID" exit 1
+              return
+            fi
+            if [ "$CURRENT_OUTPUT_SIZE" -gt "$START_OFFSET" ] &&
+              [ $(( $(date +%s) - LAST_OUTPUT_TIME )) -ge 2 ]; then
+              write_result "$REQUEST_ID" quiet 0
               return
             fi
             sleep 0.1
@@ -289,7 +302,7 @@ def build_runner_script(run_id, steps, sudo_password_file=""):
             '      if [ "$RESULT_ID" = "$REQUEST_ID" ]; then',
             '        rm -f "$RUN_DIR/shell.result"',
             '        case "$RESULT_STATUS" in',
-            '          prompt|expected|screen) RESULT=0 ;;',
+            '          prompt|expected|screen|quiet) RESULT=0 ;;',
             '          exit) RESULT="$RESULT_CODE" ;;',
             '          timeout) RESULT=124 ;;',
             '          *) RESULT=1 ;;',
@@ -407,7 +420,6 @@ def build_runner_script(run_id, steps, sudo_password_file=""):
             [
                 f"COMMAND={command}",
                 f"STEP_EXPECTED={expected}",
-                'log "COMMAND: $COMMAND"',
                 "ATTEMPT=0",
                 "STEP_TIMEOUT=" + str(timeout),
                 "while :; do",
@@ -419,6 +431,7 @@ def build_runner_script(run_id, steps, sudo_password_file=""):
                 '    COMMAND_PID="$SHELL_WORKER_PID"',
                 '    if [ "$RESULT" -eq 0 ]; then request_shell_step || RESULT=1; fi',
                 "  else",
+                '    log "COMMAND: $COMMAND"',
                 '    setsid bash -c "$COMMAND" >> "$OUT" 2>&1 &',
                 "    COMMAND_PID=$!",
                 '    while kill -0 "$COMMAND_PID" 2>/dev/null; do',

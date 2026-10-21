@@ -271,28 +271,13 @@
 </script>
 <script>
 window.__cobMain = function () {
-/* ------------------------------------------------------------------
-   The terminal displays output from saved COB steps. It does not accept
-   arbitrary shell input.
-
-   It is drawn like a real SSH session (PuTTY / MobaXterm style):
-     - the server's own login banner (if the server sends one)
-     - the server's REAL shell prompt, exactly as its PS1 renders it,
-       e.g.  [vfm.suite] [wchihana@VFMSuite Live ~]$
-     - each COB command appears typed after the prompt, followed by its output
-     - a fresh prompt returns when a step finishes
-   Nothing about the prompt is hard coded: the server sends it in the
-   "connection" message (field "prompt"), and optionally in "run" /
-   "snapshot" messages (run.prompt) when it changes, e.g. after a cd.
-   Saved logs are replayed on every connect / reconnect so a page reload
-   mid-run never leaves the terminal empty.
-   ------------------------------------------------------------------ */
+/* The online terminal combines interactive SSH output with the attached COB run transcript. */
 
 const $ = s => document.querySelector(s), ROOT = $('#cob');
 const WS_PATH = JSON.parse($('#ws-path').textContent);
 const MAX = 5000;
 /* conn: host / user / prompt / banner from the "connection" message; idle: a prompt is waiting at the end of the terminal */
-const S = {run:{status:'idle'}, steps:[], logs:[], events:[], sel:null, t0:null, ws:null, retry:0, agents:[], health:null, conn:{}, idle:false, hasOlder:false, oldestSequence:null, fatal:false, pty:false, ptyClosed:false, view:'history', ptyBuf:''};
+const S = {run:{status:'idle'}, steps:[], logs:[], runLogs:[], events:[], sel:null, t0:null, ws:null, retry:0, agents:[], health:null, conn:{}, idle:false, hasOlder:false, oldestSequence:null, fatal:false, pty:false, ptyClosed:false, view:'live', viewSelected:false, ptyBuf:''};
 const PTY_MAX = 400000, ptyDec = new TextDecoder();
 let pendingAction = '', unconfirmedAction = '', actionTimer = null;
 const PH = {pre:'Before COB', batch:'During COB', post:'After COB'};
@@ -344,10 +329,20 @@ new ResizeObserver(() => $('#termwrap').style.display !== 'none' && doFit()).obs
    server -> client: {type:'pty_ready'} | {type:'pty_output', data | b64} | {type:'pty_closed'} | {type:'pty_unavailable', message}
    if the server never answers pty_open the page stays in the read-only saved-log mode. */
 const live = () => S.pty && S.view === 'live';
+const runView = () => S.view === 'run';
+const transcriptView = () => runView() || S.view === 'live';
 function syncMode() {
-  $('#mode').textContent = live() ? 'interactive ssh shell' : 'saved COB steps';
-  $('#ro-note').textContent = live() ? 'Interactive shell: keystrokes go to the server. Ctrl+Shift+C copies, Ctrl+Shift+V pastes.' : 'Read-only output from saved COB steps; direct shell input is disabled.';
-  const sel = $('#run-history'); if (S.pty) sel.value = S.view === 'live' ? 'live' : 'all';
+  $('#mode').textContent = live() ? 'interactive ssh shell' : runView() ? 'COB run output' : 'saved COB steps';
+  $('#ro-note').textContent = live() ? 'Interactive shell: keystrokes go to the server. Ctrl+Shift+C copies, Ctrl+Shift+V pastes.' : 'Read-only command output; direct shell input is disabled.';
+  const sel = $('#run-history');
+  if (S.view === 'history' || S.view === 'live' || runView()) {
+    sel.value = runView() ? 'run' : S.view === 'live' ? 'live' : 'all';
+  }
+}
+function syncRunViewOption() {
+  const select = $('#run-history');
+  const existing = [...select.options].find(option => option.value === 'run');
+  if (S.run.id && !existing) select.add(new Option('Current COB run output', 'run'));
 }
 function openPty() { sendCtl({action:'pty_open', cols: term.cols, rows: term.rows}); }
 term.onData(d => {
@@ -435,6 +430,12 @@ function send(o) {
       ['pause', 'resume', 'abort', 'confirm', 'retry', 'skip'].includes(o.action)) {
     setActionLoading(o.action, messages[o.action]);
   }
+  if (o.action === 'start') {
+    S.view = 'live';
+    S.viewSelected = false;
+    syncMode();
+    term.reset();
+  }
   sendCtl(o);
 }
 let connectionReady = false;
@@ -487,16 +488,16 @@ function formatLog(l) {
 function terminalOutput(text, savedPrompt) {
   return text
     .replace(/^\d{4}-\d\d-\d\dT(\d\d:\d\d:\d\d)Z \[COB\] COMMAND: (.*)$/gm,
-      (_, time, command) => `\x1b[90m[${time}]\x1b[0m ${promptText(savedPrompt)}${command}`)
+      (_, time, command) => `${transcriptView() ? '' : `\x1b[90m[${time}]\x1b[0m `}${promptText(savedPrompt)}${command}`)
     .replace(/^\d{4}-\d\d-\d\dT(\d\d:\d\d:\d\d)Z \[COB\] (.*)$/gm,
-      (_, time, message) => `\x1b[90m[${time}]\x1b[0m \x1b[36m${message}\x1b[0m`);
+      (_, time, message) => `${transcriptView() ? '' : `\x1b[90m[${time}]\x1b[0m `}\x1b[36m${message}\x1b[0m`);
 }
 function writeLog(l) {
-  if (S.pty && S.view === 'live') return; /* the real shell shows step output itself */
   const line = String(l.line ?? '');
   const stamp = new Date(l.ts || Date.now()).toLocaleString('en-GB');
   const prefix = `\x1b[90m[${stamp}]\x1b[0m `;
   const runPrefix = l.run_id ? `\x1b[90m[Run ${String(l.run_id).slice(0, 8)}]\x1b[0m ` : '';
+  if (runView() && l.run_id !== S.run.id) return;
   if (l.stream === 'cmd') {
     /* the command is "typed" after the prompt, like in PuTTY or MobaXterm */
     if (S.idle) { term.write('\r\x1b[2K'); }
@@ -505,18 +506,31 @@ function writeLog(l) {
     term.write(line.replace(/\r?\n/g, '\r\n') + '\r\n');
     return;
   }
-  if (l.stream === 'stdout') {
-    out((l.run_id ? prefix + runPrefix : '') + terminalOutput(line, l.prompt).replace(/\r?\n/g, '\r\n'));
-    if (!/\r?\n$/.test(line)) term.write('\r\n');
+  if (l.stream === 'pty') {
+    out(line);
     return;
   }
-  out(prefix + runPrefix + formatLog({stream: l.stream, line}).replace(/\r?\n/g, '\r\n'));
+  if (l.stream === 'stdout') {
+    const output = terminalOutput(line, l.prompt);
+    out(transcriptView() ? output : (l.run_id ? prefix + runPrefix : '') + output.replace(/\r?\n/g, '\r\n'));
+    if (!transcriptView() && !/\r?\n$/.test(line)) term.write('\r\n');
+    return;
+  }
+  out((transcriptView() ? '' : prefix + runPrefix) + formatLog({stream: l.stream, line}).replace(/\r?\n/g, '\r\n'));
   if (!/\r?\n$/.test(line)) term.write('\r\n');
 }
 /* full redraw: the server's own banner (if any), every saved log line, then the prompt */
 function redrawTerm() {
   term.reset(); S.idle = false;
-  if (live()) { if (S.ptyBuf) term.write(S.ptyBuf); return; }
+  if (runView()) {
+    S.runLogs.filter(l => ['cmd', 'pty', 'stdout', 'system'].includes(l.stream)).forEach(writeLog);
+    return;
+  }
+  if (live()) {
+    S.runLogs.filter(l => ['cmd', 'pty', 'stdout', 'system'].includes(l.stream)).forEach(writeLog);
+    if (S.ptyBuf) term.write(S.ptyBuf);
+    return;
+  }
   if (!connectionReady) {
     term.write(`\x1b[90mConnecting to ${serverId() || 'the server'}...\x1b[0m\r\n`);
   } else if (S.conn.banner) {
@@ -558,7 +572,8 @@ function handle(m) {
   if (m.type === 'sessions') {
     const select = $('#run-history');
     select.innerHTML = '<option value="live">Live shell</option><option value="all">All COB history (read-only)</option>';
-    select.value = S.pty ? 'live' : 'all';
+    syncRunViewOption();
+    select.value = runView() ? 'run' : S.view === 'history' ? 'all' : 'live';
     select.disabled = !connectionReady;
     send({action:'history_all'});
     return;
@@ -570,16 +585,19 @@ function handle(m) {
     S.hasOlder = !!m.has_older;
     S.oldestSequence = m.oldest_sequence || null;
     $('#older').disabled = !S.hasOlder;
-    if (!live()) redrawTerm();
+    if (S.view === 'history') redrawTerm();
     return;
   }
   if (m.type === 'history_page') {
     clearActionLoading();
     S.logs = (m.logs || []).concat(S.logs);
+    if (S.run.id) {
+      S.runLogs = (m.logs || []).filter(l => l.run_id === S.run.id).concat(S.runLogs);
+    }
     S.hasOlder = !!m.has_older;
     S.oldestSequence = m.oldest_sequence || S.oldestSequence;
     $('#older').disabled = !S.hasOlder;
-    if (!live()) redrawTerm();
+    if (S.view === 'history' || runView() || live()) redrawTerm();
     return;
   }
   if (m.type === 'connection') {
@@ -598,13 +616,15 @@ function handle(m) {
     return;
   }
   if (m.type === 'pty_ready') {
-    S.pty = true; S.ptyClosed = false; S.view = 'live'; S.ptyBuf = '';
-    syncMode(); redrawTerm(); sendCtl({action:'pty_resize', cols: term.cols, rows: term.rows}); term.focus();
+    S.pty = true; S.ptyClosed = false; S.ptyBuf = '';
+    if (!S.viewSelected) S.view = 'live';
+    syncMode(); redrawTerm(); sendCtl({action:'pty_resize', cols: term.cols, rows: term.rows});
+    if (live()) term.focus();
     return;
   }
   if (m.type === 'pty_output') return ptyOut(m);
   if (m.type === 'pty_closed') {
-    S.pty = false; S.ptyClosed = true; S.view = 'history'; syncMode();
+    S.pty = false; S.ptyClosed = true; S.view = S.run.id ? 'run' : 'history'; syncMode();
     term.write('\r\n\x1b[33m[shell closed - press Enter to open a new session]\x1b[0m\r\n');
     return;
   }
@@ -633,6 +653,10 @@ function handle(m) {
     setTerminalLoading(false);
     if (m.run && m.run.status === 'running') S.events = [];
     S.run = m.run || S.run; S.steps = m.steps || []; S.logs = m.logs || [];
+    S.runLogs = S.run.id ? S.logs.filter(l => l.run_id === S.run.id) : [];
+    syncRunViewOption();
+    if (!S.viewSelected) S.view = 'live';
+    syncMode();
     S.hasOlder = !!m.has_older;
     S.oldestSequence = S.logs.length ? S.logs[0].sequence : null;
     $('#older').disabled = !S.hasOlder;
@@ -682,12 +706,13 @@ function pushLog(l) {
     clearActionLoading();
   }
   S.logs.push(l);
+  if (l.run_id === S.run.id) S.runLogs.push(l);
   if (S.logs.length > MAX) {
     S.logs.shift();
     S.oldestSequence = S.logs.length ? S.logs[0].sequence || null : null;
   }
   if (S.logs.length && S.oldestSequence === null) S.oldestSequence = S.logs[0].sequence || null;
-  writeLog(l);
+  if (l.stream !== 'pty' || !live()) writeLog(l);
 }
 
 /* ================= render ================= */
@@ -803,11 +828,16 @@ document.querySelectorAll('[data-act]').forEach(b => b.onclick = async () => {
   send({action: b.dataset.act});
 });
 $('#run-history').onchange = () => {
+  S.viewSelected = true;
   if ($('#run-history').value === 'all') {
     S.view = 'history'; syncMode(); redrawTerm(); send({action:'history_all'});
+  } else if ($('#run-history').value === 'run') {
+    S.view = 'run'; syncMode(); redrawTerm();
   } else if (S.pty) {
     S.view = 'live'; syncMode(); redrawTerm(); term.focus();
-  } else openPty();
+  } else {
+    S.view = 'live'; syncMode(); openPty();
+  }
 };
 $('#older').onclick = () => {
   if (S.hasOlder && S.oldestSequence) send({action:'older', before_sequence:S.oldestSequence});
