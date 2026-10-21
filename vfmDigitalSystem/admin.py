@@ -1,6 +1,7 @@
 from django.contrib import admin
 from django.utils.html import format_html
 from . import models
+from .cob_automations.models import COBAutomationSettings, COBRun, COBRunLog
 
 
 @admin.register(models.COBReports)
@@ -553,3 +554,34 @@ class IncidentReportAdmin(admin.ModelAdmin):
 	
 	restore_trashed_reports.short_description = 'Restore selected trashed reports'
 
+
+@admin.register(COBAutomationSettings)
+class COBAutomationSettingsAdmin(admin.ModelAdmin):
+	list_display = ('environment', 'created_at', 'updated_at')
+	list_filter = ('environment',)
+	readonly_fields = ('environment', 'configuration', 'created_at', 'updated_at')
+
+
+@admin.register(COBRun)
+class COBRunAdmin(admin.ModelAdmin):
+	list_display = ('id', 'environment', 'status', 'operator_name', 'host', 'started_at', 'finished_at')
+	list_filter = ('environment', 'status', 'started_at')
+	search_fields = ('operator_name', 'host', 'id__exact')
+	date_hierarchy = 'started_at'
+	ordering = ('-started_at',)
+	readonly_fields = (
+		'id', 'environment', 'operator', 'operator_name', 'host', 'remote_directory',
+		'status', 'steps', 'current_step', 'last_output_offset', 'last_event_offset',
+		'started_at', 'finished_at', 'updated_at',
+	)
+
+
+@admin.register(COBRunLog)
+class COBRunLogAdmin(admin.ModelAdmin):
+	list_display = ('sequence', 'run', 'stream', 'captured_at')
+	list_filter = ('stream', 'captured_at')
+	search_fields = ('content', 'run__operator_name', 'run__id__exact')
+	date_hierarchy = 'captured_at'
+	ordering = ('-sequence',)
+	raw_id_fields = ('run',)
+	readonly_fields = ('sequence', 'run', 'captured_at', 'stream', 'content')

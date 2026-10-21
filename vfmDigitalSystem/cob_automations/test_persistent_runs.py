@@ -1,3 +1,4 @@
+from datetime import timedelta
 from unittest.mock import AsyncMock, patch
 from uuid import uuid4
 
@@ -6,9 +7,10 @@ from channels.db import database_sync_to_async
 from channels.testing import WebsocketCommunicator
 from django.contrib.auth import get_user_model
 from django.test import TransactionTestCase
+from django.utils import timezone
 
 from .models import COBAutomationSettings, COBRun, COBRunLog
-from .persistent_consumer import COBRunConsumer
+from .persistent_consumer import COBRunConsumer, _recent_runs
 from .persistent_runner import build_runner_script
 
 
@@ -63,11 +65,22 @@ class PersistentCOBRunTests(TransactionTestCase):
         )
 
         self.assertNotIn("nohup", script)
-        self.assertIn("sudo -S -p", script)
+        self.assertIn("'-S', '-p'", script)
+        self.assertIn("pty.fork()", script)
+        self.assertIn("[sudo] password:", script)
         self.assertIn("/dev/shm/vfm-cob-run/password", script)
         self.assertIn("sudo -u t24 id", script)
         self.assertIn("write_state waiting_failed", script)
+        self.assertIn('setsid bash -c "$COMMAND" >> "$OUT" 2>&1 &', script)
+        self.assertIn('kill -STOP -- -"$COMMAND_PID"', script)
+        self.assertIn('kill -CONT -- -"$COMMAND_PID"', script)
+        self.assertIn('kill -TERM -- -"$COMMAND_PID"', script)
         self.assertNotIn("not-a-real-password", script)
+        sudo_helper = script.split(
+            "python - \"$SUDO_PASSWORD_FILE\" \"$@\" <<'VFM_SUDO_PTY'\n",
+            1,
+        )[1].split("\nVFM_SUDO_PTY\n", 1)[0]
+        compile(sudo_helper, "<remote sudo helper>", "exec")
 
     def test_run_starts_as_a_detached_persisted_session(self):
         async_to_sync(self._run_starts_and_disconnects)
@@ -83,6 +96,69 @@ class PersistentCOBRunTests(TransactionTestCase):
             steps=[],
         )
         async_to_sync(self._reconcile_and_restart)(stale_run)
+
+    def test_completed_runner_with_background_process_does_not_remain_active(self):
+        completed_runner = COBRun.objects.create(
+            environment="live",
+            operator=self.user,
+            operator_name=self.user.get_username(),
+            host="cob.example.test",
+            remote_directory=".vfm-cob/runs/completed-run",
+            status=COBRun.Status.RUNNING,
+            steps=[],
+        )
+        async_to_sync(self._start_after_completion)(completed_runner)
+
+    async def _start_after_completion(self, completed_runner):
+        communicator = self._communicator()
+        remote_states = [
+            {"status": "done", "step": -1, "code": 0, "alive": True},
+            {"status": "running", "step": 0, "code": 0, "alive": True},
+        ]
+        with (
+            patch(
+                "vfmDigitalSystem.cob_automations.persistent_consumer._open_ssh_client",
+                return_value=(FakeSSHClient(), "cob.example.test", "cob-user"),
+            ),
+            patch(
+                "vfmDigitalSystem.cob_automations.persistent_consumer.views._cob_setting",
+                return_value="",
+            ),
+            patch(
+                "vfmDigitalSystem.cob_automations.persistent_consumer.launch_remote_run",
+                return_value="/home/cob-user/.vfm-cob/runs/new-run",
+            ) as launch,
+            patch(
+                "vfmDigitalSystem.cob_automations.persistent_consumer.read_remote_state",
+                side_effect=remote_states,
+            ),
+            patch.object(COBRunConsumer, "_sync_remote_files", new=AsyncMock()),
+            patch.object(COBRunConsumer, "_monitor_run", new=AsyncMock()),
+        ):
+            connected, _ = await communicator.connect()
+            self.assertTrue(connected)
+            await communicator.receive_json_from()  # connection
+            await communicator.receive_json_from()  # sessions
+            await communicator.receive_json_from()  # run status
+            snapshot = await communicator.receive_json_from()
+            self.assertEqual(snapshot["run"]["status"], COBRun.Status.DONE)
+
+            await communicator.send_json_to({"action": "start"})
+            snapshot = None
+            for _ in range(4):
+                message = await communicator.receive_json_from(timeout=3)
+                if message.get("type") == "snapshot" and message.get("run", {}).get("id") != str(completed_runner.pk):
+                    snapshot = message
+                    break
+
+            self.assertIsNotNone(snapshot)
+            self.assertEqual(snapshot["run"]["status"], COBRun.Status.RUNNING)
+            self.assertEqual(launch.call_count, 1)
+            completed_status = await database_sync_to_async(
+                COBRun.objects.values_list("status", flat=True).get
+            )(pk=completed_runner.pk)
+            self.assertEqual(completed_status, COBRun.Status.DONE)
+            await communicator.disconnect()
 
     async def _reconcile_and_restart(self, stale_run):
         communicator = self._communicator()
@@ -201,6 +277,36 @@ class PersistentCOBRunTests(TransactionTestCase):
             content="Historical COB output",
         )
         async_to_sync(self._read_history_without_ssh)
+
+    def test_saved_sessions_show_only_the_latest_run_for_each_day(self):
+        today = timezone.localtime(timezone.now())
+        latest_today = today.replace(hour=15, minute=0, second=0, microsecond=0)
+        earlier_today = latest_today.replace(hour=10)
+        yesterday = latest_today - timedelta(days=1)
+        runs = [
+            COBRun.objects.create(
+                environment="live",
+                operator=self.user,
+                operator_name=self.user.get_username(),
+                host="cob.example.test",
+                remote_directory=f".vfm-cob/runs/{name}",
+                status=COBRun.Status.DONE,
+                steps=[],
+                started_at=started_at,
+            )
+            for name, started_at in (
+                ("earlier-today", earlier_today),
+                ("latest-today", latest_today),
+                ("yesterday", yesterday),
+            )
+        ]
+
+        sessions = async_to_sync(_recent_runs)("live")
+
+        self.assertEqual(
+            [session["id"] for session in sessions],
+            [str(runs[1].pk), str(runs[2].pk)],
+        )
 
     async def _read_history_without_ssh(self):
         communicator = self._communicator()

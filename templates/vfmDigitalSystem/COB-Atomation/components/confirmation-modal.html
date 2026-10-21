@@ -1,0 +1,205 @@
+<style>
+#cob-confirm-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(32.5rem, calc(100vw - 32px));
+  max-width: none;
+  max-height: calc(100vh - 32px);
+  padding: 0;
+  color: #1a1a18;
+  background: #fff;
+  border: 0;
+  border-radius: 12px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, .2), 0 0 0 1px rgba(0, 0, 0, .05);
+  overflow: hidden;
+  animation: cob-confirm-in .2s cubic-bezier(.16, 1, .3, 1);
+}
+#cob-confirm-dialog::backdrop {
+  background: rgba(0, 0, 0, .4);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+#cob[data-theme="dark"] #cob-confirm-dialog {
+  color: #f0efec;
+  background: #1a1a18;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, .5), 0 0 0 1px rgba(255, 255, 255, .05);
+}
+#cob[data-theme="dark"] #cob-confirm-dialog::backdrop {
+  background: rgba(0, 0, 0, .6);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+#cob-confirm-dialog .confirm-content { padding: 24px 24px 0; }
+#cob-confirm-dialog .confirm-header { display: flex; align-items: flex-start; gap: 14px; }
+#cob-confirm-dialog .confirm-icon {
+  display: flex;
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+  align-items: center;
+  justify-content: center;
+  color: #dc2626;
+  background: #fff0f0;
+  border-radius: 10px;
+}
+#cob-confirm-dialog h2 { margin: 0 0 4px; font-size: 15px; line-height: 1.3; font-weight: 600; }
+#cob-confirm-dialog p { margin: 0; color: #666661; font-size: 12px; line-height: 1.5; }
+#cob[data-theme="dark"] #cob-confirm-dialog .confirm-icon { color: #f87171; background: #2a0a0a; }
+#cob[data-theme="dark"] #cob-confirm-dialog p { color: #a1a1aa; }
+#cob-confirm-dialog .confirm-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 18px;
+  padding: 12px 14px;
+  color: #92400e;
+  background: #fef9ec;
+  border: 1px solid #fde68a;
+  border-radius: 8px;
+  font-size: 11px;
+  line-height: 1.5;
+}
+#cob-confirm-dialog .confirm-warning svg { flex: 0 0 14px; margin-top: 1px; }
+#cob-confirm-dialog .confirm-warning[hidden] { display: none; }
+#cob[data-theme="dark"] #cob-confirm-dialog .confirm-warning {
+  color: #fbbf24;
+  background: #2a2200;
+  border-color: #664800;
+}
+#cob-confirm-dialog .confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 20px;
+  padding: 16px 24px 20px;
+}
+#cob-confirm-dialog .confirm-cancel,
+#cob-confirm-dialog .confirm-accept {
+  display: inline-flex;
+  align-items: center;
+  height: 34px;
+  padding: 0 18px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 500;
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: filter .12s ease, transform .12s ease, box-shadow .12s ease;
+}
+#cob-confirm-dialog .confirm-cancel {
+  color: #3f3f46;
+  background: linear-gradient(to bottom, #fff, #f4f4f5);
+  border-color: #d4d4d8;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .06);
+}
+#cob-confirm-dialog .confirm-accept {
+  color: #fff;
+  background: linear-gradient(to bottom, #f97316, #ea580c);
+  border-color: #c2410c;
+  box-shadow: 0 2px 4px rgba(234, 88, 12, .25);
+}
+#cob-confirm-dialog .confirm-accept.danger {
+  background: linear-gradient(to bottom, #ef4444, #dc2626);
+  border-color: #b91c1c;
+  box-shadow: 0 2px 4px rgba(220, 38, 38, .25);
+}
+#cob-confirm-dialog .confirm-cancel:hover,
+#cob-confirm-dialog .confirm-accept:hover { filter: brightness(1.06); transform: translateY(-1px); }
+#cob-confirm-dialog .confirm-cancel:hover { box-shadow: 0 3px 8px rgba(0, 0, 0, .12); }
+#cob-confirm-dialog button:focus-visible { outline: 2px solid #0972d3; outline-offset: 3px; }
+#cob[data-theme="dark"] #cob-confirm-dialog .confirm-cancel {
+  color: #e4e4e7;
+  background: linear-gradient(to bottom, #3f3f46, #27272a);
+  border-color: #52525b;
+}
+#cob[data-theme="dark"] #cob-confirm-dialog .confirm-accept {
+  background: linear-gradient(to bottom, #ea580c, #c2410c);
+  border-color: #9a3412;
+}
+#cob[data-theme="dark"] #cob-confirm-dialog .confirm-accept.danger {
+  background: linear-gradient(to bottom, #dc2626, #b91c1c);
+  border-color: #991b1b;
+}
+@keyframes cob-confirm-in {
+  from { opacity: 0; transform: translateY(6px) scale(.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #cob-confirm-dialog { animation: none; }
+  #cob-confirm-dialog button { transition: none; }
+}
+</style>
+
+<dialog id="cob-confirm-dialog" aria-labelledby="cob-confirm-title" aria-describedby="cob-confirm-message">
+  <div class="confirm-content">
+    <div class="confirm-header">
+      <div class="confirm-icon" aria-hidden="true">
+        <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z"/></svg>
+      </div>
+      <div>
+        <h2 id="cob-confirm-title"></h2>
+        <p id="cob-confirm-message"></p>
+      </div>
+    </div>
+    <div id="cob-confirm-warning" class="confirm-warning" hidden>
+      <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z"/></svg>
+      <span id="cob-confirm-warning-text"></span>
+    </div>
+  </div>
+  <div class="confirm-actions">
+    <button class="confirm-cancel" type="button" value="cancel">Cancel</button>
+    <button class="confirm-accept" type="button" value="confirm">Confirm</button>
+  </div>
+</dialog>
+
+<script>
+(() => {
+  const dialog = document.getElementById('cob-confirm-dialog');
+  const title = document.getElementById('cob-confirm-title');
+  const message = document.getElementById('cob-confirm-message');
+  const warning = document.getElementById('cob-confirm-warning');
+  const warningText = document.getElementById('cob-confirm-warning-text');
+  const cancel = dialog.querySelector('.confirm-cancel');
+  const accept = dialog.querySelector('.confirm-accept');
+  let resolveConfirmation = null;
+  let previousFocus = null;
+
+  function finish(confirmed) {
+    if (!dialog.open) return;
+    dialog.close(confirmed ? 'confirm' : 'cancel');
+  }
+
+  cancel.addEventListener('click', () => finish(false));
+  accept.addEventListener('click', () => finish(true));
+  dialog.addEventListener('click', event => {
+    if (event.target === dialog) finish(false);
+  });
+  dialog.addEventListener('close', () => {
+    if (resolveConfirmation) resolveConfirmation(dialog.returnValue === 'confirm');
+    resolveConfirmation = null;
+    accept.classList.remove('danger');
+    if (previousFocus && previousFocus.isConnected) previousFocus.focus();
+  });
+
+  window.cobConfirm = ({title: heading, message: detail, warningText: warningDetail = '', confirmLabel = 'Confirm', danger = false}) =>
+    new Promise(resolve => {
+      if (dialog.open) {
+        resolve(false);
+        return;
+      }
+      previousFocus = document.activeElement;
+      title.textContent = heading;
+      message.textContent = detail;
+      warningText.textContent = warningDetail;
+      warning.hidden = !warningDetail;
+      accept.textContent = confirmLabel;
+      accept.classList.toggle('danger', danger);
+      resolveConfirmation = resolve;
+      dialog.showModal();
+      accept.focus();
+    });
+})();
+</script>

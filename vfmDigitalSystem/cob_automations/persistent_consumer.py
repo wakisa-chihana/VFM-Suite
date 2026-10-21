@@ -66,16 +66,21 @@ def _recent_runs(environment):
             started_at__gte=timezone.now() - timedelta(days=_RETENTION_DAYS),
         ).order_by("-started_at")
     )
-    return [
-        {
+    recent_runs = []
+    seen_dates = set()
+    for run in runs:
+        run_date = timezone.localtime(run.started_at).date()
+        if run_date in seen_dates:
+            continue
+        seen_dates.add(run_date)
+        recent_runs.append({
             "id": str(run.pk),
             "environment": run.environment,
             "operator": run.operator_name,
             "status": run.status,
             "started_at": run.started_at.isoformat(),
-        }
-        for run in runs
-    ]
+        })
+    return recent_runs
 
 
 @database_sync_to_async
