@@ -84,9 +84,12 @@ class PersistentCOBRunTests(TransactionTestCase):
         )
 
         self.assertNotIn("nohup", script)
-        self.assertIn("'-S', '-p'", script)
-        self.assertIn("pty.fork()", script)
-        self.assertIn("[sudo] password:", script)
+        self.assertIn("command sudo -A", script)
+        self.assertIn("sudo-askpass.sh", script)
+        self.assertIn("chmod 700 \"$SUDO_ASKPASS\"", script)
+        self.assertNotIn("cat /dev/tty", script)
+        self.assertNotIn("sudo -S", script)
+        self.assertIn("command -v script", _interactive_shell_worker())
         self.assertIn("/dev/shm/vfm-cob-run/password", script)
         self.assertIn("sudo -u t24 id", script)
         self.assertIn("write_state waiting_failed", script)
@@ -94,23 +97,15 @@ class PersistentCOBRunTests(TransactionTestCase):
         self.assertIn("signal_command STOP", script)
         self.assertIn("signal_command CONT", script)
         self.assertIn("signal_command TERM", script)
-        self.assertIn("os.killpg(pid, signum)", script)
         self.assertIn('SUDO_CHILD_PID_FILE="$RUN_DIR/sudo-child.pid"', script)
-        self.assertIn("sudo failed without a configured sudo password", script)
-        self.assertIn("sudo rejected the configured sudo password", script)
+        self.assertIn("sudo failed. Configure T24_COB_SUDO_PASSWORD", script)
         self.assertIn("export TERM=xterm", script)
-        self.assertIn("PYTHON_BIN=$(command -v python3 || true)", script)
-        self.assertIn("Interactive JSH/T24 steps require Python 3", script)
-        self.assertIn('"$PYTHON_BIN" -m py_compile "$RUN_DIR/shell-worker.py"', script)
+        self.assertIn("Interactive JSH/T24 requires the script utility", _interactive_shell_worker())
         self.assertIn("pause_waiting waiting_manual", script)
         self.assertIn("pause_waiting waiting_failed", script)
         self.assertNotIn("not-a-real-password", script)
-        sudo_helper = script.split(
-            '"$PYTHON_BIN" - "$SUDO_PASSWORD_FILE" "$@" <<\'VFM_SUDO_PTY\'\n',
-            1,
-        )[1].split("\nVFM_SUDO_PTY\n", 1)[0]
-        compile(sudo_helper, "<remote sudo helper>", "exec")
-        compile(_interactive_shell_worker(), "<interactive shell worker>", "exec")
+        self.assertNotIn("python", script.lower())
+        self.assertIn('cat > "$RUN_DIR/shell-worker.sh"', script)
 
     def test_interactive_jsh_step_keeps_following_commands_in_same_pty(self):
         steps = [
@@ -142,8 +137,18 @@ class PersistentCOBRunTests(TransactionTestCase):
         self.assertIn("sudo[[:space:]]+-u", script)
         self.assertIn('WORKER_STATE=$(ps -o stat=', script)
         self.assertIn("discard_shell_worker", script)
-        self.assertIn("prompt = re.compile(r\"(?:-->|[$#>])\\s*$\")", _interactive_shell_worker())
-        self.assertIn("os.write(master_fd, command)", _interactive_shell_worker())
+        self.assertIn("grep -aE -- '-->[[:space:]]*$'", _interactive_shell_worker())
+        self.assertIn("AWAITING APPLICATION|SELECT APPLICATION", _interactive_shell_worker())
+        self.assertIn("ENCODED_EXPECTED", script)
+        self.assertIn("prompt|expected|screen", script)
+        self.assertIn("No such file or directory", _interactive_shell_worker())
+        self.assertIn("printf '%s\\r' \"$COMMAND_TEXT\" >&9", _interactive_shell_worker())
+        self.assertIn("script -q -f -c 'bash --noprofile --norc -i'", _interactive_shell_worker())
+        self.assertLess(
+            script.index('COMMAND=\'sudo -u reporting -i\''),
+            script.index('COMMAND=LIST-USER'),
+        )
+        self.assertEqual(script.count("request_shell_step || RESULT=1"), 2)
 
     def test_sudo_password_setting_overrides_ssh_password(self):
         with patch(

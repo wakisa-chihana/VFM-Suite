@@ -14,162 +14,141 @@ logger = logging.getLogger(__name__)
 
 def _interactive_shell_worker():
     return textwrap.dedent(
-        r"""
-        import errno
-        import os
-        import pty
-        import re
-        import select
-        import signal
-        import sys
-        import time
+        r"""#!/bin/bash
+        set -u
 
-        run_dir, output_path = sys.argv[1:3]
-        request_path = os.path.join(run_dir, "shell.request")
-        result_path = os.path.join(run_dir, "shell.result")
-        child_pid_path = os.path.join(run_dir, "shell.pid")
-        ansi = re.compile(rb"\x1b\[[0-?]*[ -/]*[@-~]")
-        prompt = re.compile(r"(?:-->|[$#>])\s*$")
-        child_pid = None
-        master_fd = None
-        output_file = open(output_path, "ab", buffering=0)
+        RUN_DIR=$1
+        OUTPUT_PATH=$2
+        REQUEST_PATH="$RUN_DIR/shell.request"
+        RESULT_PATH="$RUN_DIR/shell.result"
+        INPUT_PATH="$RUN_DIR/shell.input"
+        CHILD_PID_PATH="$RUN_DIR/shell.pid"
+        CHILD_PID=
 
-        def write_result(request_id, status, code=0):
-            temporary = result_path + ".tmp"
-            with open(temporary, "w", encoding="ascii") as result:
-                result.write("{}|{}|{}\n".format(request_id, status, code))
-            os.replace(temporary, result_path)
+        write_result() {
+          printf '%s|%s|%s\n' "$1" "$2" "$3" > "$RESULT_PATH.tmp"
+          mv "$RESULT_PATH.tmp" "$RESULT_PATH"
+        }
 
-        def terminate_child(signum=signal.SIGTERM):
-            global child_pid, master_fd
-            if child_pid is not None:
-                try:
-                    os.killpg(child_pid, signum)
-                except ProcessLookupError:
-                    pass
-                if signum != signal.SIGKILL:
-                    time.sleep(0.5)
-                    try:
-                        os.killpg(child_pid, signal.SIGKILL)
-                    except ProcessLookupError:
-                        pass
-                try:
-                    os.waitpid(child_pid, 0)
-                except ChildProcessError:
-                    pass
-                child_pid = None
-            if master_fd is not None:
-                try:
-                    os.close(master_fd)
-                except OSError:
-                    pass
-                master_fd = None
-            try:
-                os.unlink(child_pid_path)
-            except FileNotFoundError:
-                pass
+        stop_child() {
+          if [ -n "$CHILD_PID" ]; then
+            CHILD_PGID=$(ps -o pgid= --ppid "$CHILD_PID" 2>/dev/null | tr -d ' ' | head -n 1)
+            if [[ "$CHILD_PGID" =~ ^[0-9]+$ ]]; then
+              kill -TERM -- "-$CHILD_PGID" 2>/dev/null || true
+            fi
+            kill -TERM "$CHILD_PID" 2>/dev/null || true
+            sleep 1
+            if [[ "$CHILD_PGID" =~ ^[0-9]+$ ]]; then
+              kill -KILL -- "-$CHILD_PGID" 2>/dev/null || true
+            fi
+            kill -KILL "$CHILD_PID" 2>/dev/null || true
+            wait "$CHILD_PID" 2>/dev/null || true
+            CHILD_PID=
+          fi
+          rm -f "$CHILD_PID_PATH" "$INPUT_PATH"
+        }
 
-        def forward_signal(signum, _frame):
-            terminate_child(signum)
-            raise SystemExit(128 + signum)
+        trap 'stop_child; exit 143' TERM HUP INT
 
-        for signum in (signal.SIGHUP, signal.SIGINT, signal.SIGTERM):
-            signal.signal(signum, forward_signal)
+        start_child() {
+          if ! command -v script >/dev/null 2>&1; then
+            printf '%s\n' '[COB] Interactive JSH/T24 requires the script utility on the remote host.' >> "$OUTPUT_PATH"
+            return 1
+          fi
+          rm -f "$INPUT_PATH"
+          if ! mkfifo "$INPUT_PATH"; then
+            printf '%s\n' '[COB] Could not create interactive shell input pipe.' >> "$OUTPUT_PATH"
+            return 1
+          fi
+          exec 9<>"$INPUT_PATH"
+          TERM=xterm script -q -f -c 'bash --noprofile --norc -i' /dev/null \
+            < "$INPUT_PATH" >> "$OUTPUT_PATH" 2>&1 &
+          CHILD_PID=$!
+          printf '%s\n' "$CHILD_PID" > "$CHILD_PID_PATH"
+        }
 
-        def start_child(command):
-            global child_pid, master_fd
-            child_pid, master_fd = pty.fork()
-            if child_pid == 0:
-                environment = os.environ.copy()
-                environment["TERM"] = "xterm"
-                try:
-                    os.execvpe("bash", ["bash", "-c", command], environment)
-                except Exception:
-                    os._exit(127)
-            with open(child_pid_path, "w", encoding="ascii") as pid_file:
-                pid_file.write(str(child_pid))
+        execute_request() {
+          REQUEST_ID=$1
+          TIMEOUT=$2
+          ENCODED_COMMAND=$3
+          ENCODED_EXPECTED=$4
+          START_OFFSET=$(wc -c < "$OUTPUT_PATH")
 
-        def execute(request_id, timeout, encoded_command):
-            global child_pid, master_fd
-            if child_pid is None:
-                import base64
-                start_child(base64.b64decode(encoded_command).decode("utf-8"))
-            else:
-                import base64
-                command = base64.b64decode(encoded_command) + b"\r"
-                os.write(master_fd, command)
+          if [ -z "$CHILD_PID" ]; then
+            if ! start_child; then
+              write_result "$REQUEST_ID" error 1
+              return
+            fi
+          fi
 
-            deadline = time.monotonic() + timeout
-            buffer = b""
-            prompt_seen_at = None
-            while True:
-                if time.monotonic() >= deadline:
-                    terminate_child()
-                    write_result(request_id, "timeout", 124)
-                    return
-                ready, _, _ = select.select([master_fd], [], [], 0.1)
-                if ready:
-                    try:
-                        chunk = os.read(master_fd, 4096)
-                    except OSError as error:
-                        if error.errno == errno.EIO:
-                            chunk = b""
-                        else:
-                            raise
-                    if chunk:
-                        output_file.write(chunk)
-                        buffer = (buffer + chunk)[-8192:]
-                        clean = ansi.sub(b"", buffer).decode("utf-8", errors="replace")
-                        last_line = clean.replace("\r", "").split("\n")[-1].strip()
-                        if prompt.search(last_line):
-                            prompt_seen_at = time.monotonic()
-                        else:
-                            prompt_seen_at = None
-                    else:
-                        _, status = os.waitpid(child_pid, 0)
-                        child_pid = None
-                        os.close(master_fd)
-                        master_fd = None
-                        try:
-                            os.unlink(child_pid_path)
-                        except FileNotFoundError:
-                            pass
-                        code = os.WEXITSTATUS(status) if os.WIFEXITED(status) else 128
-                        write_result(request_id, "exit", code)
-                        return
+          COMMAND_TEXT=$(printf '%s' "$ENCODED_COMMAND" | base64 -d 2>/dev/null) || {
+            write_result "$REQUEST_ID" error 1
+            return
+          }
+          EXPECTED_PATTERN=$(printf '%s' "$ENCODED_EXPECTED" | base64 -d 2>/dev/null) || {
+            write_result "$REQUEST_ID" error 1
+            return
+          }
+          printf '%s\r' "$COMMAND_TEXT" >&9
 
-                if prompt_seen_at is not None and time.monotonic() - prompt_seen_at >= 0.2:
-                    write_result(request_id, "prompt", 0)
-                    return
+          DEADLINE=$(( $(date +%s) + TIMEOUT ))
+          while [ "$(date +%s)" -lt "$DEADLINE" ]; do
+            CHILD_STATE=$(ps -o stat= -p "$CHILD_PID" 2>/dev/null || true)
+            if [ -z "$CHILD_STATE" ] || [[ "$CHILD_STATE" =~ ^[[:space:]]*Z ]]; then
+              wait "$CHILD_PID"
+              CHILD_STATUS=$?
+              CHILD_PID=
+              rm -f "$CHILD_PID_PATH"
+              write_result "$REQUEST_ID" exit "$CHILD_STATUS"
+              return
+            fi
 
-        while True:
-            try:
-                with open(request_path, "r", encoding="ascii") as request_file:
-                    request = request_file.readline().strip()
-                os.unlink(request_path)
-            except FileNotFoundError:
-                time.sleep(0.05)
-                continue
+            OUTPUT_DELTA=$(tail -c +$((START_OFFSET + 1)) "$OUTPUT_PATH" 2>/dev/null |
+              tr '\r' '\n' | sed -E 's/\x1B\[[0-9;]*[[:alpha:]]//g' | tail -n 20)
+            if printf '%s\n' "$OUTPUT_DELTA" |
+              grep -aE -- '-->[[:space:]]*$' >/dev/null 2>&1; then
+              sleep 0.2
+              write_result "$REQUEST_ID" prompt 0
+              return
+            fi
+            if [ -n "$EXPECTED_PATTERN" ] && printf '%s\n' "$OUTPUT_DELTA" |
+              grep -aE -- "$EXPECTED_PATTERN" >/dev/null 2>&1; then
+              write_result "$REQUEST_ID" expected 0
+              return
+            fi
+            if printf '%s\n' "$OUTPUT_DELTA" |
+              grep -aiE 'AWAITING APPLICATION|SELECT APPLICATION' >/dev/null 2>&1; then
+              write_result "$REQUEST_ID" screen 0
+              return
+            fi
+            if printf '%s\n' "$OUTPUT_DELTA" |
+              grep -aiE 'sudo:|sorry, try again|not in the sudoers|command not found|No such file or directory' >/dev/null 2>&1; then
+              write_result "$REQUEST_ID" exit 1
+              return
+            fi
+            sleep 0.1
+          done
 
-            fields = request.split("|", 2)
-            if len(fields) != 3:
-                continue
-            request_id, timeout_text, encoded_command = fields
-            if request_id == "stop":
-                terminate_child()
-                break
-            try:
-                execute(request_id, max(1, int(timeout_text)), encoded_command)
-            except Exception as error:
-                terminate_child()
-                message = "[COB interactive shell worker error: {}: {}]\n".format(
-                    type(error).__name__,
-                    error,
-                )
-                output_file.write(message.encode("utf-8", errors="replace"))
-                write_result(request_id, "error", 1)
+          stop_child
+          write_result "$REQUEST_ID" timeout 124
+        }
 
-        output_file.close()
+        while :; do
+          if [ ! -f "$REQUEST_PATH" ]; then
+            sleep 0.05
+            continue
+          fi
+          IFS='|' read -r REQUEST_ID TIMEOUT ENCODED_COMMAND ENCODED_EXPECTED < "$REQUEST_PATH"
+          rm -f "$REQUEST_PATH"
+          if [ "$REQUEST_ID" = stop ]; then
+            stop_child
+            exit 0
+          fi
+          case "$REQUEST_ID:$TIMEOUT" in
+            *[!0-9:]*|:*) continue ;;
+          esac
+          execute_request "$REQUEST_ID" "$TIMEOUT" "$ENCODED_COMMAND" "$ENCODED_EXPECTED"
+        done
         """
     ).strip()
 
@@ -185,130 +164,20 @@ def _stamp():
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def _sudo_function(run_id):
-    prompt_marker = f"__VFM_SUDO_PASSWORD_{str(run_id).replace('-', '')}__"
+def _sudo_function():
     return "\n".join(
         [
             "sudo() {",
-            '  if [ -n "$SUDO_PASSWORD_FILE" ] && [ -f "$SUDO_PASSWORD_FILE" ]; then',
-            '    "$PYTHON_BIN" - "$SUDO_PASSWORD_FILE" "$@" <<\'VFM_SUDO_PTY\'',
-            "import errno, os, pty, re, select, signal, sys, termios, time",
-            "password_path = sys.argv[1]",
-            "arguments = sys.argv[2:]",
-            f"marker = b'{prompt_marker}'",
-            "interactive = '-i' in arguments",
-            "shell_prompt = re.compile(r'(?:-->|[$#>])\\s*$')",
-            "ansi = re.compile(rb'\\x1b\\[[0-?]*[ -/]*[@-~]')",
-            "try:",
-            "    terminal = os.open('/dev/tty', os.O_RDWR | os.O_NOCTTY)",
-            "except OSError:",
-            "    terminal = None",
-            "pid, master = pty.fork()",
-            "if pid == 0:",
-            "    os.execvp('sudo', ['sudo', '-S', '-p', marker.decode('ascii')] + arguments)",
-            "child_pid_file = os.environ.get('SUDO_CHILD_PID_FILE')",
-            "if child_pid_file:",
-            "    with open(child_pid_file, 'w') as pid_file:",
-            "        pid_file.write(str(pid))",
-            "def forward_signal(signum, _frame):",
-            "    try:",
-            "        os.killpg(pid, signum)",
-            "    except ProcessLookupError:",
-            "        pass",
-            "    if signum == signal.SIGTERM:",
-            "        time.sleep(1)",
-            "        try:",
-            "            os.killpg(pid, signal.SIGKILL)",
-            "        except ProcessLookupError:",
-            "            pass",
-            "        os._exit(128 + signum)",
-            "for signum in (signal.SIGHUP, signal.SIGINT, signal.SIGTERM):",
-            "    signal.signal(signum, forward_signal)",
-            "with open(password_path, 'rb') as password_file:",
-            "    password = password_file.read().rstrip(b'\\r\\n')",
-            "pending = b''",
-            "sent = False",
-            "restore_echo = False",
-            "original_terminal_settings = None",
-            "while True:",
-            "    watched = [master, terminal] if sent and terminal is not None else [master]",
-            "    readable, _, _ = select.select(watched, [], [], 0.1)",
-            "    if master in readable:",
-            "        try:",
-            "            chunk = os.read(master, 4096)",
-            "        except OSError as error:",
-            "            if error.errno == errno.EIO:",
-            "                break",
-            "            raise",
-            "        if not chunk:",
-            "            break",
-            "        if sent:",
-            "            if marker in chunk:",
-            "                os.write(1, b'\\r\\n[COB] sudo rejected the configured sudo password. Check T24_COB_SUDO_PASSWORD.\\r\\n')",
-            "                try:",
-            "                    os.killpg(pid, signal.SIGTERM)",
-            "                except ProcessLookupError:",
-            "                    pass",
-            "                break",
-            "            if restore_echo and original_terminal_settings is not None:",
-            "                termios.tcsetattr(master, termios.TCSANOW, original_terminal_settings)",
-            "                restore_echo = False",
-            "            os.write(1, chunk)",
-            "        else:",
-            "            pending += chunk",
-            "            marker_index = pending.find(marker)",
-            "            if marker_index >= 0:",
-            "                if marker_index:",
-            "                    os.write(1, pending[:marker_index])",
-            "                os.write(1, b'[sudo] password: ')",
-            "                terminal_settings = termios.tcgetattr(master)",
-            "                original_terminal_settings = terminal_settings.copy()",
-            "                terminal_settings[3] &= ~termios.ECHO",
-            "                termios.tcsetattr(master, termios.TCSANOW, terminal_settings)",
-            "                os.write(master, password + b'\\n')",
-            "                restore_echo = True",
-            "                pending = pending[marker_index + len(marker):]",
-            "                if pending:",
-            "                    os.write(1, pending)",
-            "                pending = b''",
-            "                sent = True",
-            "            else:",
-            "                safe_length = max(0, len(pending) - len(marker) + 1)",
-            "                if safe_length:",
-            "                    os.write(1, pending[:safe_length])",
-            "                    pending = pending[safe_length:]",
-            "                visible = ansi.sub(b'', pending).decode('utf-8', errors='replace').replace('\\r', '')",
-            "                if interactive and shell_prompt.search(visible.split('\\n')[-1].strip()):",
-            "                    if pending:",
-            "                        os.write(1, pending)",
-            "                    pending = b''",
-            "                    sent = True",
-            "    if sent and terminal in readable:",
-            "        user_input = os.read(terminal, 4096)",
-            "        if user_input:",
-            "            os.write(master, user_input)",
-            "if pending:",
-            "    os.write(1, pending)",
-            "_, status = os.waitpid(pid, 0)",
-            "if terminal is not None:",
-            "    os.close(terminal)",
-            "if child_pid_file:",
-            "    try:",
-            "        os.unlink(child_pid_file)",
-            "    except FileNotFoundError:",
-            "        pass",
-            "if os.WIFEXITED(status):",
-            "    sys.exit(os.WEXITSTATUS(status))",
-            "sys.exit(128 + os.WTERMSIG(status))",
-            "VFM_SUDO_PTY",
+            '  if [ -n "$SUDO_ASKPASS" ] && [ -x "$SUDO_ASKPASS" ]; then',
+            '    command sudo -A "$@"',
             "  else",
             '    command sudo -n "$@"',
-            "    sudo_status=$?",
-            '    if [ "$sudo_status" -ne 0 ]; then',
-            "      printf '%s\\n' 'sudo failed without a configured sudo password. Set T24_COB_SUDO_PASSWORD (or T24_COB_<ENV>_SUDO_PASSWORD), or allow this command through sudoers with NOPASSWD.' >&2",
-            "    fi",
-            '    return "$sudo_status"',
             "  fi",
+            "  SUDO_STATUS=$?",
+            '  if [ "$SUDO_STATUS" -ne 0 ]; then',
+            "    printf '%s\\n' 'sudo failed. Configure T24_COB_SUDO_PASSWORD (or T24_COB_<ENV>_SUDO_PASSWORD), or allow this command through sudoers with NOPASSWD.' >&2",
+            "  fi",
+            '  return "$SUDO_STATUS"',
             "}",
         ]
     )
@@ -331,19 +200,24 @@ def build_runner_script(run_id, steps, sudo_password_file=""):
         'CONTROL="$RUN_DIR/control"',
         'SUDO_CHILD_PID_FILE="$RUN_DIR/sudo-child.pid"',
         'SHELL_PID_FILE="$RUN_DIR/shell.pid"',
+        'SUDO_ASKPASS="$RUN_DIR/sudo-askpass.sh"',
         "export SUDO_CHILD_PID_FILE",
         "export SHELL_PID_FILE",
+        "export SUDO_ASKPASS",
         "export TERM=xterm",
-        'PYTHON_BIN=$(command -v python3 || true)',
-        "export PYTHON_BIN",
         f"SUDO_PASSWORD_FILE={shlex.quote(sudo_password_file)}",
-        "export SUDO_PASSWORD_FILE",
+        'if [ -n "$SUDO_PASSWORD_FILE" ] && [ -f "$SUDO_PASSWORD_FILE" ]; then',
+        '  printf \'#!/bin/sh\\ncat "%s"\\n\' "$SUDO_PASSWORD_FILE" > "$SUDO_ASKPASS"',
+        '  chmod 700 "$SUDO_ASKPASS"',
+        "else",
+        '  rm -f "$SUDO_ASKPASS"',
+        "fi",
         "FAILED=0",
         "ABORTED=0",
         'printf "%s\\n" "$$" > "$RUN_DIR/pid"',
-        _sudo_function(run_id),
+        _sudo_function(),
         "export -f sudo",
-        'cleanup_secret() { if [ -n "$SHELL_WORKER_PID" ]; then stop_shell_worker; fi; rm -f "$SUDO_CHILD_PID_FILE" "$SHELL_PID_FILE"; if [ -n "$SUDO_PASSWORD_FILE" ]; then rm -f "$SUDO_PASSWORD_FILE"; rmdir "$(dirname "$SUDO_PASSWORD_FILE")" 2>/dev/null || true; fi; }',
+        'cleanup_secret() { if [ -n "$SHELL_WORKER_PID" ]; then stop_shell_worker; fi; rm -f "$SUDO_CHILD_PID_FILE" "$SHELL_PID_FILE" "$SUDO_ASKPASS"; if [ -n "$SUDO_PASSWORD_FILE" ]; then rm -f "$SUDO_PASSWORD_FILE"; rmdir "$(dirname "$SUDO_PASSWORD_FILE")" 2>/dev/null || true; fi; }',
         "trap cleanup_secret EXIT",
         "trap 'exit 129' HUP",
         "trap 'exit 130' INT",
@@ -358,7 +232,11 @@ def build_runner_script(run_id, steps, sudo_password_file=""):
         '  SUDO_PID=$(cat "$SUDO_CHILD_PID_FILE" 2>/dev/null || true)',
         '  if [[ "$SUDO_PID" =~ ^[0-9]+$ ]]; then kill -"$SIGNAL" -- -"$SUDO_PID" 2>/dev/null || true; fi',
         '  SHELL_PID=$(cat "$SHELL_PID_FILE" 2>/dev/null || true)',
-        '  if [[ "$SHELL_PID" =~ ^[0-9]+$ ]]; then kill -"$SIGNAL" -- -"$SHELL_PID" 2>/dev/null || true; fi',
+        '  if [[ "$SHELL_PID" =~ ^[0-9]+$ ]]; then',
+        '    SHELL_CHILD_PGID=$(ps -o pgid= --ppid "$SHELL_PID" 2>/dev/null | tr -d " " | head -n 1)',
+        '    if [[ "$SHELL_CHILD_PGID" =~ ^[0-9]+$ ]]; then kill -"$SIGNAL" -- -"$SHELL_CHILD_PGID" 2>/dev/null || true; fi',
+        '    kill -"$SIGNAL" "$SHELL_PID" 2>/dev/null || true',
+        '  fi',
         "}",
         "pause_waiting() {",
         '  WAIT_STATE="$1"',
@@ -374,7 +252,7 @@ def build_runner_script(run_id, steps, sudo_password_file=""):
     ]
     script.extend(
         [
-            "cat > \"$RUN_DIR/shell-worker.py\" <<'VFM_SHELL_WORKER'",
+            "cat > \"$RUN_DIR/shell-worker.sh\" <<'VFM_SHELL_WORKER'",
             *_interactive_shell_worker().splitlines(),
             "VFM_SHELL_WORKER",
             "SHELL_ACTIVE=0",
@@ -382,9 +260,7 @@ def build_runner_script(run_id, steps, sudo_password_file=""):
             "SHELL_REQUEST_ID=0",
             "start_shell_worker() {",
             '  rm -f "$RUN_DIR/shell.request" "$RUN_DIR/shell.result" "$RUN_DIR/shell-worker.pid" "$SHELL_PID_FILE" "$SUDO_CHILD_PID_FILE"',
-            '  if [ -z "$PYTHON_BIN" ]; then log "Interactive JSH/T24 steps require Python 3 on the remote host"; return 1; fi',
-            '  if ! "$PYTHON_BIN" -m py_compile "$RUN_DIR/shell-worker.py" >> "$OUT" 2>&1; then log "Could not compile the interactive shell worker with Python 3"; return 1; fi',
-            '  setsid "$PYTHON_BIN" "$RUN_DIR/shell-worker.py" "$RUN_DIR" "$OUT" </dev/null >>"$RUN_DIR/shell-worker.log" 2>&1 &',
+            '  setsid bash "$RUN_DIR/shell-worker.sh" "$RUN_DIR" "$OUT" </dev/null >>"$RUN_DIR/shell-worker.log" 2>&1 &',
             '  SHELL_WORKER_PID=$!',
             '  printf "%s\\n" "$SHELL_WORKER_PID" > "$RUN_DIR/shell-worker.pid"',
             "  for _ in 1 2 3 4 5; do",
@@ -404,7 +280,8 @@ def build_runner_script(run_id, steps, sudo_password_file=""):
             '  SHELL_REQUEST_ID=$((SHELL_REQUEST_ID + 1))',
             '  REQUEST_ID="$SHELL_REQUEST_ID"',
             '  ENCODED_COMMAND=$(printf "%s" "$COMMAND" | base64 | tr -d "\\n")',
-            '  printf "%s|%s|%s\\n" "$REQUEST_ID" "$STEP_TIMEOUT" "$ENCODED_COMMAND" > "$RUN_DIR/shell.request.tmp"',
+            '  ENCODED_EXPECTED=$(printf "%s" "$STEP_EXPECTED" | base64 | tr -d "\\n")',
+            '  printf "%s|%s|%s|%s\\n" "$REQUEST_ID" "$STEP_TIMEOUT" "$ENCODED_COMMAND" "$ENCODED_EXPECTED" > "$RUN_DIR/shell.request.tmp"',
             '  mv "$RUN_DIR/shell.request.tmp" "$RUN_DIR/shell.request"',
             "  while :; do",
             '    if [ -f "$RUN_DIR/shell.result" ]; then',
@@ -412,7 +289,7 @@ def build_runner_script(run_id, steps, sudo_password_file=""):
             '      if [ "$RESULT_ID" = "$REQUEST_ID" ]; then',
             '        rm -f "$RUN_DIR/shell.result"',
             '        case "$RESULT_STATUS" in',
-            '          prompt) RESULT=0 ;;',
+            '          prompt|expected|screen) RESULT=0 ;;',
             '          exit) RESULT="$RESULT_CODE" ;;',
             '          timeout) RESULT=124 ;;',
             '          *) RESULT=1 ;;',
@@ -529,6 +406,7 @@ def build_runner_script(run_id, steps, sudo_password_file=""):
         script.extend(
             [
                 f"COMMAND={command}",
+                f"STEP_EXPECTED={expected}",
                 'log "COMMAND: $COMMAND"',
                 "ATTEMPT=0",
                 "STEP_TIMEOUT=" + str(timeout),
