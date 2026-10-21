@@ -28,7 +28,7 @@ def _interactive_shell_worker():
         request_path = os.path.join(run_dir, "shell.request")
         result_path = os.path.join(run_dir, "shell.result")
         child_pid_path = os.path.join(run_dir, "shell.pid")
-        ansi = re.compile(rb"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07]*(?:\x07|\x1b\\))")
+        ansi = re.compile(rb"\x1b\[[0-?]*[ -/]*[@-~]")
         prompt = re.compile(r"(?:-->|[$#>])\s*$")
         child_pid = None
         master_fd = None
@@ -37,7 +37,7 @@ def _interactive_shell_worker():
         def write_result(request_id, status, code=0):
             temporary = result_path + ".tmp"
             with open(temporary, "w", encoding="ascii") as result:
-                result.write(f"{request_id}|{status}|{code}\n")
+                result.write("{}|{}|{}\n".format(request_id, status, code))
             os.replace(temporary, result_path)
 
         def terminate_child(signum=signal.SIGTERM):
@@ -162,7 +162,10 @@ def _interactive_shell_worker():
                 execute(request_id, max(1, int(timeout_text)), encoded_command)
             except Exception as error:
                 terminate_child()
-                message = f"[COB interactive shell worker error: {type(error).__name__}: {error}]\n"
+                message = "[COB interactive shell worker error: {}: {}]\n".format(
+                    type(error).__name__,
+                    error,
+                )
                 output_file.write(message.encode("utf-8", errors="replace"))
                 write_result(request_id, "error", 1)
 
@@ -188,14 +191,14 @@ def _sudo_function(run_id):
         [
             "sudo() {",
             '  if [ -n "$SUDO_PASSWORD_FILE" ] && [ -f "$SUDO_PASSWORD_FILE" ]; then',
-            '    python - "$SUDO_PASSWORD_FILE" "$@" <<\'VFM_SUDO_PTY\'',
+            '    "$PYTHON_BIN" - "$SUDO_PASSWORD_FILE" "$@" <<\'VFM_SUDO_PTY\'',
             "import errno, os, pty, re, select, signal, sys, termios, time",
             "password_path = sys.argv[1]",
             "arguments = sys.argv[2:]",
             f"marker = b'{prompt_marker}'",
             "interactive = '-i' in arguments",
             "shell_prompt = re.compile(r'(?:-->|[$#>])\\s*$')",
-            "ansi = re.compile(rb'\\x1b(?:\\[[0-?]*[ -/]*[@-~]|\\][^\\x07]*(?:\\x07|\\x1b\\\\))')",
+            "ansi = re.compile(rb'\\x1b\\[[0-?]*[ -/]*[@-~]')",
             "try:",
             "    terminal = os.open('/dev/tty', os.O_RDWR | os.O_NOCTTY)",
             "except OSError:",
@@ -331,6 +334,8 @@ def build_runner_script(run_id, steps, sudo_password_file=""):
         "export SUDO_CHILD_PID_FILE",
         "export SHELL_PID_FILE",
         "export TERM=xterm",
+        'PYTHON_BIN=$(command -v python3 || true)',
+        "export PYTHON_BIN",
         f"SUDO_PASSWORD_FILE={shlex.quote(sudo_password_file)}",
         "export SUDO_PASSWORD_FILE",
         "FAILED=0",
@@ -377,7 +382,9 @@ def build_runner_script(run_id, steps, sudo_password_file=""):
             "SHELL_REQUEST_ID=0",
             "start_shell_worker() {",
             '  rm -f "$RUN_DIR/shell.request" "$RUN_DIR/shell.result" "$RUN_DIR/shell-worker.pid" "$SHELL_PID_FILE" "$SUDO_CHILD_PID_FILE"',
-            '  setsid python "$RUN_DIR/shell-worker.py" "$RUN_DIR" "$OUT" </dev/null >>"$RUN_DIR/shell-worker.log" 2>&1 &',
+            '  if [ -z "$PYTHON_BIN" ]; then log "Interactive JSH/T24 steps require Python 3 on the remote host"; return 1; fi',
+            '  if ! "$PYTHON_BIN" -m py_compile "$RUN_DIR/shell-worker.py" >> "$OUT" 2>&1; then log "Could not compile the interactive shell worker with Python 3"; return 1; fi',
+            '  setsid "$PYTHON_BIN" "$RUN_DIR/shell-worker.py" "$RUN_DIR" "$OUT" </dev/null >>"$RUN_DIR/shell-worker.log" 2>&1 &',
             '  SHELL_WORKER_PID=$!',
             '  printf "%s\\n" "$SHELL_WORKER_PID" > "$RUN_DIR/shell-worker.pid"',
             "  for _ in 1 2 3 4 5; do",
@@ -416,6 +423,7 @@ def build_runner_script(run_id, steps, sudo_password_file=""):
             '    WORKER_STATE=$(ps -o stat= -p "$SHELL_WORKER_PID" 2>/dev/null || true)',
             '    if ! kill -0 "$SHELL_WORKER_PID" 2>/dev/null || [[ "$WORKER_STATE" =~ ^[[:space:]]*Z ]]; then',
             '      wait "$SHELL_WORKER_PID" 2>/dev/null || true',
+            '      if [ -s "$RUN_DIR/shell-worker.log" ]; then cat "$RUN_DIR/shell-worker.log" >> "$OUT"; fi',
             '      rm -f "$RUN_DIR/shell-worker.pid" "$SHELL_PID_FILE" "$SUDO_CHILD_PID_FILE"',
             '      SHELL_WORKER_PID=',
             '      SHELL_ACTIVE=0',

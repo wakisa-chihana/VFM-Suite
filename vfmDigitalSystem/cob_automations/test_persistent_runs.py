@@ -99,11 +99,14 @@ class PersistentCOBRunTests(TransactionTestCase):
         self.assertIn("sudo failed without a configured sudo password", script)
         self.assertIn("sudo rejected the configured sudo password", script)
         self.assertIn("export TERM=xterm", script)
+        self.assertIn("PYTHON_BIN=$(command -v python3 || true)", script)
+        self.assertIn("Interactive JSH/T24 steps require Python 3", script)
+        self.assertIn('"$PYTHON_BIN" -m py_compile "$RUN_DIR/shell-worker.py"', script)
         self.assertIn("pause_waiting waiting_manual", script)
         self.assertIn("pause_waiting waiting_failed", script)
         self.assertNotIn("not-a-real-password", script)
         sudo_helper = script.split(
-            "python - \"$SUDO_PASSWORD_FILE\" \"$@\" <<'VFM_SUDO_PTY'\n",
+            '"$PYTHON_BIN" - "$SUDO_PASSWORD_FILE" "$@" <<\'VFM_SUDO_PTY\'\n',
             1,
         )[1].split("\nVFM_SUDO_PTY\n", 1)[0]
         compile(sudo_helper, "<remote sudo helper>", "exec")
