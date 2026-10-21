@@ -1,12 +1,13 @@
 import base64
 from datetime import timedelta
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import uuid4
 
 from asgiref.sync import async_to_sync
 from channels.db import database_sync_to_async
 from channels.testing import WebsocketCommunicator
 from django.contrib.auth import get_user_model
+from django.db import ProgrammingError
 from django.test import TransactionTestCase
 from django.utils import timezone
 
@@ -18,7 +19,12 @@ from .models import (
     COBRunLogArchive,
 )
 from .persistent_consumer import COBRunConsumer, _all_history_page, _recent_runs
-from .persistent_runner import build_runner_script, read_remote_snapshot
+from .persistent_runner import (
+    build_runner_script,
+    launch_remote_run,
+    read_remote_snapshot,
+    write_remote_control,
+)
 
 
 class PersistentCOBRunTests(TransactionTestCase):
@@ -118,6 +124,38 @@ class PersistentCOBRunTests(TransactionTestCase):
             {"status": "running", "step": 2, "code": 0, "alive": True},
         )
         self.assertEqual(execute.call_count, 1)
+
+    def test_runner_launch_is_detached_and_remote_control_is_persisted(self):
+        run_id = uuid4()
+        client = MagicMock()
+        sftp = MagicMock()
+        script_file = MagicMock()
+        script_file.__enter__.return_value = script_file
+        sftp.file.return_value = script_file
+        client.open_sftp.return_value = sftp
+
+        with patch(
+            "vfmDigitalSystem.cob_automations.persistent_runner._exec",
+            side_effect=[b"/home/cob-user", b"", b"STARTED:1234\n"],
+        ) as execute:
+            directory = launch_remote_run(client, run_id, [])
+
+        self.assertEqual(directory, f"/home/cob-user/.vfm-cob/runs/{run_id.hex}")
+        launch_command = execute.call_args.args[1]
+        self.assertIn("nohup setsid bash", launch_command)
+        self.assertIn("</dev/null", launch_command)
+        self.assertIn("launcher.log", launch_command)
+        self.assertIn("& printf 'STARTED:%s", launch_command)
+
+        with patch(
+            "vfmDigitalSystem.cob_automations.persistent_runner._exec",
+        ) as execute_control:
+            write_remote_control(client, run_id, "abort")
+
+        control_command = execute_control.call_args.args[1]
+        self.assertIn("control.tmp", control_command)
+        self.assertIn('mv "$dir/control.tmp" "$dir/control"', control_command)
+        self.assertIn(run_id.hex, control_command)
 
     def test_run_starts_as_a_detached_persisted_session(self):
         async_to_sync(self._run_starts_and_disconnects)
@@ -307,6 +345,18 @@ class PersistentCOBRunTests(TransactionTestCase):
             self.assertTrue(any(message.get("type") == "snapshot" for message in messages))
             await communicator.disconnect()
 
+            refreshed = self._communicator()
+            connected, _ = await refreshed.connect()
+            self.assertTrue(connected)
+            await refreshed.receive_json_from()  # connection
+            await refreshed.receive_json_from()  # all-history session list
+            attached = await refreshed.receive_json_from()
+            self.assertEqual(attached["type"], "snapshot")
+            self.assertEqual(attached["run"]["id"], str(run.pk))
+            self.assertEqual(attached["run"]["status"], COBRun.Status.RUNNING)
+            self.assertEqual(launch.call_count, 1)
+            await refreshed.disconnect()
+
     def test_saved_history_is_available_when_remote_ssh_is_unavailable(self):
         run = COBRun.objects.create(
             environment="live",
@@ -323,6 +373,9 @@ class PersistentCOBRunTests(TransactionTestCase):
             content="Historical COB output",
         )
         async_to_sync(self._read_history_without_ssh)
+
+    def test_schema_mismatch_reports_migration_instead_of_reconnecting_silently(self):
+        async_to_sync(self._read_history_with_schema_mismatch)
 
     def test_saved_sessions_offer_one_all_history_entry(self):
         sessions = async_to_sync(_recent_runs)("live")
@@ -390,6 +443,37 @@ class PersistentCOBRunTests(TransactionTestCase):
             self.assertEqual(snapshot["run"]["status"], COBRun.Status.INTERRUPTED)
             self.assertEqual(snapshot["logs"][0]["line"], "Historical COB output")
             await communicator.disconnect()
+
+    async def _read_history_with_schema_mismatch(self):
+        communicator = self._communicator()
+        with (
+            patch(
+                "vfmDigitalSystem.cob_automations.persistent_consumer._open_ssh_client",
+                return_value=(FakeSSHClient(), "cob.example.test", "cob-user"),
+            ),
+            patch(
+                "vfmDigitalSystem.cob_automations.persistent_consumer._fetch_prompt",
+                return_value="",
+            ),
+            patch(
+                "vfmDigitalSystem.cob_automations.persistent_consumer._fetch_banner",
+                return_value="",
+            ),
+            patch(
+                "vfmDigitalSystem.cob_automations.persistent_consumer._active_runs",
+                side_effect=ProgrammingError("missing COB prompt column"),
+            ),
+        ):
+            connected, _ = await communicator.connect()
+            self.assertTrue(connected)
+            await communicator.receive_json_from()  # connection
+            await communicator.receive_json_from()  # sessions
+            fatal = await communicator.receive_json_from()
+            self.assertEqual(fatal["type"], "fatal")
+            self.assertIn("python manage.py migrate --noinput", fatal["message"])
+            closed = await communicator.receive_output()
+            self.assertEqual(closed["type"], "websocket.close")
+            self.assertEqual(closed["code"], 4500)
 
     def _communicator(self):
         communicator = WebsocketCommunicator(

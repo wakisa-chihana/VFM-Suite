@@ -109,8 +109,31 @@
 .card.full{position:fixed;inset:0;z-index:1000;border-radius:0;display:flex;flex-direction:column}
 .card.full .shell{flex:1;border-radius:0}
 .tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 12px;background:#161d26;border-bottom:1px solid #2a3441;color:#9ba7b6;font-size:12px}
-.tools .in{background:#0b0e12;color:#e9ebed;border-color:#3b4756;width:15rem}
-.tools .btn{color:#539fe5;border-color:#3b4756}.tools .btn:hover{background:#232b37}
+.tool-history,.tool-search{display:flex;align-items:center;gap:6px;min-width:0}
+.tool-history{flex:1 1 17rem}.tool-search{flex:1 1 15rem}
+.tools .in{background:#0b0e12;color:#e9ebed;border-color:#3b4756;min-width:0;min-height:30px;border-radius:6px}
+.tool-history .in{flex:1 1 auto;width:auto}
+.tool-search .in{flex:1 1 auto;width:auto}
+.tools .btn{color:#91c8f6;border-color:#3b4756;border-radius:6px;padding:2px 9px;line-height:22px}
+.tools .btn:hover{background:#232b37;color:#d1e8ff;border-color:#64758a}
+.tools .btn:disabled{color:#718096}
+.tool-menu{position:relative;flex:0 0 auto;margin-left:auto}
+.tool-menu summary{list-style:none;cursor:pointer;user-select:none}
+.tool-menu summary::-webkit-details-marker{display:none}
+.tool-menu summary:after{content:"";display:inline-block;width:6px;height:6px;margin:0 2px 3px 8px;border-right:1px solid #9ba7b6;border-bottom:1px solid #9ba7b6;transform:rotate(45deg)}
+.tool-menu[open] summary:after{transform:rotate(225deg);margin-bottom:0}
+.tool-menu-pop{position:absolute;z-index:5;right:0;top:calc(100% + 8px);display:grid;grid-template-columns:1fr;gap:8px;min-width:220px;padding:10px;background:#161d26;border:1px solid #3b4756;border-radius:8px;box-shadow:0 8px 24px #0008}
+.tool-menu-section{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.tool-menu-section+.tool-menu-section{border-top:1px solid #2a3441;padding-top:8px}
+.tool-menu-label{color:#9ba7b6;font-size:11px;font-weight:700}
+.tool-menu-buttons{display:flex;gap:6px}
+.tool-menu-buttons .btn{white-space:nowrap}
+@media(max-width:560px){
+  .tools{gap:7px;padding:8px}
+  .tool-history,.tool-search{flex:1 1 100%;width:100%}
+  .tool-history .btn{white-space:nowrap}
+  .tool-menu{margin-left:auto}
+}
 #xt{height:calc(100vh - 340px);min-height:26rem;padding:8px 0 0 10px}.card.full #xt{height:auto;flex:1}
 .load-state{display:flex;align-items:center;gap:8px;color:#9ba7b6;font-size:12px}
 .spinner{display:inline-block;width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:cob-spin .75s linear infinite}
@@ -173,17 +196,35 @@
         <span class="acts"><button class="btn sm" id="fs" type="button">Fullscreen</button></span></header>
       <div class="shell" id="termwrap">
         <div class="tools">
-          <select id="run-history" class="in" aria-label="Saved COB sessions" disabled><option value="">Loading saved sessions...</option></select>
-          <button class="btn sm" id="older" type="button" disabled>Load older logs</button>
-          <input id="q" class="in term" placeholder="Find in output" aria-label="Find in terminal output">
-          <button class="btn sm" id="qp" type="button">Prev</button><button class="btn sm" id="qn" type="button">Next</button>
-          <span class="acts">
-            <button class="btn sm" id="fm" type="button" title="Smaller font">A-</button>
-            <button class="btn sm" id="fp" type="button" title="Larger font">A+</button>
-            <button class="btn sm" id="cp" type="button">Copy</button>
-            <button class="btn sm" id="dl" type="button">Download</button>
-            <button class="btn sm" id="clr" type="button">Clear</button>
-          </span>
+          <div class="tool-history">
+            <select id="run-history" class="in" aria-label="Saved COB sessions" disabled><option value="">Loading saved sessions...</option></select>
+            <button class="btn sm" id="older" type="button" disabled>Older logs</button>
+          </div>
+          <div class="tool-search" role="search">
+            <input id="q" class="in term" placeholder="Find in output" aria-label="Find in terminal output">
+            <button class="btn sm" id="qp" type="button" aria-label="Find previous">Prev</button>
+            <button class="btn sm" id="qn" type="button" aria-label="Find next">Next</button>
+          </div>
+          <details class="tool-menu" id="terminal-tools">
+            <summary class="btn sm">Terminal tools</summary>
+            <div class="tool-menu-pop">
+              <div class="tool-menu-section">
+                <span class="tool-menu-label">Text size</span>
+                <span class="tool-menu-buttons">
+                  <button class="btn sm" id="fm" type="button" title="Smaller font">A-</button>
+                  <button class="btn sm" id="fp" type="button" title="Larger font">A+</button>
+                </span>
+              </div>
+              <div class="tool-menu-section">
+                <span class="tool-menu-label">Output</span>
+                <span class="tool-menu-buttons">
+                  <button class="btn sm" id="cp" type="button">Copy</button>
+                  <button class="btn sm" id="dl" type="button">Download</button>
+                  <button class="btn sm" id="clr" type="button">Clear</button>
+                </span>
+              </div>
+            </div>
+          </details>
         </div>
         <div class="terminal-stage"><div id="xt" aria-busy="true"></div><div id="terminal-loading" class="loading-overlay" role="status"><span class="spinner lg" aria-hidden="true"></span><span id="terminal-loading-text">Connecting to the COB server...</span></div></div>
         <div class="foot term"><span id="dim"></span><span id="mode"></span><span id="action-status" class="load-state" role="status" aria-live="polite"></span><span style="margin-left:auto">Read-only output from saved COB steps; direct shell input is disabled.</span></div>
@@ -251,8 +292,8 @@ const $ = s => document.querySelector(s), ROOT = $('#cob');
 const WS_PATH = JSON.parse($('#ws-path').textContent);
 const MAX = 5000;
 /* conn: host / user / prompt / banner from the "connection" message; idle: a prompt is waiting at the end of the terminal */
-const S = {run:{status:'idle'}, steps:[], logs:[], events:[], sel:null, t0:null, ws:null, retry:0, agents:[], health:null, conn:{}, idle:false, hasOlder:false, oldestSequence:null};
-let pendingAction = '', actionTimer = null;
+const S = {run:{status:'idle'}, steps:[], logs:[], events:[], sel:null, t0:null, ws:null, retry:0, agents:[], health:null, conn:{}, idle:false, hasOlder:false, oldestSequence:null, fatal:false};
+let pendingAction = '', unconfirmedAction = '', actionTimer = null;
 const PH = {pre:'Before COB', batch:'During COB', post:'After COB'};
 const DONE = ['success','skipped'];
 const esc = t => String(t ?? '').replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
@@ -343,8 +384,11 @@ function setActionLoading(action, message) {
   renderHeader();
   if (action) {
     actionTimer = setTimeout(() => {
-      if (pendingAction === action) setActionLoading('', '');
-    }, 60000);
+      if (pendingAction !== action) return;
+      setActionLoading('', '');
+      unconfirmedAction = action;
+      $('#action-status').textContent = `${action[0].toUpperCase()}${action.slice(1)} was not confirmed by the remote runner. Check the run state before retrying.`;
+    }, 15000);
   }
 }
 function clearActionLoading() { setActionLoading('', ''); }
@@ -458,18 +502,26 @@ function redrawTerm() {
 function connect() {
   $('#mode').textContent = 'saved COB steps';
   const ws = S.ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${WS_PATH}`);
-  ws.onopen = () => { S.retry = 0; setConn(false, 'Connecting to SSH'); doFit(); };
+  ws.onopen = () => { setConn(false, 'Connecting to SSH'); doFit(); };
   ws.onmessage = e => {
     try { handle(JSON.parse(e.data)); }
     catch(_) { out('\r\n\x1b[31m[received an invalid server message]\x1b[0m\r\n'); }
   };
   ws.onclose = e => {
     clearActionLoading();
-    setTerminalLoading(true, 'Connection lost. Reconnecting to the COB server...');
+    if (S.fatal || e.code === 4500) {
+      setTerminalLoading(false);
+      setConn(false, 'Database migration required');
+      return;
+    }
+    const delay = Math.min(1000 * 2 ** S.retry++, 15000);
+    const reason = e.code === 1011
+      ? 'The COB server encountered an application error.'
+      : 'Connection to the COB server closed.';
+    setTerminalLoading(true, `${reason} Retrying in ${Math.ceil(delay / 1000)} seconds...`);
     setConn(false, e.code === 4401 || e.code === 4403 ? 'Not authorized' : 'Disconnected');
     if (e.code !== 4401 && e.code !== 4403 && e.code !== 4400) {
-      out('\r\n\x1b[33m[connection lost, retrying]\x1b[0m\r\n');
-      setTimeout(connect, Math.min(1000 * 2 ** S.retry++, 15000));
+      setTimeout(connect, delay);
     }
   };
 }
@@ -483,6 +535,7 @@ function handle(m) {
     return;
   }
   if (m.type === 'history_snapshot') {
+    S.retry = 0;
     clearActionLoading();
     S.logs = m.logs || [];
     S.hasOlder = !!m.has_older;
@@ -516,10 +569,20 @@ function handle(m) {
   }
   if (m.type === 'error') {
     clearActionLoading();
+    unconfirmedAction = '';
+    out(`\r\n\x1b[31m${m.message}\x1b[0m\r\n`);
+    return;
+  }
+  if (m.type === 'fatal') {
+    S.fatal = true;
+    clearActionLoading();
+    setTerminalLoading(false);
+    $('#action-status').textContent = m.message;
     out(`\r\n\x1b[31m${m.message}\x1b[0m\r\n`);
     return;
   }
   if (m.type === 'snapshot') {
+    S.retry = 0;
     clearActionLoading();
     setTerminalLoading(false);
     if (m.run && m.run.status === 'running') S.events = [];
@@ -545,8 +608,14 @@ function handle(m) {
     return;
   }
   if (m.type === 'run') {
-    if (pendingAction === 'pause' || pendingAction === 'resume' || pendingAction === 'abort') {
+    const actionToConfirm = pendingAction || unconfirmedAction;
+    const confirmed = actionToConfirm === 'pause' && m.status === 'paused'
+      || actionToConfirm === 'resume' && ['running', 'waiting'].includes(m.status)
+      || actionToConfirm === 'abort' && m.status === 'aborted';
+    const ended = ['done', 'failed', 'aborted', 'interrupted'].includes(m.status);
+    if (confirmed || (ended && ['pause', 'resume', 'abort'].includes(actionToConfirm))) {
       clearActionLoading();
+      unconfirmedAction = '';
     }
     S.run.status = m.status;
     /* the server may send an updated prompt (e.g. after a cd) */
@@ -562,7 +631,7 @@ function pushLog(l) {
     l.stream === 'system' &&
     typeof l.line === 'string' &&
     l.line.startsWith('Operator requested:') &&
-    ['pause', 'resume', 'abort', 'confirm', 'retry', 'skip'].includes(pendingAction)
+    ['confirm', 'retry', 'skip'].includes(pendingAction)
   ) {
     clearActionLoading();
   }
@@ -587,7 +656,7 @@ function renderHeader() {
   $('#ttitle').textContent = serverId();
   q('start').disabled = act || !connectionReady || pendingAction === 'start';
   q('pause').classList.toggle('hide', st === 'paused');
-  q('pause').disabled = st !== 'running' || pendingAction === 'pause';
+  q('pause').disabled = !['running','waiting'].includes(st) || pendingAction === 'pause';
   q('resume').classList.toggle('hide', st !== 'paused');
   q('resume').disabled = st !== 'paused' || pendingAction === 'resume';
   q('abort').disabled = !act || pendingAction === 'abort';
@@ -733,6 +802,12 @@ $('#clr').onclick = () => {
   settleTerm();
   term.focus();
 };
+$('#terminal-tools').addEventListener('click', e => {
+  if (e.target.closest('button')) $('#terminal-tools').open = false;
+});
+document.addEventListener('click', e => {
+  if (!e.target.closest('#terminal-tools')) $('#terminal-tools').open = false;
+});
 $('#fs').onclick = () => {
   const f = $('#panel').classList.toggle('full');
   $('#fs').textContent = f ? 'Exit fullscreen' : 'Fullscreen';
