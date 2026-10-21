@@ -158,14 +158,6 @@ class PersistentCOBRunTests(TransactionTestCase):
                 return_value=(FakeSSHClient(), "cob.example.test", "cob-user"),
             ),
             patch(
-                "vfmDigitalSystem.cob_automations.persistent_consumer._fetch_prompt",
-                return_value="backup(test.mw):~$",
-            ),
-            patch(
-                "vfmDigitalSystem.cob_automations.persistent_consumer._fetch_banner",
-                return_value="",
-            ),
-            patch(
                 "vfmDigitalSystem.cob_automations.persistent_consumer.views._cob_setting",
                 return_value="",
             ),
@@ -270,6 +262,14 @@ class PersistentCOBRunTests(TransactionTestCase):
             patch(
                 "vfmDigitalSystem.cob_automations.persistent_consumer._open_ssh_client",
                 return_value=(FakeSSHClient(), "cob.example.test", "cob-user"),
+            ),
+            patch(
+                "vfmDigitalSystem.cob_automations.persistent_consumer._fetch_prompt",
+                return_value="backup(test.mw):~$",
+            ),
+            patch(
+                "vfmDigitalSystem.cob_automations.persistent_consumer._fetch_banner",
+                return_value="",
             ),
             patch(
                 "vfmDigitalSystem.cob_automations.persistent_consumer.views._cob_setting",
