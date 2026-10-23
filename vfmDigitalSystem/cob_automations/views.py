@@ -193,16 +193,16 @@ def test_connection(request):
             status=400,
         )
 
-    username = _cob_setting("USER", environment)
-    if not username:
-        return JsonResponse(
-            {"ok": False, "message": f"Set T24_COB_{environment.upper()}_USER or T24_COB_USER in the server environment."},
-            status=400,
-        )
     host = _cob_setting("HOST", environment)
     if not host:
         return JsonResponse(
             {"ok": False, "message": f"Set T24_COB_{environment.upper()}_HOST or T24_COB_HOST in the server environment."},
+            status=400,
+        )
+    username = _cob_setting("USER", environment)
+    if not username:
+        return JsonResponse(
+            {"ok": False, "message": f"Set T24_COB_{environment.upper()}_USER or T24_COB_USER in the server environment."},
             status=400,
         )
     key_path = _cob_setting("SSH_KEY_PATH", environment)

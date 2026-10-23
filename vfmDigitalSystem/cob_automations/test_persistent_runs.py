@@ -78,7 +78,16 @@ class PersistentCOBRunTests(TransactionTestCase):
                 "expected": "uid=",
                 "onfail": "stop",
                 "timeout": 30,
-            }
+            },
+            {
+                "on": True,
+                "manual": True,
+                "name": "Manual confirmation",
+                "command": "",
+                "expected": "",
+                "onfail": "stop",
+                "timeout": 30,
+            },
         ]
 
         script = build_runner_script(
