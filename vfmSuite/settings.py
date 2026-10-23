@@ -241,6 +241,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "vfmSuite.middleware.RequestExceptionLoggingMiddleware",
     "vfmSuite.middleware.ReconnaissanceBlockMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
 

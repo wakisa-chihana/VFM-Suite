@@ -22,6 +22,7 @@ _thread_locals = threading.local()
 
 logger = logging.getLogger(__name__)
 security_logger = logging.getLogger("security")
+request_error_logger = logging.getLogger("django.request")
 
 SENSITIVE_ERROR_RE = re.compile(
     r"(traceback|password|secret|token|key|database|sql|connection|stack)",
@@ -34,6 +35,28 @@ BLOCKED_PATH_PATTERNS = (
     re.compile(r"(^|/)(phpmyadmin|wp-admin|admin\.php|console|actuator|sellers\.json|robots\.txt|sitemap\.xml)(/|$)", re.I),
     re.compile(r"(^|/).*\.(env|ini|log|bak|old|cfg|conf)(/|$)", re.I),
 )
+
+
+class RequestExceptionLoggingMiddleware:
+    """Log uncaught view exceptions with the ASGI request correlation ID."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        return self.get_response(request)
+
+    def process_exception(self, request, exception):
+        from .logging_utils import current_request_id
+
+        request_error_logger.exception(
+            "unhandled_request_exception request_id=%s method=%s path=%s",
+            current_request_id(),
+            request.method,
+            request.path,
+            exc_info=(type(exception), exception, exception.__traceback__),
+        )
+        return None
 
 
 class ReconnaissanceBlockMiddleware:

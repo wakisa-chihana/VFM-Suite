@@ -67,7 +67,8 @@ What this module provides
   `-c python:vfmSuite.logging_utils` to use them.
 * File logging: full untruncated messages and tracebacks in logs/vfm.log,
   plus a WARNING-and-above file, logs/vfm.error.log. Each file line has
-  date, time, level, host, IP, pid, client IP, batch ref and logger name.
+  date, time, level, host, IP, pid, request ID, client IP, batch ref and logger name.
+  HTTP 5xx access rows and uncaught exception tracebacks share a request ID.
 * Redaction of passwords, tokens and secrets in every output, and removal of the terminal
   color codes Daphne adds to request lines.
 * Batch cards (bordered summary panels) for PROCESSING, COMPLETED and FAILED.
@@ -119,6 +120,7 @@ VFM_LOG_HOST         force the PC name shown in the logs (useful inside Docker)
 
 import asyncio
 import atexit
+import contextvars
 import logging
 import logging.config
 from logging.handlers import RotatingFileHandler
@@ -129,6 +131,7 @@ import sys
 import threading
 import time
 import traceback
+import uuid
 import warnings
 from http import HTTPStatus
 from pathlib import Path
@@ -143,6 +146,12 @@ from rich.text import Text
 
 # Paramiko's TripleDES deprecation notice is harmless start-up noise.
 warnings.filterwarnings("ignore", message=r".*TripleDES.*")
+
+_request_id = contextvars.ContextVar("vfm_request_id", default="-")
+
+
+def current_request_id():
+    return _request_id.get()
 
 
 class WindowsSafeRotatingFileHandler(RotatingFileHandler):
@@ -563,7 +572,7 @@ class RedactFilter(logging.Filter):
 
 
 class ContextFilter(logging.Filter):
-    """Adds batch, hostname, ip, pid-friendly client fields to every file record."""
+    """Adds request and host context to every file record."""
 
     def filter(self, record):
         try:
@@ -574,6 +583,7 @@ class ContextFilter(logging.Filter):
         record.batch = match.group(0) if match else "-"
         record.hostname = HOSTNAME
         record.ip = LOCAL_IP
+        record.request_id = current_request_id()
         web = _WEB_RE.match(msg)
         record.client = _clients.label(web["client"]) if web else "-"
         return True
@@ -974,6 +984,7 @@ def _build_logging_config():
         "formatters": {
             "plain": {
                 "format": ("%(asctime)s | %(levelname)-8s | %(hostname)s | %(ip)s | pid=%(process)d | "
+                           "request_id=%(request_id)s | "
                            "client=%(client)s | %(batch)-21s | %(name)s | %(message)s"),
                 "datefmt": "%Y-%m-%d %H:%M:%S",
             },
@@ -1420,6 +1431,8 @@ class AccessLogMiddleware:
         if kind == "http":
             started = time.perf_counter()
             status = 500
+            request_id = uuid.uuid4().hex[:12]
+            request_token = _request_id.set(request_id)
 
             async def send_http(message):
                 nonlocal status
@@ -1433,11 +1446,24 @@ class AccessLogMiddleware:
                 status = 499 if status == 500 else status
                 raise
             finally:
+                duration = time.perf_counter() - started
+                if status >= 500:
+                    _access.error(
+                        "http_server_error request_id=%s method=%s path=%s status=%d duration=%.3fs client=%s",
+                        request_id,
+                        scope["method"],
+                        target,
+                        status,
+                        duration,
+                        who,
+                    )
                 _access.info("HTTP %s %s %d [%.3f, %s]", scope["method"], target,
-                             status, time.perf_counter() - started, who)
+                             status, duration, who)
+                _request_id.reset(request_token)
             return
 
         accepted = False
+        request_token = _request_id.set(uuid.uuid4().hex[:12])
 
         async def send_ws(message):
             nonlocal accepted
@@ -1453,6 +1479,7 @@ class AccessLogMiddleware:
         finally:
             if accepted:
                 _access.info("WebSocket DISCONNECT %s [%s]", target, who)
+            _request_id.reset(request_token)
 
 
 # ------------------------------------------------------------------ gunicorn settings
