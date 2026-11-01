@@ -1098,6 +1098,67 @@
       box-shadow: inset 0 2px 5px rgba(0, 0, 0, .25);
     }
 
+    #tableViewContainer thead {
+      box-shadow: 0 2px 8px rgba(24, 24, 27, .08);
+    }
+
+    #tableViewContainer thead tr {
+      background: #f4f4f5;
+      border-bottom: 2px solid #d4d4d8;
+      color: #3f3f46;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: .075em;
+      text-transform: uppercase;
+    }
+
+    .dark #tableViewContainer thead tr {
+      background: #27272a;
+      border-bottom-color: #52525b;
+      color: #e4e4e7;
+    }
+
+    #tableViewContainer thead th {
+      padding-top: .2rem;
+      padding-bottom: .2rem;
+      white-space: nowrap;
+    }
+
+    #tableViewContainer .sortable-header {
+      transition: color .15s ease, background-color .15s ease;
+    }
+
+    #tableViewContainer .sortable-header:hover,
+    #tableViewContainer .sortable-header:focus-visible {
+      background-color: #e4e4e7;
+      color: #18181b;
+      outline: none;
+    }
+
+    .dark #tableViewContainer .sortable-header:hover,
+    .dark #tableViewContainer .sortable-header:focus-visible {
+      background-color: #3f3f46;
+      color: #fafafa;
+    }
+
+    #tableViewContainer .sort-indicator {
+      display: inline-flex;
+      width: 1rem;
+      height: 1rem;
+      align-items: center;
+      justify-content: center;
+      border-radius: 999px;
+      background: #e4e4e7;
+      color: #52525b;
+      font-size: 10px;
+      letter-spacing: 0;
+    }
+
+    .dark #tableViewContainer .sort-indicator {
+      background: #3f3f46;
+      color: #d4d4d8;
+    }
+
     @media (max-width: 640px) {
       .batch-header-panel {
         padding: 1rem;
@@ -1197,7 +1258,7 @@
 
     <!-- MAIN PANEL CARD -->
     <div
-      class="animate-panel-run batch-header-panel relative overflow-hidden rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200/90 dark:border-zinc-800/90 p-4 mb-4 shadow-[0_4px_12px_-4px_rgba(0,0,0,0.03),inset_0_1px_0_rgba(255,255,255,0.9)] dark:shadow-[0_4px_12px_-4px_rgba(0,0,0,0.4),inset_0_1px_0_rgba(255,255,255,0.04)]">
+      class="animate-panel-run batch-header-panel relative overflow-hidden rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200/90 dark:border-zinc-800/90 p-4 mb-2 shadow-[0_4px_12px_-4px_rgba(0,0,0,0.03),inset_0_1px_0_rgba(255,255,255,0.9)] dark:shadow-[0_4px_12px_-4px_rgba(0,0,0,0.4),inset_0_1px_0_rgba(255,255,255,0.04)]">
 
       <!-- Ambient Blur Glaze Effects -->
       <div
@@ -1393,7 +1454,7 @@
 
     <!-- FILTER BAR with View Toggle -->
     <div
-      class="animate-element-run [animation-delay:600ms] flex flex-col gap-3 sm:flex-row items-stretch sm:items-center justify-between mb-3">
+      class="animate-element-run [animation-delay:600ms] flex flex-col gap-3 sm:flex-row items-stretch sm:items-center justify-between mb-1">
       <div class="flex flex-1 flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full">
 
         <div class="mobile-batch-filters flex items-center gap-1.5">
@@ -1903,6 +1964,27 @@
         return `MWK ${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
       }
 
+      function setStatCount(id, value) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const fullValue = String(value ?? 0);
+        el.textContent = fullValue;
+        el.title = fullValue;
+        el.setAttribute('aria-label', fullValue);
+        const statCard = el.parentElement?.parentElement;
+        if (statCard) statCard.title = fullValue;
+      }
+
+      function setStatAmount(el, amount) {
+        if (!el) return;
+        el.textContent = formatMoneyShort(amount);
+        const fullValue = formatMoneyFull(amount);
+        el.title = fullValue;
+        el.setAttribute('aria-label', fullValue);
+        const statCard = el.parentElement?.parentElement;
+        if (statCard) statCard.title = fullValue;
+      }
+
       function hydrateStatsFromServer() {
         const countIds = ['statTotal', 'statAwaitingMe', 'statPendingOther', 'statApproved', 'statCompleted'];
         const amountIds = ['statCompletedValue', 'statTotalValue'];
@@ -1911,7 +1993,7 @@
           if (!el) return;
           const raw = (el.dataset.serverValue || '').trim();
           const looksUnrendered = !raw || raw.includes('{{') || raw.includes('}}') || raw.includes('{%');
-          if (!looksUnrendered) el.textContent = raw;
+          if (!looksUnrendered) setStatCount(id, raw);
         });
         amountIds.forEach((id) => {
           const el = document.getElementById(id);
@@ -1919,8 +2001,7 @@
           const raw = (el.dataset.serverValue || '').trim();
           const looksUnrendered = !raw || raw.includes('{{') || raw.includes('}}') || raw.includes('{%');
           if (!looksUnrendered) {
-            el.textContent = formatMoneyShort(raw);
-            el.title = formatMoneyFull(raw);
+            setStatAmount(el, raw);
           }
         });
       }
@@ -2098,16 +2179,16 @@
           .reduce((sum, b) => sum + Number(String(b.amount || '').replace(/[^\d.-]/g, '') || 0), 0);
         const totalValue = filteredBatches
           .reduce((sum, b) => sum + Number(String(b.amount || '').replace(/[^\d.-]/g, '') || 0), 0);
-        document.getElementById('statTotal').innerText = total;
-        document.getElementById('statAwaitingMe').innerText = awaiting;
-        document.getElementById('statPendingOther').innerText = pendingOther;
-        document.getElementById('statApproved').innerText = approved;
+        setStatCount('statTotal', total);
+        setStatCount('statAwaitingMe', awaiting);
+        setStatCount('statPendingOther', pendingOther);
+        setStatCount('statApproved', approved);
         const completedEl = document.getElementById('statCompleted');
         const completedValueEl = document.getElementById('statCompletedValue');
-        if (completedEl) completedEl.innerText = completed;
-        if (completedValueEl) completedValueEl.innerText = `MWK ${completedValue.toLocaleString()}`;
+        if (completedEl) setStatCount('statCompleted', completed);
+        if (completedValueEl) setStatAmount(completedValueEl, completedValue);
         const totalValueEl = document.getElementById('statTotalValue');
-        if (totalValueEl) totalValueEl.innerText = `MWK ${totalValue.toLocaleString()}`;
+        if (totalValueEl) setStatAmount(totalValueEl, totalValue);
       }
 
       function setEmptyStateVisible(isVisible) {
@@ -2606,12 +2687,12 @@
         if (!stats) return updateStats();
         window.__serverStatsLoaded = true;
         console.debug('stats from server:', stats);
-        document.getElementById('statTotal').innerText = stats.total || 0;
-        document.getElementById('statAwaitingMe').innerText = stats.awaiting_me || 0;
-        document.getElementById('statPendingOther').innerText = stats.pending_other || 0;
-        document.getElementById('statApproved').innerText = stats.approved || 0;
+        setStatCount('statTotal', stats.total || 0);
+        setStatCount('statAwaitingMe', stats.awaiting_me || 0);
+        setStatCount('statPendingOther', stats.pending_other || 0);
+        setStatCount('statApproved', stats.approved || 0);
         const completedEl = document.getElementById('statCompleted');
-        if (completedEl) completedEl.innerText = stats.completed ?? stats.completed_count ?? stats.completed_total ?? 0;
+        if (completedEl) setStatCount('statCompleted', stats.completed ?? stats.completed_count ?? stats.completed_total ?? 0);
         const completedValueEl = document.getElementById('statCompletedValue');
         if (completedValueEl) {
           const completedAmount =
@@ -2620,14 +2701,12 @@
             stats.completed_amount ??
             stats.completed_total_amount ??
             stats.completed_success_amount;
-          completedValueEl.innerText = formatMoneyShort(completedAmount);
-          completedValueEl.title = formatMoneyFull(completedAmount);
+          setStatAmount(completedValueEl, completedAmount);
         }
         const totalValueEl = document.getElementById('statTotalValue');
         if (totalValueEl) {
           const totalAmount = stats.total_value_display ?? stats.total_value ?? stats.total_amount;
-          totalValueEl.innerText = formatMoneyShort(totalAmount);
-          totalValueEl.title = formatMoneyFull(totalAmount);
+          setStatAmount(totalValueEl, totalAmount);
         }
       }
 
