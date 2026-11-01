@@ -1018,6 +1018,34 @@ class BatchListVisibilityTests(TestCase):
 
 
 class AuthoriserBatchSerializationTests(TestCase):
+    def test_pending_approval_batches_stay_ahead_of_approved_batches(self):
+        creator = User.objects.create_user(
+            username='batch-ordering-user',
+            email='batch-ordering@example.com',
+            password='pass12345',
+        )
+        pending_batch = Batch.objects.create(
+            name='Pending batch',
+            reference_number='BATCH-ORDER-PENDING',
+            created_by=creator,
+            status=Batch.Status.PENDING_APPROVAL,
+        )
+        Batch.objects.filter(pk=pending_batch.pk).update(created_at=timezone.now() - timedelta(days=1))
+        Batch.objects.create(
+            name='Approved batch',
+            reference_number='BATCH-ORDER-APPROVED',
+            created_by=creator,
+            status=Batch.Status.APPROVED,
+        )
+
+        payload = batch_views.get_authoriser_batch_payload(
+            creator,
+            {'sort': 'created', 'direction': 'desc'},
+            include_completed_value=False,
+        )
+
+        self.assertEqual(payload['batches'][0]['id'], str(pending_batch.id))
+
     def test_serialization_uses_prefetched_approval_groups_and_members(self):
         approver = User.objects.create_user(
             username='prefetched-approver',

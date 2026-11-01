@@ -17,7 +17,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.http import HttpResponse, JsonResponse, HttpResponseForbidden
 from django.core.cache import cache
 from django.contrib.auth.decorators import login_required
-from django.db.models import BooleanField, Case, CharField, Count, Exists, F, Max, Min, OuterRef, Prefetch, Q, Sum, Value, When, Window
+from django.db.models import BooleanField, Case, CharField, Count, Exists, F, IntegerField, Max, Min, OuterRef, Prefetch, Q, Sum, Value, When, Window
 from django.db.models.functions import Cast, RowNumber, TruncMonth
 from django.db import transaction
 from django.views import View
@@ -1460,7 +1460,12 @@ def get_authoriser_batch_payload(user, params=None, *, include_completed_value=T
         direction = 'desc'
     if direction == 'desc':
         order_field = f'-{order_field}'
-    qs = qs.order_by(order_field, '-created_at' if order_field != '-created_at' else '-id')
+    approval_priority = Case(
+        When(status=Batch.Status.PENDING_APPROVAL, then=Value(0)),
+        default=Value(1),
+        output_field=IntegerField(),
+    )
+    qs = qs.order_by(approval_priority, order_field, '-created_at' if order_field != '-created_at' else '-id')
 
     try:
         page = max(1, int(params.get('page', 1)))
