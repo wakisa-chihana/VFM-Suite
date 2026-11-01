@@ -1022,6 +1022,8 @@ class AuthoriserBatchSerializationTests(TestCase):
         creator = User.objects.create_user(
             username='batch-ordering-user',
             email='batch-ordering@example.com',
+            first_name='Batch',
+            last_name='Ordering',
             password='pass12345',
         )
         pending_batch = Batch.objects.create(
