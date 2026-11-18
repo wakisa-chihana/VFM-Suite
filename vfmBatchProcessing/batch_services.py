@@ -12,7 +12,7 @@ from typing import Any, Dict, List, Optional
 from django.contrib.auth import get_user_model
 from django.utils import timezone
 from django.db import IntegrityError, connection, transaction
-from django.db.models import Prefetch, Q, Sum, Count
+from django.db.models import IntegerField, OuterRef, Prefetch, Q, Subquery, Sum, Count, Value
 
 from .models import (
     Batch,
@@ -418,6 +418,33 @@ def get_batch_list_queryset(user, *, is_approver: bool):
     )
 
 
+def annotate_batch_creation_number(queryset):
+    batches_up_to_current = (
+        Batch.objects.filter(
+            Q(created_at__lt=OuterRef('created_at'))
+            | Q(created_at=OuterRef('created_at'), pk__lte=OuterRef('pk'))
+        )
+        .order_by()
+        .annotate(_constant=Value(1, output_field=IntegerField()))
+        .values('_constant')
+        .annotate(batch_number=Count('pk'))
+        .values('batch_number')
+    )
+    return queryset.annotate(
+        batch_number=Subquery(batches_up_to_current, output_field=IntegerField())
+    )
+
+
+def get_batch_creation_number(batch: Batch) -> int:
+    batch_number = getattr(batch, 'batch_number', None)
+    if batch_number is not None:
+        return batch_number
+    return Batch.objects.filter(
+        Q(created_at__lt=batch.created_at)
+        | Q(created_at=batch.created_at, pk__lte=batch.pk)
+    ).count()
+
+
 def apply_batch_list_filters(qs, params: Dict[str, str]):
     search = (params.get('search') or '').strip()
     if search:
@@ -615,6 +642,7 @@ def serialize_batch_list_item(batch: Batch, *, requesting_user=None) -> Dict[str
     successful_amount = get_successful_t24_result_amount(batch)
     return {
         'id': str(batch.id),
+        'batch_number': get_batch_creation_number(batch),
         'name': batch.name,
         'reference_number': batch.reference_number,
         'payment_type': payment_label or batch.payment_type,

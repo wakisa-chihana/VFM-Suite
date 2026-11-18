@@ -1545,7 +1545,8 @@
     <div class="overflow-x-auto overflow-y-auto w-full" style="height:460px; max-height:460px; -webkit-overflow-scrolling: touch;">
       <table class="table-fixed text-left border-collapse" style="width:100%;">
         <colgroup>
-          <col style="width:25%">
+          <col style="width:4%">
+          <col style="width:21%">
           <col style="width:10%">
           <col style="width:9%">
           <col style="width:12%">
@@ -1556,6 +1557,7 @@
         </colgroup>
         <thead>
           <tr class="border-b border-zinc-200 dark:border-zinc-800">
+            <th class="py-2 px-1.5"><div class="skel-line w-6"></div></th>
             <th class="py-2 px-1.5">
               <div class="skel-line w-24"></div>
             </th>
@@ -1585,6 +1587,7 @@
         <tbody class="divide-y divide-zinc-200 dark:divide-zinc-800">
           {% for i in "12345678901234567890" %}
           <tr>
+            <td class="py-2 px-1.5"><div class="skel-line w-6"></div></td>
             <td class="py-2 px-1.5">
               <div class="flex items-center gap-2">
                 <div class="skel-block w-6 h-6 rounded-md flex-shrink-0"></div>
@@ -1644,7 +1647,8 @@
     <div class="overflow-x-auto overflow-y-auto w-full" style="height:460px; max-height:460px; -webkit-overflow-scrolling: touch;" id="tableScroll">
       <table class="table-fixed text-left border-collapse" style="width:100%;">
         <colgroup>
-          <col style="width:25%">
+          <col style="width:4%">
+          <col style="width:21%">
           <col style="width:10%">
           <col style="width:9%">
           <col style="width:12%">
@@ -1656,6 +1660,7 @@
         <thead class="sticky top-0 z-10 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-sm">
           <tr
             class="border-b border-zinc-200 dark:border-zinc-800 text-[11px] font-medium text-zinc-800 dark:text-white">
+            <th class="py-2 px-1.5 w-[4%]" scope="col">#</th>
             <th class="py-2 px-1.5 cursor-pointer select-none hover:text-zinc-500 transition-colors sortable-header"
               data-sort="batch" scope="col" role="columnheader" tabindex="0" aria-sort="none">
               <div class="flex items-center gap-0.5">Batch<span class="sort-indicator text-zinc-400">↕</span></div>
@@ -2145,6 +2150,7 @@
           batchStatusLabel: batch.batchStatusLabel || batch.batchStatus,
           authorizersCount: batch.authorizersCount,
           transactionsCount: batch.transactionsCount ?? batch.transaction_count ?? batch.txnCount ?? null,
+          batch_number: batch.batch_number ?? window.batchDataCache[batch.id]?.batch_number,
           completed_amount: batch.completed_amount,
           completed_success_amount: batch.completed_success_amount,
           batch_amount: batch.batch_amount,
@@ -2862,6 +2868,7 @@
 
         tbody.innerHTML = '';
         pageBatches.forEach((batch, visibleIdx) => {
+          const batchNumber = batch.batch_number ?? '';
           const totalGroups = (batch.approval_groups || []).length;
           const approvedGroups = (batch.approval_groups || []).filter(group => group.approvals_count >= group.required_approvals).length;
           const groupProgress = totalGroups > 0 ? `${approvedGroups}/${totalGroups}` : (batch.authorizersCount || '0/0');
@@ -2871,6 +2878,7 @@
           tr.dataset.detailsUrl = batch.details_url;
           tr.title = 'Click to view full batch details';
           tr.innerHTML = `
+        <td class="py-2 px-1.5 text-center text-[10px] text-zinc-400">${batchNumber}</td>
         <td class="py-2 px-1.5 overflow-hidden">
           <div class="flex items-center gap-1.5 min-w-0">
             <div class="flex-shrink-0 group-hover:scale-110 transition-transform duration-200">${getBatchIconMarkup(batch, 'sm')}</div>

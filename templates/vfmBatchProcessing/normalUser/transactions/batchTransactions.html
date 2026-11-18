@@ -281,18 +281,19 @@
     vertical-align: middle;
   }
   .batch-table th:nth-child(1) { min-width: 42px !important; }
-  .batch-table th:nth-child(2) { min-width: 150px !important; }
-  .batch-table th:nth-child(3) { min-width: 100px !important; }
-  .batch-table th:nth-child(4) { min-width: 60px !important; }
-  .batch-table th:nth-child(5) { min-width: 100px !important; }
-  .batch-table th:nth-child(6) { min-width: 110px !important; }
-  .batch-table th:nth-child(7) { min-width: 120px !important; }
+  .batch-table th:nth-child(2) { min-width: 38px !important; }
+  .batch-table th:nth-child(3) { min-width: 150px !important; }
+  .batch-table th:nth-child(4) { min-width: 100px !important; }
+  .batch-table th:nth-child(5) { min-width: 60px !important; }
+  .batch-table th:nth-child(6) { min-width: 100px !important; }
+  .batch-table th:nth-child(7) { min-width: 110px !important; }
   .batch-table th:nth-child(8) { min-width: 120px !important; }
-  .batch-table th:nth-child(9) { min-width: 100px !important; }
+  .batch-table th:nth-child(9) { min-width: 120px !important; }
   .batch-table th:nth-child(10) { min-width: 100px !important; }
   .batch-table th:nth-child(11) { min-width: 100px !important; }
   .batch-table th:nth-child(12) { min-width: 100px !important; }
-  .batch-table th:nth-child(13) { min-width: 56px !important; }
+  .batch-table th:nth-child(13) { min-width: 100px !important; }
+  .batch-table th:nth-child(14) { min-width: 56px !important; }
   .batch-table td {
     overflow: hidden !important;
     text-overflow: ellipsis !important;
@@ -439,6 +440,8 @@
   <div class="overflow-x-auto overflow-y-auto w-full" style="height:520px; max-height:520px; -webkit-overflow-scrolling: touch;">
     <table class="batch-table w-full text-left border-collapse whitespace-nowrap">
       <thead><tr class="border-b border-zinc-200 dark:border-zinc-800">
+        <th class="py-2 px-2"></th>
+        <th class="py-2 px-2"><div class="skel-line w-6"></div></th>
         <th class="py-2 px-2"><div class="skel-line w-20"></div></th>
         <th class="py-2 px-2"><div class="skel-line w-12"></div></th>
         <th class="py-2 px-2"><div class="skel-line w-10"></div></th>
@@ -454,6 +457,8 @@
       <tbody class="divide-y divide-zinc-200 dark:divide-zinc-800">
         {% for i in "12345678901234567890" %}
         <tr>
+          <td class="py-2 px-2"><div class="skel-block w-4 h-4 rounded"></div></td>
+          <td class="py-2 px-2"><div class="skel-line w-6"></div></td>
           <td class="py-2 px-2"><div class="flex items-center gap-2"><div class="skel-block w-5 h-5 rounded-md"></div><div><div class="skel-line w-28 mb-1.5"></div><div class="skel-line w-16" style="height:8px;"></div></div></div></td>
           <td class="py-2 px-2"><div class="skel-line w-14"></div></td>
           <td class="py-2 px-2"><div class="skel-line w-8"></div></td>
@@ -510,6 +515,7 @@
       <thead class="sticky top-0 z-10 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-sm">
         <tr class="border-b border-zinc-200 dark:border-zinc-800 text-[11px] font-medium text-zinc-800 dark:text-white">
           <th class="py-2 px-1 first:pl-0 w-[3%]"><input id="selectVisibleDrafts" type="checkbox" class="rounded border-zinc-300 text-orange-600 focus:ring-orange-600/20" title="Select visible draft batches"></th>
+          <th class="py-2 px-1 text-center w-[3%]" scope="col">#</th>
           <th class="py-2 px-1 cursor-pointer select-none hover:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-orange-600/30 w-[14%]" data-sort="name" tabindex="0" role="button" aria-sort="none">Batch <span class="sort-indicator text-zinc-400">↕</span></th>
           <th class="py-2 px-1 cursor-pointer select-none hover:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-orange-600/30 w-[9%]" data-sort="reference_number" tabindex="0" role="button" aria-sort="none">Ref <span class="sort-indicator text-zinc-400">↕</span></th>
           <th class="py-2 px-1 cursor-pointer select-none hover:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-orange-600/30 w-[5%]" data-sort="total_transactions" tabindex="0" role="button" aria-sort="none">Txns <span class="sort-indicator text-zinc-400">↕</span></th>
@@ -1376,6 +1382,7 @@ document.addEventListener('DOMContentLoaded', function () {
       const rowUrl     = escapeAttr(b.is_editable ? b.edit_url : b.details_url);
       const detailsUrl = escapeAttr(b.details_url);
       const editUrl    = escapeAttr(b.edit_url);
+      const batchNumber = b.batch_number ?? '';
 
       const authGroupChips = (b.approval_groups || []).map(g => {
         const done = g.approvals_count >= g.required_approvals;
@@ -1394,6 +1401,7 @@ document.addEventListener('DOMContentLoaded', function () {
       return `
         <tr class="border-b border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-800/50 transition-colors row-visible cursor-pointer focus:outline-none focus:ring-2 focus:ring-orange-600/30" style="animation-delay:${idx * 0.03}s" data-batch-id="${b.id}" data-href="${rowUrl}" role="link" tabindex="0" aria-label="Open batch ${escapeAttr(b.name || b.reference_number)}">
           <td class="py-2.5 px-1 first:pl-0"><input type="checkbox" class="draft-select rounded border-zinc-300 text-orange-600 focus:ring-orange-600/20" data-batch-id="${b.id}" ${b.is_deletable ? '' : 'disabled'} onclick="event.stopPropagation()" title="Select batch for deletion"></td>
+          <td class="py-2.5 px-1 text-center text-[10px] text-zinc-400">${batchNumber}</td>
           <td class="py-2.5 px-1 overflow-hidden max-w-0">
             <div class="flex items-center gap-2 min-w-0">
               <div class="batch-list-icon rounded-lg bg-gradient-to-br from-orange-400 to-orange-500 text-white flex items-center justify-center shadow-sm shrink-0" aria-hidden="true">
