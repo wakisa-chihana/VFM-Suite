@@ -909,6 +909,8 @@ class BatchListVisibilityTests(TestCase):
         creator = User.objects.create_user(
             username='batch-number-creator',
             email='batch-number-creator@example.com',
+            first_name='Batch',
+            last_name='Creator',
             password='pass12345',
         )
         batches = [

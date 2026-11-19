@@ -61,6 +61,33 @@ class FakeSSHClient:
     def get_transport(self):
         return self.transport
 
+    def exec_command(self, command, get_pty=False, timeout=None):
+        stream_channel = FakeCommandChannel()
+        return (
+            FakeCommandStream(stream_channel),
+            FakeCommandStream(stream_channel),
+            FakeCommandStream(stream_channel),
+        )
+
+    def close(self):
+        pass
+
+
+class FakeCommandChannel:
+    def settimeout(self, timeout):
+        pass
+
+    def close(self):
+        pass
+
+
+class FakeCommandStream:
+    def __init__(self, channel):
+        self.channel = channel
+
+    def read(self):
+        return b""
+
     def close(self):
         pass
 
@@ -117,6 +144,8 @@ class COBRunConsumerTests(TransactionTestCase):
             "T24_COB_USER": "cob-user",
             "T24_COB_SSH_KEY_PATH": "C:/unused/key",
             "T24_COB_SSH_PASSWORD": "test-password",
+            "T24_COB_LIVE_KNOWN_HOSTS_FILE": "",
+            "T24_COB_KNOWN_HOSTS_FILE": "",
         },
     )
     @patch("paramiko.SSHClient")
