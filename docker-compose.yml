@@ -401,24 +401,23 @@ services:
       # SSL CERTIFICATES
       #
       # HOST:
-      #   /etc/ssl/vfm-suite/fullchain.pem
-      #   /etc/ssl/vfm-suite/privkey.pem
+      #   /etc/ssl/vfm-suite/  (fullchain.pem, privkey.pem)
       #
       # CONTAINER:
-      #   /etc/nginx/ssl/fullchain.pem
-      #   /etc/nginx/ssl/privkey.pem
+      #   /etc/nginx/ssl/      (fullchain.pem, privkey.pem)
       #
       # Certbot's deploy hook (certbot/deploy-hook.sh, run via
       # --deploy-hook in the certbot service) copies the current
       # certificate from Let's Encrypt into /etc/ssl/vfm-suite/
       # and reloads nginx.
       #
-      # These are single-file bind mounts: the hook must overwrite
-      # the files in place (cp), never replace them (mv / ln).
+      # The whole directory is mounted (not single files), so nginx
+      # always sees the current files even if they are replaced.
+      # A single-file bind mount keeps pointing at the old inode
+      # and caused nginx to serve a stale certificate.
       # --------------------------------------------------------
 
-      - /etc/ssl/vfm-suite/fullchain.pem:/etc/nginx/ssl/fullchain.pem:ro
-      - /etc/ssl/vfm-suite/privkey.pem:/etc/nginx/ssl/privkey.pem:ro
+      - /etc/ssl/vfm-suite:/etc/nginx/ssl:ro
 
 
     # --------------------------------------------------------
