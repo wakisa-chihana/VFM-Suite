@@ -408,9 +408,13 @@ services:
       #   /etc/nginx/ssl/fullchain.pem
       #   /etc/nginx/ssl/privkey.pem
       #
-      # Certbot's deploy hook copies the current certificate
-      # from Let's Encrypt into /etc/ssl/vfm-suite/.
-      # Nginx reads the certificate from /etc/nginx/ssl/.
+      # Certbot's deploy hook (certbot/deploy-hook.sh, run via
+      # --deploy-hook in the certbot service) copies the current
+      # certificate from Let's Encrypt into /etc/ssl/vfm-suite/
+      # and reloads nginx.
+      #
+      # These are single-file bind mounts: the hook must overwrite
+      # the files in place (cp), never replace them (mv / ln).
       # --------------------------------------------------------
 
       - /etc/ssl/vfm-suite/fullchain.pem:/etc/nginx/ssl/fullchain.pem:ro
@@ -472,12 +476,18 @@ services:
   #
   # Handles automatic Let's Encrypt renewal.
   #
-  # FIX: mounts the Docker socket and installs the Docker CLI
-  # at startup so deploy-hook.sh can actually call
-  # `docker exec vfm-suite-nginx nginx -s reload` after a
-  # successful renewal. Without this, the hook's Docker calls
-  # silently failed (command not found) and nginx kept serving
-  # the old certificate until the next full deploy.
+  # The deploy hook is passed explicitly with --deploy-hook, so
+  # it runs even if the file lacks the executable bit (certbot
+  # silently skips non-executable scripts in renewal-hooks/deploy/,
+  # which is why renewed certs never reached nginx before).
+  #
+  # The hook is mounted OUTSIDE renewal-hooks/ so it never runs
+  # twice. Its output is visible in:
+  #   docker logs vfm-suite-certbot
+  #
+  # The Docker socket is mounted and the Docker CLI installed at
+  # startup so the hook can run `docker exec vfm-suite-nginx
+  # nginx -s reload` after a successful renewal.
   # ============================================================
 
   certbot:
@@ -524,9 +534,13 @@ services:
 
       # --------------------------------------------------------
       # DEPLOY HOOK
+      #
+      # Mounted outside renewal-hooks/ and passed with
+      # --deploy-hook below, so it does not depend on file mode
+      # and cannot run twice.
       # --------------------------------------------------------
 
-      - ./certbot/deploy-hook.sh:/etc/letsencrypt/renewal-hooks/deploy/deploy-hook.sh:ro
+      - ./certbot/deploy-hook.sh:/hooks/deploy-hook.sh:ro
 
 
       # --------------------------------------------------------
@@ -534,7 +548,6 @@ services:
       #
       # Required so deploy-hook.sh can call `docker` to test and
       # reload nginx after a certificate renewal.
-      # Same pattern as docker-cleanup below.
       # --------------------------------------------------------
 
       - /var/run/docker.sock:/var/run/docker.sock:rw
@@ -549,25 +562,24 @@ services:
         # ----------------------------------------------------
         # Install the Docker CLI once at container startup.
         # certbot/certbot is Alpine-based, so apk provides it.
-        # Without this, `docker` isn't present in this image
-        # and deploy-hook.sh's docker calls fail silently.
         # ----------------------------------------------------
         if ! command -v docker >/dev/null 2>&1; then
           echo "Installing docker CLI for deploy hook..."
-          apk add --no-cache docker-cli docker-cli-compose
+          apk add --no-cache docker-cli || echo "WARNING: docker cli install failed, deploy hook cannot reload nginx"
         fi
 
         trap 'exit 0' TERM INT
 
         while :; do
-          echo "Running Certbot renewal check..."
+          echo "$$(date): running certbot renewal check..."
 
           certbot renew \
             --webroot \
             -w /var/www/certbot \
-            --quiet
+            --deploy-hook "sh /hooks/deploy-hook.sh" \
+          || echo "$$(date): ERROR certbot renew failed"
 
-          echo "Certbot renewal check completed."
+          echo "$$(date): renewal check completed."
 
           sleep 12h &
 
@@ -683,4 +695,3 @@ volumes:
 
   collected-static:
     name: vfm-suite-collected-static
-    
