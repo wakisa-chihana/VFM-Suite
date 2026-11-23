@@ -905,6 +905,52 @@ class GroupNotificationSettingsTests(TestCase):
 
 
 class BatchListVisibilityTests(TestCase):
+    def test_batch_numbers_follow_creation_order_across_both_lists(self):
+        creator = User.objects.create_user(
+            username='batch-number-creator',
+            email='batch-number-creator@example.com',
+            first_name='Batch',
+            last_name='Creator',
+            password='pass12345',
+        )
+        batches = [
+            Batch.objects.create(
+                name=f'Batch number {index}',
+                reference_number=f'BATCH-NUMBER-{index}',
+                created_by=creator,
+                status=Batch.Status.DRAFT,
+            )
+            for index in range(3)
+        ]
+        creation_times = [
+            timezone.now() - timedelta(days=3),
+            timezone.now() - timedelta(days=2),
+            timezone.now() - timedelta(days=1),
+        ]
+        for batch, created_at in zip(batches, creation_times):
+            Batch.objects.filter(pk=batch.pk).update(created_at=created_at)
+
+        self.client.force_login(creator)
+        normal_response = self.client.get(
+            reverse('vfmBatchProcessing:api_batch_list'),
+            {'sort': 'created_at', 'order': 'desc'},
+        )
+        authoriser_payload = batch_views.get_authoriser_batch_payload(
+            creator,
+            {'sort': 'created', 'direction': 'desc'},
+            include_completed_value=False,
+        )
+
+        self.assertEqual(normal_response.status_code, 200)
+        self.assertEqual(
+            [batch['batch_number'] for batch in normal_response.json()['data']],
+            [3, 2, 1],
+        )
+        self.assertEqual(
+            [batch['batch_number'] for batch in authoriser_payload['batches']],
+            [3, 2, 1],
+        )
+
     def test_batch_last_modifier_tracks_authenticated_saver_and_is_serialized(self):
         creator = User.objects.create_user(
             username='batch-creator',
@@ -970,7 +1016,9 @@ class BatchListVisibilityTests(TestCase):
             )
 
         with self.assertNumQueries(3):
-            listed_batches = list(batch_services.get_batch_list_queryset(user, is_approver=False))
+            listed_batches = list(batch_services.annotate_batch_creation_number(
+                batch_services.get_batch_list_queryset(user, is_approver=False)
+            ))
             payloads = [
                 batch_services.serialize_batch_list_item(batch, requesting_user=user)
                 for batch in listed_batches
@@ -1076,9 +1124,11 @@ class AuthoriserBatchSerializationTests(TestCase):
 
         with self.assertNumQueries(10):
             loaded_batches = list(
-                Batch.objects.select_related('created_by', 'updated_by')
-                .prefetch_related('approval_groups__members__user')
-                .filter(id__in=[batch.id for batch in batches])
+                batch_services.annotate_batch_creation_number(
+                    Batch.objects.select_related('created_by', 'updated_by')
+                    .prefetch_related('approval_groups__members__user')
+                    .filter(id__in=[batch.id for batch in batches])
+                )
             )
             payloads = []
             for batch in loaded_batches:

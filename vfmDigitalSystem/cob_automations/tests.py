@@ -178,6 +178,8 @@ class ServerConnectionConfigurationTests(TestCase):
             "T24_COB_USER": "cob-user",
             "T24_COB_SSH_KEY_PATH": "C:/keys/cob-key",
             "T24_COB_SSH_PASSWORD": "test-password",
+            "T24_COB_LIVE_KNOWN_HOSTS_FILE": "",
+            "T24_COB_KNOWN_HOSTS_FILE": "",
         },
     )
     @patch("paramiko.SSHClient")

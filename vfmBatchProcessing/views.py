@@ -1222,6 +1222,7 @@ def serialize_authoriser_batch(batch, user):
     updated_by = batch.updated_by or batch.created_by
     return {
         'id': str(batch.id),
+        'batch_number': batch_services.get_batch_creation_number(batch),
         'ref': batch.reference_number,
         'reference_number': batch.reference_number,
         'name': batch.name,
@@ -1482,7 +1483,9 @@ def get_authoriser_batch_payload(user, params=None, *, include_completed_value=T
             page_obj = paginator.page(page)
         except EmptyPage:
             page_obj = paginator.page(paginator.num_pages)
-        page_batches = hydrate_authoriser_batch_helpers(list(page_obj.object_list))
+        page_batches = hydrate_authoriser_batch_helpers(list(
+            batch_services.annotate_batch_creation_number(page_obj.object_list)
+        ))
         current_page = page_obj.number
         has_next = page_obj.has_next()
         has_previous = page_obj.has_previous()
@@ -2812,7 +2815,9 @@ def api_batch_list(request):
         if pages and page > pages:
             page = pages
         start = (page - 1) * per_page
-        batches_page = qs[start:start + per_page]
+        batches_page = batch_services.annotate_batch_creation_number(
+            qs[start:start + per_page]
+        )
 
         batch_data = [
             batch_services.serialize_batch_list_item(batch, requesting_user=request.user)
@@ -2840,7 +2845,9 @@ def api_batch_item(request, batch_id):
     """Return one batch list item for partial WebSocket updates."""
     is_approver = is_batch_approver(request.user)
     batch = get_object_or_404(
-        batch_services.get_batch_list_queryset(request.user, is_approver=is_approver),
+        batch_services.annotate_batch_creation_number(
+            batch_services.get_batch_list_queryset(request.user, is_approver=is_approver)
+        ),
         id=batch_id,
     )
     return JsonResponse({'success': True, 'batch': batch_services.serialize_batch_list_item(batch, requesting_user=request.user)})
