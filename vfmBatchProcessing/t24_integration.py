@@ -17,10 +17,13 @@ Flow
         b. Reads the stored CSV content (or BatchTransaction rows as fallback).
         c. Strips the heading row and any trailing whitespace / non-breaking spaces.
         d. SFTPs the headerless .csv to <T24_BATCHPROCESS_DIR>/<ref>_<timestamp>.csv
+           (mobile fee charge batches are uploaded to <T24_MOBILE_FEE_CHARGES_DIR> instead)
         e. Saves the CSV filename to batch.t24_csv_filename AFTER the upload
             succeeds so retries do not get blocked by a filename that never left
             the client.
         f. Polls BATCHPROCESSED/ for Results_for__<ref>_<timestamp>.csv.txt.
+           T24 writes results for EVERY batch type (including mobile fee
+           charges) to BATCHPROCESSED/. Only the upload folder differs.
         g. Parses results, writes FT IDs to BatchTransaction.external_reference.
         h. Moves the .csv from BATCHPROCESS/ → BATCHARCHIVE/ (clean queue).
 3.  All succeeded  → batch status = APPROVED  (set by update_approval_status caller)
@@ -67,6 +70,7 @@ T24_SSH_KEY_PATH    = /home/app/.ssh/id_rsa  # leave blank if using password
 T24_BATCHPROCESS_DIR    = /t24/database/live/bnk/bnk.run/BATCHPROCESS
 T24_BATCHPROCESSED_DIR  = /t24/database/live/bnk/bnk.run/BATCHPROCESSED
 T24_BATCHARCHIVE_DIR    = /t24/database/live/bnk/bnk.run/BATCHARCHIVE
+# Upload-only folder for mobile fee charge batches (results still go to BATCHPROCESSED)
 T24_MOBILE_FEE_CHARGES_DIR = /t24/database/live/bnk/bnk.run/MOBILECHARGES
 
 # Polling
@@ -128,7 +132,11 @@ def _env_file_mode(key: str, default: str = '775') -> int:
 
 
 def _batch_upload_directory(batch) -> str:
-    """Return the only valid T24 upload directory for this batch."""
+    """Return the only valid T24 upload directory for this batch.
+
+    Mobile fee charge batches are uploaded to their own folder; every other
+    batch type is uploaded to BATCHPROCESS.
+    """
     from .models import Batch
 
     if getattr(batch, 'payment_type', '') == Batch.PaymentType.MOBILE_FEE_CHARGES:
@@ -137,11 +145,12 @@ def _batch_upload_directory(batch) -> str:
 
 
 def _batch_results_directory(batch) -> str:
-    """Return the T24 result directory corresponding to the batch upload route."""
-    from .models import Batch
+    """Return the T24 result directory.
 
-    if getattr(batch, 'payment_type', '') == Batch.PaymentType.MOBILE_FEE_CHARGES:
-        return _env_required('T24_MOBILE_FEE_CHARGES_DIR')
+    T24 writes the results file for EVERY batch type (including mobile fee
+    charges) to BATCHPROCESSED. Only the upload directory differs
+    (see _batch_upload_directory), so this does not depend on the batch.
+    """
     return _env_required('T24_BATCHPROCESSED_DIR')
 
 
@@ -598,6 +607,7 @@ def _candidate_result_filenames(csv_file_name: str) -> List[str]:
 def fetch_result_file_sftp(batch, csv_file_name: str, ssh_client) -> Optional[Tuple[str, str]]:
     """
     Check BATCHPROCESSED/ once for Results_for__<csv_file_name>.
+    The same results folder is used for every batch type.
     Returns (remote_path, file_contents), or None when not available yet.
     """
     remote_dir = _batch_results_directory(batch)
@@ -1019,7 +1029,8 @@ def send_batch_to_t24(batch, wait_for_results: bool = False) -> Tuple[int, int]:
     Full T24 CSV submission pipeline.
 
     Sends a headerless 4-column CSV (source_account, credited_account,
-    amount, reference) to T24's BATCHPROCESS directory via SFTP.
+    amount, reference) to T24's BATCHPROCESS directory via SFTP
+    (or the mobile fee charges directory for mobile fee charge batches).
     No CSV formatting — the raw data CSV is what T24 receives.
 
     Returns (success_count, failure_count).
@@ -1182,7 +1193,8 @@ def send_batch_to_t24(batch, wait_for_results: bool = False) -> Tuple[int, int]:
             submission.error_message = f"{failure_count} T24 transaction(s) failed."
         submission.save(update_fields=['status', 'completed_at', 'error_message', 'updated_at'])
 
-        # Layer 5: move CSV out of BATCHPROCESS queue → BATCHARCHIVE
+        # Layer 5: move CSV out of the upload folder (BATCHPROCESS or the
+        # mobile fee charges folder) → BATCHARCHIVE
         archive_csv(batch, remote_path, fname, ssh)
 
     finally:
