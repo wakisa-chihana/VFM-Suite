@@ -2088,7 +2088,7 @@ class T24CSVPayloadTests(TestCase):
         'T24_BATCHPROCESS_DIR': '/t24/batchprocess',
         'T24_BATCHPROCESSED_DIR': '/t24/batchprocessed',
     })
-    def test_mobile_fee_charges_use_configured_directory_for_upload_and_results(self):
+    def test_mobile_fee_charges_upload_to_own_directory_but_read_results_from_batchprocessed(self):
         mobile_batch = Batch(payment_type=Batch.PaymentType.MOBILE_FEE_CHARGES)
 
         self.assertEqual(
@@ -2097,7 +2097,7 @@ class T24CSVPayloadTests(TestCase):
         )
         self.assertEqual(
             _batch_t24_directory(mobile_batch, 'T24_BATCHPROCESSED_DIR'),
-            '/t24/mobile-fee-charges',
+            '/t24/batchprocessed',
         )
 
     @patch.dict('os.environ', {
